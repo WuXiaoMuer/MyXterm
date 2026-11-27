@@ -114,6 +114,14 @@ pub fn commands() -> Vec<Cmd> {
             ImportSecureCrt
         ),
         c!(
+            "a-reconnect",
+            "Session",
+            "refresh",
+            "Reconnect dropped in tab",
+            "",
+            ReconnectDropped
+        ),
+        c!(
             "a-close",
             "Session",
             "close",
@@ -385,6 +393,7 @@ mod tests {
             "a-split-r",
             "a-multi",
             "a-about",
+            "a-reconnect",
         ] {
             assert!(ids.contains(&id), "{id} missing from the command list");
         }

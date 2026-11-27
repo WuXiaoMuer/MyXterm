@@ -14,6 +14,7 @@ mod keys;
 mod nettools_view;
 mod palette;
 mod platform;
+mod reconnect;
 mod remote_desktop;
 mod secure_input;
 mod session_editor;
@@ -79,7 +80,8 @@ actions!(
         ThemeHighContrast,
         ToggleCommandBar,
         ToggleCommandBarLabels,
-        ShowCommandBar
+        ShowCommandBar,
+        ReconnectDropped
     ]
 );
 

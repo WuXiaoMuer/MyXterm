@@ -710,9 +710,14 @@ impl Workspace {
                 TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
                 TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),
+                TerminalEvent::ReconnectRequested(req) => ws.reconnect_pane(view, req, cx),
+                TerminalEvent::DuplicateRequested => ws.duplicate_pane(view, window, cx),
             },
         );
         self._subs.push(sub);
+        // The reconnect bar re-opens this session id, never one inferred later (SSH-012).
+        let prod = self.session_is_prod(session.as_deref());
+        view.update(cx, |v, _| v.bind_session(session.clone(), prod));
         Pane {
             view,
             session,
@@ -2428,6 +2433,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
             .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
+            .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
             .on_action(
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
@@ -4891,5 +4897,119 @@ impl Workspace {
                         ),
                 ),
         )
+    }
+}
+
+/// Reconnect (SSH-012): the workspace side of the pane's reconnect bar.
+impl Workspace {
+    fn session_is_prod(&self, session: Option<&str>) -> bool {
+        session
+            .and_then(|id| self.entry_by_id(id))
+            .and_then(|e| e.environment.as_deref())
+            .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+    }
+
+    /// Re-opens the pane's bound session into the same pane: resolved from the stored session id (an unsaved tab:
+    /// the identity it was opened with) and refused when the saved session now points elsewhere.
+    fn reconnect_pane(
+        &mut self,
+        view: &Entity<TerminalView>,
+        req: &crate::reconnect::Request,
+        cx: &mut Context<Self>,
+    ) {
+        let entry = req
+            .session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .cloned();
+        let (bound_prod, current, size) = {
+            let v = view.read(cx);
+            (v.link().prod(), v.identity().clone(), v.grid_size())
+        };
+        if !bound_prod && self.session_is_prod(req.session.as_deref()) {
+            // Marked PROD since the pane opened: from now on the pane asks twice, starting with this reconnect.
+            view.update(cx, |v, cx| {
+                v.bind_session(req.session.clone(), true);
+                v.reconnect_failed(
+                    "this session is now marked PROD; press Reconnect again to confirm".into(),
+                    cx,
+                );
+            });
+            return;
+        }
+        let planned = crate::reconnect::plan(
+            &current,
+            req.session.as_deref(),
+            entry.as_ref(),
+            target_of,
+            || local_command(None),
+        )
+        .and_then(|r| crate::reconnect::launch(r, entry.as_ref(), bound_prod, size));
+        view.update(cx, |v, cx| {
+            let started = planned.and_then(|(launch, identity)| {
+                v.restart(launch, identity, cx).map_err(|e| e.to_string())
+            });
+            if let Err(e) = started {
+                v.reconnect_failed(e, cx);
+            }
+        });
+        cx.notify();
+    }
+
+    /// "Duplicate as new tab" on a pane's reconnect bar: the same destination in a new tab (this pane stays).
+    fn duplicate_pane(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let found = self.tabs.iter().enumerate().find_map(|(ti, t)| match t {
+            Tab::Terminal(tt) => tt
+                .panes
+                .iter()
+                .position(|p| &p.view == view)
+                .map(|pi| (ti, pi)),
+            _ => None,
+        });
+        let Some((ti, pi)) = found else { return };
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
+            t.focused = pi;
+        }
+        self.duplicate_tab(ti, window, cx);
+    }
+
+    /// "Reconnect dropped in tab": every dropped pane of the active tab. PROD panes arm on the first run and
+    /// reconnect on the second (or on R in the pane), like PROD multi-input.
+    fn reconnect_dropped(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            self.banner = Some("Open a terminal tab first.".into());
+            cx.notify();
+            return;
+        };
+        let down: Vec<Entity<TerminalView>> = t
+            .panes
+            .iter()
+            .filter(|p| p.view.read(cx).link().is_down())
+            .map(|p| p.view.clone())
+            .collect();
+        if down.is_empty() {
+            self.banner = Some("No dropped sessions in this tab.".into());
+            cx.notify();
+            return;
+        }
+        let mut armed = 0;
+        for v in down {
+            let p = v.update(cx, |v, cx| v.press(crate::reconnect::Ask::Reconnect, cx));
+            if matches!(p, crate::reconnect::Press::Armed(_)) {
+                armed += 1;
+            }
+        }
+        if armed > 0 {
+            self.banner = Some(format!(
+                "{armed} PROD pane{} not reconnected yet: run \"Reconnect dropped in tab\" again, or press R in the pane.",
+                if armed == 1 { "" } else { "s" }
+            ));
+        }
+        cx.notify();
     }
 }
