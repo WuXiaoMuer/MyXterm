@@ -865,9 +865,14 @@ impl FilesPanel {
                 local_mtime,
                 remote_size,
                 remote_mtime,
+                folder,
             } => {
-                // Only for transfers this panel started (bounded by `active`).
-                if self.active.iter().any(|t| t.id == id)
+                // Only for transfers this panel started (bounded by `active`); a file of a folder transfer is known
+                // through its folder.
+                if self
+                    .active
+                    .iter()
+                    .any(|t| t.id == id || Some(t.id) == folder)
                     && !self.conflicts.iter().any(|c| c.id == id)
                 {
                     if self.conflicts.is_empty() {
@@ -884,6 +889,10 @@ impl FilesPanel {
                 }
             }
             Event::OperationFailed { message } => self.notice = Some(message),
+            Event::FolderProgress { .. } => {}
+            Event::FolderDone {
+                id, at, summary, ..
+            } => self.end_transfer(id, Outcome::Done(at, summary.describe())),
         }
         cx.notify();
     }

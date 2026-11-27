@@ -17,6 +17,8 @@
 
 #![forbid(unsafe_code)]
 
+mod tree;
+
 use russh_sftp::client::SftpSession;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -136,6 +138,8 @@ pub enum Event {
         bytes: u64,
         verified: Verified,
         commit: Commit,
+        /// For a move ([`Mode::Move`]): whether the source was removed after the verified commit.
+        source: SourceAfter,
     },
     TransferFailed {
         id: u64,
@@ -157,6 +161,26 @@ pub enum Event {
         local_mtime: Option<u32>,
         remote_size: u64,
         remote_mtime: Option<u32>,
+        /// The folder transfer (its id) this file belongs to, when it is part of one.
+        folder: Option<u64>,
+    },
+    /// A folder transfer made progress: one more file of it finished (verified, skipped or failed).
+    FolderProgress {
+        id: u64,
+        name: String,
+        files_done: u64,
+        files_seen: u64,
+        bytes_done: u64,
+    },
+    /// A folder transfer ended (all files verified, or with the failures it lists). Files that finished are complete
+    /// and verified; nothing is left half-written.
+    FolderDone {
+        id: u64,
+        name: String,
+        upload: bool,
+        /// Where the folder landed (local path or remote path).
+        at: String,
+        summary: FolderSummary,
     },
     /// The target existed and the policy (or the user) chose not to replace it; nothing was written.
     TransferSkipped {
@@ -286,6 +310,121 @@ pub enum Commit {
     Local,
 }
 
+/// Copy, or move (copy, verify, then remove the source).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Copy,
+    /// The source of each file is removed only after that file's verified commit, and only if it is still the file
+    /// that was copied (same size and time, a regular file). A folder is removed only once it is empty.
+    Move,
+}
+
+/// What happened to the source after a transfer.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum SourceAfter {
+    /// A copy: the source is untouched.
+    #[default]
+    Kept,
+    /// A move: the source was removed after the verified commit.
+    Removed,
+    /// A move, but the source was left in place (it changed, is a link, or couldn't be removed): why.
+    KeptBecause(String),
+}
+
+/// The result of a folder transfer (M1 of FTP_COMMANDER_R1).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FolderSummary {
+    /// Files copied and verified.
+    pub files: u64,
+    /// Folders created or merged into (including the top folder).
+    pub folders: u64,
+    pub bytes: u64,
+    /// Files whose target existed and was kept (policy or answer).
+    pub skipped: u64,
+    pub failed: u64,
+    /// Symbolic links found and not followed (never copied: links are not followed in folder copies).
+    pub links_skipped: u64,
+    /// Sockets, devices, pipes: never copied.
+    pub special_skipped: u64,
+    /// Names that can't be represented on the other side (not UTF-8, unsafe on this OS).
+    pub names_skipped: u64,
+    pub cancelled: bool,
+    /// The walk stopped at a limit (entries or depth), or because the connection ended: why.
+    pub stopped: Option<String>,
+    /// The first failures, at most [`MAX_FOLDER_ERRORS`].
+    pub errors: Vec<String>,
+    /// A move: sources removed (files and folders) and items left in place.
+    pub moved: Option<(u64, u64)>,
+}
+
+/// Failures listed in a [`FolderSummary`] (more are counted, not listed).
+pub const MAX_FOLDER_ERRORS: usize = 20;
+/// Entries one folder transfer walks at most (files, folders, links); the walk stops there and says so.
+pub const MAX_FOLDER_ENTRIES: u64 = 100_000;
+/// Deepest folder level a folder transfer descends to.
+pub const MAX_FOLDER_DEPTH: usize = 64;
+
+impl FolderSummary {
+    /// True when every file arrived (nothing failed, skipped, left out or stopped).
+    pub fn complete(&self) -> bool {
+        self.failed == 0
+            && self.skipped == 0
+            && self.links_skipped == 0
+            && self.special_skipped == 0
+            && self.names_skipped == 0
+            && !self.cancelled
+            && self.stopped.is_none()
+    }
+
+    /// One line for the transfer strip, e.g. "12 files, 3 folders, 4.1 MB · 2 links not followed".
+    pub fn describe(&self) -> String {
+        let plural =
+            |n: u64, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut parts = vec![format!(
+            "{}, {}",
+            plural(self.files, "file", "files"),
+            plural(self.folders, "folder", "folders")
+        )];
+        if let Some((removed, left)) = self.moved {
+            parts = vec![if left == 0 {
+                format!("moved {}", plural(removed, "item", "items"))
+            } else {
+                format!(
+                    "moved {removed} of {}, {left} left in place",
+                    removed + left
+                )
+            }];
+        }
+        if self.cancelled {
+            parts.push("cancelled".into());
+        }
+        if self.failed > 0 {
+            parts.push(format!("{} failed", self.failed));
+        }
+        if self.skipped > 0 {
+            parts.push(format!("{} skipped (already there)", self.skipped));
+        }
+        if self.links_skipped > 0 {
+            parts.push(plural(
+                self.links_skipped,
+                "link not followed",
+                "links not followed",
+            ));
+        }
+        if self.special_skipped > 0 {
+            parts.push(format!("{} special files skipped", self.special_skipped));
+        }
+        if self.names_skipped > 0 {
+            parts.push(format!("{} names not representable", self.names_skipped));
+        }
+        if let Some(why) = &self.stopped {
+            parts.push(format!("stopped: {why}"));
+        }
+        parts.join(" · ")
+    }
+}
+
 #[derive(Debug)]
 enum Request {
     List {
@@ -338,12 +477,17 @@ enum TransferRequest {
         local_dir: PathBuf,
         /// The user's answer to this transfer's conflict question, once given (re-run after parking).
         answer: Option<Given>,
+        mode: Mode,
+        /// The folder transfer this file belongs to (its files never follow links, see [`tree`]).
+        folder: Option<u64>,
     },
     Upload {
         id: u64,
         local: PathBuf,
         remote_dir: String,
         answer: Option<Given>,
+        mode: Mode,
+        folder: Option<u64>,
     },
 }
 
@@ -351,6 +495,20 @@ impl TransferRequest {
     fn id(&self) -> u64 {
         match self {
             TransferRequest::Download { id, .. } | TransferRequest::Upload { id, .. } => *id,
+        }
+    }
+
+    fn folder(&self) -> Option<u64> {
+        match self {
+            TransferRequest::Download { folder, .. } | TransferRequest::Upload { folder, .. } => {
+                *folder
+            }
+        }
+    }
+
+    fn mode(&self) -> Mode {
+        match self {
+            TransferRequest::Download { mode, .. } | TransferRequest::Upload { mode, .. } => *mode,
         }
     }
 
@@ -378,6 +536,8 @@ impl TransferRequest {
 struct Entry {
     cancelled: bool,
     batch: u64,
+    /// The folder transfer this file belongs to: cancelling the folder stops it too.
+    parent: Option<u64>,
 }
 
 /// Transfers started together ("apply to all in this batch").
@@ -399,6 +559,8 @@ struct Control {
     checksum: AtomicBool,
     /// [`ConflictPolicy`] as `u8`.
     policy: std::sync::atomic::AtomicU8,
+    /// Transfer and batch ids (the handle's and the files of folder transfers share one space).
+    next_id: AtomicU64,
 }
 
 impl Default for Control {
@@ -409,24 +571,46 @@ impl Default for Control {
             closed: AtomicBool::new(false),
             checksum: AtomicBool::new(true),
             policy: std::sync::atomic::AtomicU8::new(ConflictPolicy::Ask.to_u8()),
+            next_id: AtomicU64::new(1),
         }
     }
 }
 
 impl Control {
+    fn fresh_id(&self) -> u64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed)
+    }
+
     fn register(&self, id: u64, batch: u64) {
+        self.register_in(id, batch, None);
+    }
+
+    fn register_in(&self, id: u64, batch: u64, parent: Option<u64>) {
         if let Ok(mut t) = self.transfers.lock() {
             t.insert(
                 id,
                 Entry {
                     cancelled: false,
                     batch,
+                    parent,
                 },
             );
         }
         if let Ok(mut b) = self.batches.lock() {
             b.entry(batch).or_default().remaining += 1;
         }
+    }
+
+    /// Registers a file of folder transfer `parent`, in the folder's batch ("apply to all" covers the whole folder).
+    fn register_child(&self, parent: u64) -> u64 {
+        let id = self.fresh_id();
+        let batch = self.batch_of(parent).unwrap_or(parent);
+        self.register_in(id, batch, Some(parent));
+        id
+    }
+
+    fn parent_of(&self, id: u64) -> Option<u64> {
+        self.transfers.lock().ok()?.get(&id).and_then(|e| e.parent)
     }
 
     fn cancel(&self, id: u64) {
@@ -443,7 +627,14 @@ impl Control {
             || self
                 .transfers
                 .lock()
-                .map(|t| t.get(&id).is_some_and(|e| e.cancelled))
+                .map(|t| {
+                    t.get(&id).is_some_and(|e| {
+                        e.cancelled
+                            || e.parent
+                                .and_then(|p| t.get(&p))
+                                .is_some_and(|p| p.cancelled)
+                    })
+                })
                 .unwrap_or(true)
     }
 
@@ -538,7 +729,6 @@ impl Default for Options {
 /// `ssh` child.
 pub struct Files {
     tx: mpsc::UnboundedSender<Request>,
-    next_id: AtomicU64,
     control: Arc<Control>,
 }
 
@@ -622,11 +812,7 @@ impl Files {
                 rt.block_on(worker(transport, options, rx, &notify, &worker_control));
             })
             .ok();
-        Files {
-            tx,
-            next_id: AtomicU64::new(1),
-            control,
-        }
+        Files { tx, control }
     }
 
     pub fn list(&self, path: impl Into<String>, generation: u64) {
@@ -666,21 +852,33 @@ impl Files {
     }
 
     fn next_id(&self, batch: u64) -> u64 {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let id = self.control.fresh_id();
         self.control.register(id, batch);
         id
     }
 
     fn next_batch(&self) -> u64 {
-        self.next_id.fetch_add(1, Ordering::Relaxed)
+        self.control.fresh_id()
     }
 
     pub fn download(&self, remote: impl Into<String>, local_dir: PathBuf) -> u64 {
         self.download_batch(vec![remote.into()], local_dir)[0]
     }
 
-    /// Downloads several remote files into `local_dir` as one batch (one "apply to all" scope). Returns their ids.
+    /// Downloads several remote files or folders into `local_dir` as one batch (one "apply to all" scope). Returns
+    /// their ids. A folder is copied with everything below it (links are never followed) and ends with
+    /// [`Event::FolderDone`] instead of [`Event::TransferDone`].
     pub fn download_batch(&self, remotes: Vec<String>, local_dir: PathBuf) -> Vec<u64> {
+        self.download_batch_as(remotes, local_dir, Mode::Copy)
+    }
+
+    /// [`Files::download_batch`], copying or moving.
+    pub fn download_batch_as(
+        &self,
+        remotes: Vec<String>,
+        local_dir: PathBuf,
+        mode: Mode,
+    ) -> Vec<u64> {
         let batch = self.next_batch();
         remotes
             .into_iter()
@@ -691,6 +889,8 @@ impl Files {
                     remote,
                     local_dir: local_dir.clone(),
                     answer: None,
+                    mode,
+                    folder: None,
                 }));
                 id
             })
@@ -701,8 +901,19 @@ impl Files {
         self.upload_batch(vec![local], remote_dir)[0]
     }
 
-    /// Uploads several local files into `remote_dir` as one batch (one "apply to all" scope). Returns their ids.
+    /// Uploads several local files or folders into `remote_dir` as one batch (one "apply to all" scope). Returns
+    /// their ids. Folders are copied as [`Files::download_batch`] copies them.
     pub fn upload_batch(&self, locals: Vec<PathBuf>, remote_dir: impl Into<String>) -> Vec<u64> {
+        self.upload_batch_as(locals, remote_dir, Mode::Copy)
+    }
+
+    /// [`Files::upload_batch`], copying or moving.
+    pub fn upload_batch_as(
+        &self,
+        locals: Vec<PathBuf>,
+        remote_dir: impl Into<String>,
+        mode: Mode,
+    ) -> Vec<u64> {
         let remote_dir = remote_dir.into();
         let batch = self.next_batch();
         locals
@@ -714,6 +925,8 @@ impl Files {
                     local,
                     remote_dir: remote_dir.clone(),
                     answer: None,
+                    mode,
+                    folder: None,
                 }));
                 id
             })
@@ -1007,10 +1220,10 @@ async fn worker(
 
     // 3. Serve requests until the UI drops the handle or the connection ends. Transfers run in their own FIFO loop on
     // the same task, so browsing never waits behind a large download.
-    let (queue_tx, mut queue_rx) = mpsc::channel::<TransferRequest>(MAX_QUEUED_TRANSFERS);
+    let (queue_tx, queue_rx) = mpsc::channel::<TransferRequest>(MAX_QUEUED_TRANSFERS);
     // Answers and cancels for parked transfers; bounded by the queue cap too (one answer per parked transfer is useful,
     // extras are dropped).
-    let (answer_tx, mut answer_rx) = mpsc::channel::<Answer>(MAX_QUEUED_TRANSFERS);
+    let (answer_tx, answer_rx) = mpsc::channel::<Answer>(MAX_QUEUED_TRANSFERS);
     let ended = std::cell::Cell::new(false);
     let (stop_host, host_stopped) = tokio::sync::oneshot::channel::<()>();
     let requests = async {
@@ -1098,125 +1311,17 @@ async fn worker(
         drop(queue_tx);
         drop(answer_tx);
     };
+    let exec_unavailable = std::cell::RefCell::new(None);
     let ctx = Ctx {
         sftp: &sftp,
         transport: &transport,
         options,
         notify,
         control,
-        exec_unavailable: std::cell::RefCell::new(None),
+        exec_unavailable: &exec_unavailable,
     };
-    let transfers = async {
-        // Transfers waiting for an answer (M7: they wait aside, the queue keeps moving), and answered ones to re-run
-        // before anything new. Both are bounded by the queue cap: each holds transfers that came through it.
-        let mut parked: HashMap<u64, (TransferRequest, (u64, Option<u32>))> = HashMap::new();
-        let mut rerun: std::collections::VecDeque<TransferRequest> = Default::default();
-        let mut queue_open = true;
-        let mut answers_open = true;
-        loop {
-            let t = if let Some(t) = rerun.pop_front() {
-                t
-            } else {
-                if !queue_open && (parked.is_empty() || !answers_open) {
-                    break;
-                }
-                tokio::select! {
-                    t = queue_rx.recv(), if queue_open => match t {
-                        Some(t) => t,
-                        None => { queue_open = false; continue; }
-                    },
-                    a = answer_rx.recv(), if answers_open => {
-                        match a {
-                            None => answers_open = false,
-                            Some(Answer::Cancel(id)) => {
-                                if let Some((t, _)) = parked.remove(&id) {
-                                    control.finish(id);
-                                    notify(Event::TransferCancelled { id, name: t.name() });
-                                }
-                            }
-                            Some(Answer::Resolve { id, choice, apply_all }) => {
-                                if let Some((mut t, shown)) = parked.remove(&id) {
-                                    if apply_all {
-                                        control.remember(id, choice);
-                                        // The rest of the batch that is already waiting takes the same answer.
-                                        let batch = control.batch_of(id);
-                                        let same: Vec<u64> = parked
-                                            .keys()
-                                            .copied()
-                                            .filter(|other| control.batch_of(*other) == batch)
-                                            .collect();
-                                        for other in same {
-                                            if let Some((o, _)) = parked.remove(&other) {
-                                                rerun.push_back(o);
-                                            }
-                                        }
-                                    }
-                                    t.set_answer(Some((choice, shown)));
-                                    rerun.push_front(t);
-                                }
-                            }
-                        }
-                        continue;
-                    }
-                }
-            };
-            let (id, name) = (t.id(), t.name());
-            let result = if ended.get() {
-                Err(Stop::Failed("the SSH connection ended".into()))
-            } else if control.stopped(id) {
-                Err(Stop::Cancelled)
-            } else {
-                match &t {
-                    TransferRequest::Download {
-                        remote,
-                        local_dir,
-                        answer,
-                        ..
-                    } => download(&ctx, remote, local_dir, id, &name, *answer).await,
-                    TransferRequest::Upload {
-                        local,
-                        remote_dir,
-                        answer,
-                        ..
-                    } => upload(&ctx, local, remote_dir, id, &name, *answer).await,
-                }
-            };
-            if let Err(Stop::Park(shown)) = result {
-                let mut t = t;
-                t.set_answer(None);
-                parked.insert(id, (t, shown));
-                continue;
-            }
-            control.finish(id);
-            notify(match result {
-                Ok(done) => Event::TransferDone {
-                    id,
-                    name,
-                    local_or_remote: done.at,
-                    bytes: done.bytes,
-                    verified: done.verified,
-                    commit: done.commit,
-                },
-                Err(Stop::Cancelled) => Event::TransferCancelled { id, name },
-                Err(Stop::Skipped(reason)) => Event::TransferSkipped { id, name, reason },
-                Err(Stop::Failed(message) | Stop::FailedKeep(message)) => {
-                    Event::TransferFailed { id, name, message }
-                }
-                Err(Stop::Park(_)) => unreachable!("handled above"),
-            });
-        }
-        // The connection or the handle is gone: nobody can answer the questions still waiting.
-        for (id, (t, _)) in parked.drain() {
-            control.finish(id);
-            notify(Event::TransferFailed {
-                id,
-                name: t.name(),
-                message:
-                    "the connection ended before the question was answered; nothing was written"
-                        .into(),
-            });
-        }
-    };
+    // Transfers (files and folder walks) run in their own FIFO loop on this task (tree.rs).
+    let transfers = tree::run(&ctx, queue_rx, answer_rx, &ended);
     // Asked once, alongside browsing; abandoned when the handle goes away or the connection ends.
     let host = async {
         tokio::select! {
@@ -1669,6 +1774,7 @@ pub fn sort_entries(entries: &mut [FileEntry]) {
 }
 
 /// Everything a transfer needs, shared by the transfer loop.
+#[derive(Clone, Copy)]
 struct Ctx<'a> {
     sftp: &'a SftpSession,
     transport: &'a Transport,
@@ -1677,7 +1783,7 @@ struct Ctx<'a> {
     control: &'a Control,
     /// Set once the server showed it can't run the checksum command (pure SFTP, restricted shell …), so later
     /// transfers don't try again; the reason is shown with "size verified".
-    exec_unavailable: std::cell::RefCell<Option<String>>,
+    exec_unavailable: &'a std::cell::RefCell<Option<String>>,
 }
 
 /// A finished, verified transfer.
@@ -1686,6 +1792,8 @@ struct Done {
     bytes: u64,
     verified: Verified,
     commit: Commit,
+    /// (size, mtime) of the source as it was copied: a move removes the source only while it is still exactly that.
+    source: (u64, Option<u32>),
 }
 
 /// Suffix of the temporary file a transfer writes before it is moved into place.
@@ -2117,6 +2225,7 @@ fn decide(
             local_mtime,
             remote_size,
             remote_mtime,
+            folder: ctx.control.parent_of(id),
         });
         return Err(Stop::Park(sides.existing));
     }
@@ -2355,6 +2464,7 @@ fn local_mode(remote: Option<u32>) -> u32 {
     remote.map_or(0o644, |m| m & 0o777 & !0o022)
 }
 
+/// `strict` (files of a folder transfer): links are never followed, neither the source nor an existing target.
 async fn download(
     ctx: &Ctx<'_>,
     remote: &str,
@@ -2362,18 +2472,37 @@ async fn download(
     id: u64,
     name: &str,
     answer: Option<Given>,
+    strict: bool,
 ) -> Result<Done, Stop> {
     let sftp = ctx.sftp;
     let local = local_name(name).ok_or("invalid file name")?;
-    let meta = sftp.metadata(remote).await.map_err(|e| e.to_string())?;
+    let meta = if strict {
+        let m = sftp
+            .symlink_metadata(remote)
+            .await
+            .map_err(|e| e.to_string())?;
+        if !is_regular(&m) {
+            return Err(format!("{remote} is no longer a regular file; not copied").into());
+        }
+        m
+    } else {
+        sftp.metadata(remote).await.map_err(|e| e.to_string())?
+    };
     if meta.is_dir() {
-        return Err("folders can't be downloaded yet; open it and download its files".into());
+        return Err("a folder is copied as a folder transfer, not as a file".into());
     }
     let total = meta.size.unwrap_or(0);
     let mut final_path = local_dir.join(&local);
     let mut replace = false;
     let mut approved: Approved = None;
     if let Ok(mut existing) = tokio::fs::symlink_metadata(&final_path).await {
+        if strict && existing.file_type().is_symlink() {
+            return Err(format!(
+                "{} is a link; not replaced inside a folder copy",
+                final_path.display()
+            )
+            .into());
+        }
         // M3: a symlink is not severed: the file it points to is the one replaced (or the transfer refuses).
         if existing.file_type().is_symlink() {
             let real = tokio::fs::canonicalize(&final_path).await.map_err(|_| {
@@ -2545,6 +2674,7 @@ async fn download(
         bytes: total,
         verified,
         commit: Commit::Local,
+        source: (total, meta.mtime),
     })
 }
 
@@ -2555,16 +2685,31 @@ async fn upload(
     id: u64,
     name: &str,
     answer: Option<Given>,
+    strict: bool,
 ) -> Result<Done, Stop> {
     use sha2::Digest;
     let sftp = ctx.sftp;
     let mut target = join_remote(remote_dir, name).ok_or("invalid file name")?;
     let mut dir = remote_dir.to_string();
-    let meta = tokio::fs::metadata(local)
-        .await
-        .map_err(|e| e.to_string())?;
+    let meta = if strict {
+        let m = tokio::fs::symlink_metadata(local)
+            .await
+            .map_err(|e| e.to_string())?;
+        if !m.file_type().is_file() {
+            return Err(format!(
+                "{} is no longer a regular file; not copied",
+                local.display()
+            )
+            .into());
+        }
+        m
+    } else {
+        tokio::fs::metadata(local)
+            .await
+            .map_err(|e| e.to_string())?
+    };
     if meta.is_dir() {
-        return Err("folders can't be uploaded yet; drop the files inside it".into());
+        return Err("a folder is copied as a folder transfer, not as a file".into());
     }
     let mut replace = false;
     let mut approved: Approved = None;
@@ -2578,6 +2723,9 @@ async fn upload(
     let mut mode: Option<u32> = None;
     let mut owner: Option<(u32, u32)> = None;
     if let Ok(mut existing) = sftp.symlink_metadata(target.as_str()).await {
+        if strict && existing.is_symlink() {
+            return Err(format!("{target} is a link; not replaced inside a folder copy").into());
+        }
         // M3: never sever a symlink: replace the file it points to, in its own folder, or refuse.
         if existing.is_symlink() {
             let real = sftp
@@ -2725,6 +2873,7 @@ async fn upload(
             bytes: total,
             verified,
             commit,
+            source: (total, local_mtime),
         }),
         Err(e) => {
             let _ = dst.shutdown().await;
@@ -2873,7 +3022,12 @@ mod tests {
                     .rx
                     .recv_timeout(Duration::from_secs(20))
                     .expect("event in time");
-                if !matches!(e, Event::TransferProgress { .. } | Event::RemoteHost { .. }) {
+                if !matches!(
+                    e,
+                    Event::TransferProgress { .. }
+                        | Event::RemoteHost { .. }
+                        | Event::FolderProgress { .. }
+                ) {
                     return e;
                 }
             }
@@ -2989,11 +3143,12 @@ mod tests {
             .collect();
         assert!(leftovers.is_empty(), "left behind: {leftovers:?}");
 
-        // Folders are refused with a clear message, never half-uploaded.
+        // An (empty) folder is a folder transfer now (FTP_COMMANDER_R1 M1): it is created on the other side.
         let folder = h.dir.join("folder");
         std::fs::create_dir_all(&folder).expect("mkdir");
         h.files.upload(folder, h.remote());
-        assert!(matches!(h.next(), Event::TransferFailed { .. }));
+        assert!(matches!(h.next(), Event::FolderDone { .. }));
+        assert!(h.dir.join("remote/folder").is_dir());
 
         // Browsing still works while a transfer is queued behind nothing: a listing answers.
         h.files.list(h.remote(), 9);
@@ -3963,6 +4118,346 @@ mod tests {
             let data = h.remote_file(&name);
             assert!(data == b"original" || data == b"replacement");
         }
+    }
+
+    // ---- Folder transfers (FTP_COMMANDER_R1 M1, M9) ----
+
+    impl Harness {
+        fn folder_done(&self) -> (u64, String, FolderSummary) {
+            match self.next() {
+                Event::FolderDone {
+                    id, at, summary, ..
+                } => (id, at, summary),
+                other => panic!("expected FolderDone, got {other:?}"),
+            }
+        }
+
+        /// The next event that isn't folder progress.
+        fn next_quiet(&self) -> Event {
+            loop {
+                match self.next() {
+                    Event::FolderProgress { .. } => continue,
+                    e => return e,
+                }
+            }
+        }
+    }
+
+    /// Every MyXterm temporary or set-aside file anywhere below `dir`.
+    fn temp_files_under(dir: &Path) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            let Ok(rd) = std::fs::read_dir(&d) else {
+                continue;
+            };
+            for e in rd.filter_map(Result::ok) {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if is_temp_name(&name) {
+                    out.push(e.path().display().to_string());
+                }
+                if e.file_type().is_ok_and(|t| t.is_dir()) {
+                    stack.push(e.path());
+                }
+            }
+        }
+        out
+    }
+
+    /// A small tree: two files, an empty folder, a nested folder, a link to a folder and a link to a file.
+    #[cfg(unix)]
+    fn make_tree(root: &Path) -> Vec<u8> {
+        let big: Vec<u8> = (0..(CHUNK as u32 + 4099))
+            .map(|i| (i % 253) as u8)
+            .collect();
+        std::fs::create_dir_all(root.join("empty")).expect("mkdir");
+        std::fs::create_dir_all(root.join("sub/deeper")).expect("mkdir");
+        std::fs::write(root.join("a.txt"), b"alpha").expect("write");
+        std::fs::write(root.join("sub/b.bin"), &big).expect("write");
+        std::fs::write(root.join("sub/deeper/c.txt"), b"").expect("write");
+        std::os::unix::fs::symlink("/", root.join("dirlink")).expect("symlink");
+        std::os::unix::fs::symlink("a.txt", root.join("filelink")).expect("symlink");
+        big
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn folders_copy_both_ways_with_empty_folders_and_links_never_followed() {
+        let Some(h) = Harness::start("tree") else {
+            return;
+        };
+        let src = h.dir.join("src");
+        let big = make_tree(&src);
+        let up = h.files.upload_batch(vec![src.clone()], h.remote())[0];
+        let (id, at, s) = h.folder_done();
+        assert_eq!(id, up);
+        assert_eq!(at, format!("{}/src", h.remote()));
+        assert_eq!((s.files, s.folders), (3, 4), "{s:?}");
+        assert_eq!(
+            s.links_skipped, 2,
+            "links are counted, never followed: {s:?}"
+        );
+        assert_eq!(s.failed, 0, "{s:?}");
+        assert_eq!(s.bytes, 5 + big.len() as u64);
+        let r = h.dir.join("remote/src");
+        assert_eq!(std::fs::read(r.join("a.txt")).expect("read"), b"alpha");
+        assert_eq!(std::fs::read(r.join("sub/b.bin")).expect("read"), big);
+        assert!(r.join("sub/deeper/c.txt").is_file());
+        assert!(r.join("empty").is_dir(), "empty folders are created");
+        assert!(std::fs::symlink_metadata(r.join("dirlink")).is_err());
+        assert!(std::fs::symlink_metadata(r.join("filelink")).is_err());
+        assert!(!s.complete(), "links left out are reported");
+        assert!(
+            s.describe().contains("2 links not followed"),
+            "{}",
+            s.describe()
+        );
+
+        // A link loop on the server is not followed either; the tree comes back byte for byte.
+        std::os::unix::fs::symlink(".", r.join("sub/loop")).expect("symlink");
+        h.files
+            .download_batch(vec![format!("{}/src", h.remote())], h.local());
+        let (_, at, s) = h.folder_done();
+        assert_eq!(PathBuf::from(&at), h.local().join("src"));
+        assert_eq!((s.files, s.folders, s.links_skipped), (3, 4, 1), "{s:?}");
+        let l = h.local().join("src");
+        assert_eq!(std::fs::read(l.join("sub/b.bin")).expect("read"), big);
+        assert_eq!(
+            sha256_hex(&std::fs::read(l.join("a.txt")).expect("read")),
+            sha256_hex(b"alpha")
+        );
+        assert!(l.join("empty").is_dir());
+        assert!(std::fs::symlink_metadata(l.join("sub/loop")).is_err());
+        assert!(
+            temp_files_under(&h.dir).is_empty(),
+            "{:?}",
+            temp_files_under(&h.dir)
+        );
+
+        // A link to a folder at the top is refused (links are never followed), and a file in the way of a folder too.
+        h.files.upload_batch(vec![src.join("dirlink")], h.remote());
+        match h.next_quiet() {
+            Event::TransferFailed { message, .. } => assert!(message.contains("link"), "{message}"),
+            e => panic!("expected the folder link to be refused, got {e:?}"),
+        }
+        std::fs::write(h.dir.join("remote/blocked"), b"x").expect("write");
+        let blocked = h.dir.join("blocked");
+        std::fs::create_dir_all(&blocked).expect("mkdir");
+        h.files.upload(blocked, h.remote());
+        assert!(matches!(h.next_quiet(), Event::TransferFailed { .. }));
+        assert_eq!(
+            std::fs::read(h.dir.join("remote/blocked")).expect("read"),
+            b"x"
+        );
+    }
+
+    #[test]
+    fn folder_conflicts_are_asked_per_file_and_apply_to_all_covers_the_folder() {
+        let Some(h) = Harness::start("tree-conflict") else {
+            return;
+        };
+        let src = h.dir.join("docs");
+        std::fs::create_dir_all(src.join("inner")).expect("mkdir");
+        for (p, d) in [("one.txt", "1"), ("two.txt", "2"), ("inner/three.txt", "3")] {
+            std::fs::write(src.join(p), d).expect("write");
+        }
+        let first = h.files.upload(src.clone(), h.remote());
+        assert_eq!(h.folder_done().0, first);
+        for (p, d) in [
+            ("one.txt", "1!"),
+            ("two.txt", "2!"),
+            ("inner/three.txt", "3!"),
+        ] {
+            std::fs::write(src.join(p), d).expect("write");
+        }
+        // Again: the folder is merged into, and every existing file is a question of its own.
+        let tree = h.files.upload(src, h.remote());
+        let (child, folder) = match h.next_quiet() {
+            Event::Conflict { id, folder, .. } => (id, folder),
+            e => panic!("expected a conflict, got {e:?}"),
+        };
+        assert_eq!(folder, Some(tree), "the question names its folder transfer");
+        assert_ne!(child, tree);
+        h.files.resolve(child, ConflictChoice::Overwrite, true);
+        let mut conflicts = 0;
+        let s = loop {
+            match h.next_quiet() {
+                Event::Conflict { id, .. } => {
+                    // Asked before the answer reached the loop: answering it covers the rest too.
+                    conflicts += 1;
+                    h.files.resolve(id, ConflictChoice::Overwrite, true);
+                }
+                Event::FolderDone { id, summary, .. } => {
+                    assert_eq!(id, tree);
+                    break summary;
+                }
+                e => panic!("unexpected {e:?}"),
+            }
+        };
+        assert!(conflicts <= 2);
+        assert_eq!((s.files, s.skipped, s.failed), (3, 0, 0), "{s:?}");
+        assert!(s.complete());
+        let r = h.dir.join("remote/docs");
+        assert_eq!(
+            std::fs::read(r.join("inner/three.txt")).expect("read"),
+            b"3!"
+        );
+        assert_eq!(std::fs::read(r.join("one.txt")).expect("read"), b"1!");
+    }
+
+    #[test]
+    fn cancelling_a_folder_stops_it_and_leaves_no_temp_files() {
+        let Some(h) = Harness::start("tree-cancel") else {
+            return;
+        };
+        let src = h.dir.join("bulk");
+        std::fs::create_dir_all(&src).expect("mkdir");
+        std::fs::File::create(src.join("a-big.bin"))
+            .and_then(|f| f.set_len(512 << 20))
+            .expect("sparse file");
+        for i in 0..5 {
+            std::fs::write(src.join(format!("z{i}.txt")), b"later").expect("write");
+        }
+        let id = h.files.upload(src, h.remote());
+        // Wait until the big file is running, then cancel the folder.
+        loop {
+            match h.rx.recv_timeout(Duration::from_secs(20)).expect("event") {
+                Event::TransferProgress { id: p, .. } if p == id => break,
+                Event::FolderDone { .. } => panic!("finished before it could be cancelled"),
+                _ => {}
+            }
+        }
+        h.files.cancel(id);
+        let (_, _, s) = h.folder_done();
+        assert!(s.cancelled, "{s:?}");
+        assert_eq!(s.files, 0, "nothing after the cancel was copied: {s:?}");
+        assert!(!h.dir.join("remote/bulk/a-big.bin").exists());
+        assert!(!h.dir.join("remote/bulk/z4.txt").exists());
+        assert!(
+            temp_files_under(&h.dir).is_empty(),
+            "{:?}",
+            temp_files_under(&h.dir)
+        );
+    }
+
+    /// Folders are walked lazily, so a tree bigger than the transfer queue's cap is copied in full.
+    #[test]
+    fn a_folder_bigger_than_the_queue_cap_is_copied_in_full() {
+        let Some(h) = Harness::start("tree-big") else {
+            return;
+        };
+        h.files.set_checksum(false); // 1,200 helper processes would only slow the test down
+        let src = h.dir.join("many");
+        let n = MAX_QUEUED_TRANSFERS + 200;
+        for i in 0..n {
+            let d = src.join(format!("d{}", i % 10));
+            std::fs::create_dir_all(&d).expect("mkdir");
+            std::fs::write(d.join(format!("f{i}")), i.to_string()).expect("write");
+        }
+        h.files.upload(src, h.remote());
+        let (_, _, s) = h.folder_done();
+        assert_eq!((s.files, s.folders, s.failed), (n as u64, 11, 0), "{s:?}");
+        assert_eq!(
+            std::fs::read_to_string(h.dir.join("remote/many/d7/f1197")).expect("read"),
+            "1197"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_move_removes_each_source_only_after_its_verified_commit() {
+        use std::os::unix::fs::PermissionsExt;
+        let Some(h) = Harness::start("tree-move") else {
+            return;
+        };
+        // One file is already on the server (skipped by policy) and one can't be read: both stay where they are.
+        let src = h.dir.join("outbox");
+        std::fs::create_dir_all(src.join("nested")).expect("mkdir");
+        for name in ["1.txt", "2.txt", "3.txt", "4.txt", "nested/5.txt"] {
+            std::fs::write(src.join(name), name).expect("write");
+        }
+        std::fs::create_dir_all(h.dir.join("remote/outbox")).expect("mkdir");
+        std::fs::write(h.dir.join("remote/outbox/2.txt"), b"server's").expect("write");
+        std::fs::set_permissions(src.join("3.txt"), std::fs::Permissions::from_mode(0o000))
+            .expect("chmod");
+        let unreadable = std::fs::read(src.join("3.txt")).is_err(); // false when the tests run as root
+        h.files.set_conflict_policy(ConflictPolicy::Skip);
+        h.files
+            .upload_batch_as(vec![src.clone()], h.remote(), Mode::Move);
+        let (_, _, s) = h.folder_done();
+        let _ = std::fs::set_permissions(src.join("3.txt"), std::fs::Permissions::from_mode(0o644));
+        assert_eq!(s.skipped, 1, "{s:?}");
+        assert!(
+            src.join("2.txt").exists(),
+            "a skipped file keeps its source"
+        );
+        assert!(!src.join("1.txt").exists() && !src.join("4.txt").exists());
+        assert!(!src.join("nested").exists(), "an emptied folder is removed");
+        assert!(src.exists(), "a folder that still holds files stays");
+        if unreadable {
+            assert_eq!(s.failed, 1, "{s:?}");
+            assert!(src.join("3.txt").exists(), "a failed file keeps its source");
+        }
+        let (removed, left) = s.moved.expect("a move reports what moved");
+        assert!(left >= 2 && removed >= 4, "{s:?}");
+        assert!(s.describe().contains("left in place"), "{}", s.describe());
+        assert_eq!(
+            std::fs::read(h.dir.join("remote/outbox/2.txt")).expect("read"),
+            b"server's"
+        );
+        assert_eq!(
+            std::fs::read(h.dir.join("remote/outbox/nested/5.txt")).expect("read"),
+            b"nested/5.txt"
+        );
+
+        // A single file moved down: the server's copy goes only after the local one is verified in place.
+        std::fs::write(h.dir.join("remote/single.txt"), b"one").expect("write");
+        h.files.download_batch_as(
+            vec![format!("{}/single.txt", h.remote())],
+            h.local(),
+            Mode::Move,
+        );
+        match h.next_quiet() {
+            Event::TransferDone { source, .. } => assert_eq!(source, SourceAfter::Removed),
+            e => panic!("expected the move to finish, got {e:?}"),
+        }
+        assert!(!h.dir.join("remote/single.txt").exists());
+        assert_eq!(
+            std::fs::read(h.local().join("single.txt")).expect("read"),
+            b"one"
+        );
+        assert!(temp_files_under(&h.dir).is_empty());
+    }
+
+    #[test]
+    fn folder_summaries_read_like_the_strip() {
+        let s = FolderSummary {
+            files: 12,
+            folders: 3,
+            links_skipped: 2,
+            ..FolderSummary::default()
+        };
+        assert_eq!(s.describe(), "12 files, 3 folders · 2 links not followed");
+        assert!(!s.complete());
+        let m = FolderSummary {
+            files: 44,
+            folders: 1,
+            moved: Some((41, 3)),
+            failed: 3,
+            ..FolderSummary::default()
+        };
+        assert!(
+            m.describe().starts_with("moved 41 of 44, 3 left in place"),
+            "{}",
+            m.describe()
+        );
+        let one = FolderSummary {
+            files: 1,
+            folders: 1,
+            ..FolderSummary::default()
+        };
+        assert_eq!(one.describe(), "1 file, 1 folder");
+        assert!(one.complete());
     }
 
     // ---- The Channels transport (built-in engine, SSH-013): the same engine over caller-provided channels. ----
