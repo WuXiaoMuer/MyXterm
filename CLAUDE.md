@@ -44,6 +44,10 @@ host+identity, never inferred from prompt text. Typed, validated IPC; remote dat
 args only (never shell-interpolate). Listeners bind loopback by default. Never silently accept changed host keys
 or invalid certs. Never store secrets outside the OS keychain (no plaintext fallback, ever). Never reinvent crypto.
 
+**UI rules** (full spec `docs/design/UI_SPEC.md`): every remote pane shows a non-hideable identity strip; one auth broker per
+connection (prompt once, in-pane, never steal focus); no background event ever moves keyboard focus; overlays never resize terminals;
+production safety (UI_SPEC §5) is cross-cutting — every feature implements it, and its test suite is a release gate.
+
 ## 6. Collaboration with Fable (independent reviewer)
 - Claude Code (this agent) implements. **Fable** = model `claude-fable-5-2`, launched with the Agent tool
   (`model: "fable"`, `subagent_type: "general-purpose"`). Fable reviews design, architecture, security, performance.
@@ -81,5 +85,4 @@ Untested platform = "not verified". Unmeasured target = "proposed". Progress % o
 ## 11. Environment facts (update in docs/ENVIRONMENT.md)
 Dev host: macOS 26 arm64, 8 cores, 16 GB. Node 26, pnpm 9, Docker 29, gh 2.92 present. Rust not installed yet (T0.1).
 Windows/Linux verification only via GitHub Actions and Docker/VMs.
-GitHub: repo `adramelech/MyXterm` (PRIVATE, owner-chosen account `adramelech`). Its token lacks the `workflow`
-scope — owner must run `gh auth refresh -h github.com -s workflow` before `.github/workflows/` can be pushed.
+GitHub: repo `adramelech/MyXterm` (PRIVATE, owner-chosen account `adramelech`), token has `repo` + `workflow` scopes.

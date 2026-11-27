@@ -17,6 +17,12 @@ Principle: **write the benchmarks and the kill criteria before the prototypes.**
 **Do** Minimal window: native GPU UI (GPUI first; fallback wgpu + winit) + alacritty_terminal (or libghostty-vt if its embed API is stable) + portable-pty; one local shell, tabs ×2, resize, selection, scroll. Software-render fallback check.
 **Gate** Runs zsh, vim, htop, tmux correctly; full harness numbers recorded.
 
+**Also build in BOTH T2.2 and T2.3 (Fable DES-001 §6.10 two-stack spike), same scope each:**
+(1) terminal pane with a 20 px identity strip and a sidebar *overlay* that does not resize the terminal;
+(2) 10k-row virtualized session tree with a fuzzy filter updating in the same frame;
+(3) a session form with folder inheritance (inherited vs overridden field markers).
+Measure each against UI_SPEC §8 and the budget, plus a VoiceOver/NVDA/Orca smoke test of all three.
+
 ## T2.3 Prototype W (webview)
 **Do** Tauri 2 + Solid/Svelte + xterm.js WebGL addon; PTY bytes over a binary Tauri channel (no JSON), batched per frame; same features as T2.2.
 **Gate** Same correctness checklist; full harness numbers recorded.
