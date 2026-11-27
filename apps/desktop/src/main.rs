@@ -64,7 +64,9 @@ actions!(
         OpenPalette,
         OpenTunnels,
         SendBreak,
-        OpenNetTools
+        OpenNetTools,
+        FocusNextControl,
+        FocusPrevControl
     ]
 );
 
@@ -116,6 +118,17 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-f10", SessionActions, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
+        // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).
+        KeyBinding::new(
+            "tab",
+            FocusNextControl,
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+        ),
+        KeyBinding::new(
+            "shift-tab",
+            FocusPrevControl,
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+        ),
         // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
         KeyBinding::new(
             k("cmd-alt-b", "ctrl-shift-alt-b"),

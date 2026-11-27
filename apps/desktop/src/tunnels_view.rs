@@ -311,8 +311,7 @@ impl TunnelsView {
         on: bool,
         label: impl Into<gpui::SharedString>,
     ) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id(id)
+        crate::workspace::focusable(div().id(id))
             .h(px(26.0))
             .px_2()
             .flex()

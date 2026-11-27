@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Keyboard: Tab / Shift-Tab move between buttons, toolbar, tabs, host cards, tiles, menu rows and tool chips (not inside terminals or text fields); a visible ring shows the keyboard focus; Enter / Space press the focused control (Fable UI R2 #1).
 - Multi-input safety (Fable UI R2 B1): PROD panes excluded by default (badge), include them only via a second click in the persistent MULTI-INPUT strip (N of M panes, Stop); focus ring separate from the participation ring.
 - Close guard keyboard path (B2/B3): Cancel selected by default, Tab/arrows switch, Enter/Space press, Esc cancels; closing one live pane of a split asks too.
 - Tunnels and Network tools in the ☰ menu and palette (reachable on Windows/Linux); test guards it.

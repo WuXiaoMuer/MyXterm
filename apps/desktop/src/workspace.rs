@@ -1758,8 +1758,7 @@ impl Workspace {
                 matches!(tab, Tab::Terminal(t) if t.panes.iter().all(|p| p.view.read(cx).exited()));
             let home = matches!(tab, Tab::Home);
             let group: gpui::SharedString = format!("tab-{i}").into();
-            let mut t = div()
-                .id(("tab", i))
+            let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
                 .relative()
                 .h_full()
@@ -1898,8 +1897,7 @@ impl Workspace {
                    active: Option<u32>,
                    action: Box<dyn gpui::Action>,
                    cx: &mut Context<Self>| {
-            div()
-                .id(id)
+            focusable(div().id(id))
                 .size(px(28.0))
                 .flex_none()
                 .flex()
@@ -2225,6 +2223,8 @@ impl Render for Workspace {
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
+            .on_action(cx.listener(|_, _: &FocusNextControl, window, cx| window.focus_next(cx)))
+            .on_action(cx.listener(|_, _: &FocusPrevControl, window, cx| window.focus_prev(cx)))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {
                 // Quit asks first when sessions are live (same guard as closing tabs).
@@ -2431,6 +2431,14 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
     })
 }
 
+/// Keyboard focus ring (Fable UI R2 #1): every clickable control is a Tab stop and shows this ring only when it
+/// was reached with the keyboard. Enter / Space activate it (GPUI keyboard click).
+pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Styled>(e: E) -> E {
+    // Light ring: visible on dark planes and on accent-filled primary buttons alike.
+    e.tab_index(0)
+        .focus_visible(|s| s.border_2().border_color(c(color::TEXT)))
+}
+
 /// The one plate component for every tag (DES-004 §4.2): filled for strips and cards, outlined in lists.
 pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
     div()
@@ -2600,8 +2608,7 @@ impl Workspace {
         label: &'static str,
         primary: bool,
     ) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id(id)
+        focusable(div().id(id))
             .h(px(32.0))
             .px_3()
             .flex_none()
@@ -2645,8 +2652,7 @@ impl Workspace {
         let open = self.is_open(&e.id);
         let selected = self.selected.as_deref() == Some(e.id.as_str());
         let entry = e.clone();
-        div()
-            .id(("host-card", key))
+        focusable(div().id(("host-card", key)))
             .w(px(264.0))
             .h(px(92.0))
             .flex_none()
@@ -2789,8 +2795,7 @@ impl Workspace {
         sub: String,
         enabled: bool,
     ) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id(id)
+        focusable(div().id(id))
             .w(px(284.0))
             .h(px(72.0))
             .px_4()
@@ -3341,8 +3346,7 @@ impl Workspace {
         label: String,
         danger: bool,
     ) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id(id)
+        focusable(div().id(id))
             .h(px(28.0))
             .px_2()
             .mx_1()

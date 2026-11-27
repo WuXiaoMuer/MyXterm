@@ -899,8 +899,7 @@ impl Render for NettoolsView {
             let on = self.tool == tool;
             let busy = self.states[i].run.is_some();
             segments = segments.child(
-                div()
-                    .id(("nt-tool", i))
+                crate::workspace::focusable(div().id(("nt-tool", i)))
                     .h(px(28.0))
                     .px_3()
                     .flex()
