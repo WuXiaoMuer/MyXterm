@@ -162,6 +162,8 @@ enum MenuTarget {
     Import,
     /// The main menu (toolbar ☰): every command, grouped, with its shortcut. The only menu on Windows/Linux.
     App,
+    /// A tab's right-click menu.
+    Tab(usize),
 }
 
 #[derive(Clone, Copy)]
@@ -192,6 +194,9 @@ pub struct Workspace {
     editor: Option<Entity<SessionEditor>>,
     /// A PROD tab's multi-input was requested once; the next toggle turns it on.
     broadcast_armed: bool,
+    /// Tabs waiting for "close anyway?" because they hold live sessions.
+    pending_close: Option<Vec<usize>>,
+    close_focus: FocusHandle,
     menu: Option<ContextMenu>,
     rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
@@ -277,6 +282,8 @@ impl Workspace {
             tabs: Vec::new(),
             editor: None,
             broadcast_armed: false,
+            pending_close: None,
+            close_focus: cx.focus_handle(),
             menu: None,
             rename: None,
             active: 0,
@@ -495,6 +502,127 @@ impl Workspace {
         }
     }
 
+    /// Opens a new tab to the destination of tab `ti`'s focused pane (SSH tabs reuse the authenticated connection).
+    fn duplicate_tab(&mut self, ti: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
+            return;
+        };
+        let p = t.pane();
+        let identity = p.view.read(cx).identity().clone();
+        let session = p.session.clone();
+        let cmd = match &identity {
+            Identity::Ssh(target) => target.command(),
+            Identity::Local { .. } => local_command(None),
+        };
+        self.open_terminal(cmd, identity, session, window, cx);
+    }
+
+    /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
+    fn close_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let tabs = self.pending_close.as_ref()?;
+        let (live, prod) = tabs.iter().fold((0, false), |(n, p), &i| {
+            let (l, pr) = self.live_panes(i, cx);
+            (n + l, p || pr)
+        });
+        let what = if tabs.len() == 1 {
+            format!(
+                "\u{201c}{}\u{201d}",
+                self.tabs
+                    .get(tabs[0])
+                    .map(|t| t.title(cx))
+                    .unwrap_or_default()
+            )
+        } else {
+            format!("{} tabs", tabs.len())
+        };
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(gpui::Hsla { a: 0.45, ..c(color::TERMINAL) })
+                .occlude()
+                .child(
+                    div()
+                        .track_focus(&self.close_focus)
+                        .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
+                            match ev.keystroke.key.as_str() {
+                                "escape" => {
+                                    ws.pending_close = None;
+                                    ws.activate(ws.active, window, cx);
+                                }
+                                "enter" if !prod => {
+                                    if let Some(t) = ws.pending_close.take() {
+                                        ws.close_now(t, window, cx);
+                                    }
+                                }
+                                _ => return,
+                            }
+                            cx.stop_propagation();
+                        }))
+                        .w(px(440.0))
+                        .p_4()
+                        .bg(c(color::SURFACE))
+                        .border_1()
+                        .border_color(c(if prod { color::PROD } else { color::SEPARATOR_STRONG }))
+                        .rounded(px(8.0))
+                        .shadow_lg()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .text_size(px(14.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(c(color::TEXT))
+                                .when(prod, |d| d.child(env_plate("prod", true)))
+                                .child(format!("Close {what}?")),
+                        )
+                        .child(
+                            div()
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child(format!(
+                                    "{live} live session{} will be disconnected. Anything still running there stops.",
+                                    if live == 1 { "" } else { "s" }
+                                )),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .text_size(px(11.0))
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(if prod { "PROD: click to confirm · esc cancels" } else { "↩ close · esc cancel" }),
+                                )
+                                .child(Self::button("close-cancel", "close", "Cancel", false).on_click(cx.listener(
+                                    |ws, _, window, cx| {
+                                        ws.pending_close = None;
+                                        ws.activate(ws.active, window, cx);
+                                    },
+                                )))
+                                .child(
+                                    Self::button("close-confirm", "close", "Close and disconnect", false)
+                                        .text_color(c(color::ERROR))
+                                        .on_click(cx.listener(|ws, _, window, cx| {
+                                            if let Some(t) = ws.pending_close.take() {
+                                                ws.close_now(t, window, cx);
+                                            }
+                                        })),
+                                ),
+                        ),
+                ),
+        )
+    }
+
     /// Toggles multi-input for the active tab. A tab with a PROD pane needs a second toggle within the same
     /// state (the banner says so): typing into many production hosts at once must be deliberate.
     fn toggle_broadcast(&mut self, cx: &mut Context<Self>) {
@@ -633,6 +761,64 @@ impl Workspace {
                     .into_any_element()
             }
         }
+    }
+
+    /// Live (not exited) terminal panes in tab `i`, and whether any of them is a PROD session.
+    fn live_panes(&self, i: usize, cx: &App) -> (usize, bool) {
+        match self.tabs.get(i) {
+            Some(Tab::Terminal(t)) => {
+                let live: Vec<&Pane> = t
+                    .panes
+                    .iter()
+                    .filter(|p| !p.view.read(cx).exited())
+                    .collect();
+                let prod = live.iter().any(|p| {
+                    p.session
+                        .as_deref()
+                        .and_then(|id| self.entry_by_id(id))
+                        .and_then(|e| e.environment.as_deref())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+                });
+                (live.len(), prod)
+            }
+            _ => (0, false),
+        }
+    }
+
+    /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
+    fn request_close(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        tabs.retain(|&i| i < self.tabs.len() && !matches!(self.tabs[i], Tab::Home));
+        if tabs.is_empty() {
+            return;
+        }
+        let live: usize = tabs.iter().map(|&i| self.live_panes(i, cx).0).sum();
+        if live == 0 {
+            self.close_now(tabs, window, cx);
+        } else {
+            self.menu = None;
+            self.pending_close = Some(tabs);
+            window.focus(&self.close_focus, cx);
+            cx.notify();
+        }
+    }
+
+    fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        tabs.sort_unstable();
+        tabs.dedup();
+        for &i in tabs.iter().rev() {
+            if i < self.tabs.len() {
+                self.tabs.remove(i);
+                if self.active > i {
+                    self.active -= 1;
+                }
+            }
+        }
+        if self.tabs.is_empty() {
+            cx.quit();
+            return;
+        }
+        let next = self.active.min(self.tabs.len() - 1);
+        self.activate(next, window, cx);
     }
 
     fn close(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -1293,7 +1479,15 @@ impl Workspace {
                 .when(!active, |d| {
                     d.hover(|s| s.bg(c(color::SURFACE)).text_color(c(color::TEXT)))
                 })
-                .on_click(cx.listener(move |ws, _, window, cx| ws.activate(i, window, cx)));
+                .on_click(cx.listener(move |ws, _, window, cx| ws.activate(i, window, cx)))
+                .when(!home, |d| {
+                    d.on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
+                            ws.open_menu(MenuTarget::Tab(i), ev.position, cx)
+                        }),
+                    )
+                });
             if home {
                 // Pinned Hosts tab: icon only, never closes (DES-004 §3.2).
                 t = t.w(px(40.0)).flex_none().justify_center().child(icon(
@@ -1319,7 +1513,7 @@ impl Workspace {
                     })
                     .on_click(cx.listener(move |ws, _, window, cx| {
                         cx.stop_propagation();
-                        ws.close(i, window, cx);
+                        ws.request_close(vec![i], window, cx);
                     }))
                     .child(icon("close", 12.0, color::TEXT_TERTIARY));
                 t = t
@@ -1661,7 +1855,7 @@ impl Render for Workspace {
                         let view = t.pane().view.clone();
                         ws.close_pane_of(&view, window, cx)
                     }
-                    _ => ws.close(ws.active, window, cx),
+                    _ => ws.request_close(vec![ws.active], window, cx),
                 }
             }))
             .on_action(
@@ -1791,6 +1985,7 @@ impl Render for Workspace {
             .when_some(self.quick_box(cx), |d, q| d.child(q))
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.rename_box(cx), |d, r| d.child(r))
+            .when_some(self.close_box(cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
     }
 }
@@ -2946,6 +3141,73 @@ impl Workspace {
                             )),
                         );
                 }
+            }
+            MenuTarget::Tab(ti) => {
+                let ti = *ti;
+                let n = self.tabs.len();
+                let is_term = matches!(self.tabs.get(ti), Some(Tab::Terminal(_)));
+                let others: Vec<usize> = (1..n).filter(|&j| j != ti).collect();
+                let right: Vec<usize> = (ti + 1..n).collect();
+                if is_term {
+                    items = items
+                        .child(
+                            Self::menu_item("t-dup", "copy", "Duplicate tab".into(), false)
+                                .on_click(cx.listener(move |ws, _, window, cx| {
+                                    ws.menu = None;
+                                    ws.duplicate_tab(ti, window, cx);
+                                })),
+                        )
+                        .child(
+                            Self::menu_item("t-split", "split-right", "Split right".into(), false)
+                                .on_click(cx.listener(move |ws, _, window, cx| {
+                                    ws.menu = None;
+                                    ws.activate(ti, window, cx);
+                                    ws.split(Layout::Columns, window, cx);
+                                })),
+                        )
+                        .child(div().h(px(1.0)).my_1().bg(c(color::SEPARATOR)));
+                }
+                items = items
+                    .child(
+                        Self::menu_item("t-close", "close", "Close tab".into(), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.request_close(vec![ti], window, cx);
+                            }),
+                        ),
+                    )
+                    .when(!others.is_empty(), |d| {
+                        d.child(
+                            Self::menu_item(
+                                "t-others",
+                                "close",
+                                format!("Close other tabs ({})", others.len()),
+                                false,
+                            )
+                            .on_click(cx.listener(
+                                move |ws, _, window, cx| {
+                                    ws.menu = None;
+                                    ws.request_close(others.clone(), window, cx);
+                                },
+                            )),
+                        )
+                    })
+                    .when(!right.is_empty(), |d| {
+                        d.child(
+                            Self::menu_item(
+                                "t-right",
+                                "close",
+                                format!("Close tabs to the right ({})", right.len()),
+                                false,
+                            )
+                            .on_click(cx.listener(
+                                move |ws, _, window, cx| {
+                                    ws.menu = None;
+                                    ws.request_close(right.clone(), window, cx);
+                                },
+                            )),
+                        )
+                    });
             }
             MenuTarget::App => {
                 use crate::platform::key;

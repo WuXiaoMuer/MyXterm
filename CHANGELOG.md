@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Close guard: closing tabs that still hold live sessions asks first ("N live sessions will be disconnected"); PROD needs a click, Enter never confirms there. Tab right-click: Duplicate tab (SSH reuses the connection), Split right, Close, Close other tabs, Close tabs to the right.
 - Command toolbar in the tab bar (MobaXterm's ribbon, compact): Split right, Split down, Change layout, Multi-input (highlighted while on), Find, Files panel, Credentials, each with a tooltip showing its shortcut; and a main menu (☰) listing every command by section with shortcuts. It is the menu on Windows/Linux, where GPUI has no native menu bar.
 - Credentials tab (Shell > Credentials): named logins stored only in the macOS Keychain / Windows Credential Manager / Linux Secret Service; add, change secret, delete (confirm), usage count per credential; secrets typed into masked fields that are cleared right after use and never shown again. Demo mode uses a throw-away memory store.
 - Session editor: "Sign in with" picker (SSH keys / agent or a named credential); the credential's login name is used when Username is empty. Automatic password entry waits for the sign-in broker (DES-005 B4).
