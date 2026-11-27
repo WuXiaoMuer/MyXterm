@@ -1,0 +1,605 @@
+//! The Settings tab (APP-007): every preference in one searchable page, grouped in sections, each with a reset to
+//! its default and the "needs reconnect / restart" marker its schema says. Settings live in `settings.toml`
+//! (`app_settings`, written atomically). A policy scope can lock a row (padlock, origin, reason); there is no
+//! policy file yet (P1), so the lock path is exercised by tests.
+
+use super::*;
+use crate::app_settings::ThemeChoice;
+
+/// When a change takes effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Needs {
+    Now,
+    Reconnect,
+    Restart,
+}
+
+/// One setting's schema row. `synonyms` make it findable by the words people actually type.
+pub(crate) struct SettingDef {
+    pub id: &'static str,
+    pub section: &'static str,
+    pub label: &'static str,
+    pub help: &'static str,
+    pub synonyms: &'static [&'static str],
+    pub needs: Needs,
+}
+
+pub(crate) const SETTINGS: [SettingDef; 7] = [
+    SettingDef {
+        id: "theme",
+        section: "Appearance",
+        label: "Theme",
+        help: "Follow the system, or always dark, light or high contrast.",
+        synonyms: &[
+            "color",
+            "colour",
+            "dark",
+            "light",
+            "mode",
+            "appearance",
+            "high contrast",
+            "night",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "command_bar_pinned",
+        section: "Appearance",
+        label: "Pin the command bar",
+        help: "Unpinned, it takes no space; ☰ in the tab bar shows it.",
+        synonyms: &["toolbar", "ribbon", "menu bar", "hide", "buttons"],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "command_bar_labels",
+        section: "Appearance",
+        label: "Labels on command bar buttons",
+        help: "Words beside the icons. Narrow windows drop them by themselves.",
+        synonyms: &["toolbar text", "icons only", "captions"],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "ui_font",
+        section: "Appearance",
+        label: "Interface font",
+        help: "The system font of this computer.",
+        synonyms: &["font", "typeface", "text"],
+        needs: Needs::Restart,
+    },
+    SettingDef {
+        id: "terminal_font",
+        section: "Terminal",
+        label: "Terminal font",
+        help: "JetBrains Mono, bundled, ligatures off. Zoom with ⌘+ / ⌘− (Ctrl+Shift on Windows and Linux).",
+        synonyms: &["font", "typeface", "mono", "size", "zoom"],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "files_auto_open",
+        section: "Files",
+        label: "Open Files automatically",
+        help: "When an SSH session's server offers SFTP, the Files panel connects and opens by itself.",
+        synonyms: &["sftp", "browser", "file manager", "auto", "panel", "dock"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "recent",
+        section: "Hosts",
+        label: "Recent hosts",
+        help: "The last sessions you opened, shown at the top of Hosts. Ids only, kept on this computer.",
+        synonyms: &["history", "recent", "last used"],
+        needs: Needs::Now,
+    },
+];
+
+/// Sections in page order.
+const SECTIONS: [&str; 4] = ["Appearance", "Terminal", "Files", "Hosts"];
+
+/// Whether `def` matches the search: every word must appear in its label, section, help or synonyms.
+pub(crate) fn matches(def: &SettingDef, query: &str) -> bool {
+    let hay = format!(
+        "{} {} {} {}",
+        def.label,
+        def.section,
+        def.help,
+        def.synonyms.join(" ")
+    )
+    .to_lowercase();
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .all(|w| hay.contains(w))
+}
+
+/// Settings locked by an administrator policy: id → reason. Empty until policy files exist (P1).
+#[derive(Default)]
+pub(crate) struct Policy {
+    pub origin: &'static str,
+    pub locked: Vec<(&'static str, &'static str)>,
+}
+
+impl Policy {
+    pub fn lock_of(&self, id: &str) -> Option<&'static str> {
+        self.locked.iter().find(|(i, _)| *i == id).map(|(_, r)| *r)
+    }
+}
+
+impl Workspace {
+    pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        if self.settings_search.is_none() {
+            let input = cx.new(|cx| TextInput::new("Search settings", "", cx).max_len(80));
+            self._subs.push(
+                cx.subscribe(&input, |_, _, _: &crate::text_input::InputEvent, cx| {
+                    cx.notify()
+                }),
+            );
+            self.settings_search = Some(input);
+        }
+        let i = match self.tabs.iter().position(|t| matches!(t, Tab::Settings)) {
+            Some(i) => i,
+            None => {
+                self.tabs.push(Tab::Settings);
+                self.tabs.len() - 1
+            }
+        };
+        self.activate(i, window, cx);
+        if let Some(s) = &self.settings_search {
+            window.focus(&s.focus_handle(cx), cx);
+        }
+    }
+
+    /// Whether a setting differs from its default (shows the Reset button).
+    fn setting_changed(&self, id: &str) -> bool {
+        let d = crate::app_settings::Settings::default();
+        match id {
+            "theme" => self.theme_choice != d.theme,
+            "command_bar_pinned" => self.bar_pinned != d.command_bar_pinned,
+            "command_bar_labels" => self.bar_labels != d.command_bar_labels,
+            "files_auto_open" => self.files_auto != d.files_auto_open,
+            "recent" => !self.recent.is_empty(),
+            _ => false,
+        }
+    }
+
+    fn reset_setting(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let d = crate::app_settings::Settings::default();
+        match id {
+            "theme" => return self.set_theme_choice(d.theme, window, cx),
+            "command_bar_pinned" => self.bar_pinned = d.command_bar_pinned,
+            "command_bar_labels" => self.bar_labels = d.command_bar_labels,
+            "files_auto_open" => self.files_auto = d.files_auto_open,
+            "recent" => self.recent.clear(),
+            _ => return,
+        }
+        self.save_settings();
+        cx.notify();
+    }
+
+    pub(super) fn settings_page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let query = self
+            .settings_search
+            .as_ref()
+            .map(|s| s.read(cx).text())
+            .unwrap_or_default();
+        let policy = Policy::default();
+        let mut page = div()
+            .w(px(size::TOOL_PAGE))
+            .max_w_full()
+            .px_6()
+            .pt_8()
+            .pb_8()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(20.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(color::TEXT))
+                            .child("Settings"),
+                    )
+                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                        "Saved on this computer in settings.toml. No account, nothing synced.",
+                    )),
+            )
+            .children(
+                self.settings_search
+                    .clone()
+                    .map(|s| div().max_w(px(420.0)).child(s)),
+            );
+        let mut any = false;
+        for section in SECTIONS {
+            let rows: Vec<&SettingDef> = SETTINGS
+                .iter()
+                .filter(|d| d.section == section && matches(d, &query))
+                .collect();
+            if rows.is_empty() {
+                continue;
+            }
+            any = true;
+            let n = rows.len();
+            let mut card = div()
+                .rounded(px(size::R_LG))
+                .bg(c(color::SURFACE))
+                .border_1()
+                .border_color(c(color::BORDER))
+                .shadow(theme::elevation(1))
+                .flex()
+                .flex_col();
+            for (i, def) in rows.into_iter().enumerate() {
+                card = card.child(self.setting_row(def, i + 1 == n, &policy, cx));
+            }
+            page = page.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(px(size::UI_TEXT))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(color::TEXT))
+                            .child(section),
+                    )
+                    .child(card),
+            );
+        }
+        if !any {
+            page = page.child(
+                div()
+                    .pt_8()
+                    .flex()
+                    .justify_center()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(format!("No setting matches “{}”.", query.trim())),
+            );
+        }
+        div()
+            .id("settings-page")
+            .size_full()
+            .overflow_y_scroll()
+            .bg(c(color::TERMINAL))
+            .flex()
+            .justify_center()
+            .text_size(px(size::UI_TEXT))
+            .child(page)
+            .into_any_element()
+    }
+
+    fn setting_row(
+        &self,
+        def: &SettingDef,
+        last: bool,
+        policy: &Policy,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let id = def.id;
+        let locked = policy.lock_of(id);
+        let changed = self.setting_changed(id);
+        let control: gpui::AnyElement = match id {
+            "theme" => self.theme_segments(locked.is_none(), cx).into_any_element(),
+            "command_bar_pinned" => self
+                .switch(
+                    "set-pin",
+                    self.bar_pinned,
+                    locked.is_none(),
+                    cx,
+                    |ws, w, cx| {
+                        w.dispatch_action(Box::new(ToggleCommandBar), cx);
+                        let _ = ws;
+                    },
+                )
+                .into_any_element(),
+            "command_bar_labels" => self
+                .switch(
+                    "set-labels",
+                    self.bar_labels,
+                    locked.is_none(),
+                    cx,
+                    |ws, w, cx| {
+                        w.dispatch_action(Box::new(ToggleCommandBarLabels), cx);
+                        let _ = ws;
+                    },
+                )
+                .into_any_element(),
+            "files_auto_open" => self
+                .switch(
+                    "set-files",
+                    self.files_auto,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.files_auto = !ws.files_auto;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "recent" => div()
+                .text_color(c(color::TEXT_SECONDARY))
+                .child(format!("{} saved", self.recent.len()))
+                .into_any_element(),
+            "terminal_font" => div()
+                .font_family(theme::MONO_FONT)
+                .text_color(c(color::TEXT_SECONDARY))
+                .child("JetBrains Mono")
+                .into_any_element(),
+            _ => div()
+                .text_color(c(color::TEXT_SECONDARY))
+                .child("System")
+                .into_any_element(),
+        };
+        let marker = match def.needs {
+            Needs::Now => None,
+            Needs::Reconnect => Some("applies to new sessions"),
+            Needs::Restart => Some("needs a restart"),
+        };
+        div()
+            .min_h(px(56.0))
+            .px_4()
+            .py_3()
+            .flex()
+            .items_center()
+            .gap_4()
+            .when(!last, |d| d.border_b_1().border_color(c(color::SEPARATOR)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(color::TEXT))
+                            .child(def.label)
+                            .when_some(marker, |d, m| {
+                                d.child(
+                                    div()
+                                        .text_size(px(size::UI_SECONDARY))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(m),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(def.help),
+                    )
+                    .when_some(locked, |d, why| {
+                        d.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::WARN))
+                                .child(icon("lock", 12.0, color::WARN))
+                                .child(format!("Locked by {}: {why}", policy.origin)),
+                        )
+                    }),
+            )
+            .when(changed && locked.is_none(), |d| {
+                d.child(
+                    Self::button_kind(
+                        SETTING_RESET_IDS[SETTINGS.iter().position(|s| s.id == id).unwrap_or(0)],
+                        "refresh",
+                        if id == "recent" { "Clear" } else { "Reset" },
+                        ButtonKind::Ghost,
+                    )
+                    .on_click(
+                        cx.listener(move |ws, _, window, cx| ws.reset_setting(id, window, cx)),
+                    ),
+                )
+            })
+            .child(div().flex_none().child(control))
+    }
+
+    fn theme_segments(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut track = div()
+            .flex()
+            .p(px(2.0))
+            .gap(px(2.0))
+            .rounded(px(size::R_LG))
+            .bg(c(if theme::theme() == theme::Theme::Light {
+                color::HOVER
+            } else {
+                color::APP
+            }))
+            .when(!enabled, |d| d.opacity(0.45));
+        for (sid, choice, ic, label) in [
+            ("set-theme-system", ThemeChoice::System, "monitor", "System"),
+            ("set-theme-dark", ThemeChoice::Dark, "moon", "Dark"),
+            ("set-theme-light", ThemeChoice::Light, "sun", "Light"),
+            (
+                "set-theme-hc",
+                ThemeChoice::HighContrast,
+                "contrast",
+                "High contrast",
+            ),
+        ] {
+            let on = self.theme_choice == choice;
+            track = track.child(
+                focusable(div().id(sid))
+                    .h(px(26.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(if on {
+                        color::TEXT
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .when(on, |d| {
+                        d.bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .shadow(theme::elevation(1))
+                    })
+                    .when(enabled, |d| {
+                        d.on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.set_theme_choice(choice, window, cx)
+                        }))
+                    })
+                    .child(icon(
+                        ic,
+                        14.0,
+                        if on {
+                            color::ACCENT
+                        } else {
+                            color::TEXT_TERTIARY
+                        },
+                    ))
+                    .child(label),
+            );
+        }
+        track
+    }
+
+    /// An on/off switch: 36 × 20 track, accent fill when on (DES-007 accent discipline: checked = accent).
+    fn switch(
+        &self,
+        id: &'static str,
+        on: bool,
+        enabled: bool,
+        cx: &mut Context<Self>,
+        toggle: fn(&mut Workspace, &mut Window, &mut Context<Workspace>),
+    ) -> impl IntoElement {
+        focusable(div().id(id))
+            .w(px(36.0))
+            .h(px(20.0))
+            .flex_none()
+            .rounded_full()
+            .p(px(2.0))
+            .flex()
+            .when(on, |d| d.justify_end().bg(c(color::ACCENT_FILL)))
+            .when(!on, |d| {
+                d.bg(c(color::HOVER))
+                    .border_1()
+                    .border_color(c(color::CONTROL_BORDER))
+            })
+            .when(!enabled, |d| d.opacity(0.45))
+            .when(enabled, |d| {
+                d.cursor_pointer()
+                    .on_click(cx.listener(move |ws, _, window, cx| toggle(ws, window, cx)))
+            })
+            .child(
+                div()
+                    .size(px(if on { 16.0 } else { 14.0 }))
+                    .rounded_full()
+                    .bg(c(if on {
+                        color::ON_ACCENT
+                    } else {
+                        color::TEXT_SECONDARY
+                    })),
+            )
+    }
+}
+
+/// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
+const SETTING_RESET_IDS: [&str; 7] = [
+    "reset-theme",
+    "reset-pin",
+    "reset-labels",
+    "reset-ui-font",
+    "reset-term-font",
+    "reset-files",
+    "reset-recent",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_setting_is_findable_by_its_label_and_each_synonym() {
+        for d in &SETTINGS {
+            assert!(matches(d, d.label), "{} by its label", d.id);
+            for s in d.synonyms {
+                assert!(matches(d, s), "{} by synonym {s}", d.id);
+            }
+        }
+    }
+
+    #[test]
+    fn font_finds_both_the_interface_and_the_terminal_font() {
+        let hits: Vec<&str> = SETTINGS
+            .iter()
+            .filter(|d| matches(d, "font"))
+            .map(|d| d.id)
+            .collect();
+        assert!(
+            hits.contains(&"ui_font") && hits.contains(&"terminal_font"),
+            "{hits:?}"
+        );
+    }
+
+    #[test]
+    fn search_is_word_wise_and_case_insensitive() {
+        let d = SETTINGS
+            .iter()
+            .find(|d| d.id == "files_auto_open")
+            .expect("row");
+        assert!(matches(d, "SFTP auto"));
+        assert!(!matches(d, "sftp zzz"));
+        assert!(matches(d, ""), "empty query shows everything");
+    }
+
+    #[test]
+    fn ids_are_unique_and_every_section_is_listed() {
+        let mut ids: Vec<&str> = SETTINGS.iter().map(|d| d.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), SETTINGS.len());
+        for d in &SETTINGS {
+            assert!(
+                SECTIONS.contains(&d.section),
+                "{} in unknown section {}",
+                d.id,
+                d.section
+            );
+        }
+        assert_eq!(SETTING_RESET_IDS.len(), SETTINGS.len());
+    }
+
+    #[test]
+    fn a_policy_lock_names_its_setting_and_reason() {
+        let p = Policy {
+            origin: "policy test",
+            locked: vec![("files_auto_open", "set by your administrator")],
+        };
+        assert_eq!(
+            p.lock_of("files_auto_open"),
+            Some("set by your administrator")
+        );
+        assert_eq!(p.lock_of("theme"), None);
+    }
+
+    #[test]
+    fn only_rows_whose_change_waits_say_so() {
+        let restart: Vec<&str> = SETTINGS
+            .iter()
+            .filter(|d| d.needs == Needs::Restart)
+            .map(|d| d.id)
+            .collect();
+        assert_eq!(restart, ["ui_font"]);
+    }
+}

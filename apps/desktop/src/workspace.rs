@@ -31,6 +31,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
 #[path = "command_bar.rs"]
 mod command_bar;
+#[path = "settings_page.rs"]
+mod settings_page;
 use command_bar::MENU_IDS;
 
 struct PaletteState {
@@ -101,6 +103,8 @@ enum Tab {
     Credentials(Entity<CredentialsView>),
     Tunnels(Entity<TunnelsView>),
     NetTools(Entity<NettoolsView>),
+    /// The Settings page (APP-007), rendered by the workspace (it owns the settings).
+    Settings,
 }
 
 impl Tab {
@@ -117,6 +121,7 @@ impl Tab {
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
+            Tab::Settings => "Settings".into(),
             Tab::Home => "Hosts".into(),
         }
     }
@@ -127,6 +132,7 @@ impl Tab {
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
+            Tab::Settings => None,
             Tab::Terminal(_) | Tab::Home => None,
         }
     }
@@ -138,6 +144,7 @@ impl Tab {
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
             Tab::NetTools(_) => "globe",
+            Tab::Settings => "gear",
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
@@ -275,6 +282,8 @@ pub struct Workspace {
     bar_metrics: Option<command_bar::Metrics>,
     /// Recently opened session ids, newest first (Hosts page "Recent"; saved in settings.toml).
     recent: Vec<String>,
+    /// The Settings page's search field (created when the page first opens).
+    settings_search: Option<Entity<TextInput>>,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -416,6 +425,7 @@ impl Workspace {
             drag_armed: false,
             bar_metrics: None,
             recent: settings.recent.clone(),
+            settings_search: None,
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -1265,6 +1275,10 @@ impl Workspace {
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Settings => match &self.settings_search {
+                Some(s) => window.focus(&s.focus_handle(cx), cx),
+                None => window.focus(&self.focus, cx),
+            },
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         cx.notify();
@@ -2424,6 +2438,7 @@ impl Workspace {
             Some(Tab::Credentials(_)) => left = left.child("Credentials"),
             Some(Tab::Tunnels(_)) => left = left.child("Tunnels"),
             Some(Tab::NetTools(_)) => left = left.child("Network tools"),
+            Some(Tab::Settings) => left = left.child("Settings"),
             Some(Tab::Home) => {
                 let total =
                     self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
@@ -2524,6 +2539,7 @@ impl Render for Workspace {
         });
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
+            Some(Tab::Settings) => Some(self.settings_page(cx)),
             Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
             Some(t) => t.view().map(|v| v.into_any_element()),
             None => None,
@@ -2620,6 +2636,7 @@ impl Render for Workspace {
                 }
             }))
             .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
+            .on_action(cx.listener(|ws, _: &OpenSettings, window, cx| ws.open_settings(window, cx)))
             .on_action(cx.listener(|ws, _: &NextTab, window, cx| {
                 let n = ws.tabs.len().max(1);
                 ws.activate((ws.active + 1) % n, window, cx)

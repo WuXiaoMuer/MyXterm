@@ -339,6 +339,14 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenNetTools
         ),
+        c!(
+            "a-settings",
+            "Tools",
+            "gear",
+            "Settings…",
+            key("⌘,", "Ctrl+Shift+,"),
+            OpenSettings
+        ),
         c!("a-about", "Help", "info", "About MyXterm", "", OpenAbout),
     ]
 }

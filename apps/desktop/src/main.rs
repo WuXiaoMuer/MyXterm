@@ -83,7 +83,8 @@ actions!(
         ToggleCommandBar,
         ToggleCommandBarLabels,
         ShowCommandBar,
-        ReconnectDropped
+        ReconnectDropped,
+        OpenSettings
     ]
 );
 
@@ -135,6 +136,7 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-f10", SessionActions, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
+        KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
         // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).
         KeyBinding::new(
             "tab",
