@@ -8,3 +8,4 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Independent Fable reviews: PERF-001, DES-001 (R1–R2), DES-002, DES-003.
 - Environment audit and access status (T0.1).
 - Apache-2.0 license, NOTICE, README, security policy, contribution guide (DCO), code of conduct, governance, roadmap, GitHub templates (T0.2).
+- Cargo workspace with pinned toolchain (Rust 1.100.0) and `cargo xtask status [--check]`; machine-readable `docs/features.toml` (102 features) and `docs/bugs.toml` (REG-001…025); generated `docs/PROJECT_STATUS.md`; `docs/ENGINEERING_RULES.md` (T0.3).

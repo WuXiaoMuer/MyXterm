@@ -24,9 +24,9 @@
 **Goal** Any new session resumes in < 2 minutes.
 **Do**
 - `docs/PROJECT_STATUS.md`, `docs/NEXT_ACTIONS.md`, `docs/ENGINEERING_RULES.md` (pointer to CLAUDE.md + coding standards).
-- Machine-readable `docs/features.yaml` and `docs/bugs.yaml` (schemas from V2 §8/§9: id, name, tier P0/P1/P2, source, platforms, status, test status…).
-- `scripts/status` (cross-platform: Rust xtask or Node script) that computes counts/percent from the YAML and rewrites the numbers block in PROJECT_STATUS.md.
-**Gate** `scripts/status` runs on macOS; output matches YAML; documented in BUILD_GUIDE stub.
+- Machine-readable `docs/features.toml` and `docs/bugs.toml` (TOML: the maintained `toml` crate; schemas documented in each file's header).
+- `cargo xtask status [--check]` validates both files and rewrites the generated numbers block in PROJECT_STATUS.md.
+**Gate** ✅ done 2026-11-27: xtask built, 10 unit tests pass, clippy -D warnings clean, `--check` exits 1 when stale and 0 when current.
 
 ## T0.4 Fable collaboration protocol
 **Goal** Reviews are real, traceable and cheap to request.

@@ -1,7 +1,7 @@
 # M14 — Open-source maintenance (standing card, repeat)
 
 ## T14.1 Triage loop
-**Do** Read new issues/PRs/Dependabot alerts; label; reproduce bugs with a failing test first; security reports via private advisories only; update bugs.yaml.
+**Do** Read new issues/PRs/Dependabot alerts; label; reproduce bugs with a failing test first; security reports via private advisories only; update bugs.toml.
 **Gate** Every confirmed bug has a regression test or a documented reason.
 
 ## T14.2 Dependency & perf hygiene (monthly)

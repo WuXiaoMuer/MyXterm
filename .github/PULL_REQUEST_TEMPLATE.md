@@ -7,7 +7,7 @@
 - [ ] Platforms actually tested: macOS ☐ · Windows ☐ · Linux ☐ (CI counts; say what was manual)
 - [ ] Performance: hot paths benchmarked against `docs/performance/PERFORMANCE_BUDGET.md` (numbers below) or n/a
 - [ ] Security: no secrets in code, logs or fixtures; remote input treated as untrusted; production-safety behaviour preserved
-- [ ] Docs, `features.yaml`/`bugs.yaml`, CHANGELOG updated
+- [ ] Docs, `features.toml`/`bugs.toml`, CHANGELOG updated
 - [ ] Commits signed off (DCO)
 
 ## UI changes (delete if none)

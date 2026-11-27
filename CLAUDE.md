@@ -71,7 +71,7 @@ A pretty happy-path screenshot is not done. Inspect the real rendered app after 
 2. `git status`, recent log, CI state. Re-run the baseline tests for the area you touch.
 3. Do **one task card**. Smallest complete production-quality increment; tests first where practical.
 4. Gate: build + tests + clippy/fmt + perf benchmarks for touched hot paths + security self-review.
-5. Update status files, `features.yaml`/`bugs.yaml`, changelog; commit on a feature branch; push; check CI.
+5. Update status files, `features.toml`/`bugs.toml`, changelog; commit on a feature branch; push; check CI.
 6. Write the exact next action in `docs/NEXT_ACTIONS.md` before ending.
 
 If a test fails: stop, find root cause, fix, re-run affected regression tests. Never disable/skip tests to go green.
@@ -87,7 +87,7 @@ PRs into `main`; never push failing code to `main`; no force-push; pin Actions b
 
 ## 10. Honesty
 Never fabricate: test results, benchmarks, CI runs, Fable feedback, platform verification, screenshots, download links.
-Untested platform = "not verified". Unmeasured target = "proposed". Progress % only computed from `features.yaml`.
+Untested platform = "not verified". Unmeasured target = "proposed". Progress % only computed from `features.toml`.
 
 ## 11. Environment facts (update in docs/ENVIRONMENT.md)
 Dev host: MacBook Pro M1 Pro (8 CPU / 14 GPU cores), 16 GB, ~50 GB free disk, 120 Hz ProMotion, macOS 26.6. Rust 1.100 stable via

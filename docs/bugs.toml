@@ -1,0 +1,170 @@
+# MyXterm bug database + permanent regression requirements (machine-readable).
+# `cargo xtask status` validates this file and regenerates the numbers in docs/PROJECT_STATUS.md.
+#
+# [[regression]]: permanent regression-test requirements. Seeded from the master prompt V2 §34 (REG-001…025);
+#                 T1.2 adds more from confirmed MobaXterm defects. Every fixed defect gets one where technically possible.
+#   id         REG-NNN, unique
+#   title, expected   required
+#   status     not_implemented | implemented | passing | failing | not_testable
+#   test       optional: test path or name once it exists
+#   platforms  optional, default all three
+#
+# [[bug]]: known defects: MobaXterm research (T1.2) and our own bugs.
+#   id            MOBA-NNN (competitor research) or BUG-NNN (ours)
+#   title, source required; source_url, report_date, affected_version optional
+#   verification  confirmed | historical_fixed | unresolved | unverified | server_side | user_config | os_limitation | feature_request
+#   severity      critical | high | medium | low
+#   status        open | fixed | wont_fix | not_applicable   (for MOBA-* entries: whether MyXterm is protected)
+#   regression    optional REG id that guards against it
+
+[[regression]]
+id = "REG-001"
+title = "SFTP initialization freeze"
+expected = "With SSH connected and SFTP failing or delayed, the terminal stays responsive and SFTP reports its own state."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-002"
+title = "Slow SFTP blocks UI"
+expected = "Under latency, loss and slow listings, the terminal, UI and unrelated sessions stay responsive."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-003"
+title = "File corruption"
+expected = "Random binary fixtures keep identical SHA-256 across transfer, retry and interruption; no false success."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-004"
+title = "Rapid tab switching"
+expected = "Switching sessions with pending listings never shows stale responses or acts on the wrong session."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-005"
+title = "Terminal resizing"
+expected = "Resizing during tmux, vim, screen and continuous output keeps correct PTY size, no corruption, no freeze."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-006"
+title = "Network interruption"
+expected = "Disconnect, VPN/Wi-Fi switch and server kill produce correct state transitions, useful diagnostics and controlled reconnect."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-007"
+title = "SSH agent recovery"
+expected = "Unavailable agent, expired identities and a locked vault lead to graceful recovery or an actionable error."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-008"
+title = "Duplicate authentication"
+expected = "Password, MFA and keyboard-interactive prompts appear once per connection when transport reuse is supported."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-009"
+title = "Large terminal output"
+expected = "Large bursts and extremely long lines keep memory bounded and the app responsive."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-010"
+title = "Remote editor conflict"
+expected = "A remote file modified by another client while editing is detected; nothing is silently overwritten."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-011"
+title = "RDP keyboard focus"
+expected = "Tabs, detached windows, fullscreen and multiple monitors keep correct keyboard and mouse focus."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-012"
+title = "Tunnel lifecycle"
+expected = "Repeated start/stop during connectivity failures leaves no orphan sockets or processes."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-013"
+title = "Configuration persistence"
+expected = "Interrupted writes and database damage are recoverable, with understandable errors."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-014"
+title = "Malicious terminal sequences"
+expected = "Malformed and hostile control sequences cause no local actions, crashes or uncontrolled allocations."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-015"
+title = "Session isolation"
+expected = "Terminating or crashing one transport leaves other sessions operational."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-016"
+title = "Path handling"
+expected = "Unicode, spaces, long paths, symlinks and traversal attempts are handled correctly with no unauthorized overwrites."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-017"
+title = "SFTP unavailable"
+expected = "On an SSH server without SFTP, the terminal is fully functional."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-018"
+title = "Sleep and wake"
+expected = "Sessions and tunnels across OS sleep show correct status, with no infinite retries."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-019"
+title = "Windows PTY compatibility"
+expected = "PowerShell, cmd and WSL get correct input, rendering, resize and cleanup."
+status = "not_implemented"
+platforms = ["windows"]
+
+[[regression]]
+id = "REG-020"
+title = "Linux display environments"
+expected = "X11 and Wayland give correct clipboard, keyboard, rendering and window behaviour."
+status = "not_implemented"
+platforms = ["linux"]
+
+[[regression]]
+id = "REG-021"
+title = "High-DPI environments"
+expected = "Retina, Windows scaling and Linux fractional scaling give a readable interface and correct coordinates."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-022"
+title = "Credential storage unavailable"
+expected = "With a missing or locked OS keyring: secure failure or explicit secure fallback, never plaintext."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-023"
+title = "Cross-platform path differences"
+expected = "Windows, Unix and network paths and separators are handled correctly per platform."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-024"
+title = "Application crash recovery"
+expected = "Killing the app during transfers and sessions leaves consistent state, cleanup and accurate recovery."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-025"
+title = "Untrusted import files"
+expected = "Malformed or malicious configuration imports are validated and rejected without unsafe execution."
+status = "not_implemented"

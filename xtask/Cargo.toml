@@ -1,0 +1,12 @@
+[package]
+name = "xtask"
+version = "0.0.0"
+publish = false
+description = "MyXterm developer tasks (cargo xtask <command>)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"

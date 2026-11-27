@@ -1,0 +1,944 @@
+# MyXterm feature matrix (machine-readable source of truth).
+# `cargo xtask status` validates this file and regenerates the numbers in docs/PROJECT_STATUS.md.
+# Seeded 2026-11-27 (T0.3) from docs/design/UI_SPEC.md §8 and the master prompt. M01 (T1.1) adds MobaXterm-derived rows
+# with source URLs, reference versions and editions.
+#
+# Fields (required: id, name, area, tier, status, test_status, source):
+#   id           AREA-NNN, unique
+#   tier         P0 | P1 | P2
+#   status       planned | in_progress | partial | implemented | verified | blocked | deferred
+#                ("verified" = implemented AND its tests pass on every applicable platform)
+#   test_status  none | partial | passing | failing
+#   platforms    optional list, default ["macos", "windows", "linux"]
+#   mobaxterm    optional: home | pro | both | none   (filled in T1.1)
+#   source       where the requirement comes from (spec section, URL)
+#   acceptance   optional acceptance criteria (required before status moves past planned)
+#   notes        optional
+
+# ---------- Application foundation & UI ----------
+[[feature]]
+id = "APP-001"
+name = "Native windows, native menus, high-DPI, multi-monitor, detachable windows"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §2; M04 T4.3"
+
+[[feature]]
+id = "APP-002"
+name = "Themes: dark, light, system, high-contrast; curated accents; independent terminal schemes + import"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §9; M03 T3.2"
+
+[[feature]]
+id = "APP-003"
+name = "Densities Compact/Comfortable/Spacious and chrome levels Full/Compact/Focus"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §2, §9"
+
+[[feature]]
+id = "APP-004"
+name = "Command box (palette + Go-to merged, Cmd+K / Ctrl+Shift+K)"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §3, §6"
+
+[[feature]]
+id = "APP-005"
+name = "Status bar, notification center, non-blocking toasts"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R1 §2.44"
+
+[[feature]]
+id = "APP-006"
+name = "First-run screen (no account) with update consent and import offers"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R1 §2.45; DES-002 §5.1"
+
+[[feature]]
+id = "APP-007"
+name = "Searchable settings with synonyms, reset, restart/reconnect markers, policy-lock state"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §5; mandate §20"
+
+[[feature]]
+id = "APP-008"
+name = "About screen (tool tab, developer credit, licenses viewer, copy version info)"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-002 §9; PROJECT_INFO.md"
+
+[[feature]]
+id = "APP-009"
+name = "Keyboard model: terminal owns Ctrl keys, Leader layer, presets, rebinding, profile export"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §6"
+
+[[feature]]
+id = "APP-010"
+name = "Workspace presets: Focus, Workstation, Operations, File Management, Investigation"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §14"
+
+[[feature]]
+id = "APP-011"
+name = "Offline / air-gapped mode (zero network calls) and \"Where is my data?\" page"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R2 §2h; mandate §27"
+
+[[feature]]
+id = "UPD-001"
+name = "Update checker: consent, signed metadata (two-key), mirrors, no tracking"
+area = "update"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "docs/architecture/UPDATE_SYSTEM.md; M04 T4.4"
+
+[[feature]]
+id = "UPD-002"
+name = "Update installer: swap at quit, snapshot + auto-rollback, 14-day revert"
+area = "update"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "docs/architecture/UPDATE_SYSTEM.md; M13 T13.3"
+
+# ---------- Terminal ----------
+[[feature]]
+id = "TERM-001"
+name = "Local shells via PTY/ConPTY (bash, zsh, fish, sh, PowerShell, cmd, WSL), no orphans"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.1"
+
+[[feature]]
+id = "TERM-002"
+name = "GPU renderer with damage tracking, frame pacing, software-render fallback"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.2; PERFORMANCE_BUDGET"
+
+[[feature]]
+id = "TERM-003"
+name = "Tabs: groups, pin, colors, badges, Open view (vertical inventory), move between windows"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.3; UI_SPEC §3"
+
+[[feature]]
+id = "TERM-004"
+name = "Nested split panes with keyboard navigation and resize"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.3"
+
+[[feature]]
+id = "TERM-005"
+name = "Bounded scrollback: hot ring + compressed cold tier, optional encrypted disk spill"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "PERFORMANCE_BUDGET rule 4"
+
+[[feature]]
+id = "TERM-006"
+name = "Scrollback search (plain/regex) with highlighting"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.4"
+
+[[feature]]
+id = "TERM-007"
+name = "Selection (word/line/rect), clipboard, OSC 52 off by default"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.4"
+
+[[feature]]
+id = "TERM-008"
+name = "OSC 8 hyperlinks with URL display and scheme confirmation"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.4"
+
+[[feature]]
+id = "TERM-009"
+name = "Multi-line / bracketed paste guard (always on for PROD)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §5"
+
+[[feature]]
+id = "TERM-010"
+name = "Command marks (OSC 133) and optional command blocks; classic mode default"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §16"
+
+[[feature]]
+id = "TERM-011"
+name = "OSC 7 working-directory tracking"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.4"
+
+[[feature]]
+id = "TERM-012"
+name = "IME/CJK composition, dead keys, Option-as-Meta, AltGr"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M05 T5.3"
+
+[[feature]]
+id = "TERM-013"
+name = "Screen-reader support for terminal output (scope per owner decision)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §12"
+notes = "Owner decision O-1 pending: proposed macOS in v1.0, Windows/Linux v1.x"
+
+[[feature]]
+id = "TERM-014"
+name = "Session logging to disk (timestamps, templates, rotation, loud failure)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R2 §2a"
+
+[[feature]]
+id = "TERM-015"
+name = "Keyword highlighting (built-in vendor rule sets + rules file)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R2 §2c"
+
+[[feature]]
+id = "TERM-016"
+name = "Special keys and terminal emulation settings (Break, keypad modes, backspace, TERM, charset)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R2 §2d"
+
+[[feature]]
+id = "TERM-017"
+name = "Identity strip on every pane (host, hops, environment, confidence); local collapse rules"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §3–4"
+
+[[feature]]
+id = "TERM-018"
+name = "Escape-sequence hardening + parser fuzzing"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "REG-014; M05 T5.4"
+
+[[feature]]
+id = "TERM-019"
+name = "Fonts: bundled monospace, fallback chain, Unicode/emoji widths, procedural box-drawing, ligatures opt-in"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §9"
+
+# ---------- SSH ----------
+[[feature]]
+id = "SSH-001"
+name = "Transport state machine with cancellation, timeouts, keepalive, IPv4/IPv6"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.1"
+
+[[feature]]
+id = "SSH-002"
+name = "Connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP)"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.1; DES-001 R1 §2.26"
+
+[[feature]]
+id = "SSH-003"
+name = "Password, keyboard-interactive, MFA/OTP authentication"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.2"
+
+[[feature]]
+id = "SSH-004"
+name = "Public-key auth: OpenSSH/PEM/PuTTY keys, encrypted keys"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.2"
+
+[[feature]]
+id = "SSH-005"
+name = "SSH agent support (ssh-agent, Pageant, Windows pipe, 1Password/Secretive)"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.2"
+
+[[feature]]
+id = "SSH-006"
+name = "SSH certificates and @cert-authority"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.2"
+
+[[feature]]
+id = "SSH-007"
+name = "FIDO/sk hardware keys with \"touch your key\" state"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.2; DES-001 R2 §2b"
+
+[[feature]]
+id = "SSH-008"
+name = "Host-key store (known_hosts compatible), first-use card, changed-key hard stop"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.2; UI_SPEC §11"
+
+[[feature]]
+id = "SSH-009"
+name = "Jump hosts (ProxyJump chains)"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.4"
+
+[[feature]]
+id = "SSH-010"
+name = "Proxies: SOCKS5, HTTP CONNECT, ProxyCommand (structured args)"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.4"
+
+[[feature]]
+id = "SSH-011"
+name = "OpenSSH config import (Include, wildcards, IdentityFile), read-only linking"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.4; UI_SPEC §7"
+
+[[feature]]
+id = "SSH-012"
+name = "Reconnect with backoff, sleep/wake and network-change handling, honest UX"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.5"
+
+[[feature]]
+id = "SSH-013"
+name = "Auth broker: one prompt per credential per connection, shared transport"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §3; REG-008"
+
+[[feature]]
+id = "SSH-014"
+name = "Keys, agent and known-hosts manager UI"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "DES-001 R2 §2b"
+
+[[feature]]
+id = "SSH-015"
+name = "Per-host legacy algorithm opt-in (never silent)"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M02 T2.4; M11 T11.6"
+
+[[feature]]
+id = "SSH-016"
+name = "OpenSSH-process transport fallback (GSSAPI, methods the embedded lib lacks)"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "PERF-001 §7.5"
+
+[[feature]]
+id = "SSH-017"
+name = "Agent forwarding with per-host warning"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.4"
+
+[[feature]]
+id = "SSH-018"
+name = "X11 forwarding (trusted/untrusted, Xauthority)"
+area = "ssh"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.2"
+
+[[feature]]
+id = "VAULT-001"
+name = "OS keychain abstraction (Keychain, Credential Manager/DPAPI, Secret Service/KWallet)"
+area = "vault"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.3"
+
+[[feature]]
+id = "VAULT-002"
+name = "Opt-in encrypted vault file fallback (never plaintext)"
+area = "vault"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.3; REG-022"
+
+[[feature]]
+id = "VAULT-003"
+name = "Vault locking, inactivity lock, optional biometric unlock"
+area = "vault"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M06 T6.3"
+
+# ---------- Files ----------
+[[feature]]
+id = "SFTP-001"
+name = "SFTP engine: separate channel, adaptive pipelining, streamed cancellable listings"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.1"
+
+[[feature]]
+id = "SFTP-002"
+name = "SCP fallback for SFTP-less devices"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.1; REG-017"
+
+[[feature]]
+id = "SFTP-003"
+name = "Files panel bound to connection identity; follow-terminal modes; nested-hop banner"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.3; UI_SPEC §3"
+
+[[feature]]
+id = "SFTP-004"
+name = "File operations: breadcrumbs, editable path, favorites/recent, chmod/chown, inline rename, previews"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.3; mandate §14"
+
+[[feature]]
+id = "SFTP-005"
+name = "Dual-pane local⇄remote mode"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "mandate §14"
+
+[[feature]]
+id = "SFTP-006"
+name = "External-editor open with safe save (remote-change detection, conflict sheet)"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.4a; REG-010"
+
+[[feature]]
+id = "XFER-001"
+name = "Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.2"
+
+[[feature]]
+id = "XFER-002"
+name = "Transfer integrity: temp + atomic rename, SHA-256 verification, success only after verify"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M08 T8.2; REG-003"
+
+# ---------- Tunnels, serial ----------
+[[feature]]
+id = "TUN-001"
+name = "Tunnel manager: local/remote/dynamic, groups, autostart, loopback default, conflict detection"
+area = "tunnels"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M09 T9.1; REG-012"
+
+[[feature]]
+id = "TUN-002"
+name = "Tunnel topology view"
+area = "tunnels"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "DES-001 R1 §2.28"
+
+[[feature]]
+id = "SER-001"
+name = "Serial console: discovery, hot-plug, line settings, BREAK, vendor presets"
+area = "serial"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M09 T9.1b; DES-001 R2 §1.1"
+
+# ---------- Sessions & workspaces ----------
+[[feature]]
+id = "SESS-001"
+name = "Session store for 10k+ sessions with in-memory fuzzy filter"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M07 T7.1"
+
+[[feature]]
+id = "SESS-002"
+name = "Folders with inherited defaults, favorites, recent, tags, environments, bulk edit"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M07 T7.1"
+
+[[feature]]
+id = "SESS-003"
+name = "Linked TOML folders, local overrides, export to TOML tree"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §7"
+
+[[feature]]
+id = "SESS-004"
+name = "Quick connect, ssh:// URI handler, paste-to-connect with interpreted card"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §15"
+
+[[feature]]
+id = "SESS-005"
+name = "Import MobaXterm sessions (first-run hero flow)"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "M07 T7.2; DES-001 R2 §2i"
+
+[[feature]]
+id = "SESS-006"
+name = "Import PuTTY sessions"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M07 T7.2"
+
+[[feature]]
+id = "SESS-007"
+name = "Import CSV/JSON and native backup/restore"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M07 T7.2"
+
+[[feature]]
+id = "SESS-008"
+name = "Import SecureCRT and Royal TS exports"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M07 T7.2"
+
+[[feature]]
+id = "WS-001"
+name = "Workspaces: save/restore layouts with cold tabs, switch, templates"
+area = "workspaces"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "M07 T7.3; DES-001 R2 §2g"
+
+[[feature]]
+id = "SAFE-001"
+name = "Production safety policy (tags, bands, behaviour defaults) with its own test suite"
+area = "safety"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §5"
+
+[[feature]]
+id = "SAFE-002"
+name = "Input lock / observe mode"
+area = "safety"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §5"
+
+# ---------- P1 ----------
+[[feature]]
+id = "EDIT-001"
+name = "Built-in remote editor (syntax, encodings, large files, safe save)"
+area = "editor"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M08 T8.4"
+
+[[feature]]
+id = "EDIT-002"
+name = "Diff / compare view (configs, outputs, routing tables)"
+area = "editor"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M08 T8.4; M11 T11.3"
+
+[[feature]]
+id = "AUTO-001"
+name = "Snippets and macros (variables, prompt detection, no credential recording)"
+area = "automation"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M09 T9.2"
+
+[[feature]]
+id = "AUTO-002"
+name = "Run on N hosts (preview, canary, per-host results with diff)"
+area = "automation"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M09 T9.3; DES-001 R2 §2e"
+
+[[feature]]
+id = "AUTO-003"
+name = "Live broadcast input with safeguards (ships after AUTO-002)"
+area = "automation"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M09 T9.3"
+
+[[feature]]
+id = "PROTO-001"
+name = "Telnet sessions"
+area = "protocols"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M10 T10.1"
+
+[[feature]]
+id = "PROTO-002"
+name = "Mosh via external mosh-client"
+area = "protocols"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M10 T10.2"
+
+[[feature]]
+id = "TOOL-001"
+name = "Network toolbox (ping, traceroute/MTR, DNS, TLS inspect, port test, subnet calc, WoL…)"
+area = "toolbox"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M11 T11.1"
+
+[[feature]]
+id = "TOOL-002"
+name = "Large log viewer (mmap, background index, 10 GB)"
+area = "toolbox"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M11 T11.3"
+
+[[feature]]
+id = "SRCH-001"
+name = "Unified search (sessions, notes, tags, snippets, tunnels, workspaces, logs)"
+area = "search"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M11 T11.5"
+
+[[feature]]
+id = "APPL-001"
+name = "Network-appliance profiles (pagers, prompts, SCP-only, highlighting)"
+area = "appliances"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "M11 T11.6"
+
+[[feature]]
+id = "POL-001"
+name = "Policy file (locks safety defaults, disables features)"
+area = "enterprise"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "UI_SPEC §5; M12 T12.1"
+
+[[feature]]
+id = "HL-001"
+name = "Graphical keyword-highlighting rules editor"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "DES-001 R2 §1.1"
+
+# ---------- P2 ----------
+[[feature]]
+id = "PROTO-003"
+name = "Embedded RDP sessions"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.3"
+
+[[feature]]
+id = "PROTO-004"
+name = "Embedded VNC sessions"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.3"
+
+[[feature]]
+id = "PROTO-005"
+name = "X11 server detection and status (XQuartz, WSLg, VcXsrv, native)"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.2"
+
+[[feature]]
+id = "PROTO-006"
+name = "FTP/FTPS as a Files back end"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.4"
+
+[[feature]]
+id = "PROTO-007"
+name = "S3 / S3-compatible storage as a Files back end"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.4"
+
+[[feature]]
+id = "PROTO-008"
+name = "Browser sessions (only if the ADR approves the security boundary)"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M10 T10.5"
+
+[[feature]]
+id = "SRV-001"
+name = "Built-in servers (TFTP, HTTP; others only if justified), off by default"
+area = "servers"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M11 T11.4"
+
+[[feature]]
+id = "MON-001"
+name = "Remote monitoring (separate channel, capability discovery)"
+area = "monitoring"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M11 T11.2"
+
+[[feature]]
+id = "INC-001"
+name = "Incident investigation workspace (bookmarks, timeline, evidence export)"
+area = "incident"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M11 T11.5"
+
+[[feature]]
+id = "REC-001"
+name = "Session recording and replay"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "DES-001 R1 §7.5"
+
+[[feature]]
+id = "API-001"
+name = "Local automation CLI / IPC (per-user, no network listener)"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M12 T12.2"
+
+[[feature]]
+id = "PLUG-001"
+name = "Plugin system (capability-based, isolated)"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M12 T12.3"
+
+[[feature]]
+id = "ENT-001"
+name = "OS-native managed configuration (MDM, GPO, /etc)"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M12 T12.1"
+
+[[feature]]
+id = "AI-001"
+name = "Optional local AI assistant (off by default, no affordances when off)"
+area = "ai"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "M12 T12.4"

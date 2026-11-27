@@ -9,13 +9,13 @@ confirmed / historical-fixed / unverified / feature request; never copy propriet
 Inventory: every session type & its settings, terminal settings, SSH auth/advanced, SFTP/SCP, remote edit, monitoring, X11, RDP, VNC,
 serial, mosh, telnet, FTP, S3, local shells/WSL, session mgmt, import/export, macros, multi-exec, tunnels, network servers & tools,
 editor, plugins, shortcuts, CLI options, Pro deployment options.
-**Output** `docs/research/MOBAXTERM_FEATURE_MATRIX.md` + rows in `features.yaml` (assign tier P0/P1/P2 and platform applicability).
+**Output** `docs/research/MOBAXTERM_FEATURE_MATRIX.md` + rows in `features.toml` (assign tier P0/P1/P2 and platform applicability).
 **Gate** ≥ 95 % of documented features have an ID; each has a source URL.
 
 ## T1.2 Known bugs & pain points
 **Do** Reddit (r/mobaxterm, r/sysadmin, r/networking, r/linuxadmin), Stack Exchange sites, GitHub issues, vendor communities (CyberArk, Check Point), Mobatek release notes.
 Topics: V2 §9 list (freezes, SFTP stalls/corruption, duplicate MFA prompts, bastions, resize, Unicode, clipboard, tmux, sleep/wake, VPN switching, leaks, CPU, RDP focus/scaling, X11, serial…).
-**Output** `docs/research/MOBAXTERM_BUG_DATABASE.md`, `USER_PAIN_POINTS.md`, rows in `bugs.yaml`; every confirmed relevant defect → a `REG-xxx` regression requirement (start from V2 REG-001…025).
+**Output** `docs/research/MOBAXTERM_BUG_DATABASE.md`, `USER_PAIN_POINTS.md`, rows in `bugs.toml`; every confirmed relevant defect → a `REG-xxx` regression requirement (start from V2 REG-001…025).
 **Gate** Each bug has verification status + regression test ID or "not testable: reason".
 
 ## T1.3 Competitive analysis
