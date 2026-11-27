@@ -67,3 +67,11 @@ Fable's review `docs/reviews/ssh/SSH_ENGINE_R1.md` (gate "SSH"): 4 blockers, 9 m
 `docs/reviews/ssh/SSH_ENGINE_R1_response.md`. B1–B4, M1–M4, M6 and M9 are fixed; M7 and M8 are partly fixed. Deferred with reasons: M7 cache
 (needs a benchmark first), F10, F11, F15, F17 pipe-owner check, F20. One deviation, recorded in ADR-0004 point 5: forwards stay on the
 interim byte-capped pump instead of russh's stream, and the tunnel manager is gated on consumer-driven windows.
+
+## PTY tap + Files R1 resolution summary (Claude assessment)
+Fable's review `docs/reviews/terminal/PTY_TAP_AND_FILES_R1.md` (gates "terminal engine", "SFTP/transfer"): 3 blockers, 7 majors.
+Claude's response with the test for each fix: `docs/reviews/terminal/PTY_TAP_AND_FILES_R1_response.md`. B1, B2, B3 (logic), M1, M2,
+M3, M5, M6 part 2 and M7 are fixed; M4 partly. Decisions: the PTY tap moves to `crates/pty-tap` so `myxterm-terminal` is
+`forbid(unsafe)` again; remote commands are constants with data out of band (ADR-0006); inline rename is not confirmed on PROD
+(never replaces, reversible). Deferred with reasons in the response: M6 part 1 measurements, restore action for `*.myxterm-old`,
+owner/sticky checks before descending, follow suspension during drags, the "needs answer" tab mark.

@@ -3,6 +3,13 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- Files transfers (Fable review PTY_TAP_AND_FILES_R1): every transfer now uses its own random hidden temporary file and never deletes an existing one, so two tabs downloading the same name can't commit each other's bytes; verification goes through the open file; SHA-256 is on by default. Overwrite replaces only the version the card showed (it asks again if the file changed), new names can't clobber (hard link), a failed replace says where both files are, and replaced files keep their permissions and symlinks.
+- Conflict, delete and new chmod confirmations work from the keyboard (Tab/arrows, Enter/Space, Esc = safe choice); on PROD they show the PROD plate, have no Enter default and need a second press for Overwrite/Delete/chmod. A pending question no longer stalls the rest of the transfer queue.
+- Open terminal here sends the folder as data (base64) to a constant script, safe under every login shell (tested with sh, bash, zsh, dash, tcsh).
+- OSC 7: exact host matching only (no short-name or first-octet matches), invisible Unicode format characters refused, reports coalesced (no allocation, no queue growth under a flood). The PTY tap moved to its own crate; the terminal crate forbids `unsafe` again.
+- Recursive delete refuses a folder that turned into a link while deleting and keeps its 10,000-item cap while deleting; chmod refuses symlinks.
+
 ### Added
 - Themes (Fable UI R2 #2): Dark, Light, High contrast and Follow system (View menu, palette); the choice is saved in settings.toml; the terminal scheme switches with it (Night / Day / High contrast). Colour constants are roles mapped per theme in one place, with a test that every theme meets 4.5:1 text (7:1 in high contrast) and 3:1 control borders on every plane. Control borders and the LOCAL band were raised to >= 3:1 in dark too.
 - Hosts list view: Cards / List switch on the Hosts tab; the list is virtualized (name, address, folder, environment, open dot, band) and is the default above 200 hosts.
