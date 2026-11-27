@@ -66,7 +66,7 @@ Until then, docs state that safety defaults are per-user.
 - When a terminal has focus it owns the keyboard: on Win/Linux the app never takes `Ctrl+letter`, `Alt+letter`, bare F-keys or `Esc`; on macOS never `Ctrl+key` (or `Opt+key` with Option-as-Meta). Only Shift-qualified chords are taken.
 - App modifier: `Cmd` on macOS, `Ctrl+Shift` on Windows/Linux. No `Ctrl+Alt+key` (AltGr). Avoid `Ctrl+Shift+U/E` (IBus).
 - **Leader** `Cmd+;` / `Ctrl+Shift+Space`: tmux-like layer, which-key panel, no timeout, unmapped keys discarded.
-- Final core bindings (DES-003 C1): **the box `Cmd+K` / `Ctrl+Shift+K`** (never bare `Ctrl+K`: it's readline kill-line / nano cut; `Cmd+O`, `Cmd+P`, `Cmd+Shift+P` / `Ctrl+Shift+O`, `Ctrl+Shift+P` stay as aliases) ·
+- Final core bindings (DES-003 C1, owner-accepted 2026-11-27): **the box `Cmd+K` / `Ctrl+Shift+K`** (never bare `Ctrl+K`: it's readline kill-line / nano cut; `Cmd+O`, `Cmd+P`, `Cmd+Shift+P` / `Ctrl+Shift+O`, `Ctrl+Shift+P` stay as aliases) ·
   clear scrollback `Cmd+Shift+K` / `Ctrl+Shift+Delete` · Find in scrollback `Cmd+F` / `Ctrl+Shift+F` · **Unified search `Cmd+Shift+F` / `Ctrl+Shift+G`** · Files dock `Cmd+Shift+L` / `Ctrl+Shift+L` ·
   rest per R1 §4.2.
 - No background event ever moves keyboard focus (automated invariant test). `Esc` never leaves a terminal. Presets: Default, tmux, MobaXterm, PuTTY, iTerm.
