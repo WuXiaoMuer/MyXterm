@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Type floor (UI_SPEC §9, Fable UI R2 #4): `size::CAPTION` 12 px for hints and captions, `size::TAG` 11 px (12 px on Windows) for tags and keycaps; no 10 px text left in the workspace, Tunnels and Network tools (Credentials, Files, editor follow after their open work merges).
 - Tunnels: the SSH server is chosen with a search over saved sessions (environment shown) or an explicit user@host; nothing is preselected, so a tunnel never silently rides a PROD host (Fable UI R2 #3).
 - Keyboard: Tab / Shift-Tab move between buttons, toolbar, tabs, host cards, tiles, menu rows and tool chips (not inside terminals or text fields); a visible ring shows the keyboard focus; Enter / Space press the focused control (Fable UI R2 #1).
 - Multi-input safety (Fable UI R2 B1): PROD panes excluded by default (badge), include them only via a second click in the persistent MULTI-INPUT strip (N of M panes, Stop); focus ring separate from the participation ring.

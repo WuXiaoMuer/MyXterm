@@ -812,7 +812,7 @@ impl Workspace {
                                 .child(
                                     div()
                                         .flex_1()
-                                        .text_size(px(11.0))
+                                        .text_size(px(size::CAPTION))
                                         .text_color(c(color::TEXT_TERTIARY))
                                         .child(if prod {
                                             "PROD · tab to Close, then ↩ · esc cancels"
@@ -986,7 +986,7 @@ impl Workspace {
                     .bg(c(color::SURFACE))
                     .text_size(px(size::UI_TEXT))
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child(div().text_size(px(11.0)).font_weight(FontWeight::SEMIBOLD).pb_2().child("FILES"))
+                    .child(div().text_size(px(size::CAPTION)).font_weight(FontWeight::SEMIBOLD).pb_2().child("FILES"))
                     .child(if local {
                         format!("Files are shown for SSH sessions. This tab is a local shell: use {} for local files.", crate::platform::file_manager())
                     } else {
@@ -1433,7 +1433,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .text_size(px(11.0))
+                    .text_size(px(size::CAPTION))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(label)
@@ -1620,7 +1620,7 @@ impl Workspace {
                     .justify_between()
                     .border_t_1()
                     .border_color(c(color::SEPARATOR))
-                    .text_size(px(11.0))
+                    .text_size(px(size::CAPTION))
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(format!("{total} host{}", if total == 1 { "" } else { "s" }))
                     .child(hint(
@@ -1734,7 +1734,7 @@ impl Workspace {
                     .whitespace_nowrap()
                     .text_ellipsis()
                     .font_family(theme::MONO_FONT)
-                    .text_size(px(11.0))
+                    .text_size(px(size::CAPTION))
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(detail),
             )
@@ -2448,7 +2448,7 @@ pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
         .flex()
         .items_center()
         .rounded(px(2.0))
-        .text_size(px(10.0))
+        .text_size(px(size::TAG))
         .font_family(theme::UI_FONT)
         .font_weight(FontWeight::SEMIBOLD)
         .when(filled, |d| d.bg(c(col)).text_color(c(color::ON_FILL)))
@@ -2486,7 +2486,7 @@ pub(crate) fn keycap(k: &'static str) -> gpui::Div {
         .border_color(c(color::SEPARATOR_STRONG))
         .bg(c(color::SURFACE))
         .font_family(theme::MONO_FONT)
-        .text_size(px(11.0))
+        .text_size(px(size::TAG))
         .text_color(c(color::TEXT_SECONDARY))
         .child(k)
 }
@@ -2761,7 +2761,7 @@ impl Workspace {
                                     .flex()
                                     .gap_1()
                                     .items_center()
-                                    .text_size(px(11.0))
+                                    .text_size(px(size::CAPTION))
                                     .text_color(c(color::TEXT_TERTIARY))
                                     .when_some(e.environment.clone(), |d, env| {
                                         d.child(env_plate(&env, true))
@@ -2945,7 +2945,7 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .text_size(px(11.0))
+            .text_size(px(size::CAPTION))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(c(color::TEXT_TERTIARY))
             .child(icon(
@@ -3598,7 +3598,7 @@ impl Workspace {
                                 .px_3()
                                 .pt_2()
                                 .pb_1()
-                                .text_size(px(10.0))
+                                .text_size(px(size::CAPTION))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT_TERTIARY))
                                 .child(cmd.section),
@@ -3612,7 +3612,7 @@ impl Workspace {
                                     .ml_auto()
                                     .pl_4()
                                     .font_family(theme::MONO_FONT)
-                                    .text_size(px(11.0))
+                                    .text_size(px(size::CAPTION))
                                     .text_color(c(color::TEXT_TERTIARY))
                                     .child(cmd.shortcut),
                             )
@@ -3665,7 +3665,7 @@ impl Workspace {
                         div()
                             .px_3()
                             .py_1()
-                            .text_size(px(11.0))
+                            .text_size(px(size::CAPTION))
                             .text_color(c(color::TEXT_TERTIARY))
                             .child("Passwords are never imported."),
                     );
@@ -3678,7 +3678,7 @@ impl Workspace {
                         div()
                             .px_3()
                             .py_1()
-                            .text_size(px(11.0))
+                            .text_size(px(size::CAPTION))
                             .text_color(c(color::TEXT_TERTIARY))
                             .child(format!(
                                 "{} · {n} session{}",
@@ -4217,7 +4217,7 @@ impl Workspace {
                             .flex()
                             .justify_end()
                             .font_family(theme::MONO_FONT)
-                            .text_size(px(11.0))
+                            .text_size(px(size::CAPTION))
                             .text_color(c(color::TEXT_TERTIARY))
                             .child(right),
                     ),
@@ -4276,7 +4276,7 @@ impl Workspace {
                                 .pt_1()
                                 .flex()
                                 .gap_3()
-                                .text_size(px(11.0))
+                                .text_size(px(size::CAPTION))
                                 .text_color(c(color::TEXT_TERTIARY))
                                 .child(hint(&["↑", "↓"], "choose"))
                                 .child(hint(&["↩"], "run"))

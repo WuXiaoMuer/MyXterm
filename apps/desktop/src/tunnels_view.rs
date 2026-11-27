@@ -596,7 +596,7 @@ impl TunnelsView {
                         .flex()
                         .items_center()
                         .gap_1()
-                        .text_size(px(11.0))
+                        .text_size(px(size::CAPTION))
                         .text_color(c(color::TEXT_TERTIARY))
                         .child(keycap("↩"))
                         .child(" save   ")
@@ -729,7 +729,7 @@ impl Render for TunnelsView {
                                             .child(
                                                 div()
                                                     .font_family(theme::MONO_FONT)
-                                                    .text_size(px(11.0))
+                                                    .text_size(px(size::CAPTION))
                                                     .text_color(c(color::TEXT_TERTIARY))
                                                     .child(format!("{} · via {carrier}", t.summary())),
                                             ),
@@ -765,7 +765,7 @@ impl Render for TunnelsView {
                                     ),
                             )
                             .when_some(detail, |d, r| {
-                                d.child(div().pl_1().text_size(px(11.0)).text_color(c(color::ERROR)).child(r))
+                                d.child(div().pl_1().text_size(px(size::CAPTION)).text_color(c(color::ERROR)).child(r))
                             })
                             .when_some(
                                 self.last_log.get(&id3).filter(|_| !matches!(state, State::Up)).cloned(),
@@ -774,7 +774,7 @@ impl Render for TunnelsView {
                                         div()
                                             .pl_1()
                                             .font_family(theme::MONO_FONT)
-                                            .text_size(px(11.0))
+                                            .text_size(px(size::CAPTION))
                                             .text_color(c(color::TEXT_TERTIARY))
                                             .overflow_hidden()
                                             .whitespace_nowrap()

@@ -501,7 +501,7 @@ impl NettoolsView {
                         .flex()
                         .items_center()
                         .gap_1()
-                        .text_size(px(11.0))
+                        .text_size(px(size::CAPTION))
                         .text_color(c(color::TEXT_TERTIARY))
                         .child(keycap("↩"))
                         .child(if self.tool == Tool::Wol {

@@ -38,6 +38,10 @@ pub mod size {
     pub const BAND: f32 = 3.0;
     pub const UI_TEXT: f32 = 13.0;
     pub const UI_SECONDARY: f32 = 12.0;
+    /// Hints, captions, shortcuts in menus (UI_SPEC §9: never below 12 px for tertiary text).
+    pub const CAPTION: f32 = 12.0;
+    /// Tags, badges, keycaps: 11 px, but 12 px on Windows (RF-2: the floor there is 12 px everywhere).
+    pub const TAG: f32 = if cfg!(windows) { 12.0 } else { 11.0 };
     pub const TERMINAL_FONT: f32 = 13.0;
     pub const TERMINAL_FONT_MIN: f32 = 8.0;
     pub const TERMINAL_FONT_MAX: f32 = 32.0;
