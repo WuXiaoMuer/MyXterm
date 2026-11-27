@@ -415,7 +415,7 @@ fn unverified_box(lines: Vec<String>) -> gpui::Div {
         .flex_col()
         .gap(px(2.0))
         .p_2()
-        .rounded(px(4.0))
+        .rounded(px(size::R_SM))
         .border_1()
         .border_color(c(color::SEPARATOR_STRONG))
         .bg(c(color::SURFACE))
@@ -555,7 +555,7 @@ impl AuthPane {
                     .px_2()
                     .flex()
                     .items_center()
-                    .rounded(px(5.0))
+                    .rounded(px(size::R_MD))
                     .border_1()
                     .border_color(c(color::CONTROL_BORDER))
                     .bg(c(color::APP))
@@ -749,7 +749,7 @@ impl AuthPane {
                 .gap_2()
                 .bg(c(color::RAISED))
                 .border_1()
-                .border_color(c(color::SEPARATOR_STRONG))
+                .border_color(c(color::BORDER))
                 .rounded(px(6.0))
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT_SECONDARY))
@@ -803,7 +803,7 @@ impl AuthPane {
                         NoteLevel::Warn => color::WARN,
                         NoteLevel::Info => color::SEPARATOR_STRONG,
                     }))
-                    .rounded(px(5.0))
+                    .rounded(px(size::R_MD))
                     .text_size(px(size::UI_SECONDARY))
                     .child(icon(
                         match n.level {

@@ -866,7 +866,7 @@ impl CredentialsView {
                         col = col.child(
                             div()
                                 .p_2()
-                                .rounded(px(4.0))
+                                .rounded(px(size::R_SM))
                                 .bg(c(color::SURFACE))
                                 .font_family(crate::theme::MONO_FONT)
                                 .text_size(px(size::CAPTION))
@@ -912,7 +912,7 @@ impl CredentialsView {
                 .px_2()
                 .flex()
                 .items_center()
-                .rounded(px(5.0))
+                .rounded(px(size::R_MD))
                 .cursor_pointer()
                 .border_1()
                 .border_color(c(if on {
@@ -940,7 +940,7 @@ impl CredentialsView {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .rounded(px(5.0))
+                    .rounded(px(size::R_MD))
                     .cursor_pointer()
                     .border_1()
                     .border_color(c(if on {
@@ -982,7 +982,7 @@ impl CredentialsView {
             .rounded(px(8.0))
             .bg(c(color::RAISED))
             .border_1()
-            .border_color(c(color::SEPARATOR_STRONG))
+            .border_color(c(color::BORDER))
             .flex()
             .flex_col()
             .gap_2()
@@ -1082,7 +1082,7 @@ impl CredentialsView {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(4.0))
+                            .rounded(px(size::R_SM))
                             .border_1()
                             .border_color(c(if on { color::ACCENT } else { color::CONTROL_BORDER }))
                             .when(on, |d| d.bg(c(color::ACCENT)).child(icon("check", 12.0, color::ON_FILL))),
