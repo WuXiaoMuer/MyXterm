@@ -29,7 +29,7 @@ const BAR_H: f32 = 28.0;
 const COLUMNS_H: f32 = 24.0;
 const FOOTER_H: f32 = 24.0;
 const SIZE_W: f32 = 52.0;
-const MODIFIED_W: f32 = 56.0;
+const MODIFIED_W: f32 = 64.0;
 const PERMS_W: f32 = 62.0;
 const GAP: f32 = 6.0;
 /// Row chrome outside the name column: margins, padding, icon, gaps and the three fact columns.
@@ -935,8 +935,18 @@ fn modified_label(mtime: Option<u32>, now: u64) -> String {
             _ => {}
         }
     }
+    // Like `ls -l`: "Sep 17" this year, "Apr 2024" otherwise; fits the narrow dock column.
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
     let (y, m, d) = civil_from_days((t / 86_400) as i64);
-    format!("{y:04}-{m:02}-{d:02}")
+    let (this_year, _, _) = civil_from_days((now / 86_400) as i64);
+    let month = MONTHS[(m.clamp(1, 12) - 1) as usize];
+    if y == this_year {
+        format!("{month} {d}")
+    } else {
+        format!("{month} {y}")
+    }
 }
 
 /// `rwxr-xr-x`, with setuid/setgid/sticky as `s`/`S`/`t`/`T`.
@@ -2376,11 +2386,16 @@ mod tests {
         assert_eq!(modified_label(Some((now - 125) as u32), now), "2 min");
         assert_eq!(modified_label(Some((now - 3 * 3600) as u32), now), "3 h");
         assert_eq!(modified_label(Some((now - 6 * 86_400) as u32), now), "6 d");
-        assert_eq!(modified_label(Some(1_700_000_000), now), "2023-11-14");
-        assert_eq!(modified_label(Some(0), now), "1970-01-01");
+        assert_eq!(modified_label(Some(1_700_000_000), now), "Nov 2023");
+        assert_eq!(modified_label(Some(0), now), "Jan 1970");
+        assert_eq!(
+            modified_label(Some(1_750_000_000), now),
+            "Jun 15",
+            "same year: month and day"
+        );
         assert_eq!(
             modified_label(Some((now + 86_400) as u32), now),
-            "2025-11-25",
+            "Nov 25",
             "future (clock skew) shows the date"
         );
         assert_eq!(modified_label(None, now), "");

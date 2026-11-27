@@ -80,6 +80,7 @@ pub struct TextInput {
     is_selecting: bool,
     mono: bool,
     max_len: usize,
+    first_line_paste: bool,
 }
 
 impl TextInput {
@@ -186,7 +187,13 @@ impl TextInput {
 
     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(None, &text.replace("\n", " "), window, cx);
+            let text = if self.first_line_paste {
+                // A paste can never smuggle a second line (UI_SPEC §15 paste-to-connect).
+                text.lines().next().unwrap_or("").trim().to_string()
+            } else {
+                text.replace('\n', " ")
+            };
+            self.replace_text_in_range(None, &text, window, cx);
         }
     }
 
@@ -688,12 +695,19 @@ impl TextInput {
             is_selecting: false,
             mono: false,
             max_len: 1024,
+            first_line_paste: false,
         }
     }
 
     /// Monospace text (hosts, paths, commands).
     pub fn mono(mut self) -> Self {
         self.mono = true;
+        self
+    }
+
+    /// Paste keeps only the first line (connection fields).
+    pub fn first_line_paste(mut self) -> Self {
+        self.first_line_paste = true;
         self
     }
 

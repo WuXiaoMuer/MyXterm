@@ -61,9 +61,8 @@ impl Tab {
 }
 
 struct QuickConnectBox {
-    text: String,
+    input: Entity<TextInput>,
     error: Option<String>,
-    focus: FocusHandle,
 }
 
 /// One visible row of the Sessions tree.
@@ -415,66 +414,62 @@ impl Workspace {
     }
 
     fn open_quick_connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
-        self.quick = Some(QuickConnectBox {
-            text: String::new(),
-            error: None,
-            focus,
+        let input = cx.new(|cx| {
+            TextInput::new(
+                "admin@192.0.2.10  ·  ssh -p 2222 root@host  ·  ssh://user@host",
+                "",
+                cx,
+            )
+            .mono()
+            .first_line_paste()
+            .max_len(512)
         });
+        window.focus(&input.focus_handle(cx), cx);
+        self._subs.push(
+            cx.subscribe(&input, |ws, _, _: &crate::text_input::InputEvent, cx| {
+                if let Some(q) = ws.quick.as_mut() {
+                    q.error = None;
+                }
+                cx.notify();
+            }),
+        );
+        self.quick = Some(QuickConnectBox { input, error: None });
         cx.notify();
     }
 
+    /// Enter connects, secondary+Enter saves and connects, Esc cancels. Typing goes to the text field (IME-safe).
     fn quick_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         let Some(q) = self.quick.as_mut() else { return };
-        cx.stop_propagation();
-        if k.modifiers.secondary(cx) && k.key == "v" {
-            if let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) {
-                // Paste-to-connect: only the first line, never submitted automatically (UI_SPEC §15).
-                q.text.push_str(text.lines().next().unwrap_or("").trim());
-                q.error = None;
-                cx.notify();
-            }
-            return;
-        }
         match k.key.as_str() {
             "escape" => {
                 self.quick = None;
                 self.activate(self.active, window, cx);
             }
-            "enter" => match connect::parse(&q.text) {
-                Ok(target) => {
-                    let save = k.modifiers.secondary(cx);
-                    self.quick = None;
-                    let mut session = None;
-                    if save {
-                        match self.save_target(&target) {
-                            Ok(id) => session = Some(id),
-                            Err(e) => self.banner = Some(format!("Couldn't save the session: {e}")),
+            "enter" => {
+                let text = q.input.read(cx).text();
+                match connect::parse(&text) {
+                    Ok(target) => {
+                        let save = k.modifiers.secondary(cx);
+                        self.quick = None;
+                        let mut session = None;
+                        if save {
+                            match self.save_target(&target) {
+                                Ok(id) => session = Some(id),
+                                Err(e) => {
+                                    self.banner = Some(format!("Couldn't save the session: {e}"))
+                                }
+                            }
                         }
+                        let cmd = target.command();
+                        self.open_terminal(cmd, Identity::Ssh(target), session, window, cx);
                     }
-                    let cmd = target.command();
-                    self.open_terminal(cmd, Identity::Ssh(target), session, window, cx);
-                }
-                Err(e) => q.error = Some(e),
-            },
-            "backspace" => {
-                q.text.pop();
-                q.error = None;
-            }
-            _ if !k.modifiers.platform && !k.modifiers.control && !k.modifiers.alt => {
-                if let Some(ch) = k
-                    .key_char
-                    .as_deref()
-                    .filter(|s| !s.chars().any(char::is_control))
-                {
-                    q.text.push_str(ch);
-                    q.error = None;
+                    Err(e) => q.error = Some(e),
                 }
             }
-            _ => {}
+            _ => return,
         }
+        cx.stop_propagation();
         cx.notify();
     }
 
@@ -1173,16 +1168,9 @@ impl Workspace {
 
     fn quick_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let q = self.quick.as_ref()?;
-        let placeholder = q.text.is_empty();
-        let shown = if placeholder {
-            "admin@10.0.0.1  ·  ssh -p 2222 root@host  ·  ssh://user@host".to_string()
-        } else {
-            format!("{}▏", q.text)
-        };
         Some(
             div().absolute().top(px(size::TAB_BAR + 16.0)).left_0().right_0().flex().justify_center().child(
                 div()
-                    .track_focus(&q.focus)
                     .on_key_down(cx.listener(Self::quick_key))
                     .w(px(640.0))
                     .p_3()
@@ -1196,18 +1184,7 @@ impl Workspace {
                     .gap_2()
                     .text_size(px(size::UI_TEXT))
                     .child(div().font_weight(FontWeight::SEMIBOLD).text_color(c(color::TEXT)).child("Connect (SSH)"))
-                    .child(
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(c(color::ACCENT))
-                            .rounded(px(4.0))
-                            .bg(c(color::TERMINAL))
-                            .font_family(theme::MONO_FONT)
-                            .text_color(c(if placeholder { color::TEXT_TERTIARY } else { color::TEXT }))
-                            .child(shown),
-                    )
+                    .child(q.input.clone())
                     .when_some(q.error.clone(), |d, e| d.child(div().text_color(c(color::ERROR)).child(e)))
                     .child(div().text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT_TERTIARY)).child(
                         format!("Enter: connect   ·   {m}+Enter: save to Sessions and connect   ·   Esc: cancel   ·   {m}+V pastes the first line only", m = crate::platform::SECONDARY),
@@ -1343,7 +1320,7 @@ impl Render for Workspace {
                             .when(self.files_open, |d| {
                                 d.child(
                                     div()
-                                        .w(px(340.0))
+                                        .w(px(380.0))
                                         .flex_none()
                                         .border_l_1()
                                         .border_color(c(color::SEPARATOR))
