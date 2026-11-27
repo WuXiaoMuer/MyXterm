@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14 # arm64
+          - os: macos-15 # arm64 (macos-14 is retired: "configuration not supported")
             test-scope: --workspace
           - os: windows-latest # x86_64
             test-scope: --workspace --exclude myxterm-desktop
