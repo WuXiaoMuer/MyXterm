@@ -1,7 +1,7 @@
 //! Connection setup: TCP or jump channel, key exchange with host-key verification, authentication through the broker.
 
 use crate::broker::{
-    Answer, AuthOutcome, DynBroker, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
+    Answer, AuthOutcome, ConnectPhase, DynBroker, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
     MAX_KBD_PROMPTS, Notice, Prompt, PromptKind, PromptKindTag, Unverified,
 };
 use crate::channel::ChannelStream;
@@ -522,6 +522,8 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         ended: ended_tx,
     };
     let rcfg = russh_config(cfg, &known.known_algorithms(&hop_cfg.host, hop_cfg.port));
+    let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));
+    phase(ConnectPhase::Connecting);
 
     let handshake = match prev {
         None => {
@@ -540,6 +542,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                 source,
             })?;
             let _ = tcp.set_nodelay(true);
+            phase(ConnectPhase::KeyExchange);
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
                 .await
         }
@@ -566,6 +569,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             })?;
             // Pumped, so a slow inner hop can never stall the outer transport (B1).
             let stream = ChannelStream::new(ch, cfg.channel_byte_cap, rt);
+            phase(ConnectPhase::KeyExchange);
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, stream, handler))
                 .await
         }
@@ -598,9 +602,10 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             message: "host key was not verified".into(),
         })?;
 
+    phase(ConnectPhase::Authenticating);
     let mut asker = Asker {
         label: label.clone(),
-        broker,
+        broker: broker.clone(),
         gate: gate.clone(),
         host_key: host_key.clone(),
         host_key_status,
@@ -632,6 +637,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         Some(Err(e)) => return fail(e).await,
         Some(Ok(d)) => d,
     };
+    broker.notice_dyn(&label, Notice::Phase(ConnectPhase::Authenticated));
 
     let (banner, negotiated) = shared
         .lock()

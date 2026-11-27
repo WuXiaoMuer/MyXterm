@@ -210,6 +210,40 @@ pub struct SshOptions {
     /// `ConnectTimeout` in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connect_timeout_secs: Option<u32>,
+    /// Which SSH implementation opens the terminal. Written only when it differs from this platform's default.
+    #[serde(default, skip_serializing_if = "Engine::is_platform_default")]
+    pub engine: Engine,
+}
+
+/// The SSH implementation behind a session's terminal (ADR-0004).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Engine {
+    /// The system OpenSSH client in a PTY (reads `~/.ssh/config`; ControlMaster shares the connection with Files).
+    System,
+    /// MyXterm's built-in engine (russh): in-pane sign-in cards and stored passwords.
+    Builtin,
+}
+
+impl Engine {
+    /// System OpenSSH on macOS and Linux; the built-in engine on Windows, whose OpenSSH has no ControlMaster.
+    pub const fn platform_default() -> Engine {
+        if cfg!(windows) {
+            Engine::Builtin
+        } else {
+            Engine::System
+        }
+    }
+
+    pub fn is_platform_default(&self) -> bool {
+        *self == Engine::platform_default()
+    }
+}
+
+impl Default for Engine {
+    fn default() -> Engine {
+        Engine::platform_default()
+    }
 }
 
 impl SshOptions {
@@ -641,6 +675,41 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("sessions.toml")
+    }
+
+    #[test]
+    fn ssh_engine_defaults_per_platform_and_is_written_only_when_chosen() {
+        assert_eq!(SshOptions::default().engine, Engine::platform_default());
+        assert_eq!(
+            Engine::platform_default(),
+            if cfg!(windows) {
+                Engine::Builtin
+            } else {
+                Engine::System
+            }
+        );
+        // Old files have no `engine`: they get this platform's default.
+        let o: SshOptions = toml::from_str("compression = true").expect("parse");
+        assert_eq!(o.engine, Engine::platform_default());
+        assert!(
+            !toml::to_string(&SshOptions::default())
+                .unwrap()
+                .contains("engine")
+        );
+        let other = if cfg!(windows) {
+            Engine::System
+        } else {
+            Engine::Builtin
+        };
+        let o = SshOptions {
+            engine: other,
+            ..SshOptions::default()
+        };
+        let text = toml::to_string(&o).unwrap();
+        assert!(!o.is_default());
+        let back: SshOptions = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.engine, other);
+        assert!(toml::from_str::<SshOptions>("engine = \"putty\"").is_err());
     }
 
     #[test]

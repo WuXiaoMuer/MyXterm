@@ -280,6 +280,21 @@ pub enum Notice {
     AgentSigning { fingerprint: String },
     /// The agent signature finished (signed or declined).
     AgentDone,
+    /// The hop reached a new phase of connecting (for the progress line of a sign-in card).
+    Phase(ConnectPhase),
+}
+
+/// Phases of connecting one hop, reported in order through [`Notice::Phase`]. A hop that fails stops at its phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectPhase {
+    /// Opening TCP (first hop) or a `direct-tcpip` channel through the previous hop.
+    Connecting,
+    /// Transport is up; key exchange and the host-key check are running.
+    KeyExchange,
+    /// The host key is verified (known, or accepted by the broker); authentication starts.
+    Authenticating,
+    /// Authentication on this hop is complete.
+    Authenticated,
 }
 
 /// Supplies answers to prompts. Implemented by the UI (in-pane cards), by a vault adapter, or by tests.
