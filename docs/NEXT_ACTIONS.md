@@ -3,6 +3,11 @@
 Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 
 
+## 2026-11-27 late: in flight
+- In-pane sign-in on the built-in SSH engine (agent): keychain credentials only; SecureInput for secrets.
+- VAULT-102 fixes for Fable R1 blockers (agent). Then switch the Credentials tab's secret fields to SecureInput.
+- Files panel parity (agent). After it merges: runtime theme (light / high contrast) in one sweep.
+
 ## 2026-11-27 evening: session editor landed; parallel work in flight
 Done: session editor + session/folder actions (see CHANGELOG). Fable DES-005 reviewed vault + editor (`docs/reviews/DES-005_assessment.md`).
 In flight on agent worktree branches (merge each after review + gate): vault crate (keychain, named credentials, askpass building
