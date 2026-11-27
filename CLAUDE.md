@@ -7,7 +7,8 @@ If anything here conflicts with an older prompt, **this file wins**.
 Build MyXterm: the best **free, open-source, cross-platform** (macOS · Windows · Linux) remote-infrastructure
 workstation — a replacement for MobaXterm Professional that is faster, safer and nicer to use. Users are network,
 security, sysadmin, SRE, NOC/SOC engineers who live in terminals 8 h/day with 10–100 tabs and up to 10k saved sessions.
-Working name "MyXterm" (name check pending before public launch).
+Working name "MyXterm" (name check pending before public launch). Developer: Pavel Stegnii; identity values (About screen,
+installers, metadata) come only from `docs/PROJECT_INFO.md`.
 
 ## 2. Priorities (in this order, when they conflict)
 1. **Security & data integrity** — never corrupt files, leak secrets, or act on the wrong host.
@@ -20,6 +21,9 @@ Working name "MyXterm" (name check pending before public launch).
 No payments, editions, premium features, license keys, accounts, mandatory cloud, ads, or mandatory telemetry.
 Every user gets everything, enterprise features included. License: Apache-2.0 (confirm in T0.2).
 Optional third-party integrations stay optional. Never add a paid dependency to the core.
+
+**Updates**: the app checks for new versions on GitHub/mirror (signed metadata, no tracking, off in offline mode, policy-lockable,
+never restarts over live sessions). Design: `docs/architecture/UPDATE_SYSTEM.md`.
 
 ## 4. Performance commandments
 Budget numbers: `docs/performance/PERFORMANCE_BUDGET.md`. Rules:
