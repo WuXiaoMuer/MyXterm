@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "tool": "mxbench 0.1.0",
+  "benchmark": "throughput/sgr",
+  "meta": {
+    "subject": "Terminal.app 2.15",
+    "os": "Darwin",
+    "os_version": "26.6.2",
+    "arch": "aarch64",
+    "cpu": "Apple M1 Pro",
+    "unix_time": 1795769362,
+    "commit": null,
+    "notes": "default window size, M1 Pro, built-in 120 Hz display",
+    "params": {
+      "kind": "sgr",
+      "method": "pty-write + DSR round trip",
+      "runs": "5",
+      "seed": "1",
+      "size_bytes": "33554432",
+      "warmup": "1"
+    }
+  },
+  "metrics": {
+    "elapsed": {
+      "unit": "s",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 1.6572978329999999,
+        "median": 1.7414282920000002,
+        "p95": 1.8173023750000001,
+        "p99": 1.8173023750000001,
+        "max": 1.8173023750000001,
+        "mean": 1.7504409252000002,
+        "stdev": 0.06195177221518497
+      },
+      "samples": [
+        1.795491792,
+        1.8173023750000001,
+        1.6572978329999999,
+        1.7414282920000002,
+        1.740684334
+      ]
+    },
+    "throughput": {
+      "unit": "MB/s",
+      "direction": "higher_is_better",
+      "summary": {
+        "n": 5,
+        "min": 18.463868457773845,
+        "median": 19.26833976118725,
+        "p95": 20.246470689737517,
+        "p99": 20.246470689737517,
+        "max": 20.246470689737517,
+        "mean": 19.188682112630456,
+        "stdev": 0.6908088854425838
+      },
+      "samples": [
+        18.688156720908026,
+        18.463868457773845,
+        20.246470689737517,
+        19.26833976118725,
+        19.27657493354565
+      ]
+    }
+  }
+}

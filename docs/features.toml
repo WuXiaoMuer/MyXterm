@@ -502,7 +502,7 @@ source = "M06 T6.4"
 id = "SSH-018"
 name = "X11 forwarding (trusted/untrusted, Xauthority)"
 area = "ssh"
-tier = "P2"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
@@ -1129,7 +1129,7 @@ notes = "MobaXterm -installshellext, Explorer right-click 'Start MobaXterm here'
 id = "TERM-101"
 name = "Quake-style drop-down terminal on a global hotkey (optional floating window)"
 area = "terminal"
-tier = "P2"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
@@ -1652,3 +1652,176 @@ test_status = "none"
 mobaxterm = "pro"
 source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
 notes = "MobaXterm Pro Customizer: generate MSI or portable exe, save/import .mxtpro (blog customize, 10.1, 20.4)."
+
+# ---------- Accepted from competitive analysis (T1.3) in the requirements freeze (T1.5, 2026-11-27) ----------
+
+[[feature]]
+id = "VAULT-102"
+name = "External secret providers resolved at connect time (1Password, Bitwarden, KeePassXC CLIs; structured args), never cached to disk"
+area = "vault"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SESS-110"
+name = "Dynamic inventory folders: read-only folder generated on demand from a command or file (CMDB/NetBox/Ansible), schema-validated"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "AUTO-101"
+name = "Output triggers: regex on output → highlight / notify / mark; 'send text' opt-in, never on PROD, never credentials"
+area = "automation"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "AUTO-102"
+name = "Compose box: explicitly opened tool for drafting multi-line input, sent via paste guard or Run-on-N; never in the keystroke path"
+area = "automation"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "API-102"
+name = "Generate CLI command / script from a session or transfer, host-key fingerprint pinned, no secrets embedded"
+area = "enterprise"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SFTP-102"
+name = "Local version history of remotely edited files (last N saves, restore, diff; encrypted at rest)"
+area = "files"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SFTP-103"
+name = "Directory compare and synchronize with dry-run preview (one/two-way, deletes opt-in, PROD confirms host+path)"
+area = "files"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SFTP-104"
+name = "Mount remote SFTP as a local drive (needs macFUSE/WinFsp: owner-gated system install)"
+area = "files"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "TERM-113"
+name = "tmux control-mode integration: tmux windows/panes as native tabs and splits with per-pane identity"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "TERM-114"
+name = "Synchronized output (DEC mode 2026) with safety timeout, focus events, modern bracketed paste"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "TERM-115"
+name = "kitty keyboard protocol (progressive enhancement); app bindings still follow the keyboard model"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "TERM-116"
+name = "Inline images (sixel / kitty graphics) with byte caps; off for PROD by default"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "TERM-117"
+name = "Keyboard copy mode (vi-style selection) and on-screen hints to pick IPs, URLs, hashes, paths (entered via Leader)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SSH-108"
+name = "Opt-in auto-reattach to a named remote tmux/screen session on reconnect (never automatic for PROD)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SSH-109"
+name = "Host-key rotation (hostkeys-00@openssh.com): accept server-announced keys only over an already-verified session"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "SAFE-102"
+name = "Local audit log of app actions (connect, host-key decisions, transfers, policy, input lock): append-only, hash-chained, no terminal content"
+area = "safety"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "REL-001"
+name = "Reproducible builds, CycloneDX SBOM, signed artifacts and build provenance attestations"
+area = "release"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "BENCH-001"
+name = "Public, reproducible benchmark suite and results page vs named tools (latency rig, vtebench, SFTP over RTT, 100-tab memory, 24 h soak)"
+area = "release"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+[[feature]]
+id = "PROTO-104"
+name = "Container and Kubernetes exec sessions (docker/podman exec, kubectl exec; hop chain shows host › container/namespace)"
+area = "protocols"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
