@@ -13,11 +13,12 @@ Scrollback: ring buffer with hard cap (lines + bytes), compressed cold segments,
 **Gate** vttest + esctest subsets pass (document which); vim/neovim/tmux/screen/htop/btop/mc/less/claude/codex work; REG-005, REG-009 pass; Fable reviews the numbers.
 
 ## T5.3 Tabs, splits, windows, focus, keys
-**Do** Tabs (rename, color, groups, duplicate, drag reorder, overflow for 100 tabs, activity/bell/disconnected badges), nested splits (keyboard resize/move), detach to new window, focus model, keyboard scheme from UI_SPEC (no collisions with terminal control sequences; Option-as-Meta; AltGr), IME/CJK composition, dead keys.
+**Do** Tabs (rename, color, groups, duplicate, drag reorder, overflow for 100 tabs, activity/bell/disconnected badges), pinning, close disconnected / close related, move between windows, search across tabs, optional vertical tabs, nested splits (keyboard resize/move), detach to new window, focus model, keyboard scheme from UI_SPEC (no collisions with terminal control sequences; Option-as-Meta; AltGr), IME/CJK composition, dead keys.
 **Gate** Keyboard-only usage of all of the above; IME test with Japanese/Chinese input; 100 tabs open stays within budget.
 
 ## T5.4 Terminal features & safety
-**Do** Scrollback search (plain/regex, highlight, < 50 ms on 100k lines), selection (word/line/rect), copy-on-select option, right-click behavior option, OSC 8 hyperlinks (show URL, confirm non-http schemes), multi-line/bracketed paste guard, bell modes, OSC 7 cwd, OSC 133 command marks (jump between prompts), session logging (raw/plain/timestamped), zoom, custom keymaps, TERM setting.
+**Do** Scrollback search (plain/regex, highlight, < 50 ms on 100k lines), selection (word/line/rect), copy-on-select option, right-click behavior option, OSC 8 hyperlinks (show URL, confirm non-http schemes), multi-line/bracketed paste guard, bell modes, OSC 7 cwd, OSC 133 command marks (jump between prompts), session logging (raw/plain/timestamped), zoom, custom keymaps (+ export/import of shortcut profiles, conflict detection), TERM setting.
+Optional **command blocks** (command, start, duration, exit code, output; copy/bookmark/export) only where OSC 133 shell integration is reliable; **classic mode** keeps normal terminal semantics and is forced for appliance CLIs (default per DES-003 C9).
 Security: escape-sequence fuzzing (cargo-fuzz on the parser) — no local actions from remote output, clipboard write (OSC 52) off by default/ask, title-reporting disabled (REG-014).
 **Gate** Fuzzer ran ≥ 1 h with no crash/unbounded alloc; accessibility flows from UI_SPEC §12 pass on macOS (VoiceOver) — Win/Linux marked pending if not testable.
 

@@ -6,7 +6,7 @@ Native Rust implementations where possible (no GNU-only assumptions); privileged
 **Gate** Each tool has unit tests + one integration test per OS in CI where the runner allows.
 
 ## T11.2 Remote monitoring
-**Do** Separate exec channel (never the user's shell), capability discovery (Linux /proc, BSD/macOS sysctl, network-appliance adapters), configurable polling, pauses when tab hidden/disconnected, zero extra auth prompts, no privilege escalation.
+**Do** Separate exec channel (never the user's shell), capability discovery (Linux /proc, BSD/macOS sysctl, network-appliance adapters), configurable polling, compact visuals (current value, sparkline, last updated, collection status; "unavailable" is never shown as 0; local vs remote metrics clearly distinguished), pauses when tab hidden/disconnected, zero extra auth prompts, no privilege escalation.
 **Perf** Monitoring off: zero cost. On: ≤ budget CPU/network.
 **Gate** Fixture servers (Alpine, Debian, FreeBSD where possible); failure never affects the terminal.
 

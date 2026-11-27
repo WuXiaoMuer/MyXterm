@@ -1,17 +1,51 @@
-# M03 — Design system & UI spec (with Fable)
+# M03 — Design research, concepts, design system, visual QA (with Fable)
 
-Read first: `docs/design/UI_SPEC.md` (agreed spec), `docs/design/fable/UI_REVIEW_R1.md` and later rounds.
+Read first: `docs/design/UI_SPEC.md`, `prompts/UI_MANDATE_REVIEW.md`, Fable files in `docs/design/fable/` (DES-001 R1/R2, DES-002, DES-003).
+T3.0 and T3.1 don't depend on the stack decision and may run in parallel with M01/M02. T3.2+ need the T2.5 decision.
+Never use real hostnames, IPs, credentials or customer output in any screenshot: synthetic fixtures only (`fixtures/ui/`).
 
-## T3.1 Design system in code
-**Do** Turn the spec's tokens into code: color roles (dark/light/high-contrast; color-blind-safe status; env colors prod/staging/lab), type scale, spacing, density modes (compact/comfortable), radii, borders, focus rings, motion rules (≤120 ms, transform/opacity, reduced-motion), icon set (original or permissively licensed — record license).
-Write `docs/design/DESIGN_SYSTEM.md`, `ACCESSIBILITY.md`, `USER_FLOWS.md`, `WIREFRAMES.md` (from the spec).
-**Gate** Token file is the single source; a contrast checker script passes WCAG AA (AAA for terminal text defaults).
+## T3.0 Design research (time-boxed)
+**Do** Study, with sources and dates: Apple HIG, Fluent 2, GNOME HIG, KDE HIG, WCAG 2.2; current interfaces, docs and user complaints of Linear, Raycast,
+Ghostty, Warp, Termius, VS Code, JetBrains, Obsidian, Arc, Cyberduck, ForkLift, MobaXterm. For each: the interaction pattern worth adopting, what professionals
+complain about, and whether it suits 8-hour engineering work. Patterns only: no copying of branding, assets or complete layouts.
+**Output** `docs/design/DESIGN_RESEARCH.md`, `COMPETITOR_UX_ANALYSIS.md`, `USER_PAIN_POINTS.md` (design-level; link M01's bug database), `DESIGN_PRINCIPLES.md`,
+`REFERENCE_SOURCES.md`, `DESIGN_DECISIONS.md` (seeded from UI_SPEC + FABLE_COLLABORATION), `FABLE_DESIGN_REVIEW.md` (index of Fable files).
+**Gate** Every principle cites evidence; anything that contradicts UI_SPEC is raised to Fable, not silently adopted.
 
-## T3.2 Clickable shell prototype  · Fable gate
-**Do** In the chosen stack: window shell, sidebar, tab bar, split panes, status bar, command palette, one dialog (New Session), one auth prompt, host-key warning, broadcast mode banner — real layout, fake data.
-Screenshots at 1280×720, 1440×900, 2560×1440, dark + light. Ask Fable for round-2 critique with the screenshots.
-**Gate** Fable round-2 file exists; agreed changes applied; keyboard-only walkthrough of 5 core flows succeeds.
+## T3.1 Three concepts, prototyped  · Fable gate
+**Do** Interactive wireframe prototypes (stack-independent, e.g. HTML/Canvas; throwaway; same synthetic data in all three) of:
+A minimal professional workstation · B modern infrastructure IDE · C operations cockpit (per DES-003 C12: C may become a layout preset rather than a skeleton).
+Each implements the same task slice: quick connect + host-key card, find 1 of 10k sessions, two firewall cluster members side by side, open Files for the pane,
+start a tunnel, a failed connection with diagnostics, PROD pane + broadcast selection. Screenshots at 1280×800 and 1920×1080, dark + light.
+Send Fable the screenshots, tokens, flows and the step counts measured on each concept. Ask for concrete criticism (hierarchy, density, typography, contrast,
+efficiency, screen space, a11y, cognitive load, consistency, scalability, originality).
+**Gate** Fable review in `docs/design/fable/`; the chosen combination is recorded in DESIGN_DECISIONS.md with step-count evidence; UI_SPEC bumped.
 
-## T3.3 Usability check
-**Do** Scripted walkthroughs of the top flows (quick-connect, find a session among 10k, open SFTP for the current tab, start a tunnel, broadcast to 3 hosts safely). Count keystrokes/clicks; compare to MobaXterm flow from research.
-**Gate** Each core flow ≤ the target step count in UI_SPEC; results in `docs/design/USABILITY_RESULTS.md`.
+## T3.2 Tokens, components, gallery
+**Do** One token source (generated into Rust/TS): backgrounds, text, borders, focus, selection, hover, pressed, disabled, connection states, environments (+ reserved local colour),
+terminal ANSI (independent from chrome; import iTerm2/Alacritty/Windows Terminal schemes), typography, spacing, component sizes, radii, elevation, motion durations + curves, z-layers.
+Themes: dark, light, system, high-contrast dark + light, custom accent (contrast-clamped). Densities per DES-003 C5.
+Components (each with default / hover / focus / pressed / disabled / selected / loading / error / empty states): AppShell, NavigationRail, SessionTree(+Item), SessionTab, TabGroup,
+TerminalPane, SplitPane, DockPanel, CommandPalette, GoTo, ConnectionDialog, AuthCard, HostVerificationCard, IdentityStrip, RemoteFileBrowser, FileTable, PathBreadcrumb, TransferQueue,
+TunnelManager, WorkspaceManager, StatusBar, ConnectionIndicator, EnvironmentIndicator, MetricSparkline, NotificationCenter, ErrorPanel, EmptyState, SettingsSearch, ShortcutEditor,
+ContextMenu, Tooltip, AccessibleDialog, AboutTab, UpdateIndicator.
+**Component gallery** (internal dev view): every component × theme × density × scale (100–200 %) × state, with an accessibility inspector.
+Error copy guideline: what failed, stage, reason, host/port, actions (Retry · Edit · Diagnose · Copy details); never "Something went wrong".
+**Gate** Contrast script passes all token pairs (body ≥ 7:1, secondary ≥ 4.5:1, non-text ≥ 3:1, HC ≥ 10:1); no component bypasses tokens (lint rule).
+
+## T3.3 Visual regression
+**Do** Deterministic screenshot tests (fixed fonts, fixture data, animations off) for: main workspace, connection tree, palette, connection dialog, auth card, host-key card,
+tabs, splits, Files, transfer queue, editor, tunnel manager, settings, About, update states, empty/error/loading states. Each in dark/light/HC, at 1024×600, 1280×800, 1440×900, 1920×1080, 2560×1440,
+ultrawide, and scales 100/125/150/175/200 % (sampled matrix in CI, full matrix nightly). Per-OS baselines where rendering legitimately differs.
+Baselines are reviewed by a human (owner or maintainer), never auto-accepted; approved images live in `docs/design/screenshots/`.
+**Gate** VR job runs in CI on macOS, Windows and Linux; a changed pixel fails until approved.
+
+## T3.4 Usability, UX benchmarks, scorecard
+**Do** Run the 15 mandate tasks (clean-install SSH, MobaXterm import, find 1 of 10k, two cluster members side by side, upload + verify, download + edit, tunnel via jump host,
+diagnose a failed connection, recover from a network drop, switch customer workspaces, search a multi-GB log, compare two devices' output, serial console, RDP (P2), broadcast to selected sessions)
+as internal walkthroughs first; measure completion, time, interactions vs the UI_SPEC §11 ceilings/floors, errors, navigation mistakes, recovery.
+`docs/design/UX_BENCHMARKS.md`: same workflows in MobaXterm (needs a legally obtained install on Windows: **owner gate**): steps, time, screen space, resource use.
+Scorecard (`docs/design/SCORECARD.md`): workflow efficiency 25 · visual quality 20 · responsiveness 20 · discoverability 10 · accessibility 10 · cross-platform 10 · customization 5,
+each with explicit criteria. Claude assessment, Fable assessment, automated results and real-user feedback are kept in separate columns. A high score never overrides a failed security, a11y or functional gate.
+Real-user sessions only with consent; never fabricate feedback or scores.
+**Gate** Results recorded with method and date; every miss has a backlog item.

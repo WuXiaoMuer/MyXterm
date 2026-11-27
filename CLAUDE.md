@@ -51,6 +51,9 @@ or invalid certs. Never store secrets outside the OS keychain (no plaintext fall
 **UI rules** (full spec `docs/design/UI_SPEC.md`): every remote pane shows a non-hideable identity strip; one auth broker per
 connection (prompt once, in-pane, never steal focus); no background event ever moves keyboard focus; overlays never resize terminals;
 production safety (UI_SPEC §5) is cross-cutting — every feature implements it, and its test suite is a release gate.
+**UI definition of done**: it really works · dark + light + HC · keyboard + focus correct · a11y checks pass · empty/loading/error/long-content states ·
+small screen + high-DPI · platform differences handled · visual-regression + functional tests green · perf within budget · docs updated.
+A pretty happy-path screenshot is not done. Inspect the real rendered app after every significant UI change.
 
 ## 6. Collaboration with Fable (independent reviewer)
 - Claude Code (this agent) implements. **Fable** = model `claude-fable-5-2`, launched with the Agent tool

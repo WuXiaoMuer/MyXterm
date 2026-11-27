@@ -9,11 +9,12 @@ Release profile: LTO=fat, codegen-units=1, opt-level=3, strip; allocator decisio
 ## T4.2 CI on all three OSes
 **Do** Workflows (minimal set, adapt): `ci.yml` (fmt, clippy -D warnings, nextest, frontend checks) matrix macOS-arm64 / ubuntu x64 / windows x64 (+ ARM64 runners where free);
 `security.yml` (cargo-deny, cargo-audit, gitleaks, dependency-review); `perf.yml` (benchmarks on fixed runner, compare to baseline, fail beyond threshold, post table to PR);
-`release.yml` stub. Least-privilege `permissions:`, actions pinned by SHA, caches keyed by lockfile, no secrets to fork PRs.
+`release.yml` stub. UI PR template: problem, before/after screenshots (dark, light, small screen), platform notes, a11y checks, VR results, perf numbers, Fable notes; synthetic data only. Least-privilege `permissions:`, actions pinned by SHA, caches keyed by lockfile, no secrets to fork PRs.
 **Gate** Green on all three OSes on a real PR; perf job posts numbers. No claims for runners that weren't used.
 
 ## T4.3 App shell
-**Do** Native window(s), native menus (macOS menu bar; Win/Linux in-window), theme tokens + system appearance, high-DPI, status bar, command palette skeleton (fuzzy, < 5 ms filtering over all actions), settings store (SQLite WAL, migrations, typed schema, crash-safe writes — REG-013), persistent layout, first run without any account.
+**Do** Native window(s), native menus (macOS menu bar; Win/Linux in-window), theme tokens + system appearance, high-DPI, status bar, command palette skeleton (fuzzy, < 5 ms filtering over all actions), settings store (SQLite WAL, migrations, typed schema, crash-safe writes — REG-013), persistent layout, first run without any account (screen: Connect · Local terminal · Import MobaXterm · Import OpenSSH config · Create workspace · Shortcuts; optional skippable tour),
+**searchable settings with synonyms** ("font" finds UI and terminal type), per-setting reset, "needs reconnect/restart" markers, groups per mandate §20; a **"Where is my data?"** page (paths, keychain use, logs, what leaves the device).
 **About screen** (P0; spec: Fable DES-002 §9): a **tool tab**, not a sheet (macOS menu item opens the tab). Values generated from `docs/PROJECT_INFO.md`: name, version, build commit/date, update status +
 "Check for updates" (counts as an explicit action; disabled when air-gapped or under policy). Credit "Developed by **Pavel Stegnii**", `p.s.adramelech@gmail.com`, `https://myxterm.org`: visible text + Copy, opened only on click,
 **not removable by policy**. Three separate channels: contact developer (mailto without prefilled system data) · report a bug (issue tracker) · report a security issue (bundled SECURITY.md).

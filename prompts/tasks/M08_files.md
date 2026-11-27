@@ -12,7 +12,7 @@ Success is reported only after verification.
 
 ## T8.3 File browser panel
 **Do** Per-tab panel bound to an explicit host+identity badge; modes: follow terminal (OSC 7), follow browser, independent, manual sync. Nested ssh/sudo/su detected → banner "terminal is now on host X, browser still on host Y" — never auto-switch hosts.
-Breadcrumbs, tree, back/forward/up/home, hidden files, sort/filter/search, metadata, permissions/chmod, chown where allowed, symlinks, drag-drop to/from OS, multi-select, new/rename/delete (confirm), copy paths, preview.
+Breadcrumbs, tree, back/forward/up/home, hidden files, sort/filter/search, metadata, permissions/chmod, chown where allowed, symlinks, drag-drop to/from OS, multi-select, inline rename, new/rename/delete (confirm showing host, path and whether recovery is possible), copy paths, preview, favorites + recent directories, editable path, **dual-pane local⇄remote mode**; transfers never block browsing; honest loading states for slow directories, no fake progress.
 **Gate** REG-004 (rapid tab switching with pending listings) passes; virtualized list scrolls 100k entries smoothly.
 
 ## T8.4a External-editor safe save (P0)

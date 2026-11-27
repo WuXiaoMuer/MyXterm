@@ -19,3 +19,9 @@ Signing: if no Apple Developer ID / Windows cert → unsigned builds with honest
 ## T13.4 Public release  · Owner gate + Fable gate (release readiness)
 **Do** Owner approves name + making repo public. README with real screenshots, real download links, honest limitations; release notes, KNOWN_LIMITATIONS, PLATFORM_SUPPORT, USER_GUIDE; final comparison matrix vs MobaXterm Pro (claims backed by measurements only).
 **Gate** Release checklist (`docs/RELEASE_CHECKLIST.md`) 100 % ticked; Fable release review recorded.
+
+## T13.5 Final design audit  · Fable gate (final design assessment)
+**Do** App-wide audit before the first stable release: inconsistent or duplicate components, unused elements, duplicate settings, unnecessary steps; review typography, spacing, colour,
+a11y states, shortcuts, dialogs, error/loading/empty states, defaults, platform behaviour, key workflows, performance under realistic load. README and release screenshots come
+only from the real build with synthetic data (never concept mockups).
+**Gate** Fable final assessment recorded; significant findings fixed; VR baselines re-approved.

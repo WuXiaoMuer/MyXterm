@@ -17,7 +17,7 @@
 - Files: LICENSE (Apache-2.0 unless the license audit in T1.4 says otherwise), README (honest: "pre-alpha, nothing to download yet"),
   SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, GOVERNANCE, CHANGELOG, ROADMAP (P0/P1/P2), THIRD_PARTY_LICENSES (empty table),
   `.gitignore`, `.editorconfig`, `.github/` (issue + PR templates, CODEOWNERS, dependabot.yml).
-- Labels + milestones M00…M14 via `gh`.
+- Labels (incl. design: `ui`, `ux`, `design-system`, `accessibility`, `visual-regression`, `usability`, `keyboard-navigation`, `performance-ux`) + milestones M00…M14 via `gh`.
 **Gate** Repo exists, first commit pushed, no secrets (`gitleaks detect` clean).
 
 ## T0.3 Persistent state system
