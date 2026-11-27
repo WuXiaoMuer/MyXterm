@@ -9,6 +9,9 @@
 //!   the secret plus its authoritative scope (user name, allowed hosts). `credentials.toml` is only a non-authoritative
 //!   index (id, label, kind, presence flag) for drawing lists without touching the keychain; it never holds a secret
 //!   and is never trusted for the scope (Fable DES-005 B1).
+//! - [`external`]: 1Password, Bitwarden and KeePassXC as read-only credential sources (VAULT-102). A credential
+//!   may name an [`ExternalRef`] instead of holding a secret; the secret is fetched through the vendor CLI only at
+//!   release time, after the scope check, and never cached.
 //! - `askpass` (Unix): the `SSH_ASKPASS` adapter that hands one stored password to system OpenSSH without argv,
 //!   environment secrets or typing into the PTY. On Windows, stored passwords reach SSH only with the native SSH
 //!   engine (M06): Windows OpenSSH has no ControlMaster and the adapter's peer checks are Unix-specific.
@@ -20,6 +23,7 @@
 #[cfg(unix)]
 pub mod askpass;
 pub mod credentials;
+pub mod external;
 #[cfg(target_os = "macos")]
 mod keychain;
 #[cfg(target_os = "linux")]
@@ -28,6 +32,10 @@ mod secret_service;
 mod wincred;
 
 pub use credentials::{Credential, CredentialStore, IndexEntry, Kind, Release, host_matches};
+pub use external::{
+    BitwardenField, Cancel, CliProvider, ExternalRef, FetchContext, Provider, ProviderKind,
+    Providers, TestReport, Version,
+};
 #[cfg(target_os = "macos")]
 pub use keychain::KeychainStore;
 #[cfg(target_os = "linux")]
@@ -139,6 +147,17 @@ pub enum Error {
     Backend(String),
     /// No OS keychain backend on this platform yet.
     Unsupported,
+    /// An external password manager's CLI isn't installed (message says how to install it).
+    NotInstalled(String),
+    /// The external password manager is locked or not signed in (message says how to unlock it; MyXterm never takes
+    /// its master password).
+    Locked(String),
+    /// The external password manager's CLI failed. The text is sanitized CLI output, never secret bytes.
+    Provider(String),
+    /// The external password manager didn't answer in time; its process was killed.
+    Timeout(String),
+    /// The fetch was cancelled (by the user or because the connection went away).
+    Cancelled,
 }
 
 impl std::fmt::Display for Error {
@@ -170,6 +189,11 @@ impl std::fmt::Display for Error {
             Error::Unsupported => f.write_str(
                 "no OS keychain backend on this platform yet (VAULT-001); MyXterm never writes secrets to a file",
             ),
+            Error::NotInstalled(m) => f.write_str(m),
+            Error::Locked(m) => f.write_str(m),
+            Error::Provider(m) => f.write_str(m),
+            Error::Timeout(m) => f.write_str(m),
+            Error::Cancelled => f.write_str("cancelled; nothing was sent"),
         }
     }
 }
