@@ -116,6 +116,12 @@ pub struct Entry {
 impl Entry {
     /// `user@host:port` for display.
     pub fn label(&self) -> String {
+        if self.kind == Kind::Local {
+            return match &self.working_dir {
+                Some(d) => format!("local · {d}"),
+                None => "local shell".into(),
+            };
+        }
         let mut s = String::new();
         if let Some(u) = &self.user {
             s.push_str(u);

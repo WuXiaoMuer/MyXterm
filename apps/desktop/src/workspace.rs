@@ -4,14 +4,16 @@ use crate::about::{self, AboutView};
 use crate::assets::icon;
 use crate::connect::{self, SshTarget};
 use crate::files_panel::FilesPanel;
+use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
+use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::*;
 use gpui::{
     AnyView, App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, MouseButton,
     MouseDownEvent, Subscription, Window, div, prelude::*, px,
 };
-use myxterm_sessions::{Entry, Store, ssh_config};
+use myxterm_sessions::{Entry, Kind, Store, ssh_config};
 use myxterm_terminal::Command;
 
 const SIDEBAR_W: f32 = 260.0;
@@ -68,13 +70,30 @@ struct QuickConnectBox {
 #[derive(Clone)]
 enum Row {
     Group(&'static str, usize),
-    Folder(String, usize),
+    /// Full folder path (the row shows its last component).
+    Folder(Vec<String>, usize),
     Local,
     Session(Box<Entry>, usize),
 }
 
+/// What a right-click menu acts on.
+#[derive(Clone)]
+enum MenuTarget {
+    Session(String),
+    Folder(Vec<String>),
+}
+
+struct ContextMenu {
+    target: MenuTarget,
+    at: gpui::Point<gpui::Pixels>,
+    confirm_delete: bool,
+}
+
 pub struct Workspace {
     tabs: Vec<Tab>,
+    editor: Option<Entity<SessionEditor>>,
+    menu: Option<ContextMenu>,
+    rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
     quick: Option<QuickConnectBox>,
     banner: Option<String>,
@@ -105,13 +124,16 @@ fn shell_name() -> String {
 }
 
 fn target_of(e: &Entry) -> SshTarget {
-    SshTarget {
+    // Saved entries are validated when edited; an entry that still fails (hand-edited file) falls back to the plain
+    // destination and its error is shown by the editor.
+    connect::from_entry(e).unwrap_or_else(|_| SshTarget {
         user: e.user.clone(),
         host: e.host.clone(),
         port: e.port,
         jump: e.jump.clone(),
         identity_file: e.identity_file.clone(),
-    }
+        options: Default::default(),
+    })
 }
 
 impl Workspace {
@@ -140,6 +162,9 @@ impl Workspace {
         };
         let mut ws = Workspace {
             tabs: Vec::new(),
+            editor: None,
+            menu: None,
+            rename: None,
             active: 0,
             quick: None,
             banner,
@@ -193,6 +218,32 @@ impl Workspace {
         {
             // An open session is focused, never duplicated (UI_SPEC §3); Shift+double-click opens another.
             self.activate(i, window, cx);
+            return;
+        }
+        if entry.kind == Kind::Local {
+            let dir = entry
+                .working_dir
+                .as_deref()
+                .map(|d| match (d.strip_prefix("~/"), std::env::var_os("HOME")) {
+                    (Some(rest), Some(h)) => std::path::PathBuf::from(h).join(rest),
+                    _ => std::path::PathBuf::from(d),
+                })
+                .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from));
+            let cmd = Command {
+                program: Some(login_shell()),
+                args: vec!["-l".into()],
+                working_directory: dir,
+                ..Default::default()
+            };
+            self.open_terminal(
+                cmd,
+                Identity::Local {
+                    shell: shell_name(),
+                },
+                Some(entry.id.clone()),
+                window,
+                cx,
+            );
             return;
         }
         let target = target_of(entry);
@@ -420,7 +471,7 @@ impl Workspace {
                 // Emit folder headers where the path changes (nested folders indent one level each).
                 for (depth, part) in e.folder.iter().enumerate() {
                     if last_folder.get(depth) != Some(part) {
-                        rows.push(Row::Folder(part.clone(), depth));
+                        rows.push(Row::Folder(e.folder[..=depth].to_vec(), depth));
                     }
                 }
                 last_folder = e.folder.clone();
@@ -572,9 +623,19 @@ impl Workspace {
                         )
                     })
                     .into_any_element(),
-                Row::Folder(name, depth) => div()
+                Row::Folder(path, depth) => div()
+                    .id(("folder-row", i))
                     .h(px(ROW_H))
                     .flex_none()
+                    .mx_1()
+                    .rounded(px(4.0))
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .on_mouse_down(MouseButton::Right, {
+                        let path = path.clone();
+                        cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
+                            ws.open_menu(MenuTarget::Folder(path.clone()), ev.position, cx)
+                        })
+                    })
                     .pl(px(12.0 + 12.0 * depth as f32))
                     .flex()
                     .items_center()
@@ -582,7 +643,7 @@ impl Workspace {
                     .text_color(c(color::TEXT))
                     .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY))
                     .child(icon("folder", 16.0, color::TEXT_SECONDARY))
-                    .child(name)
+                    .child(path.last().cloned().unwrap_or_default())
                     .into_any_element(),
                 Row::Local => self.session_row(
                     i,
@@ -629,7 +690,7 @@ impl Workspace {
                     .child("Sessions")
                     .child(
                         div()
-                            .id("sidebar-connect")
+                            .id("sidebar-new")
                             .size(px(24.0))
                             .flex()
                             .items_center()
@@ -637,9 +698,9 @@ impl Workspace {
                             .rounded(px(4.0))
                             .cursor_pointer()
                             .hover(|s| s.bg(c(color::HOVER)))
-                            .on_click(
-                                cx.listener(|ws, _, window, cx| ws.open_quick_connect(window, cx)),
-                            )
+                            .on_click(cx.listener(|ws, _, window, cx| {
+                                ws.open_editor(None, Vec::new(), window, cx)
+                            }))
                             .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
                     ),
             )
@@ -770,6 +831,16 @@ impl Workspace {
             })
             .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
             .cursor_pointer()
+            .when(id != "local", |d| {
+                let id = id.clone();
+                d.on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
+                        ws.selected = Some(id.clone());
+                        ws.open_menu(MenuTarget::Session(id.clone()), ev.position, cx)
+                    }),
+                )
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
@@ -1111,6 +1182,33 @@ impl Render for Workspace {
             .on_action(
                 cx.listener(|ws, _: &QuickConnect, window, cx| ws.open_quick_connect(window, cx)),
             )
+            .on_action(cx.listener(|ws, _: &EditSession, window, cx| {
+                if let Some(id) = ws.selected.clone().filter(|id| id != "local") {
+                    ws.open_editor(Some(id), Vec::new(), window, cx)
+                }
+            }))
+            .on_action(cx.listener(|ws, _: &DuplicateSession, _, cx| {
+                if let Some(id) = ws.selected.clone()
+                    && let Some(store) = ws.store.as_mut()
+                {
+                    match store.duplicate(&id) {
+                        Ok(Some(new)) => ws.selected = Some(new),
+                        Ok(None) => {}
+                        Err(e) => ws.banner = Some(format!("Couldn't duplicate: {e}")),
+                    }
+                    cx.notify();
+                }
+            }))
+            .on_action(cx.listener(|ws, _: &SessionActions, _, cx| {
+                // Keyboard / menu-bar route to the same menu a right-click opens (shown beside the sidebar).
+                if let Some(id) = ws.selected.clone().filter(|id| id != "local") {
+                    let at = gpui::point(px(SIDEBAR_W - 24.0), px(120.0));
+                    ws.open_menu(MenuTarget::Session(id), at, cx)
+                }
+            }))
+            .on_action(cx.listener(|ws, _: &NewSession, window, cx| {
+                ws.open_editor(None, Vec::new(), window, cx)
+            }))
             .when(self.sidebar_open, |d| d.child(self.sidebar(window, cx)))
             .child(
                 div()
@@ -1150,6 +1248,9 @@ impl Render for Workspace {
                     .child(self.status_bar(cx)),
             )
             .when_some(self.quick_box(cx), |d, q| d.child(q))
+            .when_some(self.editor.clone(), |d, e| d.child(e))
+            .when_some(self.rename_box(cx), |d, r| d.child(r))
+            .when_some(self.context_menu(cx), |d, m| d.child(m))
     }
 }
 
@@ -1167,14 +1268,14 @@ fn demo_store() -> (Option<Store>, Option<String>) {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Pattern {
+pub(crate) enum Pattern {
     Solid,
     Hatched,
     Dotted,
 }
 
 /// Environment colour and band pattern. The pattern carries the meaning in greyscale too (UI_SPEC §5, §17).
-fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
+pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     Some(match env?.to_lowercase().as_str() {
         "prod" | "production" => (color::PROD, Pattern::Solid),
         "staging" | "stage" | "stg" => (color::WARN, Pattern::Hatched),
@@ -1183,7 +1284,7 @@ fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     })
 }
 
-fn env_label(env: &str) -> String {
+pub(crate) fn env_label(env: &str) -> String {
     match env.to_lowercase().as_str() {
         "production" => "PROD".into(),
         "staging" | "stage" => "STG".into(),
@@ -1192,7 +1293,7 @@ fn env_label(env: &str) -> String {
 }
 
 /// The environment band: 3 px, solid / dashed / dotted. `None` when the host is unclassified.
-fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement> {
+pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement> {
     let (col, pattern) = env_style(env)?;
     let base = if vertical {
         div().w(px(size::BAND)).h_full()
@@ -1227,7 +1328,7 @@ fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement> {
 }
 
 /// The one plate component for every tag (DES-004 §4.2): filled for strips and cards, outlined in lists.
-fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
+pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
     div()
         .h(px(16.0))
         .px(px(4.0))
@@ -1251,7 +1352,7 @@ fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
         .child(text)
 }
 
-fn env_plate(env: &str, filled: bool) -> gpui::Div {
+pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     let (col, _) = env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
     plate(env_label(env), col, filled)
 }
@@ -1260,7 +1361,7 @@ fn dot(col: u32) -> gpui::Div {
     div().size(px(6.0)).flex_none().rounded_full().bg(c(col))
 }
 
-fn keycap(k: &'static str) -> gpui::Div {
+pub(crate) fn keycap(k: &'static str) -> gpui::Div {
     div()
         .h(px(16.0))
         .min_w(px(16.0))
@@ -1279,7 +1380,7 @@ fn keycap(k: &'static str) -> gpui::Div {
 }
 
 /// Keycap plates plus a label, e.g. [⌘][K] Connect (DES-004 §3.4).
-fn hint(keys: &[&'static str], label: &'static str) -> gpui::Div {
+pub(crate) fn hint(keys: &[&'static str], label: &'static str) -> gpui::Div {
     let mut d = div().flex().items_center().gap(px(2.0));
     for k in keys {
         d = d.child(keycap(k));
@@ -1329,7 +1430,7 @@ impl Workspace {
         .detach();
     }
 
-    fn button(
+    pub(crate) fn button(
         id: &'static str,
         icon_name: &'static str,
         label: &'static str,
@@ -1410,6 +1511,13 @@ impl Workspace {
                 ws.selected = Some(entry.id.clone());
                 ws.open_entry(&entry, ev.modifiers().shift, window, cx);
             }))
+            .on_mouse_down(MouseButton::Right, {
+                let id = e.id.clone();
+                cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
+                    ws.selected = Some(id.clone());
+                    ws.open_menu(MenuTarget::Session(id.clone()), ev.position, cx)
+                })
+            })
             // The signature environment band (UI_SPEC §17) along the top edge; none when unclassified.
             .children(band(e.environment.as_deref(), false))
             .child(
@@ -1617,12 +1725,12 @@ impl Workspace {
                             "first-new",
                             "plus",
                             "New SSH host",
-                            "Type user@host to connect".into(),
+                            "Host, user, key, jump host, folder".into(),
                             true,
                         )
-                        .on_click(
-                            cx.listener(|ws, _, window, cx| ws.open_quick_connect(window, cx)),
-                        ),
+                        .on_click(cx.listener(|ws, _, window, cx| {
+                            ws.open_editor(None, Vec::new(), window, cx)
+                        })),
                     )
                     .child(
                         Self::action_tile(
@@ -1884,9 +1992,439 @@ impl Workspace {
                             .on_click(cx.listener(|ws, _, _, cx| ws.import_mobaxterm(cx))),
                     )
                     .child(Self::button("home-new", "plus", "New host", true).on_click(
-                        cx.listener(|ws, _, window, cx| ws.open_quick_connect(window, cx)),
+                        cx.listener(|ws, _, window, cx| ws.open_editor(None, Vec::new(), window, cx)),
                     )),
             )
             .child(body)
+    }
+}
+
+impl Workspace {
+    /// Opens the session editor: `id` = edit that session (an `~/.ssh/config` host opens as a new copy, since
+    /// that file is read-only to MyXterm); `None` = new session in `folder`.
+    fn open_editor(
+        &mut self,
+        id: Option<String>,
+        folder: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        if self.store.is_none() {
+            self.banner = Some(
+                "Saved sessions are unavailable, so sessions can't be created or edited.".into(),
+            );
+            cx.notify();
+            return;
+        }
+        let entry = id
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .cloned()
+            .map(|mut e| {
+                if e.origin != myxterm_sessions::Origin::Saved {
+                    e.id = String::new();
+                }
+                e
+            });
+        let folders = self.store.as_ref().map(|s| s.folders()).unwrap_or_default();
+        let editor = cx.new(|cx| {
+            let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, window, cx);
+            if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
+                ed.mark_new();
+            }
+            ed
+        });
+        let sub = cx.subscribe_in(
+            &editor,
+            window,
+            |ws, _, ev: &EditorEvent, window, cx| match ev {
+                EditorEvent::Cancel => ws.close_editor(window, cx),
+                EditorEvent::Save { entry, connect } => {
+                    let entry = (**entry).clone();
+                    let Some(store) = ws.store.as_mut() else {
+                        return;
+                    };
+                    let result = if entry.id.is_empty() {
+                        store.add(entry.clone())
+                    } else {
+                        store.update(entry.clone()).map(|_| entry.id.clone())
+                    };
+                    match result {
+                        Ok(id) => {
+                            ws.selected = Some(id.clone());
+                            ws.close_editor(window, cx);
+                            if *connect && let Some(e) = ws.entry_by_id(&id).cloned() {
+                                ws.open_entry(&e, false, window, cx);
+                            }
+                        }
+                        Err(e) => {
+                            ws.banner = Some(format!("Couldn't save the session: {e}"));
+                            cx.notify();
+                        }
+                    }
+                }
+            },
+        );
+        self._subs.push(sub);
+        self.editor = Some(editor);
+        cx.notify();
+    }
+
+    fn close_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor = None;
+        self.activate(self.active, window, cx);
+    }
+
+    fn open_menu(
+        &mut self,
+        target: MenuTarget,
+        at: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = Some(ContextMenu {
+            target,
+            at,
+            confirm_delete: false,
+        });
+        cx.notify();
+    }
+
+    fn open_folder_all(&mut self, path: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        let ids = self
+            .store
+            .as_ref()
+            .map(|s| s.in_folder(path))
+            .unwrap_or_default();
+        for id in ids.iter().take(50) {
+            if let Some(e) = self.entry_by_id(id).cloned() {
+                self.open_entry(&e, false, window, cx);
+            }
+        }
+        if ids.len() > 50 {
+            self.banner = Some(format!(
+                "Opened the first 50 of {} sessions in this folder.",
+                ids.len()
+            ));
+        }
+    }
+
+    fn menu_item(
+        id: &'static str,
+        icon_name: &'static str,
+        label: String,
+        danger: bool,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .h(px(28.0))
+            .px_2()
+            .mx_1()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(px(4.0))
+            .cursor_pointer()
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(if danger { color::ERROR } else { color::TEXT }))
+            .hover(|s| s.bg(c(color::HOVER)))
+            .child(icon(
+                icon_name,
+                14.0,
+                if danger {
+                    color::ERROR
+                } else {
+                    color::TEXT_SECONDARY
+                },
+            ))
+            .child(label)
+    }
+
+    fn context_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let m = self.menu.as_ref()?;
+        let mut items = div()
+            .w(px(232.0))
+            .py_1()
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::SEPARATOR_STRONG))
+            .rounded(px(6.0))
+            .shadow_lg()
+            .flex()
+            .flex_col()
+            // Clicks on the menu must never reach the card or row underneath (it would connect).
+            .occlude()
+            .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
+                ws.menu = None;
+                cx.notify();
+            }));
+        let sep = || div().h(px(1.0)).my_1().bg(c(color::SEPARATOR));
+        match &m.target {
+            MenuTarget::Session(id) => {
+                let e = self.entry_by_id(id)?.clone();
+                let read_only = e.origin != myxterm_sessions::Origin::Saved;
+                let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
+                items = items
+                    .child(
+                        Self::menu_item("m-connect", "plug", "Connect".into(), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.open_entry(&e1, false, window, cx);
+                            }),
+                        ),
+                    )
+                    .child(
+                        Self::menu_item("m-new-tab", "plus", "Connect in a new tab".into(), false)
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.open_entry(&e2, true, window, cx);
+                            })),
+                    )
+                    .child(sep())
+                    .child(
+                        Self::menu_item(
+                            "m-edit",
+                            "gear",
+                            if read_only {
+                                "Copy to saved sessions…".into()
+                            } else {
+                                "Edit…".into()
+                            },
+                            false,
+                        )
+                        .on_click({
+                            let id = id.clone();
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.open_editor(Some(id.clone()), Vec::new(), window, cx)
+                            })
+                        }),
+                    );
+                if e.kind == Kind::Ssh {
+                    items = items.child(
+                        Self::menu_item("m-copy", "copy", "Copy as ssh command".into(), false)
+                            .on_click(cx.listener(move |ws, _, _, cx| {
+                                let cmd = connect::display_command(&target_of(&e3));
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(cmd));
+                                ws.menu = None;
+                                cx.notify();
+                            })),
+                    );
+                }
+                if !read_only {
+                    let (id1, id2) = (id.clone(), id.clone());
+                    items = items
+                        .child(
+                            Self::menu_item("m-dup", "copy", "Duplicate".into(), false).on_click(
+                                cx.listener(move |ws, _, _, cx| {
+                                    ws.menu = None;
+                                    if let Some(store) = ws.store.as_mut() {
+                                        match store.duplicate(&id1) {
+                                            Ok(Some(new)) => ws.selected = Some(new),
+                                            Ok(None) => {}
+                                            Err(e) => {
+                                                ws.banner = Some(format!("Couldn't duplicate: {e}"))
+                                            }
+                                        }
+                                    }
+                                    cx.notify();
+                                }),
+                            ),
+                        )
+                        .child(sep())
+                        .child(
+                            Self::menu_item(
+                                "m-delete",
+                                "close",
+                                if m.confirm_delete {
+                                    format!("Click again to delete \u{201c}{}\u{201d}", e.name)
+                                } else {
+                                    "Delete…".into()
+                                },
+                                true,
+                            )
+                            .on_click(cx.listener(
+                                move |ws, _, _, cx| {
+                                    let confirmed =
+                                        ws.menu.as_ref().is_some_and(|m| m.confirm_delete);
+                                    if !confirmed {
+                                        if let Some(m) = ws.menu.as_mut() {
+                                            m.confirm_delete = true;
+                                        }
+                                    } else {
+                                        ws.menu = None;
+                                        if let Some(store) = ws.store.as_mut()
+                                            && let Err(e) = store.remove(&id2)
+                                        {
+                                            ws.banner = Some(format!("Couldn't delete: {e}"));
+                                        }
+                                        if ws.selected.as_deref() == Some(id2.as_str()) {
+                                            ws.selected = None;
+                                        }
+                                    }
+                                    cx.notify();
+                                },
+                            )),
+                        );
+                }
+            }
+            MenuTarget::Folder(path) => {
+                let n = self.store.as_ref().map_or(0, |s| s.in_folder(path).len());
+                let (p1, p2, p3, p4) = (path.clone(), path.clone(), path.clone(), path.clone());
+                items = items
+                    .child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(format!(
+                                "{} · {n} session{}",
+                                path.join(" / "),
+                                if n == 1 { "" } else { "s" }
+                            )),
+                    )
+                    .child(
+                        Self::menu_item("f-new", "plus", "New session here…".into(), false)
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.open_editor(None, p1.clone(), window, cx)
+                            })),
+                    )
+                    .child(
+                        Self::menu_item("f-open", "plug", format!("Open all ({n})"), false)
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.open_folder_all(&p2, window, cx);
+                            })),
+                    )
+                    .child(
+                        Self::menu_item("f-rename", "gear", "Rename…".into(), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                let name = p3.last().cloned().unwrap_or_default();
+                                let input = cx
+                                    .new(|cx| TextInput::new("folder name", &name, cx).max_len(64));
+                                window.focus(&input.focus_handle(cx), cx);
+                                ws.rename = Some((p3.clone(), input));
+                                cx.notify();
+                            }),
+                        ),
+                    )
+                    .child(sep())
+                    .child(
+                        Self::menu_item(
+                            "f-remove",
+                            "close",
+                            if m.confirm_delete {
+                                "Click again: sessions move up one level".into()
+                            } else {
+                                "Remove folder (keep sessions)…".into()
+                            },
+                            true,
+                        )
+                        .on_click(cx.listener(move |ws, _, _, cx| {
+                            let confirmed = ws.menu.as_ref().is_some_and(|m| m.confirm_delete);
+                            if !confirmed {
+                                if let Some(m) = ws.menu.as_mut() {
+                                    m.confirm_delete = true;
+                                }
+                            } else {
+                                ws.menu = None;
+                                if let Some(store) = ws.store.as_mut() {
+                                    let parent = p4[..p4.len().saturating_sub(1)].to_vec();
+                                    let ids = store.in_folder(&p4);
+                                    // Sub-folders keep their structure under the parent.
+                                    let mut moved = 0;
+                                    for id in ids {
+                                        if let Some(mut e) = store.get(&id).cloned() {
+                                            let rest = e.folder[p4.len()..].to_vec();
+                                            e.folder = parent.iter().cloned().chain(rest).collect();
+                                            if store.update(e).is_ok() {
+                                                moved += 1;
+                                            }
+                                        }
+                                    }
+                                    ws.banner = Some(format!(
+                                        "Folder removed; {moved} session(s) moved up one level."
+                                    ));
+                                }
+                            }
+                            cx.notify();
+                        })),
+                    );
+            }
+        }
+        Some(
+            gpui::deferred(
+                gpui::anchored()
+                    .position(m.at)
+                    .snap_to_window()
+                    .child(items),
+            )
+            .with_priority(1),
+        )
+    }
+
+    fn rename_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let (path, input) = self.rename.as_ref()?;
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(gpui::Hsla {
+                    a: 0.45,
+                    ..c(color::TERMINAL)
+                })
+                .occlude()
+                .child(
+                    div()
+                        .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                            match ev.keystroke.key.as_str() {
+                                "escape" => {
+                                    ws.rename = None;
+                                    ws.activate(ws.active, window, cx);
+                                }
+                                "enter" => {
+                                    if let Some((path, input)) = ws.rename.take() {
+                                        let name = input.read(cx).text();
+                                        if let Some(store) = ws.store.as_mut()
+                                            && let Err(e) = store.rename_folder(&path, &name)
+                                        {
+                                            ws.banner =
+                                                Some(format!("Couldn't rename the folder: {e}"));
+                                        }
+                                    }
+                                    ws.activate(ws.active, window, cx);
+                                }
+                                _ => return,
+                            }
+                            cx.stop_propagation();
+                        }))
+                        .w(px(380.0))
+                        .p_4()
+                        .bg(c(color::SURFACE))
+                        .border_1()
+                        .border_color(c(color::SEPARATOR_STRONG))
+                        .rounded(px(8.0))
+                        .shadow_lg()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(c(color::TEXT))
+                                .child(format!(
+                                    "Rename folder \u{201c}{}\u{201d}",
+                                    path.join(" / ")
+                                )),
+                        )
+                        .child(input.clone())
+                        .child(hint(&["↩"], "rename   ·   esc cancel")),
+                ),
+        )
     }
 }

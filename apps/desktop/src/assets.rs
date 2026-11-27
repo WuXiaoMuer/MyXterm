@@ -13,10 +13,12 @@ macro_rules! icons {
 icons!(
     "arrow-up",
     "bolt",
+    "check",
     "chevron-down",
     "chevron-right",
     "clock",
     "close",
+    "copy",
     "download",
     "file",
     "folder",
@@ -37,6 +39,7 @@ icons!(
     "search",
     "server",
     "sidebar",
+    "star",
     "terminal",
     "upload",
 );

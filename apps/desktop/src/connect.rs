@@ -1,15 +1,18 @@
 //! Quick connect / paste-to-connect parsing (UI_SPEC §15). Turns user text into a validated SSH target and a
 //! structured argument vector for the system `ssh` (v0.1 transport; russh replaces it in M06). Nothing here runs a shell.
 
+use myxterm_sessions::{Entry, SshOptions};
 use myxterm_terminal::Command;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SshTarget {
     pub user: Option<String>,
     pub host: String,
     pub port: Option<u16>,
     pub jump: Option<String>,
     pub identity_file: Option<String>,
+    /// Advanced settings of a saved session (terminal connection only; the Files panel never runs a remote command).
+    pub options: SshOptions,
 }
 
 impl SshTarget {
@@ -61,6 +64,28 @@ impl SshTarget {
     /// authentication instead of asking for passwords or MFA codes again.
     pub fn command(&self) -> Command {
         let mut args = self.shared_options();
+        let o = &self.options;
+        let mut opt = |k: &str, v: String| args.extend(["-o".to_string(), format!("{k}={v}")]);
+        if o.compression {
+            opt("Compression", "yes".into());
+        }
+        if o.x11 {
+            opt("ForwardX11", "yes".into());
+        }
+        if o.agent_forwarding {
+            opt("ForwardAgent", "yes".into());
+        }
+        if let Some(s) = o.keepalive_secs {
+            opt("ServerAliveInterval", s.to_string());
+        }
+        if let Some(s) = o.connect_timeout_secs {
+            opt("ConnectTimeout", s.to_string());
+        }
+        if let Some(cmd) = &o.remote_command {
+            // One argv element; OpenSSH hands it to the remote login shell. Nothing is interpreted locally.
+            opt("RemoteCommand", cmd.clone());
+            opt("RequestTTY", "yes".into());
+        }
         if control_dir().is_some() {
             args.extend([
                 "-o".into(),
@@ -192,8 +217,7 @@ pub fn parse(input: &str) -> Result<SshTarget, String> {
             user,
             host,
             port,
-            jump: None,
-            identity_file: None,
+            ..SshTarget::default()
         });
     }
     let words: Vec<&str> = line.split_whitespace().collect();
@@ -202,13 +226,7 @@ pub fn parse(input: &str) -> Result<SshTarget, String> {
     } else {
         &words
     };
-    let mut t = SshTarget {
-        user: None,
-        host: String::new(),
-        port: None,
-        jump: None,
-        identity_file: None,
-    };
+    let mut t = SshTarget::default();
     let mut login: Option<String> = None;
     let mut it = words.iter();
     let mut dest: Option<&str> = None;
@@ -261,6 +279,98 @@ pub fn parse(input: &str) -> Result<SshTarget, String> {
     Ok(t)
 }
 
+fn clean_text(what: &str, v: &str, max: usize) -> Result<(), String> {
+    if v.len() > max {
+        return Err(format!("{what} is too long (max {max} characters)"));
+    }
+    if v.chars().any(char::is_control) {
+        return Err(format!("{what} can't contain control characters"));
+    }
+    Ok(())
+}
+
+/// Validated SSH target of a saved session (the session editor shows the error next to the field).
+pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
+    let host = e.host.trim();
+    if host.is_empty() {
+        return Err("host is required".into());
+    }
+    if !valid_host(host) {
+        return Err(format!("invalid host `{host}`"));
+    }
+    if let Some(u) = e.user.as_deref()
+        && !valid_user(u)
+    {
+        return Err(format!("invalid user name `{u}`"));
+    }
+    if e.port == Some(0) {
+        return Err("port must be 1–65535".into());
+    }
+    if let Some(j) = e.jump.as_deref() {
+        for hop in j.split(',') {
+            parse_destination(hop.trim()).map_err(|m| format!("jump host: {m}"))?;
+        }
+    }
+    if let Some(i) = e.identity_file.as_deref() {
+        clean_text("key file", i, 1024)?;
+    }
+    if let Some(cmd) = e.ssh.remote_command.as_deref() {
+        clean_text("remote command", cmd, 1024)?;
+    }
+    for (what, v) in [
+        ("keepalive", e.ssh.keepalive_secs),
+        ("connect timeout", e.ssh.connect_timeout_secs),
+    ] {
+        if let Some(v) = v
+            && !(1..=3600).contains(&v)
+        {
+            return Err(format!("{what} must be 1–3600 seconds"));
+        }
+    }
+    Ok(SshTarget {
+        user: e.user.clone(),
+        host: host.to_string(),
+        port: e.port,
+        jump: e
+            .jump
+            .as_deref()
+            .map(|j| j.split(',').map(str::trim).collect::<Vec<_>>().join(",")),
+        identity_file: e.identity_file.clone(),
+        options: e.ssh.clone(),
+    })
+}
+
+/// The equivalent OpenSSH command line, for the editor preview and "Copy as ssh command" (display only: we never
+/// run it through a shell). Arguments with spaces or quotes are single-quoted.
+pub fn display_command(t: &SshTarget) -> String {
+    let cmd = t.command();
+    let mut words: Vec<&str> = Vec::new();
+    let mut args = cmd.args.iter().peekable();
+    while let Some(a) = args.next() {
+        // The private ControlMaster plumbing is MyXterm's business, not part of the user's command line.
+        if a == "-o" && args.peek().is_some_and(|v| v.starts_with("Control")) {
+            args.next();
+            continue;
+        }
+        words.push(a);
+    }
+    let mut out = String::from("ssh");
+    for a in words {
+        out.push(' ');
+        if a.is_empty()
+            || a.chars()
+                .any(|c| c.is_whitespace() || "'\"$`\\;&|<>()*?!#~".contains(c))
+        {
+            out.push('\'');
+            out.push_str(&a.replace('\'', r"'\''"));
+            out.push('\'');
+        } else {
+            out.push_str(a);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +420,62 @@ mod tests {
         assert!(parse("us er@host").is_err());
         assert!(parse("host;reboot").is_err());
         assert!(parse("").is_err());
+    }
+
+    #[test]
+    fn saved_session_options_become_structured_args() {
+        let mut e = myxterm_sessions::entry("db", "db.example", Some("ops"), Some(2222));
+        e.jump = Some("j1@bastion.example, j2@inner.example:2206".into());
+        e.ssh.compression = true;
+        e.ssh.keepalive_secs = Some(30);
+        e.ssh.remote_command = Some("sudo -i".into());
+        let t = from_entry(&e).expect("valid");
+        assert_eq!(
+            t.jump.as_deref(),
+            Some("j1@bastion.example,j2@inner.example:2206")
+        );
+        let c = t.command();
+        let n = c.args.len();
+        assert_eq!(&c.args[n - 2..], ["--", "ops@db.example"]);
+        for kv in [
+            "Compression=yes",
+            "ServerAliveInterval=30",
+            "RemoteCommand=sudo -i",
+            "RequestTTY=yes",
+        ] {
+            assert!(
+                c.args.windows(2).any(|w| w[0] == "-o" && w[1] == kv),
+                "{kv}"
+            );
+        }
+        let shown = display_command(&t);
+        assert!(shown.starts_with("ssh "), "{shown}");
+        assert!(shown.contains("'RemoteCommand=sudo -i'"), "{shown}");
+        assert!(!shown.contains("Control"), "{shown}");
+        // The Files panel never inherits a remote command.
+        assert!(
+            !t.files_remote()
+                .map(|r| r.options.join(" "))
+                .unwrap_or_default()
+                .contains("RemoteCommand")
+        );
+    }
+
+    #[test]
+    fn invalid_saved_sessions_are_refused_with_a_reason() {
+        let base = myxterm_sessions::entry("x", "host.example", None, None);
+        let bad = |f: &dyn Fn(&mut Entry)| {
+            let mut e = base.clone();
+            f(&mut e);
+            from_entry(&e).is_err()
+        };
+        assert!(bad(&|e| e.host = String::new()));
+        assert!(bad(&|e| e.host = "-oProxyCommand=x".into()));
+        assert!(bad(&|e| e.jump = Some("ok@host,-bad".into())));
+        assert!(bad(&|e| e.ssh.remote_command = Some("a\nreboot".into())));
+        assert!(bad(&|e| e.ssh.keepalive_secs = Some(0)));
+        assert!(bad(&|e| e.port = Some(0)));
+        assert!(from_entry(&base).is_ok());
     }
 
     #[test]

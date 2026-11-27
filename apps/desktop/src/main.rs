@@ -7,7 +7,9 @@ mod assets;
 mod connect;
 mod files_panel;
 mod keys;
+mod session_editor;
 mod terminal_view;
+mod text_input;
 mod theme;
 mod workspace;
 
@@ -38,7 +40,11 @@ actions!(
         ToggleSidebar,
         ToggleFiles,
         ImportMobaXterm,
-        ShowHosts
+        ShowHosts,
+        NewSession,
+        EditSession,
+        DuplicateSession,
+        SessionActions
     ]
 );
 
@@ -73,6 +79,10 @@ fn bindings(cx: &mut App) {
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-shift-l", ToggleFiles, None),
         KeyBinding::new("cmd-shift-h", ShowHosts, None),
+        KeyBinding::new("cmd-n", NewSession, None),
+        KeyBinding::new("cmd-e", EditSession, None),
+        KeyBinding::new("cmd-d", DuplicateSession, None),
+        KeyBinding::new("shift-f10", SessionActions, None),
     ];
     b.extend([
         KeyBinding::new("cmd-1", SelectTab1, None),
@@ -100,6 +110,10 @@ fn menus(cx: &mut App) {
         Menu::new("Shell").items([
             MenuItem::action("New Tab", NewTab),
             MenuItem::action("Hosts", ShowHosts),
+            MenuItem::action("New Session…", NewSession),
+            MenuItem::action("Edit Session…", EditSession),
+            MenuItem::action("Duplicate Session", DuplicateSession),
+            MenuItem::action("Session Actions…", SessionActions),
             MenuItem::action("Connect…", QuickConnect),
             MenuItem::action("Import MobaXterm Sessions…", ImportMobaXterm),
             MenuItem::separator(),
@@ -137,6 +151,7 @@ fn main() {
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {
             bindings(cx);
+            text_input::bind_keys(cx);
             menus(cx);
             cx.on_action(|_: &Quit, cx| cx.quit());
             let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);

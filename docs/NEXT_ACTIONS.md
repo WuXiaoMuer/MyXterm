@@ -2,6 +2,18 @@
 
 Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 
+
+## 2026-11-27 evening: session editor landed; parallel work in flight
+Done: session editor + session/folder actions (see CHANGELOG). Fable DES-005 reviewed vault + editor (`docs/reviews/DES-005_assessment.md`).
+In flight on agent worktree branches (merge each after review + gate): vault crate (keychain, named credentials, askpass building
+blocks with DES-005 fixes), PuTTY + SecureCRT importers, Files panel restyle, terminal scheme + scrollback search, native SSH
+engine (russh), CI desktop builds on Linux/Windows/macOS (branch `ci/desktop-all-os`).
+Next exact actions:
+1. Merge the agent branches one by one (gate after each), wire the importers into File > Import, wire the credential picker.
+2. Verify the folder right-click menu in the running app (needs a right-click; background automation can't send one).
+3. PROD diff-confirm on risky edits; show the remote command at connect (DES-005 M9).
+4. Auth broker in-pane cards (DES-005 B4) on top of the native SSH engine; then stored passwords.
+
 ## Done
 - **M00 Bootstrap** · **M01 Research**: MobaXterm inventory (252 features), defect DB (140), competitors (30), dependency/licence audit, design research,
   **requirements frozen** (T1.5 + Fable ARCH-001): 180 features, 90 P0 with waves and acceptance criteria, 59 regression requirements.

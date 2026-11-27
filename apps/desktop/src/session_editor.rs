@@ -1,0 +1,972 @@
+//! Session editor (New / Edit session). Structure follows MobaXterm's editor, as the owner asked: a session-type
+//! row, "Basic settings", then settings pages (Advanced SSH, Network, Bookmark). The look follows MyXterm's tokens
+//! (DES-004). It adds a live, copyable preview of the equivalent OpenSSH command and field-level validation.
+//! Nothing here stores a secret: credentials come from the vault (VAULT-001), never from this form.
+
+use crate::assets::icon;
+use crate::connect;
+use crate::text_input::{InputEvent, TextInput};
+use crate::theme::{self, c, color, size};
+use crate::workspace::{Workspace, band, env_plate, keycap};
+use gpui::{
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    KeyDownEvent, Subscription, Window, div, prelude::*, px,
+};
+use myxterm_sessions::{Entry, Kind};
+
+pub enum EditorEvent {
+    /// The validated entry (id empty for a new session) and whether to connect right away.
+    Save {
+        entry: Box<Entry>,
+        connect: bool,
+    },
+    Cancel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Advanced,
+    Network,
+    Bookmark,
+}
+
+const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), Some("lab")];
+
+pub struct SessionEditor {
+    base: Entry,
+    is_new: bool,
+    kind: Kind,
+    page: Page,
+    host: Entity<TextInput>,
+    user: Entity<TextInput>,
+    port: Entity<TextInput>,
+    key: Entity<TextInput>,
+    remote_cmd: Entity<TextInput>,
+    keepalive: Entity<TextInput>,
+    jump: Entity<TextInput>,
+    timeout: Entity<TextInput>,
+    name: Entity<TextInput>,
+    folder: Entity<TextInput>,
+    notes: Entity<TextInput>,
+    workdir: Entity<TextInput>,
+    compression: bool,
+    x11: bool,
+    agent: bool,
+    favorite: bool,
+    env: Option<String>,
+    folders: Vec<String>,
+    error: Option<String>,
+    copied: bool,
+    focus: FocusHandle,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<EditorEvent> for SessionEditor {}
+
+impl Focusable for SessionEditor {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+fn opt(s: &Option<String>) -> &str {
+    s.as_deref().unwrap_or("")
+}
+
+fn num<T: ToString>(v: Option<T>) -> String {
+    v.map(|v| v.to_string()).unwrap_or_default()
+}
+
+fn none_if_empty(s: String) -> Option<String> {
+    let t = s.trim();
+    (!t.is_empty()).then(|| t.to_string())
+}
+
+fn parse_num<T: std::str::FromStr>(what: &str, s: &str) -> Result<Option<T>, String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return Ok(None);
+    }
+    s.parse()
+        .map(Some)
+        .map_err(|_| format!("{what}: `{s}` is not a number"))
+}
+
+impl SessionEditor {
+    /// `entry`: `None` for a new session; `folder` preselects a folder for new sessions.
+    pub fn new(
+        entry: Option<&Entry>,
+        folder: Vec<String>,
+        folders: Vec<Vec<String>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> SessionEditor {
+        let is_new = entry.is_none();
+        let base = entry.cloned().unwrap_or_else(|| Entry {
+            folder,
+            ..Entry::default()
+        });
+        let mut subs = Vec::new();
+        let mut field = |ph: &str, v: &str, mono: bool, max: usize, cx: &mut Context<Self>| {
+            let input = cx.new(|cx| {
+                let t = TextInput::new(ph, v, cx).max_len(max);
+                if mono { t.mono() } else { t }
+            });
+            subs.push(
+                cx.subscribe(&input, |this: &mut Self, _, _: &InputEvent, cx| {
+                    this.error = None;
+                    this.copied = false;
+                    cx.notify();
+                }),
+            );
+            input
+        };
+        let e = &base;
+        let host = field("server.example or 192.0.2.10", &e.host, true, 253, cx);
+        let user = field("login (optional)", opt(&e.user), true, 64, cx);
+        let port = field("22", &num(e.port), true, 5, cx);
+        let key = field(
+            "agent keys by default, or ~/.ssh/id_ed25519",
+            opt(&e.identity_file),
+            true,
+            1024,
+            cx,
+        );
+        let remote_cmd = field(
+            "e.g. sudo -i   (runs instead of the login shell)",
+            opt(&e.ssh.remote_command),
+            true,
+            1024,
+            cx,
+        );
+        let keepalive = field("off", &num(e.ssh.keepalive_secs), true, 4, cx);
+        let jump = field(
+            "user@bastion:22, user@inner   (in order)",
+            opt(&e.jump),
+            true,
+            1024,
+            cx,
+        );
+        let timeout = field(
+            "system default",
+            &num(e.ssh.connect_timeout_secs),
+            true,
+            4,
+            cx,
+        );
+        let name = field("defaults to user@host", &e.name, false, 128, cx);
+        let folder = field(
+            "e.g. DC-East/Firewalls   (empty = top level)",
+            &e.folder.join("/"),
+            false,
+            256,
+            cx,
+        );
+        let notes = field("optional", opt(&e.notes), false, 1024, cx);
+        let workdir = field("home folder", opt(&e.working_dir), true, 1024, cx);
+        let focus = cx.focus_handle();
+        let first = if base.kind == Kind::Local {
+            &workdir
+        } else {
+            &host
+        };
+        window.focus(&first.focus_handle(cx), cx);
+        SessionEditor {
+            is_new,
+            kind: base.kind,
+            page: if base.kind == Kind::Local {
+                Page::Bookmark
+            } else {
+                Page::Advanced
+            },
+            compression: base.ssh.compression,
+            x11: base.ssh.x11,
+            agent: base.ssh.agent_forwarding,
+            favorite: base.favorite,
+            env: base.environment.clone(),
+            folders: folders.into_iter().map(|f| f.join("/")).collect(),
+            base,
+            host,
+            user,
+            port,
+            key,
+            remote_cmd,
+            keepalive,
+            jump,
+            timeout,
+            name,
+            folder,
+            notes,
+            workdir,
+            error: None,
+            copied: false,
+            focus,
+            _subs: subs,
+        }
+    }
+
+    /// Treat the loaded entry as a template for a new session (e.g. copying a read-only `~/.ssh/config` host).
+    pub fn mark_new(&mut self) {
+        self.is_new = true;
+        self.base.id = String::new();
+    }
+
+    fn text(&self, f: &Entity<TextInput>, cx: &App) -> String {
+        f.read(cx).text()
+    }
+
+    /// The entry the form describes, validated. The error names the field.
+    fn build(&self, cx: &App) -> Result<Entry, String> {
+        let mut e = self.base.clone();
+        e.kind = self.kind;
+        e.environment = self.env.clone();
+        e.favorite = self.favorite;
+        e.notes = none_if_empty(self.text(&self.notes, cx));
+        e.folder = self
+            .text(&self.folder, cx)
+            .split('/')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect();
+        match self.kind {
+            Kind::Local => {
+                e.host = String::new();
+                e.working_dir = none_if_empty(self.text(&self.workdir, cx));
+                if let Some(d) = &e.working_dir
+                    && d.chars().any(char::is_control)
+                {
+                    return Err("start directory can't contain control characters".into());
+                }
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| "Local shell".into());
+            }
+            Kind::Ssh => {
+                e.host = self.text(&self.host, cx).trim().to_string();
+                e.user = none_if_empty(self.text(&self.user, cx));
+                e.port = parse_num("port", &self.text(&self.port, cx))?.filter(|p| *p != 22);
+                e.identity_file = none_if_empty(self.text(&self.key, cx));
+                e.jump = none_if_empty(self.text(&self.jump, cx));
+                e.ssh.compression = self.compression;
+                e.ssh.x11 = self.x11;
+                e.ssh.agent_forwarding = self.agent;
+                e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
+                e.ssh.keepalive_secs = parse_num("keepalive", &self.text(&self.keepalive, cx))?;
+                e.ssh.connect_timeout_secs =
+                    parse_num("connect timeout", &self.text(&self.timeout, cx))?;
+                let t = connect::from_entry(&e)?;
+                e.name = none_if_empty(self.text(&self.name, cx)).unwrap_or_else(|| t.label());
+            }
+        }
+        Ok(e)
+    }
+
+    fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
+        match self.build(cx) {
+            Ok(entry) => cx.emit(EditorEvent::Save {
+                entry: Box::new(entry),
+                connect,
+            }),
+            Err(e) => {
+                self.error = Some(e);
+                cx.notify();
+            }
+        }
+    }
+
+    fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        match k.key.as_str() {
+            "escape" => cx.emit(EditorEvent::Cancel),
+            "enter" if k.modifiers.platform => self.save(k.modifiers.shift, cx),
+            "tab" if k.modifiers.shift => window.focus_prev(cx),
+            "tab" => window.focus_next(cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    fn label(text: &'static str) -> gpui::Div {
+        div()
+            .text_size(px(11.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(c(color::TEXT_TERTIARY))
+            .child(text)
+    }
+
+    fn field(label: &'static str, input: &Entity<TextInput>) -> gpui::Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .min_w_0()
+            .child(Self::label(label))
+            .child(input.clone())
+    }
+
+    /// A labelled row on a settings page: label column 150 px, control, optional dim hint.
+    fn row(
+        label: &'static str,
+        control: impl IntoElement,
+        hint: Option<&'static str>,
+    ) -> gpui::Div {
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .min_h(px(32.0))
+            .child(
+                div()
+                    .w(px(150.0))
+                    .flex_none()
+                    .text_size(px(size::UI_TEXT))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(label),
+            )
+            .child(div().flex_1().min_w_0().child(control))
+            .when_some(hint, |d, h| {
+                d.child(
+                    div()
+                        .w(px(150.0))
+                        .flex_none()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(h),
+                )
+            })
+    }
+
+    fn checkbox(
+        id: &'static str,
+        on: bool,
+        text: &'static str,
+        warn: Option<&'static str>,
+        toggle: impl Fn(&mut Self) + 'static,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap_2()
+            .h(px(28.0))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                toggle(this);
+                this.copied = false;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .size(px(16.0))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(4.0))
+                    .border_1()
+                    .border_color(c(if on {
+                        color::ACCENT
+                    } else {
+                        color::CONTROL_BORDER
+                    }))
+                    .when(on, |d| {
+                        d.bg(c(color::ACCENT))
+                            .child(icon("check", 12.0, color::ON_FILL))
+                    }),
+            )
+            .child(
+                div()
+                    .text_size(px(size::UI_TEXT))
+                    .text_color(c(color::TEXT))
+                    .child(text),
+            )
+            .when_some(warn.filter(|_| on), |d, w| {
+                d.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child(w),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn type_tile(&self, kind: Kind, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let (id, icon_name, text, sub) = match kind {
+            Kind::Ssh => ("kind-ssh", "server", "SSH", "terminal + files"),
+            Kind::Local => ("kind-local", "terminal", "Local shell", "this Mac"),
+        };
+        let on = self.kind == kind;
+        div()
+            .id(id)
+            .w(px(132.0))
+            .h(px(56.0))
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_3()
+            .rounded(px(8.0))
+            .cursor_pointer()
+            .border_1()
+            .border_color(c(if on {
+                color::ACCENT
+            } else {
+                color::SEPARATOR_STRONG
+            }))
+            .bg(c(if on { color::SELECTED } else { color::RAISED }))
+            .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.kind = kind;
+                this.error = None;
+                if kind == Kind::Local {
+                    this.page = Page::Bookmark;
+                    window.focus(&this.workdir.focus_handle(cx), cx);
+                } else {
+                    window.focus(&this.host.focus_handle(cx), cx);
+                }
+                cx.notify();
+            }))
+            .child(icon(
+                icon_name,
+                20.0,
+                if on {
+                    color::ACCENT
+                } else {
+                    color::TEXT_SECONDARY
+                },
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_size(px(size::UI_TEXT))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(color::TEXT))
+                            .child(text),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(sub),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn page_tab(&self, page: Page, text: &'static str, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let on = self.page == page;
+        div()
+            .id(text)
+            .h(px(32.0))
+            .px_3()
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(if on {
+                color::TEXT
+            } else {
+                color::TEXT_SECONDARY
+            }))
+            .when(on, |d| d.font_weight(FontWeight::SEMIBOLD))
+            .border_b_2()
+            .border_color(c(if on { color::ACCENT } else { color::SURFACE }))
+            .hover(|s| s.text_color(c(color::TEXT)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.page = page;
+                cx.notify();
+            }))
+            .child(text)
+            .into_any_element()
+    }
+
+    fn pick_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Use key".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let shown = match (std::env::var_os("HOME"), path.to_str()) {
+                (Some(h), Some(p)) => match p.strip_prefix(&*h.to_string_lossy()) {
+                    Some(rest) => format!("~{rest}"),
+                    None => p.to_string(),
+                },
+                _ => path.to_string_lossy().into_owned(),
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.key.update(cx, |k, cx| k.set_text(&shown, cx))
+            });
+        })
+        .detach();
+    }
+
+    fn page_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let body = div().flex().flex_col().gap_1().pt_3();
+        match self.page {
+            Page::Advanced => body
+                .child(Self::row(
+                    "Private key",
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().child(self.key.clone()))
+                        .child(
+                            Workspace::button("pick-key", "key", "Choose…", false)
+                                .h(px(28.0))
+                                .on_click(cx.listener(|this, _, window, cx| this.pick_key(window, cx))),
+                        ),
+                    None,
+                ))
+                .child(Self::row("Remote command", self.remote_cmd.clone(), None))
+                .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.keepalive.clone()), Some("sends a probe when idle")))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_x_6()
+                        .pl(px(162.0))
+                        .child(Self::checkbox("o-compress", self.compression, "Compression", None, |t| t.compression = !t.compression, cx))
+                        .child(Self::checkbox("o-x11", self.x11, "X11 forwarding", None, |t| t.x11 = !t.x11, cx))
+                        .child(Self::checkbox(
+                            "o-agent",
+                            self.agent,
+                            "Agent forwarding",
+                            Some("the remote host can use your keys while connected"),
+                            |t| t.agent = !t.agent,
+                            cx,
+                        )),
+                )
+                .into_any_element(),
+            Page::Network => body
+                .child(Self::row("Jump hosts", self.jump.clone(), Some("ProxyJump, in order")))
+                .child(Self::row("Connect timeout (s)", div().w(px(96.0)).child(self.timeout.clone()), None))
+                .child(
+                    div()
+                        .pl(px(162.0))
+                        .pt_1()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("SOCKS / HTTP proxies and port forwarding come with the SSH engine (M06)."),
+                )
+                .into_any_element(),
+            Page::Bookmark => {
+                let mut chips = div().flex().flex_wrap().gap_1().pt_1();
+                for f in self.folders.iter().take(12) {
+                    let f2 = f.clone();
+                    chips = chips.child(
+                        div()
+                            .id(gpui::SharedString::from(format!("fold-{f}")))
+                            .h(px(22.0))
+                            .px_2()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .rounded(px(4.0))
+                            .bg(c(color::RAISED))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let f = f2.clone();
+                                this.folder.update(cx, |i, cx| i.set_text(&f, cx));
+                            }))
+                            .child(icon("folder", 12.0, color::TEXT_TERTIARY))
+                            .child(f.clone()),
+                    );
+                }
+                body.child(Self::row("Folder", self.folder.clone(), None))
+                    .when(!self.folders.is_empty(), |d| d.child(div().pl(px(162.0)).child(chips)))
+                    .child(Self::row("Notes", self.notes.clone(), None))
+                    .child(div().pl(px(162.0)).child(Self::checkbox(
+                        "o-fav",
+                        self.favorite,
+                        "Favorite (pinned at the top of Hosts)",
+                        None,
+                        |t| t.favorite = !t.favorite,
+                        cx,
+                    )))
+                    .into_any_element()
+            }
+        }
+    }
+
+    /// Environment chips. They live in Basic settings (Fable DES-005): the environment is part of what the host is.
+    fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let mut envs = div().flex().gap_2();
+        for env in ENVIRONMENTS {
+            let on = self.env.as_deref() == env;
+            let chip = div()
+                .id(env.unwrap_or("none"))
+                .h(px(26.0))
+                .px_2()
+                .flex()
+                .items_center()
+                .rounded(px(5.0))
+                .cursor_pointer()
+                .border_1()
+                .border_color(c(if on {
+                    color::ACCENT
+                } else {
+                    color::SEPARATOR_STRONG
+                }))
+                .when(on, |d| d.bg(c(color::SELECTED)))
+                .hover(|s| s.bg(c(color::HOVER)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.env = env.map(str::to_string);
+                    cx.notify();
+                }));
+            envs = envs.child(match env {
+                Some(e) => chip.child(env_plate(e, on)),
+                None => chip
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child("None"),
+            });
+        }
+        envs
+    }
+
+    fn preview(&self, cx: &App) -> Option<String> {
+        match self.build(cx) {
+            Ok(e) if e.kind == Kind::Ssh => connect::from_entry(&e)
+                .ok()
+                .map(|t| connect::display_command(&t)),
+            _ => None,
+        }
+    }
+}
+
+impl Render for SessionEditor {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = if self.is_new {
+            "New session".to_string()
+        } else {
+            format!("Edit session · {}", self.base.name)
+        };
+        let preview = self.preview(cx);
+        let basic = match self.kind {
+            Kind::Ssh => div()
+                .flex()
+                .gap_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Self::field("Remote host *", &self.host)),
+                )
+                .child(
+                    div()
+                        .w(px(180.0))
+                        .flex_none()
+                        .child(Self::field("Username", &self.user)),
+                )
+                .child(
+                    div()
+                        .w(px(76.0))
+                        .flex_none()
+                        .child(Self::field("Port", &self.port)),
+                ),
+            Kind::Local => div()
+                .flex()
+                .gap_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Self::field("Start directory", &self.workdir)),
+                )
+                .child(
+                    div()
+                        .w(px(180.0))
+                        .flex_none()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.0))
+                        .child(Self::label("Shell"))
+                        .child(
+                            div()
+                                .h(px(28.0))
+                                .flex()
+                                .items_center()
+                                .font_family(theme::MONO_FONT)
+                                .text_size(px(size::UI_TEXT))
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child(
+                                    std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into()),
+                                ),
+                        ),
+                ),
+        };
+        let basic = div().flex().flex_col().gap_3().child(basic).child(
+            div()
+                .flex()
+                .gap_3()
+                .items_end()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Self::field("Session name", &self.name)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.0))
+                        .child(Self::label("Environment"))
+                        .child(self.env_chips(cx)),
+                ),
+        );
+        let mut tabs = div().flex().border_b_1().border_color(c(color::SEPARATOR));
+        if self.kind == Kind::Ssh {
+            tabs = tabs
+                .child(self.page_tab(Page::Advanced, "Advanced SSH", cx))
+                .child(self.page_tab(Page::Network, "Network", cx));
+        }
+        tabs = tabs.child(self.page_tab(Page::Bookmark, "Bookmark", cx));
+
+        let footer_left = match (&self.error, preview) {
+            (Some(e), _) => div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_size(px(size::UI_TEXT))
+                .text_color(c(color::ERROR))
+                .child(e.clone()),
+            (None, Some(p)) => {
+                let p2 = p.clone();
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(p),
+                    )
+                    .child(
+                        div()
+                            .id("copy-cmd")
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .px_1()
+                            .h(px(22.0))
+                            .rounded(px(4.0))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(p2.clone()));
+                                this.copied = true;
+                                cx.notify();
+                            }))
+                            .child(icon("copy", 12.0, color::TEXT_SECONDARY))
+                            .child(if self.copied { "Copied" } else { "Copy" }),
+                    )
+            }
+            (None, None) => div().flex_1(),
+        };
+
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::Hsla {
+                a: 0.55,
+                ..c(color::TERMINAL)
+            })
+            .occlude()
+            .child(
+                div()
+                    .track_focus(&self.focus)
+                    .on_key_down(cx.listener(Self::on_key))
+                    .w(px(760.0))
+                    .max_w(gpui::relative(0.94))
+                    .bg(c(color::SURFACE))
+                    .border_1()
+                    .border_color(c(color::SEPARATOR_STRONG))
+                    .rounded(px(10.0))
+                    .shadow_lg()
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .font_family(theme::UI_FONT)
+                    .children(band(self.env.as_deref(), false))
+                    // Header
+                    .child(
+                        div()
+                            .px_5()
+                            .pt_4()
+                            .pb_3()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(16.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(color::TEXT))
+                                    .child(title),
+                            )
+                            .children(self.env.as_deref().map(|e| env_plate(e, true)))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .text_size(px(11.0))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(keycap("esc"))
+                                    .child("close"),
+                            ),
+                    )
+                    // Session type row
+                    .child(
+                        div()
+                            .px_5()
+                            .flex()
+                            .gap_2()
+                            .child(self.type_tile(Kind::Ssh, cx))
+                            .child(self.type_tile(Kind::Local, cx)),
+                    )
+                    // Basic settings
+                    .child(
+                        div()
+                            .mx_5()
+                            .mt_4()
+                            .p_3()
+                            .rounded(px(8.0))
+                            .bg(c(color::RAISED))
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(Self::label("BASIC SETTINGS"))
+                            .child(basic),
+                    )
+                    // Settings pages
+                    .child(
+                        div()
+                            .px_5()
+                            .pt_3()
+                            .min_h(px(236.0))
+                            .flex()
+                            .flex_col()
+                            .child(tabs)
+                            .child(self.page_body(cx)),
+                    )
+                    // Footer: preview / error, actions
+                    .child(
+                        div()
+                            .mt_3()
+                            .px_5()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(c(color::SEPARATOR))
+                            .bg(c(color::APP))
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(div().h(px(22.0)).flex().items_center().child(footer_left))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_3()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .flex()
+                                            .items_center()
+                                            .gap_3()
+                                            .text_size(px(11.0))
+                                            .text_color(c(color::TEXT_TERTIARY))
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .items_center()
+                                                    .child(keycap("⌘"))
+                                                    .child(keycap("↩"))
+                                                    .child(" save"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .items_center()
+                                                    .child(keycap("⇧"))
+                                                    .child(keycap("⌘"))
+                                                    .child(keycap("↩"))
+                                                    .child(" connect"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .items_center()
+                                                    .child(keycap("tab"))
+                                                    .child(" next"),
+                                            ),
+                                    )
+                                    .child(
+                                        Workspace::button("ed-cancel", "close", "Cancel", false)
+                                            .on_click(cx.listener(|_, _, _, cx| {
+                                                cx.emit(EditorEvent::Cancel)
+                                            })),
+                                    )
+                                    .child(
+                                        Workspace::button("ed-save", "check", "Save", false)
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                            ),
+                                    )
+                                    .child(
+                                        Workspace::button(
+                                            "ed-connect",
+                                            "plug",
+                                            "Save & connect",
+                                            true,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.save(true, cx)),
+                                        ),
+                                    ),
+                            ),
+                    ),
+            )
+    }
+}

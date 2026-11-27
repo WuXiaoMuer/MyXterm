@@ -4,6 +4,16 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Session editor (⌘N, Shell > New Session…, "New host", sidebar +): SSH or Local shell; Basic settings (host, user, port, name,
+  environment); Advanced SSH (key file picker, remote command, keepalive, compression, X11, agent forwarding with a warning),
+  Network (jump hosts, connect timeout), Bookmark (folder with existing-folder chips, notes, favorite); live copyable `ssh` preview;
+  validation; ⌘↩ save, ⇧⌘↩ save & connect.
+- Session actions: right-click on a session row or host card, Shell > Session Actions… (⇧F10), Edit (⌘E), Duplicate (⌘D),
+  Copy as ssh command, Delete with a second-click confirmation. Folder menu: New session here, Open all, Rename, Remove folder
+  (sessions move up one level).
+- Saved Local-shell sessions with a start directory.
+- Reusable text field (selection, clipboard, IME) adapted from GPUI's input example.
+- `cargo xtask run` and the `fast` build profile (one-file rebuild ~2 s); `MYXTERM_TRACE_STARTUP=1`.
 - **v0.3 visual pass (Fable DES-004)**: pinned **Hosts** start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
   `user@host › via jump`, open state), folder sections with environment mix, search with flat results, first-run tiles; 28 original SVG icons;
   restyled tab bar (environment strip, type icons, hover close), single-line Sessions tree with outlined plates, keycap hints, demo inventory (`MYXTERM_DEMO=1`).
