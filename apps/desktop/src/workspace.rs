@@ -228,6 +228,8 @@ pub struct Workspace {
     pending_quit: bool,
     /// Command palette (⌘⇧P / Ctrl+Shift+P): commands and hosts in one fuzzy list.
     palette: Option<PaletteState>,
+    /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
+    home_list: Option<bool>,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -322,6 +324,7 @@ impl Workspace {
             pending_quit: false,
             tunnels: None,
             palette: None,
+            home_list: None,
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -2972,7 +2975,7 @@ impl Workspace {
         d
     }
 
-    fn home(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn home(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let f = self.filter.trim().to_string();
         let focused = self.home_focus.is_focused(window);
         let searching = !f.is_empty();
@@ -3076,6 +3079,50 @@ impl Workspace {
                     ),
             );
         }
+        let list_mode = self.home_list.unwrap_or(total > 200);
+        if list_mode && !groups.is_empty() {
+            // Dense, virtualized list (CLAUDE.md §4: virtualize every list; 10k sessions stay smooth).
+            let n = self.home_flat().len();
+            let list = div()
+                .flex_1()
+                .min_h_0()
+                .px_6()
+                .pb_4()
+                .pt_3()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(26.0))
+                        .flex_none()
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .text_size(px(size::CAPTION))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(div().w(px(size::BAND)).flex_none())
+                        .child(div().w(px(244.0)).flex_none().child("NAME"))
+                        .child(div().flex_1().min_w_0().child("ADDRESS"))
+                        .child(div().w(px(200.0)).flex_none().child("FOLDER"))
+                        .child(div().w(px(64.0)).flex_none().child("ENV")),
+                )
+                .child(
+                    gpui::uniform_list(
+                        "home-list",
+                        n,
+                        cx.processor(|ws, range: std::ops::Range<usize>, _window, cx| {
+                            ws.home_list_rows(range, cx)
+                        }),
+                    )
+                    .flex_1()
+                    .min_h_0(),
+                );
+            return self
+                .home_frame(list.into_any_element(), total, focused, &f, cx)
+                .into_any_element();
+        }
         let mut key = 0usize;
         for (title, lock, entries) in groups {
             let mut grid = div().flex().flex_wrap().gap_4();
@@ -3094,6 +3141,21 @@ impl Workspace {
             );
         }
 
+        self.home_frame(body.into_any_element(), total, focused, &f, cx)
+            .into_any_element()
+    }
+
+    /// The Hosts tab around its body: title, search, view switch and actions.
+    fn home_frame(
+        &self,
+        body: gpui::AnyElement,
+        total: usize,
+        focused: bool,
+        f: &str,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let searching = !f.is_empty();
+        let _ = searching;
         div()
             .size_full()
             .flex()
@@ -3177,7 +3239,36 @@ impl Workspace {
                             )
                             .when(searching, |d| d.child(hint(&["↩"], "Connect"))),
                     )
-                                        .child(
+                                        .child({
+                        let list = self.home_list.unwrap_or(total > 200);
+                        let seg = |id: &'static str, icon_name: &'static str, on: bool, value: bool, cx: &mut Context<Self>| {
+                            focusable(div().id(id))
+                                .size(px(30.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(5.0))
+                                .cursor_pointer()
+                                .when(on, |d| d.bg(c(color::SELECTED)))
+                                .hover(|s| s.bg(c(color::HOVER)))
+                                .tooltip(crate::files_panel::tip(if value { "List view" } else { "Card view" }, &[]))
+                                .on_click(cx.listener(move |ws, _, _, cx| {
+                                    ws.home_list = Some(value);
+                                    cx.notify();
+                                }))
+                                .child(icon(icon_name, 16.0, if on { color::ACCENT } else { color::TEXT_SECONDARY }))
+                        };
+                        div()
+                            .flex()
+                            .gap(px(2.0))
+                            .p(px(2.0))
+                            .rounded(px(6.0))
+                            .border_1()
+                            .border_color(c(color::SEPARATOR_STRONG))
+                            .child(seg("view-cards", "grid", !list, false, cx))
+                            .child(seg("view-list", "list", list, true, cx))
+                    })
+                    .child(
                         Self::button("home-local", "terminal", "Local", false)
                             .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx))),
                     )
@@ -3194,6 +3285,132 @@ impl Workspace {
                     )),
             )
             .child(body)
+    }
+
+    /// Hosts in list order: saved sessions by folder then name, then ~/.ssh/config, filtered by the search.
+    fn home_flat(&self) -> Vec<&Entry> {
+        let f = self.filter.trim();
+        let mut saved: Vec<&Entry> = self
+            .store
+            .iter()
+            .flat_map(|s| s.entries())
+            .filter(|e| e.matches(f))
+            .collect();
+        saved.sort_by(|a, b| {
+            a.folder
+                .cmp(&b.folder)
+                .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+        saved.extend(self.imported.iter().filter(|e| e.matches(f)));
+        saved
+    }
+
+    fn home_list_rows(
+        &self,
+        range: std::ops::Range<usize>,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::AnyElement> {
+        let flat = self.home_flat();
+        range
+            .filter_map(|i| flat.get(i).map(|e| (i, (*e).clone())))
+            .map(|(i, e)| {
+                let selected = self.selected.as_deref() == Some(e.id.as_str());
+                let open = self.is_open(&e.id);
+                let (e1, id2) = (e.clone(), e.id.clone());
+                focusable(div().id(("home-row", i)))
+                    .w_full()
+                    .h(px(30.0))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .rounded(px(4.0))
+                    .cursor_pointer()
+                    .when(selected, |d| d.bg(c(color::SELECTED)))
+                    .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                    .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
+                        ws.selected = Some(e1.id.clone());
+                        ws.open_entry(&e1, ev.modifiers().shift, window, cx);
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
+                            ws.selected = Some(id2.clone());
+                            ws.open_menu(MenuTarget::Session(id2.clone()), ev.position, cx)
+                        }),
+                    )
+                    // Always reserve the band slot so rows with and without an environment line up.
+                    .child(
+                        div()
+                            .w(px(size::BAND))
+                            .h(px(20.0))
+                            .flex_none()
+                            .children(band(e.environment.as_deref(), true)),
+                    )
+                    .child(
+                        div()
+                            .w(px(244.0))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .overflow_hidden()
+                            .child(icon(
+                                if e.kind == Kind::Local {
+                                    "terminal"
+                                } else {
+                                    "server"
+                                },
+                                16.0,
+                                color::TEXT_SECONDARY,
+                            ))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_color(c(color::TEXT))
+                                    .child(e.name.clone()),
+                            )
+                            .when(open, |d| d.child(dot(color::OK))),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(e.label()),
+                    )
+                    .child(
+                        div()
+                            .w(px(200.0))
+                            .flex_none()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(if e.origin == myxterm_sessions::Origin::Saved {
+                                e.folder.join(" / ")
+                            } else {
+                                "~/.ssh/config".to_string()
+                            }),
+                    )
+                    .child(
+                        div()
+                            .w(px(64.0))
+                            .flex_none()
+                            .children(e.environment.as_deref().map(|env| env_plate(env, false))),
+                    )
+                    .into_any_element()
+            })
+            .collect()
     }
 }
 
