@@ -183,7 +183,7 @@ impl Render for DragChip {
             .bg(c(color::RAISED))
             .border_1()
             .border_color(c(color::ACCENT))
-            .shadow_lg()
+            .shadow(theme::elevation(2))
             .text_size(px(size::UI_TEXT))
             .text_color(c(color::TEXT))
             .child(icon("server", 14.0, color::TEXT_SECONDARY))
@@ -208,6 +208,15 @@ enum MenuTarget {
     Theme,
     /// A tab's right-click menu.
     Tab(usize),
+}
+
+/// DES-007 §5.1.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ButtonKind {
+    Primary,
+    Secondary,
+    Ghost,
+    Danger,
 }
 
 #[derive(Clone, Copy)]
@@ -941,7 +950,7 @@ impl Workspace {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui::Hsla { a: 0.45, ..c(color::TERMINAL) })
+                .bg(theme::scrim())
                 .occlude()
                 .child(
                     div()
@@ -984,8 +993,8 @@ impl Workspace {
                         .bg(c(color::SURFACE))
                         .border_1()
                         .border_color(c(if prod { color::PROD } else { color::SEPARATOR_STRONG }))
-                        .rounded(px(8.0))
-                        .shadow_lg()
+                        .rounded(px(size::R_XL))
+                        .shadow(theme::elevation(3))
                         .flex()
                         .flex_col()
                         .gap_3()
@@ -1026,7 +1035,7 @@ impl Workspace {
                                 .items_center()
                                 .gap_3()
                                 .child(Self::button("close-cancel", "close", "Cancel", false)
-                                    .when(!self.close_on_confirm, |d| d.border_2().border_color(c(color::ACCENT)))
+                                    .when(!self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
                                     .on_click(cx.listener(
                                     |ws, _, window, cx| {
                                         ws.pending_close = None;
@@ -1036,9 +1045,10 @@ impl Workspace {
                                     },
                                 )))
                                 .child(
-                                    Self::button("close-confirm", "close", "Close and disconnect", false)
-                                        .text_color(c(color::ERROR))
-                                        .when(self.close_on_confirm, |d| d.border_2().border_color(c(color::ACCENT)))
+                                    Self::button_kind("close-confirm", "close", "Close and disconnect", ButtonKind::Danger)
+                                        // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
+                                        .when(prod, |d| d.bg(c(color::PROD)).text_color(c(color::ON_FILL)))
+                                        .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
                                         .on_click(cx.listener(|ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
                                                 ws.close_now(t, window, cx);
@@ -2350,7 +2360,7 @@ impl Workspace {
                     .border_1()
                     .border_color(c(color::SEPARATOR_STRONG))
                     .rounded(px(6.0))
-                    .shadow_lg()
+                    .shadow(theme::elevation(3))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -2625,7 +2635,7 @@ pub(crate) enum Pattern {
 pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     Some(match env?.to_lowercase().as_str() {
         "prod" | "production" => (color::PROD, Pattern::Solid),
-        "staging" | "stage" | "stg" => (color::WARN, Pattern::Hatched),
+        "staging" | "stage" | "stg" => (color::STG, Pattern::Hatched),
         "lab" | "dev" | "test" => (color::LAB, Pattern::Dotted),
         _ => (color::TEXT_TERTIARY, Pattern::Dotted),
     })
@@ -2677,32 +2687,37 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
 /// Keyboard focus ring (Fable UI R2 #1): every clickable control is a Tab stop and shows this ring only when it
 /// was reached with the keyboard. Enter / Space activate it (GPUI keyboard click).
 pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Styled>(e: E) -> E {
-    // Light ring: visible on dark planes and on accent-filled primary buttons alike.
+    // DES-007 §5: a 2 px accent ring drawn as a shadow, so focusing never changes the control's size or reads as
+    // "selected" (the old ring was a 2 px border).
     e.tab_index(0)
-        .focus_visible(|s| s.border_2().border_color(c(color::TEXT)))
+        .focus_visible(|s| s.shadow(theme::focus_ring()))
 }
 
-/// The one plate component for every tag (DES-004 §4.2): filled for strips and cards, outlined in lists.
+/// The one plate component for every tag (DES-007 §2.3): **filled** where a keystroke can hurt (identity strips,
+/// palette rows, confirmations), **tinted** everywhere else (sidebar, cards). High contrast has no tints: the
+/// tinted plate becomes a 2 px outline.
 pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
+    let text_col = if col == color::PROD {
+        color::PROD_TEXT
+    } else {
+        col
+    };
     div()
-        .h(px(16.0))
-        .px(px(4.0))
+        .h(px(18.0))
+        .px(px(5.0))
         .flex_none()
         .flex()
         .items_center()
-        .rounded(px(2.0))
+        .rounded(px(size::R_SM))
         .text_size(px(size::TAG))
         .font_family(theme::UI_FONT)
         .font_weight(FontWeight::SEMIBOLD)
         .when(filled, |d| d.bg(c(col)).text_color(c(color::ON_FILL)))
-        .when(!filled, |d| {
-            d.border_1()
-                .border_color(c(col))
-                .text_color(c(if col == color::PROD {
-                    color::PROD_TEXT
-                } else {
-                    col
-                }))
+        .when(!filled && theme::tints(), |d| {
+            d.bg(theme::tint(col)).text_color(c(text_col))
+        })
+        .when(!filled && !theme::tints(), |d| {
+            d.border_2().border_color(c(col)).text_color(c(text_col))
         })
         .child(text)
 }
@@ -2717,19 +2732,19 @@ fn dot(col: u32) -> gpui::Div {
 }
 
 pub(crate) fn keycap(k: &'static str) -> gpui::Div {
+    // DES-007 §5.11: a quiet fill, no border.
     div()
         .h(px(16.0))
         .min_w(px(16.0))
-        .px(px(3.0))
+        .px(px(4.0))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(3.0))
-        .border_1()
-        .border_color(c(color::SEPARATOR_STRONG))
-        .bg(c(color::SURFACE))
+        .rounded(px(size::R_SM))
+        .bg(c(color::HOVER))
         .font_family(theme::MONO_FONT)
         .text_size(px(size::TAG))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(c(color::TEXT_SECONDARY))
         .child(k)
 }
@@ -2845,43 +2860,61 @@ impl Workspace {
         .detach();
     }
 
+    /// Primary (`true`) or secondary (`false`) button; see [`Workspace::button_kind`].
     pub(crate) fn button(
         id: &'static str,
         icon_name: &'static str,
         label: &'static str,
         primary: bool,
     ) -> gpui::Stateful<gpui::Div> {
+        Self::button_kind(
+            id,
+            icon_name,
+            label,
+            if primary {
+                ButtonKind::Primary
+            } else {
+                ButtonKind::Secondary
+            },
+        )
+    }
+
+    /// The four button kinds (DES-007 §5.1). One primary per view.
+    pub(crate) fn button_kind(
+        id: &'static str,
+        icon_name: &'static str,
+        label: &'static str,
+        kind: ButtonKind,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (icon_col, text_col) = match kind {
+            ButtonKind::Primary => (color::ON_ACCENT, color::ON_ACCENT),
+            ButtonKind::Secondary => (color::TEXT_SECONDARY, color::TEXT),
+            ButtonKind::Ghost => (color::TEXT_TERTIARY, color::TEXT_SECONDARY),
+            ButtonKind::Danger => (color::PROD_TEXT, color::PROD_TEXT),
+        };
         focusable(div().id(id))
-            .h(px(32.0))
+            .h(px(28.0))
             .px_3()
             .flex_none()
             .flex()
             .items_center()
             .gap_2()
-            .rounded(px(6.0))
+            .rounded(px(size::R_MD))
             .cursor_pointer()
             .text_size(px(size::UI_TEXT))
-            .when(primary, |d| {
-                d.bg(c(color::ACCENT))
-                    .text_color(c(color::ON_FILL))
-                    .font_weight(FontWeight::SEMIBOLD)
-            })
-            .when(!primary, |d| {
-                d.bg(c(color::SURFACE))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(text_col))
+            .map(|d| match kind {
+                ButtonKind::Primary => d.bg(c(color::ACCENT_FILL)).hover(|s| s.opacity(0.92)),
+                ButtonKind::Secondary | ButtonKind::Danger => d
+                    .bg(c(color::RAISED))
                     .border_1()
-                    .border_color(c(color::SEPARATOR_STRONG))
-                    .text_color(c(color::TEXT))
-                    .hover(|s| s.bg(c(color::HOVER)))
+                    .border_color(c(color::BORDER))
+                    .shadow(theme::elevation(1))
+                    .hover(|s| s.bg(c(color::HOVER))),
+                ButtonKind::Ghost => d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT))),
             })
-            .child(icon(
-                icon_name,
-                16.0,
-                if primary {
-                    color::ON_FILL
-                } else {
-                    color::TEXT_SECONDARY
-                },
-            ))
+            .child(icon(icon_name, 16.0, icon_col))
             .child(label)
     }
 
@@ -3888,12 +3921,12 @@ impl Workspace {
         let m = self.menu.as_ref()?;
         let mut items = div()
             .w(px(232.0))
-            .py_1()
+            .p_1()
             .bg(c(color::RAISED))
             .border_1()
-            .border_color(c(color::SEPARATOR_STRONG))
-            .rounded(px(6.0))
-            .shadow_lg()
+            .border_color(c(color::BORDER))
+            .rounded(px(size::R_LG))
+            .shadow(theme::elevation(2))
             .flex()
             .flex_col()
             // Clicks on the menu must never reach the card or row underneath (it would connect).
@@ -4377,10 +4410,7 @@ impl Workspace {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui::Hsla {
-                    a: 0.45,
-                    ..c(color::TERMINAL)
-                })
+                .bg(theme::scrim())
                 .occlude()
                 .child(
                     div()
@@ -4412,8 +4442,8 @@ impl Workspace {
                         .bg(c(color::SURFACE))
                         .border_1()
                         .border_color(c(color::SEPARATOR_STRONG))
-                        .rounded(px(8.0))
-                        .shadow_lg()
+                        .rounded(px(size::R_XL))
+                        .shadow(theme::elevation(3))
                         .flex()
                         .flex_col()
                         .gap_2()
@@ -4846,10 +4876,7 @@ impl Workspace {
                 .justify_center()
                 .items_start()
                 .pt(px(size::TAB_BAR + 24.0))
-                .bg(gpui::Hsla {
-                    a: 0.35,
-                    ..c(color::TERMINAL)
-                })
+                .bg(theme::scrim())
                 .occlude()
                 .on_mouse_down(
                     MouseButton::Left,
@@ -4869,8 +4896,8 @@ impl Workspace {
                         .bg(c(color::RAISED))
                         .border_1()
                         .border_color(c(color::SEPARATOR_STRONG))
-                        .rounded(px(8.0))
-                        .shadow_lg()
+                        .rounded(px(size::R_XL))
+                        .shadow(theme::elevation(3))
                         .flex()
                         .flex_col()
                         .gap_1()

@@ -40,34 +40,116 @@ pub fn c(role: u32) -> Hsla {
     Hsla::from(rgb(resolve(theme(), role)))
 }
 
+/// A role at tint strength over whatever plane it sits on (16 % dark, 10 % light). High contrast has no tints:
+/// returns transparent, and callers draw a 2 px border in the role colour instead ([`tints`] is false).
+pub fn tint(role: u32) -> Hsla {
+    let a = match theme() {
+        Theme::Dark => 0.16,
+        Theme::Light => 0.10,
+        Theme::HighContrast => 0.0,
+    };
+    Hsla { a, ..c(role) }
+}
+
+/// Whether tinted fills exist in the active theme (not in high contrast).
+pub fn tints() -> bool {
+    theme() != Theme::HighContrast
+}
+
+/// Under sheets, dialogs and the palette.
+pub fn scrim() -> Hsla {
+    match theme() {
+        Theme::Light => Hsla {
+            a: 0.22,
+            ..Hsla::from(rgb(0x1B1A18))
+        },
+        _ => Hsla {
+            a: 0.45,
+            ..Hsla::from(rgb(0x000000))
+        },
+    }
+}
+
+/// Elevation (DES-007 §2.2): 1 = light-theme cards, 2 = menus/popovers/toasts, 3 = sheets/palette. None in HC.
+pub fn elevation(level: u8) -> Vec<gpui::BoxShadow> {
+    use gpui::{point, px};
+    let t = theme();
+    if t == Theme::HighContrast {
+        return Vec::new();
+    }
+    let (y, blur, a) = match (level, t == Theme::Light) {
+        (1, true) => (1.0, 2.0, 0.05),
+        (1, false) => return Vec::new(),
+        (2, true) => (6.0, 20.0, 0.14),
+        (2, false) => (6.0, 20.0, 0.40),
+        (_, true) => (20.0, 56.0, 0.22),
+        (_, false) => (20.0, 56.0, 0.55),
+    };
+    let base = if t == Theme::Light {
+        0x14120C
+    } else {
+        0x000000
+    };
+    vec![gpui::BoxShadow {
+        color: Hsla {
+            a,
+            ..Hsla::from(rgb(base))
+        },
+        offset: point(px(0.0), px(y)),
+        blur_radius: px(blur),
+        spread_radius: px(0.0),
+        inset: false,
+    }]
+}
+
+/// Keyboard focus ring that doesn't change layout: a 2 px spread shadow in the accent (HC: text colour).
+pub fn focus_ring() -> Vec<gpui::BoxShadow> {
+    use gpui::{point, px};
+    vec![gpui::BoxShadow {
+        color: c(if theme() == Theme::HighContrast {
+            color::TEXT
+        } else {
+            color::ACCENT
+        }),
+        offset: point(px(0.0), px(0.0)),
+        blur_radius: px(0.0),
+        spread_radius: px(2.0),
+        inset: false,
+    }]
+}
+
 /// Role → colour for a theme. Dark is the identity; unknown values pass through unchanged.
 pub fn resolve(t: Theme, role: u32) -> u32 {
     use color::*;
     match t {
         Theme::Dark => role,
         Theme::Light => match role {
-            TERMINAL => 0xF7F8FA,
-            APP => 0xE9ECF1,
-            SURFACE => 0xF1F3F6,
+            TERMINAL => 0xFCFCFA,
+            APP => 0xEDECE8,
+            SURFACE => 0xF5F4F1,
             RAISED => 0xFFFFFF,
-            HOVER => 0xE1E5EB,
-            SEPARATOR => 0xD3D9E1,
-            SEPARATOR_STRONG => 0x788292,
-            CONTROL_BORDER => 0x6E7888,
-            TEXT => 0x1B2129,
-            TEXT_SECONDARY => 0x434D5B,
-            TEXT_TERTIARY => 0x56606E,
-            ACCENT => 0x2A58BD,
-            OK => 0x1A7036,
-            WARN => 0x8A5A00,
-            ERROR => 0xB3262E,
-            LOCAL => 0x5E6878,
-            PROD => 0xC72C33,
-            PROD_TEXT => 0xB3262E,
-            LAB => 0x0E7368,
-            SELECTED => 0xD9E3F8,
-            ON_FILL => 0xFFFFFF,
+            HOVER => 0xE8E6E1,
+            SEPARATOR => 0xE3E1DB,
+            BORDER => 0xD6D3CC,
+            SEPARATOR_STRONG => 0x85827B,
+            CONTROL_BORDER => 0x7D7A73,
+            TEXT => 0x1B1A18,
+            TEXT_SECONDARY => 0x4E4B46,
+            TEXT_TERTIARY => 0x66635D,
+            ACCENT => 0x3451C7,
+            ACCENT_FILL => 0x3B5BDB,
+            ON_ACCENT => 0xFFFFFF,
+            SELECTED => 0xDFE5FA,
+            OK => 0x146C36,
+            WARN => 0x815400,
+            ERROR => 0xB3261E,
+            LOCAL => 0x77746D,
+            PROD => 0xC62F35,
+            PROD_TEXT => 0xB3271E,
+            STG => 0x855800,
+            LAB => 0x0A6B5F,
             BROADCAST => 0xA3166F,
+            ON_FILL => 0xFFFFFF,
             other => other,
         },
         Theme::HighContrast => match role {
@@ -77,61 +159,79 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             RAISED => 0x161616,
             HOVER => 0x262626,
             SEPARATOR => 0x5A5A5A,
+            BORDER => 0x8A8A8A,
             SEPARATOR_STRONG => 0x9A9A9A,
             CONTROL_BORDER => 0xC8C8C8,
             TEXT => 0xFFFFFF,
             TEXT_SECONDARY => 0xEDEDED,
             TEXT_TERTIARY => 0xD6D6D6,
             ACCENT => 0x9CC2FF,
+            ACCENT_FILL => 0x9CC2FE,
+            ON_ACCENT => 0x000000,
+            SELECTED => 0x1F3A70,
             OK => 0x7CF29A,
             WARN => 0xFFE066,
             ERROR => 0xFF8A80,
             LOCAL => 0xB0B0B0,
             PROD => 0xFF5A5F,
-            PROD_TEXT => 0xFF8A80,
+            PROD_TEXT => 0xFF8A81,
+            STG => 0xFFC233,
             LAB => 0x6FF0F0,
-            SELECTED => 0x1F3A70,
-            ON_FILL => 0x000000,
             BROADCAST => 0xFF8AD8,
+            ON_FILL => 0x000000,
             other => other,
         },
     }
 }
 
 pub mod color {
-    pub const TERMINAL: u32 = 0x101319; // deepest plane
-    pub const APP: u32 = 0x151920; // title row, tab bar, status bar
-    pub const SURFACE: u32 = 0x191E26;
-    pub const RAISED: u32 = 0x202630;
-    pub const HOVER: u32 = 0x272E39;
-    pub const SEPARATOR: u32 = 0x2B333F;
-    pub const SEPARATOR_STRONG: u32 = 0x6B7688; // control borders: >= 3:1 on every plane (Fable UI R2 F8)
-    pub const CONTROL_BORDER: u32 = 0x737F92;
-    pub const TEXT: u32 = 0xE5E9F0;
-    pub const TEXT_SECONDARY: u32 = 0xAAB4C3;
-    pub const TEXT_TERTIARY: u32 = 0x8A96A8;
-    pub const ACCENT: u32 = 0x8DAAFF;
-    pub const OK: u32 = 0x5DD3A1;
-    pub const WARN: u32 = 0xF0BC69;
-    pub const ERROR: u32 = 0xF07878;
-    pub const LOCAL: u32 = 0x687385; // reserved neutral "local" band colour
-    pub const PROD: u32 = 0xE5484D;
-    pub const PROD_TEXT: u32 = 0xFF6B70; // PROD as text/outline on dark planes (DES-004 §3.1)
-    pub const LAB: u32 = 0x2BB5A0;
-    pub const SELECTED: u32 = 0x2A3550; // bg.selected
-    pub const ON_FILL: u32 = 0x0B0E13; // dark text on filled chips
-    /// Multi-input is on: its own colour, never the staging/warning amber (Fable DES-006, UI R2).
+    //! Dark values double as the role keys (all distinct; a test checks it). DES-007 (Fable PREMIUM_R1 §3):
+    //! neutral graphite planes, fills instead of outlines, one saturated accent.
+    pub const TERMINAL: u32 = 0x0E0F12; // P0: terminal, page background
+    pub const APP: u32 = 0x131418; // P1: command bar, tab bar, status bar, field insets
+    pub const SURFACE: u32 = 0x17191D; // P2: sidebar, docks, cards at rest
+    pub const RAISED: u32 = 0x1E2026; // P3: menus, sheets, active tab, card hover
+    pub const HOVER: u32 = 0x272A31;
+    pub const SEPARATOR: u32 = 0x24262D; // plane boundaries
+    /// Cards, menus, secondary buttons: deliberately below 3:1 (not an input).
+    pub const BORDER: u32 = 0x31343C;
+    pub const SEPARATOR_STRONG: u32 = 0x6C717C; // >= 3:1: drag handles, HC outlines
+    pub const CONTROL_BORDER: u32 = 0x747985; // text inputs and checkboxes only
+    pub const TEXT: u32 = 0xECEDF0;
+    pub const TEXT_SECONDARY: u32 = 0xB0B4BD;
+    pub const TEXT_TERTIARY: u32 = 0x8D919C;
+    /// Accent as text, rings and tints.
+    pub const ACCENT: u32 = 0x8FA6FF;
+    /// Accent as a fill: the one primary button per view, checkbox on.
+    pub const ACCENT_FILL: u32 = 0x4A63E0;
+    pub const ON_ACCENT: u32 = 0xFFFFFF;
+    pub const SELECTED: u32 = 0x232B45; // selected row, checked toggle
+    pub const OK: u32 = 0x4CC38A;
+    pub const WARN: u32 = 0xF0B658; // status only, never the staging colour
+    pub const ERROR: u32 = 0xF2777A;
+    pub const LOCAL: u32 = 0x6E727C; // neutral "local" colour
+    pub const PROD: u32 = 0xE5484D; // fills, bands
+    pub const PROD_TEXT: u32 = 0xFF7377; // PROD as text and tinted plates
+    pub const STG: u32 = 0xE9A23B; // staging has its own role
+    pub const LAB: u32 = 0x35BFAA;
+    /// Multi-input is on: its own colour, never the staging/warning amber.
     pub const BROADCAST: u32 = 0xF06FC6;
+    pub const ON_FILL: u32 = 0x0B0C0F; // text on env/status fills
 }
 
 /// Comfortable density (UI_SPEC §9), in logical pixels.
 pub mod size {
-    pub const TAB_BAR: f32 = 34.0;
+    pub const TAB_BAR: f32 = 36.0;
     /// The command bar row (menus + labelled buttons; Fable DES-006: one 34 px row, labels beside icons).
-    pub const COMMAND_BAR: f32 = 34.0;
+    pub const COMMAND_BAR: f32 = 36.0;
     pub const IDENTITY_STRIP: f32 = 24.0;
     pub const STATUS_BAR: f32 = 24.0;
     pub const BAND: f32 = 3.0;
+    /// Radius scale (DES-007 §2.2): plates/keycaps/checkbox · buttons/fields/rows/tabs · cards/menus · sheets.
+    pub const R_SM: f32 = 4.0;
+    pub const R_MD: f32 = 6.0;
+    pub const R_LG: f32 = 8.0;
+    pub const R_XL: f32 = 12.0;
     pub const UI_TEXT: f32 = 13.0;
     pub const UI_SECONDARY: f32 = 12.0;
     /// Hints, captions, shortcuts in menus (UI_SPEC §9: never below 12 px for tertiary text).
@@ -166,6 +266,13 @@ mod tests {
         0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
     }
 
+    /// `fg` at `alpha` over `bg`, per channel in sRGB (how the compositor blends).
+    fn blend(fg: u32, alpha: f64, bg: u32) -> u32 {
+        let ch = |v: u32, s: u32| ((v >> s) & 0xFF) as f64;
+        let mix = |s: u32| (ch(fg, s) * alpha + ch(bg, s) * (1.0 - alpha)).round() as u32;
+        (mix(16) << 16) | (mix(8) << 8) | mix(0)
+    }
+
     fn ratio(a: u32, b: u32) -> f64 {
         let (x, y) = (lum(a), lum(b));
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
@@ -196,6 +303,10 @@ mod tests {
             SELECTED,
             ON_FILL,
             BROADCAST,
+            BORDER,
+            ACCENT_FILL,
+            ON_ACCENT,
+            STG,
         ];
         let mut sorted = roles.to_vec();
         sorted.sort_unstable();
@@ -220,6 +331,7 @@ mod tests {
                     PROD_TEXT,
                     LAB,
                     BROADCAST,
+                    STG,
                 ] {
                     let v = ratio(r(fg), r(plane));
                     assert!(v >= text_min, "{t:?}: {fg:06X} on {plane:06X} = {v:.2}");
@@ -235,7 +347,7 @@ mod tests {
                     );
                 }
             }
-            for fill in [ACCENT, WARN, PROD, BROADCAST] {
+            for fill in [ACCENT, WARN, PROD, BROADCAST, STG, LAB] {
                 let v = ratio(r(ON_FILL), r(fill));
                 assert!(v >= 4.0, "{t:?}: text on {fill:06X} fill = {v:.2}");
             }
@@ -243,6 +355,39 @@ mod tests {
                 ratio(r(TEXT), r(SELECTED)) >= text_min,
                 "{t:?}: text on selection"
             );
+            let accent = ratio(r(ON_ACCENT), r(ACCENT_FILL));
+            assert!(
+                accent >= 4.5,
+                "{t:?}: text on the primary button = {accent:.2}"
+            );
+            for bg in [SELECTED, HOVER] {
+                for fg in [TEXT, TEXT_SECONDARY] {
+                    let v = ratio(r(fg), r(bg));
+                    assert!(v >= text_min, "{t:?}: {fg:06X} on {bg:06X} = {v:.2}");
+                }
+            }
+            // Tinted plates: env/status text on its own tint, over every plane (DES-007 §3).
+            let alpha = match t {
+                Theme::Dark => 0.16,
+                Theme::Light => 0.10,
+                Theme::HighContrast => 0.0,
+            };
+            for (fg, tint) in [
+                (PROD_TEXT, PROD),
+                (STG, STG),
+                (LAB, LAB),
+                (WARN, WARN),
+                (ERROR, ERROR),
+                (ACCENT, ACCENT),
+            ] {
+                for plane in [TERMINAL, APP, SURFACE, RAISED] {
+                    let v = ratio(r(fg), blend(r(tint), alpha, r(plane)));
+                    assert!(
+                        v >= text_min,
+                        "{t:?}: {fg:06X} on its tint over {plane:06X} = {v:.2}"
+                    );
+                }
+            }
         }
     }
 }

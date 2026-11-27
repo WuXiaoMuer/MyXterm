@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- **New look, part 1 (Fable DES-007)**: neutral graphite dark theme and warm-paper light theme, a real indigo primary button with white text, soft tinted environment tags instead of outlines, borderless keycaps, a focus ring that no longer shifts controls, three shadow levels for menus and sheets, a darker backdrop behind dialogs, and bolder icons.
 - **Command bar (APP-003, Fable DES-006)**: one 34 px row at the top on every OS: menu titles Session · Edit · View · Pane · Tools · Help (Windows/Linux; the macOS menu bar is generated from the same command list), ten labelled buttons (Session, Connect, Local | Split, Multi-input | Files, Find | Tunnels, Network, Credentials), command search and a pin button. Pinned by default; unpinned it takes no space and ☰ in the tab bar shows it as an overlay. View menu: pin/unpin and labels on/off, saved in settings.toml. Narrow windows drop text and labels, fold the menus into ☰ and move buttons into », never wrapping or clipping.
 ### Fixed
 - The window's own close button (red button / title-bar X) closed MyXterm without asking even with live sessions; it now uses the same confirmation as Quit.

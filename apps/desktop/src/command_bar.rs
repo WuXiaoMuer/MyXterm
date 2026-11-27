@@ -320,7 +320,7 @@ impl Workspace {
                     .top_0()
                     .left_0()
                     .right_0()
-                    .shadow_lg()
+                    .shadow(theme::elevation(2))
                     .occlude()
                     .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
                         if ws.menu.is_none() {

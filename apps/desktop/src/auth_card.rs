@@ -447,7 +447,7 @@ fn frame(prod: bool) -> gpui::Div {
             color::SEPARATOR_STRONG
         }))
         .rounded(px(6.0))
-        .shadow_lg()
+        .shadow(theme::elevation(2))
         .flex()
         .flex_col()
         .gap_2()

@@ -29,12 +29,12 @@ impl Default for Palette {
 
 impl Palette {
     /// "MyXterm Night", the default. Original values (not derived from any published scheme), tuned on the app's
-    /// TERMINAL plane `#101319`: every ANSI colour except black is ≥ 4.5:1 on the background, bright black (comments,
+    /// TERMINAL plane `#0E0F12`: every ANSI colour except black is ≥ 4.5:1 on the background, bright black (comments,
     /// dim text) ≥ 3:1; asserted by `tests::*_contrast`. Black is raised just enough to read as a surface.
     pub fn dark() -> Palette {
         Palette {
             foreground: 0xDCE2EA,
-            background: 0x101319,
+            background: 0x0E0F12,
             cursor: 0x8DAAFF,
             cursor_text: 0x0B0E13,
             selection: 0x2C3B52,
@@ -67,7 +67,7 @@ impl Palette {
     pub fn light() -> Palette {
         Palette {
             foreground: 0x1E242D,
-            background: 0xF7F8FA,
+            background: 0xFCFCFA,
             cursor: 0x2F5FC4,
             cursor_text: 0xFFFFFF,
             selection: 0xC9D7EE,
@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn dark_contrast() {
         let p = Palette::dark();
-        assert_eq!(p.background, 0x101319, "matches the app's TERMINAL plane");
+        assert_eq!(p.background, 0x0E0F12, "matches the app's TERMINAL plane");
         check(&p, "dark", 4.5, 3.0, 3.0);
     }
 

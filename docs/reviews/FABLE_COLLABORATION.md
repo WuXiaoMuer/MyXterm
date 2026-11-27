@@ -94,3 +94,12 @@ generated from one command table (macOS native menu bar too), ten buttons in fou
 for multi-input, OS title bar kept on Windows/X11 and drawn controls only for client-side decorations (B1). Found and fixed: the
 window close button bypassed the live-session guard. Decided: no confirm for Split on PROD (tooltip names the target). Deferred:
 custom Windows title row (M04), Alt-tap setting, F10, enabled/checked fields in the table, Alt-chord conflicts in terminals.
+
+## DES-007 premium redesign (Claude assessment)
+Fable's spec `docs/design/fable/PREMIUM_R1.md` (gate: UI design), written after the owner called the UI "not premium".
+Owner decisions taken under the autonomy grant, all as Fable recommended: D1 bundle JetBrains Mono (OFL-1.1, licence note
+needed), D2 Hosts cards select on click and connect on double-click/Enter, D3 Files stays SSH-only for now, D4 indigo accent.
+Commit 1 (tokens/primitives) done: graphite dark / warm-paper light / HC values, new roles BORDER, ACCENT_FILL, ON_ACCENT, STG,
+tint/scrim/elevation/focus-ring helpers, radius scale, 36 px bars, four button kinds, tinted plates, borderless keycaps,
+icon stroke 2; contrast test extended with Fable's new checks (passes). Commits 2-4 follow §8 of the spec.
+

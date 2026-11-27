@@ -1899,10 +1899,7 @@ impl Render for SessionEditor {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::Hsla {
-                a: 0.55,
-                ..c(color::TERMINAL)
-            })
+            .bg(theme::scrim())
             .occlude()
             .child(
                 div()
@@ -1913,8 +1910,8 @@ impl Render for SessionEditor {
                     .bg(c(color::SURFACE))
                     .border_1()
                     .border_color(c(color::SEPARATOR_STRONG))
-                    .rounded(px(10.0))
-                    .shadow_lg()
+                    .rounded(px(size::R_XL))
+                    .shadow(theme::elevation(3))
                     .overflow_hidden()
                     .flex()
                     .flex_col()
@@ -2042,10 +2039,15 @@ impl Render for SessionEditor {
                                             ),
                                     )
                                     .child(
-                                        Workspace::button("ed-cancel", "close", "Cancel", false)
-                                            .on_click(cx.listener(|_, _, _, cx| {
-                                                cx.emit(EditorEvent::Cancel)
-                                            })),
+                                        Workspace::button_kind(
+                                            "ed-cancel",
+                                            "close",
+                                            "Cancel",
+                                            crate::workspace::ButtonKind::Ghost,
+                                        )
+                                        .on_click(
+                                            cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
+                                        ),
                                     )
                                     .child(
                                         Workspace::button("ed-save", "check", "Save", false)
