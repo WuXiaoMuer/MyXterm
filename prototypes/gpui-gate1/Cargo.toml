@@ -11,7 +11,7 @@ description = "THROWAWAY M02 gate 1: does GPUI (pinned Zed rev) build, how big, 
 [dependencies]
 # Pinned Zed revision (main @ 2026-11-27T07:08Z). Never float this.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["font-kit"] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["font-kit", "runtime_shaders"] }
 
 [profile.release]
 lto = "fat"

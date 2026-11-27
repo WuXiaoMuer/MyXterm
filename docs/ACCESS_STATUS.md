@@ -43,3 +43,9 @@ recommended option for each open decision. The owner can reverse any of these at
 - Keep myxterm.org auto-renew on (expires 2027-11-27).
 - Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets), only repo size. Without approval, it stays.
 - Optional: open Ghostty.app once by hand (Gatekeeper first-launch check), so its baseline can run.
+
+## Home lab (owner, 2026-11-27)
+The owner has a home lab with **Linux and Windows machines**. Planned use: (1) self-hosted GitHub Actions runners (labels `lab-linux`, `lab-windows`) for
+the perf gates that hosted runners can't measure (real GPU, latency, cold start, idle power); private repo, so no fork-PR exposure; (2) SSH access from the
+dev Mac for interactive testing (Windows: built-in OpenSSH Server). Details (hostnames, OS versions, GPUs, access method) to be provided by the owner.
+Credentials are never pasted into chat: key-based SSH or runner registration done by the owner.
