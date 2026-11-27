@@ -250,6 +250,9 @@ impl Session {
             .or_insert_with(|| "MyXterm".into());
         env.entry("TERM_PROGRAM_VERSION".into())
             .or_insert_with(|| env!("CARGO_PKG_VERSION").into());
+        // A Bitwarden session key in MyXterm's launch environment is never inherited by shells or ssh (VAULT-102
+        // F10; the PTY layer can only override, so it is blanked). Same list as myxterm_vault::external::CHILD_ENV_BLANK.
+        env.insert("BW_SESSION".into(), String::new());
         let options = tty::Options {
             shell: cmd
                 .program
@@ -694,6 +697,22 @@ mod tests {
         };
         let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
         assert!(wait_for(&s, "hello-myxterm"));
+    }
+
+    /// VAULT-102 F10: a Bitwarden session key never reaches a shell, even if something put it in the env list.
+    #[test]
+    fn shells_never_get_a_bitwarden_session_key() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "printf 'bw=[%s]' \"$BW_SESSION\"; sleep 2".into(),
+            ],
+            env: vec![("BW_SESSION".into(), "leaked-session-key".into())],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "bw=[]"));
     }
 
     #[test]

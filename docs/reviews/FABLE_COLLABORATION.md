@@ -67,3 +67,15 @@ Fable's review `docs/reviews/ssh/SSH_ENGINE_R1.md` (gate "SSH"): 4 blockers, 9 m
 `docs/reviews/ssh/SSH_ENGINE_R1_response.md`. B1–B4, M1–M4, M6 and M9 are fixed; M7 and M8 are partly fixed. Deferred with reasons: M7 cache
 (needs a benchmark first), F10, F11, F15, F17 pipe-owner check, F20. One deviation, recorded in ADR-0004 point 5: forwards stay on the
 interim byte-capped pump instead of russh's stream, and the tunnel manager is gated on consumer-driven windows.
+
+## VAULT-102 R1 resolution summary (Claude assessment)
+Fable's review `docs/reviews/vault/VAULT_102_R1.md` (gates: vault, threat model). Claude's response, with the test for each fix:
+`docs/reviews/vault/VAULT_102_R1_response.md`.
+- **Fixed:** F1, F2 (identity stored in the OS keychain, item `trust.<provider>`), F5, F6, F8, F9, F13, F14, F15, F19, F21, F22, F23, F24.
+- **Partly fixed:** F4 (empty scope refused and `prepare_release` card API; the in-pane card and the presence gate wait for the broker), F10, F16, F17.
+- **Deviations (recorded in the ADR-0003 addendum):**
+  - F10: `BW_SESSION` stays in MyXterm's own environment block because `remove_var` is `unsafe` and every crate forbids it; children get it blanked.
+  - F12: external sources are disabled on Windows, since a Job Object needs `unsafe`.
+  - F21: no `waitid(WNOWAIT)` on macOS, so the runner never kills after a reap.
+- **Deferred with reasons:** F3 (`SecretInput` widget, required before the in-pane prompt), F7, F11, F18, F20, F25, F27, F28.
+

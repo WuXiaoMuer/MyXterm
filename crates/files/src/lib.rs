@@ -653,6 +653,8 @@ fn ssh(remote: &Remote, extra: &[&str]) -> tokio::process::Command {
         .args(extra)
         .arg("--")
         .arg(&remote.destination)
+        // Never inherit a Bitwarden session key from MyXterm's launch environment (VAULT-102 F10).
+        .env_remove("BW_SESSION")
         .kill_on_drop(true);
     c
 }

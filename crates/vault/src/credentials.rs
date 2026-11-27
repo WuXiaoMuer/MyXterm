@@ -19,13 +19,16 @@
 //! with [`CredentialStore::mark_rejected`]; it is then not auto-released by any connection until it is rotated or
 //! the user confirms it ([`CredentialStore::confirm`]). The mark lives in memory only.
 
-use crate::external::{BitwardenField, ExternalRef, FetchContext, ProviderKind, Providers};
+use crate::external::{
+    self, BitwardenField, ExecIdentity, ExternalRef, FetchHandle, FetchOptions, FetchQueue,
+    Problem, ProviderKind, Providers, TrustProblem,
+};
 use crate::{Error, Result, Secret, SecretStore, check_id};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use zeroize::Zeroizing;
 
 /// What the secret is used for.
@@ -108,6 +111,11 @@ impl Credential {
         }
         if let Some(src) = &self.source {
             src.validate_syntax()?;
+            if self.hosts.is_empty() {
+                return Err(Error::Invalid(
+                    "a credential from a password manager needs at least one allowed host (\"any host\" is not offered for it)".into(),
+                ));
+            }
         }
         Ok(())
     }
@@ -140,11 +148,59 @@ impl IndexEntry {
     }
 }
 
-/// What [`CredentialStore::release_for_host`] hands out: the user name from the keychain record and the secret.
+/// What [`CredentialStore::release_for_host`] and [`CredentialStore::finish_release`] hand out: the user name from
+/// the keychain record and the secret.
 #[derive(Debug)]
 pub struct Release {
     pub username: Option<String>,
     pub secret: Secret,
+}
+
+/// A release that passed the cheap, synchronous checks (rejected mark, record, scope, executable identity) and may
+/// now be fetched ([`CredentialStore::fetch`]) and finished ([`CredentialStore::finish_release`]).
+///
+/// Before an external fetch starts, the sign-in card shows [`PendingRelease::card_text`]: provider, reference, user
+/// and target host (Fable VAULT-102-R1 F4). The user-initiated connect is the consent; restore and auto-reconnect
+/// wait for a key press.
+#[derive(Debug)]
+pub struct PendingRelease {
+    pub id: String,
+    pub label: String,
+    /// The host the secret is for (inside the credential's scope).
+    pub host: String,
+    pub username: Option<String>,
+    pub kind: Kind,
+    /// Where the secret will be fetched from; `None` = stored in the keychain record.
+    pub source: Option<ExternalRef>,
+    /// The confirmed executable that will be run for an external source.
+    pub executable: Option<ExecIdentity>,
+    stored: Option<Secret>,
+    generation: u64,
+}
+
+impl PendingRelease {
+    pub fn provider(&self) -> Option<ProviderKind> {
+        self.source.as_ref().map(ExternalRef::kind)
+    }
+
+    /// What the card says before a fetch: "Fetch op://Network/core-sw/password from 1Password for netops@sw1".
+    pub fn card_text(&self) -> String {
+        let target = match &self.username {
+            Some(u) => format!("{u}@{}", self.host),
+            None => self.host.clone(),
+        };
+        match &self.source {
+            Some(src) => format!(
+                "Fetch {} from {} for {target}",
+                src.summary(),
+                src.kind().name()
+            ),
+            None => format!(
+                "Use the stored secret of \u{201c}{}\u{201d} for {target}",
+                self.label
+            ),
+        }
+    }
 }
 
 const MAX_LABEL: usize = 128;
@@ -435,6 +491,11 @@ pub struct CredentialStore<S: SecretStore> {
     secrets: S,
     rejected: HashSet<String>,
     providers: Arc<Providers>,
+    queue: OnceLock<Arc<FetchQueue>>,
+    /// Which providers' confirmed executables were read from the keychain already.
+    trust_loaded: Mutex<[bool; 3]>,
+    /// Bumped by every change; a release whose credential changed during the fetch is re-checked.
+    generation: u64,
 }
 
 impl<S: SecretStore> std::fmt::Debug for CredentialStore<S> {
@@ -512,18 +573,92 @@ impl<S: SecretStore> CredentialStore<S> {
             secrets,
             rejected: HashSet::new(),
             providers: Arc::new(Providers::system()),
+            queue: OnceLock::new(),
+            trust_loaded: Mutex::new([false; 3]),
+            generation: 0,
         })
     }
 
     /// Replaces the external providers (tests, or a policy that pins executables). Default: [`Providers::system`].
     pub fn with_providers(mut self, providers: Arc<Providers>) -> CredentialStore<S> {
         self.providers = providers;
+        self.queue = OnceLock::new();
+        self.trust_loaded = Mutex::new([false; 3]);
         self
     }
 
-    /// The external providers, e.g. for the UI's Test button.
+    /// The external providers.
     pub fn providers(&self) -> &Arc<Providers> {
         &self.providers
+    }
+
+    /// The per-provider worker queue (started on first use). Clone it into async code; never fetch on the UI thread.
+    pub fn fetch_queue(&self) -> Arc<FetchQueue> {
+        self.queue
+            .get_or_init(|| Arc::new(FetchQueue::new(self.providers.clone())))
+            .clone()
+    }
+
+    fn trust_lock(&self) -> std::sync::MutexGuard<'_, [bool; 3]> {
+        self.trust_loaded.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Loads the confirmed executable identity of `kind` from the keychain (once per store).
+    fn sync_trust(&self, kind: ProviderKind) -> Result<()> {
+        let i = ProviderKind::ALL
+            .iter()
+            .position(|k| *k == kind)
+            .unwrap_or_default();
+        let mut loaded = self.trust_lock();
+        if loaded[i] {
+            return Ok(());
+        }
+        let confirmed = match self.secrets.get(kind.trust_item())? {
+            Some(blob) => Some(ExecIdentity::decode(blob.expose())?),
+            None => None,
+        };
+        self.providers.get(kind).set_confirmed(confirmed);
+        loaded[i] = true;
+        Ok(())
+    }
+
+    /// The executable `kind` would run, checked against the confirmation in the keychain. `Err(Untrusted)` carries
+    /// what to show for (re)confirmation. Runs nothing.
+    pub fn provider_status(&self, kind: ProviderKind) -> Result<ExecIdentity> {
+        self.sync_trust(kind)?;
+        self.providers.get(kind).verify()
+    }
+
+    /// The user confirmed `identity` after seeing its path and owner. Stored in the OS keychain (item
+    /// `trust.<provider>`; not a secret, but integrity-relevant). Refused if the file changed meanwhile.
+    pub fn confirm_provider(&self, identity: &ExecIdentity) -> Result<()> {
+        let kind = identity.provider;
+        let p = self.providers.get(kind);
+        let now = p.identity()?;
+        if !now.same_file(identity) {
+            return Err(Error::Untrusted(Box::new(external::Untrusted {
+                provider: kind,
+                problem: TrustProblem::Changed,
+                found: Some(now),
+                confirmed: Some(identity.clone()),
+            })));
+        }
+        self.secrets
+            .set(kind.trust_item(), &Secret::new(now.encode()?))?;
+        p.set_confirmed(Some(now));
+        let i = ProviderKind::ALL
+            .iter()
+            .position(|k| *k == kind)
+            .unwrap_or_default();
+        self.trust_lock()[i] = true;
+        Ok(())
+    }
+
+    /// Removes the confirmation of `kind` (keychain and memory).
+    pub fn forget_provider(&self, kind: ProviderKind) -> Result<()> {
+        self.secrets.delete(kind.trust_item())?;
+        self.providers.get(kind).set_confirmed(None);
+        Ok(())
     }
 
     pub fn path(&self) -> &Path {
@@ -585,70 +720,131 @@ impl<S: SecretStore> CredentialStore<S> {
         Ok(scope_allows(&rec.hosts, host))
     }
 
-    /// The secret, without any host check (e.g. a key passphrase, which never leaves the machine). Use
-    /// [`CredentialStore::release_for_host`] for anything sent to a server. An external source is fetched with the
-    /// default [`FetchContext`] (no unlock prompt, so KeePassXC fails with [`Error::Locked`]); see
-    /// [`CredentialStore::secret_with`].
+    /// A stored key passphrase, without a host check (it never leaves the machine). Refused for login passwords,
+    /// which are released only for a host ([`CredentialStore::release_for_host`]), and for external sources, which
+    /// are never fetched without a scope check (Fable VAULT-102-R1 F19).
     pub fn secret(&self, id: &str) -> Result<Secret> {
-        self.secret_with(id, &FetchContext::default())
-    }
-
-    /// [`CredentialStore::secret`] with a fetch context (timeout, cancel, unlock prompt) for external sources.
-    pub fn secret_with(&self, id: &str, ctx: &FetchContext<'_>) -> Result<Secret> {
         let (_, rec) = self.record(id)?;
-        self.resolve(rec, ctx)
+        if rec.kind != Kind::KeyPassphrase {
+            return Err(Error::Invalid(
+                "a login password is released only for a host inside its scope (release_for_host)"
+                    .into(),
+            ));
+        }
+        if let Some(src) = &rec.source {
+            return Err(Error::Invalid(format!(
+                "this passphrase lives in {}; it is fetched only through prepare_release",
+                src.kind()
+            )));
+        }
+        Ok(rec.secret)
     }
 
-    /// The user name and secret for an automatic release to `host`. Refused when the host is outside the keychain
-    /// record's scope, when the credential is marked rejected, or when index and record disagree.
-    /// The caller still enforces `require_presence` (app-level gate) and the askpass prompt checks.
-    /// See [`CredentialStore::release_for_host_with`] for external sources that need an unlock prompt.
+    /// The user name and stored secret for an automatic release to `host`. Refused when the host is outside the
+    /// keychain record's scope, when the credential is marked rejected, or when index and record disagree. An
+    /// external source is refused here: it must go through [`CredentialStore::prepare_release`],
+    /// [`CredentialStore::fetch`] and [`CredentialStore::finish_release`], so the fetch never runs on the caller's
+    /// thread. The caller still enforces `require_presence` (app-level gate) and the askpass prompt checks.
     pub fn release_for_host(&self, id: &str, host: &str) -> Result<Release> {
-        self.release_for_host_with(id, host, &FetchContext::default())
+        let p = self.prepare_release(id, host)?;
+        match p.stored {
+            Some(secret) if p.source.is_none() => Ok(Release {
+                username: p.username,
+                secret,
+            }),
+            _ => Err(Error::Invalid(format!(
+                "this secret lives in {}; use prepare_release, fetch and finish_release",
+                p.provider()
+                    .map_or("a password manager", ProviderKind::name)
+            ))),
+        }
     }
 
-    /// [`CredentialStore::release_for_host`] with a fetch context. The scope is checked first; only then is an
-    /// external provider asked. A provider failure is an error, never a fallback to another secret.
-    pub fn release_for_host_with(
-        &self,
-        id: &str,
-        host: &str,
-        ctx: &FetchContext<'_>,
-    ) -> Result<Release> {
+    /// Step 1 of a release, synchronous and cheap: rejected mark, keychain record, scope, and for an external source
+    /// the confirmed executable (nothing is run). The result says what the consent card shows.
+    pub fn prepare_release(&self, id: &str, host: &str) -> Result<PendingRelease> {
         if self.rejected.contains(id) {
             return Err(Error::Rejected(id.to_string()));
         }
-        let (_, rec) = self.record(id)?;
+        let (entry, rec) = self.record(id)?;
         if !scope_allows(&rec.hosts, host) {
             return Err(Error::HostNotAllowed {
                 id: id.to_string(),
                 host: host.to_string(),
             });
         }
-        let username = rec.username.clone();
-        let secret = self.resolve(rec, ctx)?;
-        Ok(Release { username, secret })
+        let executable = match &rec.source {
+            Some(src) => {
+                if !external::SUPPORTED {
+                    return Err(Error::Provider {
+                        provider: src.kind(),
+                        problem: Problem::UnsupportedOs,
+                        cli_text: external::CliText::None,
+                    });
+                }
+                Some(self.provider_status(src.kind())?)
+            }
+            None => None,
+        };
+        Ok(PendingRelease {
+            id: id.to_string(),
+            label: entry.label,
+            host: host.to_string(),
+            username: rec.username,
+            kind: rec.kind,
+            stored: rec.source.is_none().then_some(rec.secret),
+            source: rec.source,
+            executable,
+            generation: self.generation,
+        })
     }
 
-    /// The record's own secret, or the external one fetched now (checked like a stored secret).
-    fn resolve(&self, rec: Record, ctx: &FetchContext<'_>) -> Result<Secret> {
-        let Some(src) = &rec.source else {
-            return Ok(rec.secret);
-        };
-        let secret = self.providers.fetch(src, ctx)?;
-        check_credential_secret(&secret).map_err(|_| {
-            Error::Provider(format!(
-                "{} returned a value of {} bytes; a password must be 1-{MAX_SECRET} bytes",
-                src.kind(),
-                secret.len()
-            ))
-        })?;
-        Ok(secret)
+    /// Step 2: the secret. A stored one is ready at once; an external one is queued on its provider's worker thread
+    /// (never the caller's thread). Await the handle, or `wait` on a non-UI thread; dropping it cancels.
+    pub fn fetch(&self, pending: &PendingRelease, opts: FetchOptions) -> FetchHandle {
+        match (&pending.source, &pending.stored) {
+            (Some(src), _) => self.fetch_queue().fetch(src.clone(), opts),
+            (None, Some(s)) => FetchHandle::done(
+                ProviderKind::OnePassword,
+                Ok(Secret::from_slice(s.expose())),
+            ),
+            (None, None) => FetchHandle::done(
+                ProviderKind::OnePassword,
+                Err(Error::MissingSecret(pending.id.clone())),
+            ),
+        }
+    }
+
+    /// Step 3: checks the fetched value like a stored secret and, if the store changed during the fetch, that the
+    /// credential still has the same scope, source and user name. Only then is the secret handed out.
+    pub fn finish_release(&self, pending: PendingRelease, secret: Secret) -> Result<Release> {
+        if pending.generation != self.generation {
+            let again = self.prepare_release(&pending.id, &pending.host)?;
+            if again.source != pending.source || again.username != pending.username {
+                return Err(Error::Inconsistent(pending.id));
+            }
+        }
+        if let Some(src) = &pending.source {
+            check_credential_secret(&secret).map_err(|_| Error::Provider {
+                provider: src.kind(),
+                problem: if secret.is_empty() {
+                    Problem::Empty
+                } else {
+                    Problem::TooLong
+                },
+                cli_text: external::CliText::None,
+            })?;
+        }
+        Ok(Release {
+            username: pending.username,
+            secret,
+        })
     }
 
     /// Marks the stored secret as rejected by a server (askpass `Event::Rejected`): no automatic release until
     /// [`CredentialStore::rotate`] or [`CredentialStore::confirm`]. In memory only.
     pub fn mark_rejected(&mut self, id: &str) {
+        self.generation += 1;
         if self.get(id).is_some() {
             self.rejected.insert(id.to_string());
         }
@@ -660,6 +856,7 @@ impl<S: SecretStore> CredentialStore<S> {
 
     /// The user confirmed a rejected credential again (a deliberate act in the UI).
     pub fn confirm(&mut self, id: &str) {
+        self.generation += 1;
         self.rejected.remove(id);
     }
 
@@ -681,11 +878,19 @@ impl<S: SecretStore> CredentialStore<S> {
         let Some(src) = &credential.source else {
             return Err(Error::Invalid("no external source given".into()));
         };
+        if !external::SUPPORTED {
+            return Err(Error::Provider {
+                provider: src.kind(),
+                problem: Problem::UnsupportedOs,
+                cli_text: external::CliText::None,
+            });
+        }
         src.validate()?;
         self.insert(credential, Secret::new(Vec::new()))
     }
 
     fn insert(&mut self, mut credential: Credential, secret: Secret) -> Result<String> {
+        self.generation += 1;
         if self.index.len() >= MAX_CREDENTIALS {
             return Err(Error::Invalid(format!(
                 "at most {MAX_CREDENTIALS} credentials"
@@ -717,6 +922,7 @@ impl<S: SecretStore> CredentialStore<S> {
     /// Replaces the secret of credential `id`, keeping its scope (every session referencing it uses the new one on
     /// next connect). Clears a rejected mark.
     pub fn rotate(&mut self, id: &str, secret: &Secret) -> Result<()> {
+        self.generation += 1;
         check_credential_secret(secret)?;
         let (_, mut rec) = self.record(id)?;
         if let Some(src) = &rec.source {
@@ -733,6 +939,7 @@ impl<S: SecretStore> CredentialStore<S> {
 
     /// Renames (index only; the keychain is not touched).
     pub fn rename(&mut self, id: &str, label: &str) -> Result<()> {
+        self.generation += 1;
         let pos = self
             .index
             .iter()
@@ -753,6 +960,7 @@ impl<S: SecretStore> CredentialStore<S> {
     /// to the index, user name and hosts (and kind) to the keychain record. If saving the index fails, the previous
     /// keychain record is restored (best effort).
     pub fn update(&mut self, id: &str, mut credential: Credential) -> Result<()> {
+        self.generation += 1;
         let pos = self
             .index
             .iter()
@@ -793,6 +1001,7 @@ impl<S: SecretStore> CredentialStore<S> {
     /// Deletes the credential and its keychain item. The item goes first: if the keychain refuses, nothing changes.
     /// Returns `false` for an unknown id.
     pub fn delete(&mut self, id: &str) -> Result<bool> {
+        self.generation += 1;
         let Some(pos) = self.index.iter().position(|c| c.id == id) else {
             return Ok(false);
         };
@@ -924,7 +1133,10 @@ mod tests {
         assert_eq!(c.hosts, vec!["*.lab.example", "10.0.0.*"]);
         assert!(c.require_presence);
         assert_eq!(
-            s2.secret(&id).expect("secret").expose(),
+            s2.release_for_host(&id, "x.lab.example")
+                .expect("secret")
+                .secret
+                .expose(),
             b"s3cr3t-value-123"
         );
 
@@ -1029,7 +1241,13 @@ mod tests {
         let id = s.add(sample(), &Secret::from_slice(b"old")).expect("add");
         store.fail_set.store(true, Ordering::SeqCst);
         assert!(s.rotate(&id, &Secret::from_slice(b"new")).is_err());
-        assert_eq!(s.secret(&id).expect("secret").expose(), b"old");
+        assert_eq!(
+            s.release_for_host(&id, "x.lab.example")
+                .expect("secret")
+                .secret
+                .expose(),
+            b"old"
+        );
     }
 
     #[test]
@@ -1058,7 +1276,13 @@ mod tests {
         let mut s = CredentialStore::load(&p, MemoryStore::new()).expect("load");
         let id = s.add(sample(), &Secret::from_slice(b"one")).expect("add");
         s.rotate(&id, &Secret::from_slice(b"two")).expect("rotate");
-        assert_eq!(s.secret(&id).expect("secret").expose(), b"two");
+        assert_eq!(
+            s.release_for_host(&id, "x.lab.example")
+                .expect("secret")
+                .secret
+                .expose(),
+            b"two"
+        );
         assert_eq!(
             s.details(&id).expect("details").hosts.len(),
             2,
@@ -1076,7 +1300,10 @@ mod tests {
         assert_eq!(c.hosts, vec!["core-*.dc1"]);
         assert_eq!(c.username.as_deref(), Some("ops"));
         assert_eq!(
-            s.secret(&id).expect("secret").expose(),
+            s.release_for_host(&id, "core-1.dc1")
+                .expect("secret")
+                .secret
+                .expose(),
             b"two",
             "update keeps the secret"
         );
@@ -1227,53 +1454,108 @@ mod tests {
     // ---------- External sources (VAULT-102) ----------
 
     use crate::external::{
-        BitwardenField, ExternalRef, FetchContext, Provider, ProviderKind, Providers, Version,
+        BitwardenField, CliText, ExecIdentity, ExternalRef, FetchContext, FetchOptions, Problem,
+        Provider, ProviderKind, Providers, TrustProblem, Version,
     };
 
     const CANARY: &str = "CANARY-EXT-5eb63bbbe0";
 
-    /// An in-process provider that counts fetches and returns a fixed answer.
+    fn fake_identity(kind: ProviderKind) -> ExecIdentity {
+        ExecIdentity {
+            provider: kind,
+            found_at: PathBuf::from("/fake/bin/cli"),
+            canonical: PathBuf::from("/fake/bin/cli"),
+            executed: PathBuf::from("/fake/bin/cli"),
+            standard_dir: true,
+            owner_uid: Some(0),
+            owner_name: Some("root".into()),
+            dev: 1,
+            ino: 2,
+            size: 3,
+            mtime_secs: 4,
+            mtime_nanos: 5,
+        }
+    }
+
+    /// An in-process provider that counts fetches and returns a fixed answer. Its executable identity is fixed;
+    /// `changed` makes it report a different file.
     struct FakeProvider {
         kind: ProviderKind,
         calls: Arc<AtomicUsize>,
         answer: fn() -> Result<Secret>,
+        confirmed: Mutex<Option<ExecIdentity>>,
+        changed: Arc<AtomicBool>,
     }
 
     impl Provider for FakeProvider {
         fn kind(&self) -> ProviderKind {
             self.kind
         }
+        fn identity(&self) -> Result<ExecIdentity> {
+            let mut id = fake_identity(self.kind);
+            if self.changed.load(Ordering::SeqCst) {
+                id.size += 1;
+            }
+            Ok(id)
+        }
+        fn confirmed(&self) -> Option<ExecIdentity> {
+            self.confirmed.lock().expect("lock").clone()
+        }
+        fn set_confirmed(&self, identity: Option<ExecIdentity>) {
+            *self.confirmed.lock().expect("lock") = identity;
+        }
         fn available(&self) -> Result<Version> {
             Ok(Version {
-                provider: self.kind,
-                path: PathBuf::from("/fake"),
+                identity: self.verify()?,
                 version: "fake".into(),
             })
         }
         fn fetch(&self, r: &ExternalRef, _ctx: &FetchContext<'_>) -> Result<Secret> {
             assert_eq!(r.kind(), self.kind);
+            self.verify()?;
             self.calls.fetch_add(1, Ordering::SeqCst);
             (self.answer)()
         }
     }
 
-    fn fake_providers(answer: fn() -> Result<Secret>) -> (Arc<Providers>, Arc<AtomicUsize>) {
+    struct Fakes {
+        providers: Arc<Providers>,
+        calls: Arc<AtomicUsize>,
+        changed: Arc<AtomicBool>,
+    }
+
+    fn fake_providers(answer: fn() -> Result<Secret>) -> Fakes {
         let calls = Arc::new(AtomicUsize::new(0));
+        let changed = Arc::new(AtomicBool::new(false));
         let mk = |kind| -> Box<dyn Provider> {
             Box::new(FakeProvider {
                 kind,
                 calls: calls.clone(),
                 answer,
+                confirmed: Mutex::new(None),
+                changed: changed.clone(),
             })
         };
-        (
-            Arc::new(Providers::new(
+        Fakes {
+            providers: Arc::new(Providers::new(
                 mk(ProviderKind::OnePassword),
                 mk(ProviderKind::Bitwarden),
                 mk(ProviderKind::KeePassXc),
             )),
             calls,
-        )
+            changed,
+        }
+    }
+
+    /// A store over `secrets` with fake providers, each executable already confirmed (kept in `secrets`).
+    fn confirmed_store<S: SecretStore>(p: &Path, secrets: S, f: &Fakes) -> CredentialStore<S> {
+        let s = CredentialStore::load(p, secrets)
+            .expect("load")
+            .with_providers(f.providers.clone());
+        for k in ProviderKind::ALL {
+            s.confirm_provider(&fake_identity(k)).expect("confirm");
+        }
+        s
     }
 
     fn op_credential() -> Credential {
@@ -1286,16 +1568,22 @@ mod tests {
         c
     }
 
+    /// prepare → fetch (worker thread) → finish.
+    fn release<S: SecretStore>(s: &CredentialStore<S>, id: &str, host: &str) -> Result<Release> {
+        let p = s.prepare_release(id, host)?;
+        let secret = s.fetch(&p, FetchOptions::default()).wait_result()?;
+        s.finish_release(p, secret)
+    }
+
     #[test]
     fn external_source_lives_in_the_keychain_record_and_the_index_only_names_the_provider() {
         let p = tmp("ext-roundtrip");
         let store = TestStore::default();
-        let (providers, _) = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
-        let mut s = CredentialStore::load(&p, &store)
-            .expect("load")
-            .with_providers(providers.clone());
+        let f = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
+        let mut s = confirmed_store(&p, &store, &f);
         let id = s.add_external(op_credential()).expect("add");
         let mut bw = Credential::new("Bitwarden one", Kind::Password);
+        bw.hosts = vec!["fw1.example".into()];
         bw.source = Some(ExternalRef::Bitwarden {
             item_id: "0b2c5f3e-1a2b-4c3d-9e8f-0123456789ab".into(),
             field: BitwardenField::Password,
@@ -1305,14 +1593,16 @@ mod tests {
         let text = std::fs::read_to_string(&p).expect("read");
         assert!(text.contains("provider = \"onepassword\""), "{text}");
         assert!(text.contains("provider = \"bitwarden\""), "{text}");
-        for needle in ["op://", "core-sw", "Network", "0b2c5f3e", "netops", CANARY] {
+        for needle in [
+            "op://", "core-sw", "Network", "0b2c5f3e", "netops", CANARY, "/fake",
+        ] {
             assert!(!text.contains(needle), "{needle} leaked into the index");
         }
 
         store.gets.store(0, Ordering::SeqCst);
         let s2 = CredentialStore::load(&p, &store)
             .expect("reload")
-            .with_providers(providers);
+            .with_providers(f.providers.clone());
         assert_eq!(
             s2.get(&id).expect("row").provider,
             Some(ProviderKind::OnePassword)
@@ -1333,7 +1623,6 @@ mod tests {
                 .map(|r| r.kind()),
             Some(ProviderKind::Bitwarden)
         );
-        // A stored credential keeps the v1 record format (older builds can still read it).
         let plain = s
             .add(sample(), &Secret::from_slice(b"pw"))
             .expect("add plain");
@@ -1348,97 +1637,276 @@ mod tests {
     }
 
     #[test]
-    fn scope_is_checked_before_the_provider_is_asked() {
+    fn external_credentials_need_a_host_scope() {
+        let p = tmp("ext-scope-required");
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
+        let mut any = op_credential();
+        any.hosts.clear();
+        let e = s.add_external(any.clone()).expect_err("empty scope");
+        assert!(e.to_string().contains("at least one allowed host"), "{e}");
+        let id = s.add_external(op_credential()).expect("add");
+        assert!(matches!(s.update(&id, any), Err(Error::Invalid(_))));
+        // A keychain record rewritten to an empty scope is malformed, never "any host".
+        let blob = s.secrets().get(&id).expect("get").expect("some");
+        let mut b = blob.expose().to_vec();
+        // kind, user flag, user (u16 + "netops"), then the host count.
+        let at = 4 + 1 + 1 + 2 + "netops".len();
+        assert_eq!(&b[at..at + 2], &[0, 1]);
+        let host_len = 2 + "*.core.example".len();
+        b.drain(at + 2..at + 2 + host_len);
+        b[at + 1] = 0;
+        s.secrets().set(&id, &Secret::new(b)).expect("set");
+        assert!(matches!(
+            s.prepare_release(&id, "anything.example"),
+            Err(Error::Backend(_))
+        ));
+        assert_eq!(f.calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn prepare_checks_scope_and_rejected_before_any_fetch_and_describes_the_card() {
         let p = tmp("ext-scope");
-        let (providers, calls) = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
-        let mut s = CredentialStore::load(&p, MemoryStore::new())
-            .expect("load")
-            .with_providers(providers);
+        let f = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
         let id = s.add_external(op_credential()).expect("add");
 
         let e = s
-            .release_for_host(&id, "evil.example")
+            .prepare_release(&id, "evil.example")
             .expect_err("out of scope");
         assert!(matches!(e, Error::HostNotAllowed { .. }));
-        assert_eq!(
-            calls.load(Ordering::SeqCst),
-            0,
-            "provider asked for an out-of-scope host"
-        );
-
         s.mark_rejected(&id);
         assert!(matches!(
-            s.release_for_host(&id, "sw1.core.example"),
+            s.prepare_release(&id, "sw1.core.example"),
             Err(Error::Rejected(_))
         ));
-        assert_eq!(calls.load(Ordering::SeqCst), 0);
         s.confirm(&id);
+        assert_eq!(
+            f.calls.load(Ordering::SeqCst),
+            0,
+            "provider asked before the checks passed"
+        );
 
-        let r = s
-            .release_for_host(&id, "sw1.core.example")
-            .expect("release");
+        let pending = s.prepare_release(&id, "sw1.core.example").expect("prepare");
+        assert_eq!(pending.provider(), Some(ProviderKind::OnePassword));
+        assert_eq!(
+            pending.card_text(),
+            "Fetch op://Network/core-sw/password from 1Password for netops@sw1.core.example"
+        );
+        assert_eq!(
+            pending.executable.as_ref().map(|i| i.canonical.clone()),
+            Some(PathBuf::from("/fake/bin/cli"))
+        );
+        assert_eq!(f.calls.load(Ordering::SeqCst), 0, "prepare must not fetch");
+        assert!(!format!("{pending:?}").contains(CANARY));
+
+        let r = s.finish_release(
+            pending,
+            s.fetch(
+                &s.prepare_release(&id, "sw1.core.example").expect("p"),
+                FetchOptions::default(),
+            )
+            .wait_result()
+            .expect("fetch"),
+        );
+        let r = r.expect("release");
         assert_eq!(r.secret.expose(), CANARY.as_bytes());
         assert_eq!(r.username.as_deref(), Some("netops"));
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(!format!("{r:?}").contains(CANARY));
         // Never cached: every release asks again.
-        drop(r);
-        s.release_for_host(&id, "sw1.core.example").expect("again");
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        release(&s, &id, "sw1.core.example").expect("again");
+        assert_eq!(f.calls.load(Ordering::SeqCst), 2);
+        // The synchronous API refuses external sources instead of blocking the caller.
+        let e = s
+            .release_for_host(&id, "sw1.core.example")
+            .expect_err("sync");
+        assert!(e.to_string().contains("prepare_release"), "{e}");
+        assert_eq!(f.calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn fetch_runs_on_a_worker_thread_not_the_callers() {
+        let p = tmp("ext-thread");
+        static CALLER: OnceLock<std::thread::ThreadId> = OnceLock::new();
+        static WORKER: OnceLock<std::thread::ThreadId> = OnceLock::new();
+        let f = fake_providers(|| {
+            let _ = WORKER.set(std::thread::current().id());
+            Ok(Secret::from_slice(b"x"))
+        });
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
+        let id = s.add_external(op_credential()).expect("add");
+        let _ = CALLER.set(std::thread::current().id());
+        release(&s, &id, "sw1.core.example").expect("release");
+        assert_ne!(CALLER.get(), WORKER.get());
+    }
+
+    #[test]
+    fn an_unconfirmed_or_changed_executable_blocks_the_release() {
+        let p = tmp("ext-trust");
+        let store = MemoryStore::new();
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = CredentialStore::load(&p, &store)
+            .expect("load")
+            .with_providers(f.providers.clone());
+        let id = s.add_external(op_credential()).expect("add");
+        let e = s
+            .prepare_release(&id, "sw1.core.example")
+            .expect_err("unconfirmed");
+        let Error::Untrusted(u) = &e else {
+            panic!("{e:?}")
+        };
+        assert_eq!(u.problem, TrustProblem::NotConfirmed);
+        assert_eq!(u.found, Some(fake_identity(ProviderKind::OnePassword)));
+
+        // Confirmed: kept in the keychain (not the index), survives a reload.
+        s.confirm_provider(&fake_identity(ProviderKind::OnePassword))
+            .expect("confirm");
+        assert!(store.get("trust.onepassword").expect("get").is_some());
+        assert!(!std::fs::read_to_string(&p).expect("read").contains("trust"));
+        let f2 = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let s2 = CredentialStore::load(&p, &store)
+            .expect("reload")
+            .with_providers(f2.providers.clone());
+        release(&s2, &id, "sw1.core.example").expect("confirmed after reload");
+
+        // The file changes: blocked before the card, and a stale confirmation can't be replayed.
+        f2.changed.store(true, Ordering::SeqCst);
+        let e = s2
+            .prepare_release(&id, "sw1.core.example")
+            .expect_err("changed");
+        assert!(
+            matches!(&e, Error::Untrusted(u) if u.problem == TrustProblem::Changed),
+            "{e:?}"
+        );
+        assert!(matches!(
+            s2.confirm_provider(&fake_identity(ProviderKind::OnePassword)),
+            Err(Error::Untrusted(_))
+        ));
+        assert_eq!(f2.calls.load(Ordering::SeqCst), 1);
+        s2.forget_provider(ProviderKind::OnePassword)
+            .expect("forget");
+        assert!(store.get("trust.onepassword").expect("get").is_none());
+    }
+
+    #[test]
+    fn a_credential_changed_during_the_fetch_is_not_released() {
+        let p = tmp("ext-generation");
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
+        let id = s.add_external(op_credential()).expect("add");
+        let pending = s.prepare_release(&id, "sw1.core.example").expect("prepare");
+        let secret = s
+            .fetch(&pending, FetchOptions::default())
+            .wait_result()
+            .expect("fetch");
+        let mut moved = op_credential();
+        moved.source = Some(ExternalRef::OnePassword {
+            item_ref: "op://Network/other/password".into(),
+        });
+        s.update(&id, moved).expect("update");
+        assert!(matches!(
+            s.finish_release(pending, secret),
+            Err(Error::Inconsistent(_))
+        ));
+        // An unrelated change is fine.
+        let pending = s.prepare_release(&id, "sw1.core.example").expect("prepare");
+        let secret = s
+            .fetch(&pending, FetchOptions::default())
+            .wait_result()
+            .expect("fetch");
+        s.add(sample(), &Secret::from_slice(b"pw"))
+            .expect("unrelated");
+        s.finish_release(pending, secret).expect("still fine");
+        // Deleted meanwhile: refused.
+        let pending = s.prepare_release(&id, "sw1.core.example").expect("prepare");
+        let secret = s
+            .fetch(&pending, FetchOptions::default())
+            .wait_result()
+            .expect("fetch");
+        s.delete(&id).expect("delete");
+        assert!(s.finish_release(pending, secret).is_err());
     }
 
     #[test]
     fn provider_failure_is_an_error_never_a_fallback() {
         let p = tmp("ext-fail");
-        let (providers, calls) =
-            fake_providers(|| Err(Error::Locked("1Password is locked".into())));
-        let mut s = CredentialStore::load(&p, MemoryStore::new())
-            .expect("load")
-            .with_providers(providers);
+        let f = fake_providers(|| {
+            Err(Error::Locked {
+                provider: ProviderKind::OnePassword,
+                cli_text: CliText::None,
+            })
+        });
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
         let id = s.add_external(op_credential()).expect("add");
         assert!(matches!(
-            s.release_for_host(&id, "sw1.core.example"),
-            Err(Error::Locked(_))
+            release(&s, &id, "sw1.core.example"),
+            Err(Error::Locked { .. })
         ));
-        assert!(matches!(s.secret(&id), Err(Error::Locked(_))));
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(f.calls.load(Ordering::SeqCst), 1);
 
         // Oversized or empty answers are refused like a stored secret would be, without echoing the value.
-        let (providers, _) = fake_providers(|| {
+        let f = fake_providers(|| {
             Ok(Secret::new(
                 CANARY.repeat(MAX_SECRET / CANARY.len() + 1).into_bytes(),
             ))
         });
-        let mut s = CredentialStore::load(tmp("ext-big"), MemoryStore::new())
-            .expect("load")
-            .with_providers(providers);
+        let mut s = confirmed_store(&tmp("ext-big"), MemoryStore::new(), &f);
         let id = s.add_external(op_credential()).expect("add");
-        let e = s
-            .release_for_host(&id, "sw1.core.example")
-            .expect_err("too big");
-        assert!(matches!(e, Error::Provider(_)), "{e:?}");
+        let e = release(&s, &id, "sw1.core.example").expect_err("too big");
+        assert!(
+            matches!(
+                &e,
+                Error::Provider {
+                    problem: Problem::TooLong,
+                    ..
+                }
+            ),
+            "{e:?}"
+        );
         assert!(!e.to_string().contains(CANARY));
         assert!(!format!("{e:?}").contains(CANARY));
 
-        let (providers, _) = fake_providers(|| Ok(Secret::new(Vec::new())));
-        let mut s = CredentialStore::load(tmp("ext-empty"), MemoryStore::new())
-            .expect("load")
-            .with_providers(providers);
+        let f = fake_providers(|| Ok(Secret::new(Vec::new())));
+        let mut s = confirmed_store(&tmp("ext-empty"), MemoryStore::new(), &f);
         let id = s.add_external(op_credential()).expect("add");
         assert!(matches!(
-            s.release_for_host(&id, "sw1.core.example"),
-            Err(Error::Provider(_))
+            release(&s, &id, "sw1.core.example"),
+            Err(Error::Provider {
+                problem: Problem::Empty,
+                ..
+            })
         ));
+    }
+
+    /// F19: no unscoped route to a password or a provider.
+    #[test]
+    fn secret_is_only_for_stored_key_passphrases() {
+        let p = tmp("ext-secret");
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
+        let pw = s.add(sample(), &Secret::from_slice(b"pw")).expect("add");
+        assert!(matches!(s.secret(&pw), Err(Error::Invalid(_))));
+        let key = s
+            .add(
+                Credential::new("Deploy key", Kind::KeyPassphrase),
+                &Secret::from_slice(b"pp"),
+            )
+            .expect("add key");
+        assert_eq!(s.secret(&key).expect("passphrase").expose(), b"pp");
+        let mut ext_key = op_credential();
+        ext_key.kind = Kind::KeyPassphrase;
+        let ext = s.add_external(ext_key).expect("add ext key");
+        assert!(matches!(s.secret(&ext), Err(Error::Invalid(_))));
+        let ext_pw = s.add_external(op_credential()).expect("add ext");
+        assert!(matches!(s.secret(&ext_pw), Err(Error::Invalid(_))));
+        assert_eq!(f.calls.load(Ordering::SeqCst), 0);
     }
 
     #[test]
     fn external_credentials_reject_stored_secret_operations() {
         let p = tmp("ext-ops");
-        let (providers, _) = fake_providers(|| Ok(Secret::from_slice(b"x")));
-        let mut s = CredentialStore::load(&p, MemoryStore::new())
-            .expect("load")
-            .with_providers(providers);
-        // `add` with a source and `add_external` without one are both mistakes.
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = confirmed_store(&p, MemoryStore::new(), &f);
         assert!(matches!(
             s.add(op_credential(), &Secret::from_slice(b"pw")),
             Err(Error::Invalid(_))
@@ -1462,11 +1930,9 @@ mod tests {
             .rotate(&id, &Secret::from_slice(b"new"))
             .expect_err("rotate external");
         assert!(e.to_string().contains("1Password"), "{e}");
-        // Switching to keychain storage needs a secret, so it's refused.
         let mut plain = op_credential();
         plain.source = None;
         assert!(matches!(s.update(&id, plain), Err(Error::Invalid(_))));
-        // Changing the reference is fine.
         let mut moved = op_credential();
         moved.source = Some(ExternalRef::OnePassword {
             item_ref: "op://Network/core-sw-2/password".into(),
@@ -1474,7 +1940,6 @@ mod tests {
         s.update(&id, moved.clone()).expect("update ref");
         assert_eq!(s.details(&id).expect("details").source, moved.source);
 
-        // A stored credential can be pointed at a password manager; its old secret is dropped.
         let plain_id = s
             .add(sample(), &Secret::from_slice(b"old-stored-secret"))
             .expect("add plain");
@@ -1486,7 +1951,7 @@ mod tests {
             Some(ProviderKind::OnePassword)
         );
         assert_eq!(
-            s.release_for_host(&plain_id, "fw1.lab.example")
+            release(&s, &plain_id, "fw1.lab.example")
                 .expect("release")
                 .secret
                 .expose(),
@@ -1498,14 +1963,11 @@ mod tests {
     fn index_provider_hint_disagreeing_with_the_record_releases_nothing() {
         let p = tmp("ext-inconsistent");
         let store = MemoryStore::new();
-        let (providers, calls) = fake_providers(|| Ok(Secret::from_slice(b"x")));
-        let mut s = CredentialStore::load(&p, &store)
-            .expect("load")
-            .with_providers(providers.clone());
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = confirmed_store(&p, &store, &f);
         let id = s.add_external(op_credential()).expect("add");
         let plain = s.add(sample(), &Secret::from_slice(b"pw")).expect("add");
         let text = std::fs::read_to_string(&p).expect("read");
-        // Drop the hint from the external row, and add one to the stored row.
         let edited = text
             .replacen("provider = \"onepassword\"\n", "", 1)
             .replacen(
@@ -1517,33 +1979,30 @@ mod tests {
         std::fs::write(&p, edited).expect("write");
         let s2 = CredentialStore::load(&p, &store)
             .expect("reload")
-            .with_providers(providers);
+            .with_providers(f.providers.clone());
         for (cid, host) in [(&id, "sw1.core.example"), (&plain, "fw1.lab.example")] {
             assert!(
-                matches!(s2.release_for_host(cid, host), Err(Error::Inconsistent(_))),
+                matches!(s2.prepare_release(cid, host), Err(Error::Inconsistent(_))),
                 "{cid}"
             );
         }
-        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        assert_eq!(f.calls.load(Ordering::SeqCst), 0);
     }
 
     #[test]
     fn malformed_v2_records_are_errors() {
         let p = tmp("ext-malformed");
         let store = MemoryStore::new();
-        let (providers, calls) = fake_providers(|| Ok(Secret::from_slice(b"x")));
-        let mut s = CredentialStore::load(&p, &store)
-            .expect("load")
-            .with_providers(providers);
+        let f = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = confirmed_store(&p, &store, &f);
         let id = s.add_external(op_credential()).expect("add");
         let good = Secret::from_slice(store.get(&id).expect("get").expect("some").expose());
-        let tamper = |f: &dyn Fn(&mut Vec<u8>)| {
+        let tamper = |fx: &dyn Fn(&mut Vec<u8>)| {
             let mut b = good.expose().to_vec();
-            f(&mut b);
+            fx(&mut b);
             store.set(&id, &Secret::new(b)).expect("set");
-            s.release_for_host(&id, "sw1.core.example")
+            s.prepare_release(&id, "sw1.core.example")
         };
-        // A secret smuggled next to an external source.
         assert!(matches!(
             tamper(&|b| {
                 let n = b.len();
@@ -1552,7 +2011,6 @@ mod tests {
             }),
             Err(Error::Backend(_))
         ));
-        // Unknown provider tag / a reference that fails validation.
         let tag_at = good.expose().len() - 4 - 2 - "op://Network/core-sw/password".len() - 1;
         assert!(matches!(tamper(&|b| b[tag_at] = 9), Err(Error::Backend(_))));
         assert!(matches!(
@@ -1562,7 +2020,7 @@ mod tests {
             }),
             Err(Error::Backend(_))
         ));
-        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        assert_eq!(f.calls.load(Ordering::SeqCst), 0);
     }
 
     #[test]

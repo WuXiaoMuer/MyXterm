@@ -75,35 +75,78 @@ Secrets and their scope never touch a file on any OS. Editing `sessions.toml` or
 
 ## Addendum (2026-11-27): external password managers as credential sources (VAULT-102)
 
-Status: **Accepted for P0**, partial. Code: `crates/vault/src/external.rs`.
+Status: **Accepted for P0**, partial; revised after Fable review VAULT-102-R1 (`docs/reviews/vault/VAULT_102_R1.md`, response in `VAULT_102_R1_response.md`). Code: `crates/vault/src/external.rs`.
 
 ### Decision
-- A named credential may name an `ExternalRef` instead of holding a secret: 1Password (`op://vault/item[/section]/field`), Bitwarden (item UUID, password field only) or KeePassXC (absolute path to an existing `.kdbx`, entry path).
-- The reference is stored in the keychain record next to the scope (record format `MXK\x02`; credentials without a source keep `MXK\x01`, so older builds still read them). `credentials.toml` only gets `provider = "…"` as a display hint. If the hint and the record disagree, nothing is released.
-- `release_for_host` checks the rejected mark and the scope first. Only then does it run the provider. The fetched value is checked like a stored secret (1–1024 bytes). It lives only in a `Secret` and is never cached. A provider failure is an error; there is no fallback secret.
-- The vendor CLI is the integration point, read-only. `op read --no-newline <ref>`, `bw get password <id> --nointeraction`, `keepassxc-cli show -s -a password <db> <entry>`. Each value is one argv element; no shell anywhere.
-- MyXterm never handles a provider's master password:
-  - 1Password unlocks through its desktop app (app integration, Touch ID / Windows Hello).
-  - Bitwarden works only with a `BW_SESSION` the user created with `bw unlock`; without one the fetch fails with `Locked` before the CLI runs.
-  - KeePassXC's database password comes from the caller's one-time masked prompt and is written to the child's stdin, then wiped. It is never in argv or the environment.
+- **Reference, not secret.** A named credential may name an `ExternalRef` instead of holding a secret:
+  - 1Password: `op://vault/item[/section]/field`.
+  - Bitwarden: item UUID, password field only.
+  - KeePassXC: absolute path to an existing `.kdbx`, plus the entry path.
+- **Where the reference lives.** In the keychain record next to the scope (record `MXK\x02`; credentials without a source keep `MXK\x01`). `credentials.toml` only gets `provider = "…"`. If the hint and the record disagree, nothing is released.
+- **Scope required.** An external credential must have at least one allowed host; a record rewritten to an empty scope is malformed.
+- **Release in three steps:**
+  1. `prepare_release(id, host)` is synchronous and cheap. It checks the rejected mark, the record, the scope and the confirmed executable, and runs nothing. It returns a `PendingRelease` whose `card_text()` names the provider, reference, user and host for the consent card.
+  2. `fetch(&pending, opts)` queues the CLI on that provider's own worker thread (serial, bounded queue of 32). It returns a cancellable future. The CLI never runs on the caller's thread or in a shared pool.
+  3. `finish_release(pending, secret)` checks the value like a stored secret (1–1024 bytes). If anything in the store changed during the fetch, it also re-checks that the scope, source and user are unchanged.
+- **Synchronous calls.** `release_for_host` serves stored secrets only and refuses external ones. `secret()` serves stored key passphrases only.
+- **No cache, no fallback.** The secret is never cached, and a provider failure is never replaced by another secret.
+- **Commands:**
+  - `op read --no-newline <ref>`
+  - `bw get password <id> --nointeraction`
+  - `keepassxc-cli show -s -a password <db> <entry>`
+
+  Each value is one argv element, and there is no shell anywhere.
+- **Master passwords.** MyXterm never handles a provider's master password:
+  - 1Password unlocks through its desktop app.
+  - Bitwarden needs a `BW_SESSION` that existed when MyXterm started. It is read once into a `Secret`, passed only to `bw`, and blanked for every other child: local shells, ssh, tunnels, Files and tools.
+  - KeePassXC's database password comes from a one-time masked prompt. It is written to the child's stdin and wiped, never put in argv or the environment.
+- **Windows: disabled.** Killing a CLI together with the helpers it starts needs a Job Object, which needs `unsafe`, and every MyXterm crate forbids `unsafe`.
+
+### What a confirmed CLI receives (corrected)
+A confirmed CLI is **fully trusted with that provider's vault**:
+- `bw` receives `BW_SESSION`, the key that unlocks the whole local vault.
+- `op` acts with the 1Password app's authorization. It receives only `OP_ACCOUNT` and `OP_BIOMETRIC_UNLOCK_ENABLED` from our environment. Service-account and Connect tokens are not passed.
+- `keepassxc-cli` receives the database's master password.
+
+It can return any value, stall, or print text. The scope still decides *where* a value may go. That is why the executable is confirmed before its first run.
 
 ### Threat model
 | Threat | Mitigation |
 |---|---|
-| **PATH hijack**: a planted `op` earlier in `PATH` receives the reference and returns an attacker-chosen "password" (or, for KeePassXC, receives the database password). | The vendors' standard install directories (macOS `/opt/homebrew/bin`, `/usr/local/bin`, the KeePassXC app bundle; Linux `/usr/bin`, `/usr/local/bin`, `/snap/bin`; Windows Program Files, Chocolatey, WinGet links, Scoop shims) are searched **before** `PATH`. Relative and empty `PATH` entries are skipped. World-writable or non-executable files are rejected. On Windows only `.exe` is accepted (a `.cmd`/`.bat` would run through `cmd.exe`). The first match is pinned for the process. Test shows the resolved path (symlinks followed) and the version, so a surprise is visible. |
-| **The CLI itself is malicious or compromised.** | Out of scope: the user installed it and trusts it with the vault already. We only bound the damage. It can't receive more than the reference (and, for KeePassXC, the database password the user typed for it), and it can't make us send the secret to a host outside the scope, because the scope is checked before the CLI runs. |
-| **Environment injection** (`NODE_OPTIONS` into the Node-based `bw`, `LD_PRELOAD`, `DYLD_*`), or our own variables leaking. | `env_clear` plus an allowlist (home, locale, temp, XDG, proxy, CA bundle, Windows profile paths) plus `OP_*` for 1Password and `BITWARDENCLI_*` for Bitwarden. `BW_SESSION` is added explicitly, for `bw` only. |
-| **stdout handling**: the secret leaks into logs, or a huge output is mistaken for a password. | stdout goes into a zeroizing, pre-sized buffer, capped at 4 KiB (more is rejected and the process group killed), with exactly one trailing newline trimmed. It is never logged. On a failed run it is dropped and redacted from stderr. |
-| **stderr as an injection channel** (terminal escapes, bidi tricks, a huge message, or a CLI echoing the typed password). | stderr is untrusted: at most 16 KiB kept, typed secrets redacted, control and bidi characters replaced, whitespace collapsed, at most 300 characters in a message. It only shapes the hint ("locked", "not signed in"); it never drives a decision. |
-| **A hung CLI or a waiting biometric prompt.** | Every fetch has a timeout (60 s; 10 s for `--version`) and a cancel flag. On Unix the child gets its own process group and the whole group is killed (no orphaned helpers). On Windows only the direct child is killed. |
-| **Reference tampering** in `credentials.toml`. | The reference isn't in the file; editing the hint gives `Inconsistent`. |
+| **A planted or replaced executable** (another local user, a writable `PATH` entry, a swapped symlink target). | **Lookup:** the vendors' standard install folders first, then absolute `PATH` entries only. Windows names are exact (`keepassxc-cli.exe`; never the GUI `keepassxc.exe`). **Checks:** the file, every folder above it and every folder above the link must be owned by the current user or root and must not be group- or world-writable. A root-owned sticky folder such as `/tmp` is allowed only further up, never as the file's own folder. **Pin:** the identity (found path, canonical path, executed path, owner, device, inode, size, mtime) is pinned. The program is never searched for again on its own; a vanished file is an error. **Confirmation:** before its first run, the user sees the program, where it was found and its owner, and confirms once. The confirmation is stored in the OS keychain (item `trust.<provider>`). It is not a secret, but it is integrity-relevant. Any change blocks the run and asks again. Signature checks (Apple team id, Authenticode) are P1. |
+| **Environment injection** (`NODE_OPTIONS` into the Node-based `bw`, `LD_PRELOAD`, `DYLD_*`, `OP_CONNECT_*`, debug switches). | `env_clear`, then an exact-name allowlist. `PATH` is rebuilt from the executable's folders, the vendor's checked standard folders and the system folders; the inherited `PATH` is never used. `LC_MESSAGES=C` and `LANGUAGE=C` are set, and `LC_ALL` is dropped. The working directory is `/`. |
+| **stdout handling.** | Zeroizing, never-reallocating buffer, capped at 4 KiB. Exactly one trailing newline is trimmed; any other newline or control character rejects the value. Never logged. |
+| **stderr as an injection channel or a redaction oracle.** | `Display` of every provider error is MyXterm's own text. CLI text is kept apart (`CliText`): unsafe characters removed (controls, bidi, zero-width, BOM, soft hyphen, tags), at most 300 characters. If it contains the typed password or any line of the output, it is withheld whole. The UI shows it only in a collapsed "What the CLI printed" block, and it is never logged. Bitwarden "locked" is decided by a `bw status` probe, not by wording. |
+| **Hung CLI, helpers, pid reuse.** | Timeout (60 s; 10 s for probes) plus cancel. On Unix the CLI runs in its own process group. The group is killed on timeout, cancel or overflow, but only while the CLI is unreaped: macOS has no `waitid(WNOWAIT)`, so we never `killpg` after a reap. After the CLI exits, helpers that hold our pipes get 250 ms, then our ends are closed. A helper that left or outlived the group keeps running; that is the vendor's design, and we only stop reading. Pipes are read with `poll` on the worker thread, so no reader threads can leak. |
+| **Record tampering** (same-user code rewrites the keychain item to point at another item or host). | The scope is required and checked before any fetch. The consent card names the reference and host before a fetch. The durable fix is VAULT-002: record authentication with a key from the master password. |
+
+### Remaining exposure
+- `BW_SESSION` stays in MyXterm's own environment block. Removing it needs `unsafe` `remove_var`; children never inherit it.
+- `std::process` copies the env value it is given into an unwiped buffer.
+- argv (vault/item names, item UUID, database and entry paths) is visible to other local users through the process list.
 
 ### Alternatives considered
-- **Vendor SDKs / Connect servers** (1Password SDK, Bitwarden SDK, KeePass file parsing in-process): more code with secrets in our process, new crypto dependencies, and for KeePass we would hold the database password and decrypt the whole file. The CLIs keep each vendor's own unlock UX (biometrics, sessions).
-- **Re-resolving the executable on every fetch**: picks up updates, but lets a later `PATH` change swap the binary. We pin per process and re-resolve only if the pinned file is gone.
-- **Caching the fetched secret for a session**: fewer prompts, but it contradicts "fetched only at release" and DES-005 §9.3. The presence check may be cached later; the secret is not.
+- **Vendor SDKs, Connect servers, in-process KeePass parsing:** these put more secrets and new crypto in our process. The CLIs keep each vendor's unlock UX.
+- **Re-resolving the executable on every fetch:** picks up updates, but lets a `PATH` change swap the binary. We pin it and ask again on change instead.
+- **Caching the fetched secret:** it contradicts DES-005 §9.3.
 
 ### Verification status and gaps
-- Unit tests for reference validation, argv, the environment allowlist, sanitizing and record v2. Fake-CLI tests (Unix `/bin/sh` scripts) for stdout capture, the 4 KiB cap, timeout with process-group kill, cancel, exit mapping, stderr sanitizing, Bitwarden session handling and the KeePassXC stdin pipe. Canary secrets are asserted absent from `Debug`, `Display` and errors.
-- **Not verified:** the real `op`, `bw` and `keepassxc-cli` (none is installed on the dev Mac, and the owner's real vaults are never touched); Windows and Linux at runtime (cross-`cargo check` only); the CLIs' stderr wording that the Locked hints match.
-- **Not done:** the broker's in-pane KeePassXC prompt at connect (only the Test field exists), Bitwarden TOTP, editing an existing credential's source in the UI, and wiring release into connect (shared with VAULT-101).
+- **Tests:** unit tests and fake-CLI tests (Unix `/bin/sh` scripts) in `crates/vault`. Covered:
+  - trust (unconfirmed, changed, missing, unsafe owner or permissions)
+  - argv, the environment and `PATH`
+  - stdout caps and multi-line rejection
+  - timeout with group kill, the helper grace period, cancel
+  - withheld CLI text, the Bitwarden status probe, the KeePassXC stdin pipe
+  - the worker queue
+  - prepare/fetch/finish with generation re-checks, and the scope required before any fetch
+  - canaries absent from `Debug`, `Display` and errors
+- **Not verified:**
+  - the real `op`, `bw` and `keepassxc-cli` (none is installed on the dev Mac; real vaults are never touched)
+  - Linux at runtime (cross-checked only)
+  - `bw status` output format and `op` behaviour from a GUI parent
+- **Not done:**
+  - the `SecretInput` field (F3)
+  - the in-pane prompt and card at connect, and KeePassXC prompt batching
+  - the presence gate for external credentials
+  - a descriptor-inheritance test inside the app
+  - Windows enablement (Job Object helper crate, known-folder lookup)

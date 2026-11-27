@@ -35,6 +35,7 @@ pub fn version_info() -> String {
 fn macos_version() -> String {
     std::process::Command::new("sw_vers")
         .arg("-productVersion")
+        .env_remove("BW_SESSION")
         .output()
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
