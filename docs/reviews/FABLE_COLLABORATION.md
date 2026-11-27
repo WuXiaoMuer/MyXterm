@@ -103,3 +103,12 @@ Commit 1 (tokens/primitives) done: graphite dark / warm-paper light / HC values,
 tint/scrim/elevation/focus-ring helpers, radius scale, 36 px bars, four button kinds, tinted plates, borderless keycaps,
 icon stroke 2; contrast test extended with Fable's new checks (passes). Commits 2-4 follow §8 of the spec.
 - DES-007 D1 carried out 2026-11-28 with the owner's explicit OK to download: JetBrains Mono 2.304 (official release zip, SHA-256 recorded in THIRD_PARTY_LICENSES.md), Regular/Medium/Bold embedded, ligatures off app-wide (window root) and in the terminal font (cached, no per-frame allocation).
+
+## FTP/Commander R1, slice 1 (Claude assessment)
+Fable's review `docs/reviews/files/FTP_COMMANDER_R1.md` (gates SFTP/transfer, UI design); Claude's response
+`docs/reviews/files/FTP_COMMANDER_R1_response.md`. Built Fable's step 1 in its order: engine folder copy and move (M1, M9),
+per-connection transfer model shared by the dock and the Commander (M2), shared `FileList` + local source (M3, M10), then
+the Commander tab from an SSH tab (M4). Decided: F6 = Move inside a Commander list (UI_SPEC §6 amended as Fable proposed);
+non-F aliases ⌘⇧C/X/N (Alt+Shift off macOS); trash via the OS's own `/usr/bin/trash` (macOS 15+) or `gio trash`, no new
+crate, permanent-with-count elsewhere; "Open in Commander" in Tools (Session menu is at its 12-row cap). Open for round 2:
+conflict-card focus rule in the Commander, Alt+Shift aliases. FTP, the `RemoteFs` trait and a standalone SFTP kind not started.
