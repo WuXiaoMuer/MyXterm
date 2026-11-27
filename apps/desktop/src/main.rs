@@ -32,7 +32,8 @@ actions!(
         ZoomIn,
         ZoomOut,
         ZoomReset,
-        Minimize
+        Minimize,
+        ToggleSidebar
     ]
 );
 
@@ -64,6 +65,7 @@ fn bindings(cx: &mut App) {
         KeyBinding::new("cmd--", ZoomOut, None),
         KeyBinding::new("cmd-0", ZoomReset, None),
         KeyBinding::new("cmd-m", Minimize, None),
+        KeyBinding::new("cmd-b", ToggleSidebar, None),
     ];
     b.extend([
         KeyBinding::new("cmd-1", SelectTab1, None),
@@ -104,6 +106,8 @@ fn menus(cx: &mut App) {
             MenuItem::action("Zoom In", ZoomIn),
             MenuItem::action("Zoom Out", ZoomOut),
             MenuItem::action("Actual Size", ZoomReset),
+            MenuItem::separator(),
+            MenuItem::action("Toggle Sessions Sidebar", ToggleSidebar),
         ]),
         Menu::new("Window").items([
             MenuItem::action("Minimize", Minimize),

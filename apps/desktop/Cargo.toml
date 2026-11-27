@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 myxterm-terminal = { path = "../../crates/terminal" }
+myxterm-sessions = { path = "../../crates/sessions" }
 futures = "0.3"
 unicode-width = "0.2"
 # Pinned Zed revision (M02 gate 1). `runtime_shaders`: no Xcode Metal Toolchain needed (see benchmarks/results/2026-11-27-gpui-gate1).

@@ -117,6 +117,40 @@ pub fn to_bytes(
     Some(bytes)
 }
 
+/// True when the key should be left to the OS text-input system (it produces ordinary text):
+/// no Ctrl, no Meta-mode Alt, and not one of the control/navigation keys handled by [`to_bytes`].
+pub fn is_plain_text(key: &str, m: Mods, option_as_meta: bool) -> bool {
+    const SPECIAL: &[&str] = &[
+        "enter",
+        "backspace",
+        "tab",
+        "escape",
+        "up",
+        "down",
+        "left",
+        "right",
+        "home",
+        "end",
+        "pageup",
+        "pagedown",
+        "insert",
+        "delete",
+        "f1",
+        "f2",
+        "f3",
+        "f4",
+        "f5",
+        "f6",
+        "f7",
+        "f8",
+        "f9",
+        "f10",
+        "f11",
+        "f12",
+    ];
+    !m.ctrl && !(m.alt && option_as_meta) && !SPECIAL.contains(&key)
+}
+
 fn ss3_or_fkey(final_: &str, m: Mods) -> Vec<u8> {
     if m.param() > 1 {
         format!("\x1b[1;{}{final_}", m.param()).into_bytes()
@@ -253,6 +287,23 @@ mod tests {
             to_bytes("b", Some("∫"), alt, false, true).expect("mapped"),
             b"\x1bb"
         );
+    }
+
+    #[test]
+    fn plain_text_goes_to_the_input_system() {
+        assert!(is_plain_text("a", NONE, false));
+        assert!(is_plain_text("space", NONE, false));
+        assert!(
+            is_plain_text("s", Mods { alt: true, ..NONE }, false),
+            "Option composes text by default"
+        );
+        assert!(
+            !is_plain_text("s", Mods { alt: true, ..NONE }, true),
+            "Option-as-Meta is a chord"
+        );
+        assert!(!is_plain_text("c", Mods { ctrl: true, ..NONE }, false));
+        assert!(!is_plain_text("enter", NONE, false));
+        assert!(!is_plain_text("up", NONE, false));
     }
 
     #[test]

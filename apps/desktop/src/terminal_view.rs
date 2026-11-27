@@ -6,10 +6,11 @@ use crate::theme::{self, c, color, size};
 use crate::{ClearScrollback, Copy, Paste, ZoomIn, ZoomOut, ZoomReset};
 use futures::StreamExt;
 use gpui::{
-    App, Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontStyle,
-    FontWeight, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, ScrollEvent, SharedString, Task, TextAlign, TextRun, UnderlineStyle, Window, canvas,
-    div, fill, font, point, prelude::*, px, size as gsize,
+    App, Bounds, ClipboardItem, Context, ElementInputHandler, Entity, EntityInputHandler,
+    EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, Task,
+    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div, fill, font, point,
+    prelude::*, px, size as gsize,
 };
 use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot};
 use unicode_width::UnicodeWidthChar;
@@ -42,6 +43,10 @@ pub struct TerminalView {
     selecting: bool,
     option_as_meta: bool,
     pending_paste: Option<PendingPaste>,
+    /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
+    marked: Option<String>,
+    /// Cursor cell from the last frame, for placing the IME candidate window.
+    last_cursor: Option<(u16, u16)>,
     _io: Task<()>,
 }
 
@@ -122,6 +127,8 @@ impl TerminalView {
             selecting: false,
             option_as_meta: false,
             pending_paste: None,
+            marked: None,
+            last_cursor: None,
             _io: io,
         }
     }
@@ -204,6 +211,13 @@ impl TerminalView {
 
     fn key_down(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
+        if std::env::var_os("MYXTERM_DEBUG_KEYS").is_some() {
+            // Opt-in diagnostics; never on by default (typed secrets must not reach logs).
+            eprintln!(
+                "key: key={:?} key_char={:?} mods={:?} held={} prefer_char={}",
+                k.key, k.key_char, k.modifiers, ev.is_held, ev.prefer_character_input
+            );
+        }
         if k.modifiers.platform {
             return; // Cmd shortcuts are app actions (UI_SPEC §6).
         }
@@ -228,11 +242,20 @@ impl TerminalView {
             cx.stop_propagation();
             return;
         }
+        if self.marked.is_some() {
+            return; // An IME composition is in progress: every key belongs to the input method.
+        }
         let mods = Mods {
             ctrl: k.modifiers.control,
             alt: k.modifiers.alt,
             shift: k.modifiers.shift,
         };
+        // Plain text goes through the OS text-input system (EntityInputHandler below), which gives correct results for
+        // every keyboard layout, dead keys, IME, dictation and accessibility tools. Only control/navigation keys and
+        // Ctrl/Meta chords are translated here.
+        if keys::is_plain_text(&k.key, mods, self.option_as_meta) {
+            return;
+        }
         if let Some(bytes) = keys::to_bytes(
             &k.key,
             k.key_char.as_deref(),
@@ -432,12 +455,6 @@ impl TerminalView {
                 body.push_str(&format!(" It contains {} hidden or control character{} (zero-width, bidi or control codes).", p.hidden, if p.hidden == 1 { "" } else { "s" }));
             }
             ("Confirm paste", body, "Enter: paste   ·   Esc: cancel")
-        } else if self.exited {
-            (
-                "Session ended",
-                "The process in this tab has exited.".to_string(),
-                "Enter: close tab   ·   ⌘T: new tab",
-            )
         } else {
             return None;
         };
@@ -492,6 +509,10 @@ impl Render for TerminalView {
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
+        let input_entity = cx.entity();
+        let input_focus = self.focus.clone();
+        self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
+        let marked = self.marked.clone();
 
         div()
             .flex()
@@ -525,16 +546,67 @@ impl Render for TerminalView {
                                     .update(cx, |view, cx| view.layout(bounds, cell_w, line_h, cx));
                             },
                             move |bounds, (), window, cx| {
-                                paint_grid(
-                                    &snapshot, &palette, bounds, mono, font_size, cell_w, line_h,
-                                    focused, window, cx,
+                                window.handle_input(
+                                    &input_focus,
+                                    ElementInputHandler::new(bounds, input_entity),
+                                    cx,
                                 );
+                                paint_grid(
+                                    &snapshot,
+                                    &palette,
+                                    bounds,
+                                    mono.clone(),
+                                    font_size,
+                                    cell_w,
+                                    line_h,
+                                    focused,
+                                    window,
+                                    cx,
+                                );
+                                if let Some(text) = marked.filter(|t| !t.is_empty()) {
+                                    paint_marked(
+                                        &snapshot, &palette, bounds, mono, font_size, cell_w,
+                                        line_h, &text, window, cx,
+                                    );
+                                }
                             },
                         )
                         .size_full(),
                     )
                     .when_some(self.overlay(), |d, o| d.child(o)),
             )
+            .when(self.exited, |d| {
+                // In the layout (not an overlay), so the last output, usually the reason, stays readable.
+                d.child(
+                    div()
+                        .h(px(28.0))
+                        .flex_none()
+                        .px_3()
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .bg(c(color::RAISED))
+                        .border_t_1()
+                        .border_color(c(color::WARN))
+                        .text_size(px(size::UI_SECONDARY))
+                        .child(
+                            div()
+                                .text_color(c(color::WARN))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("Session ended"),
+                        )
+                        .child(
+                            div()
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child("The process in this tab has exited."),
+                        )
+                        .child(
+                            div()
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child("Enter: close tab   ·   ⌘T: new tab"),
+                        ),
+                )
+            })
     }
 }
 
@@ -606,19 +678,8 @@ fn paint_grid(
             col += cells;
             byte += run.len;
         }
-        let shaped = window.text_system().shape_line(
-            SharedString::from(line.text.clone()),
-            font_size,
-            &runs,
-            Some(cell_w),
-        );
-        let _ = shaped.paint(
-            point(origin.x, y),
-            line_h,
-            TextAlign::Left,
-            None,
-            window,
-            cx,
+        paint_text(
+            &line.text, &runs, origin.x, y, cell_w, line_h, font_size, window, cx,
         );
     }
 
@@ -677,4 +738,250 @@ fn char_at_cell(snap: &Snapshot, row: u16, col: u16) -> Option<char> {
         }
     }
     None
+}
+
+/// Draws IME pre-edit text over the cursor, underlined, on the raised surface colour.
+#[allow(clippy::too_many_arguments)]
+fn paint_marked(
+    snap: &Snapshot,
+    palette: &Palette,
+    bounds: Bounds<Pixels>,
+    mono: gpui::Font,
+    font_size: Pixels,
+    cell_w: Pixels,
+    line_h: Pixels,
+    text: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(cur) = snap.cursor else { return };
+    let x = bounds.origin.x + px(PAD) + cell_w * f32::from(cur.col);
+    let y = bounds.origin.y + px(PAD) + line_h * f32::from(cur.row);
+    let cells: usize = text
+        .chars()
+        .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1))
+        .sum();
+    window.paint_quad(fill(
+        Bounds::new(point(x, y), gsize(cell_w * cells.max(1) as f32, line_h)),
+        c(color::RAISED),
+    ));
+    let run = TextRun {
+        len: text.len(),
+        font: mono,
+        color: c(palette.foreground),
+        background_color: None,
+        underline: Some(UnderlineStyle {
+            thickness: px(1.0),
+            color: Some(c(palette.cursor)),
+            wavy: false,
+        }),
+        strikethrough: None,
+    };
+    let shaped = window.text_system().shape_line(
+        SharedString::from(text.to_string()),
+        font_size,
+        &[run],
+        None,
+    );
+    let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
+}
+
+fn utf16_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// OS text input (insertText / IME composition). Committed text is written to the PTY; pre-edit text is only drawn.
+impl EntityInputHandler for TerminalView {
+    fn text_for_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        adjusted_range: &mut Option<std::ops::Range<usize>>,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<String> {
+        let marked = self.marked.clone().unwrap_or_default();
+        let units: Vec<u16> = marked.encode_utf16().collect();
+        let end = range.end.min(units.len());
+        let start = range.start.min(end);
+        adjusted_range.replace(start..end);
+        Some(String::from_utf16_lossy(&units[start..end]))
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _ignore_disabled_input: bool,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let len = self.marked.as_deref().map_or(0, utf16_len);
+        Some(UTF16Selection {
+            range: len..len,
+            reversed: false,
+        })
+    }
+
+    fn marked_text_range(
+        &self,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<std::ops::Range<usize>> {
+        self.marked.as_deref().map(|m| 0..utf16_len(m))
+    }
+
+    fn unmark_text(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        self.marked = None;
+        cx.notify();
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        _range: Option<std::ops::Range<usize>>,
+        text: &str,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.marked = None;
+        if text.is_empty() || self.exited || self.pending_paste.is_some() {
+            cx.notify();
+            return;
+        }
+        // Committed text from the keyboard / IME / dictation. Newlines become CR like a typed Enter.
+        let bytes = text.replace("\r\n", "\r").replace('\n', "\r").into_bytes();
+        self.session.scroll_to_bottom();
+        self.session.selection_clear();
+        self.session.write(bytes);
+        cx.notify();
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        _range: Option<std::ops::Range<usize>>,
+        new_text: &str,
+        _new_selected_range: Option<std::ops::Range<usize>>,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.marked = (!new_text.is_empty()).then(|| new_text.to_string());
+        cx.notify();
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        _range_utf16: std::ops::Range<usize>,
+        element_bounds: Bounds<Pixels>,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        // Where the IME candidate window should appear: just at the cursor cell.
+        let (col, row) = self.last_cursor.unwrap_or((0, 0));
+        let (cw, lh) = self.cell;
+        Some(Bounds::new(
+            point(
+                element_bounds.origin.x + px(PAD) + cw * f32::from(col),
+                element_bounds.origin.y + px(PAD) + lh * f32::from(row),
+            ),
+            gsize(cw, lh),
+        ))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        _point: Point<Pixels>,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        None
+    }
+
+    fn accepts_text_input(&self, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
+        !self.exited
+    }
+}
+
+/// Clips styled runs to the byte range `start..end` of the line.
+fn runs_for(runs: &[TextRun], start: usize, end: usize) -> Vec<TextRun> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    for r in runs {
+        let (a, b) = (pos, pos + r.len);
+        pos = b;
+        let (s, e) = (a.max(start), b.min(end));
+        if s < e {
+            let mut clipped = r.clone();
+            clipped.len = e - s;
+            out.push(clipped);
+        }
+    }
+    out
+}
+
+/// Paints one line on the cell grid. ASCII lines are shaped once with every glyph forced to one cell (fast path);
+/// lines with wide characters are split so each wide glyph is centred in its two cells and never squeezes its neighbours.
+#[allow(clippy::too_many_arguments)]
+fn paint_text(
+    text: &str,
+    runs: &[TextRun],
+    x0: Pixels,
+    y: Pixels,
+    cell_w: Pixels,
+    line_h: Pixels,
+    font_size: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let paint = |start: usize,
+                 end: usize,
+                 col: usize,
+                 force: Option<Pixels>,
+                 center_cells: usize,
+                 window: &mut Window,
+                 cx: &mut App| {
+        if start >= end {
+            return;
+        }
+        let shaped = window.text_system().shape_line(
+            SharedString::from(text[start..end].to_string()),
+            font_size,
+            &runs_for(runs, start, end),
+            force,
+        );
+        let mut x = x0 + cell_w * col as f32;
+        if center_cells > 0 {
+            let slot = cell_w * center_cells as f32;
+            if shaped.width < slot {
+                x += (slot - shaped.width) / 2.0;
+            }
+        }
+        let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
+    };
+    if text.is_ascii() {
+        paint(0, text.len(), 0, Some(cell_w), 0, window, cx);
+        return;
+    }
+    let (mut col, mut seg_start, mut seg_col) = (0usize, 0usize, 0usize);
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, ch)) = chars.next() {
+        match UnicodeWidthChar::width(ch).unwrap_or(1) {
+            0 => {}
+            2 => {
+                paint(seg_start, i, seg_col, Some(cell_w), 0, window, cx);
+                // Keep combining marks / variation selectors with their base glyph.
+                let mut end = i + ch.len_utf8();
+                while let Some(&(j, next)) = chars.peek() {
+                    if UnicodeWidthChar::width(next) == Some(0) {
+                        end = j + next.len_utf8();
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+                paint(i, end, col, None, 2, window, cx);
+                col += 2;
+                seg_start = end;
+                seg_col = col;
+            }
+            _ => col += 1,
+        }
+    }
+    paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
 }

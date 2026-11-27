@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 exclude = ["prototypes"]
-members = ["xtask", "benchmarks/mxbench", "crates/terminal", "apps/desktop"]
+members = ["xtask", "benchmarks/mxbench", "crates/terminal", "crates/sessions", "apps/desktop"]
 
 [workspace.package]
 edition = "2024"

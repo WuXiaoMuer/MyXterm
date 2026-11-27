@@ -791,8 +791,8 @@ id = "SSH-011"
 name = "OpenSSH config import (Include, wildcards, IdentityFile), read-only linking"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 source = "M06 T6.4; UI_SPEC §7"
 acceptance = '''
 1. For a fixture config tree using Include (recursive, glob, with a cycle), Host wildcards and negation, the documented Match subset and IdentityFile/IdentitiesOnly, the effective settings for each test host equal OpenSSH "ssh -G" output for the supported keys. [all]
@@ -802,7 +802,7 @@ acceptance = '''
 Regression requirements: REG-025
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: one-time ~/.ssh/config import. P1: live linking"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: one-time ~/.ssh/config import. P1: live linking | v0.2: read-only import of ~/.ssh/config (Host, HostName, User, Port, ProxyJump, IdentityFile, Include); unsupported directives reported"
 
 [[feature]]
 id = "SSH-012"
@@ -1166,10 +1166,11 @@ id = "SESS-001"
 name = "Session store for 10k+ sessions with in-memory fuzzy filter"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.1"
+notes = "v0.2: TOML store in app-data dir (atomic write, .bak, damaged file left untouched); substring filter; no 10k benchmark yet"
 acceptance = '''
 1. budget "Session tree load 10k (off main thread)" <= 30 ms (fail > 100 ms) and "Session filter per keystroke, 10k sessions" p50 <= 3 ms / p99 <= 10 ms (fail p99 > 16 ms); a 100k stress benchmark runs in CI and is recorded. [all]
 2. 100k sessions can be created and searched; there is no count cap (REG-050). [all]
@@ -1184,10 +1185,11 @@ id = "SESS-002"
 name = "Folders with inherited defaults, favorites, recent, tags, environments, bulk edit"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.1"
+notes = "v0.2: nested folders, environment tags (PROD tag styling), sidebar tree; no bulk edit or inheritance yet"
 acceptance = '''
 1. Folder defaults apply to children that don't override; a session override never leaks to its folder or siblings; clearing restores the inherited value (REG-055). [all]
 2. Favorites, recent, tags and environments (prod/staging/lab/custom) can be filtered in the tree and the box; PROD sessions carry the PROD text tag in the tree (UI_SPEC §5). [all]
@@ -2081,7 +2083,7 @@ id = "SESS-104"
 name = "Session tree shows open/connected state; click jumps to the existing tab(s) instead of opening a duplicate"
 area = "sessions"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
@@ -2092,7 +2094,7 @@ acceptance = '''
 Regression requirements: REG-050
 '''
 wave = 2
-notes = "MobaXterm 26.1 green dots + jump-to-tab."
+notes = "MobaXterm 26.1 green dots + jump-to-tab. | v0.2: green dot for open sessions; opening an open session focuses its tab (Shift opens another)"
 
 [[feature]]
 id = "SESS-105"
