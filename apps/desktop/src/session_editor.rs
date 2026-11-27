@@ -81,6 +81,8 @@ pub struct SessionEditor {
     tunnel_via: Option<String>,
     /// Saved SSH sessions (id, name) offered as tunnel carriers.
     tunnel_hosts: Vec<(String, String)>,
+    /// Search over saved SSH sessions for the RDP/VNC tunnel (no chip wall, no preselection: Fable UI R2).
+    via_query: Entity<TextInput>,
     /// Local shell: detected shells (`None` while detecting), and the chosen shell path or WSL distribution.
     shells: Option<Vec<crate::shells::Profile>>,
     shell: Option<String>,
@@ -284,6 +286,7 @@ impl SessionEditor {
         );
         let notes = field("optional", opt(&e.notes), false, 1024, cx);
         let workdir = field("home folder", opt(&e.working_dir), true, 1024, cx);
+        let via_query = field("Tunnel through a saved SSH session…", "", false, 128, cx);
         let serial_port = field(
             if cfg!(windows) {
                 "COM3"
@@ -354,6 +357,7 @@ impl SessionEditor {
             cert_tofu: base.desktop.cert_tofu,
             tunnel_via: base.desktop.tunnel_via.clone(),
             tunnel_hosts: Vec::new(),
+            via_query,
             shells: None,
             shell: base.shell.clone(),
             wsl_distro: base.wsl_distro.clone(),
@@ -1397,15 +1401,36 @@ impl SessionEditor {
                 cx.notify();
             }))
         };
-        let mut vias = div().flex().flex_wrap().gap_1().child(chip(
+        let mut vias = div().flex().flex_wrap().items_center().gap_1().child(chip(
             None,
             "Direct".into(),
             self.tunnel_via.is_none(),
             cx,
         ));
-        for (id, name) in self.tunnel_hosts.iter().take(12) {
-            let on = self.tunnel_via.as_deref() == Some(id.as_str());
-            vias = vias.child(chip(Some(id.clone()), format!("via {name}"), on, cx));
+        match self
+            .tunnel_via
+            .as_deref()
+            .and_then(|id| self.tunnel_hosts.iter().find(|(i, _)| i == id))
+        {
+            Some((id, name)) => {
+                vias = vias.child(chip(Some(id.clone()), format!("via {name}"), true, cx));
+            }
+            None => {
+                // Search instead of one chip per host: scales to thousands of sessions, never preselects.
+                let q = self.via_query.read(cx).text();
+                vias = vias.child(div().w(px(260.0)).child(self.via_query.clone()));
+                if !q.trim().is_empty() {
+                    let mut ranked: Vec<(i32, &(String, String))> = self
+                        .tunnel_hosts
+                        .iter()
+                        .filter_map(|h| crate::palette::fuzzy_score(&q, &h.1).map(|s| (s, h)))
+                        .collect();
+                    ranked.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
+                    for (_, (id, name)) in ranked.into_iter().take(5) {
+                        vias = vias.child(chip(Some(id.clone()), format!("via {name}"), false, cx));
+                    }
+                }
+            }
         }
         let missing = self
             .tunnel_via
