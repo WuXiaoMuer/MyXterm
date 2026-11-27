@@ -1,10 +1,10 @@
-# M10 — Additional protocols (P1)
+# M10 — Additional protocols (Telnet, mosh = P1 · RDP/VNC, X11, FTP/FTPS/S3, browser = P2 — UI_SPEC §8)
 
 Each protocol is a separate crate behind the common session trait; disabled-by-default for insecure ones.
 
-## T10.1 Serial & Telnet
-**Do** Serial: device discovery + hot-plug (USB, COM), baud/data/stop/parity/flow, BREAK, logging, presets for Cisco/Juniper/Check Point consoles; Flatpak/Snap limits documented. Telnet: negotiation (NAWS, TTYPE), plaintext warning.
-**Gate** Serial loopback via `socat`/virtual pairs in CI; Telnet against a fixture.
+## T10.1 Telnet (serial moved to P0, see T9.1b)
+**Do** Telnet: negotiation (NAWS, TTYPE), plaintext warning.
+**Gate** Telnet against a fixture.
 
 ## T10.2 Mosh & X11
 **Do** Mosh via external `mosh-client` (GPLv3 → not linked); SSH bootstrap, UDP diagnostics, roaming. X11: detect XQuartz/VcXsrv/X410/Xwayland; forwarding trusted/untrusted, Xauthority, DISPLAY handling, lifecycle; never disable X auth. Document redistributable X servers per OS.

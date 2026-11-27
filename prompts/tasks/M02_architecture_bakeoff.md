@@ -21,7 +21,9 @@ Principle: **write the benchmarks and the kill criteria before the prototypes.**
 (1) terminal pane with a 20 px identity strip and a sidebar *overlay* that does not resize the terminal;
 (2) 10k-row virtualized session tree with a fuzzy filter updating in the same frame;
 (3) a session form with folder inheritance (inherited vs overridden field markers).
-Measure each against UI_SPEC §8 and the budget, plus a VoiceOver/NVDA/Orca smoke test of all three.
+Measure each against UI_SPEC §10 and the budget, and report build effort for the session form.
+**Accessibility gate is pass/fail, not a smoke test** (UI_SPEC §12): with VoiceOver, NVDA and Orca — read the last command's output,
+answer an in-pane password card, respond to a changed-host-key card.
 
 ## T2.3 Prototype W (webview)
 **Do** Tauri 2 + Solid/Svelte + xterm.js WebGL addon; PTY bytes over a binary Tauri channel (no JSON), batched per frame; same features as T2.2.
@@ -35,7 +37,7 @@ Test russh vs libssh vs system OpenSSH (ControlMaster) on: compat matrix, auth m
 ## T2.4b Non-terminal UI spikes (in the native candidate)
 **Do** Fable PERF-001 P3/P4: (P3) winit+wgpu atlas renderer ceiling, 1 day; (P4a) 10k-node tree + fuzzy filter; (P4b) 100k-row sortable table;
 (P4c) IME matrix — macOS Pinyin/Japanese/Hangul, Windows TSF, Linux fcitx5 + IBus on Wayland and X11; (P4d) 1080p60 RGBA frames (RDP path);
-(P4e) VoiceOver/NVDA/Orca smoke test. Plus NOGPU start in a VM per OS.
+(P4e) the pass/fail accessibility flows from UI_SPEC §12. Plus NOGPU start in a VM per OS.
 **Gate** Pass/fail table recorded per environment.
 
 ## Decision gates (written before measuring — from PERF-001 §5.1)

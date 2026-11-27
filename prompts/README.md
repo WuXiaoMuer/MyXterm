@@ -14,8 +14,9 @@
 ```
 M00 Bootstrap ─► M01 Research (parallel) ─┐
                  M02 Bake-off + perf harness ┴► M03 Design system ─► M04 Foundation
-  ─► M05 Terminal ─► M06 SSH ─► M07 Sessions/Workspaces ─► M08 Files ─► M09 Tunnels/Automation   = v1.0 (P0)
-  ─► M10 Protocols (RDP/VNC/serial/telnet/mosh/X11/FTP/S3) ─► M11 Toolbox/Ops                    = v1.x (P1)
+  ─► M05 Terminal ─► M06 SSH ─► M07 Sessions/Workspaces ─► M08 Files ─► M09 Tunnels/Serial → RC  = v1.0 (P0)
+  ─► P1 cards inside M08/M09 (built-in editor, snippets, Run-on-N, broadcast)
+  ─► M10 Protocols (telnet/mosh = P1; RDP/VNC/X11/FTP/S3 = P2) ─► M11 Toolbox/Ops (mixed P1/P2)   = v1.x
   ─► M12 Enterprise/Plugins/AI ─► M13 Hardening & Release ─► M14 Maintenance                      = P2 + release
 ```
 M13's release tasks run once at the end of P0 (v1.0) and again for each later tier.

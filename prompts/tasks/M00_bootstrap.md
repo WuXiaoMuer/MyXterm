@@ -34,5 +34,5 @@
 - `docs/reviews/FABLE_COLLABORATION.md`: how to invoke (Agent tool, `model: "fable"`), what to send, what never to send, decision log table.
 - `docs/reviews/TEMPLATE.md` with fields: Review ID, Date, Milestone, Topic, Claude proposal, Alternatives, Fable response (link to Fable-authored file), Claude assessment, Decision, Unresolved, Evidence, Required tests, Status.
 - Folders: `docs/reviews/{architecture,design,security,performance,releases}/`.
-- Import the two existing Round-1 reviews (DES-001, PERF-001) into the decision log.
-**Gate** Decision log lists DES-001 and PERF-001 with current status.
+- `docs/reviews/FABLE_COLLABORATION.md` already exists (DES-001 R1–R2, PERF-001 R1); keep its format.
+**Gate** Template + folders exist; log is current.

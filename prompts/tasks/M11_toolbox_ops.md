@@ -1,4 +1,4 @@
-# M11 — Network toolbox & operations (P1)
+# M11 — Toolbox & operations (toolbox, log viewer, unified search, appliance profiles = P1 · monitoring, built-in servers, incident workspace = P2)
 
 ## T11.1 Network toolbox
 **Do** Ping/continuous, traceroute, MTR-style, DNS/reverse/dig-like, TCP/UDP test, scoped port scan (explicit targets only, rate-limited), interfaces/routes/ARP/neighbors/listening/connections, HTTP(S) request, TLS cert inspector + expiry, SSH diagnostics, WHOIS, IPv4/IPv6/CIDR calc, Base64, hashes, checksums, Wake-on-LAN, file/dir compare, pcap integration (external tcpdump/dumpcap).

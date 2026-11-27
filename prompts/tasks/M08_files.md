@@ -15,7 +15,11 @@ Success is reported only after verification.
 Breadcrumbs, tree, back/forward/up/home, hidden files, sort/filter/search, metadata, permissions/chmod, chown where allowed, symlinks, drag-drop to/from OS, multi-select, new/rename/delete (confirm), copy paths, preview.
 **Gate** REG-004 (rapid tab switching with pending listings) passes; virtualized list scrolls 100k entries smoothly.
 
-## T8.4 Remote editor & diff
+## T8.4a External-editor safe save (P0)
+**Do** Per UI_SPEC §8 condition: private 0700 temp dir per session, OS file watch, remote mtime/size/hash check before upload, conflict sheet (Overwrite / Keep mine as `name.local` / Open both), temp+rename upload, temp cleanup on close and after crash.
+**Gate** REG-010 passes for the external-editor path.
+
+## T8.4 Built-in remote editor & diff (P1)
 **Do** Lightweight editor (evaluate embedding an existing permissive editor component vs. external editor round-trip), syntax highlight (tree-sitter), search/replace/regex, encodings, line endings preserved, read-only, large-file view mode, side-by-side diff.
 Safe save: detect external change (mtime+size+hash) → conflict UI → temp upload → atomic replace → verify → optional backup.
 **Gate** REG-010 passes; never reports saved before server confirms.

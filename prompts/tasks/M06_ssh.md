@@ -11,7 +11,10 @@ Diagnostics timeline: DNS, TCP, KEX, host-key, auth, PTY, shell, SFTP — durati
 **Do** Password, public key (OpenSSH/PEM/PuTTY ppk import), encrypted keys, agent (ssh-agent, Pageant, Windows OpenSSH agent pipe, 1Password/Secretive sockets), keyboard-interactive, MFA/OTP, certificates, FIDO/sk keys where the lib supports it, GSSAPI where supported (else documented fallback to system OpenSSH).
 Host keys: known_hosts read/write compatible, first-use fingerprint dialog, CHANGED-key hard stop, CA (@cert-authority), strict mode.
 One prompt per credential per connection — reuse authenticated transport for SFTP/tunnels (REG-008).
-**Gate** REG-007, REG-008 pass; no secret in logs (log-scan test).
+Keys & secrets manager UI (Fable R2 §2b): keychain/vault status, SSH key + certificate manager, agent status (system, 1Password/Bitwarden, hardware keys),
+"touch your security key" auth-card state, known-hosts manager (list, search, remove, pin, import).
+Changed host key: Disconnect is the default; replace path needs ≥ 3 deliberate steps incl. typing the last 6 fingerprint chars (UI_SPEC §11).
+**Gate** REG-007, REG-008 pass; no secret in logs (log-scan test); host-key floor test (Enter-replay can't replace a key).
 
 ## T6.3 Credential vault  · Fable gate (vault)
 **Do** `keyring` abstraction: macOS Keychain, Windows Credential Manager/DPAPI, Linux Secret Service/KWallet; credential references (never secrets) in the DB; lock/inactivity lock; optional biometric unlock (Touch ID / Windows Hello) where available; explicit encrypted-file fallback only when the user opts in (Argon2id + XChaCha20-Poly1305 via audited crates) — never plaintext (REG-022).
