@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Multi-input safety (Fable UI R2 B1): PROD panes excluded by default (badge), include them only via a second click in the persistent MULTI-INPUT strip (N of M panes, Stop); focus ring separate from the participation ring.
+- Close guard keyboard path (B2/B3): Cancel selected by default, Tab/arrows switch, Enter/Space press, Esc cancels; closing one live pane of a split asks too.
+- Tunnels and Network tools in the ☰ menu and palette (reachable on Windows/Linux); test guards it.
 - Tunnels tab (Shell > Tunnels, palette): saved local / remote / SOCKS forwards through a saved session or user@host; Start/Stop, live state (Up, reconnecting, failed with reason), conflict warnings, Open in browser for web targets, autostart (never for PROD). Tunnels keep running when the tab is closed. Verified against a lab VM: banner read through the forward, no ssh left after Stop.
 - Command palette (⌘⇧P / Ctrl+Shift+P, Shell > Command Palette…): one fuzzy list of every command and every saved or ~/.ssh/config host; typing user@host offers "Connect to …"; ↑↓ ↩ esc. The main menu and the palette share one command list (unit-tested: unique ids, no ⌘ shortcuts off macOS). Quit asks first when sessions are live.
 - Close guard: closing tabs that still hold live sessions asks first ("N live sessions will be disconnected"); PROD needs a click, Enter never confirms there. Tab right-click: Duplicate tab (SSH reuses the connection), Split right, Close, Close other tabs, Close tabs to the right.

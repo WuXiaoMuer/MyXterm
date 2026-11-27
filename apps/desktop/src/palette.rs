@@ -120,7 +120,7 @@ pub fn commands() -> Vec<Cmd> {
         c!(
             "a-prev",
             "SPLIT VIEW",
-            "chevron-right",
+            "chevron-left",
             "Previous pane",
             key("⌘[", "Alt+["),
             PrevPane
@@ -168,7 +168,7 @@ pub fn commands() -> Vec<Cmd> {
         c!(
             "a-zoom-out",
             "VIEW",
-            "close",
+            "minus",
             "Zoom out",
             key("⌘-", "Ctrl+-"),
             ZoomOut
@@ -184,7 +184,7 @@ pub fn commands() -> Vec<Cmd> {
         c!(
             "a-clear",
             "VIEW",
-            "close",
+            "refresh",
             "Clear scrollback",
             key("⌘⇧K", "Ctrl+Alt+K"),
             ClearScrollback
@@ -196,6 +196,22 @@ pub fn commands() -> Vec<Cmd> {
             "Credentials",
             "",
             OpenCredentials
+        ),
+        c!(
+            "a-tunnels",
+            "TOOLS",
+            "link",
+            "Tunnels (port forwarding)",
+            "",
+            OpenTunnels
+        ),
+        c!(
+            "a-nettools",
+            "TOOLS",
+            "globe",
+            "Network tools (ping, ports, DNS, traceroute, WoL)",
+            "",
+            OpenNetTools
         ),
         c!(
             "a-imp-moba",
@@ -284,6 +300,24 @@ mod tests {
         let middle = fuzzy_score("cred", "Secret credentials store").unwrap_or(0);
         assert!(start > middle, "{start} vs {middle}");
         assert_eq!(fuzzy_score("", "anything").map(|s| s >= -100), Some(true));
+    }
+
+    #[test]
+    fn every_tool_tab_is_reachable_without_a_native_menu_bar() {
+        // Windows/Linux have no native menu bar: the ☰ menu and the palette are the only way in (Fable R2 F2.1).
+        let ids: Vec<&str> = commands().iter().map(|c| c.id).collect();
+        for id in [
+            "a-creds",
+            "a-tunnels",
+            "a-nettools",
+            "a-new",
+            "a-connect",
+            "a-split-r",
+            "a-multi",
+            "a-about",
+        ] {
+            assert!(ids.contains(&id), "{id} missing from the command list");
+        }
     }
 
     #[test]

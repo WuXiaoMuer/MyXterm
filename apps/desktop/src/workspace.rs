@@ -64,6 +64,8 @@ struct TermTab {
     layout: Layout,
     /// Multi-input: keystrokes and pastes in the focused pane go to every pane of this tab.
     broadcast: bool,
+    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; Fable UI R2 B1).
+    broadcast_prod: bool,
 }
 
 impl TermTab {
@@ -227,6 +229,10 @@ pub struct Workspace {
     /// Command palette (⌘⇧P / Ctrl+Shift+P): commands and hosts in one fuzzy list.
     palette: Option<PaletteState>,
     close_focus: FocusHandle,
+    /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
+    close_on_confirm: bool,
+    /// A single live pane of a split tab waiting for "close anyway?".
+    pending_pane: Option<Entity<TerminalView>>,
     menu: Option<ContextMenu>,
     rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
@@ -317,6 +323,8 @@ impl Workspace {
             tunnels: None,
             palette: None,
             close_focus: cx.focus_handle(),
+            close_on_confirm: false,
+            pending_pane: None,
             menu: None,
             rename: None,
             active: 0,
@@ -447,6 +455,7 @@ impl Workspace {
                     focused: 0,
                     layout: Layout::Columns,
                     broadcast: false,
+                    broadcast_prod: false,
                 }));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
@@ -472,6 +481,7 @@ impl Workspace {
                     focused: 0,
                     layout: Layout::Columns,
                     broadcast: false,
+                    broadcast_prod: false,
                 }));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
@@ -522,21 +532,56 @@ impl Workspace {
     }
 
     /// Multi-input: applies `f` to every other pane in the tab that holds `from`, if that tab is broadcasting.
+    fn pane_is_prod(&self, p: &Pane) -> bool {
+        p.session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .and_then(|e| e.environment.as_deref())
+            .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+    }
+
+    /// Whether pane `p` of tab `t` takes part in multi-input right now (PROD only when included).
+    fn pane_receives(&self, t: &TermTab, p: &Pane) -> bool {
+        t.broadcast && (t.broadcast_prod || !self.pane_is_prod(p))
+    }
+
+    /// Multi-input: applies `f` to every other participating pane of the tab that holds `from`.
     fn mirror(
         &mut self,
         from: &Entity<TerminalView>,
         cx: &mut Context<Self>,
         f: impl Fn(&mut TerminalView, &mut Context<TerminalView>),
     ) {
+        let mut targets = Vec::new();
         for tab in &self.tabs {
             if let Tab::Terminal(t) = tab
                 && t.broadcast
                 && t.panes.iter().any(|p| &p.view == from)
             {
                 for p in t.panes.iter().filter(|p| &p.view != from) {
-                    p.view.update(cx, |v, cx| f(v, cx));
+                    if self.pane_receives(t, p) {
+                        targets.push(p.view.clone());
+                    }
                 }
             }
+        }
+        for v in targets {
+            v.update(cx, |v, cx| f(v, cx));
+        }
+    }
+
+    /// Tells every pane of the active tab whether its own typing is mirrored (excluded PROD panes stay local).
+    fn sync_broadcast(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            return;
+        };
+        let flags: Vec<(Entity<TerminalView>, bool)> = t
+            .panes
+            .iter()
+            .map(|p| (p.view.clone(), self.pane_receives(t, p)))
+            .collect();
+        for (v, on) in flags {
+            v.update(cx, |v, _| v.set_broadcast(on));
         }
     }
 
@@ -577,8 +622,6 @@ impl Workspace {
             Ok(pane) => {
                 let focus = pane.view.focus_handle(cx);
                 if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
-                    let broadcast = t.broadcast;
-                    pane.view.update(cx, |v, _| v.set_broadcast(broadcast));
                     t.panes.insert(t.focused + 1, pane);
                     t.focused += 1;
                     t.layout = if t.panes.len() > 2 {
@@ -587,6 +630,8 @@ impl Workspace {
                         layout
                     };
                 }
+                // New pane follows the tab's multi-input state (PROD excluded unless included).
+                self.sync_broadcast(cx);
                 window.focus(&focus, cx);
                 cx.notify();
             }
@@ -656,11 +701,26 @@ impl Workspace {
     /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
     fn close_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let tabs = self.pending_close.as_ref()?;
-        let (live, prod) = tabs.iter().fold((0, false), |(n, p), &i| {
-            let (l, pr) = self.live_panes(i, cx);
-            (n + l, p || pr)
+        let pane_prod = self.pending_pane.as_ref().is_some_and(|v| {
+            self.tabs.iter().any(|t| match t {
+                Tab::Terminal(tt) => tt
+                    .panes
+                    .iter()
+                    .any(|p| &p.view == v && self.pane_is_prod(p)),
+                _ => false,
+            })
         });
-        let what = if self.pending_quit {
+        let (live, prod) = if self.pending_pane.is_some() {
+            (1, pane_prod)
+        } else {
+            tabs.iter().fold((0, false), |(n, p), &i| {
+                let (l, pr) = self.live_panes(i, cx);
+                (n + l, p || pr)
+            })
+        };
+        let what = if self.pending_pane.is_some() {
+            "this pane".to_string()
+        } else if self.pending_quit {
             "MyXterm".to_string()
         } else if tabs.len() == 1 {
             format!(
@@ -686,15 +746,29 @@ impl Workspace {
                     div()
                         .track_focus(&self.close_focus)
                         .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
+                            // Keyboard path (Fable UI R2 B2/B3): Cancel is selected first; Tab / arrows move between
+                            // the two buttons; Enter or Space presses the selected one. Enter alone never disconnects.
                             match ev.keystroke.key.as_str() {
                                 "escape" => {
                                     ws.pending_close = None;
                                     ws.pending_quit = false;
+                                    ws.pending_pane = None;
                                     ws.activate(ws.active, window, cx);
                                 }
-                                "enter" if !prod => {
-                                    if let Some(t) = ws.pending_close.take() {
-                                        ws.close_now(t, window, cx);
+                                "tab" | "left" | "right" => {
+                                    ws.close_on_confirm = !ws.close_on_confirm;
+                                    cx.notify();
+                                }
+                                "enter" | "space" => {
+                                    if ws.close_on_confirm {
+                                        if let Some(t) = ws.pending_close.take() {
+                                            ws.close_now(t, window, cx);
+                                        }
+                                    } else {
+                                        ws.pending_close = None;
+                                        ws.pending_quit = false;
+                                        ws.pending_pane = None;
+                                        ws.activate(ws.active, window, cx);
                                     }
                                 }
                                 _ => return,
@@ -740,18 +814,26 @@ impl Workspace {
                                         .flex_1()
                                         .text_size(px(11.0))
                                         .text_color(c(color::TEXT_TERTIARY))
-                                        .child(if prod { "PROD: click to confirm · esc cancels" } else { "↩ close · esc cancel" }),
+                                        .child(if prod {
+                                            "PROD · tab to Close, then ↩ · esc cancels"
+                                        } else {
+                                            "tab to Close, then ↩ · esc cancels"
+                                        }),
                                 )
-                                .child(Self::button("close-cancel", "close", "Cancel", false).on_click(cx.listener(
+                                .child(Self::button("close-cancel", "close", "Cancel", false)
+                                    .when(!self.close_on_confirm, |d| d.border_2().border_color(c(color::ACCENT)))
+                                    .on_click(cx.listener(
                                     |ws, _, window, cx| {
                                         ws.pending_close = None;
                                         ws.pending_quit = false;
+                                        ws.pending_pane = None;
                                         ws.activate(ws.active, window, cx);
                                     },
                                 )))
                                 .child(
                                     Self::button("close-confirm", "close", "Close and disconnect", false)
                                         .text_color(c(color::ERROR))
+                                        .when(self.close_on_confirm, |d| d.border_2().border_color(c(color::ACCENT)))
                                         .on_click(cx.listener(|ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
                                                 ws.close_now(t, window, cx);
@@ -766,16 +848,6 @@ impl Workspace {
     /// Toggles multi-input for the active tab. A tab with a PROD pane needs a second toggle within the same
     /// state (the banner says so): typing into many production hosts at once must be deliberate.
     fn toggle_broadcast(&mut self, cx: &mut Context<Self>) {
-        let prod = self.tabs.get(self.active).is_some_and(|t| match t {
-            Tab::Terminal(tt) => tt.panes.iter().any(|p| {
-                p.session
-                    .as_deref()
-                    .and_then(|id| self.entry_by_id(id))
-                    .and_then(|e| e.environment.as_deref())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
-            }),
-            _ => false,
-        });
         let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
             return;
         };
@@ -784,26 +856,34 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if !t.broadcast && prod && !self.broadcast_armed {
-            self.broadcast_armed = true;
-            self.banner = Some(
-                "This tab has a PROD pane. Toggle multi-input again to type into all panes at once.".into(),
-            );
-            cx.notify();
-            return;
+        t.broadcast = !t.broadcast;
+        if !t.broadcast {
+            t.broadcast_prod = false;
         }
         self.broadcast_armed = false;
-        t.broadcast = !t.broadcast;
-        let on = t.broadcast;
-        for p in &t.panes {
-            p.view.update(cx, |v, _| v.set_broadcast(on));
+        self.sync_broadcast(cx);
+        cx.notify();
+    }
+
+    /// Includes or excludes PROD panes from multi-input. Including needs a second, deliberate request.
+    fn toggle_broadcast_prod(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        if !t.broadcast {
+            return;
         }
-        self.banner = on.then(|| {
-            format!(
-                "Multi-input on: typing goes to all {} panes of this tab. Toggle again to stop.",
-                t.panes.len()
-            )
-        });
+        if t.broadcast_prod {
+            t.broadcast_prod = false;
+        } else if !self.broadcast_armed {
+            self.broadcast_armed = true;
+            cx.notify();
+            return;
+        } else {
+            t.broadcast_prod = true;
+        }
+        self.broadcast_armed = false;
+        self.sync_broadcast(cx);
         cx.notify();
     }
 
@@ -951,12 +1031,17 @@ impl Workspace {
         } else {
             self.menu = None;
             self.pending_close = Some(tabs);
+            self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);
             cx.notify();
         }
     }
 
     fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(view) = self.pending_pane.take() {
+            self.close_pane_of(&view, window, cx);
+            return;
+        }
         if std::mem::take(&mut self.pending_quit) {
             cx.quit();
             return;
@@ -2111,7 +2196,17 @@ impl Render for Workspace {
                 match ws.tabs.get(ws.active) {
                     Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
                         let view = t.pane().view.clone();
-                        ws.close_pane_of(&view, window, cx)
+                        if view.read(cx).exited() {
+                            ws.close_pane_of(&view, window, cx)
+                        } else {
+                            // A live pane gets the same close guard as a tab.
+                            ws.menu = None;
+                            ws.pending_pane = Some(view);
+                            ws.pending_close = Some(Vec::new());
+                            ws.close_on_confirm = false;
+                            window.focus(&ws.close_focus, cx);
+                            cx.notify();
+                        }
                     }
                     _ => ws.request_close(vec![ws.active], window, cx),
                 }
@@ -3743,6 +3838,8 @@ impl Workspace {
         }
         let cell = |i: usize, p: &Pane, cx: &mut Context<Self>| {
             let focused = i == t.focused;
+            let receives = self.pane_receives(t, p);
+            let excluded = t.broadcast && !receives;
             let view = p.view.clone();
             div()
                 .id(("pane", i))
@@ -3764,24 +3861,40 @@ impl Workspace {
                     }),
                 )
                 .child(p.view.clone())
+                // Participation (amber) and focus (accent) are separate rings, so focus never disappears.
                 .child(
                     div()
                         .absolute()
                         .inset_0()
                         .border_1()
-                        .border_color(c(if t.broadcast {
+                        .border_color(c(if receives {
                             color::WARN
-                        } else if focused {
-                            color::ACCENT
                         } else {
                             color::SEPARATOR
                         })),
                 )
-                .when(t.broadcast, |d| {
+                .when(focused && n > 1, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset(px(2.0))
+                            .border_2()
+                            .rounded(px(2.0))
+                            .border_color(c(color::ACCENT)),
+                    )
+                })
+                .when(receives, |d| {
                     d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
                         "MULTI-INPUT".into(),
                         color::WARN,
                         true,
+                    )))
+                })
+                .when(excluded, |d| {
+                    d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
+                        "NOT RECEIVING · PROD".into(),
+                        color::PROD,
+                        false,
                     )))
                 })
                 .into_any_element()
@@ -3805,7 +3918,83 @@ impl Workspace {
             }
             grid = grid.child(row);
         }
-        grid.into_any_element()
+        if !t.broadcast {
+            return grid.into_any_element();
+        }
+        // Persistent multi-input strip (not the shared banner: nothing can overwrite it while it is on).
+        let receiving = t.panes.iter().filter(|p| self.pane_receives(t, p)).count();
+        let prod = t.panes.iter().filter(|p| self.pane_is_prod(p)).count();
+        let armed = self.broadcast_armed;
+        let strip = div()
+            .h(px(28.0))
+            .flex_none()
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_3()
+            .bg(c(color::WARN))
+            .text_color(c(color::ON_FILL))
+            .text_size(px(size::UI_SECONDARY))
+            .child(icon("multi-input", 14.0, color::ON_FILL))
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!(
+                        "MULTI-INPUT: typing goes to {receiving} of {n} panes"
+                    )),
+            )
+            .when(prod > 0, |d| {
+                let label = if t.broadcast_prod {
+                    format!("PROD included ({prod}) · exclude")
+                } else if armed {
+                    format!("Click again to include {prod} PROD pane(s)")
+                } else {
+                    format!("{prod} PROD pane(s) excluded · include…")
+                };
+                d.child(
+                    div()
+                        .id("mi-prod")
+                        .px_2()
+                        .h(px(22.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .border_1()
+                        .border_color(c(color::ON_FILL))
+                        .on_click(cx.listener(|ws, _, window, cx| {
+                            ws.toggle_broadcast_prod(cx);
+                            ws.refocus_active(window, cx);
+                        }))
+                        .child(label),
+                )
+            })
+            .child(
+                div()
+                    .id("mi-stop")
+                    .px_2()
+                    .h(px(22.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.0))
+                    .cursor_pointer()
+                    .bg(c(color::ON_FILL))
+                    .text_color(c(color::WARN))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .on_click(cx.listener(|ws, _, window, cx| {
+                        ws.toggle_broadcast(cx);
+                        ws.refocus_active(window, cx);
+                    }))
+                    .child("Stop"),
+            );
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(strip)
+            .child(div().flex_1().min_h_0().child(grid))
+            .into_any_element()
     }
 }
 
@@ -4045,6 +4234,7 @@ impl Workspace {
                 .inset_0()
                 .flex()
                 .justify_center()
+                .items_start()
                 .pt(px(size::TAB_BAR + 24.0))
                 .bg(gpui::Hsla {
                     a: 0.35,

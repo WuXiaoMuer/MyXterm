@@ -267,3 +267,461 @@ Gate proposal: a release candidate fails if any ceiling is exceeded on the defau
 9. **The accessibility gate is pass/fail on defined flows**, not a smoke test.
 
 End of DES-001, round 2.
+
+---
+---
+
+Review: UI design gate, running app v0.3 (CLAUDE.md §6)
+Author: Fable (claude-fable-5-2 subagent)
+Date: 2026-11-27 (evening)
+Round: 1 for this gate
+
+> **Filing note.** This file already held DES-001 round 2 (everything above the double rule). I was told to write only
+> to this path, so this review is appended and nothing above was changed. The two reviews are unrelated; move this
+> section to its own file (for example `UI_GATE_V03_R1.md`) when convenient.
+
+# MyXterm v0.3 — UI design gate: review of the running app
+
+## 0. Basis and limits
+
+- Twelve screenshots of the macOS build, 1180×760, dark theme, demo mode. Screenshots 05–11 reached me at about
+  60 % scale, so judgements on small text in the editor, Credentials, Tunnels and the close guard come from the code
+  sizes, not from the pixels.
+- Code read: `theme.rs`, and in `workspace.rs` the toolbar, `close_box`, `palette_box`, `palette_items`, `panes_view`,
+  `toggle_broadcast`, `menu_item` and the ☰ menu; `palette.rs`; the copy strings of the three tool tabs. I did not
+  read `session_editor.rs`, `credentials_view.rs`, `tunnels_view.rs` or `nettools_view.rs` in full.
+- Not seen: hover states, keyboard focus on any control, the PROD variant of the close guard and of multi-input, the
+  Files panel, light or high-contrast themes, Windows, Linux. Nothing was compiled or run.
+- Contrast figures are WCAG 2 ratios I computed from the hex values in `theme.rs`.
+
+**Verdict: not passed.** Three blockers (§1, B1–B3), all on the safety side. The visual direction is right and the
+v0.3 Hosts screen is a clear step up; the gate fails on multi-input and on what the keyboard can and cannot confirm.
+
+## 1. Overall (question 1)
+
+Structurally a MobaXterm user will recognise it: sessions tree on the left, tabs on top, a new-session dialog with
+type tiles and basic/advanced pages, split and multi-exec, tool tabs. The planes, the band and the plates give it a
+look of its own. What still reads as dated or generic:
+
+- **Card grid as the home screen.** Fourteen hosts fill the window, and the same fourteen are listed in the sidebar
+  beside it. Every card carries the same "server" tile, so the 40 px tile says nothing. This is the 2021 dashboard
+  look, and it is the opposite of dense.
+- **One amber for four meanings.** Demo banner, multi-input banner and outline, STG plates and the WARN status all
+  use `WARN #F0BC69`. On screenshot 02 the multi-input banner is indistinguishable from the demo banner on 00.
+- **Icon reuse.** `plus` = new session and zoom in; `close` = zoom out, clear scrollback, Cancel and "Close and
+  disconnect"; `chevron-right` = next pane, previous pane and Run; the globe = Network tools, DNS and Telnet.
+- **Forms.** Tool-tab forms are label-left with inputs 600–800 px wide for a port number or a name. The editor is
+  label-top. Two form languages in one app.
+- **Radii drift.** UI_SPEC §9 says 0 / 4 / 6. The code uses 1, 2, 3, 4, 5, 6, 8 and 10.
+
+### Top 10 by impact
+
+| # | Sev | Issue | Section |
+|---|---|---|---|
+| 1 | blocker | Multi-input: PROD panes are included after a second toggle, the warning lives in a banner any later notice overwrites, and the amber outline erases the focus mark | §4 |
+| 2 | blocker | Close guard: `Enter` disconnects by default; the PROD variant cannot be confirmed from the keyboard at all | §7 |
+| 3 | blocker | Tunnels and Network tools are reachable only from the macOS menu bar: not in ☰, not in the palette, so not at all on Windows and Linux | §2 |
+| 4 | major | Amber is overloaded; broadcast pink `#F06FC6` and staging `#E6A700` from UI_SPEC §9 are not in `theme.rs` | §4, §9 |
+| 5 | major | Tunnels "Through SSH" lists every saved host as a chip, with a PROD firewall pre-selected | §6 |
+| 6 | major | No visible keyboard focus on buttons, chips, tiles, cards or menu rows | §8 |
+| 7 | major | Palette: weak subsequence matches pollute results; panel stretches to 520 px regardless of content | §3 |
+| 8 | major | Hosts home duplicates the sidebar at a third of its density; no list view | §1 |
+| 9 | major | Session editor is 760 px wide and about 700 px tall in a 760 px window; serial page puts presets below the fields they set | §5 |
+| 10 | major | Theme tokens are compile-time `const`s with dark-only assumptions; light and HC cannot be added without touching about every view | §9 |
+
+**F1.1 (major) Hosts home density.** Add the list view I specified in VISUAL_POLISH §1.7 and make it the default
+above about 60 hosts: 28 px rows, columns name · address · folder · environment plate · last used. Keep cards for
+Recent and Favorites only (max two rows). Until `kind` exists in the model, drop the 40 px tile from cards and move
+the name left; the card shrinks from 92 to 64 px and a screen holds 50 % more.
+
+**F1.2 (minor) Environment-mix order.** DC-East shows `PROD 5 · STG 1`, DC-West shows `STG 2 · PROD 1`. Sorting by
+count makes the eye re-read every header. Fix the order to PROD, STG, LAB, other.
+
+**F1.3 (minor) Sidebar address truncation.** `me@192.0…` carries no information. When the row is too narrow for the
+whole address, show the user only, or nothing; the plate must never be what gets pushed out.
+
+**F1.4 (minor) Band and plate on the same card.** Red band plus red PROD plate on a 92 px card is the right
+redundancy for PROD. For LAB it is noise: keep the dotted band, make the LAB plate outlined, as in the sidebar.
+
+## 2. Toolbar and main menu (question 2)
+
+**F2.1 (blocker) Missing commands.** `OpenTunnels` and `OpenNetTools` are bound in `main.rs` to the native menu bar
+only. `palette::commands()` has neither, so ☰ and the palette do not list them, and `OpenCredentials` is the only
+tool in the toolbar. Fix: add both to `commands()` under TOOLS (that fixes ☰ and the palette together) and add a
+test that every action registered in `main.rs` appears in `commands()`.
+
+**F2.2 (major) The menu scrolls with no sign that it does.** `max_h(600)` with `overflow_y_scroll`. On screenshot 03
+it ends after "Import PuTTY sessions…"; "Import SecureCRT sessions…", WINDOW and HELP are below the fold with no
+scrollbar, fade or arrow. Fix: two columns at 320 px each when the window is under 800 px tall (SESSIONS + SPLIT VIEW
+left; VIEW + TOOLS + WINDOW + HELP right), or turn the sections into submenus. A top-level menu should not scroll.
+
+**F2.3 (major) Icon clarity.**
+- Split right and split down: clear.
+- Grid for "change split layout": reads as "tile into a grid", but the action cycles columns, rows, grid. Show the
+  icon of the *current* layout and name the next one in the tooltip ("Layout: columns. Click for rows").
+- Multi-input: at 16 px I could not tell what the glyph is. Use one keyboard key with three lines fanning out, or
+  the conventional broadcast mark. This is the one icon that must not be ambiguous.
+- `panel-right` for Files: it says "toggle right panel", not "files". Use a folder, or a folder inside a panel.
+- Magnifier for "find in scrollback" sits 30 px from a Hosts search field. Acceptable with the tooltip.
+- Key for Credentials: clear.
+- Menu icons: "Zoom out" needs a `minus` (the icon set has none; draw it). "Previous pane" uses `chevron-right`
+  and needs `chevron-left`. "Clear scrollback" needs an eraser or a bin, not `close`. "Actual size" should not be
+  `refresh`; use `1:1` or no icon.
+
+**F2.4 (major) Discoverability for MobaXterm users.** Seven 28 px icons at 62 % grey in the far corner of the tab bar
+is not what a ribbon user looks for, and disabled icons use `SEPARATOR_STRONG` on the chrome plane: 1.79:1, close to
+invisible (screenshot 04). Do not bring the ribbon back. Do three things:
+1. Labels at width: when the window is 1360 px or wider and the tab strip is not overflowing, show text labels on
+   the three verbs that have no shortcut memory for newcomers: "Split", "Multi-input", "Files". Icon-only below.
+2. Disabled icons in `TEXT_TERTIARY` at 45 % opacity (about 2.6:1), never the separator colour.
+3. Put "New session" as a labelled button at the left of the toolbar group or keep the sidebar `+` but give it a
+   tooltip with the shortcut; in MobaXterm "Session" is the first and biggest button.
+
+**F2.5 (minor) Menu rows.** 28 px rows and section captions work. Captions are 10 px tertiary; UI_SPEC §9 sets the
+floor at 11 px (12 on Windows). Use 11 px semibold `TEXT_SECONDARY`. Rows that cannot run (Split on the Hosts tab,
+"Edit selected session…" with nothing selected) are drawn enabled; give `menu_item` a disabled state. `⇧F10` as the
+macOS shortcut for "Session actions…" is a Windows convention; on macOS show `⌃↩` or nothing.
+
+**F2.6 (minor) Shortcut column.** Shortcuts are plain 11 px mono text in tertiary. Glyph runs like `⌘⌥I` and `⌘⇧K`
+are hard to parse at that size. Use the existing `keycap()` component, as the status bar does.
+
+## 3. Palette (question 3)
+
+**F3.1 (major) Ranking.** For "spl" the list is Split right, Split down, Change split layout, then Next pane,
+Previous pane, Multi-input, Files panel and the demo host `nas.home`. The last five are noise:
+- Next/Previous pane and Multi-input match through their section name "SPLIT VIEW" (score −6). Section matches
+  should only break ties, never admit a row on their own, unless the query is three or more characters *and* a
+  prefix of a section word; even then rank them under a "Split view" group header.
+- "Files panel" and the host match as scattered subsequences (s…p…l). Reject a match when the query has three or
+  more characters and no two matched characters are adjacent, or when the matched span is longer than three times
+  the query length.
+- Sort ties by recency of use, then by command order.
+
+**F3.2 (major) Empty space.** The overlay is a flex row with `justify_center` and default cross-axis stretch, so the
+panel takes its `max_h(520)` whatever it holds. Fix: `.items_start()` on the overlay. The panel should be exactly
+input + rows + footer.
+
+**F3.3 (minor) Row design.** No separation between commands and hosts; a host row looks like a command with an
+address where the shortcut would be. Add group captions ("Commands", "Hosts") and give host rows the environment
+plate next to the name (the code does this; none of the visible rows had one) and `↩ connect` on the selected row.
+Matched characters should be drawn in `TEXT` semibold with the rest in `TEXT_SECONDARY`; fuzzy results without match
+highlighting look arbitrary.
+
+**F3.4 (minor) Contrast on the selected row.** Shortcut text is `TEXT_TERTIARY` 11 px on `SELECTED`: 4.07:1, below
+4.5. Use `TEXT_SECONDARY` on the selected row (5.82:1).
+
+**F3.5 (minor) Hints.** "↑↓ choose · ↩ run · esc close" is fine. Add "⌘↩ open in new tab" for hosts once it exists.
+The input has no placeholder and no leading icon; add "Run a command or connect to a host" so a first-time user
+knows it does both. Overlay radius is 8; the spec says 6.
+
+**F3.6 (minor) Scrolling.** `skip(first).take(12)` shows a window of twelve with no indication that fifty exist.
+Add a "12 of 37" count at the right of the footer.
+
+## 4. Split and multi-input (question 4)
+
+**B1 (blocker) PROD is not excluded.** UI_SPEC §5: PROD panes are "excluded from broadcast unless ticked".
+`toggle_broadcast` instead shows a banner and enables multi-input for every pane, PROD included, on the second
+toggle. Pressing the shortcut twice is not a decision; it is how people toggle things. Fix: per-pane membership.
+Turning multi-input on includes all non-PROD panes. Each PROD pane stays out and shows "PROD · not receiving ·
+Include" in its strip; including it is a separate action per pane, and it resets when multi-input is turned off.
+
+**B1a (blocker, same fix) The warning is a transient.** The "Multi-input on" text lives in `self.banner`, one shared
+slot. The demo notice, a "needs two panes" hint or any other notice replaces it, and on screenshot 02 it has in fact
+replaced the demo banner. The state must be drawn from `t.broadcast`, not from a message. Put it in a dedicated bar
+that exists while the state is on: "MULTI-INPUT · typing goes to 2 of 2 panes · Stop (⌘⌥I)", with a real Stop button.
+
+**F4.1 (major) Colour.** Multi-input uses `WARN`, which is also staging and the demo banner. The spec reserves
+`#F06FC6` for broadcast for exactly this reason. Add `color::BROADCAST` and use it for the bar, the pane outline,
+the badge and the toolbar toggle. A tab that mixes STG panes and multi-input is otherwise amber on amber.
+
+**F4.2 (major) Focus is lost when multi-input is on.** `panes_view` picks the border colour as broadcast, else
+focused, else separator. With multi-input on, both panes are amber and the only cue left is hollow versus solid
+cursor (screenshot 02). Which pane the echo and the completion come from still matters. Keep both signals: the
+receiving outline in the broadcast colour at 1 px on every member, plus the focus mark below.
+
+**F4.3 (major) Focus mark is too weak without multi-input.** A 1 px accent outline on a near-black pane
+(screenshot 03) is easy to miss at arm's length, and outline colour is the only difference. Fix, in the identity
+strip, which exists anyway: focused strip on `RAISED` with `TEXT` and a 2 px accent line on top; unfocused strips on
+`APP` with `TEXT_TERTIARY`. Optionally dim unfocused pane text by 15 %, off by default for PROD.
+
+**F4.4 (minor) Badge position.** `MULTI-INPUT` sits bottom-right, over terminal content, where a long line or a
+full-screen program writes. Move it into each pane's identity strip, right-aligned, next to the environment plate.
+That also answers the strip question: the strip earns its 24 px by carrying environment, receiving state and focus.
+
+**F4.5 (minor) Strip duplication.** Keep one strip per pane; it is the non-hideable identity rule and it is right.
+What is redundant is the status bar repeating "LOCAL zsh" and the tab saying "zsh +1". In a split tab the status bar
+should show only what the strips do not: size, encoding and "pane 2 of 2". The tab title "zsh +1" should name the
+count plainly: "zsh · 2 panes".
+
+**F4.6 (minor) Dividers.** Panes are separated by a 2 px gap in `SEPARATOR`. I saw no resize affordance and cannot
+tell from the screenshots whether dragging works. If it does, the hit area must be at least 8 px with a col/row
+resize cursor; if it does not, say so in the docs.
+
+## 5. Session editor (question 5)
+
+**F5.1 (major) Height.** 760 px wide and roughly 700 px tall in a 760 px window. UI_SPEC makes Compact the default
+below 900 px tall, and at 1366×768 this sheet covers the window edge to edge. Cuts that cost nothing:
+- Type tiles: 48 px tall with a subtitle. Make them a 32 px segmented row; move the subtitles to tooltips.
+  "unencrypted" for Telnet must stay visible: show it as a WARN-outlined plate inside the Telnet segment.
+- "Sign in with" help text: two lines of 11 px prose under the picker. Reduce to one line and show the long form
+  only when a credential is selected.
+- The sheet body should scroll inside a fixed header (title, type) and footer (buttons); max height = window − 48.
+
+**F5.2 (major) Serial page.** Presets ("Cisco console · 9600 8N1" and others) sit on the lower "Serial settings"
+page and change speed, data bits, parity and stop bits in "Basic settings" above them. Cause below effect. Move
+presets to the first row of Basic as one dropdown: "Preset: Custom / Cisco console 9600 8N1 / …". Then the lower
+page holds only BREAK length and can go away: put BREAK next to flow control, and the serial editor loses its tab
+strip entirely. Also:
+- Four of five presets are the same 9600 8N1. One "9600 8N1 (Cisco, Juniper, Arista, FortiGate)" and one
+  "115200 8N1 (Linux, embedded)" is honest; five chips suggest five behaviours.
+- Detected ports include the Bluetooth and debug-console pseudo-ports. Hide them behind "Show all ports"; show USB
+  serial adapters first with vendor and product.
+- The session-name placeholder says "defaults to user@host" on a serial session. Use "defaults to the port name".
+- Port field plus chips is two ways to say one thing. Use one combobox listing detected ports with free text.
+
+**F5.3 (major) "Sign in with" picker.** Chips work for two credentials and fail at ten. Use a dropdown with a filter,
+rows showing name · login name · type, and "SSH keys / agent" first. Two things I could not confirm and which must
+hold: a credential whose allowed-hosts pattern does not match the Remote host field is shown disabled with the
+reason ("allowed for 203.0.113.* only"), and choosing a credential on a PROD session shows its scope before saving.
+Otherwise the scoping from VAULT_SESSION_EDITOR_R1 is invisible at the one place it is used.
+
+**F5.4 (minor) Type tiles differ between screenshots.** 05 shows SSH, Telnet, Serial, Local shell; 11 shows SSH and
+Local shell only. If that is build-dependent, fine; if it depends on how the editor was opened, it is a bug.
+
+**F5.5 (minor) Environment chips.** "None" selected is an accent-filled chip next to three outlined coloured plates;
+the selected state and the plate style compete. Make it a segmented control where the selected segment is filled in
+its own environment colour with its pattern (PROD solid, STG hatched, LAB dotted), and None is neutral. Custom
+environments need an "Other…" entry. Selecting PROD should band the sheet header at once (DES-005 says it does; the
+screenshots only show None).
+
+**F5.6 (minor) Footer.** Cancel has an `×` icon and Save a tick; three buttons with icons is busy. Icons only on the
+primary. "tab next" is not worth a keycap. `esc close` in the header and Cancel in the footer are the same action
+with two names: use "Cancel" for both.
+
+**F5.7 (inspector, revisited briefly).** I accept the modal for *New session*: it is a task with a start and an end,
+and it is what MobaXterm users expect. I still hold that *Edit* should not be modal: comparing two hosts, or fixing
+one field on twenty, through a sheet that hides the list is the slow part of MobaXterm, not a part worth copying.
+The cheap test is the one DES-005 already promised: same form component, docked right at 380 px on the Hosts tab,
+`⌘E` opens it. If the form cannot fit 380 px the answer is "modal" and I drop it. One round.
+
+## 6. Credentials, Tunnels, Network tools (question 6)
+
+**F6.1 (major) Tunnels: "Through SSH" does not scale and defaults dangerously.** Every saved host is a chip (eleven
+on screen, truncated: "lab-r1" is cut mid-name), and a PROD firewall is pre-selected. With 10 000 sessions this is
+unusable, and a pre-selected PROD hop is a wrong-host bug waiting. Fix: a host picker (the palette's host search in a
+popover), no default, and the chosen host drawn as one row with its plate. Save stays disabled until one is picked.
+A tunnel through a PROD host gets the PROD band on the form and on its list row.
+
+**F6.2 (major) Three tabs, three layouts.**
+| | Credentials | Tunnels | Network tools |
+|---|---|---|---|
+| Content max width | 820 | 900 | 900 |
+| Primary action | header right | (form open; not seen) | inside the form |
+| Demo banner | shown | shown | absent |
+| Form | card under header | card under header | card with tool selector above |
+Make one `tool_page(icon, title, subtitle, primary_action)` and one `form_card`. Width 720 for all three; inputs sized
+to content (name 320, port 88, host 320), not stretched to the card. The header icon hangs left of the text column
+and is centred between title and subtitle; align it to the title baseline at 20 px or drop it.
+
+**F6.3 (major) Credentials form.**
+- The "Ask me to confirm before each use (… coming with the sign-in broker)" checkbox is visible and disabled. Do
+  not ship a control that announces a feature. Remove it until it works.
+- "Again" → "Confirm secret". "Secret" → "Password" or "Passphrase", following the Type choice.
+- The Type segmented control: the selected segment is barely different from the other at this size. Selected =
+  `SELECTED` fill + `TEXT`; unselected = no fill + `TEXT_SECONDARY`.
+- Header says "macOS Keychain", button says "Save to system store", notice says "macOS Keychain", delete notice says
+  "system store". Pick the platform name everywhere: "Save to Keychain".
+- "Allowed hosts" is the most important field here and has no help text. Add: "This login is offered only to these
+  hosts. Patterns: exact name, `*.example`, or a network." An empty value must not mean "any host"; I could not
+  check what it means now.
+- The list row shows "used by 0 sessions" but not the login name or the allowed hosts. Show
+  `name · login · allowed hosts · used by N`. "Change secret" and "Delete" as two bordered buttons on every row is
+  heavy at fifty rows; show them on hover, focus and selection, and keep both in the row's context menu.
+- Deleting a credential used by N sessions must name N in the confirmation. Not seen; check.
+
+**F6.4 (minor) Network tools.**
+- "Done" with a green dot above three "closed" results reads as success. Status of the run and outcome of the check
+  are different things. Header: "Finished · 0 of 3 open". Per row a glyph: filled circle open, hollow circle closed,
+  dash filtered or timed out. No red or green fill.
+- "Copy results" is enabled-looking before any run; disable it until there is output.
+- Run uses `chevron-right`; draw a `play` triangle.
+- Icons: Ping has a clock, Traceroute a link, DNS the same globe as the page. Ping → pulse; Traceroute → route
+  with nodes; DNS → `@` or a book.
+- Target is pre-filled with a loopback address. Empty with a placeholder is more honest; offer "Use selected
+  session's host" (it exists) as the first affordance.
+
+**F6.5 (minor) Copy tone.** Mostly good: direct, says what happens, no marketing. Three places over-explain or sound
+defensive:
+- "A reachability check with a full TCP connect, not a port scanner: no SYN scans, no host ranges." → "Checks up to
+  64 ports on one host with a normal TCP connection."
+- "Secrets are kept only in the macOS Keychain; MyXterm never shows them." → keep; this one earns its length.
+- "Nothing is sent until you press Run." appears in the header and again in the empty result area. Once.
+- Tunnel types "Local (this computer → remote service)" as segment labels are too long for a segmented control. Use
+  "Local", "Remote", "Dynamic (SOCKS)" and one caption line under the control that changes with the selection and
+  draws the direction: "This Mac :8080 → via fw-edge-01 → target:80".
+- The status bar shows "Credentials", "Tunnels", "Network tools" in mono at the left, repeating the tab title. Leave
+  it empty or show something true and useful ("3 tunnels, 1 running").
+
+**F6.6 (minor) Empty states.** Read in code, not seen. Credentials' is good ("Create one, then pick it in a
+session's Basic settings…"). Tunnels' is good. Each needs the primary action as a button inside the empty state, not
+only in the header.
+
+## 7. Close guard (question 7)
+
+**B2 (blocker) `Enter` disconnects.** For non-PROD, `close_box` binds `Enter` to "close and disconnect" and the hint
+reads "↩ close · esc cancel". A user who presses `⌘W` and then `Enter` to run a command in the pane they think is
+focused has killed a session, and the dialog trained them to. For anything with a live session the default must be
+the safe action: `Enter` = Cancel. Confirm with `⌘↩` (macOS) / `Ctrl+Enter`, or by tabbing to the button.
+A local shell sitting at an idle prompt needs no dialog at all; skip the guard when the foreground process is the
+shell itself. That removes most of the prompts and with them most of the habituation.
+
+**B3 (blocker) The PROD variant has no keyboard path.** For PROD, `Enter` is ignored and the hint says "PROD: click
+to confirm". The buttons are plain `div`s with click handlers; I found no tab stops on them. A keyboard-only or
+screen-reader user cannot close a PROD tab. "Click only" is not a safety mechanism, it is an accessibility failure
+that happens to be slow. Fix: both buttons focusable, focus starts on Cancel, `Tab` then `Space`/`Enter` on the
+focused confirm button works, and for PROD the bare `Enter` shortcut stays off. The spec's rule is "no default
+button", which is what this is.
+
+**F7.1 (major) Copy.** UI_SPEC §5: "close confirms with host name". The title uses the tab title (`Close "zsh"?`),
+which the user can rename and which for a split tab hides all but one pane. For several tabs it says "Close 3 tabs?"
+and names nothing. Proposed:
+- One pane: **Disconnect from core-sw-1?** / "ops@core-sw-1 · connected 2 h 14 min. Programs running in this
+  session will stop."
+- Several: **Disconnect 3 sessions?** followed by a list, one line each, plate + host, PROD first; scroll after six.
+- Quit: **Quit MyXterm and disconnect 12 sessions?** with the same list, and "2 tunnels will stop" when true.
+- "Anything still running there stops" is vague. If the foreground process is known, name it: "`vim` is running."
+
+**F7.2 (major) Button hierarchy.** Cancel and "Close and disconnect" are the same bordered button, both with the
+`close` × icon; the destructive one differs only by red text (colour-only, and `ERROR` red sits next to PROD red).
+Fix: Cancel = plain secondary, no icon, focused by default. Confirm = label "Disconnect" (the verb from the title),
+`ERROR` outline and text for non-PROD. For PROD: `PROD` fill with dark text, label "Disconnect from PROD", and the
+3 px PROD band across the top of the dialog as on the session editor; a 1 px red border is not enough.
+
+**F7.3 (minor) Details.** Radius 8 (spec 6). Scrim is `TERMINAL` at 45 %, which on a near-black window barely dims
+(screenshot 10); use 60 %. The hint text is 11 px tertiary; with the buttons fixed it is unnecessary except for
+"⌘↩ disconnect".
+
+## 8. Accessibility (question 8)
+
+**F8.1 (major) Focus visibility.** `track_focus` appears once or twice per view, on containers. Buttons, toolbar
+icons, chips, type tiles, segmented controls, host cards and menu rows have hover styles and no focus style that I
+could find, and the screenshots show a ring only on text inputs. Define one ring and apply it in the shared
+builders (`button`, `menu_item`, `plate`-chips, toolbar `btn`, card): 2 px `ACCENT` outline, 1 px offset in the plane
+colour. Then make each of those a tab stop. This is also what unblocks B3.
+
+**F8.2 (major) Text size and tertiary colour.** UI_SPEC §9: nothing under 11 px; 11 px only in Compact, for tags,
+badges and the status bar, never in tertiary colour; 12 px floor on Windows. The code has 46 uses of 11 px, two of
+10 px, and most of the 11 px ones are `TEXT_TERTIARY` (palette shortcuts and footer, close-guard hint, menu captions,
+form captions). Either the spec or the code is wrong; I think the spec is right. Captions and hints: 12 px
+`TEXT_SECONDARY`. Reserve tertiary for placeholders and disabled text.
+
+**F8.3 (minor) Tertiary contrast per plane.** `#8A96A8`: terminal 6.21, app 5.88, surface 5.58, raised 5.07, hover
+4.56, selected **4.07**. So it passes AA for normal text everywhere except on selected rows, and is marginal on
+hover. Rule: on `HOVER` and `SELECTED`, tertiary text steps up to secondary. None of these meet the spec's own
+"secondary ≥ 4.5, body ≥ 7" if tertiary is used for content, which is another reason for F8.2.
+
+**F8.4 (major) Non-text contrast.**
+- `SEPARATOR_STRONG` is the border of every secondary button, menu, overlay and chip: 1.70:1 on surface. The spec
+  made `CONTROL_BORDER #737F92` (4.13:1) for exactly this, and it is used on inputs only. Secondary buttons and
+  unselected chips need `CONTROL_BORDER`, or a fill step (`RAISED` on `SURFACE` is 1.1:1, so not that alone).
+- Disabled toolbar icons at 1.79:1: see F2.4.
+- `LOCAL #5A6474` as band and plate: 3.11:1 on terminal, 2.94 on app. Borderline; the white-on-`LOCAL` plate text is
+  4.91:1, fine at 11 px bold only just. Lighten `LOCAL` to about `#687385`.
+- The focused-pane 1 px accent line passes on contrast (8.26:1) and fails on size; see F4.3.
+
+**F8.5 (major) Target sizes.** Toolbar buttons 28×28 with a 2 px gap: meets WCAG 2.2 AA (24), and matches the
+Comfortable token. Tab close, sidebar `+`, tree chevrons, the filter clear button and the editor's environment chips
+look smaller than 24 px in the screenshots; I did not measure them in code. Check each against the 24/28/32 row of
+UI_SPEC §9 and pad the hit area, not the glyph.
+
+**F8.6 (major) Colour-only signals.**
+- Environment: text plate + band pattern + colour. Good, and the dashed/dotted bands do read in greyscale.
+  Exception: the editor's environment selector and the Tunnels hop chips rely on plate colour and outline only.
+- State: the "open" dot on cards, the green "Done" dot and the green "Saved …" notice are colour-only. UI_SPEC §9:
+  "every status also has a distinct glyph shape". Add the glyphs (tick, cross, hollow circle, dash) to the icon set
+  and use them wherever `OK`, `WARN` or `ERROR` appears.
+- Toolbar toggle state (Files open, multi-input on) is border colour + icon colour. Add `SELECTED` fill for both and
+  rely on the persistent bar (B1a) for multi-input.
+- Destructive buttons: red text only. See F7.2.
+
+**F8.7 (minor) Screen readers.** Not assessable from screenshots. The buttons are styled `div`s; whether they
+expose a role and a name depends on what the UI toolkit does with them, and I did not check. Record it as "not
+verified" and add the three flows from DES-001 R2 §4 to the gate when the a11y tree exists.
+
+## 9. Light and high-contrast readiness (question 9)
+
+What will make it hard, in the order I would fix it:
+
+**F9.1 (major, fix first) Tokens are compile-time constants.** `theme::color::*` are `pub const u32`, read through
+`c(color::X)` at about 571 call sites. There is no runtime theme. The good news: no view outside `theme.rs`
+contains a hex literal, so the migration is mechanical. Do it now, before another view is written:
+`struct Theme { … }` stored as a global, `cx.theme().text_tertiary`, three instances (dark, light, HC). Keep the
+field names semantic (below). Every view added before this is done adds to the bill.
+
+**F9.2 (major) Tokens named by value, used by role.** The same constant serves unrelated roles, which only works in
+one theme:
+- `HOVER` is also the *active* background of the multi-input toggle.
+- `SURFACE` is the secondary-button fill, the sidebar plane and the dialog plane.
+- `WARN` is a status, the staging environment, multi-input and the banner fill.
+- `SEPARATOR_STRONG` is a divider, a control border, an overlay border and the disabled icon colour.
+- `ON_FILL` assumes every fill is light. On a light theme the accent fill is dark and needs light text.
+- `PROD_TEXT` exists because PROD red is too dark as text on dark planes; on light planes the relation inverts.
+Split into roles: `border.divider / border.control / border.overlay`, `fill.button / fill.toggle_on`,
+`icon.disabled`, `env.prod.{fill,on_fill,text}`, `env.staging.*`, `env.lab.*`, `broadcast.*`, `banner.info.*`.
+
+**F9.3 (major) Elevation by lightness.** The five planes get lighter as they rise; overlays are told apart from the
+page by being lighter plus `shadow_lg`. In a light theme "higher = lighter" runs out at white, so overlays need the
+border and shadow to do the work, and `SEPARATOR_STRONG` at 1.7:1 will not. In HC there are no plane steps at all:
+every boundary must be a ≥ 3:1 line. Introduce `border.overlay` now and make it pass 3:1 in dark too.
+
+**F9.4 (minor) Scrims.** Three overlays build the scrim as `TERMINAL` with alpha 0.35–0.45. In light theme that is a
+white veil. Add `theme.scrim` (dark in every theme).
+
+**F9.5 (minor) Patterns in HC.** The dashed and dotted bands are 3 px tall; in HC they need to stay distinguishable
+at 200 % text scale and when colours are forced. Draw them as geometry (they are), keep ≥ 3:1 against the plane,
+and add the env plate wherever a band appears alone (tab left edge).
+
+**F9.6 (minor) Terminal.** `TERMINAL` is both the app's deepest plane and the terminal background. In light theme
+the user may keep a dark terminal scheme; cards, the palette scrim and the Hosts page then must not inherit the
+terminal's colour. Split `plane.base` from `terminal.background`.
+
+**F9.7 (minor) Fonts and metrics.** `MONO_FONT = "Menlo"` and `.SystemUIFont` are macOS names. Not a theme issue,
+but it lands in the same refactor: put fonts in the theme struct with per-platform values.
+
+**Order:** F9.1 → F9.2 → `border.control`/`border.overlay` (also fixes F8.4) → scrim → light palette with a computed
+contrast table → HC. Add a gallery page that renders every shared component in all three themes; that is the only
+practical way to review them and it is the base for visual-regression tests.
+
+## 10. Next 10 changes, in order
+
+1. **Multi-input safety (B1, B1a, F4.1, F4.2).** Per-pane membership with PROD out by default; persistent bar drawn
+   from state with a Stop button; `BROADCAST #F06FC6`; focus mark kept while broadcasting.
+2. **Close guard (B2, B3, F7.1, F7.2).** `Enter` = Cancel; focusable buttons; host names and PROD-first list;
+   "Disconnect" verb; PROD band and filled PROD button; no prompt for an idle local shell.
+3. **Commands parity (F2.1, F2.2).** Tunnels and Network tools in `commands()`; test that every registered action
+   is listed; menu no longer scrolls.
+4. **Focus ring and tab stops in the shared builders (F8.1).** One ring, every interactive element.
+5. **Runtime theme with role tokens (F9.1, F9.2), plus `border.control` on buttons and chips (F8.4).** No visual
+   change intended in dark except borders.
+6. **Tunnels hop picker (F6.1).** Search popover, no default, PROD band on form and row.
+7. **Palette (F3.1, F3.2, F3.4).** Match threshold, section matches as tie-breakers, `.items_start()`, secondary text
+   on the selected row, match highlighting.
+8. **Type floor (F8.2, F2.5).** No 10 px; captions and hints at 12 px secondary; keycaps for shortcuts.
+9. **Session editor (F5.1, F5.2, F5.3).** Segmented type row, scrolling body, serial presets as a dropdown in Basic,
+   credential dropdown showing scope mismatches.
+10. **Tool-page and icon consistency (F6.2, F6.3, F6.4, F2.3).** One `tool_page`/`form_card`; remove the disabled
+    "coming" checkbox; status glyphs; draw `minus`, `chevron-left`, `play`, `eraser`, a legible multi-input icon and
+    a files icon.
+
+After those: Hosts list view (F1.1) and the docked-inspector prototype for Edit (F5.7).
+
+## 11. What I would check next round
+
+- The PROD variants on screen: close guard, multi-input with one PROD pane, editor with PROD selected, a tunnel
+  through a PROD host.
+- A keyboard-only pass recorded as a sequence of screenshots: `⌘K` → connect → split → multi-input on/off → `⌘W` →
+  cancel, with the focus ring visible in every frame.
+- 1366×768 and 2560×1440 at 200 % OS text scale.
+- The component gallery in dark, light and HC.
+
+End of the v0.3 UI gate review.
