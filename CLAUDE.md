@@ -90,6 +90,8 @@ Never fabricate: test results, benchmarks, CI runs, Fable feedback, platform ver
 Untested platform = "not verified". Unmeasured target = "proposed". Progress % only computed from `features.yaml`.
 
 ## 11. Environment facts (update in docs/ENVIRONMENT.md)
-Dev host: macOS 26 arm64, 8 cores, 16 GB. Node 26, pnpm 9, Docker 29, gh 2.92 present. Rust not installed yet (T0.1).
+Dev host: MacBook Pro M1 Pro (8 CPU / 14 GPU cores), 16 GB, ~50 GB free disk, 120 Hz ProMotion, macOS 26.6. Rust 1.100 stable via
+Homebrew rustup (+ x86_64-apple-darwin target), nextest/deny/audit/llvm-cov/hyperfine/just installed. Docker via colima (start it when needed).
+Details: `docs/ENVIRONMENT.md`, `docs/ACCESS_STATUS.md`.
 Windows/Linux verification only via GitHub Actions and Docker/VMs.
 GitHub: repo `adramelech/MyXterm` (PRIVATE, owner-chosen account `adramelech`), token has `repo` + `workflow` scopes.

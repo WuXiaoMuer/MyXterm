@@ -9,10 +9,10 @@ They are generated into code at build time from this file (or a `project.toml` m
 | Product name | MyXterm | Working name; trademark/confusion check pending (T0.2) |
 | Developer / author | **Pavel Stegnii** | Owner-requested credit in About |
 | Contact email | **p.s.adramelech@gmail.com** | Owner-provided for public display in About and docs. Becomes public when the repo is published. |
-| Website | **https://myxterm.org** | ⚠ **Not registered as of 2026-11-27** (.org registry: "Domain not found"). Owner action: register the domain (costs money). Until then the link shows, but the site doesn't exist. |
+| Website | **https://myxterm.org** | Registered by the owner 2026-11-27 (IONOS SE, expires 2027-11-27: keep auto-renew on). Site/hosting not set up yet. |
 | Repository | https://github.com/adramelech/MyXterm | Private until T13.4 |
 | License | Apache-2.0 (pending owner confirmation) | |
 | Copyright line | © 2026 Pavel Stegnii and MyXterm contributors | |
-| In-app statement | Owner decision: "Free and open source forever, no accounts, no telemetry" **or** Fable's "Free and open source under Apache-2.0. No accounts. No telemetry." (a license can't bind future versions) | DES-002 §9 |
+| In-app statement | **"Free and open source forever. No accounts. No telemetry."**: owner decision 2026-11-27 ("we will be free forever"), overriding Fable's softer wording | DES-002 §9 |
 | Security contact | GitHub private security advisories (+ email above until a dedicated address exists) | SECURITY.md |
 | Update sources | 1. GitHub Releases `latest.json` · 2. `https://myxterm.org/latest.json` (once the site exists) | See `docs/architecture/UPDATE_SYSTEM.md` |
