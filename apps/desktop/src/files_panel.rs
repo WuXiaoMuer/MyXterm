@@ -15,7 +15,7 @@ use gpui::{
     MouseButton, MouseDownEvent, PathPromptOptions, ScrollStrategy, SharedString, Task,
     UniformListScrollHandle, Window, canvas, div, prelude::*, px, relative, uniform_list,
 };
-use myxterm_files::{Event, FileEntry, Files, Remote, join_remote, parent_remote};
+use myxterm_files::{Event, FileEntry, Files, Remote, Verified, join_remote, parent_remote};
 use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::VecDeque;
@@ -150,9 +150,20 @@ struct Transfer {
 
 #[derive(Debug, Clone, PartialEq)]
 enum Outcome {
-    Done(String),
+    /// Where it landed, and what was verified ("SHA-256 verified", "size verified").
+    Done(String, String),
     Failed(String),
     Cancelled,
+}
+
+/// What the strip says about a finished transfer's verification (XFER-002).
+fn check_label(v: &Verified) -> String {
+    match v {
+        Verified::Size {
+            checksum_unavailable: Some(why),
+        } => format!("size verified (no checksum: {why})"),
+        other => other.label().to_string(),
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -495,8 +506,9 @@ impl FilesPanel {
             Event::TransferDone {
                 id,
                 local_or_remote,
+                verified,
                 ..
-            } => self.end_transfer(id, Outcome::Done(local_or_remote)),
+            } => self.end_transfer(id, Outcome::Done(local_or_remote, check_label(&verified))),
             Event::TransferFailed { id, message, .. } => {
                 self.end_transfer(id, Outcome::Failed(message))
             }
@@ -512,7 +524,7 @@ impl FilesPanel {
         };
         let t = self.active.remove(pos);
         let refresh = t.upload
-            && matches!(outcome, Outcome::Done(_))
+            && matches!(outcome, Outcome::Done(..))
             && t.remote_dir == self.path
             && !self
                 .active
@@ -2113,12 +2125,12 @@ impl FilesPanel {
         }
         for (i, f) in self.history.iter().enumerate() {
             let (icon_name, icon_col, detail) = match &f.outcome {
-                Outcome::Done(at) => ("status-ok", color::OK, at.clone()),
+                Outcome::Done(at, check) => ("status-ok", color::OK, format!("{check} · {at}")),
                 Outcome::Failed(m) => ("status-error", color::ERROR, m.clone()),
                 Outcome::Cancelled => ("close", color::TEXT_TERTIARY, "cancelled".to_string()),
             };
             let reveal = match &f.outcome {
-                Outcome::Done(at) if !f.upload => Some(PathBuf::from(at)),
+                Outcome::Done(at, _) if !f.upload => Some(PathBuf::from(at)),
                 _ => None,
             };
             let full = format!("{}: {detail}", f.name);
