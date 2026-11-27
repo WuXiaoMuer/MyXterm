@@ -14,5 +14,5 @@ It feeds 64 KiB chunks, the same size the PTY reader uses.
 | Colour-heavy output, 39 MiB | 16-byte linear check, then SIMD `memchr` (kept) | **1.65 GiB/s** |
 
 **Allocations:** none on plain output (the existing test `scanner_reuses_one_bounded_buffer`).
-**Conclusion:** the scanner is at least about 10× faster than a PTY can deliver output, so it is not the bottleneck.
+**Conclusion (scope-limited, Fable PTY_TAP R1 M6):** this measures the scanner alone, outside CI, on the `fast` profile. It shows that the memchr fast path removes the scanner's own cost on plain output. Any claim about end-to-end PTY → frame overhead stays **proposed** until an in-process benchmark runs in the CI perf harness (TERM-002). A flood of OSC 7 reports is addressed separately (bounded, coalesced reports).
 **Not measured:** end-to-end time from PTY to frame, with and without the tap. That needs an in-process render benchmark (TERM-002).
