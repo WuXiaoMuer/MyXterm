@@ -279,6 +279,8 @@ pub struct Workspace {
     active: usize,
     quick: Option<QuickConnectBox>,
     banner: Option<String>,
+    /// Demo mode (invented inventory): shown as a DEMO plate in the status bar.
+    demo: bool,
     focus: FocusHandle,
     sidebar_open: bool,
     files_open: bool,
@@ -378,7 +380,12 @@ impl Workspace {
             };
         // Demo mode (DES-004 §5.10): invented inventory in a throw-away store; real sessions are not loaded.
         let demo = std::env::var_os("MYXTERM_DEMO").is_some();
-        let (store, banner) = if demo { demo_store() } else { (store, banner) };
+        let (store, banner) = if demo {
+            // Demo mode is a status-bar plate, not a banner (DES-007 §5.10).
+            (demo_store().0, None)
+        } else {
+            (store, banner)
+        };
         let imported = if demo {
             Vec::new()
         } else {
@@ -408,6 +415,7 @@ impl Workspace {
             active: 0,
             quick: None,
             banner,
+            demo,
             focus: cx.focus_handle(),
             sidebar_open: true,
             files_open: false,
@@ -1761,21 +1769,26 @@ impl Workspace {
                                 ws.move_session(&d.id, &[], cx)
                             }))
                     })
-                    .h(px(ROW_H))
+                    .h(px(24.0))
                     .flex_none()
                     .mt(px(if i == 0 { 8.0 } else { 12.0 }))
-                    .px_3()
+                    .px(px(14.0))
                     .flex()
                     .items_center()
                     .gap_1()
-                    .text_size(px(size::CAPTION))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child(label)
-                    .when(label.starts_with('~'), |d| {
-                        d.child(icon("lock", 11.0, color::TEXT_TERTIARY))
+                    .child(match label {
+                        "LOCAL" => "Local",
+                        "SAVED" => "Saved",
+                        "FAVORITES" => "Favorites",
+                        other => other,
                     })
-                    .when(count > 0, |d| {
+                    .when(label.starts_with('~'), |d| {
+                        d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
+                    })
+                    .when(count > 0 && label != "SAVED", |d| {
                         d.child(
                             div()
                                 .ml_auto()
@@ -1788,8 +1801,8 @@ impl Workspace {
                     .id(("folder-row", i))
                     .h(px(ROW_H))
                     .flex_none()
-                    .mx_1()
-                    .rounded(px(4.0))
+                    .mx(px(6.0))
+                    .rounded(px(size::R_MD))
                     .hover(|s| s.bg(c(color::HOVER)))
                     .on_mouse_down(MouseButton::Right, {
                         let path = path.clone();
@@ -1808,13 +1821,13 @@ impl Workspace {
                             ws.move_session(&d.id, &path, cx)
                         })
                     })
-                    .pl(px(12.0 + 12.0 * depth as f32))
+                    .pl(px(8.0 + 14.0 * depth as f32))
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .text_color(c(color::TEXT))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(color::TEXT_SECONDARY))
                     .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY))
-                    .child(icon("folder", 16.0, color::TEXT_SECONDARY))
                     .child(path.last().cloned().unwrap_or_default())
                     .into_any_element(),
                 Row::Local => self.session_row(
@@ -1856,10 +1869,26 @@ impl Workspace {
                     .bg(c(color::APP))
                     .border_b_1()
                     .border_color(c(color::SEPARATOR))
-                    .text_size(px(12.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(c(color::TEXT_SECONDARY))
-                    .child("Sessions")
+                    .bg(c(color::SURFACE))
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_TEXT))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(color::TEXT))
+                                    .child("Sessions"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(total.to_string()),
+                            ),
+                    )
                     .child(
                         div()
                             .id("sidebar-new")
@@ -1944,25 +1973,6 @@ impl Workspace {
                 ),
             )
             .child(list)
-            .child(
-                div()
-                    .h(px(ROW_H))
-                    .flex_none()
-                    .pl_3()
-                    .pr_2()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .border_t_1()
-                    .border_color(c(color::SEPARATOR))
-                    .text_size(px(size::CAPTION))
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .child(format!("{total} host{}", if total == 1 { "" } else { "s" }))
-                    .child(hint(
-                        crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
-                        "Connect",
-                    )),
-            )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1981,31 +1991,33 @@ impl Workspace {
         // Only saved sessions move between folders (~/.ssh/config entries are read-only).
         let draggable = self.store.as_ref().is_some_and(|s| s.get(&id).is_some());
         let click_id = id.clone();
-        let indent = 12.0 + 12.0 * depth as f32 + if depth > 0 { 18.0 } else { 0.0 };
+        let indent = 8.0 + 14.0 * depth as f32 + if depth > 0 { 18.0 } else { 0.0 };
+        // DES-007 §5.4: the address only when it fits whole-ish next to the name (no "me@192…" stubs; the address
+        // is on the card, in the tooltip and in the editor). Estimated from character counts: rows don't re-layout.
+        let room = SIDEBAR_W
+            - 12.0
+            - indent
+            - 16.0
+            - 8.0
+            - name.chars().count() as f32 * 7.4
+            - if env.is_some() { 44.0 } else { 0.0 }
+            - if open_dot { 14.0 } else { 0.0 };
+        let show_detail = room >= 96.0 && detail.chars().count() as f32 * 7.2 <= room;
+        let tip = format!("{name}  {detail}");
         div()
             .id(("session-row", i))
             .relative()
             .h(px(ROW_H))
             .flex_none()
-            .mx_1()
-            .pl(px(indent - 4.0))
+            .mx(px(6.0))
+            .pl(px(indent))
             .pr_2()
             .flex()
             .items_center()
             .gap(px(8.0))
-            .rounded(px(4.0))
-            .when(selected, |d| {
-                d.bg(c(color::SELECTED)).child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top(px(5.0))
-                        .bottom(px(5.0))
-                        .w(px(2.0))
-                        .rounded(px(1.0))
-                        .bg(c(color::ACCENT)),
-                )
-            })
+            .rounded(px(size::R_MD))
+            .tooltip(crate::files_panel::tip(tip, &[]))
+            .when(selected, |d| d.bg(c(color::SELECTED)))
             .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
             .cursor_pointer()
             .when(draggable, |d| {
@@ -2046,45 +2058,50 @@ impl Workspace {
                     None => "server",
                 },
                 16.0,
-                color::TEXT_SECONDARY,
+                color::TEXT_TERTIARY,
             ))
             .child(
                 div()
-                    .flex_none()
-                    .max_w(px(140.0))
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_color(c(color::TEXT))
-                    .when(selected, |d| d.font_weight(FontWeight::SEMIBOLD))
-                    .child(name),
-            )
-            .child(
-                div()
-                    .flex_1()
+                    .when(!show_detail, |d| d.flex_1())
                     .min_w_0()
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .font_family(theme::MONO_FONT)
-                    .text_size(px(size::CAPTION))
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .child(detail),
+                    .text_color(c(color::TEXT))
+                    .when(selected, |d| d.font_weight(FontWeight::MEDIUM))
+                    .child(name),
             )
+            .when(show_detail, |d| {
+                d.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(size::CAPTION))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(detail),
+                )
+            })
             .when_some(env, |d, env| d.child(env_plate(&env, false)))
             .when(open_dot, |d| d.child(dot(color::OK)))
             .into_any_element()
     }
 
     fn tab_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // DES-007 §5.3: inset pills, 4 px apart, no separators and no accent line.
         let mut bar = div()
             .h(px(size::TAB_BAR))
             .flex_none()
             .flex()
+            .items_center()
+            .gap(px(4.0))
+            .px(px(4.0))
             .bg(c(color::APP))
             .border_b_1()
             .border_color(c(color::SEPARATOR))
-            .when(!self.sidebar_open, |d| d.pl(px(self.top_inset())));
+            .when(!self.sidebar_open, |d| d.pl(px(self.top_inset().max(4.0))));
         for (i, tab) in self.tabs.iter().enumerate() {
             let active = i == self.active;
             let exited =
@@ -2093,14 +2110,16 @@ impl Workspace {
             // A sign-in card waits in this tab: badge it; the card never takes focus from the active tab.
             let waiting = matches!(tab, Tab::Terminal(t) if t.panes.iter().any(|p| p.view.read(cx).needs_attention(cx)));
             let group: gpui::SharedString = format!("tab-{i}").into();
+            let env = self.tab_env(tab);
+            let prod = env_style(env.as_deref()).is_some_and(|(col, _)| col == color::PROD);
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
                 .relative()
-                .h_full()
+                .h(px(28.0))
                 .flex()
                 .items_center()
-                .border_r_1()
-                .border_color(c(color::SEPARATOR))
+                .rounded(px(size::R_MD))
+                .overflow_hidden()
                 .cursor_pointer()
                 .text_size(px(size::UI_TEXT))
                 .text_color(c(if active {
@@ -2109,18 +2128,13 @@ impl Workspace {
                     color::TEXT_SECONDARY
                 }))
                 .when(active, |d| {
-                    d.bg(c(color::TERMINAL)).child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right_0()
-                            .h(px(2.0))
-                            .bg(c(color::ACCENT)),
-                    )
+                    d.bg(c(color::RAISED))
+                        .border_1()
+                        .border_color(c(color::BORDER))
+                        .shadow(theme::elevation(1))
                 })
                 .when(!active, |d| {
-                    d.hover(|s| s.bg(c(color::SURFACE)).text_color(c(color::TEXT)))
+                    d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
                 })
                 .on_click(cx.listener(move |ws, _, window, cx| ws.activate(i, window, cx)))
                 .when(!home, |d| {
@@ -2133,7 +2147,7 @@ impl Workspace {
                 });
             if home {
                 // Pinned Hosts tab: icon only, never closes (DES-004 §3.2).
-                t = t.w(px(40.0)).flex_none().justify_center().child(icon(
+                t = t.w(px(32.0)).flex_none().justify_center().child(icon(
                     "home",
                     16.0,
                     if active {
@@ -2149,7 +2163,8 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(3.0))
+                    .flex_none()
+                    .rounded(px(size::R_SM))
                     .hover(|s| s.bg(c(color::HOVER)))
                     .when(!active, |d| {
                         d.invisible().group_hover(group.clone(), |s| s.visible())
@@ -2163,13 +2178,19 @@ impl Workspace {
                     .w(px(180.0))
                     .min_w(px(96.0))
                     .flex_shrink(1.0)
-                    .pl(px(11.0))
+                    .pl(px(12.0))
                     .pr(px(6.0))
                     .gap(px(6.0))
-                    .children(
-                        band(self.tab_env(tab).as_deref(), true)
-                            .map(|b| div().absolute().left_0().top_0().bottom_0().child(b)),
-                    )
+                    .children(band(env.as_deref(), true).map(|b| {
+                        div()
+                            .absolute()
+                            .left(px(4.0))
+                            .top(px(6.0))
+                            .bottom(px(6.0))
+                            .rounded(px(2.0))
+                            .overflow_hidden()
+                            .child(b)
+                    }))
                     .child(icon(
                         tab.icon(cx),
                         16.0,
@@ -2186,11 +2207,14 @@ impl Workspace {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .when(active, |d| d.font_weight(FontWeight::SEMIBOLD))
+                            .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                             .when(exited, |d| d.text_color(c(color::TEXT_TERTIARY)))
                             .child(tab.title(cx)),
                     )
-                    .when(exited, |d| d.child(dot(color::WARN)))
+                    .when(prod, |d| d.child(plate("PROD".into(), color::PROD, false)))
+                    .when(exited, |d| {
+                        d.child(icon("disconnected", 14.0, color::TEXT_TERTIARY))
+                    })
                     .when(waiting, |d| d.child(icon("key", 12.0, color::WARN)))
                     .child(close);
             }
@@ -2199,13 +2223,12 @@ impl Workspace {
         bar.child(
             div()
                 .id("new-tab")
-                .ml_1()
-                .self_center()
-                .size(px(ROW_H))
+                .flex_none()
+                .size(px(28.0))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(4.0))
+                .rounded(px(size::R_MD))
                 .cursor_pointer()
                 .hover(|s| s.bg(c(color::HOVER)))
                 .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx)))
@@ -2219,7 +2242,18 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .font_family(theme::MONO_FONT);
+            .font_family(theme::MONO_FONT)
+            .when(self.demo, |d| {
+                d.child(
+                    div()
+                        .id("demo-plate")
+                        .tooltip(crate::files_panel::tip(
+                            "Demo mode: invented hosts on documentation networks. Your saved sessions are not loaded.",
+                            &[],
+                        ))
+                        .child(plate("DEMO".into(), color::LOCAL, false)),
+                )
+            });
         match self.tabs.get(self.active) {
             Some(tab @ Tab::Terminal(t)) => {
                 let v = t.pane().view.read(cx);
@@ -2568,17 +2602,7 @@ impl Render for Workspace {
                             .flex()
                             .flex_col()
                             .child(self.tab_bar(window, cx))
-                            .when_some(self.banner.clone(), |d, b| {
-                                d.child(
-                                    div()
-                                        .px_3()
-                                        .py_1()
-                                        .bg(c(color::WARN))
-                                        .text_color(c(color::ON_FILL))
-                                        .text_size(px(size::UI_SECONDARY))
-                                        .child(b),
-                                )
-                            })
+                            .when_some(self.banner.clone(), |d, b| d.child(self.banner_bar(b, cx)))
                             .child(
                                 div()
                                     .flex_1()
@@ -2918,6 +2942,9 @@ impl Workspace {
             .child(label)
     }
 
+    /// A Hosts card (DES-007 §5.5): 264 × 68, one environment mark (3 px solid left edge + tinted plate).
+    /// Click selects; double-click or Enter connects; Shift connects in a new tab (owner decision D2: a stray
+    /// click must never open a production session).
     fn host_card(
         &self,
         key: usize,
@@ -2927,15 +2954,19 @@ impl Workspace {
     ) -> gpui::AnyElement {
         let open = self.is_open(&e.id);
         let selected = self.selected.as_deref() == Some(e.id.as_str());
+        let light = theme::theme() == theme::Theme::Light;
         let entry = e.clone();
+        let edge = env_style(e.environment.as_deref()).map(|(col, _)| col);
         focusable(div().id(("host-card", key)))
             .w(px(264.0))
-            .h(px(92.0))
+            .h(px(68.0))
             .flex_none()
             .flex()
-            .flex_col()
-            .rounded(px(6.0))
+            .rounded(px(size::R_LG))
+            .overflow_hidden()
             .bg(c(if selected {
+                color::SELECTED
+            } else if light {
                 color::RAISED
             } else {
                 color::SURFACE
@@ -2944,18 +2975,21 @@ impl Workspace {
             .border_color(c(if selected {
                 color::ACCENT
             } else {
-                color::SEPARATOR
+                color::BORDER
             }))
-            .overflow_hidden()
+            .shadow(theme::elevation(1))
             .cursor_pointer()
-            .hover(|s| {
-                s.bg(c(color::RAISED))
-                    .border_color(c(color::SEPARATOR_STRONG))
-            })
+            .when(!selected, |d| d.hover(|s| s.bg(c(color::RAISED))))
             .active(|s| s.bg(c(color::HOVER)))
             .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                 ws.selected = Some(entry.id.clone());
-                ws.open_entry(&entry, ev.modifiers().shift, window, cx);
+                let keyboard = matches!(ev, gpui::ClickEvent::Keyboard(_));
+                if keyboard || ev.click_count() >= 2 {
+                    ws.open_entry(&entry, ev.modifiers().shift, window, cx);
+                } else {
+                    window.focus(&ws.home_focus, cx);
+                }
+                cx.notify();
             }))
             .on_mouse_down(MouseButton::Right, {
                 let id = e.id.clone();
@@ -2964,101 +2998,90 @@ impl Workspace {
                     ws.open_menu(MenuTarget::Session(id.clone()), ev.position, cx)
                 })
             })
-            // The signature environment band (UI_SPEC §17) along the top edge; none when unclassified.
-            .children(band(e.environment.as_deref(), false))
+            .tooltip(crate::files_panel::tip(
+                format!(
+                    "{}  ·  double-click or Enter to connect, ⇧ for a new tab",
+                    e.label()
+                ),
+                &[],
+            ))
+            .child(
+                div()
+                    .w(px(3.0))
+                    .h_full()
+                    .flex_none()
+                    .when_some(edge, |d, col| d.bg(c(col))),
+            )
             .child(
                 div()
                     .flex_1()
-                    .px_3()
+                    .min_w_0()
+                    .pl(px(11.0))
+                    .pr(px(12.0))
                     .flex()
-                    .gap_3()
-                    .items_center()
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(4.0))
                     .child(
                         div()
-                            .size(px(40.0))
-                            .flex_none()
-                            .rounded(px(6.0))
-                            .bg(c(color::HOVER))
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .child(icon(kind_icon(e.kind), 20.0, color::TEXT_SECONDARY)),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap(px(3.0))
+                            .gap_2()
+                            .child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
                             .child(
                                 div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .overflow_hidden()
-                                            .whitespace_nowrap()
-                                            .text_ellipsis()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(c(color::TEXT))
-                                            .child(e.name.clone()),
-                                    )
-                                    .when(open, |d| d.child(dot(color::OK))),
-                            )
-                            .child(
-                                div()
-                                    .flex()
+                                    .flex_1()
                                     .min_w_0()
                                     .overflow_hidden()
                                     .whitespace_nowrap()
-                                    .font_family(theme::MONO_FONT)
-                                    .text_size(px(12.0))
-                                    .text_color(c(color::TEXT_SECONDARY))
-                                    .child(div().flex_none().child(e.label()))
-                                    .when_some(e.jump.clone(), |d, j| {
-                                        d.child(
-                                            div()
-                                                .ml_1()
-                                                .min_w_0()
-                                                .overflow_hidden()
-                                                .whitespace_nowrap()
-                                                .text_ellipsis()
-                                                .text_color(c(color::TEXT_TERTIARY))
-                                                .child(format!("› via {j}")),
-                                        )
-                                    }),
+                                    .text_ellipsis()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(c(color::TEXT))
+                                    .child(e.name.clone()),
                             )
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap_1()
-                                    .items_center()
-                                    .text_size(px(size::CAPTION))
-                                    .text_color(c(color::TEXT_TERTIARY))
-                                    .when_some(e.environment.clone(), |d, env| {
-                                        d.child(env_plate(&env, true))
-                                    })
-                                    .when(e.origin == myxterm_sessions::Origin::SshConfig, |d| {
-                                        d.child(plate(
-                                            "SSH CONFIG".into(),
-                                            color::TEXT_TERTIARY,
-                                            false,
-                                        ))
-                                    })
-                                    .when(show_folder && !e.folder.is_empty(), |d| {
-                                        d.child(
-                                            div()
-                                                .overflow_hidden()
-                                                .whitespace_nowrap()
-                                                .text_ellipsis()
-                                                .child(e.folder.join(" › ")),
-                                        )
-                                    }),
-                            ),
+                            .when(e.origin == myxterm_sessions::Origin::SshConfig, |d| {
+                                d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
+                            })
+                            .when_some(e.environment.clone(), |d, env| {
+                                d.child(env_plate(&env, false))
+                            })
+                            .when(open, |d| d.child(dot(color::OK))),
+                    )
+                    .child(
+                        div()
+                            .pl(px(24.0))
+                            .flex()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(12.0))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(div().flex_none().child(e.label()))
+                            .when_some(e.jump.clone(), |d, j| {
+                                d.child(
+                                    div()
+                                        .ml_1()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .font_family(theme::UI_FONT)
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(format!("via {j}")),
+                                )
+                            })
+                            .when(show_folder && !e.folder.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .ml_2()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .font_family(theme::UI_FONT)
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(e.folder.join(" / ")),
+                                )
+                            }),
                     ),
             )
             .into_any_element()
@@ -3206,15 +3229,21 @@ impl Workspace {
             .into_any_element()
     }
 
+    /// Group header (DES-007 §5.5): name, count, and a plain-text environment summary ("5 prod · 1 staging").
     fn section_header(title: String, lock: bool, entries: &[Entry]) -> gpui::Div {
-        // Environment mix as outlined plates, e.g. PROD 6  STG 4.
-        let mut mix: Vec<(String, usize)> = Vec::new();
+        let mut mix: Vec<(String, u32, usize)> = Vec::new();
         for e in entries {
             if let Some(env) = &e.environment {
-                let l = env_label(env);
-                match mix.iter_mut().find(|(k, _)| *k == l) {
-                    Some((_, n)) => *n += 1,
-                    None => mix.push((l, 1)),
+                let (col, _) =
+                    env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
+                let word = match env_label(env).as_str() {
+                    "PROD" => "prod".to_string(),
+                    "STG" => "staging".to_string(),
+                    other => other.to_lowercase(),
+                };
+                match mix.iter_mut().find(|(k, _, _)| *k == word) {
+                    Some((_, _, n)) => *n += 1,
+                    None => mix.push((word, col, 1)),
                 }
             }
         }
@@ -3222,30 +3251,38 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .text_size(px(size::CAPTION))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(color::TEXT_TERTIARY))
-            .child(icon(
-                if title == "FAVORITES" {
-                    "star"
-                } else {
-                    "folder"
-                },
-                14.0,
-                color::TEXT_TERTIARY,
-            ))
-            .child(div().text_color(c(color::TEXT_SECONDARY)).child(title))
-            .when(lock, |d| d.child(icon("lock", 11.0, color::TEXT_TERTIARY)))
             .child(
                 div()
-                    .font_family(theme::MONO_FONT)
+                    .text_size(px(size::UI_TEXT))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(color::TEXT))
+                    .child(title),
+            )
+            .when(lock, |d| d.child(icon("lock", 12.0, color::TEXT_TERTIARY)))
+            .child(
+                div()
+                    .text_size(px(size::UI_TEXT))
+                    .text_color(c(color::TEXT_TERTIARY))
                     .child(entries.len().to_string()),
             );
-        for (label, n) in mix {
-            let (col, _) =
-                env_style(Some(&label)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
-            d = d.child(plate(format!("{label} {n}"), col, false));
+        let mut summary = div()
+            .ml_2()
+            .flex()
+            .items_center()
+            .gap_3()
+            .text_size(px(size::CAPTION))
+            .text_color(c(color::TEXT_TERTIARY));
+        for (word, col, n) in mix {
+            summary = summary.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(5.0))
+                    .child(div().size(px(6.0)).rounded(px(1.0)).bg(c(col)))
+                    .child(format!("{n} {word}")),
+            );
         }
+        d = d.child(summary);
         d
     }
 
@@ -3283,26 +3320,26 @@ impl Workspace {
             let mut all = saved;
             all.extend(imported);
             if !all.is_empty() {
-                groups.push(("RESULTS".into(), false, all));
+                groups.push(("Results".into(), false, all));
             }
         } else {
             // Favorites first (they also stay in their folder group, like a pinned shortcut).
             let favs: Vec<Entry> = saved.iter().filter(|e| e.favorite).cloned().collect();
             if !favs.is_empty() {
-                groups.push(("FAVORITES".into(), false, favs));
+                groups.push(("Favorites".into(), false, favs));
             }
             for e in saved {
                 let title = e
                     .folder
                     .first()
-                    .map_or_else(|| "OTHER HOSTS".to_string(), |f| f.to_uppercase());
+                    .map_or_else(|| "Other hosts".to_string(), |f| f.clone());
                 match groups.iter_mut().find(|(t, _, _)| *t == title) {
                     Some((_, _, v)) => v.push(e),
                     None => groups.push((title, false, vec![e])),
                 }
             }
             // Unfiled hosts after the folders.
-            if let Some(i) = groups.iter().position(|(t, _, _)| t == "OTHER HOSTS") {
+            if let Some(i) = groups.iter().position(|(t, _, _)| t == "Other hosts") {
                 let g = groups.remove(i);
                 groups.push(g);
             }
@@ -3546,11 +3583,7 @@ impl Workspace {
                             .child(seg("view-list", "list", list, true, cx))
                     })
                     .child(
-                        Self::button("home-local", "terminal", "Local", false)
-                            .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx))),
-                    )
-                    .child(
-                        Self::button("home-import", "import", "Import", false).on_click(cx.listener(
+                        Self::button_kind("home-import", "import", "Import", ButtonKind::Ghost).on_click(cx.listener(
                             |ws, ev: &gpui::ClickEvent, _, cx| {
                                 let at = ev.position() + gpui::point(px(-120.0), px(18.0));
                                 ws.open_menu(MenuTarget::Import, at, cx)
@@ -3810,6 +3843,75 @@ impl Workspace {
     fn close_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editor = None;
         self.activate(self.active, window, cx);
+    }
+
+    /// The banner (DES-007 §5.10): Info is a quiet neutral bar; Warn ("couldn't…", "can't…", "failed…") is a
+    /// tint with a glyph. Both can be dismissed; neither shouts.
+    fn banner_bar(&self, text: String, cx: &mut Context<Self>) -> impl IntoElement {
+        let lower = text.to_lowercase();
+        let warn = [
+            "couldn't",
+            "can't",
+            "cannot",
+            "failed",
+            "error",
+            "not saved",
+            "refused",
+        ]
+        .iter()
+        .any(|w| lower.contains(w));
+        div()
+            .h(px(30.0))
+            .flex_none()
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_size(px(size::UI_SECONDARY))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .map(|d| {
+                if warn {
+                    d.bg(theme::tint(color::WARN)).text_color(c(color::TEXT))
+                } else {
+                    d.bg(c(color::SURFACE)).text_color(c(color::TEXT_SECONDARY))
+                }
+            })
+            .child(icon(
+                if warn { "status-error" } else { "info" },
+                14.0,
+                if warn {
+                    color::WARN
+                } else {
+                    color::TEXT_TERTIARY
+                },
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .child(text),
+            )
+            .child(
+                focusable(div().id("banner-close"))
+                    .size(px(22.0))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(size::R_SM))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                    .on_click(cx.listener(|ws, _, window, cx| {
+                        ws.banner = None;
+                        ws.refocus_active(window, cx);
+                        cx.notify();
+                    }))
+                    .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+            )
     }
 
     /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.

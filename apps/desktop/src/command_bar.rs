@@ -95,7 +95,7 @@ const BUTTONS: [Btn; 10] = [
 ];
 const GROUPS: usize = 4;
 
-const SEARCH_LABEL: &str = "Search commands";
+const SEARCH_LABEL: &str = "Search or connect";
 /// Fixed sizes (logical px) used both to render and to decide what fits.
 const PAD: f32 = 8.0; // row padding at each end
 const ICON_BTN: f32 = 30.0; // icon-only button (16 px icon + padding)
@@ -412,10 +412,13 @@ impl Workspace {
             .into();
             let action = cmd.action;
             let show_label = f.labels[b.group];
-            let fg = match (enabled, multi_on) {
-                (false, _) => color::TEXT_TERTIARY,
-                (true, true) => color::ON_FILL,
-                (true, false) => color::TEXT,
+            // DES-007 §5.2: ghost buttons. Labels secondary, icons tertiary; a checked toggle is an accent tint;
+            // multi-input on stays loud.
+            let fg = match (enabled, multi_on, active) {
+                (false, _, _) => color::TEXT_TERTIARY,
+                (true, true, _) => color::ON_FILL,
+                (true, false, true) => color::ACCENT,
+                (true, false, false) => color::TEXT_SECONDARY,
             };
             row = row.child(
                 focusable(div().id(b.id))
@@ -425,21 +428,20 @@ impl Workspace {
                     .flex_none()
                     .items_center()
                     .gap(px(LABEL_GAP))
-                    .rounded(px(5.0))
+                    .rounded(px(size::R_MD))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(c(fg))
                     // Disabled must read as disabled in every theme (HC tertiary is near white).
                     .when(!enabled, |d| d.opacity(0.45))
                     .when(multi_on, |d| {
                         d.bg(c(color::BROADCAST)).font_weight(FontWeight::SEMIBOLD)
                     })
-                    .when(active, |d| {
-                        d.bg(c(color::SELECTED))
-                            .border_1()
-                            .border_color(c(color::ACCENT))
-                    })
+                    .when(active, |d| d.bg(c(color::SELECTED)))
                     .when(enabled, |d| {
                         d.cursor_pointer()
-                            .when(!multi_on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                            .when(!multi_on && !active, |d| {
+                                d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                            })
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.bar_peek = false;
                                 // A bar click never leaves the keyboard nowhere: back to the pane, then act.
@@ -454,8 +456,8 @@ impl Workspace {
                         16.0,
                         if multi_on {
                             color::ON_FILL
-                        } else if enabled {
-                            color::TEXT_SECONDARY
+                        } else if active {
+                            color::ACCENT
                         } else {
                             color::TEXT_TERTIARY
                         },
@@ -515,17 +517,18 @@ impl Workspace {
                 .flex_none()
                 .items_center()
                 .gap(px(LABEL_GAP))
-                .rounded(px(5.0))
+                .rounded(px(size::R_MD))
                 .cursor_pointer()
+                .bg(c(color::SURFACE))
                 .border_1()
-                .border_color(c(color::SEPARATOR))
-                .text_color(c(color::TEXT_SECONDARY))
+                .border_color(c(color::BORDER))
+                .text_color(c(color::TEXT_TERTIARY))
                 .hover(|s| s.bg(c(color::HOVER)))
                 .tooltip(crate::files_panel::tip(
-                    format!("Command palette  {palette}"),
+                    format!("Search commands and hosts, or type user@host to connect  {palette}"),
                     &[],
                 ))
-                .child(icon("search", 16.0, color::TEXT_SECONDARY))
+                .child(icon("search", 14.0, color::TEXT_TERTIARY))
                 .when(f.search_text, |d| d.child(SEARCH_LABEL))
                 .on_click(cx.listener(|ws, _, window, cx| {
                     ws.bar_peek = false;
