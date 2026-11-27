@@ -40,8 +40,8 @@ id = "APP-002"
 name = "Themes: dark, light, system, high-contrast; curated accents; independent terminal schemes + import"
 area = "app"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "in_progress"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §9; M03 T3.2"
 acceptance = '''
@@ -53,6 +53,7 @@ acceptance = '''
 Regression requirements: REG-025
 '''
 wave = 2
+notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyXterm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started."
 
 [[feature]]
 id = "APP-003"
@@ -358,8 +359,8 @@ id = "TERM-006"
 name = "Scrollback search (plain/regex) with highlighting"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M05 T5.4"
 acceptance = '''
@@ -369,6 +370,7 @@ acceptance = '''
 4. Opening the search overlay sends no resize to the PTY (UI_SPEC §2). [all]
 '''
 wave = 2
+notes = "v0.3 (2026-11-27): find bar (Cmd+F / Ctrl+Shift+F) overlaid top-right, plain/regex, case toggle, match count capped at 1000 ('1000+'), Enter older / Shift+Enter newer, Esc returns focus; highlights all matches near the view, current one emphasised, view scrolls to it; invalid regex shown inline. Session::search/find tests in crates/terminal (case, regex, soft-wrap, scrollback, cap, no resize). Not met yet: acceptance 1 (interim engine keeps 10k lines, no cold tier; measured full 10k x 120 scan 11 ms release on M1 Pro, 100k not measured), acceptance 2 cancellation (search is synchronous and bounded, not cancellable); the find bar's render-level no-resize test needs gpui test-support (not added). Find bar visuals not verified on screen."
 
 [[feature]]
 id = "TERM-007"

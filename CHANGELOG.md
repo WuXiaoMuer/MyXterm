@@ -35,6 +35,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - **PuTTY and SecureCRT session parsers** (`crates/sessions`: `putty::parse_reg` / `parse_unix_dir`, `securecrt::parse_xml` / `parse_ini_dir`): SSH sessions, folders and SSH options, stable ids (idempotent re-import), bounded and fuzz-tested; saved SecureCRT passwords are counted, never read; proxy/firewall settings reported. Import menu not wired yet (SESS-006, SESS-008).
 - **MobaXterm import** (File → Import MobaXterm Sessions…, Hosts → Import): SSH sessions and folders, idempotent, never reads passwords; summary banner.
 - Files panel engine tested on a real host (opt-in `crates/files/tests/lab.rs`): 1 MiB round trip byte-exact over the session's ControlMaster.
+- **Scrollback search** (TERM-006, partial): ⌘F / Ctrl+Shift+F find bar overlaid at the top right of the terminal (never resizes it), plain or regex,
+  case toggle (⌥C / Alt+C) and regex toggle (⌥R / Alt+R), "3 of 41" count capped at 1000+, Enter / ⇧Enter for older / newer match, Esc back to the terminal;
+  all matches near the view highlighted, the current one emphasised and scrolled into view. `Session::search` / `find` / `find_step` in `crates/terminal`.
+- **Default terminal scheme "MyXterm Night"** on the `#101319` terminal plane, plus light and high-contrast variants (`Palette::dark/light/high_contrast`),
+  with a WCAG contrast test (ANSI ≥ 4.5:1, bright black ≥ 3:1, high contrast ≥ 7:1). Terminal padding 8 px × 6 px, snapped to device pixels at any scale.
+- Windows/Linux: Ctrl+Shift+C / Ctrl+Insert copy and Ctrl+Shift+V / Shift+Insert paste in the terminal (plain Ctrl+letter stays with the shell).
 - **v0.2 workstation layout**: Sessions sidebar (Local, Saved with nested folders and environment tags, read-only `~/.ssh/config` import), filter box with keyboard navigation,
   double-click/Enter to connect, open-state dots, ⌘B toggle, ⌘Enter in quick connect saves; `crates/sessions` (TOML store + ssh_config import, 6 tests).
 - Terminal: text input through the macOS input system (correct for all layouts, dead keys, dictation; IME pre-edit drawn at the cursor), wide-character (CJK/emoji) rendering,

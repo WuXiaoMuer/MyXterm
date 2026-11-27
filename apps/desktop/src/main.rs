@@ -53,7 +53,8 @@ actions!(
         NextPane,
         PrevPane,
         CycleLayout,
-        ToggleMultiInput
+        ToggleMultiInput,
+        Find
     ]
 );
 
@@ -103,6 +104,7 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
+        KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
     ];
     if platform::IS_MAC {
         b.push(KeyBinding::new("cmd-m", Minimize, None));
