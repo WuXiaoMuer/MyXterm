@@ -36,13 +36,19 @@ enum Page {
 type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
 
 fn kind_name(k: Kind) -> &'static str {
-    match k {
-        Kind::Ssh => "SSH",
-        Kind::Local => "Local shell",
-        Kind::Serial => "Serial",
-        Kind::Telnet => "Telnet",
-    }
+    k.name()
 }
+
+/// The type tiles, in display order.
+const KINDS: [Kind; 7] = [
+    Kind::Ssh,
+    Kind::Mosh,
+    Kind::Telnet,
+    Kind::Serial,
+    Kind::Rdp,
+    Kind::Vnc,
+    Kind::Local,
+];
 
 const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), Some("lab")];
 
@@ -67,6 +73,19 @@ pub struct SessionEditor {
     baud: Entity<TextInput>,
     break_ms: Entity<TextInput>,
     telnet_port: Entity<TextInput>,
+    rdp_port: Entity<TextInput>,
+    vnc_port: Entity<TextInput>,
+    /// RDP/VNC: full screen, FreeRDP trust-on-first-use, and the saved SSH session carrying a tunnel.
+    fullscreen: bool,
+    cert_tofu: bool,
+    tunnel_via: Option<String>,
+    /// Saved SSH sessions (id, name) offered as tunnel carriers.
+    tunnel_hosts: Vec<(String, String)>,
+    /// Local shell: detected shells (`None` while detecting), and the chosen shell path or WSL distribution.
+    shells: Option<Vec<crate::shells::Profile>>,
+    shell: Option<String>,
+    wsl_distro: Option<String>,
+    _shell_scan: Option<Task<()>>,
     data_bits: u8,
     parity: Parity,
     stop_bits: u8,
@@ -172,6 +191,11 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
         "serial port",
         Some(&old.serial.port),
         Some(&new.serial.port),
+    );
+    diff(
+        "tunnel via",
+        old.desktop.tunnel_via.as_deref(),
+        new.desktop.tunnel_via.as_deref(),
     );
     if old.kind != new.kind {
         out.push(format!(
@@ -296,25 +320,44 @@ impl SessionEditor {
             5,
             cx,
         );
+        let kind_port = |k: Kind| {
+            if e.kind == k {
+                num(e.port)
+            } else {
+                String::new()
+            }
+        };
+        let rdp_port = field("3389", &kind_port(Kind::Rdp), true, 5, cx);
+        let vnc_port = field("5900", &kind_port(Kind::Vnc), true, 5, cx);
         let focus = cx.focus_handle();
         let first = match base.kind {
             Kind::Local => &workdir,
             Kind::Serial => &serial_port,
-            Kind::Ssh | Kind::Telnet => &host,
+            Kind::Ssh | Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Mosh => &host,
         };
         window.focus(&first.focus_handle(cx), cx);
         let mut editor = SessionEditor {
             is_new,
             kind: base.kind,
             page: match base.kind {
-                Kind::Ssh => Page::Advanced,
+                Kind::Ssh | Kind::Mosh => Page::Advanced,
                 Kind::Serial => Page::Serial,
-                Kind::Local | Kind::Telnet => Page::Bookmark,
+                Kind::Local | Kind::Telnet | Kind::Rdp | Kind::Vnc => Page::Bookmark,
             },
             serial_port,
             baud,
             break_ms,
             telnet_port,
+            rdp_port,
+            vnc_port,
+            fullscreen: base.desktop.fullscreen,
+            cert_tofu: base.desktop.cert_tofu,
+            tunnel_via: base.desktop.tunnel_via.clone(),
+            tunnel_hosts: Vec::new(),
+            shells: None,
+            shell: base.shell.clone(),
+            wsl_distro: base.wsl_distro.clone(),
+            _shell_scan: None,
             data_bits: base.serial.data_bits,
             parity: base.serial.parity,
             stop_bits: base.serial.stop_bits,
@@ -351,7 +394,29 @@ impl SessionEditor {
         if editor.kind == Kind::Serial {
             editor.scan_ports(cx);
         }
+        if editor.kind == Kind::Local {
+            editor.scan_shells(cx);
+        }
         editor
+    }
+
+    /// Saved SSH sessions that can carry an RDP/VNC tunnel (id, name).
+    pub fn set_tunnel_hosts(&mut self, hosts: Vec<(String, String)>) {
+        self.tunnel_hosts = hosts;
+    }
+
+    /// Detects local shells off the UI thread (TERM-111: on demand, never at startup).
+    fn scan_shells(&mut self, cx: &mut Context<Self>) {
+        if self.shells.is_some() || self._shell_scan.is_some() {
+            return;
+        }
+        self._shell_scan = Some(cx.spawn(async move |this, cx| {
+            let found = cx.background_spawn(async { crate::shells::detect() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.shells = Some(found);
+                cx.notify();
+            });
+        }));
     }
 
     /// Lists serial ports off the UI thread (SER-001: on demand, never polled).
@@ -409,8 +474,71 @@ impl SessionEditor {
                 {
                     return Err("start directory can't contain control characters".into());
                 }
+                e.shell = self.shell.clone();
+                e.wsl_distro = self.wsl_distro.clone();
+                if let Some(d) = &e.wsl_distro
+                    && !crate::shells::valid_wsl_distro(d)
+                {
+                    return Err(format!("invalid WSL distribution name `{d}`"));
+                }
+                if let Some(s) = &e.shell
+                    && !std::path::Path::new(s).is_absolute()
+                {
+                    return Err(format!("shell `{s}` isn't an absolute path"));
+                }
+                let default_name = match (&e.wsl_distro, &e.shell) {
+                    (Some(d), _) => format!("WSL {d}"),
+                    (None, Some(s)) => crate::shells::display_name(s),
+                    (None, None) => "Local shell".into(),
+                };
+                e.name = none_if_empty(self.text(&self.name, cx)).unwrap_or(default_name);
+            }
+            Kind::Rdp | Kind::Vnc => {
+                let rdp = self.kind == Kind::Rdp;
+                e.host = self.text(&self.host, cx).trim().to_string();
+                e.user = if rdp {
+                    none_if_empty(self.text(&self.user, cx))
+                } else {
+                    None
+                };
+                let (field, default) = if rdp {
+                    (&self.rdp_port, myxterm_sessions::RDP_PORT)
+                } else {
+                    (&self.vnc_port, myxterm_sessions::VNC_PORT)
+                };
+                e.port = parse_num::<u16>("port", &self.text(field, cx))?.filter(|p| *p != default);
+                e.jump = None;
+                e.identity_file = None;
+                e.credential = None;
+                e.ssh = Default::default();
+                e.desktop = myxterm_sessions::DesktopOptions {
+                    tunnel_via: self.tunnel_via.clone(),
+                    fullscreen: rdp && self.fullscreen,
+                    cert_tofu: rdp && self.cert_tofu,
+                };
+                let t = crate::remote_desktop::target(&e)?;
                 e.name = none_if_empty(self.text(&self.name, cx))
-                    .unwrap_or_else(|| "Local shell".into());
+                    .unwrap_or_else(|| format!("{} {}", kind_name(self.kind), t.host));
+            }
+            Kind::Mosh => {
+                e.host = self.text(&self.host, cx).trim().to_string();
+                e.user = none_if_empty(self.text(&self.user, cx));
+                e.port = parse_num("port", &self.text(&self.port, cx))?.filter(|p| *p != 22);
+                e.identity_file = none_if_empty(self.text(&self.key, cx));
+                e.jump = None;
+                e.credential = None;
+                e.ssh = Default::default();
+                // The same checks mosh will apply when the tab opens (host, user, port, key path characters).
+                connect::mosh_command(
+                    &e,
+                    std::path::Path::new("mosh"),
+                    "ssh",
+                    None,
+                    &[("LANG", Some("C.UTF-8"))],
+                )?;
+                let t = connect::from_entry(&e)?;
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("mosh {}", t.label()));
             }
             Kind::Serial => {
                 e.host = String::new();
@@ -632,26 +760,27 @@ impl SessionEditor {
     }
 
     fn type_tile(&self, kind: Kind, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let (id, icon_name, text, sub) = match kind {
-            Kind::Ssh => ("kind-ssh", "server", "SSH", "terminal + files"),
-            Kind::Local => (
-                "kind-local",
-                "terminal",
-                "Local shell",
-                crate::platform::local_label(),
-            ),
-            Kind::Serial => ("kind-serial", "plug", "Serial", "console port"),
-            Kind::Telnet => ("kind-telnet", "globe", "Telnet", "unencrypted"),
+        let (id, text, sub) = match kind {
+            Kind::Ssh => ("kind-ssh", "SSH", "terminal + files"),
+            Kind::Local => ("kind-local", "Local shell", crate::platform::local_label()),
+            Kind::Serial => ("kind-serial", "Serial", "console port"),
+            Kind::Telnet => ("kind-telnet", "Telnet", "unencrypted"),
+            Kind::Mosh => ("kind-mosh", "Mosh", "roaming SSH"),
+            Kind::Rdp => ("kind-rdp", "RDP", "system client"),
+            Kind::Vnc => ("kind-vnc", "VNC", "system viewer"),
         };
+        let icon_name = crate::workspace::kind_icon(kind);
         let on = self.kind == kind;
-        div()
-            .id(id)
-            .w(px(132.0))
+        crate::workspace::focusable(div().id(id))
+            // Seven types fit one row in the 760 px sheet (Fable UI R2 #5: keep the editor short).
+            .w(px(92.0))
             .h(px(56.0))
-            .px_3()
+            .px_1()
             .flex()
+            .flex_col()
             .items_center()
-            .gap_3()
+            .justify_center()
+            .gap(px(2.0))
             .rounded(px(8.0))
             .cursor_pointer()
             .border_1()
@@ -669,13 +798,14 @@ impl SessionEditor {
                     Kind::Local => {
                         this.page = Page::Bookmark;
                         window.focus(&this.workdir.focus_handle(cx), cx);
+                        this.scan_shells(cx);
                     }
                     Kind::Serial => {
                         this.page = Page::Serial;
                         window.focus(&this.serial_port.focus_handle(cx), cx);
                         this.scan_ports(cx);
                     }
-                    Kind::Telnet => {
+                    Kind::Telnet | Kind::Rdp | Kind::Vnc => {
                         this.page = Page::Bookmark;
                         window.focus(&this.host.focus_handle(cx), cx);
                     }
@@ -685,12 +815,18 @@ impl SessionEditor {
                         }
                         window.focus(&this.host.focus_handle(cx), cx);
                     }
+                    Kind::Mosh => {
+                        if matches!(this.page, Page::Serial | Page::Network) {
+                            this.page = Page::Advanced;
+                        }
+                        window.focus(&this.host.focus_handle(cx), cx);
+                    }
                 }
                 cx.notify();
             }))
             .child(icon(
                 icon_name,
-                20.0,
+                18.0,
                 if on {
                     color::ACCENT
                 } else {
@@ -699,21 +835,17 @@ impl SessionEditor {
             ))
             .child(
                 div()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(px(size::UI_TEXT))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(color::TEXT))
-                            .child(text),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(sub),
-                    ),
+                    .text_size(px(size::UI_TEXT))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(color::TEXT))
+                    .child(text),
+            )
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .whitespace_nowrap()
+                    .child(sub),
             )
             .into_any_element()
     }
@@ -790,6 +922,17 @@ impl SessionEditor {
                         ),
                     None,
                 ))
+                .when(self.kind == Kind::Mosh, |d| {
+                    d.child(
+                        div()
+                            .pl(px(162.0))
+                            .pt_1()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child("Mosh signs in with ssh (keys, agent, or a password typed in the tab), then switches to UDP 60000–61000. The host needs mosh-server; jump hosts aren't supported."),
+                    )
+                })
+                .when(self.kind == Kind::Ssh, |d| d
                 .child(Self::row("Remote command", self.remote_cmd.clone(), None))
                 .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.keepalive.clone()), Some("sends a probe when idle")))
                 .child(
@@ -808,7 +951,7 @@ impl SessionEditor {
                             |t| t.agent = !t.agent,
                             cx,
                         )),
-                )
+                ))
                 .into_any_element(),
             Page::Network => body
                 .child(Self::row("Jump hosts", self.jump.clone(), Some("ProxyJump, in order")))
@@ -1218,11 +1361,243 @@ impl SessionEditor {
             )
     }
 
+    /// RDP / VNC basic settings: host, user (RDP), port, display options and the optional SSH tunnel (SESS-111).
+    fn desktop_basic(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let rdp = self.kind == Kind::Rdp;
+        let mut fields = div().flex().gap_3().child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(Self::field("Remote host *", &self.host)),
+        );
+        if rdp {
+            fields = fields.child(
+                div()
+                    .w(px(180.0))
+                    .flex_none()
+                    .child(Self::field("Username", &self.user)),
+            );
+        }
+        fields = fields.child(div().w(px(76.0)).flex_none().child(Self::field(
+            "Port",
+            if rdp { &self.rdp_port } else { &self.vnc_port },
+        )));
+
+        let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
+            Self::chip(
+                SharedString::from(format!("via-{}", id.as_deref().unwrap_or("-"))),
+                label,
+                on,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.tunnel_via = id.clone();
+                this.error = None;
+                this.confirm = None;
+                cx.notify();
+            }))
+        };
+        let mut vias = div().flex().flex_wrap().gap_1().child(chip(
+            None,
+            "Direct".into(),
+            self.tunnel_via.is_none(),
+            cx,
+        ));
+        for (id, name) in self.tunnel_hosts.iter().take(12) {
+            let on = self.tunnel_via.as_deref() == Some(id.as_str());
+            vias = vias.child(chip(Some(id.clone()), format!("via {name}"), on, cx));
+        }
+        let missing = self
+            .tunnel_via
+            .as_ref()
+            .is_some_and(|id| !self.tunnel_hosts.iter().any(|(i, _)| i == id));
+        let via_hint = if missing {
+            "This session's tunnel host no longer exists. Pick another or Direct."
+        } else if self.tunnel_hosts.is_empty() {
+            "Save an SSH session first to tunnel through it."
+        } else {
+            "Through SSH: a local forward to this host's port, then the client connects to 127.0.0.1. Keys or agent only."
+        };
+
+        let mut checks = div().flex().flex_wrap().gap_x_6();
+        if rdp {
+            checks = checks
+                .child(Self::checkbox(
+                    "o-fullscreen",
+                    self.fullscreen,
+                    "Full screen",
+                    None,
+                    |t| t.fullscreen = !t.fullscreen,
+                    cx,
+                ))
+                .child(Self::checkbox(
+                    "o-tofu",
+                    self.cert_tofu,
+                    "FreeRDP: trust the certificate on first use",
+                    Some("only the first certificate is trusted"),
+                    |t| t.cert_tofu = !t.cert_tofu,
+                    cx,
+                ));
+        }
+        let client = match (crate::remote_desktop::Os::current(), rdp) {
+            (crate::remote_desktop::Os::Mac, true) => {
+                "Opens in Microsoft's Windows App (or FreeRDP from Homebrew). It asks for the password; MyXterm never stores or passes one."
+            }
+            (crate::remote_desktop::Os::Mac, false) => {
+                "Opens in Screen Sharing. It asks for the password; MyXterm never stores or passes one."
+            }
+            (crate::remote_desktop::Os::Windows, true) => {
+                "Opens in Remote Desktop Connection (mstsc). It asks for the password; MyXterm never stores or passes one."
+            }
+            (crate::remote_desktop::Os::Windows, false) => {
+                "Opens in TigerVNC, RealVNC, TightVNC or UltraVNC if installed. The viewer asks for the password."
+            }
+            (crate::remote_desktop::Os::Linux, true) => {
+                "Opens in Remmina or FreeRDP if installed. The client asks for the password; MyXterm never passes one."
+            }
+            (crate::remote_desktop::Os::Linux, false) => {
+                "Opens in vncviewer (TigerVNC) or Remmina if installed. The viewer asks for the password."
+            }
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(fields)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(Self::label("Connect"))
+                    .child(vias)
+                    .child(
+                        div()
+                            .text_size(px(11.0))
+                            .text_color(c(if missing {
+                                color::WARN
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
+                            .child(via_hint),
+                    ),
+            )
+            .when(rdp, |d| d.child(checks))
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(client),
+            )
+    }
+
+    /// Local shell picker (TERM-111): the platform default, every detected shell, and WSL distributions on Windows.
+    fn shell_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let chip = |key: String,
+                    label: String,
+                    on: bool,
+                    shell: Option<String>,
+                    wsl: Option<String>,
+                    cx: &mut Context<Self>| {
+            Self::chip(SharedString::from(key), label, on, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.shell = shell.clone();
+                    this.wsl_distro = wsl.clone();
+                    this.error = None;
+                    cx.notify();
+                },
+            ))
+        };
+        let default = format!("Default · {}", crate::platform::local_shell().2);
+        let none_chosen = self.shell.is_none() && self.wsl_distro.is_none();
+        let mut row = div().flex().flex_wrap().gap_1().child(chip(
+            "sh-default".into(),
+            default,
+            none_chosen,
+            None,
+            None,
+            cx,
+        ));
+        let mut listed = false;
+        let status = match &self.shells {
+            None => Some("Looking for shells…"),
+            Some(found) => {
+                for (i, p) in found.iter().take(24).enumerate() {
+                    let on = match &p.wsl_distro {
+                        Some(d) => self.wsl_distro.as_deref() == Some(d.as_str()),
+                        None => {
+                            self.wsl_distro.is_none()
+                                && self.shell.as_deref() == Some(p.path.as_str())
+                        }
+                    };
+                    listed |= on;
+                    let (shell, wsl) = match &p.wsl_distro {
+                        Some(d) => (None, Some(d.clone())),
+                        None => (Some(p.path.clone()), None),
+                    };
+                    row = row.child(chip(format!("sh-{i}"), p.name.clone(), on, shell, wsl, cx));
+                }
+                None
+            }
+        };
+        // A saved choice that detection didn't find stays visible (and selected), marked as missing.
+        let saved_missing = !none_chosen && !listed && self.shells.is_some();
+        if saved_missing {
+            let label = match (&self.wsl_distro, &self.shell) {
+                (Some(d), _) => format!("WSL · {d} (not found)"),
+                (None, Some(s)) => format!("{s} (not found)"),
+                (None, None) => String::new(),
+            };
+            row = row.child(chip(
+                "sh-saved".into(),
+                label,
+                true,
+                self.shell.clone(),
+                self.wsl_distro.clone(),
+                cx,
+            ));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label("Shell"))
+            .child(row)
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(if saved_missing {
+                        color::WARN
+                    } else {
+                        color::TEXT_TERTIARY
+                    }))
+                    .child(match status {
+                        Some(s) => s.to_string(),
+                        None if saved_missing => {
+                            "The saved shell isn't on this machine; the default shell opens instead.".into()
+                        }
+                        None if cfg!(windows) => {
+                            "WSL distributions open with wsl.exe -d <name>; their start directory is ~ or an absolute Linux path.".into()
+                        }
+                        None => "Shells from /etc/shells and PATH; they start as login shells.".into(),
+                    }),
+            )
+    }
+
     fn preview(&self, cx: &App) -> Option<String> {
         match self.build(cx) {
             Ok(e) if e.kind == Kind::Ssh => connect::from_entry(&e)
                 .ok()
                 .map(|t| connect::display_command(&t)),
+            Ok(e) if e.kind == Kind::Mosh => connect::mosh_command(
+                &e,
+                std::path::Path::new("mosh"),
+                "ssh",
+                None,
+                &[("LANG", Some("C.UTF-8"))],
+            )
+            .ok()
+            .map(|c| connect::display_mosh(&c)),
             _ => None,
         }
     }
@@ -1237,7 +1612,8 @@ impl Render for SessionEditor {
         };
         let preview = self.preview(cx);
         let basic = match self.kind {
-            Kind::Ssh => div()
+            Kind::Rdp | Kind::Vnc => self.desktop_basic(cx),
+            Kind::Ssh | Kind::Mosh => div()
                 .flex()
                 .gap_3()
                 .child(
@@ -1260,32 +1636,10 @@ impl Render for SessionEditor {
                 ),
             Kind::Local => div()
                 .flex()
-                .gap_3()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Self::field("Start directory", &self.workdir)),
-                )
-                .child(
-                    div()
-                        .w(px(180.0))
-                        .flex_none()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .child(Self::label("Shell"))
-                        .child(
-                            div()
-                                .h(px(28.0))
-                                .flex()
-                                .items_center()
-                                .font_family(theme::MONO_FONT)
-                                .text_size(px(size::UI_TEXT))
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child(crate::platform::local_shell().0),
-                        ),
-                ),
+                .flex_col()
+                .gap_2()
+                .child(Self::field("Start directory", &self.workdir))
+                .child(self.shell_picker(cx)),
             Kind::Serial => self.serial_basic(cx),
             Kind::Telnet => div()
                 .flex()
@@ -1353,6 +1707,9 @@ impl Render for SessionEditor {
             tabs = tabs
                 .child(self.page_tab(Page::Advanced, "Advanced SSH", cx))
                 .child(self.page_tab(Page::Network, "Network", cx));
+        }
+        if self.kind == Kind::Mosh {
+            tabs = tabs.child(self.page_tab(Page::Advanced, "SSH login", cx));
         }
         if self.kind == Kind::Serial {
             tabs = tabs.child(self.page_tab(Page::Serial, "Serial settings", cx));
@@ -1504,11 +1861,9 @@ impl Render for SessionEditor {
                         div()
                             .px_5()
                             .flex()
+                            .flex_wrap()
                             .gap_2()
-                            .child(self.type_tile(Kind::Ssh, cx))
-                            .child(self.type_tile(Kind::Telnet, cx))
-                            .child(self.type_tile(Kind::Serial, cx))
-                            .child(self.type_tile(Kind::Local, cx)),
+                            .children(KINDS.map(|k| self.type_tile(k, cx))),
                     )
                     // Basic settings
                     .child(
@@ -1529,7 +1884,7 @@ impl Render for SessionEditor {
                         div()
                             .px_5()
                             .pt_3()
-                            .min_h(px(236.0))
+                            .min_h(px(200.0))
                             .flex()
                             .flex_col()
                             .child(tabs)

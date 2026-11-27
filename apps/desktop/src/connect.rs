@@ -144,7 +144,7 @@ pub fn control_dir() -> Option<std::path::PathBuf> {
     None // Windows OpenSSH has no ControlMaster; the russh transport (M06) provides sharing there.
 }
 
-fn valid_host(h: &str) -> bool {
+pub(crate) fn valid_host(h: &str) -> bool {
     !h.is_empty()
         && h.len() <= 253
         && !h.starts_with('-')
@@ -152,7 +152,7 @@ fn valid_host(h: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '%'))
 }
 
-fn valid_user(u: &str) -> bool {
+pub(crate) fn valid_user(u: &str) -> bool {
     !u.is_empty()
         && u.len() <= 64
         && !u.starts_with('-')
@@ -161,7 +161,7 @@ fn valid_user(u: &str) -> bool {
 }
 
 /// `[user@]host[:port]` or `[user@][ipv6]:port`.
-fn parse_destination(d: &str) -> Result<(Option<String>, String, Option<u16>), String> {
+pub(crate) fn parse_destination(d: &str) -> Result<(Option<String>, String, Option<u16>), String> {
     let (user, rest) = match d.rsplit_once('@') {
         Some((u, r)) => (Some(u.to_string()), r),
         None => (None, d),
@@ -340,6 +340,132 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
     })
 }
 
+/// Characters mosh's `--ssh` value may hold. Mosh splits that value into words itself, so anything that could
+/// change the split (spaces, quotes, backslashes) or mean something to a shell is refused rather than escaped.
+fn mosh_word(w: &str) -> bool {
+    !w.is_empty()
+        && w.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-' | '_' | '~' | ':' | '+' | '@')
+        })
+}
+
+/// Install hint when `mosh` isn't found.
+pub fn mosh_install_hint() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "mosh isn't installed. Install it with Homebrew (brew install mosh) or MacPorts (sudo port install mosh)."
+    } else if cfg!(windows) {
+        "mosh isn't available for Windows. Run it in a WSL distribution (sudo apt install mosh) from a WSL local shell session."
+    } else {
+        "mosh isn't installed. Install it with your package manager (sudo apt install mosh, sudo dnf install mosh)."
+    }
+}
+
+/// Mosh (PROTO-002): `mosh --ssh=<ssh -p N [-i key]> -- user@host`, one argv element per word. The `--ssh` value is
+/// built only from validated fields (port number, key path in a strict character set), never from free text.
+/// `mosh_dir` goes first on `PATH` so mosh finds its `mosh-client` even when the app was started with a minimal
+/// `PATH` (Finder, desktop launchers); a UTF-8 locale is set when none is (mosh refuses to start without one).
+pub fn mosh_command(
+    e: &Entry,
+    mosh: &std::path::Path,
+    ssh_program: &str,
+    path_var: Option<&str>,
+    locale: &[(&str, Option<&str>)],
+) -> Result<Command, String> {
+    let t = from_entry(e)?;
+    if t.jump.is_some() {
+        return Err("mosh can't use jump hosts: its UDP traffic goes straight to the host".into());
+    }
+    let ssh = if mosh_word(ssh_program) {
+        ssh_program
+    } else {
+        "ssh"
+    };
+    let mut words = vec![ssh.to_string()];
+    if let Some(p) = t.port {
+        words.extend(["-p".to_string(), p.to_string()]);
+    }
+    if let Some(i) = &t.identity_file {
+        if !mosh_word(i) || i.starts_with('-') {
+            return Err(
+                "mosh: the key file path can only use letters, digits and / . - _ ~ (no spaces or quotes)".into(),
+            );
+        }
+        words.extend(["-i".to_string(), i.clone()]);
+    }
+    let mut env = Vec::new();
+    if let Some(dir) = mosh.parent().filter(|d| !d.as_os_str().is_empty()) {
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        let path = match path_var.filter(|p| !p.is_empty()) {
+            Some(p) => format!("{}{sep}{p}", dir.display()),
+            None => dir.display().to_string(),
+        };
+        env.push(("PATH".to_string(), path));
+    }
+    let utf8 = |v: &Option<&str>| {
+        v.is_some_and(|v| {
+            let v = v.to_ascii_lowercase();
+            v.contains("utf-8") || v.contains("utf8")
+        })
+    };
+    // POSIX precedence: LC_ALL, then LC_CTYPE, then LANG.
+    let effective = locale
+        .iter()
+        .find(|(_, v)| v.is_some_and(|v| !v.is_empty()))
+        .map(|(_, v)| *v);
+    if !effective.is_some_and(|v| utf8(&v)) {
+        let lang = if cfg!(target_os = "macos") {
+            "en_US.UTF-8"
+        } else {
+            "C.UTF-8"
+        };
+        env.push(("LC_ALL".to_string(), lang.to_string()));
+    }
+    Ok(Command {
+        program: Some(mosh.to_string_lossy().into_owned()),
+        args: vec![
+            format!("--ssh={}", words.join(" ")),
+            "--".into(),
+            t.destination(),
+        ],
+        env,
+        ..Default::default()
+    })
+}
+
+/// The mosh tab of a saved session on this machine: the command and the identity label, or why it can't run.
+pub fn mosh_session(e: &Entry) -> Result<(Command, String), String> {
+    let mosh =
+        crate::platform::find_program("mosh").ok_or_else(|| mosh_install_hint().to_string())?;
+    let path = std::env::var("PATH").ok();
+    let vars = ["LC_ALL", "LC_CTYPE", "LANG"].map(|k| (k, std::env::var(k).ok()));
+    let locale: Vec<(&str, Option<&str>)> = vars.iter().map(|(k, v)| (*k, v.as_deref())).collect();
+    let cmd = mosh_command(
+        e,
+        &mosh,
+        &crate::platform::ssh_program(),
+        path.as_deref(),
+        &locale,
+    )?;
+    let label = from_entry(e)?.label();
+    Ok((cmd, label))
+}
+
+/// The mosh command line for the editor preview (display only).
+pub fn display_mosh(cmd: &Command) -> String {
+    let mut out = String::from("mosh");
+    for a in &cmd.args {
+        out.push(' ');
+        if a.contains(' ') {
+            out.push('\'');
+            out.push_str(a);
+            out.push('\'');
+        } else {
+            out.push_str(a);
+        }
+    }
+    out
+}
+
 /// The equivalent OpenSSH command line, for the editor preview and "Copy as ssh command" (display only: we never
 /// run it through a shell). Arguments with spaces or quotes are single-quoted.
 pub fn display_command(t: &SshTarget) -> String {
@@ -476,6 +602,72 @@ mod tests {
         assert!(bad(&|e| e.ssh.keepalive_secs = Some(0)));
         assert!(bad(&|e| e.port = Some(0)));
         assert!(from_entry(&base).is_ok());
+    }
+
+    #[test]
+    fn mosh_builds_one_ssh_argument_from_validated_fields() {
+        let mut e = myxterm_sessions::entry("roam", "dev.example", Some("me"), Some(2222));
+        e.kind = myxterm_sessions::Kind::Mosh;
+        let mosh = std::path::Path::new("/opt/homebrew/bin/mosh");
+        let utf8 = [
+            ("LC_ALL", None),
+            ("LC_CTYPE", None),
+            ("LANG", Some("en_GB.UTF-8")),
+        ];
+        let c = mosh_command(&e, mosh, "/usr/bin/ssh", Some("/usr/bin:/bin"), &utf8).expect("ok");
+        assert_eq!(c.program.as_deref(), Some("/opt/homebrew/bin/mosh"));
+        assert_eq!(
+            c.args,
+            ["--ssh=/usr/bin/ssh -p 2222", "--", "me@dev.example"]
+        );
+        let path = c
+            .env
+            .iter()
+            .find(|(k, _)| k == "PATH")
+            .map(|(_, v)| v.as_str());
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        assert_eq!(
+            path,
+            Some(format!("/opt/homebrew/bin{sep}/usr/bin:/bin").as_str())
+        );
+        assert!(
+            !c.env.iter().any(|(k, _)| k == "LC_ALL"),
+            "a UTF-8 locale is kept"
+        );
+        assert_eq!(
+            display_mosh(&c),
+            "mosh '--ssh=/usr/bin/ssh -p 2222' -- me@dev.example"
+        );
+
+        // No UTF-8 locale: one is set, since mosh refuses to start without it.
+        let c = mosh_command(&e, mosh, "/usr/bin/ssh", None, &[("LANG", Some("C"))]).expect("ok");
+        assert!(
+            c.env
+                .iter()
+                .any(|(k, v)| k == "LC_ALL" && v.ends_with("UTF-8"))
+        );
+
+        // A key file joins the --ssh value only in a strict character set.
+        e.identity_file = Some("~/.ssh/id_ed25519".into());
+        let c = mosh_command(&e, mosh, "/usr/bin/ssh", None, &utf8).expect("ok");
+        assert_eq!(c.args[0], "--ssh=/usr/bin/ssh -p 2222 -i ~/.ssh/id_ed25519");
+        for bad in ["~/my keys/id", "~/k\"; touch x", "-oProxyCommand=x", "a'b"] {
+            e.identity_file = Some(bad.into());
+            assert!(
+                mosh_command(&e, mosh, "/usr/bin/ssh", None, &utf8).is_err(),
+                "{bad}"
+            );
+        }
+        e.identity_file = None;
+        // An ssh path mosh would split is replaced by plain `ssh`.
+        let c = mosh_command(&e, mosh, "C:\\Program Files\\ssh.exe", None, &utf8).expect("ok");
+        assert_eq!(c.args[0], "--ssh=ssh -p 2222");
+        // Validation is the SSH one; jump hosts are refused.
+        e.host = "-oProxyCommand=x".into();
+        assert!(mosh_command(&e, mosh, "ssh", None, &utf8).is_err());
+        e.host = "dev.example".into();
+        e.jump = Some("bastion".into());
+        assert!(mosh_command(&e, mosh, "ssh", None, &utf8).is_err());
     }
 
     #[test]

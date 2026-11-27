@@ -129,6 +129,7 @@ impl Tab {
                 Identity::Ssh(_) => "server",
                 Identity::Serial { .. } => "plug",
                 Identity::Telnet { .. } => "globe",
+                Identity::Mosh { .. } => "server",
             },
         }
     }
@@ -224,6 +225,8 @@ pub struct Workspace {
     pending_close: Option<Vec<usize>>,
     /// The tunnel manager outlives its tab: closing the tab never stops running tunnels.
     tunnels: Option<Entity<TunnelsView>>,
+    /// RDP/VNC launcher (SESS-111), created on first use; owns the tunnels it starts.
+    desktops: Option<Entity<crate::remote_desktop::Launcher>>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
     pending_quit: bool,
     /// Command palette (⌘⇧P / Ctrl+Shift+P): commands and hosts in one fuzzy list.
@@ -265,6 +268,18 @@ fn local_command(dir: Option<std::path::PathBuf>) -> Command {
 
 fn shell_name() -> String {
     crate::platform::local_shell().2
+}
+
+/// Sidebar, card and palette icon of a session type.
+pub(crate) fn kind_icon(k: Kind) -> &'static str {
+    match k {
+        Kind::Ssh | Kind::Mosh => "server",
+        Kind::Local => "terminal",
+        Kind::Serial => "plug",
+        Kind::Telnet => "globe",
+        Kind::Rdp => "desktop",
+        Kind::Vnc => "monitor",
+    }
 }
 
 fn target_of(e: &Entry) -> SshTarget {
@@ -323,6 +338,7 @@ impl Workspace {
             pending_close: None,
             pending_quit: false,
             tunnels: None,
+            desktops: None,
             palette: None,
             home_list: None,
             close_focus: cx.focus_handle(),
@@ -381,18 +397,15 @@ impl Workspace {
             return;
         }
         if entry.kind == Kind::Local {
-            let dir = entry.working_dir.as_deref().map(|d| {
-                match (d.strip_prefix("~/"), crate::platform::home_dir()) {
-                    (Some(rest), Some(h)) => h.join(rest),
-                    _ => std::path::PathBuf::from(d),
-                }
-            });
-            let cmd = local_command(dir);
+            // The session's shell or WSL distribution (TERM-111), re-checked now; a vanished shell falls back to
+            // the default with a notice.
+            let (cmd, shell, notice) = crate::shells::session_command(entry);
+            if notice.is_some() {
+                self.banner = notice;
+            }
             self.open_terminal(
                 cmd,
-                Identity::Local {
-                    shell: shell_name(),
-                },
+                Identity::Local { shell },
                 Some(entry.id.clone()),
                 window,
                 cx,
@@ -400,6 +413,26 @@ impl Workspace {
             return;
         }
         match entry.kind {
+            Kind::Rdp | Kind::Vnc => {
+                self.open_remote_desktop(entry, cx);
+                return;
+            }
+            Kind::Mosh => {
+                match connect::mosh_session(entry) {
+                    Ok((cmd, label)) => self.open_terminal(
+                        cmd.clone(),
+                        Identity::Mosh { label, launch: cmd },
+                        Some(entry.id.clone()),
+                        window,
+                        cx,
+                    ),
+                    Err(m) => {
+                        self.banner = Some(format!("Can't open \"{}\": {m}", entry.name));
+                        cx.notify();
+                    }
+                }
+                return;
+            }
             Kind::Serial => {
                 if entry.serial.port.trim().is_empty() {
                     self.banner = Some(format!(
@@ -438,6 +471,39 @@ impl Workspace {
             window,
             cx,
         );
+    }
+
+    /// RDP/VNC (SESS-111): hands the session to the system client; no tab opens. The outcome (or the PROD
+    /// confirmation request) arrives as a banner notice.
+    fn open_remote_desktop(&mut self, entry: &Entry, cx: &mut Context<Self>) {
+        let via = entry
+            .desktop
+            .tunnel_via
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .cloned();
+        let launcher = match &self.desktops {
+            Some(l) => l.clone(),
+            None => {
+                let l = cx.new(crate::remote_desktop::Launcher::new);
+                let sub = cx.subscribe(&l, |ws, _, n: &crate::remote_desktop::Notice, cx| {
+                    ws.banner = Some(n.0.clone());
+                    cx.notify();
+                });
+                self._subs.push(sub);
+                self.desktops = Some(l.clone());
+                l
+            }
+        };
+        launcher.update(cx, |l, cx| l.open(entry, via.as_ref(), cx));
+    }
+
+    /// The command a split or duplicate of a local pane runs: its saved session's shell, else the default shell.
+    fn local_pane_command(&self, session: Option<&str>) -> Command {
+        match session.and_then(|id| self.entry_by_id(id)) {
+            Some(e) if e.kind == Kind::Local => crate::shells::session_command(e).0,
+            _ => local_command(None),
+        }
     }
 
     /// Opens a serial or telnet tab (SER-001, PROTO-001). The tab appears at once; connecting happens off the UI
@@ -607,7 +673,13 @@ impl Workspace {
         let made = match &identity {
             Identity::Ssh(target) => self.new_pane(target.command(), identity, session, window, cx),
             Identity::Local { .. } => {
-                self.new_pane(local_command(None), identity, session, window, cx)
+                let cmd = self.local_pane_command(session.as_deref());
+                self.new_pane(cmd, identity, session, window, cx)
+            }
+            // Another mosh session to the same host.
+            Identity::Mosh { launch, .. } => {
+                let cmd = launch.clone();
+                self.new_pane(cmd, identity, session, window, cx)
             }
             // A serial port can only be opened once.
             Identity::Serial { port, .. } => Err(std::io::Error::new(
@@ -676,7 +748,8 @@ impl Workspace {
         let session = p.session.clone();
         let cmd = match &identity {
             Identity::Ssh(target) => target.command(),
-            Identity::Local { .. } => local_command(None),
+            Identity::Local { .. } => self.local_pane_command(session.as_deref()),
+            Identity::Mosh { launch, .. } => launch.clone(),
             Identity::Serial { .. } => {
                 self.banner = Some("A serial port can only be open in one tab.".into());
                 cx.notify();
@@ -1710,10 +1783,8 @@ impl Workspace {
             .child(icon(
                 match self.entry_by_id(&id).map(|e| e.kind) {
                     _ if id == "local" => "terminal",
-                    Some(Kind::Local) => "terminal",
-                    Some(Kind::Serial) => "plug",
-                    Some(Kind::Telnet) => "globe",
-                    _ => "server",
+                    Some(k) => kind_icon(k),
+                    None => "server",
                 },
                 16.0,
                 color::TEXT_SECONDARY,
@@ -2091,6 +2162,18 @@ impl Workspace {
                                     .text_color(c(color::WARN))
                                     .child("TELNET · unencrypted"),
                             );
+                    }
+                    Identity::Mosh { label, .. } => {
+                        if let Some(env) = self.tab_env(tab) {
+                            left = left.child(env_plate(&env, true));
+                        }
+                        left = left
+                            .child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(label.clone()),
+                            )
+                            .child("MOSH");
                     }
                 }
                 left = left.child(format!("{cols}×{rows}")).child("UTF-8");
@@ -2709,7 +2792,7 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(icon("server", 20.0, color::TEXT_SECONDARY)),
+                            .child(icon(kind_icon(e.kind), 20.0, color::TEXT_SECONDARY)),
                     )
                     .child(
                         div()
@@ -3443,9 +3526,20 @@ impl Workspace {
                 e
             });
         let folders = self.store.as_ref().map(|s| s.folders()).unwrap_or_default();
+        // Saved SSH sessions that can carry an RDP/VNC tunnel (SESS-111).
+        let ssh_hosts: Vec<(String, String)> = self
+            .store
+            .as_ref()
+            .map(|s| s.entries())
+            .unwrap_or_default()
+            .iter()
+            .filter(|e| e.kind == Kind::Ssh)
+            .map(|e| (e.id.clone(), e.name.clone()))
+            .collect();
         let editor = cx.new(|cx| {
             let creds = crate::credentials_view::labels();
             let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
+            ed.set_tunnel_hosts(ssh_hosts);
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }
@@ -4366,11 +4460,7 @@ impl Workspace {
                     }
                     PaletteItem::Host(id) => match self.entry_by_id(id) {
                         Some(e) => (
-                            if e.kind == Kind::Local {
-                                "terminal"
-                            } else {
-                                "server"
-                            },
+                            kind_icon(e.kind),
                             e.name.clone(),
                             e.label(),
                             e.environment.clone(),

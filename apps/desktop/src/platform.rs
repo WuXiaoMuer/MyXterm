@@ -109,9 +109,155 @@ pub fn ssh_program() -> String {
     }
 }
 
+/// Directories searched for external programs after `PATH`. Apps started from Finder or a desktop launcher get a
+/// minimal `PATH` (no Homebrew, MacPorts or Snap), so the usual install locations are added explicitly.
+pub fn program_dirs() -> Vec<std::path::PathBuf> {
+    let mut dirs: Vec<std::path::PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    let extra: &[&str] = if IS_MAC {
+        &[
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/opt/local/bin",
+            "/usr/bin",
+            "/bin",
+        ]
+    } else if IS_WINDOWS {
+        &[]
+    } else {
+        &["/usr/local/bin", "/usr/bin", "/bin", "/snap/bin"]
+    };
+    for d in extra {
+        let d = std::path::PathBuf::from(d);
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    dirs.retain(|d| d.is_absolute());
+    dirs
+}
+
+/// First `name` (with `.exe` on Windows) found in `dirs` for which `is_program` holds. Pure, so the lookup order is
+/// unit-tested on every OS.
+pub fn find_in(
+    dirs: &[std::path::PathBuf],
+    name: &str,
+    windows: bool,
+    is_program: &dyn Fn(&std::path::Path) -> bool,
+) -> Option<std::path::PathBuf> {
+    let file = if windows && !name.to_ascii_lowercase().ends_with(".exe") {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    };
+    dirs.iter().map(|d| d.join(&file)).find(|p| is_program(p))
+}
+
+/// Whether `p` is an existing regular file this user may execute (on Windows: an existing `.exe`).
+pub fn is_executable(p: &std::path::Path) -> bool {
+    let Ok(m) = std::fs::metadata(p) else {
+        return false;
+    };
+    if !m.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        m.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        p.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("com"))
+    }
+}
+
+/// An external program on `PATH` or in the usual install locations ([`program_dirs`]).
+pub fn find_program(name: &str) -> Option<std::path::PathBuf> {
+    find_in(&program_dirs(), name, IS_WINDOWS, &is_executable)
+}
+
+/// `%ProgramFiles%` and `%ProgramFiles(x86)%` (Windows; empty elsewhere).
+pub fn program_files() -> Vec<std::path::PathBuf> {
+    ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(std::path::PathBuf::from)
+        .fold(Vec::new(), |mut v, p| {
+            if !v.contains(&p) {
+                v.push(p);
+            }
+            v
+        })
+}
+
+/// `%SystemRoot%\System32` (Windows), for programs Windows ships (mstsc, wsl, cmd).
+pub fn system32() -> Option<std::path::PathBuf> {
+    std::env::var_os("SystemRoot").map(|r| std::path::PathBuf::from(r).join("System32"))
+}
+
+/// Per-user cache directory: macOS `~/Library/Caches/MyXterm`, Windows `%LOCALAPPDATA%\MyXterm`, Linux
+/// `$XDG_CACHE_HOME/myxterm` (default `~/.cache/myxterm`).
+pub fn cache_dir() -> Option<std::path::PathBuf> {
+    if IS_MAC {
+        home_dir().map(|h| h.join("Library/Caches/MyXterm"))
+    } else if IS_WINDOWS {
+        std::env::var_os("LOCALAPPDATA").map(|a| std::path::PathBuf::from(a).join("MyXterm"))
+    } else {
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(std::path::PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| home_dir().map(|h| h.join(".cache")))
+            .map(|c| c.join("myxterm"))
+    }
+}
+
+/// A private sub-directory of [`cache_dir`] (mode 0700 on Unix, owned by this user), created on demand. `None` if
+/// it can't be made private: callers then refuse to write, never fall back to a shared location.
+pub fn private_cache_dir(name: &str) -> Option<std::path::PathBuf> {
+    let dir = cache_dir()?.join(name);
+    std::fs::create_dir_all(&dir).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).ok()?;
+        let m = std::fs::symlink_metadata(&dir).ok()?;
+        let uid = std::fs::metadata(home_dir()?).ok()?.uid();
+        (m.is_dir() && m.uid() == uid && m.mode() & 0o077 == 0).then_some(dir)
+    }
+    #[cfg(not(unix))]
+    {
+        // %LOCALAPPDATA% is readable by this user and administrators only (default profile ACL).
+        Some(dir)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn program_lookup_follows_dir_order_and_adds_exe_on_windows() {
+        let dirs = vec![
+            std::path::PathBuf::from("/a"),
+            std::path::PathBuf::from("/b"),
+        ];
+        let only_b = |p: &std::path::Path| p.starts_with("/b");
+        assert_eq!(
+            find_in(&dirs, "mosh", false, &only_b),
+            Some(std::path::PathBuf::from("/b/mosh"))
+        );
+        let exe = |p: &std::path::Path| p.extension().is_some_and(|e| e == "exe");
+        assert_eq!(
+            find_in(&dirs, "vncviewer", true, &exe),
+            Some(std::path::PathBuf::from("/a/vncviewer.exe"))
+        );
+        assert_eq!(find_in(&dirs, "mosh", false, &|_| false), None);
+        // Relative PATH entries (".") are never searched.
+        assert!(program_dirs().iter().all(|d| d.is_absolute()));
+    }
 
     #[test]
     fn this_platform_has_a_shell_and_an_ssh_client_path() {
