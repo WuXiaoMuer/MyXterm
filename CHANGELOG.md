@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- SSH tunnel engine (`crates/tunnels`, TUN-001, no UI yet): local, remote and dynamic (SOCKS) tunnels with groups, autostart (never a PROD carrier) and a `tunnels.toml` store; loopback by default, a LAN bind needs explicit consent and is reported as a risk; duplicate listen addresses are flagged; a busy local port fails before start ("port 8080 on 127.0.0.1 is already in use"). Runs the system `ssh -N` with structured arguments (key/agent auth only for now), reconnects with bounded backoff (max 60 s), and stops ssh with its whole process group; leftovers from a crash are closed through a private per-tunnel control socket.
 - Split view: Split Right (⌘D) / Split Down (⌘⇧D), Alt+Shift+= / Alt+Shift+- on Windows/Linux; up to 9 panes per tab in columns, rows or grid (Change Split Layout); next/previous pane (⌘] / ⌘[), click to focus, ⌘W closes the focused pane. SSH splits reuse the tab's connection: no second login.
 - Multi-input (MobaXterm's MultiExec): type once into every pane of a tab (⌘⌥I / Ctrl+Shift+I); amber outline and MULTI-INPUT badge on each pane; PROD tabs need a second toggle.
 - Favorites: Add to / Remove from favorites in the session menu; a FAVORITES group at the top of the sidebar and the Hosts tab.

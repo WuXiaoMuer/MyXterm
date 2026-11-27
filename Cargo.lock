@@ -2980,6 +2980,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-tunnels"
+version = "0.1.0"
+dependencies = [
+ "myxterm-sessions",
+ "nix",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
 name = "myxterm-vault"
 version = "0.1.0"
 dependencies = [
