@@ -12,7 +12,7 @@ use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use myxterm_sessions::{Entry, Flow, Kind, Parity, SerialOptions};
+use myxterm_sessions::{Engine, Entry, Flow, Kind, Parity, SerialOptions};
 
 pub enum EditorEvent {
     /// The validated entry (id empty for a new session) and whether to connect right away.
@@ -97,6 +97,8 @@ pub struct SessionEditor {
     compression: bool,
     x11: bool,
     agent: bool,
+    /// Which SSH implementation opens the terminal (ADR-0004).
+    engine: Engine,
     favorite: bool,
     env: Option<String>,
     folders: Vec<String>,
@@ -116,6 +118,21 @@ impl EventEmitter<EditorEvent> for SessionEditor {}
 impl Focusable for SessionEditor {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
+    }
+}
+
+/// One line under the engine checkbox: what the choice means.
+fn engine_hint(e: Engine) -> &'static str {
+    match e {
+        Engine::Builtin => {
+            "Sign-in cards in the tab and stored passwords. Doesn't read ~/.ssh/config; no X11 or agent forwarding, remote command or Files panel yet."
+        }
+        Engine::System if cfg!(windows) => {
+            "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
+        }
+        Engine::System => {
+            "Off: the system ssh (reads ~/.ssh/config, asks for passwords in the terminal)."
+        }
     }
 }
 
@@ -371,6 +388,7 @@ impl SessionEditor {
             compression: base.ssh.compression,
             x11: base.ssh.x11,
             agent: base.ssh.agent_forwarding,
+            engine: base.ssh.engine,
             favorite: base.favorite,
             env: base.environment.clone(),
             folders: folders.into_iter().map(|f| f.join("/")).collect(),
@@ -608,11 +626,17 @@ impl SessionEditor {
                 e.ssh.compression = self.compression;
                 e.ssh.x11 = self.x11;
                 e.ssh.agent_forwarding = self.agent;
+                e.ssh.engine = self.engine;
                 e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
                 e.ssh.keepalive_secs = parse_num("keepalive", &self.text(&self.keepalive, cx))?;
                 e.ssh.connect_timeout_secs =
                     parse_num("connect timeout", &self.text(&self.timeout, cx))?;
                 let t = connect::from_entry(&e)?;
+                if t.is_builtin()
+                    && let Some(m) = connect::builtin_unsupported(&e.ssh)
+                {
+                    return Err(m);
+                }
                 e.name = none_if_empty(self.text(&self.name, cx)).unwrap_or_else(|| t.label());
             }
         }
@@ -955,6 +979,32 @@ impl SessionEditor {
                             |t| t.agent = !t.agent,
                             cx,
                         )),
+                )
+                .child(
+                    div()
+                        .pl(px(162.0))
+                        .pt_2()
+                        .flex()
+                        .flex_col()
+                        .child(Self::checkbox(
+                            "o-engine",
+                            self.engine == Engine::Builtin,
+                            "Built-in SSH engine",
+                            None,
+                            |t| {
+                                t.engine = match t.engine {
+                                    Engine::Builtin => Engine::System,
+                                    Engine::System => Engine::Builtin,
+                                }
+                            },
+                            cx,
+                        ))
+                        .child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(engine_hint(self.engine)),
+                        ),
                 ))
                 .into_any_element(),
             Page::Network => body
@@ -1163,10 +1213,26 @@ impl SessionEditor {
                         "This session's credential no longer exists. Pick another or use keys."
                     } else if self.credentials.is_empty() {
                         "Add named logins in Shell > Credentials. Secrets stay in the system store."
+                    } else if self.engine == Engine::Builtin {
+                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (never to a jump host)."
                     } else {
-                        "The credential's login name is used when Username is empty. Its password is entered for you once the sign-in broker ships; until then ssh asks in the terminal."
+                        "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
                     }),
             )
+            .when(self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
+                d.child(
+                    div()
+                        .id("engine-hint")
+                        .text_size(px(11.0))
+                        .text_color(c(color::WARN))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.page = Page::Advanced;
+                            cx.notify();
+                        }))
+                        .child("Stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
+                )
+            })
     }
 
     /// A small toggle chip (serial line settings, ports, presets).

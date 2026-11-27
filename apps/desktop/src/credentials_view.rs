@@ -629,9 +629,11 @@ impl CredentialsView {
                     .add(cred, &secret)
                     .map(|_| format!("Saved \u{201c}{label}\u{201d} in the {}.", store_name()))
             }
-            FormMode::Rotate { id, label } => store
-                .rotate(id, &secret)
-                .map(|_| format!("Updated the secret of \u{201c}{label}\u{201d}.")),
+            FormMode::Rotate { id, label } => store.rotate(id, &secret).map(|_| {
+                // A new secret may be released again (it was rejected only as the old value).
+                crate::ssh_tab::clear_rejected(id);
+                format!("Updated the secret of \u{201c}{label}\u{201d}.")
+            }),
         };
         match result {
             Ok(msg) => {

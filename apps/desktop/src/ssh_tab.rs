@@ -1,0 +1,103 @@
+//! Opens SSH tabs on the built-in engine (SSH-013): target → [`myxterm_sshterm::Target`], the saved session's
+//! credential → [`CredentialPlan`], one [`UiBroker`] per connection, and the app's vault adapter.
+
+use crate::connect::{self, SshTarget};
+use crate::terminal_view::{Identity, TerminalView};
+use gpui::{App, Entity};
+use myxterm_sessions::Entry;
+use myxterm_sshterm::{CredentialPlan, NoteLevel, UiBroker, Vault};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
+/// Credentials a server rejected in this app run (DES-005 B3: "marked rejected in memory"). The vault's own mark
+/// lives on one `CredentialStore` value; the app opens the store per use, so the marks are kept here and applied to
+/// every store opened for a release.
+fn rejected() -> &'static Mutex<HashSet<String>> {
+    static R: std::sync::OnceLock<Mutex<HashSet<String>>> = std::sync::OnceLock::new();
+    R.get_or_init(Mutex::default)
+}
+
+/// The user rotated or replaced the secret of `id`: it may be released again.
+pub fn clear_rejected(id: &str) {
+    rejected()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .remove(id);
+}
+
+/// The app's vault: the credential index next to the sessions file, backed by the OS keychain.
+struct AppVault;
+
+impl Vault for AppVault {
+    fn release(
+        &self,
+        id: &str,
+        host: &str,
+    ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
+        let mut store =
+            crate::credentials_view::open_store().map_err(myxterm_vault::Error::Unavailable)?;
+        let marks: Vec<String> = rejected()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .cloned()
+            .collect();
+        for m in marks {
+            store.mark_rejected(&m);
+        }
+        myxterm_sshterm::broker::release_stored(&store, id, host)
+    }
+
+    fn mark_rejected(&self, id: &str) {
+        rejected()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(id.to_string());
+    }
+}
+
+/// The saved session's credential, read before connecting: index row plus the user name and source kind from the
+/// keychain record. No secret is read here.
+fn plan_for(entry: &Entry) -> Option<CredentialPlan> {
+    let id = entry.credential.as_deref()?;
+    let store = crate::credentials_view::open_store().ok()?;
+    let row = store.get(id)?.clone();
+    let details = store.details(id).ok();
+    Some(CredentialPlan {
+        id: row.id,
+        label: row.label,
+        username: details.as_ref().and_then(|d| d.username.clone()),
+        require_presence: row.require_presence,
+        external: row
+            .provider
+            .or_else(|| details.and_then(|d| d.source).map(|s| s.kind())),
+    })
+}
+
+/// Opens a built-in-engine SSH tab to `target`. `entry` is the saved session (for its credential), `prod` its
+/// environment. Connecting runs on the session's own thread; this returns at once.
+pub fn open(
+    target: &SshTarget,
+    entry: Option<&Entry>,
+    prod: bool,
+    cx: &mut App,
+) -> Result<Entity<TerminalView>, String> {
+    let plan = entry.and_then(plan_for);
+    let mut target = target.clone();
+    if target.user.is_none() {
+        // The credential's login name, decided before connecting (VAULT_SESSION_EDITOR_R1 §3.3).
+        target.user = plan.as_ref().and_then(|p| p.username.clone());
+    }
+    let t = target.builtin(connect::local_user().as_deref())?;
+    let vault: Arc<dyn Vault> = Arc::new(AppVault);
+    let (broker, requests) = UiBroker::new(&t, plan, Some(vault));
+    if target.options.compression {
+        broker.note(
+            NoteLevel::Info,
+            "Compression is set for this session; the built-in SSH engine doesn't use it.",
+        );
+    }
+    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    TerminalView::open_engine(spec, Identity::Ssh(target), requests, prod, cx)
+        .map_err(|e| e.to_string())
+}

@@ -2537,25 +2537,30 @@ mod tests {
                 "op",
                 &format!("sleep 30 &\necho $! > '{}'\nwait", pidfile.display()),
             );
-            let started = Instant::now();
-            let e = trusted(ProviderKind::OnePassword, &exe)
-                .fetch(
-                    &op_ref(),
-                    &FetchContext {
-                        // Long enough for a freshly written script to start (first exec of a new file is slow on
-                        // macOS), short against the script's 30 s sleep.
-                        timeout: Duration::from_secs(3),
-                        ..FetchContext::default()
-                    },
-                )
-                .expect_err("timeout");
-            assert!(matches!(e, Error::Timeout(_)), "{e:?}");
-            assert!(started.elapsed() < Duration::from_secs(10));
-            let pid: i32 = std::fs::read_to_string(&pidfile)
-                .expect("pid")
-                .trim()
-                .parse()
-                .expect("int");
+            // Under heavy machine load the timeout can fire before the script has even forked its child; then there
+            // is no grandchild to check, so retry with a longer timeout (always short against the 30 s sleep).
+            let mut pid = None;
+            for secs in [3, 6, 10] {
+                let started = Instant::now();
+                let e = trusted(ProviderKind::OnePassword, &exe)
+                    .fetch(
+                        &op_ref(),
+                        &FetchContext {
+                            timeout: Duration::from_secs(secs),
+                            ..FetchContext::default()
+                        },
+                    )
+                    .expect_err("timeout");
+                assert!(matches!(e, Error::Timeout(_)), "{e:?}");
+                assert!(started.elapsed() < Duration::from_secs(secs + 7));
+                if let Ok(text) = std::fs::read_to_string(&pidfile)
+                    && let Ok(p) = text.trim().parse::<i32>()
+                {
+                    pid = Some(p);
+                    break;
+                }
+            }
+            let pid = pid.expect("the fake CLI never started its child, even with a 10 s timeout");
             let mut gone = false;
             for _ in 0..100 {
                 if nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None).is_err() {

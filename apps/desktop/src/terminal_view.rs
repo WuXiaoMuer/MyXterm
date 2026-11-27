@@ -1,5 +1,6 @@
 //! One terminal pane: identity strip + GPU-painted grid + input, selection, scrollback and the paste guard.
 
+use crate::auth_card::{AuthEvent, AuthPane};
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::theme::{self, c, color, size};
@@ -104,9 +105,13 @@ impl Identity {
         }
     }
 
-    /// Serial or telnet: a byte stream, not a PTY.
+    /// Serial, telnet or built-in-engine SSH: a byte stream, not a PTY.
     pub fn is_stream(&self) -> bool {
-        matches!(self, Identity::Serial { .. } | Identity::Telnet { .. })
+        match self {
+            Identity::Serial { .. } | Identity::Telnet { .. } => true,
+            Identity::Ssh(t) => t.is_builtin(),
+            _ => false,
+        }
     }
 }
 
@@ -120,6 +125,8 @@ pub enum TerminalEvent {
     Pasted(String),
     /// The shell reported a new working directory (OSC 7); read it with [`TerminalView::cwd`].
     CwdChanged,
+    /// A sign-in card started or stopped waiting (tab badge), or the connection came up (identity strip).
+    Attention,
 }
 
 pub struct TerminalView {
@@ -149,6 +156,9 @@ pub struct TerminalView {
     pad: (Pixels, Pixels),
     find: Option<Entity<FindBar>>,
     _find_events: Option<Subscription>,
+    /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
+    auth: Option<Entity<AuthPane>>,
+    _auth_events: Option<Subscription>,
     _io: Task<()>,
     /// Last OSC 7 report (TERM-011).
     cwd: Option<myxterm_terminal::WorkingDir>,
@@ -256,9 +266,51 @@ impl TerminalView {
             pad: (px(PAD_X), px(PAD_Y)),
             find: None,
             _find_events: None,
+            auth: None,
+            _auth_events: None,
             _io: io,
             cwd: None,
         }
+    }
+
+    /// Opens a built-in-engine SSH tab: the stream connects on the session's thread while `requests` (the broker's
+    /// queue) drive the in-pane sign-in. `prod` removes keyboard defaults from host-key cards (UI_SPEC §5).
+    pub fn open_engine(
+        spec: StreamSpec,
+        identity: Identity,
+        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        prod: bool,
+        cx: &mut App,
+    ) -> std::io::Result<Entity<TerminalView>> {
+        let view = TerminalView::open_stream(spec, identity, cx)?;
+        view.update(cx, |v, cx| {
+            let focus = v.focus.clone();
+            let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
+            v._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
+                AuthEvent::Changed => {
+                    cx.emit(TerminalEvent::Attention);
+                    cx.notify();
+                }
+                AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+            }));
+            v.auth = Some(auth);
+        });
+        Ok(view)
+    }
+
+    /// A sign-in card waits in this pane (the tab shows a badge; the card never takes focus from another tab).
+    pub fn needs_attention(&self, cx: &App) -> bool {
+        self.auth
+            .as_ref()
+            .is_some_and(|a| a.read(cx).needs_attention())
+    }
+
+    /// Until a built-in-engine shell is open, typed input is dropped, never queued for the remote shell (a password
+    /// typed into the terminal instead of the card must not reach the shell later).
+    fn input_blocked(&self, cx: &App) -> bool {
+        self.auth
+            .as_ref()
+            .is_some_and(|a| a.read(cx).blocks_input())
     }
 
     pub fn title(&self) -> &str {
@@ -284,7 +336,7 @@ impl TerminalView {
 
     /// Input mirrored from another pane (multi-input). Never re-broadcast.
     pub fn send_input(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
-        if self.exited {
+        if self.exited || self.input_blocked(cx) {
             return;
         }
         self.session.scroll_to_bottom();
@@ -294,7 +346,7 @@ impl TerminalView {
 
     /// A paste mirrored from another pane (multi-input), already confirmed there.
     pub fn send_paste(&mut self, text: &str, cx: &mut Context<Self>) {
-        if self.exited {
+        if self.exited || self.input_blocked(cx) {
             return;
         }
         self.session.scroll_to_bottom();
@@ -304,6 +356,9 @@ impl TerminalView {
 
     /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
     fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.input_blocked(cx) {
+            return;
+        }
         if self.broadcast {
             cx.emit(TerminalEvent::Input(bytes.clone()));
         }
@@ -311,6 +366,9 @@ impl TerminalView {
     }
 
     fn pasted(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.input_blocked(cx) {
+            return;
+        }
         if self.broadcast {
             cx.emit(TerminalEvent::Pasted(text.to_string()));
         }
@@ -662,10 +720,25 @@ impl TerminalView {
                     .as_ref()
                     .map(|j| format!("  ·  via {j}"))
                     .unwrap_or_default();
+                let engine = if t.is_builtin() {
+                    match self.auth.as_ref().and_then(|a| {
+                        a.read(cx)
+                            .connected()
+                            .and_then(|c| c.hops.last())
+                            .map(|h| h.known)
+                    }) {
+                        Some(true) => "built-in SSH (verified)",
+                        Some(false) => "built-in SSH (verified · key trusted now)",
+                        None if self.exited => "built-in SSH",
+                        None => "built-in SSH (connecting)",
+                    }
+                } else {
+                    "system OpenSSH (reported)"
+                };
                 (
                     "SSH",
                     color::ACCENT,
-                    format!("{}{via}  ·  system OpenSSH (reported)", t.label()),
+                    format!("{}{via}  ·  {engine}", t.label()),
                     color::SEPARATOR_STRONG,
                 )
             }
@@ -891,6 +964,12 @@ impl Render for TerminalView {
         self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
         let pad = self.pad;
+        // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane.
+        if focused
+            && let Some(target) = self.auth.as_ref().and_then(|a| a.read(cx).focus_target(cx))
+        {
+            cx.defer_in(window, move |_, window, cx| window.focus(&target, cx));
+        }
 
         div()
             .flex()
@@ -956,6 +1035,7 @@ impl Render for TerminalView {
                         .size_full(),
                     )
                     .when_some(self.overlay(), |d, o| d.child(o))
+                    .when_some(self.auth.clone(), |d, a| d.child(a))
                     // Overlay: absolutely positioned, so the canvas bounds (and the grid) stay the same.
                     .when_some(self.find.clone(), |d, bar| {
                         d.child(

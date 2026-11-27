@@ -92,3 +92,16 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
   connect is sequential over resolved addresses (no happy eyeballs), OpenSSH itself does not take our file lock, the
   in-crate timeout pauses while a broker prompt or an agent signature is pending (agent signatures have their own
   120 s cap), the known_hosts file is re-read on every connect (no cache yet; needs a benchmark first).
+
+## Step 2, first increment: terminal tabs (2026-11-27)
+- **Opt-in per session** (`Entry.ssh.engine`): System stays the default on macOS/Linux, Builtin is the default on Windows
+  (no ControlMaster there). Sessions whose options the engine can't honour (X11, agent forwarding, remote command) are
+  refused with the reason, never silently degraded; compression is reported as unused.
+- **Threads:** one process-wide tokio runtime with 2 workers (`myxterm_sshterm::runtime`) carries every built-in
+  connection; each tab's connect runs on its terminal session's reader thread (`Session::spawn_stream`), which then
+  reads the shell with `block_on`; its writer thread writes and resizes the same way. No thread per tab beyond the two
+  the stream session already has; idle workers park (0 % CPU).
+- **Broker:** `crates/sshterm::UiBroker`, a bounded queue (16) of requests to the pane and a oneshot per card. A closed
+  pane drops the queue, which cancels pending cards and the connect itself.
+- **Not yet:** splits, duplicates, Files and tunnels reuse the pane's `Connection` (each built-in pane signs in on its
+  own today); Files over `open_sftp_stream()` needs `crates/files` to accept a stream instead of spawning `ssh -s sftp`.

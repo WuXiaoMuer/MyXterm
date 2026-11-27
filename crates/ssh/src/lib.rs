@@ -35,8 +35,8 @@ mod known_hosts;
 mod paths;
 
 pub use broker::{
-    Answer, AuthOutcome, Broker, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS, MAX_KBD_PROMPTS,
-    Notice, Prompt, PromptKind, PromptKindTag, Secret, Unverified,
+    Answer, AuthOutcome, Broker, ConnectPhase, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
+    MAX_KBD_PROMPTS, Notice, Prompt, PromptKind, PromptKindTag, Secret, Unverified,
 };
 pub use channel::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelStream, ChannelWriter, Exec,

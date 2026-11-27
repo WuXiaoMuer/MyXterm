@@ -1,0 +1,258 @@
+//! An engine `Shell` as a terminal [`Stream`]: the tab's `Session::spawn_stream` runs [`stream_spec`]'s `connect` on
+//! its reader thread, which drives the connect on the shared runtime, then reads with `block_on`. The session's writer
+//! thread writes and resizes the same way. `close` (tab closed, from the UI thread) never blocks: it raises a flag
+//! that wakes a pending read and drops the connection, whose `Drop` disconnects every hop on the runtime.
+
+use crate::Target;
+use crate::broker::{Step, UiBroker};
+use bytes::Bytes;
+use myxterm_ssh::{
+    ChannelCloseReason, ChannelEvent, ChannelReader, ChannelWriter, Connection, HopLabel, Pty,
+};
+use myxterm_terminal::{Size, Stream, StreamControl, StreamSpec};
+use std::io::{self, ErrorKind, Read, Write};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::runtime::Handle;
+use tokio::sync::watch;
+
+/// Builds the stream for one SSH tab. `initial` is the PTY size requested with the shell; the session sends the real
+/// grid size right after connecting.
+pub fn stream_spec(target: &Target, broker: Arc<UiBroker>, initial: (u16, u16)) -> StreamSpec {
+    let config = target.connect_config();
+    let label = target.label();
+    let term = target.term.clone();
+    let hop_count = target.jumps.len() + 1;
+    let target_label = HopLabel {
+        index: hop_count - 1,
+        count: hop_count,
+        host: target.hop.host.clone(),
+        port: target.hop.port,
+        user: target.hop.user.clone(),
+    };
+    StreamSpec {
+        connecting: Some(format!("Connecting to {label} (built-in SSH)…")),
+        connect: Box::new(move || {
+            let rt = crate::runtime()?;
+            let b = broker.clone();
+            let opened = rt.block_on(async move {
+                let conn = tokio::select! {
+                    r = myxterm_ssh::connect(config, b.clone()) => r,
+                    () = b.pane_closed() => return Err(io::Error::new(ErrorKind::Interrupted, "cancelled: the tab was closed")),
+                };
+                let conn = match conn {
+                    Ok(c) => c,
+                    Err(e) => {
+                        b.failed(&e);
+                        return Err(io::Error::other(e.to_string()));
+                    }
+                };
+                b.progress(target_label, Step::OpeningShell);
+                let pty = Pty::new(term, u32::from(initial.0), u32::from(initial.1));
+                let shell = tokio::select! {
+                    r = conn.open_shell(pty) => r,
+                    () = b.pane_closed() => return Err(io::Error::new(ErrorKind::Interrupted, "cancelled: the tab was closed")),
+                };
+                match shell {
+                    Ok(s) => Ok((conn, s)),
+                    Err(e) => {
+                        b.failed(&e);
+                        Err(io::Error::other(format!("couldn't open a shell: {e}")))
+                    }
+                }
+            })?;
+            let (conn, shell) = opened;
+            broker.connected(&conn);
+            let banner = connected_line(&conn);
+            let (reader, writer) = shell.split();
+            let writer = Arc::new(writer);
+            let (close_tx, close_rx) = watch::channel(false);
+            let ctl = Arc::new(Ctl {
+                rt: rt.handle().clone(),
+                writer: writer.clone(),
+                conn: Mutex::new(Some(conn)),
+                close: close_tx,
+                read_timeout: Mutex::new(None),
+            });
+            Ok(Stream {
+                reader: Box::new(ShellRead {
+                    rx: reader,
+                    rt: rt.handle().clone(),
+                    ctl: ctl.clone(),
+                    close: close_rx,
+                    cur: Bytes::new(),
+                    exit: None,
+                }),
+                writer: Box::new(ShellWrite {
+                    tx: writer,
+                    rt: rt.handle().clone(),
+                }),
+                control: ctl,
+                banner: Some(banner),
+            })
+        }),
+    }
+}
+
+/// "Connected to db (ssh-ed25519 SHA256:…, known host); signed in with publickey." Our text, from verified data.
+fn connected_line(conn: &Connection) -> String {
+    let Some(t) = conn.hops().last() else {
+        return "Connected.".into();
+    };
+    let trust = if t.host_key_status == myxterm_ssh::HostKeyStatus::Known {
+        "known host"
+    } else {
+        "trusted on this connection"
+    };
+    let via = if conn.hops().len() > 1 {
+        format!(" through {} jump host(s)", conn.hops().len() - 1)
+    } else {
+        String::new()
+    };
+    format!(
+        "Connected to {}@{}{via} ({} {}, {trust}); signed in with {}.",
+        t.label.user,
+        t.label.host,
+        t.host_key.algorithm(),
+        t.host_key.fingerprint(),
+        t.authenticated_with
+    )
+}
+
+struct Ctl {
+    rt: Handle,
+    writer: Arc<ChannelWriter>,
+    conn: Mutex<Option<Connection>>,
+    close: watch::Sender<bool>,
+    read_timeout: Mutex<Option<Duration>>,
+}
+
+impl Ctl {
+    /// Why the transport ended, if it did (keepalive timeout, server gone).
+    fn transport_reason(&self) -> Option<String> {
+        let fut = {
+            let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
+            let c = conn.as_ref()?;
+            if !c.is_closed() {
+                return None;
+            }
+            c.closed()
+        };
+        self.rt
+            .block_on(async { tokio::time::timeout(Duration::from_millis(200), fut).await })
+            .ok()
+    }
+}
+
+impl StreamControl for Ctl {
+    fn resize(&self, size: Size) {
+        // Runs on the session's writer thread. A failure means the channel is gone; the reader reports it.
+        let w = self.writer.clone();
+        let _ = self
+            .rt
+            .block_on(async move { w.resize(u32::from(size.cols), u32::from(size.rows)).await });
+    }
+
+    fn set_read_timeout(&self, timeout: Option<Duration>) {
+        *self.read_timeout.lock().unwrap_or_else(|p| p.into_inner()) = timeout;
+    }
+
+    fn close(&self) {
+        // Never blocks: wake the reader, then drop the connection (its Drop disconnects on the runtime).
+        self.close.send_replace(true);
+        let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner()).take();
+        drop(conn);
+    }
+}
+
+enum Got {
+    Event(Option<ChannelEvent>),
+    Closed,
+    TimedOut,
+}
+
+struct ShellRead {
+    rx: ChannelReader,
+    rt: Handle,
+    ctl: Arc<Ctl>,
+    close: watch::Receiver<bool>,
+    cur: Bytes,
+    exit: Option<String>,
+}
+
+impl Read for ShellRead {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        loop {
+            if !self.cur.is_empty() {
+                let n = self.cur.len().min(buf.len());
+                buf[..n].copy_from_slice(&self.cur.split_to(n));
+                return Ok(n);
+            }
+            let timeout = *self
+                .ctl
+                .read_timeout
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let (rx, close) = (&mut self.rx, &mut self.close);
+            let got = self.rt.block_on(async move {
+                let sleep = async {
+                    match timeout {
+                        Some(t) => tokio::time::sleep(t).await,
+                        None => std::future::pending().await,
+                    }
+                };
+                tokio::select! {
+                    ev = rx.recv() => Got::Event(ev),
+                    _ = close.wait_for(|c| *c) => Got::Closed,
+                    () = sleep => Got::TimedOut,
+                }
+            });
+            match got {
+                Got::Closed => return Ok(0),
+                Got::TimedOut => return Err(ErrorKind::TimedOut.into()),
+                Got::Event(Some(ChannelEvent::Data(d) | ChannelEvent::Stderr(d))) => self.cur = d,
+                Got::Event(Some(ChannelEvent::ExitStatus(s))) => {
+                    self.exit = Some(format!("the remote shell exited with status {s}"));
+                }
+                Got::Event(Some(ChannelEvent::ExitSignal { signal, .. })) => {
+                    self.exit = Some(format!("the remote shell was killed by {signal}"));
+                }
+                Got::Event(Some(ChannelEvent::Eof)) => {}
+                Got::Event(None) => {
+                    if let Some(ChannelCloseReason::Overflow { cap }) = self.rx.close_reason() {
+                        return Err(io::Error::other(format!(
+                            "output arrived faster than it could be shown (more than {} MiB behind); the shell channel was closed",
+                            cap / (1024 * 1024)
+                        )));
+                    }
+                    if let Some(e) = self.exit.take() {
+                        return Err(io::Error::other(e));
+                    }
+                    if let Some(r) = self.ctl.transport_reason() {
+                        return Err(io::Error::other(format!("connection lost: {r}")));
+                    }
+                    return Ok(0);
+                }
+            }
+        }
+    }
+}
+
+struct ShellWrite {
+    tx: Arc<ChannelWriter>,
+    rt: Handle,
+}
+
+impl Write for ShellWrite {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let tx = self.tx.clone();
+        self.rt
+            .block_on(async move { tx.write(buf).await })
+            .map_err(|e| io::Error::new(ErrorKind::BrokenPipe, e.to_string()))?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}

@@ -3608,14 +3608,18 @@ dependencies = [
  "myxterm-nettools",
  "myxterm-serial",
  "myxterm-sessions",
+ "myxterm-ssh",
+ "myxterm-sshterm",
  "myxterm-telnet",
  "myxterm-terminal",
  "myxterm-tunnels",
  "myxterm-vault",
  "serde",
+ "tokio",
  "toml 0.9.12+spec-1.1.0",
  "unicode-segmentation",
  "unicode-width",
+ "zeroize",
 ]
 
 [[package]]
@@ -3666,6 +3670,19 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "zeroize",
+]
+
+[[package]]
+name = "myxterm-sshterm"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "myxterm-ssh",
+ "myxterm-terminal",
+ "myxterm-vault",
+ "russh",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
