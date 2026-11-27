@@ -1,9 +1,11 @@
 # MyXterm UI/UX Specification
 
-Version 1.0 · 2026-11-27 · Status: **agreed with Fable after 2 rounds (DES-001)** · not yet user-tested
+Version 1.1 · 2026-11-27 · Status: **agreed with Fable (DES-001 R1–R2, DES-002, DES-003 owner-mandate review)** · not yet user-tested
 Sources (reasoning + full element specs, authored by Fable, never edited by Claude):
 - R1 `docs/design/fable/UI_REVIEW_R1.md` — layouts, wireframes, 47 element specs (§2.x), tokens (§3), keyboard (§4), risks (§5)
 - R2 `docs/design/fable/UI_REVIEW_R2.md` — resolutions, 9 new element specs (§2a–2i), step-count gate (§3)
+- DES-002 `docs/design/fable/UPDATE_REVIEW_R1.md` — update system + About screen (§5, §9)
+- DES-003 `docs/design/fable/MANDATE_REVIEW_R1.md` — owner's 2027 UI/UX mandate reconciled (C1–C12; final palette, densities, type, presets, paste-to-connect, identity)
 This file holds the **decisions**. Tokens are proposals until the automated contrast check passes.
 
 ## 1. Product stance
@@ -12,7 +14,7 @@ the file browser showing the wrong host, duplicate prompts, frozen sessions, tab
 model for production. It also has to be visibly faster at everything. Breadth comes in tiers; the design language is proven on P0 first.
 
 ## 2. Layout: one skeleton, a chrome dial (R1 §1.3)
-Regions: **title row** (workspace switcher · Go-to box · indicators: alerts / transfers / tunnels / broadcast / offline / policy) ·
+Regions (**no toolbar row**; contextual actions live at the right end of each identity strip, in tool-tab headers and in sidebar headers; DES-003 C2): **title row** (workspace switcher · the box · indicators: alerts / transfers / tunnels / broadcast / offline / policy) ·
 **rail** 40 px (Sessions, Open, Files, Tunnels, Snippets, Tools, Incident · Settings at the bottom) · **sidebar** (one view, 220–420 px, default 260) ·
 **work area** (tab bar → split tree of panes; each pane has an identity strip) · **docks** (right: Files; bottom: Transfers/Diagnostics/Search; closed by default) ·
 **status bar** 22 px.
@@ -31,7 +33,7 @@ Wireframes at 1440×900 and 1280×720: R1 §1.4–1.5.
 
 ## 3. The decisions everything else follows
 1. **Chrome is a dial, not a layout.**
-2. **Search first.** One Go-to box covers open tabs, 10k saved sessions and ad-hoc `user@host`. An already-open session is focused, never duplicated. The tree is for organizing and bulk edits.
+2. **Search first. One box** (Raycast-style; palette and Go-to merged, fixed result groups: open tabs, sessions, actions, tunnels, snippets, settings, tools) covers commands, open tabs, 10k saved sessions, ad-hoc `user@host` and **paste-to-connect** (§15). An already-open session is focused, never duplicated. The tree is for organizing and bulk edits.
 3. **Open view** (vertical, filterable tab inventory) is the tab manager above ~20 tabs; no multi-row tab bars.
 4. **Identity strip** (20 px) on every remote pane: `user@host`, hop chain, environment tag, confidence **verified / reported / unknown**. Not hideable on remote panes. Local panes: §4.
 5. **Files is bound to a connection identity**, never to "the current tab"; after a nested hop it says so and does not follow silently.
@@ -39,7 +41,7 @@ Wireframes at 1440×900 and 1280×720: R1 §1.4–1.5.
 7. **Tools are tabs.** Only navigation and status are permanent chrome.
 8. **Production is treated by form, not only colour** (§5).
 9. **Run on N hosts before live broadcast**: live broadcast never ships before Run-on-N. The canary step can't be disabled by a user setting for production or destructive commands.
-10. **Almost no motion**: overlay/popover/toast opacity fades of 80 ms (max 120). Nothing else animates. Reduced motion or high contrast: 0 ms.
+10. **Almost no motion** (DES-003 C4): overlay/popover/toast fades and overlay slides (transform only), tab reorder while dragging and drag-drop feedback — all ≤ 120 ms. Hover, pinned panels and anything triggered by a background event are instant; a terminal is never resized with animation. Reduced motion or high contrast: 0 ms.
 
 ## 4. Local-pane identity strip collapse (R2 §1.2)
 Opt-in per pane (profile setting "start collapsed" for local shells only); never a default. Collapsed = 3 px band in a **reserved neutral
@@ -64,8 +66,8 @@ Until then, docs state that safety defaults are per-user.
 - When a terminal has focus it owns the keyboard: on Win/Linux the app never takes `Ctrl+letter`, `Alt+letter`, bare F-keys or `Esc`; on macOS never `Ctrl+key` (or `Opt+key` with Option-as-Meta). Only Shift-qualified chords are taken.
 - App modifier: `Cmd` on macOS, `Ctrl+Shift` on Windows/Linux. No `Ctrl+Alt+key` (AltGr). Avoid `Ctrl+Shift+U/E` (IBus).
 - **Leader** `Cmd+;` / `Ctrl+Shift+Space`: tmux-like layer, which-key panel, no timeout, unmapped keys discarded.
-- Final core bindings: Palette `Cmd+Shift+P` / `Ctrl+Shift+P` · **Go-to `Cmd+O` / `Ctrl+Shift+O`** (`Cmd+P` alias on macOS) ·
-  Find in scrollback `Cmd+F` / `Ctrl+Shift+F` · **Unified search `Cmd+Shift+F` / `Ctrl+Shift+G`** · Files dock `Cmd+Shift+L` / `Ctrl+Shift+L` ·
+- Final core bindings (DES-003 C1): **the box `Cmd+K` / `Ctrl+Shift+K`** (never bare `Ctrl+K`: it's readline kill-line / nano cut; `Cmd+O`, `Cmd+P`, `Cmd+Shift+P` / `Ctrl+Shift+O`, `Ctrl+Shift+P` stay as aliases) ·
+  clear scrollback `Cmd+Shift+K` / `Ctrl+Shift+Delete` · Find in scrollback `Cmd+F` / `Ctrl+Shift+F` · **Unified search `Cmd+Shift+F` / `Ctrl+Shift+G`** · Files dock `Cmd+Shift+L` / `Ctrl+Shift+L` ·
   rest per R1 §4.2.
 - No background event ever moves keyboard focus (automated invariant test). `Esc` never leaves a terminal. Presets: Default, tmux, MobaXterm, PuTTY, iTerm.
 
@@ -92,9 +94,29 @@ Hard conditions carried with the tiers:
 ## 9. Design tokens (R1 §3)
 Near-black dark theme (not pure black), light, high-contrast. Okabe–Ito status hues and **every status also has a distinct glyph shape**.
 Environment colours only in environment slots; status colours never fill areas; the neutral "local" colour is reserved.
-UI font = platform font; terminal font = bundled monospace (**licence check vs Apache-2.0 before freeze**, same for icons); **ligatures off by default**;
-procedural box-drawing. UI 11–16 px, terminal 13 default. Spacing 2/4/6/8/12/16/24/32. Compact (default < 900 px tall) / comfortable densities.
-Radius 0 panes, 4 controls, 6 overlays. No blur/translucency/vibrancy. Contrast: body ≥ 7:1, secondary ≥ 4.5:1, indicators ≥ 3:1, HC ≥ 10:1 (CI-checked).
+UI font = platform font; terminal font = bundled monospace (**licence check vs Apache-2.0 before freeze**, same for icons); **ligatures off by default** (supported);
+procedural box-drawing; tabular numerals for all changing numbers; hosts/ports/IPs/fingerprints always monospace.
+
+**Density and type (DES-003 C5/C6)**: Compact is the default only below 900 px tall; Spacious is never automatic.
+| px | Compact | Comfortable | Spacious |
+|---|---|---|---|
+| Row / control / min pointer target | 24 | 28 | 32 |
+| Tab bar | 30 | 34 | 38 |
+| Identity strip · status bar | 24 · 24 | 24 · 24 | 26 · 26 |
+| Rail · tree indent | 40 · 12 | 44 · 16 | 48 · 16 |
+| Body · secondary | 12 · 11 | 13 · 12 | 14 · 12 |
+| Section · dialog title · page title | 13 · 16 · 18 | 14 · 18 · 20 | 16 · 20 · 22 |
+| Terminal default | 13 | 13 | 14 |
+Nothing below 11 px; 11 px only in Compact for tags, badges and the status bar, never in tertiary colour. (The identity strip grew 20 → 24 px for the WCAG 2.2 target size.)
+
+**Final dark palette (DES-003 C7, contrast computed by Fable)**: terminal `#101319` (deepest plane) · app chrome `#151920` · surface `#191E26` · raised `#202630` · hover `#272E39` ·
+separators `#2B333F` / `#3A4452` · **control border `#737F92`** (≥ 3:1, for inputs/checkboxes) · text `#E5E9F0` / `#AAB4C3` / **tertiary `#8A96A8`** · accent `#8DAAFF` (dark text on fills) ·
+ok `#5DD3A1` · warn `#F0BC69` · error `#F07878` · info = accent hue with its own glyph · PROD `#E5484D` fill with dark text (`#FF6B70` as plain text) · staging `#E6A700` hatch · lab `#2BB5A0` dotted ·
+**broadcast `#F06FC6`** (replaces violet, which merged with the accent under deuteranopia). **No secondary accent** (it collided with lab teal).
+Because no pair of reds (error/PROD) or greens (ok/lab) separates reliably under colour-blindness, **the slot rule carries safety**: environment colour only in environment slots, with a text tag and a pattern; status is always a glyph and never fills an area.
+Light and high-contrast themes still need the same computed pass (T3.2). **Custom accent** = a curated set of ~8 pre-checked accents, no free picker (a red or pink accent would defeat the PROD/broadcast signals).
+Elevation = the five background steps; one shadow style for floating overlays only. Radius 0 panes, 4 controls, 6 overlays. No blur/translucency/vibrancy.
+Contrast: body ≥ 7:1, secondary ≥ 4.5:1, non-text ≥ 3:1, HC ≥ 10:1 (CI-checked).
 
 ## 10. Performance rules for UI (with `docs/performance/PERFORMANCE_BUDGET.md`)
 - The UI thread's own idle wakeups target is **zero**; the "≤ 2 wakeups/s" allowance is only for keepalives and OS housekeeping. No frames when nothing visible changes. Cursor blink off by default; relative times refresh on events; no status-bar clock; monitoring samples only while visible.
@@ -131,3 +153,42 @@ Scope for v1.0 per platform = owner decision O-1.
 | O-1 | Screen-reader support scope in v1.0 (both Fable reviews flag it as the criterion that could flip the stack choice) | Owner |
 | T-1 | Two-stack spike results (terminal pane + strip + overlay; 10k tree + filter; session form with inheritance — report build effort too) | M02 |
 | T-2 | Font + icon licence verification | T1.4 |
+
+## 14. Workspace presets (DES-003 C3)
+Five presets: **Focus · Workstation · Operations · File Management · Investigation**, plus user-saved templates. A preset only decides which docks and views are open
+and the default chrome level, on the same skeleton; it **never rearranges existing splits and never changes behaviour**, and switching never drops a connection or terminal state.
+Presets are orthogonal to the chrome level (Full/Compact/Focus).
+
+## 15. Paste-to-connect (DES-003 C10)
+In the box and the new-session form. Accepts `ssh` command lines (`-p -l -i -J -L/-R/-D -A -X/-Y -4/-6 -o`, user@host, trailing command), `ssh:// sftp:// telnet:// rdp:// vnc://`, `telnet host port`, `mosh user@host`.
+An "Interpreted as" card shows protocol, host, port, user, key, jumps and forwards, plus an "Ignored or needs your decision" list; it offers a matching saved session first.
+Rules: nothing connects on paste (only the first line is parsed; an explicit Enter is always required) · `ProxyCommand`/`LocalCommand`/`Match exec` are refused · `StrictHostKeyChecking=no`-style options are ignored and the card says so ·
+the trailing command and `-A` are shown unticked · embedded passwords are dropped and never stored · no DNS or network activity while typing · the clipboard is read only when the user pastes.
+Counterpart: "Copy as ssh command" on any session. Steps: ceiling 3, floor 1 explicit Enter.
+
+## 16. Command blocks (DES-003 C9)
+**Classic stream + command marks is the default everywhere.** Blocks are an optional view (offered once for integrated local shells, off by default), drawn as thin separators and hover actions
+without changing the grid, scrollback or copy. Only with verified shell integration; never on appliances, serial, telnet or full-screen programs. No input editor between the keyboard and the shell.
+
+## 17. Signature identity (DES-003 C11)
+1. **The band**: identity strip with solid/hatched/dotted environment bands, at the top of every pane (it can carry into the icon and the website).
+2. **Hop chains** `laptop › bastion01 › fw-edge-01` in the terminal font, drawn identically everywhere.
+3. **Label-plate tags**: uppercase square-cornered chips (`PROD`, `LOG`, `LOCKED`, `BROADCAST`) like rack labels; square panes; facts always in monospace: an instrument-panel character.
+4. **Timing bars**: static proportional bars from the diagnostics timeline, reused for transfers and Run-on-N.
+5. **Stillness**: the terminal is the deepest plane, and nothing moves unless the user moved it.
+Never as identity: gradients, glow, translucency, a mascot, a second brand colour.
+
+## 18. Accessibility additions from WCAG 2.2 (DES-003)
+24 px minimum targets in every density · every drag has a non-drag route (tab reorder, split, resize, file drag-drop) · overlays and toasts never cover the focused element ·
+the fingerprint-confirmation field accepts paste · terminal content contrast is covered by the minimum-contrast setting.
+
+## 19. Usability task set (mandate §31 + DES-003)
+The owner's 15 tasks (clean-install SSH · MobaXterm import · find 1 of 10k · two cluster members side by side · upload + verify · download + edit · tunnel via jump host · diagnose a failed connection ·
+recover from a network drop · switch customer workspaces · search a multi-GB log · compare two devices' output · serial console · RDP (P2) · broadcast to selected sessions)
+**plus 8 safety tasks**: name a pane's host and environment at a glance · recover a dropped session · find which tab printed a string · upload to the host behind a nested hop ·
+paste multi-line config into a PROD device · lock a pane and confirm it · restore a workspace connecting only non-PROD sessions · install an update with sessions open.
+Concepts A/B/C are compared on these with 6–8 engineers in rotated order; safety measures are pass/fail gates and preference only breaks ties.
+
+## 20. Budgets
+The mandate's numbers (palette < 100 ms, tab switch < 100 ms, 10k search < 100 ms) are published as **never-exceed ceilings on the slowest supported machine**;
+the engineering budgets in PERFORMANCE_BUDGET.md (stricter) remain the targets. "Input < 50 ms p95" is never used as a target.

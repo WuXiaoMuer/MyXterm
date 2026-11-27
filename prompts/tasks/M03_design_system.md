@@ -12,11 +12,12 @@ complain about, and whether it suits 8-hour engineering work. Patterns only: no 
 `REFERENCE_SOURCES.md`, `DESIGN_DECISIONS.md` (seeded from UI_SPEC + FABLE_COLLABORATION), `FABLE_DESIGN_REVIEW.md` (index of Fable files).
 **Gate** Every principle cites evidence; anything that contradicts UI_SPEC is raised to Fable, not silently adopted.
 
-## T3.1 Three concepts, prototyped  · Fable gate
-**Do** Interactive wireframe prototypes (stack-independent, e.g. HTML/Canvas; throwaway; same synthetic data in all three) of:
-A minimal professional workstation · B modern infrastructure IDE · C operations cockpit (per DES-003 C12: C may become a layout preset rather than a skeleton).
-Each implements the same task slice: quick connect + host-key card, find 1 of 10k sessions, two firewall cluster members side by side, open Files for the pane,
-start a tunnel, a failed connection with diagnostics, PROD pane + broadcast selection. Screenshots at 1280×800 and 1920×1080, dark + light.
+## T3.1 Three concepts, prototyped  · Fable gate  (after T2.5 — built in the chosen stack)
+**Do** Per DES-003 C12: **one prototype of the agreed skeleton with three configuration files**, built from the real components (so prototype and gallery are the same work):
+A minimal workstation = Focus preset + Compact · B infrastructure IDE = Workstation preset + Comfortable · C operations cockpit = Operations preset with tab inventory and status docks.
+Concepts may differ only in default preset, default density and one visual-treatment variable (chrome/terminal separation, tab style); the skeleton, identity strip, keyboard model,
+safety behaviour and colour rules are fixed. Same six scenes with canned data and replayed terminal output: first run + MobaXterm import · connect via the box · 12 tabs in 3 environments with a 4-way split ·
+Files after a nested hop · changed host key · Run-on-N on 3 hosts. Screenshots at 1280×800 and 1920×1080, dark + light. Time-box 2 weeks.
 Send Fable the screenshots, tokens, flows and the step counts measured on each concept. Ask for concrete criticism (hierarchy, density, typography, contrast,
 efficiency, screen space, a11y, cognitive load, consistency, scalability, originality).
 **Gate** Fable review in `docs/design/fable/`; the chosen combination is recorded in DESIGN_DECISIONS.md with step-count evidence; UI_SPEC bumped.
@@ -24,7 +25,7 @@ efficiency, screen space, a11y, cognitive load, consistency, scalability, origin
 ## T3.2 Tokens, components, gallery
 **Do** One token source (generated into Rust/TS): backgrounds, text, borders, focus, selection, hover, pressed, disabled, connection states, environments (+ reserved local colour),
 terminal ANSI (independent from chrome; import iTerm2/Alacritty/Windows Terminal schemes), typography, spacing, component sizes, radii, elevation, motion durations + curves, z-layers.
-Themes: dark, light, system, high-contrast dark + light, custom accent (contrast-clamped). Densities per DES-003 C5.
+Themes: dark (final palette UI_SPEC §9), light, system, high-contrast dark + light (both need Fable's computed contrast + colour-vision pass), curated accents (~8, no free picker). Densities and type per UI_SPEC §9.
 Components (each with default / hover / focus / pressed / disabled / selected / loading / error / empty states): AppShell, NavigationRail, SessionTree(+Item), SessionTab, TabGroup,
 TerminalPane, SplitPane, DockPanel, CommandPalette, GoTo, ConnectionDialog, AuthCard, HostVerificationCard, IdentityStrip, RemoteFileBrowser, FileTable, PathBreadcrumb, TransferQueue,
 TunnelManager, WorkspaceManager, StatusBar, ConnectionIndicator, EnvironmentIndicator, MetricSparkline, NotificationCenter, ErrorPanel, EmptyState, SettingsSearch, ShortcutEditor,
@@ -41,7 +42,7 @@ Baselines are reviewed by a human (owner or maintainer), never auto-accepted; ap
 **Gate** VR job runs in CI on macOS, Windows and Linux; a changed pixel fails until approved.
 
 ## T3.4 Usability, UX benchmarks, scorecard
-**Do** Run the 15 mandate tasks (clean-install SSH, MobaXterm import, find 1 of 10k, two cluster members side by side, upload + verify, download + edit, tunnel via jump host,
+**Do** Run the 15 mandate tasks + the 8 safety tasks (UI_SPEC §19) (clean-install SSH, MobaXterm import, find 1 of 10k, two cluster members side by side, upload + verify, download + edit, tunnel via jump host,
 diagnose a failed connection, recover from a network drop, switch customer workspaces, search a multi-GB log, compare two devices' output, serial console, RDP (P2), broadcast to selected sessions)
 as internal walkthroughs first; measure completion, time, interactions vs the UI_SPEC §11 ceilings/floors, errors, navigation mistakes, recovery.
 `docs/design/UX_BENCHMARKS.md`: same workflows in MobaXterm (needs a legally obtained install on Windows: **owner gate**): steps, time, screen space, resource use.
