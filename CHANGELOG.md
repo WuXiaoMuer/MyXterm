@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Split view: Split Right (⌘D) / Split Down (⌘⇧D), Alt+Shift+= / Alt+Shift+- on Windows/Linux; up to 9 panes per tab in columns, rows or grid (Change Split Layout); next/previous pane (⌘] / ⌘[), click to focus, ⌘W closes the focused pane. SSH splits reuse the tab's connection: no second login.
+- Multi-input (MobaXterm's MultiExec): type once into every pane of a tab (⌘⌥I / Ctrl+Shift+I); amber outline and MULTI-INPUT badge on each pane; PROD tabs need a second toggle.
 - Favorites: Add to / Remove from favorites in the session menu; a FAVORITES group at the top of the sidebar and the Hosts tab.
 - Drag a saved session onto a sidebar folder (or onto SAVED for the top level) to move it.
 - PROD safety: editing where/how a PROD session connects (host, user, port, jump, key, remote command, credential, agent forwarding on) or lowering its environment shows the exact changes and needs a second Save (DES-005 M9).

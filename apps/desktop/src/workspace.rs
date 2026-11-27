@@ -21,20 +21,63 @@ const ROW_H: f32 = 28.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
+/// One terminal in a tab. A tab holds one or more panes (split view).
+struct Pane {
+    view: Entity<TerminalView>,
+    session: Option<String>,
+    /// Files panel bound to this pane's host for its lifetime (created on first use).
+    files: Option<Entity<FilesPanel>>,
+}
+
+/// How a tab's panes are arranged (MobaXterm-style split layouts).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    /// Side by side.
+    Columns,
+    /// Stacked.
+    Rows,
+    /// Near-square grid (2×2, 3×2 …).
+    Grid,
+}
+
+/// Panes per tab; beyond this a split is refused (each pane is a PTY + connection).
+const MAX_PANES: usize = 9;
+
+struct TermTab {
+    panes: Vec<Pane>,
+    focused: usize,
+    layout: Layout,
+    /// Multi-input: keystrokes and pastes in the focused pane go to every pane of this tab.
+    broadcast: bool,
+}
+
+impl TermTab {
+    fn pane(&self) -> &Pane {
+        &self.panes[self.focused.min(self.panes.len() - 1)]
+    }
+
+    fn pane_mut(&mut self) -> &mut Pane {
+        let i = self.focused.min(self.panes.len() - 1);
+        &mut self.panes[i]
+    }
+}
+
 enum Tab {
     Home,
-    Terminal {
-        view: Entity<TerminalView>,
-        session: Option<String>,
-        files: Option<Entity<FilesPanel>>,
-    },
+    Terminal(TermTab),
     About(Entity<AboutView>),
 }
 
 impl Tab {
     fn title(&self, cx: &App) -> String {
         match self {
-            Tab::Terminal { view, .. } => view.read(cx).title().to_string(),
+            Tab::Terminal(t) => {
+                let title = t.pane().view.read(cx).title().to_string();
+                match t.panes.len() {
+                    1 => title,
+                    n => format!("{title} +{}", n - 1),
+                }
+            }
             Tab::About(_) => "About MyXterm".into(),
             Tab::Home => "Hosts".into(),
         }
@@ -42,9 +85,8 @@ impl Tab {
 
     fn view(&self) -> Option<AnyView> {
         match self {
-            Tab::Terminal { view, .. } => Some(view.clone().into()),
             Tab::About(v) => Some(v.clone().into()),
-            Tab::Home => None,
+            Tab::Terminal(_) | Tab::Home => None,
         }
     }
 
@@ -52,7 +94,8 @@ impl Tab {
         match self {
             Tab::Home => "home",
             Tab::About(_) => "info",
-            Tab::Terminal { view, .. } => match view.read(cx).identity() {
+            Tab::Terminal(t) if t.panes.len() > 1 => "grid",
+            Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
                 Identity::Ssh(_) => "server",
             },
@@ -140,6 +183,8 @@ struct ContextMenu {
 pub struct Workspace {
     tabs: Vec<Tab>,
     editor: Option<Entity<SessionEditor>>,
+    /// A PROD tab's multi-input was requested once; the next toggle turns it on.
+    broadcast_armed: bool,
     menu: Option<ContextMenu>,
     rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
@@ -212,6 +257,7 @@ impl Workspace {
         let mut ws = Workspace {
             tabs: Vec::new(),
             editor: None,
+            broadcast_armed: false,
             menu: None,
             rename: None,
             active: 0,
@@ -258,7 +304,7 @@ impl Workspace {
             && let Some(i) = self
                 .tabs
                 .iter()
-                .position(|t| matches!(t, Tab::Terminal { session: Some(s), .. } if *s == entry.id))
+                .position(|t| matches!(t, Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(entry.id.as_str()))))
         {
             // An open session is focused, never duplicated (UI_SPEC §3); Shift+double-click opens another.
             self.activate(i, window, cx);
@@ -301,27 +347,14 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match TerminalView::open(cmd, identity, cx) {
-            Ok(view) => {
-                let sub =
-                    cx.subscribe_in(&view, window, |ws, view, ev: &TerminalEvent, window, cx| {
-                        match ev {
-                            TerminalEvent::TitleChanged | TerminalEvent::Exited => cx.notify(),
-                            TerminalEvent::CloseRequested => {
-                                if let Some(i) = ws.tabs.iter().position(
-                                    |t| matches!(t, Tab::Terminal { view: v, .. } if v == view),
-                                ) {
-                                    ws.close(i, window, cx);
-                                }
-                            }
-                        }
-                    });
-                self._subs.push(sub);
-                self.tabs.push(Tab::Terminal {
-                    view,
-                    session,
-                    files: None,
-                });
+        match self.new_pane(cmd, identity, session, window, cx) {
+            Ok(pane) => {
+                self.tabs.push(Tab::Terminal(TermTab {
+                    panes: vec![pane],
+                    focused: 0,
+                    layout: Layout::Columns,
+                    broadcast: false,
+                }));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -329,6 +362,194 @@ impl Workspace {
                 cx.notify();
             }
         }
+    }
+
+    /// Starts a terminal and wires its events (title, exit, close, multi-input) to the workspace.
+    fn new_pane(
+        &mut self,
+        cmd: Command,
+        identity: Identity,
+        session: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> std::io::Result<Pane> {
+        let view = TerminalView::open(cmd, identity, cx)?;
+        let sub = cx.subscribe_in(
+            &view,
+            window,
+            |ws, view, ev: &TerminalEvent, window, cx| match ev {
+                TerminalEvent::TitleChanged | TerminalEvent::Exited => cx.notify(),
+                TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
+                TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
+                TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),
+            },
+        );
+        self._subs.push(sub);
+        Ok(Pane {
+            view,
+            session,
+            files: None,
+        })
+    }
+
+    /// Multi-input: applies `f` to every other pane in the tab that holds `from`, if that tab is broadcasting.
+    fn mirror(
+        &mut self,
+        from: &Entity<TerminalView>,
+        cx: &mut Context<Self>,
+        f: impl Fn(&mut TerminalView, &mut Context<TerminalView>),
+    ) {
+        for tab in &self.tabs {
+            if let Tab::Terminal(t) = tab
+                && t.broadcast
+                && t.panes.iter().any(|p| &p.view == from)
+            {
+                for p in t.panes.iter().filter(|p| &p.view != from) {
+                    p.view.update(cx, |v, cx| f(v, cx));
+                }
+            }
+        }
+    }
+
+    /// Splits the active terminal tab: the new pane opens the same destination (an SSH pane reuses the
+    /// tab's authenticated connection through the control socket, so there is no second login).
+    fn split(&mut self, layout: Layout, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            self.banner = Some("Open a terminal tab first, then split it.".into());
+            cx.notify();
+            return;
+        };
+        if t.panes.len() >= MAX_PANES {
+            self.banner = Some(format!("A tab holds at most {MAX_PANES} panes."));
+            cx.notify();
+            return;
+        }
+        let src = t.pane();
+        let identity = src.view.read(cx).identity().clone();
+        let session = src.session.clone();
+        let cmd = match &identity {
+            Identity::Ssh(target) => target.command(),
+            Identity::Local { .. } => local_command(None),
+        };
+        match self.new_pane(cmd, identity, session, window, cx) {
+            Ok(pane) => {
+                let focus = pane.view.focus_handle(cx);
+                if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+                    let broadcast = t.broadcast;
+                    pane.view.update(cx, |v, _| v.set_broadcast(broadcast));
+                    t.panes.insert(t.focused + 1, pane);
+                    t.focused += 1;
+                    t.layout = if t.panes.len() > 2 {
+                        Layout::Grid
+                    } else {
+                        layout
+                    };
+                }
+                window.focus(&focus, cx);
+                cx.notify();
+            }
+            Err(e) => {
+                self.banner = Some(format!("Couldn't split: {e}"));
+                cx.notify();
+            }
+        }
+    }
+
+    fn focus_pane(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+            let n = t.panes.len() as isize;
+            t.focused = ((t.focused as isize + delta).rem_euclid(n)) as usize;
+            let focus = t.pane().view.focus_handle(cx);
+            window.focus(&focus, cx);
+            cx.notify();
+        }
+    }
+
+    fn cycle_layout(&mut self, cx: &mut Context<Self>) {
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+            t.layout = match t.layout {
+                Layout::Columns => Layout::Rows,
+                Layout::Rows => Layout::Grid,
+                Layout::Grid => Layout::Columns,
+            };
+            cx.notify();
+        }
+    }
+
+    /// Toggles multi-input for the active tab. A tab with a PROD pane needs a second toggle within the same
+    /// state (the banner says so): typing into many production hosts at once must be deliberate.
+    fn toggle_broadcast(&mut self, cx: &mut Context<Self>) {
+        let prod = self.tabs.get(self.active).is_some_and(|t| match t {
+            Tab::Terminal(tt) => tt.panes.iter().any(|p| {
+                p.session
+                    .as_deref()
+                    .and_then(|id| self.entry_by_id(id))
+                    .and_then(|e| e.environment.as_deref())
+                    .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+            }),
+            _ => false,
+        });
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        if t.panes.len() < 2 {
+            self.banner = Some("Multi-input needs two or more panes: split the tab first.".into());
+            cx.notify();
+            return;
+        }
+        if !t.broadcast && prod && !self.broadcast_armed {
+            self.broadcast_armed = true;
+            self.banner = Some(
+                "This tab has a PROD pane. Toggle multi-input again to type into all panes at once.".into(),
+            );
+            cx.notify();
+            return;
+        }
+        self.broadcast_armed = false;
+        t.broadcast = !t.broadcast;
+        let on = t.broadcast;
+        for p in &t.panes {
+            p.view.update(cx, |v, _| v.set_broadcast(on));
+        }
+        self.banner = on.then(|| {
+            format!(
+                "Multi-input on: typing goes to all {} panes of this tab. Toggle again to stop.",
+                t.panes.len()
+            )
+        });
+        cx.notify();
+    }
+
+    /// Closes the pane holding `view` (the tab when it is the last pane).
+    fn close_pane_of(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ti) = self.tabs.iter().position(
+            |t| matches!(t, Tab::Terminal(tt) if tt.panes.iter().any(|p| &p.view == view)),
+        ) else {
+            return;
+        };
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti)
+            && t.panes.len() > 1
+        {
+            if let Some(pi) = t.panes.iter().position(|p| &p.view == view) {
+                t.panes.remove(pi);
+                t.focused = t.focused.min(t.panes.len() - 1);
+                if t.panes.len() < 2 {
+                    t.broadcast = false;
+                    t.pane().view.update(cx, |v, _| v.set_broadcast(false));
+                }
+            }
+            if ti == self.active {
+                self.activate(ti, window, cx);
+            }
+            cx.notify();
+            return;
+        }
+        self.close(ti, window, cx);
     }
 
     fn activate(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -340,7 +561,7 @@ impl Workspace {
             self.ensure_files(cx);
         }
         match &self.tabs[i] {
-            Tab::Terminal { view, .. } => window.focus(&view.focus_handle(cx), cx),
+            Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
@@ -351,14 +572,15 @@ impl Workspace {
     fn ensure_files(&mut self, cx: &mut Context<Self>) {
         // The environment is looked up before the tab is borrowed mutably.
         let env = self.tabs.get(self.active).and_then(|t| self.tab_env(t));
-        let Some(Tab::Terminal { view, files, .. }) = self.tabs.get_mut(self.active) else {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
             return;
         };
-        if files.is_some() {
+        let pane = t.pane_mut();
+        if pane.files.is_some() {
             return;
         }
-        if let Identity::Ssh(target) = view.read(cx).identity().clone() {
-            *files = Some(cx.new(|cx| {
+        if let Identity::Ssh(target) = pane.view.read(cx).identity().clone() {
+            pane.files = Some(cx.new(|cx| {
                 let mut panel = FilesPanel::new(&target, cx);
                 panel.set_environment(env, cx);
                 panel
@@ -368,11 +590,14 @@ impl Workspace {
 
     fn files_dock(&self, cx: &App) -> gpui::AnyElement {
         match self.tabs.get(self.active) {
-            Some(Tab::Terminal {
-                files: Some(panel), ..
-            }) => panel.clone().into_any_element(),
+            Some(Tab::Terminal(t)) if t.pane().files.is_some() => t
+                .pane()
+                .files
+                .clone()
+                .map(|p| p.into_any_element())
+                .unwrap_or_else(|| div().into_any_element()),
             other => {
-                let local = matches!(other, Some(Tab::Terminal { view, .. }) if matches!(view.read(cx).identity(), Identity::Local { .. }));
+                let local = matches!(other, Some(Tab::Terminal(t)) if matches!(t.pane().view.read(cx).identity(), Identity::Local { .. }));
                 div()
                     .size_full()
                     .p_3()
@@ -618,7 +843,7 @@ impl Workspace {
     fn is_open(&self, id: &str) -> bool {
         self.tabs
             .iter()
-            .any(|t| matches!(t, Tab::Terminal { session: Some(s), .. } if s == id))
+            .any(|t| matches!(t, Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(id))))
     }
 
     fn entry_by_id(&self, id: &str) -> Option<&Entry> {
@@ -630,9 +855,12 @@ impl Workspace {
 
     fn tab_env(&self, tab: &Tab) -> Option<String> {
         match tab {
-            Tab::Terminal {
-                session: Some(id), ..
-            } => self.entry_by_id(id).and_then(|e| e.environment.clone()),
+            Tab::Terminal(t) => t
+                .pane()
+                .session
+                .as_deref()
+                .and_then(|id| self.entry_by_id(id))
+                .and_then(|e| e.environment.clone()),
             _ => None,
         }
     }
@@ -981,7 +1209,8 @@ impl Workspace {
             .when(!self.sidebar_open, |d| d.pl(px(TRAFFIC_LIGHTS_W)));
         for (i, tab) in self.tabs.iter().enumerate() {
             let active = i == self.active;
-            let exited = matches!(tab, Tab::Terminal { view, .. } if view.read(cx).exited());
+            let exited =
+                matches!(tab, Tab::Terminal(t) if t.panes.iter().all(|p| p.view.read(cx).exited()));
             let home = matches!(tab, Tab::Home);
             let group: gpui::SharedString = format!("tab-{i}").into();
             let mut t = div()
@@ -1103,8 +1332,8 @@ impl Workspace {
             .gap_2()
             .font_family(theme::MONO_FONT);
         match self.tabs.get(self.active) {
-            Some(tab @ Tab::Terminal { view, .. }) => {
-                let v = view.read(cx);
+            Some(tab @ Tab::Terminal(t)) => {
+                let v = t.pane().view.read(cx);
                 let (cols, rows) = v.grid_size();
                 match v.identity() {
                     Identity::Local { shell } => {
@@ -1206,6 +1435,7 @@ impl Render for Workspace {
         });
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
+            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
             Some(t) => t.view().map(|v| v.into_any_element()),
             None => None,
         };
@@ -1218,7 +1448,26 @@ impl Render for Workspace {
             .track_focus(&self.focus)
             .key_context("Workspace")
             .on_action(cx.listener(|ws, _: &NewTab, window, cx| ws.open_local(window, cx)))
-            .on_action(cx.listener(|ws, _: &CloseTab, window, cx| ws.close(ws.active, window, cx)))
+            .on_action(cx.listener(|ws, _: &CloseTab, window, cx| {
+                // Split tab: close the focused pane; otherwise the tab.
+                match ws.tabs.get(ws.active) {
+                    Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
+                        let view = t.pane().view.clone();
+                        ws.close_pane_of(&view, window, cx)
+                    }
+                    _ => ws.close(ws.active, window, cx),
+                }
+            }))
+            .on_action(
+                cx.listener(|ws, _: &SplitRight, window, cx| ws.split(Layout::Columns, window, cx)),
+            )
+            .on_action(
+                cx.listener(|ws, _: &SplitDown, window, cx| ws.split(Layout::Rows, window, cx)),
+            )
+            .on_action(cx.listener(|ws, _: &NextPane, window, cx| ws.focus_pane(1, window, cx)))
+            .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
+            .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
+            .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &NextTab, window, cx| {
                 let n = ws.tabs.len().max(1);
                 ws.activate((ws.active + 1) % n, window, cx)
@@ -2691,5 +2940,81 @@ impl Workspace {
                         .child(hint(&["↩"], "rename   ·   esc cancel")),
                 ),
         )
+    }
+}
+
+impl Workspace {
+    /// Renders a terminal tab's panes in its layout. The focused pane gets an accent outline when split; with
+    /// multi-input on, every pane gets a warning outline and a MULTI-INPUT badge so it is impossible to miss.
+    fn panes_view(&self, t: &TermTab, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let n = t.panes.len();
+        if n == 1 && !t.broadcast {
+            return t.panes[0].view.clone().into_any_element();
+        }
+        let cell = |i: usize, p: &Pane, cx: &mut Context<Self>| {
+            let focused = i == t.focused;
+            let view = p.view.clone();
+            div()
+                .id(("pane", i))
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .flex()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
+                        if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ws.active)
+                            && let Some(pi) = t.panes.iter().position(|p| p.view == view)
+                            && t.focused != pi
+                        {
+                            t.focused = pi;
+                            cx.notify();
+                        }
+                    }),
+                )
+                .child(p.view.clone())
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .border_1()
+                        .border_color(c(if t.broadcast {
+                            color::WARN
+                        } else if focused {
+                            color::ACCENT
+                        } else {
+                            color::SEPARATOR
+                        })),
+                )
+                .when(t.broadcast, |d| {
+                    d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
+                        "MULTI-INPUT".into(),
+                        color::WARN,
+                        true,
+                    )))
+                })
+                .into_any_element()
+        };
+        let cols = match t.layout {
+            Layout::Columns => n,
+            Layout::Rows => 1,
+            Layout::Grid => (n as f32).sqrt().ceil() as usize,
+        }
+        .max(1);
+        let mut grid = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .bg(c(color::SEPARATOR));
+        for (r, chunk) in t.panes.chunks(cols).enumerate() {
+            let mut row = div().flex_1().min_h_0().flex().gap(px(2.0));
+            for (k, p) in chunk.iter().enumerate() {
+                row = row.child(cell(r * cols + k, p, cx));
+            }
+            grid = grid.child(row);
+        }
+        grid.into_any_element()
     }
 }

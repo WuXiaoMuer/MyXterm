@@ -27,6 +27,10 @@ pub enum TerminalEvent {
     TitleChanged,
     Exited,
     CloseRequested,
+    /// User input while broadcasting (multi-input): the workspace forwards it to the other panes.
+    Input(Vec<u8>),
+    /// A confirmed paste while broadcasting; each receiver applies its own bracketed-paste mode.
+    Pasted(String),
 }
 
 pub struct TerminalView {
@@ -47,6 +51,8 @@ pub struct TerminalView {
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
     last_cursor: Option<(u16, u16)>,
+    /// Multi-input: report typed bytes and pastes as events so the workspace can mirror them.
+    broadcast: bool,
     _io: Task<()>,
 }
 
@@ -129,6 +135,7 @@ impl TerminalView {
             pending_paste: None,
             marked: None,
             last_cursor: None,
+            broadcast: false,
             _io: io,
         }
     }
@@ -143,6 +150,45 @@ impl TerminalView {
 
     pub fn exited(&self) -> bool {
         self.exited
+    }
+
+    pub fn set_broadcast(&mut self, on: bool) {
+        self.broadcast = on;
+    }
+
+    /// Input mirrored from another pane (multi-input). Never re-broadcast.
+    pub fn send_input(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.scroll_to_bottom();
+        self.session.write(bytes.to_vec());
+        cx.notify();
+    }
+
+    /// A paste mirrored from another pane (multi-input), already confirmed there.
+    pub fn send_paste(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.scroll_to_bottom();
+        self.session.paste(text);
+        cx.notify();
+    }
+
+    /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
+    fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.broadcast {
+            cx.emit(TerminalEvent::Input(bytes.clone()));
+        }
+        self.session.write(bytes);
+    }
+
+    fn pasted(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.broadcast {
+            cx.emit(TerminalEvent::Pasted(text.to_string()));
+        }
+        self.session.paste(text);
     }
 
     pub fn grid_size(&self) -> (u16, u16) {
@@ -226,7 +272,7 @@ impl TerminalView {
                 "enter" => {
                     let text = p.text.clone();
                     self.pending_paste = None;
-                    self.session.paste(&text);
+                    self.pasted(&text, cx);
                 }
                 "escape" => self.pending_paste = None,
                 _ => {}
@@ -265,7 +311,7 @@ impl TerminalView {
         ) {
             self.session.scroll_to_bottom();
             self.session.selection_clear();
-            self.session.write(bytes);
+            self.typed(bytes, cx);
             cx.stop_propagation();
             cx.notify();
         }
@@ -349,7 +395,7 @@ impl TerminalView {
             });
         } else {
             self.session.scroll_to_bottom();
-            self.session.paste(&text);
+            self.pasted(&text, cx);
         }
         cx.notify();
     }
@@ -849,7 +895,7 @@ impl EntityInputHandler for TerminalView {
         let bytes = text.replace("\r\n", "\r").replace('\n', "\r").into_bytes();
         self.session.scroll_to_bottom();
         self.session.selection_clear();
-        self.session.write(bytes);
+        self.typed(bytes, cx);
         cx.notify();
     }
 

@@ -47,7 +47,13 @@ actions!(
         NewSession,
         EditSession,
         DuplicateSession,
-        SessionActions
+        SessionActions,
+        SplitRight,
+        SplitDown,
+        NextPane,
+        PrevPane,
+        CycleLayout,
+        ToggleMultiInput
     ]
 );
 
@@ -90,7 +96,12 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-h", "ctrl-shift-h"), ShowHosts, None),
         KeyBinding::new(k("cmd-n", "ctrl-shift-n"), NewSession, None),
         KeyBinding::new(k("cmd-e", "ctrl-shift-e"), EditSession, None),
-        KeyBinding::new(k("cmd-d", "ctrl-shift-d"), DuplicateSession, None),
+        // ⌘D / ⌘⇧D split like iTerm2; Windows Terminal uses Alt+Shift+= / Alt+Shift+-.
+        KeyBinding::new(k("cmd-d", "alt-shift-="), SplitRight, None),
+        KeyBinding::new(k("cmd-shift-d", "alt-shift--"), SplitDown, None),
+        KeyBinding::new(k("cmd-]", "alt-]"), NextPane, None),
+        KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
+        KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
     ];
     if platform::IS_MAC {
@@ -130,6 +141,14 @@ fn menus(cx: &mut App) {
             MenuItem::action("New Session…", NewSession),
             MenuItem::action("Edit Session…", EditSession),
             MenuItem::action("Duplicate Session", DuplicateSession),
+            MenuItem::separator(),
+            MenuItem::action("Split Right", SplitRight),
+            MenuItem::action("Split Down", SplitDown),
+            MenuItem::action("Next Pane", NextPane),
+            MenuItem::action("Previous Pane", PrevPane),
+            MenuItem::action("Change Split Layout", CycleLayout),
+            MenuItem::action("Multi-Input (Type in All Panes)", ToggleMultiInput),
+            MenuItem::separator(),
             MenuItem::action("Session Actions…", SessionActions),
             MenuItem::action("Connect…", QuickConnect),
             MenuItem::action("Import MobaXterm Sessions…", ImportMobaXterm),
