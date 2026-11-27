@@ -76,7 +76,10 @@ actions!(
         ThemeSystem,
         ThemeDark,
         ThemeLight,
-        ThemeHighContrast
+        ThemeHighContrast,
+        ToggleCommandBar,
+        ToggleCommandBarLabels,
+        ShowCommandBar
     ]
 );
 
@@ -169,66 +172,35 @@ fn key_bindings() -> Vec<KeyBinding> {
 }
 
 fn menus(cx: &mut App) {
-    cx.set_menus([
-        Menu::new("MyXterm").items([
-            MenuItem::action("About MyXterm", OpenAbout),
-            MenuItem::separator(),
-            MenuItem::os_submenu("Services", SystemMenuType::Services),
-            MenuItem::separator(),
-            MenuItem::action("Quit MyXterm", Quit),
-        ]),
-        Menu::new("Shell").items([
-            MenuItem::action("New Tab", NewTab),
-            MenuItem::action("Hosts", ShowHosts),
-            MenuItem::action("Command Palette…", OpenPalette),
-            MenuItem::action("Credentials", OpenCredentials),
-            MenuItem::action("Tunnels", OpenTunnels),
-            MenuItem::action("Network Tools", OpenNetTools),
-            MenuItem::action("New Session…", NewSession),
-            MenuItem::action("Edit Session…", EditSession),
-            MenuItem::action("Duplicate Session", DuplicateSession),
-            MenuItem::separator(),
-            MenuItem::action("Split Right", SplitRight),
-            MenuItem::action("Split Down", SplitDown),
-            MenuItem::action("Next Pane", NextPane),
-            MenuItem::action("Previous Pane", PrevPane),
-            MenuItem::action("Change Split Layout", CycleLayout),
-            MenuItem::action("Multi-Input (Type in All Panes)", ToggleMultiInput),
-            MenuItem::separator(),
-            MenuItem::action("Session Actions…", SessionActions),
-            MenuItem::action("Connect…", QuickConnect),
-            MenuItem::action("Import MobaXterm Sessions…", ImportMobaXterm),
-            MenuItem::action("Import PuTTY Sessions…", ImportPutty),
-            MenuItem::action("Import SecureCRT Sessions…", ImportSecureCrt),
-            MenuItem::separator(),
-            MenuItem::action("Close Tab", CloseTab),
-        ]),
-        Menu::new("Edit").items([
-            MenuItem::action("Copy", Copy),
-            MenuItem::action("Paste", Paste),
-            MenuItem::separator(),
-            MenuItem::action("Clear Scrollback", ClearScrollback),
-        ]),
-        Menu::new("View").items([
-            MenuItem::action("Zoom In", ZoomIn),
-            MenuItem::action("Zoom Out", ZoomOut),
-            MenuItem::action("Actual Size", ZoomReset),
-            MenuItem::separator(),
-            MenuItem::action("Toggle Sessions Sidebar", ToggleSidebar),
-            MenuItem::action("Toggle Files Panel", ToggleFiles),
-            MenuItem::separator(),
-            MenuItem::action("Theme: Follow System", ThemeSystem),
-            MenuItem::action("Theme: Dark", ThemeDark),
-            MenuItem::action("Theme: Light", ThemeLight),
-            MenuItem::action("Theme: High Contrast", ThemeHighContrast),
-        ]),
-        Menu::new("Window").items([
-            MenuItem::action("Minimize", Minimize),
-            MenuItem::separator(),
-            MenuItem::action("Show Next Tab", NextTab),
-            MenuItem::action("Show Previous Tab", PrevTab),
-        ]),
-    ]);
+    // The macOS menu bar is generated from the same command table as the command bar, the in-window menus and the
+    // palette (Fable DES-006 F: one table, so they can never disagree).
+    let cmds = palette::commands();
+    let mut menus = vec![Menu::new("MyXterm").items([
+        MenuItem::action("About MyXterm", OpenAbout),
+        MenuItem::separator(),
+        MenuItem::os_submenu("Services", SystemMenuType::Services),
+        MenuItem::separator(),
+        MenuItem::action("Quit MyXterm", Quit),
+    ])];
+    for name in palette::MENUS {
+        if name == "Help" {
+            continue; // About is in the app menu on macOS
+        }
+        let items: Vec<MenuItem> = cmds
+            .iter()
+            .filter(|c| c.section == name)
+            .map(|c| MenuItem::Action {
+                name: c.label.into(),
+                action: (c.action)(),
+                os_action: None,
+                checked: false,
+                disabled: false,
+            })
+            .collect();
+        menus.push(Menu::new(name).items(items));
+    }
+    menus.push(Menu::new("Window").items([MenuItem::action("Minimize", Minimize)]));
+    cx.set_menus(menus);
 }
 
 /// Initial window size in logical px. `MYXTERM_WINDOW=WIDTHxHEIGHT` overrides it (used to check narrow-window layouts);
@@ -267,15 +239,28 @@ fn main() {
             text_input::bind_keys(cx);
             menus(cx);
             cx.on_action(|_: &Quit, cx| cx.quit());
+            // One main window: closing it (after the live-session guard) quits, on every OS.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
             let (w, h) = initial_window_size();
             let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
                     title: Some("MyXterm".into()),
-                    appears_transparent: true,
-                    traffic_light_position: Some(point(px(12.0), px(11.0))),
+                    // macOS: content under a transparent title bar, traffic lights in the command bar row. Windows
+                    // and Linux keep the OS title bar (Fable DES-006 B1: a hidden one has no caption buttons and no
+                    // drag region unless the app draws them).
+                    appears_transparent: platform::IS_MAC,
+                    traffic_light_position: Some(point(px(12.0), px(10.0))),
                 }),
+                // Linux: ask for server-side decorations; compositors without them (GNOME Wayland) fall back to
+                // client-side, and the top row then draws the window controls itself.
+                window_decorations: (!platform::IS_MAC).then_some(gpui::WindowDecorations::Server),
                 window_min_size: Some(size(px(480.0), px(300.0))),
                 ..Default::default()
             };

@@ -24,6 +24,10 @@ const ROW_H: f32 = 28.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
+#[path = "command_bar.rs"]
+mod command_bar;
+use command_bar::MENU_IDS;
+
 struct PaletteState {
     input: Entity<TextInput>,
     selected: usize,
@@ -187,8 +191,12 @@ enum MenuTarget {
     Folder(Vec<String>),
     /// The "Import" button's source picker.
     Import,
-    /// The main menu (toolbar ☰): every command, grouped, with its shortcut. The only menu on Windows/Linux.
-    App,
+    /// One menu of the menu bar (index into `palette::MENUS`): its commands with their shortcuts.
+    Menu(usize),
+    /// The menu titles folded into ☰ when the window is too narrow for them.
+    Menus,
+    /// The command bar's "»": the buttons from this index on, which didn't fit.
+    Overflow(usize),
     /// A tab's right-click menu.
     Tab(usize),
 }
@@ -234,6 +242,15 @@ pub struct Workspace {
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
     theme_choice: crate::app_settings::ThemeChoice,
+    /// Command bar (Fable DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
+    /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
+    bar_pinned: bool,
+    bar_labels: bool,
+    bar_peek: bool,
+    /// Mouse went down on the bar's empty space: the next move starts a window drag.
+    drag_armed: bool,
+    /// Label widths measured once with the UI font (overflow decisions use real text widths).
+    bar_metrics: Option<command_bar::Metrics>,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -326,6 +343,7 @@ fn target_of(e: &Entry) -> SshTarget {
 
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+        let settings = crate::app_settings::load();
         let (store, banner) =
             match myxterm_sessions::data_dir().map(|d| Store::load(d.join("sessions.toml"))) {
                 Some(Ok(s)) => (Some(s), None),
@@ -358,7 +376,12 @@ impl Workspace {
             desktops: None,
             palette: None,
             home_list: None,
-            theme_choice: crate::app_settings::load().theme,
+            theme_choice: settings.theme,
+            bar_pinned: settings.command_bar_pinned,
+            bar_labels: settings.command_bar_labels,
+            bar_peek: false,
+            drag_armed: false,
+            bar_metrics: None,
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -387,6 +410,13 @@ impl Workspace {
             }
         });
         ws._subs.push(appearance);
+        // The window's own close button (red button, title-bar X, drawn Linux control) goes through the same
+        // live-session guard as Quit: it must never drop sessions without asking.
+        let this = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            this.update(cx, |ws, cx| ws.request_quit(window, cx))
+                .unwrap_or(true)
+        });
         ws.tabs.push(Tab::Home);
         ws.activate(0, window, cx);
         ws
@@ -1095,10 +1125,7 @@ impl Workspace {
     ) {
         self.theme_choice = choice;
         apply_theme(choice, window);
-        let s = crate::app_settings::Settings { theme: choice };
-        if let Err(e) = crate::app_settings::save(&s) {
-            self.banner = Some(format!("Couldn't save the theme choice: {e}"));
-        }
+        self.save_settings();
         window.refresh();
         cx.notify();
     }
@@ -1802,7 +1829,7 @@ impl Workspace {
                 div()
                     .h(px(size::TAB_BAR))
                     .flex_none()
-                    .pl(px(TRAFFIC_LIGHTS_W))
+                    .pl(px(self.top_inset().max(12.0)))
                     .pr_2()
                     .flex()
                     .items_center()
@@ -2030,7 +2057,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn tab_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn tab_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut bar = div()
             .h(px(size::TAB_BAR))
             .flex_none()
@@ -2038,7 +2065,7 @@ impl Workspace {
             .bg(c(color::APP))
             .border_b_1()
             .border_color(c(color::SEPARATOR))
-            .when(!self.sidebar_open, |d| d.pl(px(TRAFFIC_LIGHTS_W)));
+            .when(!self.sidebar_open, |d| d.pl(px(self.top_inset())));
         for (i, tab) in self.tabs.iter().enumerate() {
             let active = i == self.active;
             let exited =
@@ -2165,163 +2192,7 @@ impl Workspace {
                 .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx)))
                 .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
         )
-        .child(div().flex_1().min_w(px(8.0)))
-        .child(self.toolbar(cx))
-    }
-
-    /// The command toolbar at the right of the tab bar (MobaXterm's ribbon, compact): split, layout, multi-input,
-    /// find, files, credentials, and the main menu, which also replaces the native menu bar on Windows/Linux.
-    fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        use crate::platform::keys;
-        let term = match self.tabs.get(self.active) {
-            Some(Tab::Terminal(t)) => Some(t),
-            _ => None,
-        };
-        let panes = term.map_or(0, |t| t.panes.len());
-        let broadcast = term.is_some_and(|t| t.broadcast);
-        let btn = |id: &'static str,
-                   icon_name: &'static str,
-                   tip: &'static str,
-                   caps: &'static [&'static str],
-                   enabled: bool,
-                   active: Option<u32>,
-                   action: Box<dyn gpui::Action>,
-                   cx: &mut Context<Self>| {
-            focusable(div().id(id))
-                .size(px(28.0))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(5.0))
-                .when_some(active, |d, col| {
-                    d.bg(c(if col == color::WARN {
-                        color::HOVER
-                    } else {
-                        color::SELECTED
-                    }))
-                    .border_1()
-                    .border_color(c(col))
-                })
-                .when(enabled, |d| {
-                    d.cursor_pointer()
-                        .hover(|s| s.bg(c(color::HOVER)))
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            // A toolbar click must not leave the keyboard nowhere: refocus the active pane first,
-                            // so pane-level actions (Find) reach it and typing continues where it was.
-                            ws.refocus_active(window, cx);
-                            window.dispatch_action(action.boxed_clone(), cx)
-                        }))
-                })
-                .tooltip(crate::files_panel::tip(tip, caps))
-                .child(icon(
-                    icon_name,
-                    16.0,
-                    match (enabled, active) {
-                        (false, _) => color::SEPARATOR_STRONG,
-                        (true, Some(col)) => col,
-                        (true, None) => color::TEXT_SECONDARY,
-                    },
-                ))
-        };
-        let sep = || div().w(px(1.0)).h(px(16.0)).mx_1().bg(c(color::SEPARATOR));
-        let has_term = term.is_some();
-        div()
-            .flex_none()
-            .h_full()
-            .pr_2()
-            .flex()
-            .items_center()
-            .gap(px(2.0))
-            .child(btn(
-                "tb-split-right",
-                "split-right",
-                "Split right",
-                keys(&["⌘", "D"], &["Alt", "⇧", "="]),
-                has_term,
-                None,
-                Box::new(SplitRight),
-                cx,
-            ))
-            .child(btn(
-                "tb-split-down",
-                "split-down",
-                "Split down",
-                keys(&["⌘", "⇧", "D"], &["Alt", "⇧", "-"]),
-                has_term,
-                None,
-                Box::new(SplitDown),
-                cx,
-            ))
-            .child(btn(
-                "tb-layout",
-                "grid",
-                "Change split layout (columns · rows · grid)",
-                &[],
-                panes > 1,
-                None,
-                Box::new(CycleLayout),
-                cx,
-            ))
-            .child(btn(
-                "tb-multi",
-                "multi-input",
-                "Multi-input: type in all panes of this tab",
-                keys(&["⌘", "⌥", "I"], &["Ctrl", "⇧", "I"]),
-                panes > 1,
-                broadcast.then_some(color::WARN),
-                Box::new(ToggleMultiInput),
-                cx,
-            ))
-            .child(sep())
-            .child(btn(
-                "tb-find",
-                "search",
-                "Find in scrollback",
-                keys(&["⌘", "F"], &["Ctrl", "⇧", "F"]),
-                has_term,
-                None,
-                Box::new(Find),
-                cx,
-            ))
-            .child(btn(
-                "tb-files",
-                "panel-right",
-                "Files panel (SFTP)",
-                keys(&["⌘", "⇧", "L"], &["Ctrl", "⇧", "L"]),
-                true,
-                self.files_open.then_some(color::ACCENT),
-                Box::new(ToggleFiles),
-                cx,
-            ))
-            .child(btn(
-                "tb-creds",
-                "key",
-                "Credentials",
-                &[],
-                true,
-                None,
-                Box::new(OpenCredentials),
-                cx,
-            ))
-            .child(sep())
-            .child(
-                div()
-                    .id("tb-menu")
-                    .size(px(28.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(5.0))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(color::HOVER)))
-                    .tooltip(crate::files_panel::tip("All commands", &[]))
-                    .on_click(cx.listener(|ws, ev: &gpui::ClickEvent, _, cx| {
-                        let at = ev.position() + gpui::point(px(-300.0), px(16.0));
-                        ws.open_menu(MenuTarget::App, at, cx)
-                    }))
-                    .child(icon("menu", 16.0, color::TEXT_SECONDARY)),
-            )
+        .child(self.tab_bar_tail(window, cx))
     }
 
     fn status_bar(&self, cx: &App) -> impl IntoElement {
@@ -2441,7 +2312,7 @@ impl Workspace {
     fn quick_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let q = self.quick.as_ref()?;
         Some(
-            div().absolute().top(px(size::TAB_BAR + 16.0)).left_0().right_0().flex().justify_center().child(
+            div().absolute().top(px(self.bar_height() + size::TAB_BAR + 16.0)).left_0().right_0().flex().justify_center().child(
                 div()
                     .on_key_down(cx.listener(Self::quick_key))
                     .w(px(640.0))
@@ -2483,10 +2354,17 @@ impl Render for Workspace {
             Some(t) => t.view().map(|v| v.into_any_element()),
             None => None,
         };
+        let bar = self
+            .bar_pinned
+            .then(|| self.command_bar(false, window, cx).into_any_element());
+        let peek = (!self.bar_pinned && self.bar_peek)
+            .then(|| self.command_bar(true, window, cx).into_any_element());
+        let edges = self.csd_resize_edges(window);
         div()
             .size_full()
             .relative()
             .flex()
+            .flex_col()
             .bg(c(color::TERMINAL))
             .font_family(theme::UI_FONT)
             .track_focus(&self.focus)
@@ -2542,14 +2420,26 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &FocusPrevControl, window, cx| window.focus_prev(cx)))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {
-                // Quit asks first when sessions are live (same guard as closing tabs).
-                let all: Vec<usize> = (0..ws.tabs.len()).collect();
-                let live: usize = all.iter().map(|&i| ws.live_panes(i, cx).0).sum();
-                if live == 0 {
+                if ws.request_quit(window, cx) {
                     cx.quit();
-                } else {
-                    ws.pending_quit = true;
-                    ws.request_close(all, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|ws, _: &ToggleCommandBar, window, cx| {
+                ws.bar_pinned = !ws.bar_pinned;
+                ws.bar_peek = false;
+                ws.save_settings();
+                ws.refocus_active(window, cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|ws, _: &ToggleCommandBarLabels, _, cx| {
+                ws.bar_labels = !ws.bar_labels;
+                ws.save_settings();
+                cx.notify();
+            }))
+            .on_action(cx.listener(|ws, _: &ShowCommandBar, _, cx| {
+                if !ws.bar_pinned {
+                    ws.bar_peek = !ws.bar_peek;
+                    cx.notify();
                 }
             }))
             .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
@@ -2626,45 +2516,54 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &NewSession, window, cx| {
                 ws.open_editor(None, Vec::new(), window, cx)
             }))
-            .when(self.sidebar_open, |d| d.child(self.sidebar(window, cx)))
+            .children(bar)
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .min_h_0()
                     .flex()
-                    .flex_col()
-                    .child(self.tab_bar(cx))
-                    .when_some(self.banner.clone(), |d, b| {
-                        d.child(
-                            div()
-                                .px_3()
-                                .py_1()
-                                .bg(c(color::WARN))
-                                .text_color(c(color::ON_FILL))
-                                .text_size(px(size::UI_SECONDARY))
-                                .child(b),
-                        )
-                    })
+                    .when(self.sidebar_open, |d| d.child(self.sidebar(window, cx)))
                     .child(
                         div()
                             .flex_1()
-                            .min_h_0()
+                            .min_w_0()
                             .flex()
-                            .child(div().flex_1().min_w_0().children(content))
-                            .when(self.files_open, |d| {
+                            .flex_col()
+                            .child(self.tab_bar(window, cx))
+                            .when_some(self.banner.clone(), |d, b| {
                                 d.child(
                                     div()
-                                        .w(px(380.0))
-                                        .max_w(gpui::relative(0.45))
-                                        .flex_none()
-                                        .border_l_1()
-                                        .border_color(c(color::SEPARATOR))
-                                        .child(self.files_dock(cx)),
+                                        .px_3()
+                                        .py_1()
+                                        .bg(c(color::WARN))
+                                        .text_color(c(color::ON_FILL))
+                                        .text_size(px(size::UI_SECONDARY))
+                                        .child(b),
                                 )
-                            }),
-                    )
-                    .child(self.status_bar(cx)),
+                            })
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .flex()
+                                    .child(div().flex_1().min_w_0().children(content))
+                                    .when(self.files_open, |d| {
+                                        d.child(
+                                            div()
+                                                .w(px(380.0))
+                                                .max_w(gpui::relative(0.45))
+                                                .flex_none()
+                                                .border_l_1()
+                                                .border_color(c(color::SEPARATOR))
+                                                .child(self.files_dock(cx)),
+                                        )
+                                    }),
+                            )
+                            .child(self.status_bar(cx)),
+                    ),
             )
+            .children(peek)
+            .children(edges)
             .when_some(self.quick_box(cx), |d, q| d.child(q))
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.rename_box(cx), |d, r| d.child(r))
@@ -3849,6 +3748,48 @@ impl Workspace {
         self.activate(self.active, window, cx);
     }
 
+    /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.
+    fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let all: Vec<usize> = (0..self.tabs.len()).collect();
+        let live: usize = all.iter().map(|&i| self.live_panes(i, cx).0).sum();
+        if live == 0 {
+            return true;
+        }
+        self.pending_quit = true;
+        self.request_close(all, window, cx);
+        false
+    }
+
+    fn save_settings(&mut self) {
+        let s = crate::app_settings::Settings {
+            theme: self.theme_choice,
+            command_bar_pinned: self.bar_pinned,
+            command_bar_labels: self.bar_labels,
+        };
+        if let Err(e) = crate::app_settings::save(&s) {
+            self.banner = Some(format!("Couldn't save preferences: {e}"));
+        }
+    }
+
+    /// Check mark for toggle commands in the menus.
+    fn command_checked(&self, id: &str) -> bool {
+        use crate::app_settings::ThemeChoice as T;
+        match id {
+            "a-sidebar" => self.sidebar_open,
+            "a-files" => self.files_open,
+            "a-bar-pin" => self.bar_pinned,
+            "a-bar-labels" => self.bar_labels,
+            "a-multi" => {
+                matches!(self.tabs.get(self.active), Some(Tab::Terminal(t)) if t.broadcast)
+            }
+            "a-theme-system" => self.theme_choice == T::System,
+            "a-theme-dark" => self.theme_choice == T::Dark,
+            "a-theme-light" => self.theme_choice == T::Light,
+            "a-theme-hc" => self.theme_choice == T::HighContrast,
+            _ => false,
+        }
+    }
+
     fn open_menu(
         &mut self,
         target: MenuTarget,
@@ -3929,6 +3870,20 @@ impl Workspace {
             .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
                 ws.menu = None;
                 cx.notify();
+            }))
+            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                match ev.keystroke.key.as_str() {
+                    "down" => window.focus_next(cx),
+                    "up" => window.focus_prev(cx),
+                    "escape" => {
+                        ws.menu = None;
+                        ws.bar_peek = false;
+                        ws.refocus_active(window, cx);
+                        cx.notify();
+                    }
+                    _ => return,
+                }
+                cx.stop_propagation();
             }));
         let sep = || div().h(px(1.0)).my_1().bg(c(color::SEPARATOR));
         match &m.target {
@@ -4123,50 +4078,87 @@ impl Workspace {
                         )
                     });
             }
-            MenuTarget::App => {
-                items = items.w(px(320.0));
-                let mut list = div()
-                    .id("app-menu")
-                    .max_h(px(600.0))
-                    .overflow_y_scroll()
-                    .flex()
-                    .flex_col();
-                let mut last = "";
-                for cmd in crate::palette::commands() {
-                    if cmd.section != last {
-                        last = cmd.section;
-                        list = list.child(
-                            div()
-                                .px_3()
-                                .pt_2()
-                                .pb_1()
-                                .text_size(px(size::CAPTION))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(color::TEXT_TERTIARY))
-                                .child(cmd.section),
-                        );
-                    }
+            MenuTarget::Menu(which) => {
+                let which = *which;
+                let name = crate::palette::MENUS.get(which).copied().unwrap_or("");
+                items = items.w(px(300.0));
+                // Pane-scoped commands act on the focused pane: say which one (Fable DES-006 Q7).
+                if name == "Pane"
+                    && let Some(Tab::Terminal(t)) = self.tabs.get(self.active)
+                {
+                    items = items.child(
+                        div()
+                            .px_3()
+                            .pt_1()
+                            .pb_1()
+                            .text_size(px(size::CAPTION))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(format!("Pane: {}", t.pane().view.read(cx).title())),
+                    );
+                }
+                for cmd in crate::palette::commands()
+                    .into_iter()
+                    .filter(|c| c.section == name)
+                {
                     let action = cmd.action;
-                    list = list.child(
+                    let checked = self.command_checked(cmd.id);
+                    items = items.child(
                         Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
                             .child(
                                 div()
                                     .ml_auto()
                                     .pl_4()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
                                     .font_family(theme::MONO_FONT)
                                     .text_size(px(size::CAPTION))
                                     .text_color(c(color::TEXT_TERTIARY))
-                                    .child(cmd.shortcut),
+                                    .child(cmd.shortcut)
+                                    .child(div().w(px(14.0)).when(checked, |d| {
+                                        d.child(icon("check", 14.0, color::ACCENT))
+                                    })),
                             )
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
+                                ws.bar_peek = false;
                                 ws.refocus_active(window, cx);
                                 window.dispatch_action(action(), cx);
                                 cx.notify();
                             })),
                     );
                 }
-                items = items.child(list);
+            }
+            MenuTarget::Overflow(from) => {
+                let cmds = crate::palette::commands();
+                for id in self.overflow_items(*from) {
+                    let Some(cmd) = cmds.iter().find(|c| c.id == id) else {
+                        continue;
+                    };
+                    let action = cmd.action;
+                    items = items.child(
+                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.bar_peek = false;
+                                ws.refocus_active(window, cx);
+                                window.dispatch_action(action(), cx);
+                                cx.notify();
+                            }),
+                        ),
+                    );
+                }
+            }
+            MenuTarget::Menus => {
+                let at = m.at;
+                for (i, name) in crate::palette::MENUS.iter().enumerate() {
+                    items = items.child(
+                        Self::menu_item(MENU_IDS[i], "chevron-right", (*name).into(), false)
+                            .on_click(cx.listener(move |ws, _, _, cx| {
+                                ws.open_menu(MenuTarget::Menu(i), at, cx)
+                            })),
+                    );
+                }
             }
             MenuTarget::Import => {
                 items = items
@@ -4377,7 +4369,7 @@ impl Workspace {
 
 impl Workspace {
     /// Renders a terminal tab's panes in its layout. The focused pane gets an accent outline when split; with
-    /// multi-input on, every pane gets a warning outline and a MULTI-INPUT badge so it is impossible to miss.
+    /// multi-input on, every pane gets a broadcast-colour outline and a MULTI-INPUT badge (never the staging amber) so it is impossible to miss.
     fn panes_view(&self, t: &TermTab, cx: &mut Context<Self>) -> gpui::AnyElement {
         let n = t.panes.len();
         if n == 1 && !t.broadcast {
@@ -4415,7 +4407,7 @@ impl Workspace {
                         .inset_0()
                         .border_1()
                         .border_color(c(if receives {
-                            color::WARN
+                            color::BROADCAST
                         } else {
                             color::SEPARATOR
                         })),
@@ -4433,7 +4425,7 @@ impl Workspace {
                 .when(receives, |d| {
                     d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
                         "MULTI-INPUT".into(),
-                        color::WARN,
+                        color::BROADCAST,
                         true,
                     )))
                 })
@@ -4479,7 +4471,7 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_3()
-            .bg(c(color::WARN))
+            .bg(c(color::BROADCAST))
             .text_color(c(color::ON_FILL))
             .text_size(px(size::UI_SECONDARY))
             .child(icon("multi-input", 14.0, color::ON_FILL))

@@ -15,10 +15,30 @@ pub enum ThemeChoice {
     HighContrast,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
     pub theme: ThemeChoice,
+    /// The command bar is a layout row (pinned) or hidden until asked for (unpinned). Pinned on first run.
+    #[serde(default = "yes")]
+    pub command_bar_pinned: bool,
+    /// Words beside the command bar's icons.
+    #[serde(default = "yes")]
+    pub command_bar_labels: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            theme: ThemeChoice::default(),
+            command_bar_pinned: true,
+            command_bar_labels: true,
+        }
+    }
 }
 
 fn path() -> Option<PathBuf> {
@@ -58,5 +78,22 @@ mod tests {
         assert_eq!(s.theme, ThemeChoice::HighContrast);
         let back = toml::to_string(&s).expect("ser");
         assert!(back.contains("high-contrast"));
+    }
+
+    #[test]
+    fn command_bar_is_pinned_with_labels_by_default_and_round_trips() {
+        let s: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(
+            s.command_bar_pinned && s.command_bar_labels,
+            "files from before the bar keep it visible"
+        );
+        assert_eq!(Settings::default(), toml::from_str("").expect("empty"));
+        let off = Settings {
+            command_bar_pinned: false,
+            command_bar_labels: false,
+            ..Settings::default()
+        };
+        let back: Settings = toml::from_str(&toml::to_string(&off).expect("ser")).expect("de");
+        assert_eq!(back, off);
     }
 }

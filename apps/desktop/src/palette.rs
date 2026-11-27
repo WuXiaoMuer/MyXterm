@@ -1,5 +1,5 @@
-//! The command list shared by the main menu (☰) and the command palette, and the palette's fuzzy matcher.
-//! One list, so the menu and the palette can never disagree about what exists or which shortcut it has.
+//! The command list shared by the command bar, the menus (in-window and macOS) and the command palette, and the
+//! palette's fuzzy matcher. One list, so they can never disagree about what exists or which shortcut it has.
 
 use crate::platform::key;
 use crate::*;
@@ -14,7 +14,11 @@ pub struct Cmd {
     pub action: fn() -> Box<dyn gpui::Action>,
 }
 
-/// Every app command, in menu order.
+/// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (Fable DES-006).
+pub const MENUS: [&str; 6] = ["Session", "Edit", "View", "Pane", "Tools", "Help"];
+
+/// Every app command, grouped by `section` (one of [`MENUS`]) in menu order. The command bar, the menus, the macOS
+/// menu bar and the palette are all built from this one list.
 pub fn commands() -> Vec<Cmd> {
     macro_rules! c {
         ($id:literal, $sec:literal, $icon:literal, $label:literal, $short:expr, $action:expr) => {
@@ -31,7 +35,7 @@ pub fn commands() -> Vec<Cmd> {
     vec![
         c!(
             "a-new",
-            "SESSIONS",
+            "Session",
             "plus",
             "New session…",
             key("⌘N", "Ctrl+Shift+N"),
@@ -39,7 +43,7 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-connect",
-            "SESSIONS",
+            "Session",
             "bolt",
             "Quick connect…",
             key("⌘K", "Ctrl+Shift+K"),
@@ -47,7 +51,7 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-local",
-            "SESSIONS",
+            "Session",
             "terminal",
             "New local terminal",
             key("⌘T", "Ctrl+Shift+T"),
@@ -55,7 +59,7 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-hosts",
-            "SESSIONS",
+            "Session",
             "home",
             "Hosts",
             key("⌘⇧H", "Ctrl+Shift+H"),
@@ -63,7 +67,7 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-edit",
-            "SESSIONS",
+            "Session",
             "gear",
             "Edit selected session…",
             key("⌘E", "Ctrl+Shift+E"),
@@ -71,7 +75,7 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-dup",
-            "SESSIONS",
+            "Session",
             "copy",
             "Duplicate selected session",
             "",
@@ -79,87 +83,119 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-actions",
-            "SESSIONS",
+            "Session",
             "list",
             "Session actions…",
             "⇧F10",
             SessionActions
         ),
         c!(
-            "a-split-r",
-            "SPLIT VIEW",
-            "split-right",
-            "Split right",
-            key("⌘D", "Alt+Shift+="),
-            SplitRight
-        ),
-        c!(
-            "a-split-d",
-            "SPLIT VIEW",
-            "split-down",
-            "Split down",
-            key("⌘⇧D", "Alt+Shift+-"),
-            SplitDown
-        ),
-        c!(
-            "a-layout",
-            "SPLIT VIEW",
-            "grid",
-            "Change split layout",
+            "a-imp-moba",
+            "Session",
+            "import",
+            "Import from MobaXterm…",
             "",
-            CycleLayout
+            ImportMobaXterm
         ),
         c!(
-            "a-next",
-            "SPLIT VIEW",
-            "chevron-right",
-            "Next pane",
-            key("⌘]", "Alt+]"),
-            NextPane
+            "a-imp-putty",
+            "Session",
+            "import",
+            "Import from PuTTY…",
+            "",
+            ImportPutty
         ),
         c!(
-            "a-prev",
-            "SPLIT VIEW",
-            "chevron-left",
-            "Previous pane",
-            key("⌘[", "Alt+["),
-            PrevPane
+            "a-imp-crt",
+            "Session",
+            "import",
+            "Import from SecureCRT…",
+            "",
+            ImportSecureCrt
         ),
         c!(
-            "a-multi",
-            "SPLIT VIEW",
-            "multi-input",
-            "Multi-input (all panes)",
-            key("⌘⌥I", "Ctrl+Shift+I"),
-            ToggleMultiInput
+            "a-close",
+            "Session",
+            "close",
+            "Close tab or pane",
+            key("⌘W", "Ctrl+Shift+W"),
+            CloseTab
+        ),
+        c!(
+            "a-copy",
+            "Edit",
+            "copy",
+            "Copy",
+            key("⌘C", "Ctrl+Shift+C"),
+            Copy
+        ),
+        c!(
+            "a-paste",
+            "Edit",
+            "file",
+            "Paste",
+            key("⌘V", "Ctrl+Shift+V"),
+            Paste
         ),
         c!(
             "a-find",
-            "VIEW",
+            "Edit",
             "search",
             "Find in scrollback",
             key("⌘F", "Ctrl+Shift+F"),
             Find
         ),
         c!(
-            "a-files",
-            "VIEW",
-            "panel-right",
-            "Files panel",
-            key("⌘⇧L", "Ctrl+Shift+L"),
-            ToggleFiles
+            "a-clear",
+            "Edit",
+            "refresh",
+            "Clear scrollback",
+            key("⌘⇧K", "Ctrl+Alt+K"),
+            ClearScrollback
+        ),
+        c!(
+            "a-palette",
+            "Edit",
+            "search",
+            "Command palette…",
+            key("⌘⇧P", "Ctrl+Shift+P"),
+            OpenPalette
         ),
         c!(
             "a-sidebar",
-            "VIEW",
+            "View",
             "sidebar",
             "Sessions sidebar",
             key("⌘B", "Ctrl+Shift+B"),
             ToggleSidebar
         ),
         c!(
+            "a-files",
+            "View",
+            "panel-right",
+            "Files panel",
+            key("⌘⇧L", "Ctrl+Shift+L"),
+            ToggleFiles
+        ),
+        c!(
+            "a-bar-pin",
+            "View",
+            "pin",
+            "Pin or unpin command bar",
+            "",
+            ToggleCommandBar
+        ),
+        c!(
+            "a-bar-labels",
+            "View",
+            "list",
+            "Command bar labels",
+            "",
+            ToggleCommandBarLabels
+        ),
+        c!(
             "a-zoom-in",
-            "VIEW",
+            "View",
             "plus",
             "Zoom in",
             key("⌘=", "Ctrl+="),
@@ -167,7 +203,7 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-zoom-out",
-            "VIEW",
+            "View",
             "minus",
             "Zoom out",
             key("⌘-", "Ctrl+-"),
@@ -175,56 +211,24 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-zoom-0",
-            "VIEW",
+            "View",
             "refresh",
             "Actual size",
             key("⌘0", "Ctrl+0"),
             ZoomReset
         ),
         c!(
-            "a-clear",
-            "VIEW",
-            "refresh",
-            "Clear scrollback",
-            key("⌘⇧K", "Ctrl+Alt+K"),
-            ClearScrollback
-        ),
-        c!(
-            "a-creds",
-            "TOOLS",
-            "key",
-            "Credentials",
-            "",
-            OpenCredentials
-        ),
-        c!(
-            "a-tunnels",
-            "TOOLS",
-            "link",
-            "Tunnels (port forwarding)",
-            "",
-            OpenTunnels
-        ),
-        c!(
-            "a-nettools",
-            "TOOLS",
-            "globe",
-            "Network tools (ping, ports, DNS, traceroute, WoL)",
-            "",
-            OpenNetTools
-        ),
-        c!(
             "a-theme-system",
-            "VIEW",
+            "View",
             "eye",
             "Theme: follow system",
             "",
             ThemeSystem
         ),
-        c!("a-theme-dark", "VIEW", "eye", "Theme: dark", "", ThemeDark),
+        c!("a-theme-dark", "View", "eye", "Theme: dark", "", ThemeDark),
         c!(
             "a-theme-light",
-            "VIEW",
+            "View",
             "eye",
             "Theme: light",
             "",
@@ -232,53 +236,94 @@ pub fn commands() -> Vec<Cmd> {
         ),
         c!(
             "a-theme-hc",
-            "VIEW",
+            "View",
             "eye",
             "Theme: high contrast",
             "",
             ThemeHighContrast
         ),
         c!(
-            "a-imp-moba",
-            "TOOLS",
-            "import",
-            "Import MobaXterm sessions…",
-            "",
-            ImportMobaXterm
+            "a-split-r",
+            "Pane",
+            "split-right",
+            "Split right",
+            key("⌘D", "Alt+Shift+="),
+            SplitRight
         ),
         c!(
-            "a-imp-putty",
-            "TOOLS",
-            "import",
-            "Import PuTTY sessions…",
-            "",
-            ImportPutty
+            "a-split-d",
+            "Pane",
+            "split-down",
+            "Split down",
+            key("⌘⇧D", "Alt+Shift+-"),
+            SplitDown
         ),
         c!(
-            "a-imp-crt",
-            "TOOLS",
-            "import",
-            "Import SecureCRT sessions…",
+            "a-layout",
+            "Pane",
+            "grid",
+            "Change split layout",
             "",
-            ImportSecureCrt
+            CycleLayout
         ),
         c!(
-            "a-close",
-            "WINDOW",
-            "close",
-            "Close tab or pane",
-            key("⌘W", "Ctrl+Shift+W"),
-            CloseTab
+            "a-next",
+            "Pane",
+            "chevron-right",
+            "Next pane",
+            key("⌘]", "Alt+]"),
+            NextPane
+        ),
+        c!(
+            "a-prev",
+            "Pane",
+            "chevron-left",
+            "Previous pane",
+            key("⌘[", "Alt+["),
+            PrevPane
+        ),
+        c!(
+            "a-multi",
+            "Pane",
+            "multi-input",
+            "Multi-input",
+            key("⌘⌥I", "Ctrl+Shift+I"),
+            ToggleMultiInput
         ),
         c!(
             "a-next-tab",
-            "WINDOW",
+            "Pane",
             "chevron-right",
             "Next tab",
             key("⌘⇧]", "Ctrl+PageDown"),
             NextTab
         ),
-        c!("a-about", "HELP", "info", "About MyXterm", "", OpenAbout),
+        c!(
+            "a-prev-tab",
+            "Pane",
+            "chevron-left",
+            "Previous tab",
+            key("⌘⇧[", "Ctrl+PgUp"),
+            PrevTab
+        ),
+        c!(
+            "a-creds",
+            "Tools",
+            "key",
+            "Credentials",
+            "",
+            OpenCredentials
+        ),
+        c!("a-tunnels", "Tools", "link", "Tunnels", "", OpenTunnels),
+        c!(
+            "a-nettools",
+            "Tools",
+            "globe",
+            "Network tools",
+            "",
+            OpenNetTools
+        ),
+        c!("a-about", "Help", "info", "About MyXterm", "", OpenAbout),
     ]
 }
 
@@ -358,6 +403,41 @@ mod tests {
             if !crate::platform::IS_MAC {
                 assert!(!c.shortcut.contains('⌘'), "{}", c.id);
             }
+        }
+    }
+
+    /// Fable DES-006: short menus that never scroll, every command in exactly one of them, in menu order.
+    #[test]
+    fn menus_are_short_contiguous_and_cover_every_command() {
+        let cmds = commands();
+        let mut seen = Vec::new();
+        for c in &cmds {
+            assert!(
+                MENUS.contains(&c.section),
+                "{} is in unknown menu {}",
+                c.id,
+                c.section
+            );
+            if seen.last() != Some(&c.section) {
+                assert!(!seen.contains(&c.section), "{} is split in two", c.section);
+                seen.push(c.section);
+            }
+        }
+        assert_eq!(
+            seen,
+            MENUS.to_vec(),
+            "every menu has commands, in menu-bar order"
+        );
+        for m in MENUS {
+            let n = cmds.iter().filter(|c| c.section == m).count();
+            assert!(n <= 12, "{m} has {n} rows: menus must not scroll");
+        }
+        for c in &cmds {
+            assert!(
+                c.label.chars().count() <= 28,
+                "{}: label too long for a menu row",
+                c.id
+            );
         }
     }
 }

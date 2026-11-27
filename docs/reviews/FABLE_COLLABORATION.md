@@ -86,3 +86,11 @@ M3, M5, M6 part 2 and M7 are fixed; M4 partly. Decisions: the PTY tap moves to `
 `forbid(unsafe)` again; remote commands are constants with data out of band (ADR-0006); inline rename is not confirmed on PROD
 (never replaces, reversible). Deferred with reasons in the response: M6 part 1 measurements, restore action for `*.myxterm-old`,
 owner/sticky checks before descending, follow suspension during drags, the "needs answer" tab mark.
+
+## DES-006 command bar R1 resolution summary (Claude assessment)
+Fable's review `docs/design/fable/MENUBAR_R1.md` (gate: UI design); Claude's response `docs/design/fable/MENUBAR_R1_response.md`.
+Adopted: one 34 px command bar, pinned by default, two states (no hover reveal), menus Session · Edit · View · Pane · Tools · Help
+generated from one command table (macOS native menu bar too), ten buttons in four groups, measured-width overflow, BROADCAST colour
+for multi-input, OS title bar kept on Windows/X11 and drawn controls only for client-side decorations (B1). Found and fixed: the
+window close button bypassed the live-session guard. Decided: no confirm for Split on PROD (tooltip names the target). Deferred:
+custom Windows title row (M04), Alt-tap setting, F10, enabled/checked fields in the table, Alt-chord conflicts in terminals.

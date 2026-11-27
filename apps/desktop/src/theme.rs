@@ -67,6 +67,7 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             LAB => 0x0E7368,
             SELECTED => 0xD9E3F8,
             ON_FILL => 0xFFFFFF,
+            BROADCAST => 0xA3166F,
             other => other,
         },
         Theme::HighContrast => match role {
@@ -91,6 +92,7 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             LAB => 0x6FF0F0,
             SELECTED => 0x1F3A70,
             ON_FILL => 0x000000,
+            BROADCAST => 0xFF8AD8,
             other => other,
         },
     }
@@ -118,11 +120,15 @@ pub mod color {
     pub const LAB: u32 = 0x2BB5A0;
     pub const SELECTED: u32 = 0x2A3550; // bg.selected
     pub const ON_FILL: u32 = 0x0B0E13; // dark text on filled chips
+    /// Multi-input is on: its own colour, never the staging/warning amber (Fable DES-006, UI R2).
+    pub const BROADCAST: u32 = 0xF06FC6;
 }
 
 /// Comfortable density (UI_SPEC §9), in logical pixels.
 pub mod size {
     pub const TAB_BAR: f32 = 34.0;
+    /// The command bar row (menus + labelled buttons; Fable DES-006: one 34 px row, labels beside icons).
+    pub const COMMAND_BAR: f32 = 34.0;
     pub const IDENTITY_STRIP: f32 = 24.0;
     pub const STATUS_BAR: f32 = 24.0;
     pub const BAND: f32 = 3.0;
@@ -189,6 +195,7 @@ mod tests {
             LAB,
             SELECTED,
             ON_FILL,
+            BROADCAST,
         ];
         let mut sorted = roles.to_vec();
         sorted.sort_unstable();
@@ -212,6 +219,7 @@ mod tests {
                     ERROR,
                     PROD_TEXT,
                     LAB,
+                    BROADCAST,
                 ] {
                     let v = ratio(r(fg), r(plane));
                     assert!(v >= text_min, "{t:?}: {fg:06X} on {plane:06X} = {v:.2}");
@@ -227,7 +235,7 @@ mod tests {
                     );
                 }
             }
-            for fill in [ACCENT, WARN, PROD] {
+            for fill in [ACCENT, WARN, PROD, BROADCAST] {
                 let v = ratio(r(ON_FILL), r(fill));
                 assert!(v >= 4.0, "{t:?}: text on {fill:06X} fill = {v:.2}");
             }

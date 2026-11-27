@@ -3,7 +3,12 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Command bar (APP-003, Fable DES-006)**: one 34 px row at the top on every OS: menu titles Session · Edit · View · Pane · Tools · Help (Windows/Linux; the macOS menu bar is generated from the same command list), ten labelled buttons (Session, Connect, Local | Split, Multi-input | Files, Find | Tunnels, Network, Credentials), command search and a pin button. Pinned by default; unpinned it takes no space and ☰ in the tab bar shows it as an overlay. View menu: pin/unpin and labels on/off, saved in settings.toml. Narrow windows drop text and labels, fold the menus into ☰ and move buttons into », never wrapping or clipping.
 ### Fixed
+- The window's own close button (red button / title-bar X) closed MyXterm without asking even with live sessions; it now uses the same confirmation as Quit.
+- Windows/Linux: the OS title bar (minimize, maximize, close, drag) is back; it was hidden by a macOS-only setting. GNOME Wayland gets drawn window controls and resize edges.
+- Multi-input uses its own colour instead of the staging amber.
 - Files transfers (Fable review PTY_TAP_AND_FILES_R1): every transfer now uses its own random hidden temporary file and never deletes an existing one, so two tabs downloading the same name can't commit each other's bytes; verification goes through the open file; SHA-256 is on by default. Overwrite replaces only the version the card showed (it asks again if the file changed), new names can't clobber (hard link), a failed replace says where both files are, and replaced files keep their permissions and symlinks.
 - Conflict, delete and new chmod confirmations work from the keyboard (Tab/arrows, Enter/Space, Esc = safe choice); on PROD they show the PROD plate, have no Enter default and need a second press for Overwrite/Delete/chmod. A pending question no longer stalls the rest of the transfer queue.
 - Open terminal here sends the folder as data (base64) to a constant script, safe under every login shell (tested with sh, bash, zsh, dash, tcsh).
