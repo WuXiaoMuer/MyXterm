@@ -27,7 +27,7 @@ recommended option for each open decision. The owner can reverse any of these at
 |---|---|---|---|
 | 1 | Performance budget | **Approved as proposed** (PERFORMANCE_BUDGET.md); measured baselines after M02 may adjust targets by ADR | Claude (autonomy grant) |
 | 2 | License | **Apache-2.0** | Owner |
-| 3 | Screen-reader scope | **v1.0: macOS VoiceOver must pass the UI_SPEC §12 flows; Windows (NVDA/Narrator) and Linux (Orca) in v1.x**, unless the bake-off shows they're cheap enough for v1.0 | Claude (autonomy grant) |
+| 3 | Screen-reader scope | **Reopened by ARCH-001:** decided after bake-off gate 3. If only one platform passes, **Windows (NVDA) first**, since MobaXterm migrants are Windows users. Design: accessible buffer view + coalesced announcements | Claude (autonomy grant) + Fable |
 | 4 | Update checks | **Ask on first run**; undecided = no network calls | Claude (autonomy grant, Fable DES-002) |
 | 5 | Release signing | **Offline signing of `latest.json` by the owner** (one step per release); isolated-CI fallback documented | Claude (autonomy grant); needs owner action at first release |
 | 6 | Repo visibility | **Stays private** until the owner chooses to publish (publishing is never done autonomously). CI stays lean meanwhile: Linux on every PR, macOS/Windows on `main` and labelled PRs | Claude (autonomy grant) |

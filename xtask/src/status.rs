@@ -48,6 +48,9 @@ pub struct Feature {
     pub mobaxterm: Option<MobaEdition>,
     #[serde(default)]
     pub acceptance: Option<String>,
+    /// Delivery wave inside P0 (1 = first vertical slice, 3 = first to drop if the schedule slips). Required for P0 only.
+    #[serde(default)]
+    pub wave: Option<u8>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -215,6 +218,18 @@ pub fn validate(features: &FeatureFile, bugs: &BugFile) -> Vec<String> {
                 f.id
             ));
         }
+        match (f.tier, f.wave) {
+            (Tier::P0, None) => {
+                problems.push(format!("feature `{}`: P0 rows need `wave = 1|2|3`", f.id))
+            }
+            (Tier::P0, Some(w)) if !(1..=3).contains(&w) => {
+                problems.push(format!("feature `{}`: wave must be 1, 2 or 3", f.id))
+            }
+            (Tier::P1 | Tier::P2, Some(_)) => {
+                problems.push(format!("feature `{}`: only P0 rows have a wave", f.id))
+            }
+            _ => {}
+        }
         let past_planning = matches!(
             f.status,
             FeatureStatus::Partial | FeatureStatus::Implemented | FeatureStatus::Verified
@@ -347,6 +362,22 @@ pub fn render(features: &FeatureFile, bugs: &BugFile) -> String {
         .map(|(area, (total, verified))| format!("{area} {verified}/{total}"))
         .collect();
     let _ = writeln!(out, "\nVerified per area: {}.", areas.join(" · "));
+
+    let wave = |w: u8| {
+        let rows: Vec<&Feature> = all.iter().filter(|f| f.wave == Some(w)).collect();
+        let verified = rows
+            .iter()
+            .filter(|f| f.status == FeatureStatus::Verified)
+            .count();
+        format!("wave {w}: {verified}/{} verified", rows.len())
+    };
+    let _ = writeln!(
+        out,
+        "P0 delivery waves: {} · {} · {}.",
+        wave(1),
+        wave(2),
+        wave(3)
+    );
 
     let platform_verified = |p: Platform| {
         all.iter()
@@ -493,6 +524,7 @@ mod tests {
         status = "planned"
         test_status = "none"
         source = "test"
+        wave = 1
     "#;
 
     #[test]
@@ -535,6 +567,28 @@ mod tests {
         assert!(
             problems.iter().any(|p| p.contains("requires acceptance")),
             "{problems:?}"
+        );
+    }
+
+    #[test]
+    fn wave_rules() {
+        let no_wave = ONE.replace("wave = 1", "");
+        assert!(
+            validate(&features(&no_wave), &no_bugs())
+                .iter()
+                .any(|p| p.contains("need `wave"))
+        );
+        let bad = ONE.replace("wave = 1", "wave = 4");
+        assert!(
+            validate(&features(&bad), &no_bugs())
+                .iter()
+                .any(|p| p.contains("wave must be"))
+        );
+        let p1 = ONE.replace("\"P0\"", "\"P1\"");
+        assert!(
+            validate(&features(&p1), &no_bugs())
+                .iter()
+                .any(|p| p.contains("only P0"))
         );
     }
 

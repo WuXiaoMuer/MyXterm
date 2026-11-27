@@ -8,13 +8,13 @@ and never quote a progress percentage that doesn't come from it.
 | Item | Value |
 |---|---|
 | Phase | Pre-alpha, design and bootstrap |
-| Current milestone | **M01 Research** (T1.1–T1.4 in parallel, plus stack-independent design research T3.0) |
-| Last completed milestone | **M00 Bootstrap** (2026-11-27: T0.1 environment, T0.2 repo/legal, T0.3 state system, T0.4 review protocol) |
+| Current milestone | **M02 Bake-off** (T2.1 harness ✅, T2.4 SSH spike first pass ✅; next: kill gates 1–2) |
+| Last completed milestone | **M01 Research** (2026-11-27: T1.1–T1.4, T3.0, T1.5 requirements frozen after Fable ARCH-001) · M00 Bootstrap |
 | Exact next action | see `docs/NEXT_ACTIONS.md` |
 | Branch | `main` (direct commits during M00; PR flow with CI starts at T4.2) |
 | Current commit | see `git log -1` (not recorded here, so this page doesn't change on every commit) |
 | GitHub CI | no workflows yet (T4.2) |
-| Fable reviews | PERF-001, DES-001 R1–R2, DES-002, DES-003: all agreed; see `docs/reviews/FABLE_COLLABORATION.md` |
+| Fable reviews | PERF-001, DES-001 R1–R2, DES-002, DES-003, ARCH-001: all agreed; see `docs/reviews/FABLE_COLLABORATION.md` |
 | Platform verification | nothing built yet; dev host macOS arm64 only (`docs/ENVIRONMENT.md`) |
 | Owner decisions | resolved under autonomy grant; pending owner *actions* listed in `docs/ACCESS_STATUS.md` |
 
@@ -24,19 +24,20 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 91 | 91 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P1 | 56 | 56 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P2 | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| **All** | 178 | 178 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P0 | 90 | 90 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P1 | 60 | 60 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P2 | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| **All** | 180 | 180 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 
-Verified per area: ai 0/1 · app 0/20 · appliances 0/1 · automation 0/5 · editor 0/4 · enterprise 0/8 · files 0/15 · incident 0/1 · monitoring 0/1 · protocols 0/12 · release 0/2 · safety 0/4 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/18 · ssh 0/27 · terminal 0/38 · toolbox 0/5 · tunnels 0/3 · update 0/2 · vault 0/5 · workspaces 0/1.
+Verified per area: ai 0/1 · app 0/20 · appliances 0/1 · automation 0/5 · editor 0/4 · enterprise 0/8 · files 0/15 · incident 0/1 · monitoring 0/1 · protocols 0/12 · release 0/2 · safety 0/4 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/19 · ssh 0/28 · terminal 0/38 · toolbox 0/5 · tunnels 0/3 · update 0/2 · vault 0/5 · workspaces 0/1.
+P0 delivery waves: wave 1: 0/32 verified · wave 2: 0/53 verified · wave 3: 0/5 verified.
 Verified features applicable per platform: macOS 0 · Windows 0 · Linux 0.
 
 ### Regression requirements (from `docs/bugs.toml`)
 
 | Total | Not implemented | Implemented | Passing | Failing | Not testable |
 |---|---|---|---|---|---|
-| 57 | 57 | 0 | 0 | 0 | 0 |
+| 59 | 59 | 0 | 0 | 0 | 0 |
 
 ### Defects (from `docs/bugs.toml`)
 

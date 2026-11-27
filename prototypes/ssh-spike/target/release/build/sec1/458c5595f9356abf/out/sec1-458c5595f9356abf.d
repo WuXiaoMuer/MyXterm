@@ -1,0 +1,11 @@
+/Users/pavelstegnii/MyXterm/prototypes/ssh-spike/target/release/build/sec1/458c5595f9356abf/out/sec1-458c5595f9356abf.d: /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/lib.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/point.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/error.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/parameters.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/private_key.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/traits.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/../README.md
+
+/Users/pavelstegnii/MyXterm/prototypes/ssh-spike/target/release/build/sec1/458c5595f9356abf/out/libsec1-458c5595f9356abf.rmeta: /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/lib.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/point.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/error.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/parameters.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/private_key.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/traits.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/../README.md
+
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/lib.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/point.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/error.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/parameters.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/private_key.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/traits.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.8.1/src/../README.md:

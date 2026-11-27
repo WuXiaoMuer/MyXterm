@@ -25,6 +25,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §2; M04 T4.3"
+acceptance = '''
+1. Launch smoke test: the release build opens a native top-level window and exits cleanly; on macOS the menus live in the system menu bar, on Windows/Linux in-window; menu presence is asserted through the OS accessibility API, not a screenshot. [all]
+2. High-DPI: at scale 1.0, 1.5 and 2.0 (macOS Retina, Windows 100/150/200 %, Linux Wayland fractional 1.25/1.5 and X11 Xft.dpi) a mouse click at the centre of grid cell (c, r) hit-tests to exactly (c, r) and no UI text renders below 11 logical px (REG-021). [all]
+3. Every tab, pane, dock and tool tab can be detached into its own window by a keyboard/command route and by drag; a detached pane keeps its PTY/channel (no reconnect; a 10 MB output stream's SHA-256 before and after detaching is identical). [all]
+4. After removing the monitor that held the main or a detached window, or with negative monitor coordinates, every window reopens fully on a visible monitor (REG-049); keyboard and mouse focus stay on the moved pane after detach/reattach and fullscreen (REG-011). [all; monitor removal simulated with virtual displays where the runner allows, else manual and recorded]
+Regression requirements: REG-011, REG-020, REG-021, REG-049
+'''
+wave = 1
 
 [[feature]]
 id = "APP-002"
@@ -35,6 +43,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §9; M03 T3.2"
+acceptance = '''
+1. CI contrast check computes every token pair of the dark, light and high-contrast themes: body text >= 7:1, secondary >= 4.5:1, non-text (incl. control border) >= 3:1, HC >= 10:1 (UI_SPEC §9); any failing pair fails the build. [all]
+2. "System" theme follows an OS light/dark change at runtime without restart, via the OS notification (no polling: budget "Idle, 1 tab, blink off" still 0 frames and <= 2 wakeups/s with System selected). [all]
+3. The accent picker offers only the curated, pre-checked set and has no free-form colour input; no curated accent equals the PROD (#E5484D/#FF6B70) or broadcast (#F06FC6) colour (ambiguity: "~8" accents, exact count and "too close to red/pink" metric not defined; test checks set membership only). [all]
+4. Terminal colour scheme is independent of the UI theme: switching UI theme leaves the terminal palette unchanged and vice versa; importing a scheme file in at least one documented format applies it, and a malformed/hostile scheme file from the fuzz corpus is rejected with an error and no crash (REG-025) (ambiguity: import formats not specified). [all]
+5. With OS reduced-motion or the HC theme active, every UI transition duration is 0 ms (UI_SPEC §3.10), asserted by the animation test hook. [all]
+Regression requirements: REG-025
+'''
+wave = 2
 
 [[feature]]
 id = "APP-003"
@@ -45,6 +62,16 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §2, §9"
+acceptance = '''
+1. Visual-regression test at scale 1.0 and 2.0 asserts the UI_SPEC §9 table exactly per density: row/control 24/28/32, tab bar 30/34/38, identity strip and status bar 24/24/26, rail 40/44/48, tree indent 12/16/16, body text 12/13/14 px. [all]
+2. Defaults: Compact density only when the window is < 900 px tall, Spacious never chosen automatically; chrome level Full at >= 1440x800, Compact below; Focus toggled by Cmd+Shift+M (macOS) / Ctrl+Shift+M (Win/Linux). Tested at 1440x900, 1280x720 and 1280x880. [all]
+3. In Compact chrome, opening and closing the overlay sidebar delivers zero window-size changes to every visible PTY (child process records no SIGWINCH / ConPTY resize) (UI_SPEC §2 overlays never resize a terminal; REG-005). [all]
+4. Every pointer target is >= 24x24 px in every density (WCAG 2.2, UI_SPEC §18) and no text is < 11 px; 11 px appears only in Compact for tags, badges and the status bar (automated layout audit). [all]
+5. Focus chrome shows only panes and identity strips, and identity strips of remote panes remain visible at every chrome level and density. [all]
+Regression requirements: REG-005, REG-021
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: Compact + Comfortable, three chrome levels. P1: Spacious"
 
 [[feature]]
 id = "APP-004"
@@ -55,6 +82,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §3, §6"
+acceptance = '''
+1. Cmd+K (macOS) / Ctrl+Shift+K (Win/Linux) opens the box; aliases Cmd+O, Cmd+P, Cmd+Shift+P / Ctrl+Shift+O, Ctrl+Shift+P open it too; bare Ctrl+K with a terminal focused reaches the PTY as byte 0x0B (verified with bash readline kill-line). [all]
+2. Results appear in the fixed group order open tabs, sessions, actions, tunnels, snippets, settings, tools; choosing an already-open session focuses its tab and the open-tab count is unchanged. [all]
+3. With 10k sessions: budget "Session filter per keystroke, 10k sessions" (p50 <= 3 ms, p99 <= 10 ms, fail p99 > 16 ms), first result screen presented in the same frame as the keystroke; action-only filtering < 5 ms (M04 T4.3); box open <= 100 ms never-exceed on the MIN machine (UI_SPEC §20). [all; latency measured locally]
+4. steps: "Find & open 1 of 10k sessions" ceiling 3, median <= 6 typed chars to rank the target first, <= 3 s; "Quick-connect new host" ceiling 3 with no dialog before connecting. RC fails on any ceiling exceeded or a time miss > 25 %. [all]
+5. Opening/closing the box delivers no resize to any PTY, and closing it returns keyboard focus to the previously focused pane. [all]
+Regression requirements: REG-005, REG-050
+'''
+wave = 2
 
 [[feature]]
 id = "APP-005"
@@ -64,6 +100,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "DES-001 R1 §2.44"
+acceptance = '''
+1. Status bar is 24 px (Compact, Comfortable) / 26 px (Spacious), has no clock, and causes 0 frames while idle (budget "Idle, 1 tab, blink off"). [all]
+2. Focus invariant test: toasts raised by background events (transfer done, disconnect, bell, update available) while the user types never move keyboard focus; every typed byte arrives in the originally focused pane in order, and no toast covers the focused element (UI_SPEC §6, §18). [all]
+3. Every toast raised is also listed in the notification center, reachable and dismissable by keyboard only (ambiguity: retention count/time not specified; test checks toasts from the current run). [all]
+4. Toast fade-in/out <= 120 ms, 0 ms with reduced motion or HC (UI_SPEC §3.10). [all]
+5. Each status level shown in status bar, toasts and notification center has a distinct glyph shape; a grayscale screenshot test distinguishes ok/warn/error/info without colour (UI_SPEC §9). [all]
+'''
+wave = 2
 
 [[feature]]
 id = "APP-006"
@@ -73,6 +117,13 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "DES-001 R1 §2.45; DES-002 §5.1"
+acceptance = '''
+1. A fresh profile shows the first-run screen with Connect, Local terminal, Import MobaXterm, Import OpenSSH config, Create workspace and Shortcuts; no account, sign-in or e-mail field exists anywhere in the first-run flow (UI tree assertion); the optional tour is skippable in 1 step. [all]
+2. Update consent: socket-level test from process start until the first-run update answer shows zero outbound connections; if dismissed unanswered, the question returns once on the 5th launch and never again (launch-counter test); answering takes 1 step and never takes focus (UPDATE_SYSTEM step gate). [all]
+3. With a MobaXterm config fixture present, Import MobaXterm is offered on first launch; steps: "Import MobaXterm sessions" ceiling 2 and <= 60 s from first launch to a connected imported session. [all; auto-detect of MobaXterm's own install only on Windows]
+4. Distro-package (DEB/RPM) and Flatpak builds never show the update question (build-variant test). [Linux]
+'''
+wave = 2
 
 [[feature]]
 id = "APP-007"
@@ -83,6 +134,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §5; mandate §20"
+acceptance = '''
+1. Synonym search: "font" returns both the UI font and the terminal font settings; every setting in the schema is findable by its label and its listed synonyms (table-driven test); results update in the same frame as the keystroke. [all]
+2. Per-setting reset restores the inherited value; clearing a per-session override restores the folder/global value and never changes defaults or other sessions (REG-055). [all]
+3. Every setting whose schema says "needs reconnect" or "needs restart" renders that marker, and no other setting does (schema-vs-UI test). [all]
+4. Policy scope: every setting row can render "locked by policy" with padlock, origin and reason; a locked row cannot be changed via UI, import or restore; the loaded-policy view shows path, hash, load time and locked list; a policy that tries to enable a default-off safety setting is rejected (policy may tighten/disable, never enable). (ambiguity: the policy file is P1, so v1.0 tests inject the Policy scope through a test fixture.) [all]
+5. Killing the app during a settings write leaves either the old or the new value and a readable store (REG-013). [all]
+Regression requirements: REG-013, REG-055
+'''
+wave = 2
 
 [[feature]]
 id = "APP-008"
@@ -92,6 +152,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "DES-002 §9; PROJECT_INFO.md"
+acceptance = '''
+1. About opens as a tool tab (on macOS the app-menu "About" item opens the tab, not a sheet) and shows name, version, build commit and date, and update status; values equal docs/PROJECT_INFO.md and build metadata (generated-value test). [all]
+2. Credit "Developed by Pavel Stegnii", e-mail and https://myxterm.org are visible text with Copy; links open only on explicit click; the credit is still shown with a policy fixture that tries to hide it. [all]
+3. "Copy version info" previews exactly the text it copies: version, commit, OS, arch, renderer, display scale/refresh; the home directory is redacted to ~; with fixture username/hostname/locale none of them appears in the copied text. [all]
+4. The third-party licenses viewer lists crates, fonts, icons and NOTICE; CI proves the build fails when the license list cannot be generated (deliberately broken metadata fixture). [all]
+5. Opening About makes zero network connections (socket test); "Check for updates" is disabled in offline mode and under policy; the states offline, update available, below min-safe, policy-managed, unsigned, pre-release and unofficial build each have a visual-regression snapshot. [all]
+'''
+wave = 2
 
 [[feature]]
 id = "APP-009"
@@ -102,15 +170,32 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §6"
+acceptance = '''
+1. Key-to-bytes matrix test with a terminal focused: on Windows/Linux every Ctrl+letter, Alt+letter, bare F1–F12 and Esc reach the PTY with the expected bytes and trigger no app action; on macOS every Ctrl+key (and Opt+key with Option-as-Meta on) does the same (UI_SPEC §6, REG-040). [all]
+2. Keymap lint in CI over the Default, tmux, MobaXterm, PuTTY and iTerm presets: no Ctrl+Alt+key, no Ctrl+Shift+U/E, app chords use Cmd (macOS) / Ctrl+Shift (Win/Linux) only. [all]
+3. Leader (Cmd+; / Ctrl+Shift+Space) opens the which-key panel, stays open after 60 s idle (no timeout), and an unmapped key is discarded: zero bytes reach the PTY. [all]
+4. Rebinding reports a conflict before saving; shortcut-profile export followed by import on a clean profile yields an identical keymap (equality test). [all]
+5. No-focus-steal invariant test: auth prompts on other tabs, reconnects, toasts and transfer completions during typing never move keyboard focus; Esc never moves focus out of a terminal. [all]
+Regression requirements: REG-040, REG-043
+'''
+wave = 1
 
 [[feature]]
 id = "APP-010"
 name = "Workspace presets: Focus, Workstation, Operations, File Management, Investigation"
 area = "app"
-tier = "P0"
+tier = "P1"
 status = "planned"
 test_status = "none"
 source = "UI_SPEC §14"
+acceptance = '''
+1. Presets Focus, Workstation, Operations, File Management and Investigation exist, and a user can save, apply and delete a custom template. [all]
+2. Applying any preset changes only which docks/views are open and the default chrome level: the split tree (structure and ratios) is identical before and after (snapshot compare) (UI_SPEC §14). [all]
+3. With 10 live SSH sessions on fixtures, cycling through all 5 presets leaves every transport Connected and every pane's scrollback SHA-256 unchanged. [all]
+4. Preset and chrome level are orthogonal: all 5x3 preset/chrome combinations can be applied and render without layout errors (visual-regression matrix). [all]
+Regression requirements: REG-015
+'''
+notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 [[feature]]
 id = "APP-011"
@@ -121,6 +206,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "DES-001 R2 §2h; mandate §27"
+acceptance = '''
+1. With offline mode on, an OS-level socket/DNS capture over a scripted full-feature run shows zero connections or DNS queries not initiated by an explicit user connect to a session host (ambiguity: "zero network calls" read as zero app-initiated calls; user-initiated session connections are allowed, otherwise the mode is unusable on air-gapped LANs). [all]
+2. An offline indicator is visible in the title row whenever offline mode is on; update checks, "Check for updates" and notes_url links are disabled. [all]
+3. "Where is my data?" lists config, session store, logs, keychain usage and what leaves the device; a test compares every listed path with the paths the app actually opens on that OS (REG-023); opening the page makes zero network connections. [all]
+Regression requirements: REG-023
+'''
+wave = 2
 
 [[feature]]
 id = "UPD-001"
@@ -131,15 +223,33 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "docs/architecture/UPDATE_SYSTEM.md; M04 T4.4"
+acceptance = '''
+1. Against a local fake server, every case in UPDATE_SYSTEM.md "Tests" relevant to checking passes: signature valid/invalid/missing, rotation signed only by the old release key rejected, root-signed rotation accepted, expired and wrong-clock states, downgrade rejected, wrong-target hash, configured mirror unreachable -> no public fallback, redirect outside the allow-list rejected, 1 h hard floor under a crash loop. [all]
+2. Socket-level tests: fresh profile -> zero connections before the first-run answer; undecided or offline -> zero sockets; Flatpak build contains no checker symbol (symbol scan). [all; Flatpak on Linux]
+3. The captured request carries no cookies, query string, Accept-Language or Referer and a generic User-Agent; metadata > 64 KB is rejected; the request times out at 10 s; min_safe_version above the installed version never blocks, disables or degrades any function (functional suite passes unchanged). [all]
+4. Timing: automatic check 10–60 s after first frame only if the last success is > 6 h old; manual check at most once per minute; failure backoff 1 h -> 6 h -> 24 h; budget "Cold start -> first frame" (<= 250 ms p50, fail > 400 ms) unchanged with updates on vs off; budget "Idle, 1 tab" still 0 frames. [all; cold start measured locally]
+5. steps: first-run answer 1, manual check 3, turn off 3, security update 2 (DES-002 §6). [all]
+Regression requirements: REG-052
+'''
+wave = 2
 
 [[feature]]
 id = "UPD-002"
 name = "Update installer: swap at quit, snapshot + auto-rollback, 14-day revert"
 area = "update"
-tier = "P0"
+tier = "P1"
 status = "planned"
 test_status = "none"
 source = "docs/architecture/UPDATE_SYSTEM.md; M13 T13.3"
+acceptance = '''
+1. Kill during download, verify, stage and swap: the old install stays intact and launchable; nothing of the old install is removed before the new one's SHA-256 and signature chain verify; a truncated download resumes (REG-052, REG-024). [all]
+2. Crash-at-start fixture build: after two failed starts ("started" = first frame + 10 s alive) the previous version is restored together with the pre-update session-store snapshot, and a notice is shown. [all]
+3. Restart sheet: default button "Install when I quit"; repeat-Enter test with live sessions never restarts; live sessions listed with PROD flagged; an unsaved editor buffer blocks restart; after the update sessions return as cold tabs with zero auto-connects. [all]
+4. Revert to the previous version works up to 14 days after update (clock-mocked test) and is refused afterwards; steps: install on quit 2 (floor 1), install now with live sessions 3 (floor 2), revert 3 (floor 2), notify-only 2. [all]
+5. Post-update audit finds no elevation prompt, service, scheduled task, launch agent, systemd unit or auto-start entry created; DEB/RPM and per-machine MSI builds are notify-only and show the exact upgrade command. [all]
+Regression requirements: REG-024, REG-052
+'''
+notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 # ---------- Terminal ----------
 [[feature]]
@@ -151,6 +261,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.1"
+acceptance = '''
+1. Integration test spawns bash, zsh, fish and sh (macOS, Linux) and pwsh, Windows PowerShell 5, cmd and a WSL distro (Windows; WSL marked "not verified" where the runner has none); each prints a marker, honours cwd, env and login-shell flag, and the reported exit code equals the child's. [all]
+2. After each of 100 random resizes the child's view of the size (stty size / console buffer) equals the grid size, with vim and tmux running and no screen corruption (snapshot compare) (REG-005, REG-019). [all]
+3. Orphan test: SIGKILL/TerminateProcess the app with a shell running a sleeping child -> no descendant process remains; closing a tab kills its process group within a fixed bound (ambiguity: REG-057 sets no number; proposed 2 s). [all]
+4. Unix: opening 50 local tabs adds zero PTY threads (AsyncFd on the reactor); Windows: exactly one reader thread per PTY with a 128 KiB stack (thread inventory test). [all]
+5. budget "Cold start -> first PTY byte rendered" <= 300 ms p50 (fail > 500 ms) and "Marginal memory per idle tab" <= 3 MB local (fail > 8 MB). [all; latency measured locally]
+Regression requirements: REG-005, REG-019, REG-024, REG-053, REG-057
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-002"
@@ -161,6 +280,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.2; PERFORMANCE_BUDGET"
+acceptance = '''
+1. budget "Frame build+submit under streaming": p50 <= 3 ms, p99 <= 8.3 ms, <= 0.5 % frames > 16.7 ms on the flood corpus. [all tier-1; measured locally, hosted runners = not verified]
+2. budget "Idle, 1 tab, blink off": 0 frames, <= 0.1 % core, <= 2 wakeups/s; the per-PR idle-frames gate fails on any periodic frame; background tabs and occluded windows present zero frames (frame counter). [all]
+3. budget "Input-to-present, idle tab" p50 <= 4 ms / p99 <= 10 ms; "while another tab floods yes" p99 <= 16 ms; "Tab switch -> presented frame" <= 1 refresh (fail > 2). [all; measured locally]
+4. Counting-allocator test: 0 heap allocations per steady-state frame (budget "Heap allocations per steady-state frame and per parsed byte"). [all]
+5. NOGPU VM (WARP / llvmpipe): app starts on all 3 OSes in software-render fallback, typing frames <= 16 ms p99 (fail > 33 ms), idle <= 0.2 % core. [all]
+Regression requirements: REG-009, REG-021, REG-038
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-003"
@@ -171,6 +299,16 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.3; UI_SPEC §3"
+acceptance = '''
+1. Keyboard-only script (no pointer events) creates, renames, colours, groups, pins, reorders, moves to another window and closes tabs; every drag action has a non-drag route (UI_SPEC §18). [all]
+2. Activity, bell and disconnected badges appear on a background tab when the event occurs, each with a distinct glyph (grayscale test). [all]
+3. Open view lists every open tab; with 100 tabs a filter keystroke updates results in the same frame and selecting a row focuses that tab; the tab bar never wraps into multiple rows. [all]
+4. 100-tab mix: budget "RSS 1 / 25 / 100 tabs" <= 550 MB at 100 (fail > 800 MB), "Idle, 100 tabs" <= 0.5 % core and <= 10 wakeups/s (fail > 2 %), "Tab switch" <= 1 refresh, secondary "new tab <= 30 ms". [all]
+5. 1000 rapid tab switches with output streaming and listings pending never show another tab's content or route input to a non-focused session (REG-004). [all]
+Regression requirements: REG-004, REG-037
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach"
 
 [[feature]]
 id = "TERM-004"
@@ -181,6 +319,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.3"
+acceptance = '''
+1. Keyboard-only creation of a >= 4-level nested mix of horizontal and vertical splits; the layout tree round-trips through save/restore unchanged. [all]
+2. Directional focus moves to the geometrically adjacent pane in all four directions on fixture layouts; keyboard resize changes ratios in steps and has a non-drag route (UI_SPEC §18). [all]
+3. Resizing splits while vim, tmux and continuous output run leaves each PTY with the correct final size and no corruption (snapshot compare) (REG-005). [all]
+4. Closing a pane gives its space to its sibling and moves focus to that sibling, never to another tab. [all]
+Regression requirements: REG-005
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-005"
@@ -191,6 +337,16 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "PERFORMANCE_BUDGET rule 4"
+acceptance = '''
+1. budget "Scrollback per 100k lines" <= 25 MB (stretch <= 10 MB cold tier, fail > 60 MB) on the mixed-output corpus. [all]
+2. Feeding 10 GB including a single 1 GB line keeps RSS within the configured line+byte cap plus a fixed overhead, and input-to-present p99 stays <= 16 ms during the flood (REG-009). [all]
+3. Text read back from the compressed cold tier (copy, search) is byte-identical to the original logical lines; trailing blanks are not stored. [all]
+4. Disk spill is off by default; when on, a known marker string printed in the terminal is not found in plaintext in any spill file (encryption test). [all]
+5. Secondary budget "resize with 100k scrollback <= 16 ms". [all]
+Regression requirements: REG-009, REG-037
+'''
+wave = 1
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: bounded ring + compressed cold tier. P1: encrypted disk spill"
 
 [[feature]]
 id = "TERM-006"
@@ -201,6 +357,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.4"
+acceptance = '''
+1. Plain and regex search over 100k lines (hot and cold tier) presents the first highlighted match in < 50 ms (M05 T5.4) and shows the total match count. [all; measured locally]
+2. During any search the main-thread longest task stays <= 50 ms (budget "Main-thread longest task"), and the search is cancellable; an invalid regex shows an inline error and no crash (ambiguity: pathological-regex handling not specified; narrower test = UI never blocks). [all]
+3. Find opens with Cmd+F (macOS) / Ctrl+Shift+F (Win/Linux); on Win/Linux bare Ctrl+F still reaches the PTY; next/previous match is keyboard-reachable. [all]
+4. Opening the search overlay sends no resize to the PTY (UI_SPEC §2). [all]
+'''
+wave = 2
 
 [[feature]]
 id = "TERM-007"
@@ -211,6 +374,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.4"
+acceptance = '''
+1. Word (double-click), line (triple-click) and rectangular (modifier-drag) selection on fixture screens copy the expected text, including wide CJK cells; a soft-wrapped logical line copies without an inserted newline. [all]
+2. The clipboard changes only on an explicit copy action (with copy-on-select off) (REG-036); X11 PRIMARY and CLIPBOARD and Wayland behave per platform (REG-020). [all]
+3. OSC 52 is off by default: a remote OSC 52 write leaves the clipboard unchanged (read before/after), and OSC 52 read queries are never answered. [all]
+4. With remote mouse tracking on (tmux mouse on, vim mouse=a) Shift+drag still selects locally and the wheel can scroll local scrollback (REG-041). [all]
+5. Pasting while the clipboard owner hangs never blocks the UI (main-thread longest task <= 50 ms) (REG-036). [all]
+Regression requirements: REG-014, REG-020, REG-036, REG-041
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-008"
@@ -220,6 +392,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "M05 T5.4"
+acceptance = '''
+1. An OSC 8 link shows its full target URL on hover and on keyboard focus before activation; when the visible text differs from the target, the target is what is shown. [all]
+2. Activation requires an explicit user click/key; remote output alone never opens anything (hostile corpus). [all]
+3. Any scheme other than http/https requires a confirmation that shows scheme and full URL; cancelling opens nothing. [all]
+4. Malformed, over-long and nested OSC 8 sequences from the fuzz corpus cause no crash, no action and bounded memory (REG-014). [all]
+Regression requirements: REG-014, REG-033
+'''
+wave = 2
 
 [[feature]]
 id = "TERM-009"
@@ -230,6 +410,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §5"
+acceptance = '''
+1. A multi-line paste into a PROD pane always shows a confirmation with line count and preview, and no user setting can turn this off for PROD (UI_SPEC §5); right-click paste is off by default on PROD panes. [all]
+2. When the remote app enabled mode 2004 the pasted bytes are wrapped in ESC[200~ ... ESC[201~; an ESC[201~ embedded in clipboard content cannot end the bracket early (ambiguity: neutralising embedded end markers is read as part of "honour bracketed paste"). [all]
+3. A 10 MB paste is chunked with backpressure; the main-thread longest task stays <= 50 ms and the received bytes at the fixture equal the clipboard (REG-036). [all]
+4. Safety-suite replay of Enter/primary chord against the paste confirmation never sends the paste (UI_SPEC §11 floor test). [all]
+Regression requirements: REG-036
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-010"
@@ -240,6 +428,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §16"
+acceptance = '''
+1. With OSC 133 A/B/C/D from bash, zsh and fish integration fixtures, jump to previous/next prompt lands exactly on prompt rows and the D exit code is recorded per command. [all]
+2. A fresh profile shows classic stream mode with no command-block UI; blocks are offered at most once and only for integrated local shells (UI_SPEC §16). [all]
+3. Blocks are never available on serial, telnet, appliance or alternate-screen sessions; toggling blocks on/off leaves grid, scrollback bytes and copy output identical (hash compare). [all]
+4. Malformed or spoofed OSC 133 sequences cause no crash or action (fuzz corpus, REG-014). [all]
+Regression requirements: REG-014
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: command marks. P1: blocks view"
 
 [[feature]]
 id = "TERM-011"
@@ -249,6 +446,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "M05 T5.4"
+acceptance = '''
+1. OSC 7 file://host/path updates the pane's tracked cwd; percent-encoded, space-containing and non-ASCII paths decode correctly (REG-016, REG-042). [all]
+2. OSC 7 with a non-local host re-expands a collapsed local identity strip (UI_SPEC §4) and never silently changes the Files panel's host binding (REG-026). [all]
+3. In Files "follow terminal" mode, the panel follows the OSC 7 path only when the reported host matches the panel's bound host; otherwise the nested-hop banner is shown. [all]
+4. Malformed OSC 7 (invalid URI, ../ traversal, over-long) is ignored with no crash. [all]
+Regression requirements: REG-014, REG-016, REG-026, REG-042
+'''
+wave = 2
 
 [[feature]]
 id = "TERM-012"
@@ -259,6 +464,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.3"
+acceptance = '''
+1. Japanese and Chinese IME composition: preedit is drawn at the cursor, the committed string is sent once as UTF-8, and no bytes reach the PTY during composition (macOS built-in IMEs, Windows Microsoft IME, Linux IBus and fcitx5) (ambiguity: Linux IME frameworks not named; both tested). [all]
+2. Dead keys on US-International and French layouts: dead acute + e sends C3 A9 ("é") (REG-040). [all]
+3. AltGr on a German layout: AltGr+Q sends "@" and never triggers an app chord (no default binding uses Ctrl+Alt). [Windows, Linux]
+4. Option-as-Meta off: Opt+e composes per the layout; on: Opt+letter sends ESC followed by the letter. [macOS]
+Regression requirements: REG-020, REG-040
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-013"
@@ -268,7 +481,15 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "UI_SPEC §12"
-notes = "Decided 2026-11-27 (autonomy grant): macOS VoiceOver in v1.0; NVDA/Narrator and Orca in v1.x unless the bake-off shows they're cheap"
+acceptance = '''
+1. UI_SPEC §12 gate with VoiceOver: (1) read the last command's output, (2) answer an in-pane password card, (3) respond to a changed-host-key card — scripted pass/fail protocol. [macOS]
+2. The same three tasks with NVDA and Orca are required for v1.0 only if owner decision O-1 says so; until then they are run and recorded as "pending per O-1" (ambiguity: O-1 unresolved; narrower reading = macOS required, per the PERFORMANCE_BUDGET assessment). [Windows, Linux]
+3. Password and passphrase cards expose no plaintext through the accessibility API (masked value only) (REG-029). [all]
+4. With the accessibility bridge active and no output, budget "Idle, 1 tab, blink off" still holds (0 frames). [all]
+Regression requirements: REG-029
+'''
+wave = 1
+notes = "Scope reopened by ARCH-001: decided after bake-off gate 3; Windows (NVDA) first if only one platform passes. Design: accessible buffer view + coalesced announcements"
 
 [[feature]]
 id = "TERM-014"
@@ -279,6 +500,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "DES-001 R2 §2a"
+acceptance = '''
+1. Format "plain" contains no ESC bytes for a coloured fixture stream and its text equals the screen text; "raw" is byte-identical to the received stream; per-line timestamps (local/UTC, ISO 8601) prefix every line when on. [all]
+2. Filename templates (e.g. {folder}/{host}_{user}_{date}_{time}.log) expand with characters invalid on that OS replaced and non-ASCII kept (REG-023, REG-042); size rotation loses no line (line count across files equals lines received). [all]
+3. Loud failure: disk full, permission revoked or directory removed mid-session puts the identity strip into a logging-failure state and raises a toast in the same event; with "lock input on failure" set, zero bytes reach the PTY until resolved (UI_SPEC §8). [all]
+4. A LOG tag is shown in the strip while logging; a policy-scope fixture can force logging for PROD panes. [all]
+5. No-echo input (passwords, OTP) never appears in any log file, including "output plus input" mode (log-scan test, REG-029). [all]
+Regression requirements: REG-023, REG-029, REG-042
+'''
+wave = 2
 
 [[feature]]
 id = "TERM-015"
@@ -289,6 +519,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "DES-001 R2 §2c"
+acceptance = '''
+1. Each shipped built-in rule set (Generic, Cisco-like, Junos-like, FortiOS, PAN-OS, Check Point, Linux syslog per Fable R2 §2c) highlights its fixture transcript as expected (golden test); a rules text file with a bad line reports the line number, skips that rule and does not crash (REG-025). [all]
+2. On/off per session and per folder; a session override never leaks into its folder or siblings (REG-055). [all]
+3. Highlighting is a decoration only: grid content, copy output and log files are byte-identical with it on and off; it is off in alternate-screen apps (vim/htop fixtures show no highlights). [all]
+4. On the flood corpus with highlighting on, budget "Frame build+submit under streaming" p99 <= 8.3 ms and 0 allocations per frame. [all; measured locally]
+Regression requirements: REG-025, REG-055
+'''
+wave = 3
 
 [[feature]]
 id = "TERM-016"
@@ -299,6 +537,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "DES-001 R2 §2d"
+acceptance = '''
+1. Special keys menu shows the bytes each entry sends; Break sends an SSH "break" channel request (seen by the fixture server), serial BREAK (seen on a loopback pair) and telnet IAC BRK where telnet exists. [all]
+2. Backspace sends DEL (0x7F) or BS (0x08) and Delete sends ESC[3~ or DEL, per session setting; function-key set and keypad application/numeric modes (DECKPAM/DECKPNM) produce the xterm/VT table bytes (REG-040). [all]
+3. TERM type (default xterm-256color) reaches the server in pty-req ($TERM on the fixture); answerback is sent on ENQ only when configured. [all]
+4. Per-session charset: ISO 8859-1, CP437 and CP1252 fixture streams render the expected glyphs. [all]
+Regression requirements: REG-040
+'''
+wave = 2
 
 [[feature]]
 id = "TERM-017"
@@ -308,6 +554,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "UI_SPEC §3–4"
+acceptance = '''
+1. Every remote pane shows a strip with user@host, hop chain, environment tag and confidence verified/reported/unknown; no setting, preset, chrome level (incl. Focus) or density hides it (enumerated-settings test). [all]
+2. "verified" is shown only for an identity verified by the transport's host-key check; after a nested ssh inside the pane the strip no longer says verified for the new host (ambiguity: exact downgrade rules for reported vs unknown not specified; test checks only "never verified for an unverified host") (REG-026, REG-027). [all]
+3. Local collapse is opt-in only; collapsed = 3 px band in the reserved local colour; re-expansion test for ssh, kubectl exec, sudo -i and tmux attach (plus OSC 7 non-local host, euid 0) passes per platform, is event-driven (idle wakeups unchanged), and if any listed case misses on a platform collapse is disabled there (UI_SPEC §4). [all]
+4. tmux/screen panes show "local · tmux (contents not tracked)"; WSL panes keep their strip; re-expansion is one one-row resize presented in a single frame. [all; WSL on Windows]
+Regression requirements: REG-026, REG-027
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-018"
@@ -317,6 +571,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "REG-014; M05 T5.4"
+acceptance = '''
+1. cargo-fuzz on the VT parser runs >= 1 h before release with no crash and no unbounded allocation; the corpus is committed (M05 T5.4 gate). [Linux; ambiguity: fuzz host OS not specified]
+2. Hostile-sequence corpus (title set + report, OSC 52, DECRQSS, colour/font queries, huge parameter lists, CVE-2021-28847-style title flood) produces no local action, no title report bytes, and peak RSS within a fixed bound (REG-014). [all]
+3. When the child or transport dies mid-sequence, the pane resets alt screen, mouse, bracketed-paste and keypad modes and shows the exit cause (REG-053). [all]
+4. budget "Parser-only": >= 400 MB/s ASCII, 120 MB/s SGR-dense, 100 MB/s CJK (fail at -30 %); 0 allocations per parsed byte. [all]
+Regression requirements: REG-009, REG-014, REG-053
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-019"
@@ -327,6 +589,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §9"
+acceptance = '''
+1. The bundled monospace font renders on a clean OS image without extra fonts, and its licence check vs Apache-2.0 (UI_SPEC §13 T-2) is recorded and listed in the licenses viewer. [all]
+2. A fixture with Latin, Cyrillic, Greek, CJK, emoji and Powerline/box symbols renders with no .notdef glyph on each OS's default install (ambiguity: required script list not specified). [all]
+3. Wide/emoji cells: after printing the width fixture the cursor column equals the expected wcwidth result, matching the remote's view (no drift). [all]
+4. Box-drawing U+2500–U+257F and block elements are drawn procedurally with no gaps between cells at scale 1.0, 1.25, 1.5 and 2.0 (visual regression). [all]
+5. Ligatures are off by default; when on, cell positions and copied text are unchanged. [all]
+Regression requirements: REG-021, REG-042
+'''
+wave = 1
 
 # ---------- SSH ----------
 [[feature]]
@@ -338,6 +609,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.1"
+acceptance = '''
+1. Property tests over the transition table (Created ... Closed | Failed): every event in every state yields a defined state, and every path ends in Closed or Failed with no leaked socket or task. [all]
+2. Cancelling in Resolving, Connecting, VerifyingHost and Authenticating closes the socket (OS socket listing) and sends no credential (REG-028, REG-057). [all]
+3. A blackholed server fails with category "network" at the configured timeout; keepalive detects a dead peer within interval x count. [all]
+4. Fixture matrix: IPv4-only, IPv6-only, dual stack with happy eyeballs, short hostnames (REG-054); killing one transport leaves others working (REG-015). [Linux Docker CI; client side also on macOS and Windows]
+5. Secondary budget "SSH connect overhead <= 30 ms CPU"; budget "Marginal memory per idle tab" <= 4 MB SSH (fail > 8 MB). [all]
+Regression requirements: REG-006, REG-015, REG-028, REG-054, REG-057
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-002"
@@ -348,6 +628,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.1; DES-001 R1 §2.26"
+acceptance = '''
+1. Each connection records DNS, TCP, KEX, host key, auth, PTY, shell and SFTP phases with durations; fixtures for NXDOMAIN, TCP refused, no common KEX, auth denied and server close map 100 % to the expected phase and category (network/auth/protocol/server). [all]
+2. The timeline is shown as timing bars with an equivalent text list reachable by keyboard and screen reader. [all]
+3. A KEX failure names the missing algorithm(s) exactly (REG-039). [all]
+4. Diagnostics and exported timelines contain none of the fixture's passwords, passphrases or OTPs (log-scan test, REG-029). [all]
+Regression requirements: REG-006, REG-029, REG-039
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-003"
@@ -358,6 +646,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.2"
+acceptance = '''
+1. Fixtures for password, keyboard-interactive with 2 prompts and PAM OTP authenticate; every prompt renders in-pane and masked in every window state (REG-029). [all]
+2. Terminal, SFTP and a tunnel on the same connection produce exactly one prompt per credential (REG-008). [all]
+3. Cancelling at each prompt aborts the attempt; the fixture server log shows no auth request carrying a placeholder, cached or partial secret (REG-028). [all]
+4. Prompts never appear as floating modals, never overlap, and never move focus from another pane (REG-043). [all]
+5. Secret buffers are zeroized after use (memory-pattern test) and absent from logs (REG-032). [all]
+Regression requirements: REG-008, REG-028, REG-029, REG-032, REG-043
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-004"
@@ -368,6 +665,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.2"
+acceptance = '''
+1. Ed25519, ECDSA P-256/384/521 and RSA keys in OpenSSH, PEM (PKCS#1, PKCS#8) and PuTTY ppk v2/v3 formats authenticate to the fixture. [all]
+2. Encrypted keys prompt for the passphrase in-pane once per connection; a wrong passphrase gives a specific error and retry; cancel sends nothing (REG-028). [all]
+3. RSA signatures use rsa-sha2-256/512, and known-answer tests pass with and without CPU crypto acceleration (REG-031). [all]
+4. Malformed key files from the fuzz corpus are rejected without crash; key paths with non-ASCII characters load (REG-025, REG-042). [all]
+Regression requirements: REG-025, REG-028, REG-031, REG-032, REG-042
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-005"
@@ -378,6 +683,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.2"
+acceptance = '''
+1. Authentication through ssh-agent (Unix socket) [macOS, Linux], Pageant and the Windows OpenSSH agent pipe [Windows], and 1Password / Secretive agent sockets [macOS; 1Password also Windows, Linux] — recorded as "not verified" where CI cannot install the agent.
+2. A disabled agent or Pageant bridge receives zero connections (socket monitor); disabling takes effect for new and reconnected sessions (REG-030). [all]
+3. Agent missing, locked or with expired identities -> actionable error and fallthrough to the next configured method, no hang (REG-007). [all]
+(ARCH-001) A PIV/smart-card key works through the system agent on each OS. [macOS, Windows, Linux]
+Regression requirements: REG-007, REG-030
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-006"
@@ -388,6 +701,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.2"
+acceptance = '''
+1. A user certificate signed by a CA trusted by the fixture (TrustedUserCAKeys) authenticates; an expired or wrong-principal user cert fails with a specific error. [all]
+2. A host certificate from an @cert-authority entry is accepted without the first-use card; an untrusted CA, wrong principal or expired host cert blocks the connection (REG-027). [all]
+3. A host key marked @revoked is rejected on terminal, SFTP, tunnel, jump and reconnect paths (REG-027). [all]
+Regression requirements: REG-027
+'''
+wave = 2
 
 [[feature]]
 id = "SSH-007"
@@ -398,6 +718,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.2; DES-001 R2 §2b"
+acceptance = '''
+1. sk-ssh-ed25519 and sk-ecdsa-sha2-nistp256 keys authenticate with a hardware FIDO key (manual run, recorded per OS) or via the SSH-016 OpenSSH fallback where the embedded library lacks support (ambiguity: "where the lib supports it"). [all]
+2. While waiting for user presence the auth card shows the "touch your key" state in-pane; timeout gives a specific error; cancel aborts and sends nothing (REG-028). [all]
+3. CPU while waiting for touch <= 0.1 % core (budget "Idle, 1 tab", REG-038). [all]
+Regression requirements: REG-028, REG-038
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: FIDO via agent with honest 'waiting for agent, touch your key if it blinks' state. P1: direct device access"
 
 [[feature]]
 id = "SSH-008"
@@ -408,6 +736,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.2; UI_SPEC §11"
+acceptance = '''
+1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyXterm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
+2. Unknown host: the first-use card shows the SHA256 fingerprint in monospace; accepting costs exactly +1 deliberate key; on PROD the card has no default button (UI_SPEC §5, §11). [all]
+3. Changed key: hard stop with Disconnect as default (1 step); no "accept once"; replace path floor 3 incl. typing the last 6 fingerprint characters (paste accepted), impossible in < 5 s, unavailable for pinned hosts; Enter-replay test cannot replace a key. [all]
+4. Terminal, SFTP, tunnels, jump hops and reconnects all verify against the same store; an unknown/changed key blocks each of them (REG-027). [all]
+Regression requirements: REG-027
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-009"
@@ -418,6 +754,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.4"
+acceptance = '''
+1. A 3-hop ProxyJump fixture connects; each hop's host key is verified against the store (REG-027) and per-hop credentials are used (REG-054). [all]
+2. The identity strip shows the full hop chain in order in the terminal font. [all]
+3. A failure at hop N is reported in diagnostics naming hop N and its phase. [all]
+4. Each hop prompts at most once per credential, attributed to that hop (REG-008); closing the tab closes every hop channel with no orphan socket (REG-057). [all]
+Regression requirements: REG-008, REG-027, REG-054, REG-057
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-010"
@@ -428,6 +772,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.4"
+acceptance = '''
+1. SOCKS5 (no auth, user/pass) and HTTP CONNECT (no auth, basic) fixtures connect, also combined with a jump host (REG-054). [all]
+2. ProxyCommand runs with structured argv and no shell: arguments containing spaces, ;, $(...) and backticks reach the child literally (REG-033); an AWS-SSM-style command fixture connects (REG-054). [all]
+3. Closing the session terminates the ProxyCommand child; no orphan process or socket remains (REG-057). [all]
+Regression requirements: REG-033, REG-054, REG-057
+'''
+wave = 2
 
 [[feature]]
 id = "SSH-011"
@@ -437,6 +788,15 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "M06 T6.4; UI_SPEC §7"
+acceptance = '''
+1. For a fixture config tree using Include (recursive, glob, with a cycle), Host wildcards and negation, the documented Match subset and IdentityFile/IdentitiesOnly, the effective settings for each test host equal OpenSSH "ssh -G" output for the supported keys. [all]
+2. Unsupported directives are listed in the import report with file and line, never dropped silently (M06 T6.4 gate); Match exec is never executed (ambiguity: Match exec handling on import not specified; narrower = not executed). [all]
+3. The linked ~/.ssh/config is read-only: its SHA-256 is unchanged after every app operation; edits are picked up via OS file events, no polling. [all]
+4. The config parser fuzzer runs without crash; malicious configs are rejected without execution (REG-025). [all]
+Regression requirements: REG-025
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: one-time ~/.ssh/config import. P1: live linking"
 
 [[feature]]
 id = "SSH-012"
@@ -447,6 +807,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.5"
+acceptance = '''
+1. Simulated link drop, interface/VPN change and server kill (netem + process kill) produce Degraded/Disconnected/Reconnecting transitions with diagnostics (REG-006). [all; netem on Linux, interface change simulated per platform adapter]
+2. Retries use exponential backoff with a cap and stop after a bounded count (no infinite loop); CPU during backoff waits ~0 % (REG-038) (ambiguity: cap and count values not specified). [all]
+3. No command is ever replayed after reconnect; the banner says "new shell, previous process lost" unless tmux/screen/mosh is detected; "attach to tmux on reconnect" works on a tmux fixture. [all]
+4. After OS sleep/wake, sessions and tunnels show correct state with no retry storm (REG-018); PROD sessions never auto-reconnect by default (UI_SPEC §5); other sessions are unaffected (REG-015). [all]
+Regression requirements: REG-006, REG-015, REG-018, REG-038
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-013"
@@ -457,6 +825,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §3; REG-008"
+acceptance = '''
+1. Shell, SFTP and two tunnels on one connection: the fixture server sees one TCP connection and one authentication; exactly one prompt per credential (REG-008) (ambiguity: "when transport reuse is supported"; servers that refuse extra channels fall back to a new connection, which may prompt). [all]
+2. steps: "Open Files for current pane" = 1 step with 0 extra auth prompts. [all]
+3. Prompts are in-pane, never floating modals, never steal focus, and prompts for two connections never overlap (REG-043). [all]
+4. Cancel never sends a partial secret (REG-028); secret input is masked in every state including detached windows (REG-029). [all]
+Regression requirements: REG-008, REG-028, REG-029, REG-043
+'''
+wave = 1
 
 [[feature]]
 id = "SSH-014"
@@ -467,6 +843,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "DES-001 R2 §2b"
+acceptance = '''
+1. The manager shows keychain/vault status, SSH keys and certificates (type, fingerprint, expiry) and agent status (system agent, 1Password/Bitwarden, hardware keys) and never displays private key material or passphrases. [all]
+2. Known-hosts manager supports list, search, remove, pin and import; after removal the next connect shows the first-use card; a pinned host has no replace path (REG-027). [all]
+3. All actions are keyboard-operable, and the lists are virtualized (10k known-hosts entries scroll within budget "Frame build+submit"). [all]
+Regression requirements: REG-027, REG-029
+'''
+wave = 2
 
 [[feature]]
 id = "SSH-015"
@@ -477,16 +860,31 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M02 T2.4; M11 T11.6"
+acceptance = '''
+1. Against a server offering only ssh-rsa, diffie-hellman-group1/14-sha1 and CBC ciphers, a default connection fails and names the missing algorithms (REG-039). [all]
+2. A per-host legacy opt-in enables exactly the chosen algorithms for that host only; other hosts' KEXINIT is unchanged (REG-055); while legacy algorithms are in use a warning is visible in the identity strip/diagnostics. [all]
+3. No code path enables a legacy algorithm without that per-host opt-in, including import (imported legacy settings arrive flagged and unapplied until confirmed) (ambiguity: import behaviour not specified). [all]
+Regression requirements: REG-039, REG-055
+'''
+wave = 2
 
 [[feature]]
 id = "SSH-016"
 name = "OpenSSH-process transport fallback (GSSAPI, methods the embedded lib lacks)"
 area = "ssh"
-tier = "P0"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "PERF-001 §7.5"
+acceptance = '''
+1. A session set to the OpenSSH-process transport spawns the system ssh with structured argv (no shell; REG-033), one process per session, no ControlMaster. [all]
+2. GSSAPI/Kerberos authentication succeeds through the fallback against a KDC fixture. [Linux Docker CI; macOS and Windows manual, recorded]
+3. The fallback still enforces our host-key store (own known_hosts file, StrictHostKeyChecking=yes); a changed key blocks (REG-027). [all]
+4. Closing the session leaves no ssh process (REG-057); a missing ssh binary gives an actionable error. [all]
+Regression requirements: REG-027, REG-033, REG-057
+'''
+notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 [[feature]]
 id = "SSH-017"
@@ -497,6 +895,12 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.4"
+acceptance = '''
+1. Agent forwarding is off by default; enabling it for a host shows a per-host warning in the session form and the identity strip. [all]
+2. When disabled, SSH_AUTH_SOCK is absent on the fixture server and no agent request is answered; turning it off applies to new and reconnected sessions (REG-030). [all]
+Regression requirements: REG-030
+'''
+wave = 2
 
 [[feature]]
 id = "SSH-018"
@@ -517,26 +921,49 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.3"
+acceptance = '''
+1. Store/read/delete secrets through macOS Keychain [macOS], Windows Credential Manager/DPAPI [Windows], Secret Service (GNOME Keyring) and KWallet [Linux; KWallet manual if CI lacks it].
+2. After storing a known secret, a byte scan of the SQLite store, TOML files, logs and backups finds no occurrence; only credential references are stored (REG-032). [all]
+3. Missing or locked keyring -> secure failure with an actionable error; no plaintext file is ever written (REG-022). [all]
+4. Keychain access is deferred off the startup path: budget "Cold start -> first frame" unchanged with 100 stored credentials. [all]
+Regression requirements: REG-022, REG-032
+'''
+wave = 1
 
 [[feature]]
 id = "VAULT-002"
 name = "Opt-in encrypted vault file fallback (never plaintext)"
 area = "vault"
-tier = "P0"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.3; REG-022"
+acceptance = '''
+1. The encrypted vault file is created only after an explicit opt-in; with no keyring and no opt-in, secret storage fails and no file is created. [all]
+2. Format uses Argon2id + XChaCha20-Poly1305 from audited crates; flipping any byte makes decryption fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032). [all]
+3. A scan of the vault file and temp directories finds no fixture secret in plaintext (REG-022); killing the app during a vault write leaves the old or new vault readable (REG-013). [all]
+4. The vault threat-model section and the Fable security review are recorded (M06 T6.3 gate). [all]
+Regression requirements: REG-013, REG-022, REG-032
+'''
+notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 [[feature]]
 id = "VAULT-003"
 name = "Vault locking, inactivity lock, optional biometric unlock"
 area = "vault"
-tier = "P0"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.3"
+acceptance = '''
+1. Manual lock and inactivity lock (timer, not polling: REG-038) make secrets unreadable; a connection needing a secret then shows an in-pane unlock card and resumes after unlock (REG-007). [all]
+2. Biometric unlock via Touch ID [macOS] and Windows Hello [Windows] where hardware exists, with password fallback; Linux has no biometric path and says so. [all]
+3. Locking, changing or resetting the vault never deletes or blanks sessions, macros or snippets, and no master-password prompt appears when no secrets are stored (REG-048). [all]
+Regression requirements: REG-007, REG-038, REG-048
+'''
+notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 # ---------- Files ----------
 [[feature]]
@@ -548,6 +975,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M08 T8.1"
+acceptance = '''
+1. SFTP runs on its own channel of the authenticated transport (fixture sees one TCP connection, 0 extra prompts); with SFTP failing or delayed 30 s the terminal keeps budget "Input-to-present, idle tab" (REG-001, REG-002). [all]
+2. budget "SFTP 1 GB @ 50 ms RTT" >= 1.0x OpenSSH sftp (fail < 0.85x) and "SFTP 10k x 4 KiB @ 50 ms RTT" >= 10x sftp -r (fail < 3x), netem at 0/50/150 ms. [Linux CI; macOS local; Windows not verified until measured]
+3. budget "Remote listing 100k entries": first 1k rows <= 200 ms + 3 RTT (fail > 1 s on LAN); listing is streamed and cancel stops outstanding requests. [all]
+4. Responses from a superseded listing generation are discarded (REG-004); on a server without the SFTP subsystem the terminal is fully functional (REG-017). [all]
+Regression requirements: REG-001, REG-002, REG-004, REG-017
+'''
+wave = 1
 
 [[feature]]
 id = "SFTP-002"
@@ -558,6 +993,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M08 T8.1; REG-017"
+acceptance = '''
+1. On a fixture without the SFTP subsystem but with scp, upload and download work via SCP and the UI states SCP mode; the terminal is unaffected (REG-017). [all]
+2. File names with spaces, quotes, ;, $(...) and non-ASCII transfer correctly with no remote shell interpretation (REG-016, REG-033). [all]
+3. Random binary fixtures keep identical SHA-256 after SCP transfer (REG-003). [all]
+Regression requirements: REG-003, REG-016, REG-017, REG-033
+'''
+wave = 1
 
 [[feature]]
 id = "SFTP-003"
@@ -568,6 +1010,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M08 T8.3; UI_SPEC §3"
+acceptance = '''
+1. The panel always shows its bound host+identity badge; after nested ssh, sudo or su in the terminal it shows "terminal is now on host X, browser still on host Y" and never lists or writes on another host (REG-026). [all]
+2. Modes follow terminal / follow browser / independent / manual sync work; follow terminal uses OSC 7 only for the bound host; duplicate sessions to one host and login-script output never change the binding (REG-026). [all]
+3. steps: "Open Files for current pane" ceiling 1, 0 extra auth prompts, bound host named before the listing, first listing <= 500 ms on LAN. [all]
+4. Rapid tab switching with pending listings never shows another session's listing (REG-004). [all]
+Regression requirements: REG-004, REG-008, REG-026
+'''
+wave = 1
 
 [[feature]]
 id = "SFTP-004"
@@ -578,16 +1028,31 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M08 T8.3; mandate §14"
+acceptance = '''
+1. Breadcrumbs, editable path, favorites and recent directories, back/forward/up/home and inline rename all work keyboard-only. [all]
+2. chmod/chown (where the server allows), delete, rename and overwrite confirm with host and full path (and whether recovery is possible); on PROD this cannot be bypassed by Enter-replay (UI_SPEC §5, §11). [all]
+3. Unicode, spaces, long paths, symlinks and traversal names are handled with no unauthorised overwrite (REG-016); Windows/Unix separators correct per side (REG-023). [all]
+4. A 100k-entry directory scrolls within budget "Frame build+submit" (virtualized); running transfers never block browsing (REG-002); previews read a bounded prefix, never the whole file (ambiguity: preview size cap not specified). [all]
+Regression requirements: REG-002, REG-016, REG-023
+'''
+wave = 2
 
 [[feature]]
 id = "SFTP-005"
 name = "Dual-pane local⇄remote mode"
 area = "files"
-tier = "P0"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "mandate §14"
+acceptance = '''
+1. Dual-pane mode shows a local pane and a remote pane, each labelled (local / host+identity badge). [all]
+2. Copying between panes enqueues a transfer in the queue with the configured conflict policy; a non-drag route (keyboard) exists for every drag (UI_SPEC §18). [all]
+3. Local path handling follows the OS (drive letters and UNC on Windows, POSIX elsewhere) (REG-023). [all]
+Regression requirements: REG-023, REG-026
+'''
+notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 [[feature]]
 id = "SFTP-006"
@@ -598,6 +1063,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M08 T8.4a; REG-010"
+acceptance = '''
+1. Each session gets a private temp directory (mode 0700 on macOS/Linux; user-only ACL on Windows — ambiguity: Windows equivalent of 0700 not specified); temp files are deleted on close and, after a crash, on next launch. [all]
+2. Before upload the remote mtime/size/hash is compared with the values at download; a change by another client shows Overwrite / Keep mine as name.local / Open both, and nothing is overwritten silently (REG-010). [all]
+3. Uploads use temp + rename; "saved" is shown only after the server confirms the rename. [all]
+4. Files are tracked by host+identity+full path; two same-named files from different paths or hosts never cross-save (REG-044); change detection uses OS file events (idle wakeups unchanged). [all]
+Regression requirements: REG-010, REG-024, REG-044
+'''
+wave = 2
 
 [[feature]]
 id = "XFER-001"
@@ -608,6 +1081,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M08 T8.2"
+acceptance = '''
+1. The concurrency limit is never exceeded, priority order is respected, and pause/resume is offset-based with the resumed file's SHA-256 equal to the source (REG-003). [all]
+2. Bandwidth limit: measured throughput over 60 s stays at or below the limit plus a fixed tolerance (ambiguity: tolerance not specified; proposed +5 %); retries are bounded in count. [all]
+3. Disk full produces an error state and never a success entry; files > 4 GiB and > 10 GB transfer (REG-045). [all]
+4. Closing the tab cancels its transfers within bounded time (REG-057); killing the app mid-transfer leaves consistent queue/history state on restart (REG-024); history is a virtualized list. [all]
+Regression requirements: REG-003, REG-024, REG-045, REG-057
+'''
+wave = 1
 
 [[feature]]
 id = "XFER-002"
@@ -617,6 +1098,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "M08 T8.2; REG-003"
+acceptance = '''
+1. Random binary fixtures (0 B, 1 B, 1 MiB, 4 GiB + 1) keep identical SHA-256 across transfer, retry and interruption; no false success (REG-003). [all]
+2. Writes go to a temp file then atomic rename: killing mid-transfer leaves the existing destination file byte-identical. [all]
+3. Verification uses remote sha256sum when allowed, else re-read; success is reported only after verification, and a mismatch is an error state. [all]
+4. Permissions, timestamps (incl. leap days), empty directories and symlinks are preserved as configured (REG-045); remote names containing traversal are rejected (REG-016). [all]
+Regression requirements: REG-003, REG-016, REG-045
+'''
+wave = 1
 
 # ---------- Tunnels, serial ----------
 [[feature]]
@@ -628,6 +1117,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M09 T9.1; REG-012"
+acceptance = '''
+1. Local, remote and dynamic (SOCKS) tunnels pass traffic on IPv4 and IPv6, directly and via a jump host; named tunnels and groups start/stop as a unit. [all]
+2. Default bind is loopback; a non-loopback bind requires an explicit confirmation and shows a visible warning while active (REG-034). [all]
+3. A local port already in use is detected before start with a message naming the port. [all]
+4. 1000 start/stop cycles during connectivity failures leave no orphan sockets or processes (OS socket/process listing) (REG-012); status is correct after sleep/wake (REG-018); no cap on tunnel count (REG-050). [all]
+5. steps: "Start saved tunnel" ceiling 3 (box) / 4 (view), and a cold carrier session connects in the same action; autostart never connects a PROD carrier on restore (UI_SPEC §5). [all]
+Regression requirements: REG-012, REG-018, REG-034, REG-050
+'''
+wave = 2
 
 [[feature]]
 id = "TUN-002"
@@ -647,6 +1145,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M09 T9.1b; DES-001 R2 §1.1"
+acceptance = '''
+1. Device discovery lists USB-serial and COM devices; hot-plug updates the list without polling; unplugging mid-session puts the tab in a clear disconnected state without hanging, and replug (incl. COM renumbering) offers reconnect (REG-047). [all; USB hot-plug manual where CI has no device]
+2. Baud, data bits, stop bits, parity and flow control are applied (verified by read-back on a socat/virtual pair) and BREAK is received by the other end. [Linux CI via socat; macOS and Windows on virtual pairs, manual if a driver install is needed]
+3. Presets for Cisco, Juniper, Check Point and Fortinet consoles set their documented line settings (ambiguity: preset values to be sourced from vendor docs). [all]
+4. Session logging works on serial tabs; an idle serial tab uses ~0 % CPU (REG-038); Flatpak/Snap device-access limits are documented. [all]
+Regression requirements: REG-038, REG-047
+'''
+wave = 2
 
 # ---------- Sessions & workspaces ----------
 [[feature]]
@@ -658,6 +1164,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M07 T7.1"
+acceptance = '''
+1. budget "Session tree load 10k (off main thread)" <= 30 ms (fail > 100 ms) and "Session filter per keystroke, 10k sessions" p50 <= 3 ms / p99 <= 10 ms (fail p99 > 16 ms); a 100k stress benchmark runs in CI and is recorded. [all]
+2. 100k sessions can be created and searched; there is no count cap (REG-050). [all]
+3. A truncated or corrupted SQLite store yields an understandable error and a recovery path; killing during a write leaves a consistent store (REG-013). [all]
+4. The tree is virtualized: scrolling 10k rows meets budget "Frame build+submit" p99 <= 8.3 ms. [all]
+Regression requirements: REG-013, REG-050
+'''
+wave = 2
 
 [[feature]]
 id = "SESS-002"
@@ -668,6 +1182,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M07 T7.1"
+acceptance = '''
+1. Folder defaults apply to children that don't override; a session override never leaks to its folder or siblings; clearing restores the inherited value (REG-055). [all]
+2. Favorites, recent, tags and environments (prod/staging/lab/custom) can be filtered in the tree and the box; PROD sessions carry the PROD text tag in the tree (UI_SPEC §5). [all]
+3. Bulk edit changes exactly the selected sessions; bulk move/delete confirm with the item count. [all]
+4. Bulk edit of 10k sessions never blocks the UI (main-thread longest task <= 50 ms, single DB writer). [all]
+5. Session and folder names with non-ASCII text display and search correctly (REG-042). [all]
+Regression requirements: REG-042, REG-050, REG-055
+'''
+wave = 2
 
 [[feature]]
 id = "SESS-003"
@@ -678,6 +1201,16 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §7"
+acceptance = '''
+1. Round-trip: changing one field and saving preserves comments, key order and unknown keys byte-for-byte outside that key; writes are temp + rename (kill mid-write leaves old or new file). [all]
+2. For linked subtrees files are the truth: external edits appear via OS file events (no polling); network shares show "changes detected on refresh only". [all]
+3. An inline secret in a file loads with a warning and is ignored (never used, never stored); the app never writes a secret into a file (scan test) (REG-032). [all]
+4. Each file's UUID survives rename/move: favorites, workspaces, tunnels and known-host links stay attached. [all]
+5. A per-user local override (username, key) is stored in SQLite, shown as "local override", and the shared file's hash is unchanged; "Export all sessions to a TOML tree" then re-import is lossless, and "Convert folder to linked folder" keeps every session (REG-025 for malformed files). [all]
+Regression requirements: REG-013, REG-025, REG-032, REG-055
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: export/import TOML tree. P1: live linked folders with file watching"
 
 [[feature]]
 id = "SESS-004"
@@ -688,6 +1221,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §15"
+acceptance = '''
+1. Paste-to-connect parser fixtures (ssh with -p -l -i -J -L/-R/-D -A -X/-Y -4/-6 -o, user@host, trailing command; ssh:// sftp:// telnet:// rdp:// vnc://; telnet host port; mosh user@host) give the expected "Interpreted as" fields; a matching saved session is offered first. [all]
+2. Safety rules (UI_SPEC §15): nothing connects on paste and no DNS/network traffic while typing (socket test); only the first line is parsed; ProxyCommand/LocalCommand/Match exec refused; StrictHostKeyChecking=no-style options ignored and listed; trailing command and -A unticked; embedded passwords dropped and absent from DB/keychain. [all]
+3. Crafted ssh:// and myxterm:// URIs and CLI arguments from the fuzz corpus cannot run commands or inject options (REG-033); the ssh:// handler registers on each OS (ambiguity: whether registration needs a user consent step per OS). [all]
+4. steps: "Quick-connect new host" ceiling 3 (+1 deliberate key for first-use host key, no dialog before connecting); paste-to-connect ceiling 3, floor 1 explicit Enter. [all]
+5. "Copy as ssh command" output re-parses to the same session settings (round trip). [all]
+Regression requirements: REG-025, REG-027, REG-033
+'''
+wave = 2
 
 [[feature]]
 id = "SESS-005"
@@ -698,6 +1240,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M07 T7.2; DES-001 R2 §2i"
+acceptance = '''
+1. On first launch a MobaXterm config is auto-detected and offered [Windows]; on every OS a user-chosen .mxtsessions/INI file can be imported. [all]
+2. steps: "Import MobaXterm sessions" ceiling 2 and <= 60 s from first launch to a connected imported session (RC fails at > 75 s); undo removes the whole import in 1 step. [all]
+3. Preview -> dry run -> duplicate detection -> conflict resolution -> folder preservation -> summary; every unmapped field appears in the unsupported-field report (none silently dropped). [all]
+4. Proprietary encrypted credential stores are never decrypted; any password import needs +1 explicit choice (ambiguity: whether any MobaXterm password import is possible at all; narrower = none from encrypted stores). [all]
+5. The malicious/malformed import corpus is fuzzed and rejected without execution (REG-025); non-ASCII session names survive (REG-042). [all]
+Regression requirements: REG-025, REG-042
+'''
+wave = 2
 
 [[feature]]
 id = "SESS-006"
@@ -708,6 +1259,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M07 T7.2"
+acceptance = '''
+1. PuTTY sessions import from the Windows registry [Windows] and from a .reg export file [all].
+2. Host, port, user, protocol, key file, proxy and terminal settings map to session fields per a golden fixture; unmapped fields appear in the report. [all]
+3. Windows key-file paths in a .reg imported on macOS/Linux are flagged for re-linking, not used verbatim (REG-023); malicious .reg corpus rejected without execution (REG-025). [all]
+4. Dry run and duplicate detection run before anything is written. [all]
+Regression requirements: REG-023, REG-025
+'''
+wave = 2
 
 [[feature]]
 id = "SESS-007"
@@ -718,6 +1277,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M07 T7.2"
+acceptance = '''
+1. CSV and JSON import against the documented schema; the dry run lists invalid rows with line numbers before anything is committed. [all]
+2. Native backup -> restore on a clean profile is lossless (sessions, folders, tags, overrides, UUIDs equal). [all]
+3. Backups contain no secrets, only keychain references (scan test, REG-032). [all]
+4. Hostile inputs (deep nesting, huge fields, invalid UTF-8) are rejected without crash or unbounded memory (REG-025); an interrupted restore leaves the previous store intact (REG-013). [all]
+Regression requirements: REG-013, REG-025, REG-032
+'''
+wave = 3
 
 [[feature]]
 id = "SESS-008"
@@ -738,6 +1305,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M07 T7.3; DES-001 R2 §2g"
+acceptance = '''
+1. Save/restore covers windows (incl. monitor placement), tabs, splits, session refs, tunnel groups, file-browser state and sidebar state; restore uses cold tabs: layout and titles appear before any connection. [all]
+2. Restoring a 30-tab workspace keeps every main-thread task <= 50 ms and its time is recorded (ambiguity: M07 says "within the budget" but PERFORMANCE_BUDGET has no restore row). [all]
+3. Restore never auto-connects PROD sessions and never runs startup commands without consent; "connect all" connects only non-PROD sessions (safety task UI_SPEC §19). [all]
+4. Windows restore onto a visible monitor after monitor changes (REG-049); duplicate/export/import round-trip is lossless. [all]
+Regression requirements: REG-024, REG-049
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: workspace save/restore. P1: templates"
 
 [[feature]]
 id = "SAFE-001"
@@ -747,6 +1323,15 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "UI_SPEC §5"
+acceptance = '''
+1. For a PROD pane the PROD text tag appears in the strip, tab, tree, status bar, box rows and every confirmation (UI-tree enumeration test). [all]
+2. Bands are 3 px: PROD solid, staging hatched, lab dotted; a grayscale screenshot test distinguishes all three. [all]
+3. Release-gating safety suite covers each §5 default: multi-line paste confirmed, right-click paste off, no auto-reconnect, no auto-connect on restore, close confirms with host name, save/delete/overwrite/chmod confirm host+path, host-key first use with no default button; any failure blocks the release. [all]
+4. Each default is configurable and lockable (locked-by-policy state renders); a policy-scope fixture can tighten or disable but never enable. [all]
+5. Enter/primary-chord replay against every safety flow never completes the guarded action (UI_SPEC §11). [all]
+Regression requirements: REG-027, REG-036
+'''
+wave = 1
 
 [[feature]]
 id = "SAFE-002"
@@ -757,6 +1342,12 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §5"
+acceptance = '''
+1. Cmd+Shift+R (macOS) / Ctrl+Shift+R (Win/Linux) toggles input lock on the focused pane; while locked, keystrokes, paste and dropped text send 0 bytes to the PTY/channel (byte capture at the fixture). [all]
+2. A LOCKED tag shows in the strip and tab while locked; output keeps rendering; selection, copy and search still work. [all]
+3. Unlock needs an explicit action and the lock survives moving or detaching the pane (ambiguity: whether unlock needs a confirmation not specified). [all]
+'''
+wave = 2
 
 # ---------- P1 ----------
 [[feature]]
@@ -812,11 +1403,13 @@ source = "M09 T9.3"
 id = "PROTO-001"
 name = "Telnet sessions"
 area = "protocols"
-tier = "P1"
+tier = "P0"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M10 T10.1"
+wave = 2
+notes = "ARCH-001 (2026-11-27): promoted to P0 (network-engineer persona: console servers, lab gear)"
 
 [[feature]]
 id = "PROTO-002"
@@ -891,11 +1484,12 @@ source = "DES-001 R2 §1.1"
 id = "PROTO-003"
 name = "Embedded RDP sessions"
 area = "protocols"
-tier = "P2"
+tier = "P1"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "M10 T10.3"
+notes = "ARCH-001 (2026-11-27): raised to P1 (migration blocker); v1.0 opens imported RDP sessions in the system client (SESS-111)"
 
 [[feature]]
 id = "PROTO-004"
@@ -1046,7 +1640,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download.html"
-notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions."
+acceptance = '''
+1. release.yml builds from a tag: DMG and pkg [macOS], MSI and MSIX [Windows], deb, rpm, AppImage and Flatpak [Linux]; each installs and launches on a clean VM/runner and exits cleanly (record which were tested by hand).
+2. Install-directory permissions: per-machine Windows installs are not writable by non-admin users (ACL check) and the app, helpers and installer never load DLLs from CWD or user-writable paths (REG-035) [Windows]; macOS/Linux system install dirs are root-owned and not world-writable [macOS, Linux].
+3. budget "Binary (stripped) / installer": <= 40 MB / <= 20 MB (fail > 60 MB). [all]
+4. Artifacts are signed per OS where certificates exist; otherwise they are marked unsigned with honest install notes (owner gate: certificates cost money). Uninstall leaves no service or scheduled task. [all]
+Regression requirements: REG-035, REG-056
+'''
+wave = 2
+notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions. | ARCH-001 (2026-11-27): narrowed. v1.0: DMG; per-user Windows installer (no admin) + ZIP; AppImage, deb, tar.gz. P1: MSIX, pkg, rpm, Flatpak"
 
 [[feature]]
 id = "APP-103"
@@ -1068,18 +1670,27 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+acceptance = '''
+1. A versioned snapshot of config and session store is taken automatically and the last N are kept (ambiguity: trigger and N not specified; MobaXterm keeps 16; test uses the configured N). [all]
+2. Each snapshot is read back and checksum-verified when written; a corrupted snapshot is detected and skipped. [all]
+3. One-click restore (plus one confirmation) yields a state equal to the snapshot; a corrupted primary store offers restore from the newest valid snapshot (REG-013). [all]
+4. Snapshots contain no secrets (scan test, REG-032). [all]
+Regression requirements: REG-013, REG-032
+'''
+wave = 2
 notes = "MobaXterm keeps the last 16 INI versions in a backup zip and verifies writes (changelog 7.1, 9.2, 10.7). Data-integrity priority."
 
 [[feature]]
 id = "APP-105"
 name = "Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance"
 area = "app"
-tier = "P1"
+tier = "P0"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle."
+wave = 2
+notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle. | ARCH-001 (2026-11-27): promoted to P0, minimal: one instance per profile, second launch hands off (session-store safety)"
 
 [[feature]]
 id = "APP-106"
@@ -1145,6 +1756,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#1_5"
+acceptance = '''
+1. The documented vttest and esctest subsets pass in CI. [all]
+2. 256-colour and truecolor SGR render the exact RGB values (pixel-sample test); DECSCUSR cursor styles 0–6 render. [all]
+3. Mouse modes 9/1000/1002/1003 with 1006 SGR and 1015 encodings produce the expected reports; Shift still selects locally (REG-041). [all]
+4. Alternate screen 47/1047/1049 and focus events 1004 (CSI I / CSI O) behave per xterm (ambiguity: "alt screen toggle" read as DEC mode support, not a user toggle); after abnormal exit modes reset (REG-053). [all]
+5. vim, neovim, tmux, screen, htop, btop, mc and less pass scripted snapshot tests, including during resize (REG-005). [all]
+Regression requirements: REG-005, REG-041, REG-053
+'''
+wave = 1
 notes = "MobaXterm: PuTTY-based engine, 24-bit colour (8.3), alt-screen toggle (24.0), hollow cursor on blur (26.0). No existing feature row covered emulation conformance itself."
 
 [[feature]]
@@ -1156,6 +1776,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+acceptance = '''
+1. Cmd +/-/0 (macOS) and Ctrl +/-/0 plus Ctrl+wheel (Win/Linux) zoom only the focused pane; other panes keep their font size (ambiguity: Ctrl+= / Ctrl+- on Win/Linux sit next to UI_SPEC §6 "terminal owns Ctrl keys"; they are not Ctrl+letter, so allowed, but this needs confirming). [all]
+2. Each zoom step resizes the PTY once to the correct size (REG-005). [all]
+3. While resizing, a live cols x rows tooltip shows values equal to the PTY size reported by the child. [all]
+4. With fixed rows x cols geometry set, window resizes never change the PTY size (stty size constant). [all]
+Regression requirements: REG-005
+'''
+wave = 3
 notes = "MobaXterm changelog 8.0, 8.1, 8.3, 21.2."
 
 [[feature]]
@@ -1167,6 +1795,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_9"
+acceptance = '''
+1. With per-line delay D, every inter-line gap at the fixture is >= D; with per-chunk delay, chunks are <= the set size and gaps >= the set delay. [all]
+2. Wait-for-echo mode sends the next line only after the previous line's echo is received (slow-echo fixture) (ambiguity: timeout when echo never comes not specified). [all]
+3. A paced paste can be cancelled and zero further bytes are sent after cancel; paced pastes pass through the paste guard first. [all]
+4. During a 1000-line paced paste the main-thread longest task stays <= 50 ms (REG-036). [all]
+Regression requirements: REG-036
+'''
+wave = 2
 notes = "MobaXterm 'Paste delay' per session (docs §4.9, changelog 9.2). Critical for serial consoles and network gear."
 
 [[feature]]
@@ -1178,6 +1814,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+acceptance = '''
+1. Closing a tab/window whose local pane has a foreground process other than the shell, or that holds a live remote session, asks for confirmation; PROD confirmations name the host (UI_SPEC §5); a local shell idle at its prompt closes without asking (ambiguity: "running process" read as non-shell foreground process). [all]
+2. With "prevent close" set, the close command is refused with an explanation until the flag is cleared. [all]
+3. Closing a window with N guarded tabs asks at most once, and teardown then finishes within the REG-057 bound. [all]
+Regression requirements: REG-057
+'''
+wave = 2
 notes = "MobaXterm 'Show confirmation on terminal exit' and telnet 'Prevent MobaXterm from closing' (docs §3.2, §4.2)."
 
 [[feature]]
@@ -1200,6 +1843,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#2_2"
+acceptance = '''
+1. On a fixture corpus of URLs, absolute paths, IPv4 and IPv6 addresses in plain output, every item is detected and none of the negative corpus is (100 % on the corpus). [all]
+2. Only Cmd+click (macOS) / Ctrl+click (Win/Linux) activates; a plain click never opens; non-http(s) targets and file paths go through the scheme confirmation showing the full target. [all]
+3. In a remote pane a detected path never opens a local file of the same name (ambiguity: what activating a remote path does is not specified; narrower = no local open). [all]
+4. Detection runs on visible rows only and keeps budget "Frame build+submit under streaming" p99 <= 8.3 ms with 0 allocations per frame. [all]
+Regression requirements: REG-014, REG-033
+'''
+wave = 3
 notes = "MobaXterm Ctrl+click opens files/dirs/URLs (docs §2.2), URLs underlined (11.0), URL detection in auth prompts (26.6). Complements TERM-008 (OSC 8)."
 
 [[feature]]
@@ -1222,6 +1873,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://blog.mobatek.net/post/mobaxterm-configuration-settings/"
+acceptance = '''
+1. Per-session bell modes visual, audible, badge, notification and none each react to BEL from a fixture. [all]
+2. 1000 BELs in 1 s produce at most a fixed number of bell events (ambiguity: rate not specified; proposed 1/s) and no CPU spike above budget "Idle, 1 tab" after the burst (REG-038). [all]
+3. A BEL in a background tab/window never moves focus or raises the window (focus invariant test); OS notifications don't activate the app. [all]
+Regression requirements: REG-038
+'''
+wave = 2
 notes = "MobaXterm BellSound/BellFlash INI keys (blog: configuration settings). UI_SPEC §8 lists bell 2.15 in P0 but features.toml had no row."
 
 [[feature]]
@@ -1244,6 +1902,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+acceptance = '''
+1. On a CI image with them installed, WSL distros, Git-Bash, MSYS2, Cygwin, PowerShell 7, Windows PowerShell 5 and cmd are detected and each launches; uninstalled ones are not listed. [Windows]
+2. zsh, fish, nushell and bash are detected from /etc/shells and PATH and each launches; missing ones are not listed. [macOS, Linux]
+3. The default-shell choice persists and new local tabs use it; if it disappears, the OS default is used and a notice is shown. [all]
+4. Detection is off the startup path: budget "Cold start -> first PTY byte rendered" unchanged; shells in non-ASCII/space paths launch (REG-042). [all]
+Regression requirements: REG-019, REG-042
+'''
+wave = 2
 notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells."
 
 [[feature]]
@@ -1266,7 +1932,15 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm 26.2 'malicious paste' warning (Home and Pro). Extends TERM-009."
+acceptance = '''
+1. Fixture corpus is 100 % flagged with the span highlighted: homoglyphs (e.g. Cyrillic letters in "curl"), zero-width characters (U+200B/C/D, U+FEFF), non-breaking spaces (U+00A0), pipe-to-shell (curl|sh, wget|bash), writes to shell profiles (.bashrc, .zshrc, .profile) and archive extraction to /. [all]
+2. A benign corpus of plain commands without these patterns produces zero flags (ambiguity: acceptable false-positive rate not specified). [all]
+3. The preview is editable and the bytes sent equal the edited text exactly. [all]
+4. Analysis applies to pasted text only, never to typed input (UI_SPEC §5: no typed-command interceptor), makes no network call, and a 1 MB paste is analysed without a main-thread task > 50 ms. [all]
+Regression requirements: REG-036
+'''
+wave = 1
+notes = "MobaXterm 26.2 'malicious paste' warning (Home and Pro). Extends TERM-009. | ARCH-001 (2026-11-27): narrowed. v1.0: control, zero-width, bidi characters, trailing newline. P1: heuristic patterns (curl|sh etc.)"
 
 [[feature]]
 id = "SSH-101"
@@ -1277,6 +1951,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+acceptance = '''
+1. A per-session startup command runs once after the shell is ready; exec mode runs the command without an interactive shell; with "keep session open after command" the pane stays with output and exit status. [all]
+2. Only documented variables expand; values with shell metacharacters are passed as data and never interpolated by a local shell (REG-033). [all]
+3. Workspace restore never runs a startup command without consent (M07 T7.3). [all]
+Regression requirements: REG-033
+'''
+wave = 2
 notes = "MobaXterm SSH 'Execute command' + 'Do not exit after command ends' (docs §4.1); %USERNAME% expansion (21.0)."
 
 [[feature]]
@@ -1332,18 +2013,27 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred."
+acceptance = '''
+1. A per-session KEX, host-key, cipher and MAC order is sent exactly in the client KEXINIT (captured by the fixture). [all]
+2. mlkem768x25519-sha256 and sntrup761x25519-sha512 negotiate against a current OpenSSH fixture and pass known-answer tests (REG-031) (ambiguity: the feature names "sntrup761x25519" without suffix). [all]
+3. With "don't advertise known host-key algs" on, the host-key algorithm list is not reordered from known_hosts. [all]
+4. Per-session orders never leak into defaults or other sessions (REG-055); legacy algorithms still need the SSH-015 opt-in (REG-039). [all]
+Regression requirements: REG-031, REG-039, REG-055
+'''
+wave = 2
+notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred. | ARCH-001 (2026-11-27): narrowed. v1.0: sensible default order incl. library PQ KEX + per-host legacy opt-in (SSH-015). P1: sortable preference editor"
 
 [[feature]]
 id = "SSH-107"
 name = "PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override"
 area = "ssh"
-tier = "P1"
+tier = "P0"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1)."
+wave = 2
+notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1). | ARCH-001 (2026-11-27): promoted to P0, minimal slice: usernames passed verbatim + per-session 'no file channel'; product integrations stay P1"
 
 [[feature]]
 id = "SESS-101"
@@ -1360,12 +2050,13 @@ notes = "MobaXterm 'Custom shell script' bookmarks (docs §5.4) and 'File/Folder
 id = "SESS-102"
 name = "Open all sessions of a folder/tag/selection at once (confirmation above N, staggered connect)"
 area = "sessions"
-tier = "P1"
+tier = "P0"
 status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
-notes = "MobaXterm right-click folder launches many sessions (docs §1.2, 4.0)."
+wave = 2
+notes = "MobaXterm right-click folder launches many sessions (docs §1.2, 4.0). | ARCH-001 (2026-11-27): promoted to P0 (daily MobaXterm habit; cheap with cold tabs)"
 
 [[feature]]
 id = "SESS-103"
@@ -1387,6 +2078,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+acceptance = '''
+1. Each tree row shows connected/connecting/disconnected state with a distinct glyph (not colour only); state changes are event-driven (idle wakeups unchanged). [all]
+2. Activating a session that is already open focuses its existing tab and the tab count is unchanged; with several open tabs it focuses one of them deterministically (ambiguity: chooser vs cycling not specified). [all]
+3. With 10k sessions and 100 open, tree scrolling meets budget "Frame build+submit" p99 <= 8.3 ms. [all]
+Regression requirements: REG-050
+'''
+wave = 2
 notes = "MobaXterm 26.1 green dots + jump-to-tab."
 
 [[feature]]
@@ -1409,6 +2107,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+acceptance = '''
+1. Duplicate tab opens a new channel on the existing authenticated transport: 0 extra prompts and no new TCP connection at the fixture; where the server refuses extra channels it falls back to a new connection with normal auth (ambiguity: "where allowed"). [all]
+2. Clone saved session creates a new UUID with equal settings and leaves the original unchanged. [all]
+3. Duplicates and clones of PROD sessions keep the PROD tag and safety defaults. [all]
+Regression requirements: REG-008
+'''
+wave = 2
 notes = "MobaXterm Ctrl+Shift+U duplicate tab (docs §5.3); startup macro kept on duplicate (26.6)."
 
 [[feature]]
@@ -1453,6 +2158,14 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html; https://blog.mobatek.net/post/configure-shared-sessions/"
+acceptance = '''
+1. A named credential referenced by 100 sessions: one update changes the secret every one of them uses on next connect (fixture verifies). [all]
+2. Per-user values on shared/linked sessions live in the local override layer and are never written to the shared file (file hash unchanged). [all]
+3. Deleting a referenced credential asks for confirmation showing the reference count; affected sessions show "missing credential" and never fall back silently. [all]
+4. Credential values are stored only in the OS keychain (scan test, REG-032). [all]
+Regression requirements: REG-032, REG-055
+'''
+wave = 2
 notes = "MobaXterm shared credentials (8.0), different credentials for same host+login (23.4), per-user credential prompt for shared sessions (blog)."
 
 [[feature]]
@@ -1475,6 +2188,13 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+acceptance = '''
+1. Each policy ask / overwrite / skip / rename / newer-only gives the expected destination state on a conflict fixture; rename never overwrites an existing file, including under a race. [all]
+2. "Apply to all" applies to the remaining conflicts of the current batch only (ambiguity: scope beyond the batch not specified). [all]
+3. Before replacing, a preview lists every file to be replaced with name, size and mtime on both sides; on PROD the overwrite confirmation names host and path (UI_SPEC §5). [all]
+Regression requirements: REG-003, REG-016
+'''
+wave = 2
 notes = "MobaXterm 26.4 overwrite confirmation in SSH browser."
 
 [[feature]]
@@ -1744,6 +2464,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. With DEC mode 2026 set, no frame is presented between begin and end; if the end never arrives the pane presents after the safety timeout (ambiguity: timeout value not specified). [all]
+2. DECRQM for mode 2026 reports it supported; focus events 1004 send CSI I / CSI O on focus change. [all]
+3. Bracketed paste mode 2004 follows xterm (ambiguity: "modern bracketed paste" read as mode 2004). [all]
+4. Malformed mode sequences from the fuzz corpus cause no crash or stuck frozen pane (REG-014). [all]
+Regression requirements: REG-014
+'''
+wave = 1
 
 [[feature]]
 id = "TERM-115"
@@ -1771,6 +2499,14 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. Copy mode is entered via Leader only (no Ctrl/Alt letter chord); h/j/k/l, w/b, v/V and y move, select and copy; Esc leaves copy mode without leaving the terminal. [all]
+2. While in copy mode zero bytes reach the PTY (byte capture). [all]
+3. Hints label IPs, URLs, hashes and paths on the visible screen; typing a label copies that item (ambiguity: copy vs open; narrower = copy). [all]
+Regression requirements: REG-040
+'''
+wave = 3
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: keyboard copy mode. P1: on-screen hints"
 
 [[feature]]
 id = "SSH-108"
@@ -1807,6 +2543,15 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. Every release artifact has a CycloneDX SBOM covering all crates and bundled binaries (ConPTY/OpenConsole, fonts). [all]
+2. Build provenance attestations are produced and verify with the GitHub attestation tool; SHA-256 checksums are published for every artifact. [all]
+3. Two independent builds of the same tag produce bit-identical Linux tar.gz artifacts (ambiguity: UPDATE_SYSTEM says "work toward reproducible builds"; narrower = one artifact type first). [Linux]
+4. CI fails on a known-vulnerable dependency (REG-056); all Actions are pinned by SHA. [all]
+Regression requirements: REG-052, REG-056
+'''
+wave = 2
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: SBOM, provenance attestations, signed update metadata. Goal (not gate): bit-for-bit reproducibility"
 
 [[feature]]
 id = "BENCH-001"
@@ -1825,3 +2570,25 @@ tier = "P1"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+
+# ---------- Added by ARCH-001 (Fable requirements review, 2026-11-27) ----------
+
+[[feature]]
+id = "SSH-110"
+name = "Kerberos/GSSAPI authentication through the embedded SSH library"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "ARCH-001 §2"
+notes = "Accepted v1.0 loss: no Kerberos. russh 0.65 has gssapi-with-mic; we supply the GSSAPI context per OS"
+
+[[feature]]
+id = "SESS-111"
+name = "Open imported RDP/VNC sessions in the system client (mstsc, Windows App, desktop client) with structured args, no password on the command line"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+source = "ARCH-001 §2"
+wave = 2

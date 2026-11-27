@@ -1,7 +1,7 @@
 # MyXterm requirements (T1.5 freeze)
 
-Status: **frozen v1 2026-11-27, pending Fable review ARCH-001** (`docs/reviews/architecture/`).
-Machine-readable truth: `docs/features.toml` (178 features) and `docs/bugs.toml` (57 regression requirements, 140 MobaXterm defects).
+Status: **FROZEN 2026-11-27** after Fable review ARCH-001 (`docs/reviews/architecture/FABLE_ARCH-001_R1.md`); all its recommendations adopted (§6).
+Machine-readable truth: `docs/features.toml` (180 features, each P0 row with acceptance criteria and a delivery wave) and `docs/bugs.toml` (59 regression requirements, 140 MobaXterm defects).
 Counts and progress: `docs/PROJECT_STATUS.md` (generated). This document explains scope and decisions; it doesn't duplicate the rows.
 
 ## 1. Product scope
@@ -12,9 +12,13 @@ Not in scope: a bundled X server, a Cygwin-style Unix userland, games, cloud syn
 ## 2. Tiers
 | Tier | Meaning | Features |
 |---|---|---|
-| **P0** | v1.0: required to replace MobaXterm for terminal, SSH, files, tunnels, serial and sessions | 91 |
-| **P1** | v1.x: power features and protocols right after 1.0 | 56 |
-| **P2** | later: remote desktop, servers, monitoring, enterprise, AI | 31 |
+| **P0** | v1.0: required to replace MobaXterm for terminal, SSH, files, tunnels, serial, telnet and sessions | 90 (wave 1: 32 · wave 2: 53 · wave 3: 5) |
+| **P1** | v1.x: power features and protocols right after 1.0 (first: snippets, Run-on-N, embedded RDP) | 60 |
+| **P2** | later: servers, monitoring, enterprise, AI | 30 |
+
+**Waves** (ARCH-001 §1.6): wave 1 = the first vertical slice that answers pain points 1–10 (terminal core, SSH transport + auth broker, identity strip,
+Files on the shared transport, transfer integrity, paste guard, production policy, host keys, reconnect); wave 2 = the rest; wave 3 = the agreed drop order
+if the schedule slips. Wave 1 must be verified on all three platforms before wave 3 work starts.
 
 ### v1.0 by area (IDs in `docs/features.toml`)
 - **App shell**: native windows/menus/DPI (APP-001), themes (APP-002), densities and chrome levels (APP-003), command box (APP-004), status/notifications (APP-005), first run (APP-006), searchable settings with policy-lock state (APP-007), About (APP-008), keyboard model (APP-009), presets (APP-010), offline mode and data page (APP-011), native installers (APP-102), automatic config backups (APP-104).
@@ -68,3 +72,19 @@ output triggers that send text obey the PROD defaults.
    Windows/Linux menu access (Alt keys, F10, optional menubar); GNOME Wayland title bars and Windows snap layouts; macOS 26 glass menus vs "no translucency";
    grouping/auto-resolving repeated error toasts; `Cmd+K` "clear" expectation in macOS terminals and a per-result action panel; static orientation cues;
    Compact-default risk; Windows 11 window restore vs ours.
+
+## 6. Changes from the ARCH-001 review (adopted)
+- **Demoted to P1:** UPD-002 (self-update installer: v1.0 notifies; Homebrew/WinGet install), SSH-016 (OpenSSH fallback: can't keep one-prompt on Windows), VAULT-002/003, APP-010 (presets), SFTP-005 (dual pane).
+- **Narrowed in place:** APP-003, APP-102, REL-001, TERM-003, TERM-005, TERM-010, TERM-117, SSH-007, SSH-106, SESS-003, SSH-011, WS-001, SAFE-101 (each row's `notes` says what stays and what moves).
+- **Promoted to P0:** PROTO-001 telnet, SESS-102 open a folder of sessions, APP-105 single instance (minimal), SSH-107 gateway logins (minimal).
+- **New:** SESS-111 (P0) open imported RDP/VNC sessions in the system client; SSH-110 (P1) Kerberos/GSSAPI; PROTO-003 embedded RDP raised to P1.
+- **Bake-off redesigned** as ordered kill gates on the native stack (M02 card).
+
+## 7. Accepted v1.0 losses (said plainly, in docs and release notes)
+Embedded RDP/VNC (system client instead) · X11 (needs a separately installed X server; Windows has no system X server, so that segment doesn't migrate yet) ·
+Kerberos/GSSAPI · macros and MultiExec (P1, first deliveries) · self-update (notify only) · a Unix userland on Windows (use WSL/Git Bash; none on locked-down PCs) · monitoring (imported settings say "not yet available").
+
+## 8. Open blockers outside the feature list
+- **Unsigned binaries** (owner decision, costs money): on managed Windows and current macOS, unsigned apps are blocked or need an admin. v1.0 is not "enterprise-ready" without signing.
+- **MobaXterm saved-password import** is unverified against real files; verify before M02 closes or change the hero-flow promise.
+- **Shared-transport tail latency** (T2.4 spike): p99 echo roughly doubles at 50 ms RTT during bulk transfer; mitigations and REG-058 in `docs/architecture/SSH_STACK_EVAL.md`.

@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod fixtures;
 mod status;
 
 use std::path::{Path, PathBuf};
@@ -15,6 +16,8 @@ Usage: cargo xtask <command>
 Commands:
   status            Validate docs/features.toml + docs/bugs.toml and regenerate the numbers in docs/PROJECT_STATUS.md
   status --check    Validate and fail (exit 1) if PROJECT_STATUS.md is out of date (for CI)
+  ssh-fixtures keys|up|down|status
+                    Manage the test-only SSH servers in test-infrastructure/ssh (needs ssh-keygen + docker)
   help              Show this help
 ";
 
@@ -24,6 +27,7 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["status"] => run(status::Mode::Write),
         ["status", "--check"] => run(status::Mode::Check),
+        ["ssh-fixtures", action] => report(fixtures::run(&repo_root(), action)),
         [] | ["help"] | ["--help"] | ["-h"] => {
             print!("{USAGE}");
             ExitCode::SUCCESS
@@ -36,7 +40,11 @@ fn main() -> ExitCode {
 }
 
 fn run(mode: status::Mode) -> ExitCode {
-    match status::run(&repo_root(), mode) {
+    report(status::run(&repo_root(), mode))
+}
+
+fn report(outcome: Result<String, String>) -> ExitCode {
+    match outcome {
         Ok(message) => {
             println!("{message}");
             ExitCode::SUCCESS

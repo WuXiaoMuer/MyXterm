@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["prototypes"]
 members = ["xtask", "benchmarks/mxbench"]
 
 [workspace.package]

@@ -1,6 +1,6 @@
 # MyXterm UI/UX Specification
 
-Version 1.1 · 2026-11-27 · Status: **agreed with Fable (DES-001 R1–R2, DES-002, DES-003 owner-mandate review)** · not yet user-tested
+Version 1.2 · 2026-11-27 · Status: **agreed with Fable (DES-001 R1–R2, DES-002, DES-003, ARCH-001 §4 design-research items)** · not yet user-tested
 Sources (reasoning + full element specs, authored by Fable, never edited by Claude):
 - R1 `docs/design/fable/UI_REVIEW_R1.md` — layouts, wireframes, 47 element specs (§2.x), tokens (§3), keyboard (§4), risks (§5)
 - R2 `docs/design/fable/UI_REVIEW_R2.md` — resolutions, 9 new element specs (§2a–2i), step-count gate (§3)
@@ -21,8 +21,8 @@ Regions (**no toolbar row**; contextual actions live at the right end of each id
 
 | Chrome level | When | What changes |
 |---|---|---|
-| Full | default ≥ 1440×800 | everything shown, sidebar pinned |
-| Compact | default below that | tabs merge into title row, rail → menu button, sidebar = overlay |
+| Full | default: width ≥ 1280 **and** height ≥ 800 | everything shown, sidebar pinned |
+| Compact | default otherwise; **two separate triggers** (RF-10): height < 800 merges title row and tab bar; width < 1280 folds the rail and makes the sidebar an overlay | a 1366×768 laptop keeps rail + pinned sidebar and gets one merged top row (save height, not navigation) |
 | Focus | `Cmd+Shift+M` / `Ctrl+Shift+M` | only panes + identity strips; alerts become toasts |
 
 Hard rules: elements never move between levels. **Overlays never resize a terminal** (no SIGWINCH, no pager corruption on network gear);
@@ -63,6 +63,8 @@ A loaded policy is always visible (path, hash, load time, locked list); a policy
 Until then, docs state that safety defaults are per-user.
 
 ## 6. Keyboard model (R1 §4, R2 §1.4)
+- Outside a terminal (RF-4): F6 / Shift+F6 cycle regions, F10 opens the menu, Shift+F10 and the Menu key open the context menu, F1 opens help; access-key letters work inside an open menu; bare Alt opens nothing. Inside a terminal no function key is taken; the Menu key alone opens the pane's context menu. An optional real menu-bar row on Windows/Linux (setting, off by default) never captures Alt+letter while a terminal has focus; the menu button shows a short curated top level ending in "All commands…".
+- The box's action panel (RF-8): pressing the box chord again opens an action panel for the selected row, listing each action with its shortcut; Escape closes the panel, then the box. On first open from a macOS terminal the footer shows once: "Clear is ⌘⇧K" (equivalent on Windows/Linux). Not a toast.
 - When a terminal has focus it owns the keyboard: on Win/Linux the app never takes `Ctrl+letter`, `Alt+letter`, bare F-keys or `Esc`; on macOS never `Ctrl+key` (or `Opt+key` with Option-as-Meta). Only Shift-qualified chords are taken.
 - App modifier: `Cmd` on macOS, `Ctrl+Shift` on Windows/Linux. No `Ctrl+Alt+key` (AltGr). Avoid `Ctrl+Shift+U/E` (IBus).
 - **Leader** `Cmd+;` / `Ctrl+Shift+Space`: tmux-like layer, which-key panel, no timeout, unmapped keys discarded.
@@ -107,7 +109,8 @@ procedural box-drawing; tabular numerals for all changing numbers; hosts/ports/I
 | Body · secondary | 12 · 11 | 13 · 12 | 14 · 12 |
 | Section · dialog title · page title | 13 · 16 · 18 | 14 · 18 · 20 | 16 · 20 · 22 |
 | Terminal default | 13 | 13 | 14 |
-Nothing below 11 px; 11 px only in Compact for tags, badges and the status bar, never in tertiary colour. (The identity strip grew 20 → 24 px for the WCAG 2.2 target size.)
+Nothing below 11 px; 11 px only in Compact for tags, badges and the status bar, never in tertiary colour, **and never on Windows, where the floor is 12 px everywhere** (RF-2). Status-bar segment widths come from text metrics, not fixed pixels.
+**OS text scaling** (RF-3): token sizes are at OS text scale 1.0; rows and controls grow with the OS factor and never clip (gallery + VR at 150 % and 200 %; nothing clips at 225 %); chrome-level thresholds are evaluated after scaling. The terminal font doesn't follow a *runtime* change of OS text scale (that would resize every remote session); the factor only sets the first-run default terminal size. (The identity strip grew 20 → 24 px for the WCAG 2.2 target size.)
 
 **Final dark palette (DES-003 C7, contrast computed by Fable)**: terminal `#101319` (deepest plane) · app chrome `#151920` · surface `#191E26` · raised `#202630` · hover `#272E39` ·
 separators `#2B333F` / `#3A4452` · **control border `#737F92`** (≥ 3:1, for inputs/checkboxes) · text `#E5E9F0` / `#AAB4C3` / **tertiary `#8A96A8`** · accent `#8DAAFF` (dark text on fills) ·
@@ -115,7 +118,8 @@ ok `#5DD3A1` · warn `#F0BC69` · error `#F07878` · info = accent hue with its 
 **broadcast `#F06FC6`** (replaces violet, which merged with the accent under deuteranopia). **No secondary accent** (it collided with lab teal).
 Because no pair of reds (error/PROD) or greens (ok/lab) separates reliably under colour-blindness, **the slot rule carries safety**: environment colour only in environment slots, with a text tag and a pattern; status is always a glyph and never fills an area.
 Light and high-contrast themes still need the same computed pass (T3.2). **Custom accent** = a curated set of ~8 pre-checked accents, no free picker (a red or pink accent would defeat the PROD/broadcast signals).
-Elevation = the five background steps; one shadow style for floating overlays only. Radius 0 panes, 4 controls, 6 overlays. No blur/translucency/vibrancy.
+Elevation = the five background steps; one shadow style for floating overlays only. Radius 0 panes, 4 controls, 6 overlays. No blur/translucency/vibrancy **on surfaces MyXterm draws** (RF-6); system-drawn menus look as the OS draws them; the Sessions view never uses a system floating sidebar; the box and popovers stay opaque.
+**Default appearance = System** (RF-1). Light and high-contrast themes get the same computed contrast + colour-vision pass as dark before they're final. The bundled terminal scheme has dark and light variants that follow the appearance; a scheme the user chose never changes by itself; OS switches apply in one frame.
 Contrast: body ≥ 7:1, secondary ≥ 4.5:1, non-text ≥ 3:1, HC ≥ 10:1 (CI-checked).
 
 ## 10. Performance rules for UI (with `docs/performance/PERFORMANCE_BUDGET.md`)
@@ -192,3 +196,10 @@ Concepts A/B/C are compared on these with 6–8 engineers in rotated order; safe
 ## 20. Budgets
 The mandate's numbers (palette < 100 ms, tab switch < 100 ms, 10k search < 100 ms) are published as **never-exceed ceilings on the slowest supported machine**;
 the engineering budgets in PERFORMANCE_BUDGET.md (stricter) remain the targets. "Input < 50 ms p95" is never used as a target.
+
+## 21. Platform and notification rules from design research (ARCH-001 §4)
+- **Title bars (RF-5):** on GNOME Wayland "native title bar" = toolkit-drawn decorations honouring the desktop's button placement. On Windows the 34–38 px title row is a recorded deviation; the snap-layout flyout on the maximise button and inactive-window dimming are gating checks in M04 (and in bake-off gate 8).
+- **Toasts (RF-7):** same-cause events within 2 s form one toast with a live count ("12 sessions disconnected, 3 PROD"); its action applies to non-PROD only and goes through the single sign-in queue. An error toast is withdrawn when its condition clears (history keeps it). **Never auto-withdrawn:** failed transfers, logging failures, host-key events, update-signature failures, anything implying lost data or a security decision. Max three toasts; OS notifications respect Do Not Disturb.
+- **Orientation cue (RF-9):** keep the 120 ms motion cap. A static cue only where focus doesn't follow a moved item (tab/pane sent to another window): a highlighted state on its tab and identity strip (not a pane outline), cleared on the next input or focus change, no timer.
+- **Window placement (RF-11):** windows already open when monitors change are left to the OS. Workspace restore at launch places windows by a monitor-layout fingerprint, clamped to the work area, never off-screen, falling back to one window on the primary display.
+- **Screen readers (O-1, reopened):** decided after bake-off gate 3; Windows first if only one platform passes. Design: accessible buffer view + coalesced polite announcements of new output.

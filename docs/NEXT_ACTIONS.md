@@ -1,19 +1,18 @@
 # Next actions
 
-Last updated: 2026-11-27, M00 complete (Claude Code session, autonomy grant active).
+Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 
 ## Done
-- **M00 Bootstrap**: T0.1 environment + Rust toolchain · T0.2 repo, Apache-2.0, docs, labels, milestones · T0.3 `cargo xtask status`, features/bugs TOML · T0.4 review template, folders, how-to.
+- **M00 Bootstrap** · **M01 Research**: MobaXterm inventory (252 features), defect DB (140), competitors (30), dependency/licence audit, design research,
+  **requirements frozen** (T1.5 + Fable ARCH-001): 180 features, 90 P0 with waves and acceptance criteria, 59 regression requirements.
+- **M02 so far**: T2.1 `mxbench` harness; Terminal.app baseline (18–30 MB/s); SSH fixtures (`cargo xtask ssh-fixtures up`); T2.4 spike first pass
+  (`docs/architecture/SSH_STACK_EVAL.md`: russh passes the matrix; SFTP 1.9× OpenSSH on LAN but 0.7× at 50 ms → own pipelined engine; shared-transport p99 doubles under bulk → REG-058).
 
-## Now: M01 Research (parallel subagents) + T3.0 design research
-| Card | Output | Data fragment (merged by the main session) |
-|---|---|---|
-| T1.1 MobaXterm feature inventory | `docs/research/MOBAXTERM_FEATURE_MATRIX.md` | `docs/research/data/mobaxterm_features.toml` |
-| T1.2 Known bugs & pain points | `docs/research/MOBAXTERM_BUG_DATABASE.md`, `USER_PAIN_POINTS.md` | `docs/research/data/mobaxterm_bugs.toml` |
-| T1.3 Competitive analysis | `docs/research/COMPETITIVE_ANALYSIS.md` | — |
-| T1.4 Dependency & license evaluation | `docs/research/DEPENDENCY_EVALUATION.md`, `PLATFORM_GAPS.md`, `deny.toml` draft | — |
-| T3.0 Design research | `docs/design/DESIGN_RESEARCH.md` + companion docs | — |
-Subagents write fragment files, never `docs/features.toml`/`docs/bugs.toml` directly (avoids concurrent edits); the main session merges them and runs `cargo xtask status`.
+## Exact next task: M02 Gate 1 + Gate 2 (`prompts/tasks/M02_architecture_bakeoff.md`)
+1. **Gate 2 first** (cheap, decisive): headless engine bench of `alacritty_terminal` (and libghostty-vt if the Zig toolchain is obtainable) on the
+   `mxbench` corpora → parser MB/s and bytes/100k lines; try the libghostty-vt MSVC link in CI later.
+2. **Gate 1**: pin a Zed revision; minimal GPUI window builds on macOS; then CI build matrix for six targets (needs T4.2 CI).
+3. Fast-reference baselines: Ghostty (needs one manual first launch: owner can open Ghostty.app once), Alacritty (cask disabled; use GitHub release or build).
 
-## Then
-T1.5 requirements freeze (Fable gate) → M02 bake-off (start `colima` before T2.4).
+## Pending owner actions
+See `docs/ACCESS_STATUS.md` → Pending owner actions (signing keys, repo publication, optional purchases, a Windows machine, open Ghostty once).

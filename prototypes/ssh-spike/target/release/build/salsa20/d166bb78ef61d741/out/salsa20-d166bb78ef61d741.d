@@ -1,0 +1,9 @@
+/Users/pavelstegnii/MyXterm/prototypes/ssh-spike/target/release/build/salsa20/d166bb78ef61d741/out/salsa20-d166bb78ef61d741.d: /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/lib.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/backends.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/backends/soft.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/xsalsa.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/../README.md
+
+/Users/pavelstegnii/MyXterm/prototypes/ssh-spike/target/release/build/salsa20/d166bb78ef61d741/out/libsalsa20-d166bb78ef61d741.rmeta: /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/lib.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/backends.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/backends/soft.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/xsalsa.rs /Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/../README.md
+
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/lib.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/backends.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/backends/soft.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/xsalsa.rs:
+/Users/pavelstegnii/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/salsa20-0.11.0/src/../README.md:

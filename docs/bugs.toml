@@ -2018,3 +2018,17 @@ verification = "feature_request"
 severity = "high"
 status = "open"
 regression = "REG-051"
+
+# ---------- Added by the T2.4 SSH spike (2026-11-27; docs/architecture/SSH_STACK_EVAL.md) ----------
+
+[[regression]]
+id = "REG-058"
+title = "Interactive latency under bulk transfer on a shared connection"
+expected = "At 50 ms RTT, keystroke-echo p99 on an interactive channel while an SFTP bulk transfer runs on the same SSH connection stays within 20 ms of idle p99 (spike baseline: idle 109-118 ms, during bulk 168-210 ms without mitigation)."
+status = "not_implemented"
+
+[[regression]]
+id = "REG-059"
+title = "SFTP init timeout when the subsystem never answers"
+expected = "Requesting SFTP on a server without the subsystem reaches a distinct 'SFTP unavailable' state within the configured timeout (default 5 s); the terminal on the same connection keeps working throughout."
+status = "not_implemented"

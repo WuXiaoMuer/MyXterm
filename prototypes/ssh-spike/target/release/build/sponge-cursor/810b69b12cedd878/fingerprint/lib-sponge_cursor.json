@@ -1,0 +1,1 @@
+{"rustc":4106920547260086991,"features":"[]","declared_features":"[\"zeroize\"]","target":12775425605805367737,"profile":1164491426064612056,"path":6450832871009057063,"deps":[],"local":[{"CheckDepInfo":{"dep_info":"release/build/sponge-cursor/810b69b12cedd878/fingerprint/dep-lib-sponge_cursor","fingerprint":"mtime"}}],"rustflags":[],"config":9396254390672932401,"compile_kind":0}

@@ -39,13 +39,16 @@ See REQUIREMENTS.md §5 (P0 achievability, hidden migration blockers, PERF-001 c
 Link: `docs/reviews/architecture/FABLE_ARCH-001_R1.md` (written by Fable; never edited by Claude)
 
 ## Claude assessment
-(pending Fable)
+Agree with every point. The strongest are §3 (kill gates instead of a two-stack comparison, now that Qt and Slint are out) and §5.1 (the shared transport was an
+unmeasured bet). I ran a first version of gate 5 straight away (T2.4 spike, `docs/architecture/SSH_STACK_EVAL.md`): median echo is unaffected by a bulk
+transfer on the same connection, but p99 roughly doubles at 50 ms RTT, so Fable's concern is confirmed and mitigations are now required (REG-058).
+§5.6 (evidence base vs persona) is also right: telnet and gateway logins are promoted.
 
 ## Agreed decision
-(pending)
+REQUIREMENTS.md §6–8 and the features.toml changes (90 P0 rows with waves and acceptance criteria). M02 rewritten as ordered gates. UI_SPEC v1.2 applies RF-1…11. O-1 reopened.
 
 ## Unresolved disagreements
-(pending)
+None.
 
 ## Supporting evidence
 `docs/research/*` (T1.1–T1.4), `docs/design/DESIGN_RESEARCH.md` §9 (T3.0 raise list), baseline JSON above.
@@ -54,4 +57,4 @@ Link: `docs/reviews/architecture/FABLE_ARCH-001_R1.md` (written by Fable; never 
 (pending)
 
 ## Final implementation status
-planned
+adopted 2026-11-27 (requirements frozen)

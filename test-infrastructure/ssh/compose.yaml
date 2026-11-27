@@ -1,0 +1,23 @@
+# MyXterm SSH fixtures (T2.4). Ports bind to 127.0.0.1 only.
+name: myxterm-ssh-fixtures
+x-fixture: &fixture
+  build: .
+  image: myxterm/ssh-fixture:dev
+  volumes:
+    - ./.generated:/fixture-keys:ro
+services:
+  modern:  { <<: *fixture, command: ["modern"],  ports: ["127.0.0.1:2201:22"] }
+  legacy:  { <<: *fixture, command: ["legacy"],  ports: ["127.0.0.1:2202:22"] }
+  kbdint:  { <<: *fixture, command: ["kbdint"],  ports: ["127.0.0.1:2203:22"] }
+  nosftp:  { <<: *fixture, command: ["nosftp"],  ports: ["127.0.0.1:2204:22"] }
+  cert:    { <<: *fixture, command: ["cert"],    ports: ["127.0.0.1:2205:22"] }
+  bastion: { <<: *fixture, command: ["bastion"], ports: ["127.0.0.1:2206:22"], networks: [default, internal] }
+  target:  { <<: *fixture, command: ["target"], networks: [internal] }
+  slow:
+    <<: *fixture
+    command: ["modern"]
+    ports: ["127.0.0.1:2207:22"]
+    cap_add: [NET_ADMIN]
+    environment: { NETEM_DELAY: "50ms" }
+networks:
+  internal: { internal: true }
