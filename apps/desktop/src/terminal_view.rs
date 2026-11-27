@@ -12,7 +12,7 @@ use gpui::{
     EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, KeyDownEvent, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString,
     Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
-    fill, font, point, prelude::*, px, size as gsize,
+    fill, point, prelude::*, px, size as gsize,
 };
 use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec};
 use unicode_width::UnicodeWidthChar;
@@ -948,7 +948,7 @@ impl Render for TerminalView {
             self.palette_theme = crate::theme::theme();
             self.palette = crate::theme::terminal_palette();
         }
-        let mono = font(theme::MONO_FONT);
+        let mono = theme::mono_font();
         let font_size = px(self.font_size);
         let font_id = window.text_system().resolve_font(&mono);
         let cell_w = window

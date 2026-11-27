@@ -102,4 +102,4 @@ needed), D2 Hosts cards select on click and connect on double-click/Enter, D3 Fi
 Commit 1 (tokens/primitives) done: graphite dark / warm-paper light / HC values, new roles BORDER, ACCENT_FILL, ON_ACCENT, STG,
 tint/scrim/elevation/focus-ring helpers, radius scale, 36 px bars, four button kinds, tinted plates, borderless keycaps,
 icon stroke 2; contrast test extended with Fable's new checks (passes). Commits 2-4 follow §8 of the spec.
-
+- DES-007 D1 carried out 2026-11-28 with the owner's explicit OK to download: JetBrains Mono 2.304 (official release zip, SHA-256 recorded in THIRD_PARTY_LICENSES.md), Regular/Medium/Bold embedded, ligatures off app-wide (window root) and in the terminal font (cached, no per-frame allocation).

@@ -10,6 +10,15 @@ macro_rules! icons {
     };
 }
 
+/// JetBrains Mono 2.304 (OFL-1.1, assets/fonts/JetBrainsMono-OFL.txt): Regular, Medium, Bold. Registered at startup.
+pub fn fonts() -> Vec<Cow<'static, [u8]>> {
+    vec![
+        Cow::Borrowed(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/JetBrainsMono-Bold.ttf").as_slice()),
+    ]
+}
+
 icons!(
     "arrow-down",
     "arrow-up",

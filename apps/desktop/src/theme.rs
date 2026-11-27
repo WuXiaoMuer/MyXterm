@@ -247,7 +247,38 @@ pub mod size {
 }
 
 pub const UI_FONT: &str = ".SystemUIFont";
-pub const MONO_FONT: &str = "Menlo";
+/// Bundled on every OS (OFL-1.1, `assets/fonts`; owner decision D1 in DES-007): one mono face so macOS, Windows
+/// and Linux look like one product. Ligatures are always off (a terminal is a character grid).
+pub const MONO_FONT: &str = "JetBrains Mono";
+
+/// If the bundled face is missing a glyph, or failed to load: the best mono each OS ships.
+fn mono_fallbacks() -> Vec<String> {
+    let v: &[&str] = if cfg!(target_os = "macos") {
+        &["SF Mono", "Menlo"]
+    } else if cfg!(windows) {
+        &["Cascadia Mono", "Consolas"]
+    } else {
+        &["DejaVu Sans Mono", "Noto Sans Mono"]
+    };
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+/// Font features with ligatures off, built once (the window root and the terminal ask for it every frame).
+pub fn no_ligatures() -> gpui::FontFeatures {
+    static F: std::sync::OnceLock<gpui::FontFeatures> = std::sync::OnceLock::new();
+    F.get_or_init(gpui::FontFeatures::disable_ligatures).clone()
+}
+
+/// The terminal font: [`MONO_FONT`], ligatures off, per-OS fallbacks. Built once; clones are reference-count bumps.
+pub fn mono_font() -> gpui::Font {
+    static F: std::sync::OnceLock<gpui::Font> = std::sync::OnceLock::new();
+    F.get_or_init(|| gpui::Font {
+        features: no_ligatures(),
+        fallbacks: Some(gpui::FontFallbacks::from_fonts(mono_fallbacks())),
+        ..gpui::font(MONO_FONT)
+    })
+    .clone()
+}
 
 #[cfg(test)]
 mod tests {

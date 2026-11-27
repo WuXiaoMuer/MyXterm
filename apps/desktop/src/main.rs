@@ -235,6 +235,10 @@ fn main() {
     application()
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {
+            // Bundled mono font before the first frame measures any text. A failure only means the per-OS fallback.
+            if let Err(e) = cx.text_system().add_fonts(assets::fonts()) {
+                eprintln!("myxterm: couldn't load the bundled font, using the system mono: {e}");
+            }
             bindings(cx);
             text_input::bind_keys(cx);
             menus(cx);

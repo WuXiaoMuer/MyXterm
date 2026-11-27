@@ -2439,6 +2439,8 @@ impl Render for Workspace {
             .flex_col()
             .bg(c(color::TERMINAL))
             .font_family(theme::UI_FONT)
+            // Inherited by every text below: no ligatures anywhere (hosts, ports and commands are facts).
+            .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
             .key_context("Workspace")
             .on_action(cx.listener(|ws, _: &NewTab, window, cx| ws.open_local(window, cx)))
