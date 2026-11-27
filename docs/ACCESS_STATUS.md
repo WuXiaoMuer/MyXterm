@@ -41,6 +41,12 @@ recommended option for each open decision. The owner can reverse any of these at
 | 14 | CI matrix vs private-repo minutes | `ci.yml` (Linux, every PR): fmt, clippy, every test, fast-profile app build + `--version` smoke. `ci-desktop.yml` (main, `ci/**`, `full-ci` label, manual): **macOS arm64** full gate + `MyXterm.app`; **Windows** clippy for all crates, tests for all but the GPUI app (platform-neutral logic, covered on Linux + macOS), app build + smoke. Unsigned 7-day artifacts. Fat-LTO builds only in `release-build.yml` (manual/tags). Linux app enables GPUI `wayland` + `x11`, so deny.toml also allows the wgpu and xim-rs git revisions GPUI pins | Claude (autonomy grant) |
 
 ## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
+- **2026-11-28: GitHub Actions stopped starting jobs** on `adramelech/MyXterm` (all workflows, from commit 8cda239 on):
+  "The job was not started because recent account payments have failed or your spending limit needs to be
+  increased" (Settings → Billing & plans). Private-repo minutes cost money, so this is the owner's call: fix the
+  payment / raise the spending limit, or make the repo public (free minutes; also the owner's decision). Until then
+  CI (Windows/Linux builds, cargo-deny, gitleaks in CI) doesn't run; the local `scripts/gate.sh` (macOS build, tests,
+  clippy, fmt, cargo-deny, gitleaks) keeps passing and is run before every commit.
 - Generate and hold the update-signing root and release keys (needed at T4.4 / first release).
 - Make the repository public, when wanted (unlocks free CI minutes).
 - Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
