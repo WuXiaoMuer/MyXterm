@@ -76,6 +76,36 @@ enum Row {
     Session(Box<Entry>, usize),
 }
 
+/// A saved session being dragged in the sidebar (drop it on a folder, or on SAVED for the top level).
+#[derive(Clone)]
+struct DraggedSession {
+    id: String,
+    name: String,
+}
+
+/// The chip that follows the pointer while dragging.
+struct DragChip(String);
+
+impl Render for DragChip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .h(px(24.0))
+            .px_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(px(4.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::ACCENT))
+            .shadow_lg()
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(icon("server", 14.0, color::TEXT_SECONDARY))
+            .child(self.0.clone())
+    }
+}
+
 /// What a right-click menu acts on.
 #[derive(Clone)]
 enum MenuTarget {
@@ -467,6 +497,13 @@ impl Workspace {
             .as_ref()
             .map(|s| s.entries().iter().filter(|e| e.matches(f)).collect())
             .unwrap_or_default();
+        let favs: Vec<&Entry> = saved.iter().copied().filter(|e| e.favorite).collect();
+        if !favs.is_empty() {
+            rows.push(Row::Group("FAVORITES", favs.len()));
+            for e in favs {
+                rows.push(Row::Session(Box::new(e.clone()), 0));
+            }
+        }
         if !saved.is_empty() || f.is_empty() {
             rows.push(Row::Group("SAVED", saved.len()));
             saved.sort_by(|a, b| {
@@ -497,13 +534,19 @@ impl Workspace {
     }
 
     fn selectable(rows: &[Row]) -> Vec<String> {
-        rows.iter()
-            .filter_map(|r| match r {
-                Row::Local => Some("local".to_string()),
-                Row::Session(e, _) => Some(e.id.clone()),
-                _ => None,
-            })
-            .collect()
+        let mut ids: Vec<String> = Vec::new();
+        for r in rows {
+            let id = match r {
+                Row::Local => "local".to_string(),
+                Row::Session(e, _) => e.id.clone(),
+                _ => continue,
+            };
+            // A favorite is listed twice (FAVORITES + its folder); keyboard navigation visits it once.
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        ids
     }
 
     fn open_selected(&mut self, force_new: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -608,6 +651,13 @@ impl Workspace {
         for (i, row) in rows.into_iter().enumerate() {
             list = list.child(match row {
                 Row::Group(label, count) => div()
+                    .id(("group-row", i))
+                    .when(label == "SAVED", |d| {
+                        d.drag_over::<DraggedSession>(|s, _, _, _| s.bg(c(color::SELECTED)))
+                            .on_drop(cx.listener(|ws, d: &DraggedSession, _, cx| {
+                                ws.move_session(&d.id, &[], cx)
+                            }))
+                    })
                     .h(px(ROW_H))
                     .flex_none()
                     .mt(px(if i == 0 { 8.0 } else { 12.0 }))
@@ -642,6 +692,17 @@ impl Workspace {
                         let path = path.clone();
                         cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
                             ws.open_menu(MenuTarget::Folder(path.clone()), ev.position, cx)
+                        })
+                    })
+                    .drag_over::<DraggedSession>(|s, _, _, _| {
+                        s.bg(c(color::SELECTED))
+                            .border_1()
+                            .border_color(c(color::ACCENT))
+                    })
+                    .on_drop({
+                        let path = path.clone();
+                        cx.listener(move |ws, d: &DraggedSession, _, cx| {
+                            ws.move_session(&d.id, &path, cx)
                         })
                     })
                     .pl(px(12.0 + 12.0 * depth as f32))
@@ -814,6 +875,8 @@ impl Workspace {
     ) -> gpui::AnyElement {
         let selected = self.selected.as_deref() == Some(id.as_str());
         let open_dot = id != "local" && self.is_open(&id);
+        // Only saved sessions move between folders (~/.ssh/config entries are read-only).
+        let draggable = self.store.as_ref().is_some_and(|s| s.get(&id).is_some());
         let click_id = id.clone();
         let indent = 12.0 + 12.0 * depth as f32 + if depth > 0 { 18.0 } else { 0.0 };
         div()
@@ -842,6 +905,15 @@ impl Workspace {
             })
             .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
             .cursor_pointer()
+            .when(draggable, |d| {
+                d.on_drag(
+                    DraggedSession {
+                        id: id.clone(),
+                        name: name.clone(),
+                    },
+                    |v, _, _, cx| cx.new(|_| DragChip(v.name.clone())),
+                )
+            })
             .when(id != "local", |d| {
                 let id = id.clone();
                 d.on_mouse_down(
@@ -1867,7 +1939,15 @@ impl Workspace {
             .text_size(px(11.0))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(c(color::TEXT_TERTIARY))
-            .child(icon("folder", 14.0, color::TEXT_TERTIARY))
+            .child(icon(
+                if title == "FAVORITES" {
+                    "star"
+                } else {
+                    "folder"
+                },
+                14.0,
+                color::TEXT_TERTIARY,
+            ))
             .child(div().text_color(c(color::TEXT_SECONDARY)).child(title))
             .when(lock, |d| d.child(icon("lock", 11.0, color::TEXT_TERTIARY)))
             .child(
@@ -1920,6 +2000,11 @@ impl Workspace {
                 groups.push(("RESULTS".into(), false, all));
             }
         } else {
+            // Favorites first (they also stay in their folder group, like a pinned shortcut).
+            let favs: Vec<Entry> = saved.iter().filter(|e| e.favorite).cloned().collect();
+            if !favs.is_empty() {
+                groups.push(("FAVORITES".into(), false, favs));
+            }
             for e in saved {
                 let title = e
                     .folder
@@ -2175,6 +2260,38 @@ impl Workspace {
         cx.notify();
     }
 
+    fn move_session(&mut self, id: &str, folder: &[String], cx: &mut Context<Self>) {
+        if let Some(store) = self.store.as_mut() {
+            match store.move_to(&[id.to_string()], folder) {
+                Ok(n) if n > 0 => {
+                    self.banner = Some(format!(
+                        "Moved to {}.",
+                        if folder.is_empty() {
+                            "the top level".to_string()
+                        } else {
+                            folder.join(" / ")
+                        }
+                    ))
+                }
+                Ok(_) => {}
+                Err(e) => self.banner = Some(format!("Couldn't move the session: {e}")),
+            }
+        }
+        cx.notify();
+    }
+
+    fn toggle_favorite(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(store) = self.store.as_mut()
+            && let Some(mut e) = store.get(id).cloned()
+        {
+            e.favorite = !e.favorite;
+            if let Err(err) = store.update(e) {
+                self.banner = Some(format!("Couldn't update the session: {err}"));
+            }
+        }
+        cx.notify();
+    }
+
     fn close_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editor = None;
         self.activate(self.active, window, cx);
@@ -2315,7 +2432,24 @@ impl Workspace {
                     );
                 }
                 if !read_only {
-                    let (id1, id2) = (id.clone(), id.clone());
+                    let (id1, id2, id3) = (id.clone(), id.clone(), id.clone());
+                    let fav = e.favorite;
+                    items = items.child(
+                        Self::menu_item(
+                            "m-fav",
+                            "star",
+                            if fav {
+                                "Remove from favorites".into()
+                            } else {
+                                "Add to favorites".into()
+                            },
+                            false,
+                        )
+                        .on_click(cx.listener(move |ws, _, _, cx| {
+                            ws.menu = None;
+                            ws.toggle_favorite(&id3, cx);
+                        })),
+                    );
                     items = items
                         .child(
                             Self::menu_item("m-dup", "copy", "Duplicate".into(), false).on_click(

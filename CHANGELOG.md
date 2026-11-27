@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Favorites: Add to / Remove from favorites in the session menu; a FAVORITES group at the top of the sidebar and the Hosts tab.
+- Drag a saved session onto a sidebar folder (or onto SAVED for the top level) to move it.
+- PROD safety: editing where/how a PROD session connects (host, user, port, jump, key, remote command, credential, agent forwarding on) or lowering its environment shows the exact changes and needs a second Save (DES-005 M9).
 - Windows/Linux conventions: Ctrl+Shift app shortcuts (⌘ on macOS), Alt+1…9 tabs, Shift+Insert/Ctrl+Insert clipboard, PowerShell local shell and System32 OpenSSH on Windows, platform-correct key hints and labels; a test parses every shortcut so a bad binding can't crash startup.
 - File > Import PuTTY Sessions… / Import SecureCRT Sessions…, and an Import source picker on the Hosts tab.
 - Session editor (⌘N, Shell > New Session…, "New host", sidebar +): SSH or Local shell; Basic settings (host, user, port, name,

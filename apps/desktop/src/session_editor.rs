@@ -56,6 +56,8 @@ pub struct SessionEditor {
     env: Option<String>,
     folders: Vec<String>,
     error: Option<String>,
+    /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
+    confirm: Option<Vec<String>>,
     copied: bool,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -92,6 +94,59 @@ fn parse_num<T: std::str::FromStr>(what: &str, s: &str) -> Result<Option<T>, Str
         .map_err(|_| format!("{what}: `{s}` is not a number"))
 }
 
+/// Changes to an existing PROD session that change *where* or *how* it connects, or lower its environment.
+pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<String> {
+    let is_prod = |e: &Entry| {
+        e.environment
+            .as_deref()
+            .is_some_and(|v| v.eq_ignore_ascii_case("prod"))
+    };
+    if is_new || !is_prod(old) {
+        return Vec::new();
+    }
+    let show = |v: Option<&str>| v.filter(|s| !s.is_empty()).unwrap_or("(none)").to_string();
+    let mut out = Vec::new();
+    let mut diff = |what: &str, a: Option<&str>, b: Option<&str>| {
+        if a.unwrap_or("") != b.unwrap_or("") {
+            out.push(format!("{what}: {} → {}", show(a), show(b)));
+        }
+    };
+    diff("host", Some(&old.host), Some(&new.host));
+    diff("user", old.user.as_deref(), new.user.as_deref());
+    let (op, np) = (
+        old.port.map(|p| p.to_string()),
+        new.port.map(|p| p.to_string()),
+    );
+    diff("port", op.as_deref(), np.as_deref());
+    diff("jump hosts", old.jump.as_deref(), new.jump.as_deref());
+    diff(
+        "key file",
+        old.identity_file.as_deref(),
+        new.identity_file.as_deref(),
+    );
+    diff(
+        "remote command",
+        old.ssh.remote_command.as_deref(),
+        new.ssh.remote_command.as_deref(),
+    );
+    diff(
+        "credential",
+        old.credential.as_deref(),
+        new.credential.as_deref(),
+    );
+    if !is_prod(new) {
+        diff(
+            "environment",
+            old.environment.as_deref(),
+            new.environment.as_deref(),
+        );
+    }
+    if new.ssh.agent_forwarding && !old.ssh.agent_forwarding {
+        out.push("agent forwarding: off → on".into());
+    }
+    out
+}
+
 impl SessionEditor {
     /// `entry`: `None` for a new session; `folder` preselects a folder for new sessions.
     pub fn new(
@@ -115,6 +170,7 @@ impl SessionEditor {
             subs.push(
                 cx.subscribe(&input, |this: &mut Self, _, _: &InputEvent, cx| {
                     this.error = None;
+                    this.confirm = None;
                     this.copied = false;
                     cx.notify();
                 }),
@@ -199,6 +255,7 @@ impl SessionEditor {
             notes,
             workdir,
             error: None,
+            confirm: None,
             copied: false,
             focus,
             _subs: subs,
@@ -261,12 +318,25 @@ impl SessionEditor {
         Ok(e)
     }
 
+    fn risky_changes(&self, new: &Entry) -> Vec<String> {
+        risky_changes(&self.base, new, self.is_new)
+    }
+
     fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
         match self.build(cx) {
-            Ok(entry) => cx.emit(EditorEvent::Save {
-                entry: Box::new(entry),
-                connect,
-            }),
+            Ok(entry) => {
+                let risky = self.risky_changes(&entry);
+                if !risky.is_empty() && self.confirm.as_ref() != Some(&risky) {
+                    // The first Save shows exactly what changes; only a second Save of the same changes goes through.
+                    self.confirm = Some(risky);
+                    cx.notify();
+                    return;
+                }
+                cx.emit(EditorEvent::Save {
+                    entry: Box::new(entry),
+                    connect,
+                })
+            }
             Err(e) => {
                 self.error = Some(e);
                 cx.notify();
@@ -742,6 +812,30 @@ impl Render for SessionEditor {
         tabs = tabs.child(self.page_tab(Page::Bookmark, "Bookmark", cx));
 
         let footer_left = match (&self.error, preview) {
+            (None, _) if self.confirm.is_some() => div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::WARN))
+                .child(env_plate("prod", true))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(format!(
+                            "Changes a PROD session: {}. Save again to confirm.",
+                            self.confirm
+                                .as_ref()
+                                .map(|v| v.join("; "))
+                                .unwrap_or_default()
+                        )),
+                ),
             (Some(e), _) => div()
                 .flex_1()
                 .min_w_0()
@@ -971,5 +1065,38 @@ impl Render for SessionEditor {
                             ),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prod_edits_that_change_the_target_need_confirmation() {
+        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.notes = Some("renamed rack".into());
+        new.name = "fw-renamed".into();
+        assert!(
+            risky_changes(&old, &new, false).is_empty(),
+            "cosmetic edits pass"
+        );
+        new.host = "192.0.2.2".into();
+        new.environment = Some("lab".into());
+        new.ssh.agent_forwarding = true;
+        let r = risky_changes(&old, &new, false);
+        assert_eq!(r.len(), 3, "{r:?}");
+        assert!(r[0].starts_with("host: 192.0.2.1 → 192.0.2.2"));
+        assert!(
+            risky_changes(&old, &new, true).is_empty(),
+            "new sessions have nothing to diff"
+        );
+        old.environment = Some("lab".into());
+        assert!(
+            risky_changes(&old, &new, false).is_empty(),
+            "non-PROD sessions edit freely"
+        );
     }
 }
