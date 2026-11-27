@@ -752,12 +752,14 @@ impl SessionEditor {
         toggle: impl Fn(&mut Self) + 'static,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        div()
-            .id(id)
+        // DES-007 §5.7: a Tab stop with the standard ring; on = accent fill + white check, off = inset + 3:1 border.
+        crate::workspace::focusable(div().id(id))
             .flex()
             .items_center()
             .gap_2()
             .h(px(28.0))
+            .px_1()
+            .rounded(px(size::R_SM))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
                 toggle(this);
@@ -771,16 +773,15 @@ impl SessionEditor {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(4.0))
-                    .border_1()
-                    .border_color(c(if on {
-                        color::ACCENT
-                    } else {
-                        color::CONTROL_BORDER
-                    }))
+                    .rounded(px(size::R_SM))
+                    .when(!on, |d| {
+                        d.bg(c(color::APP))
+                            .border_1()
+                            .border_color(c(color::CONTROL_BORDER))
+                    })
                     .when(on, |d| {
-                        d.bg(c(color::ACCENT))
-                            .child(icon("check", 12.0, color::ON_FILL))
+                        d.bg(c(color::ACCENT_FILL))
+                            .child(icon("check", 12.0, color::ON_ACCENT))
                     }),
             )
             .child(
@@ -1122,37 +1123,57 @@ impl SessionEditor {
     }
 
     /// Environment chips. They live in Basic settings (Fable DES-005): the environment is part of what the host is.
+    /// Environment as a segmented control (DES-007 §5.7): the chosen environment takes its own tint, so picking
+    /// PROD visibly turns the control red.
     fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let mut envs = div().flex().gap_2();
+        let mut envs = div()
+            .flex()
+            .p(px(2.0))
+            .gap(px(2.0))
+            .rounded(px(size::R_LG))
+            .bg(c(if theme::theme() == theme::Theme::Light {
+                color::HOVER
+            } else {
+                color::APP
+            }));
         for env in ENVIRONMENTS {
             let on = self.env.as_deref() == env;
-            let chip = div()
-                .id(env.unwrap_or("none"))
-                .h(px(26.0))
-                .px_2()
-                .flex()
-                .items_center()
-                .rounded(px(5.0))
-                .cursor_pointer()
-                .border_1()
-                .border_color(c(if on {
-                    color::ACCENT
-                } else {
-                    color::SEPARATOR_STRONG
-                }))
-                .when(on, |d| d.bg(c(color::SELECTED)))
-                .hover(|s| s.bg(c(color::HOVER)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.env = env.map(str::to_string);
-                    cx.notify();
-                }));
-            envs = envs.child(match env {
-                Some(e) => chip.child(env_plate(e, on)),
-                None => chip
+            let col = env
+                .and_then(|e| crate::workspace::env_style(Some(e)))
+                .map(|(col, _)| col);
+            let text_col = match col {
+                Some(color::PROD) => color::PROD_TEXT,
+                Some(cl) => cl,
+                None => color::TEXT,
+            };
+            let label = env.map_or_else(|| "None".to_string(), crate::workspace::env_label);
+            envs = envs.child(
+                crate::workspace::focusable(div().id(env.unwrap_or("none")))
+                    .h(px(24.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
                     .text_size(px(size::UI_SECONDARY))
-                    .text_color(c(color::TEXT_SECONDARY))
-                    .child("None"),
-            });
+                    .font_weight(FontWeight::MEDIUM)
+                    .map(|d| match (on, col) {
+                        (true, Some(cl)) => d.bg(theme::tint(cl)).text_color(c(text_col)),
+                        (true, None) => d
+                            .bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .text_color(c(color::TEXT)),
+                        (false, _) => d
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .hover(|s| s.text_color(c(color::TEXT))),
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.env = env.map(str::to_string);
+                        cx.notify();
+                    }))
+                    .child(label),
+            );
         }
         envs
     }
@@ -1170,13 +1191,7 @@ impl SessionEditor {
                 .gap_1()
                 .rounded(px(5.0))
                 .cursor_pointer()
-                .border_1()
-                .border_color(c(if on {
-                    color::ACCENT
-                } else {
-                    color::SEPARATOR_STRONG
-                }))
-                .when(on, |d| d.bg(c(color::SELECTED)))
+                .bg(c(if on { color::SELECTED } else { color::HOVER }))
                 .hover(|s| s.bg(c(color::HOVER)))
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT))
@@ -1258,13 +1273,7 @@ impl SessionEditor {
             .flex_none()
             .rounded(px(5.0))
             .cursor_pointer()
-            .border_1()
-            .border_color(c(if on {
-                color::ACCENT
-            } else {
-                color::SEPARATOR_STRONG
-            }))
-            .when(on, |d| d.bg(c(color::SELECTED)))
+            .bg(c(if on { color::SELECTED } else { color::HOVER }))
             .hover(|s| s.bg(c(color::HOVER)))
             .text_size(px(size::UI_SECONDARY))
             .text_color(c(color::TEXT))
