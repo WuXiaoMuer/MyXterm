@@ -36,7 +36,7 @@ Error copy guideline: what failed, stage, reason, host/port, actions (Retry · E
 
 ## T3.3 Visual regression
 **Do** Deterministic screenshot tests (fixed fonts, fixture data, animations off) for: main workspace, connection tree, palette, connection dialog, auth card, host-key card,
-tabs, splits, Files, transfer queue, editor, tunnel manager, settings, About, update states, empty/error/loading states. Each in dark/light/HC, at 1024×600, 1280×800, 1440×900, 1920×1080, 2560×1440,
+tabs, splits, Files, transfer queue, editor, tunnel manager, settings, About, update states, empty/error/loading states. Full theme × density × platform matrix on the component gallery; whole-window layouts each in dark/light/HC at 1024×600, 1280×800, 1440×900, 1920×1080, 2560×1440,
 ultrawide, and scales 100/125/150/175/200 % (sampled matrix in CI, full matrix nightly). Per-OS baselines where rendering legitimately differs.
 Baselines are reviewed by a human (owner or maintainer), never auto-accepted; approved images live in `docs/design/screenshots/`.
 **Gate** VR job runs in CI on macOS, Windows and Linux; a changed pixel fails until approved.

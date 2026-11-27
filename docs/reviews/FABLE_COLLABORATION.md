@@ -6,6 +6,7 @@ Fable files are authored by Fable and never edited by Claude. Claude's assessmen
 | Review ID | Date | Milestone | Topic | Rounds | Fable files | Decision record | Status |
 |---|---|---|---|---|---|---|---|
 | PERF-001 | 2026-11-27 | M02 prep | Architecture ranking, performance budget, hot paths, perf CI | 1 | `performance/FABLE_PERF_REVIEW_R1.md` | `../performance/PERFORMANCE_BUDGET.md` § "Claude assessment" | Agreed; budget **awaiting owner approval**; stack decided only by M02 bake-off |
+| DES-003 | 2026-11-27 | M03 prep | Owner's 2027 UI/UX mandate vs agreed spec (12 conflicts) | 1 | `../design/fable/MANDATE_REVIEW_R1.md` | `../design/UI_SPEC.md` v1.1 §9, §14–20 | Agreed; owner to confirm C1 (Ctrl+Shift+K) and C12 (concept method) |
 | DES-002 | 2026-11-27 | M04 prep | Update system (consent, source, signing, apply, UI) + About screen | 1 | `../design/fable/UPDATE_REVIEW_R1.md` | `../architecture/UPDATE_SYSTEM.md` v1.0, M04 T4.4/T4.3 | Agreed; owner decides consent model, signing model, About wording |
 | DES-001 | 2026-11-27 | M03 prep | Layout, all interface elements, tokens, keyboard, UX risks | 2 | `../design/fable/UI_REVIEW_R1.md`, `../design/fable/UI_REVIEW_R2.md` | `../design/UI_SPEC.md` v1.0 | Agreed; not user-tested |
 
@@ -29,3 +30,11 @@ Fable rejected default-ON (no network call before consent), CI-held keys (sign o
 remote notes rendering, any remote kill switch, mirror→public fallback, elevation/services, auto-rollback without a session snapshot, and a 1.0 beta selector.
 **Claude accepts all of these**: each one reduces attack surface or trust risk at a small cost. The owner's "check every run" survives as "every launch checks if the last success is older than 6 h", once the user opts in.
 About screen: accepted fully (tool tab, credit not policy-removable, three separate contact channels, exact copied version info, build fails without the license list).
+
+## DES-003 resolution summary (Claude assessment)
+All 12 Fable recommendations accepted. Where they depart from the owner's mandate text:
+- **C1**: the box on `Cmd+K` (macOS) as the mandate asks, but `Ctrl+Shift+K` instead of bare `Ctrl+K` on Windows/Linux (bare Ctrl+K deletes to end of line in bash/zsh and cuts in nano). The mandate itself says "preserve terminal Ctrl-key behavior", so this follows its own rule.
+- **C2**: no toolbar row; the "context-sensitive toolbar" intent is met by contextual actions in strips and headers.
+- **C12**: the three concepts are three configurations of one skeleton, not three skeletons (cheaper, and doesn't reopen safety decisions).
+- **C7**: the mandate's palette is adopted with fixes (tertiary text, control border, no teal secondary accent, info = accent, pink broadcast). Fable corrected two of its own R1 tokens using computed numbers.
+- **C8**: the mandate's budgets become never-exceed ceilings; ours stay the targets.
