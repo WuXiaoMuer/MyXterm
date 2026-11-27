@@ -9,4 +9,5 @@ license.workspace = true
 
 [dependencies]
 russh-sftp = "4"
+sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "process", "io-util", "time", "sync", "fs", "macros"] }

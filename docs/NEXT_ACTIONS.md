@@ -2,6 +2,15 @@
 
 Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 
+## 2026-11-27: Files parity (work package H) on `feature/files-integrity-osc7`
+Done (engine-tested, not visually verified): XFER-002 temp + rename + verify, XFER-102 conflict card, TERM-011 OSC 7 tap,
+SFTP-003 follow terminal folder, SFTP-004 rename/delete/chmod/copy path, SFTP-105 open terminal here.
+Next exact actions:
+1. Run the app against the lab host: conflict card layout at 340 px, delete/chmod rows, the different-host strip after a
+   nested ssh, Open terminal here (one prompt-free pane in the folder); dark + light.
+2. Fable review of the PTY tap (`crates/terminal/src/pty_tap.rs`, the crate's only `unsafe`) and of the conflict UX.
+3. Keyboard access to the conflict card; a PROD second confirmation for Overwrite and Delete; a context menu for file ops.
+
 
 ## 2026-11-27 late: in flight
 - In-pane sign-in on the built-in SSH engine (agent): keychain credentials only; SecureInput for secrets.

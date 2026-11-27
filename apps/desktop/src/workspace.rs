@@ -4,7 +4,7 @@ use crate::about::{self, AboutView};
 use crate::assets::icon;
 use crate::connect::{self, SshTarget};
 use crate::credentials_view::CredentialsView;
-use crate::files_panel::FilesPanel;
+use crate::files_panel::{FilesEvent, FilesPanel};
 use crate::nettools_view::NettoolsView;
 use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
@@ -587,6 +587,8 @@ impl Workspace {
             window,
             |ws, view, ev: &TerminalEvent, window, cx| match ev {
                 TerminalEvent::TitleChanged | TerminalEvent::Exited => cx.notify(),
+                // The pane's Files panel subscribes to this itself (ensure_files).
+                TerminalEvent::CwdChanged => {}
                 TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
                 TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),
@@ -1013,7 +1015,7 @@ impl Workspace {
         }
         self.active = i;
         if self.files_open {
-            self.ensure_files(cx);
+            self.ensure_files(window, cx);
         }
         match &self.tabs[i] {
             Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
@@ -1027,7 +1029,7 @@ impl Workspace {
     }
 
     /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
-    fn ensure_files(&mut self, cx: &mut Context<Self>) {
+    fn ensure_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The environment is looked up before the tab is borrowed mutably.
         let env = self.tabs.get(self.active).and_then(|t| self.tab_env(t));
         let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
@@ -1037,12 +1039,112 @@ impl Workspace {
         if pane.files.is_some() {
             return;
         }
-        if let Identity::Ssh(target) = pane.view.read(cx).identity().clone() {
-            pane.files = Some(cx.new(|cx| {
-                let mut panel = FilesPanel::new(&target, cx);
-                panel.set_environment(env, cx);
-                panel
+        let view = pane.view.clone();
+        let Identity::Ssh(target) = view.read(cx).identity().clone() else {
+            return;
+        };
+        let cwd = view.read(cx).cwd().cloned();
+        let panel = cx.new(|cx| {
+            let mut panel = FilesPanel::new(&target, cx);
+            panel.set_environment(env, cx);
+            if let Some(wd) = cwd {
+                panel.set_terminal_cwd(wd, cx);
+            }
+            panel
+        });
+        pane.files = Some(panel.clone());
+        self.wire_files(&view, &panel, window, cx);
+    }
+
+    /// The Files panel hears its own pane's OSC 7 reports (SFTP-003; the panel checks the host) and asks for
+    /// "Open terminal here" (SFTP-105).
+    fn wire_files(
+        &mut self,
+        view: &Entity<TerminalView>,
+        panel: &Entity<FilesPanel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let weak = panel.downgrade();
+        self._subs
+            .push(cx.subscribe(view, move |_, view, ev: &TerminalEvent, cx| {
+                if matches!(ev, TerminalEvent::CwdChanged)
+                    && let Some(wd) = view.read(cx).cwd().cloned()
+                {
+                    let _ = weak.update(cx, |p, cx| p.set_terminal_cwd(wd, cx));
+                }
             }));
+        let source = view.downgrade();
+        self._subs.push(cx.subscribe_in(
+            panel,
+            window,
+            move |ws, _, ev: &FilesEvent, window, cx| match ev {
+                FilesEvent::OpenTerminalHere(dir) => {
+                    if let Some(view) = source.upgrade() {
+                        ws.open_terminal_here(&view, dir, window, cx);
+                    }
+                }
+            },
+        ));
+    }
+
+    /// Opens a pane next to `source` on the same host (same control master: no second sign-in) that starts in `dir`.
+    fn open_terminal_here(
+        &mut self,
+        source: &Entity<TerminalView>,
+        dir: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let identity = source.read(cx).identity().clone();
+        let Identity::Ssh(target) = &identity else {
+            return;
+        };
+        let Some(pos) = self.tabs.iter().position(
+            |t| matches!(t, Tab::Terminal(t) if t.panes.iter().any(|p| &p.view == source)),
+        ) else {
+            return;
+        };
+        let Some(cmd) = target.command_in_dir(dir) else {
+            self.banner = Some("That folder name can't be passed to a shell.".into());
+            cx.notify();
+            return;
+        };
+        let session = match &self.tabs[pos] {
+            Tab::Terminal(t) if t.panes.len() >= MAX_PANES => {
+                self.banner = Some(format!("A tab holds at most {MAX_PANES} panes."));
+                cx.notify();
+                return;
+            }
+            Tab::Terminal(t) => t
+                .panes
+                .iter()
+                .find(|p| &p.view == source)
+                .and_then(|p| p.session.clone()),
+            _ => None,
+        };
+        match self.new_pane(cmd, identity.clone(), session, window, cx) {
+            Ok(pane) => {
+                let focus = pane.view.focus_handle(cx);
+                if let Some(Tab::Terminal(t)) = self.tabs.get_mut(pos) {
+                    let at = t
+                        .panes
+                        .iter()
+                        .position(|p| &p.view == source)
+                        .map_or(t.panes.len(), |i| i + 1);
+                    t.panes.insert(at, pane);
+                    t.focused = at;
+                    if t.panes.len() > 2 {
+                        t.layout = Layout::Grid;
+                    }
+                }
+                window.focus(&focus, cx);
+                cx.notify();
+            }
+            Err(e) => {
+                self.banner = Some(format!("Couldn't open a terminal here: {e}"));
+                cx.notify();
+            }
         }
     }
 
@@ -2349,10 +2451,10 @@ impl Render for Workspace {
                 ws.sidebar_open = !ws.sidebar_open;
                 cx.notify();
             }))
-            .on_action(cx.listener(|ws, _: &ToggleFiles, _, cx| {
+            .on_action(cx.listener(|ws, _: &ToggleFiles, window, cx| {
                 ws.files_open = !ws.files_open;
                 if ws.files_open {
-                    ws.ensure_files(cx);
+                    ws.ensure_files(window, cx);
                 }
                 cx.notify();
             }))

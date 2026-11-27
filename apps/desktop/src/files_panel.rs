@@ -15,7 +15,10 @@ use gpui::{
     MouseButton, MouseDownEvent, PathPromptOptions, ScrollStrategy, SharedString, Task,
     UniformListScrollHandle, Window, canvas, div, prelude::*, px, relative, uniform_list,
 };
-use myxterm_files::{Event, FileEntry, Files, Remote, join_remote, parent_remote};
+use myxterm_files::{
+    ConflictChoice, Event, FileEntry, Files, Op, Remote, Verified, join_remote, parent_remote,
+};
+use myxterm_terminal::{WorkingDir, same_host};
 use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::VecDeque;
@@ -53,6 +56,8 @@ mod keys {
     pub const EDIT_PATH: &str = if MAC { "cmd-l" } else { "ctrl-l" };
     pub const NEW_FOLDER: &str = if MAC { "cmd-shift-n" } else { "ctrl-shift-n" };
     pub const TOGGLE_HIDDEN: &str = if MAC { "cmd-shift-." } else { "ctrl-shift-." };
+    pub const PERMISSIONS: &str = if MAC { "cmd-i" } else { "ctrl-i" };
+    pub const DELETE: &str = if MAC { "cmd-backspace" } else { "delete" };
     pub const REFRESH_CAPS: &[&str] = if MAC { &["⌘", "R"] } else { &["Ctrl", "R"] };
     pub const PARENT_CAPS: &[&str] = if MAC {
         &["⌘", "↑"]
@@ -146,13 +151,39 @@ struct Transfer {
     remote_dir: String,
     done: u64,
     total: u64,
+    /// Transfers started together share a batch ("apply to all").
+    batch: u64,
+}
+
+/// A transfer waiting for the user's answer: its target already exists (XFER-102).
+#[derive(Debug, Clone, PartialEq)]
+struct ConflictCard {
+    id: u64,
+    name: String,
+    upload: bool,
+    target: String,
+    local: (u64, Option<u32>),
+    remote: (u64, Option<u32>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 enum Outcome {
-    Done(String),
+    /// Where it landed, and what was verified ("SHA-256 verified", "size verified").
+    Done(String, String),
     Failed(String),
+    /// The target existed and was kept.
+    Skipped(String),
     Cancelled,
+}
+
+/// What the strip says about a finished transfer's verification (XFER-002).
+fn check_label(v: &Verified) -> String {
+    match v {
+        Verified::Size {
+            checksum_unavailable: Some(why),
+        } => format!("size verified (no checksum: {why})"),
+        other => other.label().to_string(),
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -332,8 +363,83 @@ pub struct FilesPanel {
     new_folder: Option<Field>,
     active: Vec<Transfer>,
     history: VecDeque<Finished>,
+    /// Questions about existing targets, oldest first (the engine asks one at a time; bounded by `active`).
+    conflicts: Vec<ConflictCard>,
+    /// "Apply to all in this batch" on the shown conflict card.
+    apply_all: bool,
+    /// Verify transfers by SHA-256 too (off: size + mtime).
+    checksum: bool,
+    next_batch: u64,
+    /// Names of the bound host: the session's host and what `hostname` prints there (OSC 7 matching, SFTP-003).
+    bound_hosts: Vec<String>,
+    /// Follow the terminal's folder (OSC 7) while the terminal is on the bound host. Off by default.
+    follow: bool,
+    /// The pane's last OSC 7 report.
+    term_cwd: Option<WorkingDir>,
+    /// Inline rename (F2): the entry being renamed and the field.
+    rename: Option<(String, Field)>,
+    /// Delete confirmation for the selected entry.
+    confirm_delete: Option<DeleteConfirm>,
+    /// Permissions dialog for the selected entry.
+    chmod: Option<Chmod>,
     width: Rc<Cell<f32>>,
     _task: Task<()>,
+}
+
+/// "Delete … ?" for one entry. Folders are deleted only after the count is known and the button names it.
+#[derive(Debug, Clone, PartialEq)]
+struct DeleteConfirm {
+    name: String,
+    is_dir: bool,
+    generation: u64,
+    /// `None` while counting; `(items, truncated)` once known.
+    count: Option<(u64, bool)>,
+}
+
+/// The permissions dialog: the bits as checkboxes plus an octal field, kept in sync.
+struct Chmod {
+    name: String,
+    mode: u32,
+    field: Field,
+}
+
+/// What the Files panel asks the workspace to do.
+pub enum FilesEvent {
+    /// Open a new pane on the bound host in this folder (SFTP-105). The path is data: it is quoted, never interpreted.
+    OpenTerminalHere(String),
+}
+
+impl gpui::EventEmitter<FilesEvent> for FilesPanel {}
+
+/// Whether the terminal's reported folder can be used by this panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum TermFolder<'a> {
+    Unknown,
+    /// On the bound host.
+    Here(&'a str),
+    /// The shell says it's on another host (nested ssh, su to a container …): never followed.
+    Elsewhere(&'a str),
+}
+
+fn term_folder<'a>(cwd: Option<&'a WorkingDir>, bound: &[String]) -> TermFolder<'a> {
+    let Some(wd) = cwd else {
+        return TermFolder::Unknown;
+    };
+    let bound: Vec<&str> = bound.iter().map(String::as_str).collect();
+    if same_host(&wd.host, &bound) {
+        TermFolder::Here(&wd.path)
+    } else {
+        TermFolder::Elsewhere(&wd.host)
+    }
+}
+
+/// `0o755` → `"755"`; a typed octal string → mode bits (at most 4 digits, `0o7777`).
+fn parse_octal(s: &str) -> Option<u32> {
+    let s = s.trim();
+    if s.is_empty() || s.len() > 4 {
+        return None;
+    }
+    u32::from_str_radix(s, 8).ok().filter(|m| *m <= 0o7777)
 }
 
 impl FilesPanel {
@@ -368,6 +474,16 @@ impl FilesPanel {
             new_folder: None,
             active: Vec::new(),
             history: VecDeque::new(),
+            conflicts: Vec::new(),
+            apply_all: false,
+            checksum: false,
+            next_batch: 0,
+            bound_hosts: vec![target.host.clone()],
+            follow: false,
+            term_cwd: None,
+            rename: None,
+            confirm_delete: None,
+            chmod: None,
             width: Rc::new(Cell::new(DEFAULT_W)),
             _task: Task::ready(()),
         };
@@ -389,6 +505,7 @@ impl FilesPanel {
         for t in std::mem::take(&mut self.active) {
             self.finish(&t, Outcome::Failed("the connection ended".into()));
         }
+        self.conflicts.clear();
         self.client = None;
         let Some(remote) = self.remote.clone() else {
             // Windows OpenSSH has no ControlMaster, so there is no connection to share yet (built-in engine: M06).
@@ -401,9 +518,11 @@ impl FilesPanel {
             return;
         };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
-        self.client = Some(Files::start(remote, move |e| {
+        let client = Files::start(remote, move |e| {
             let _ = tx.unbounded_send(e);
-        }));
+        });
+        client.set_checksum(self.checksum);
+        self.client = Some(client);
         self.conn = Conn::Starting;
         self.loading = false;
         self._task = cx.spawn(async move |this, cx| {
@@ -421,12 +540,32 @@ impl FilesPanel {
             Event::Ready { home } => {
                 self.conn = Conn::Ready;
                 self.home = home.clone();
-                let start = if self.path.is_empty() {
-                    home
-                } else {
-                    self.path.clone() // reconnected: stay where the user was
+                let start = match term_folder(self.term_cwd.as_ref(), &self.bound_hosts) {
+                    TermFolder::Here(p) if self.follow => p.to_string(),
+                    _ if self.path.is_empty() => home,
+                    _ => self.path.clone(), // reconnected: stay where the user was
                 };
                 self.navigate(start, Pending::Browse);
+            }
+            Event::RemoteHost { name } => {
+                if !self.bound_hosts.contains(&name) {
+                    self.bound_hosts.push(name);
+                }
+                // A report that didn't match the session's host name may match the server's own name.
+                if self.follow {
+                    self.go_to_terminal_folder();
+                }
+            }
+            Event::Counted {
+                generation,
+                items,
+                truncated,
+            } => {
+                if let Some(c) = self.confirm_delete.as_mut()
+                    && c.generation == generation
+                {
+                    c.count = Some((items, truncated));
+                }
             }
             Event::Listing {
                 generation,
@@ -439,6 +578,11 @@ impl FilesPanel {
                     None
                 };
                 let changed_dir = path != self.path;
+                if changed_dir {
+                    self.rename = None;
+                    self.confirm_delete = None;
+                    self.chmod = None;
+                }
                 self.path = path;
                 self.entries = entries;
                 self.loading = false;
@@ -483,6 +627,9 @@ impl FilesPanel {
                 self.loading = false;
                 self.path_field = None;
                 self.new_folder = None;
+                self.rename = None;
+                self.confirm_delete = None;
+                self.chmod = None;
             }
             Event::TransferProgress {
                 id, done, total, ..
@@ -495,12 +642,43 @@ impl FilesPanel {
             Event::TransferDone {
                 id,
                 local_or_remote,
+                verified,
                 ..
-            } => self.end_transfer(id, Outcome::Done(local_or_remote)),
+            } => self.end_transfer(id, Outcome::Done(local_or_remote, check_label(&verified))),
             Event::TransferFailed { id, message, .. } => {
                 self.end_transfer(id, Outcome::Failed(message))
             }
             Event::TransferCancelled { id, .. } => self.end_transfer(id, Outcome::Cancelled),
+            Event::TransferSkipped { id, reason, .. } => {
+                self.end_transfer(id, Outcome::Skipped(reason))
+            }
+            Event::Conflict {
+                id,
+                name,
+                upload,
+                target,
+                local_size,
+                local_mtime,
+                remote_size,
+                remote_mtime,
+            } => {
+                // Only for transfers this panel started (bounded by `active`).
+                if self.active.iter().any(|t| t.id == id)
+                    && !self.conflicts.iter().any(|c| c.id == id)
+                {
+                    if self.conflicts.is_empty() {
+                        self.apply_all = false;
+                    }
+                    self.conflicts.push(ConflictCard {
+                        id,
+                        name,
+                        upload,
+                        target,
+                        local: (local_size, local_mtime),
+                        remote: (remote_size, remote_mtime),
+                    });
+                }
+            }
             Event::OperationFailed { message } => self.notice = Some(message),
         }
         cx.notify();
@@ -511,8 +689,9 @@ impl FilesPanel {
             return;
         };
         let t = self.active.remove(pos);
+        self.conflicts.retain(|c| c.id != id);
         let refresh = t.upload
-            && matches!(outcome, Outcome::Done(_))
+            && matches!(outcome, Outcome::Done(..))
             && t.remote_dir == self.path
             && !self
                 .active
@@ -646,6 +825,7 @@ impl FilesPanel {
     fn start_download(&mut self, remote: String, name: String, size: u64) {
         let Some(client) = &self.client else { return };
         let id = client.download(remote, downloads_dir());
+        self.next_batch += 1;
         self.active.push(Transfer {
             id,
             name,
@@ -653,20 +833,28 @@ impl FilesPanel {
             remote_dir: String::new(),
             done: 0,
             total: size,
+            batch: self.next_batch,
         });
     }
 
     fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String) {
-        if self.conn != Conn::Ready || remote_dir.is_empty() {
+        if self.conn != Conn::Ready || remote_dir.is_empty() || paths.is_empty() {
             return;
         }
         let Some(client) = &self.client else { return };
-        for local in paths {
-            let name = local
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let id = client.upload(local, remote_dir.clone());
+        let names: Vec<String> = paths
+            .iter()
+            .map(|local| {
+                local
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        // One drop or one dialog = one batch: "apply to all" covers exactly these files.
+        let ids = client.upload_batch(paths, remote_dir.clone());
+        self.next_batch += 1;
+        for (id, name) in ids.into_iter().zip(names) {
             self.active.push(Transfer {
                 id,
                 name,
@@ -674,7 +862,256 @@ impl FilesPanel {
                 remote_dir: remote_dir.clone(),
                 done: 0,
                 total: 0,
+                batch: self.next_batch,
             });
+        }
+    }
+
+    /// Answers the conflict card for `id`.
+    fn resolve_conflict(&mut self, id: u64, choice: ConflictChoice) {
+        if let Some(client) = &self.client {
+            client.resolve(id, choice, self.apply_all);
+        }
+        self.conflicts.retain(|c| c.id != id);
+        self.apply_all = false;
+    }
+
+    /// Other transfers of `id`'s batch still waiting or running (what "apply to all" would cover).
+    fn batch_rest(&self, id: u64) -> usize {
+        let Some(batch) = self.active.iter().find(|t| t.id == id).map(|t| t.batch) else {
+            return 0;
+        };
+        self.active
+            .iter()
+            .filter(|t| t.batch == batch && t.id != id)
+            .count()
+    }
+
+    // ---- Follow the terminal folder (SFTP-003) ----
+
+    /// The pane's shell reported a folder (OSC 7). Followed only when "Follow terminal folder" is on and the report
+    /// names the bound host; otherwise it is only remembered (and a different host is shown, never followed).
+    pub fn set_terminal_cwd(&mut self, wd: WorkingDir, cx: &mut Context<Self>) {
+        if self.term_cwd.as_ref() == Some(&wd) {
+            return;
+        }
+        self.term_cwd = Some(wd);
+        if self.follow {
+            self.go_to_terminal_folder();
+        }
+        cx.notify();
+    }
+
+    fn go_to_terminal_folder(&mut self) {
+        if let TermFolder::Here(p) = term_folder(self.term_cwd.as_ref(), &self.bound_hosts)
+            && p != self.path
+            && self.conn == Conn::Ready
+        {
+            let p = p.to_string();
+            self.navigate(p, Pending::Browse);
+        }
+    }
+
+    fn toggle_follow(&mut self) {
+        self.follow = !self.follow;
+        if self.follow {
+            self.go_to_terminal_folder();
+        }
+    }
+
+    // ---- File operations (SFTP-004) ----
+
+    fn operate(&mut self, op: Op) {
+        let Some(client) = &self.client else { return };
+        if self.conn != Conn::Ready {
+            return;
+        }
+        self.generation += 1;
+        self.loading = true;
+        self.notice = None;
+        self.pending = Pending::Refresh;
+        self.requested = self.path.clone();
+        client.operate(self.path.clone(), op, self.generation);
+    }
+
+    fn begin_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.conn != Conn::Ready || self.loading {
+            return;
+        }
+        let Some(name) = self.selected_entry().map(|e| e.name.clone()) else {
+            return;
+        };
+        let mut field = Field::new(name.clone(), cx.focus_handle());
+        // Select the stem like every file manager: the caret goes before the extension.
+        if let Some((stem, _)) = name.rsplit_once('.')
+            && !stem.is_empty()
+        {
+            field.caret = stem.len();
+        }
+        window.focus(&field.focus, cx);
+        self.rename = Some((name, field));
+        cx.notify();
+    }
+
+    fn rename_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((from, field)) = self.rename.as_mut() else {
+            return;
+        };
+        match field.key(ev) {
+            FieldKey::Ignored => return,
+            FieldKey::Edited => {}
+            FieldKey::Cancel => {
+                self.rename = None;
+                window.focus(&self.list_focus, cx);
+            }
+            FieldKey::Submit => {
+                let to = field.text.trim().to_string();
+                let from = from.clone();
+                if to.is_empty() || to == from {
+                    self.rename = None;
+                    window.focus(&self.list_focus, cx);
+                } else if join_remote(&self.path, &to).is_none() {
+                    self.notice = Some(format!("“{to}” isn't a valid name (no “/”, “.” or “..”)"));
+                } else {
+                    self.reselect = Some(to.clone());
+                    self.operate(Op::Rename { from, to });
+                    self.rename = None;
+                    window.focus(&self.list_focus, cx);
+                }
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn begin_delete(&mut self) {
+        let Some(e) = self.selected_entry().cloned() else {
+            return;
+        };
+        if self.conn != Conn::Ready {
+            return;
+        }
+        self.generation += 1;
+        let generation = self.generation;
+        // Folders: count first, so the button can say exactly what goes.
+        if e.is_dir
+            && let Some(client) = &self.client
+        {
+            client.count(self.path.clone(), vec![e.name.clone()], generation);
+        }
+        self.confirm_delete = Some(DeleteConfirm {
+            name: e.name,
+            is_dir: e.is_dir,
+            generation,
+            count: (!e.is_dir).then_some((1, false)),
+        });
+    }
+
+    fn delete_confirmed(&mut self) {
+        let Some(c) = self.confirm_delete.take() else {
+            return;
+        };
+        match c.count {
+            Some((_, false)) => self.operate(Op::Delete {
+                names: vec![c.name],
+                recursive: c.is_dir,
+            }),
+            _ => self.confirm_delete = Some(c), // still counting, or too big: nothing happens
+        }
+    }
+
+    fn begin_chmod(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(e) = self.selected_entry().cloned() else {
+            return;
+        };
+        if self.conn != Conn::Ready {
+            return;
+        }
+        let mode = e.permissions.unwrap_or(0o644) & 0o7777;
+        let field = Field::new(format!("{mode:o}"), cx.focus_handle());
+        window.focus(&field.focus, cx);
+        self.chmod = Some(Chmod {
+            name: e.name,
+            mode,
+            field,
+        });
+        cx.notify();
+    }
+
+    fn toggle_bit(&mut self, bit: u32) {
+        if let Some(c) = self.chmod.as_mut() {
+            c.mode ^= bit;
+            c.field.text = format!("{:o}", c.mode);
+            c.field.caret = c.field.text.len();
+        }
+    }
+
+    fn chmod_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = self.chmod.as_mut() else { return };
+        match c.field.key(ev) {
+            FieldKey::Ignored => return,
+            FieldKey::Edited => {
+                if let Some(m) = parse_octal(&c.field.text) {
+                    c.mode = m;
+                }
+            }
+            FieldKey::Cancel => {
+                self.chmod = None;
+                window.focus(&self.list_focus, cx);
+            }
+            FieldKey::Submit => self.apply_chmod(window, cx),
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn apply_chmod(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = self.chmod.as_ref() else { return };
+        match parse_octal(&c.field.text) {
+            Some(mode) => {
+                let name = c.name.clone();
+                self.chmod = None;
+                self.reselect = Some(name.clone());
+                self.operate(Op::Chmod { name, mode });
+                window.focus(&self.list_focus, cx);
+            }
+            None => {
+                self.notice = Some("Permissions are 3 or 4 octal digits, like 644 or 0755".into())
+            }
+        }
+    }
+
+    /// The folder to open a terminal in: the selected folder, else the current one.
+    fn terminal_target(&self) -> Option<String> {
+        match self.selected_entry() {
+            Some(e) if e.is_dir => join_remote(&self.path, &e.name),
+            _ => (!self.path.is_empty()).then(|| self.path.clone()),
+        }
+    }
+
+    fn open_terminal_here(&mut self, cx: &mut Context<Self>) {
+        if self.conn != Conn::Ready {
+            return;
+        }
+        if let Some(dir) = self.terminal_target() {
+            cx.emit(FilesEvent::OpenTerminalHere(dir));
+        }
+    }
+
+    fn copy_path(&self, cx: &mut Context<Self>) {
+        let path = match self.selected_entry() {
+            Some(e) => join_remote(&self.path, &e.name),
+            None => (!self.path.is_empty()).then(|| self.path.clone()),
+        };
+        if let Some(path) = path {
+            cx.write_to_clipboard(ClipboardItem::new_string(path));
+        }
+    }
+
+    fn toggle_checksum(&mut self) {
+        self.checksum = !self.checksum;
+        if let Some(client) = &self.client {
+            client.set_checksum(self.checksum);
         }
     }
 
@@ -812,6 +1249,11 @@ impl FilesPanel {
             k if k == keys::EDIT_PATH => self.begin_path_edit(window, cx),
             k if k == keys::NEW_FOLDER => self.begin_new_folder(window, cx),
             k if k == keys::TOGGLE_HIDDEN => self.toggle_hidden(),
+            k if k == keys::PERMISSIONS => self.begin_chmod(window, cx),
+            k if k == keys::DELETE => self.begin_delete(),
+            "f2" => self.begin_rename(window, cx),
+            // Escape closes a pending delete question first; Enter never confirms it.
+            "escape" if self.confirm_delete.is_some() => self.confirm_delete = None,
             "down" => self.select(cur.map_or(0, |i| i + 1)),
             "up" => self.select(cur.map_or(0, |i| i.saturating_sub(1))),
             "pagedown" => self.select(cur.map_or(0, |i| i + page)),
@@ -921,6 +1363,37 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 /// Relative when under 7 days (`now`, `12 min`, `3 h`, `5 d`), else the date (`2026-11-20`, UTC). Computed when the
 /// row is drawn, never ticking.
+/// Text of a conflict card: what is where, so the user sees exactly what would be replaced.
+struct ConflictLines {
+    headline: String,
+    existing: String,
+    incoming: String,
+}
+
+fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> ConflictLines {
+    let side = |label: &str, (size, mtime): (u64, Option<u32>)| {
+        let when = if mtime.is_some() {
+            modified_label(mtime, now)
+        } else {
+            "date unknown".into()
+        };
+        format!("{label}: {} · {when}", human_size(size))
+    };
+    if card.upload {
+        ConflictLines {
+            headline: format!("“{}” already exists on {host}", card.name),
+            existing: side("On the server", card.remote),
+            incoming: side("Uploading", card.local),
+        }
+    } else {
+        ConflictLines {
+            headline: format!("“{}” is already in this folder on your computer", card.name),
+            existing: side("On this computer", card.local),
+            incoming: side("Downloading", card.remote),
+        }
+    }
+}
+
 fn modified_label(mtime: Option<u32>, now: u64) -> String {
     let Some(t) = mtime.map(u64::from) else {
         return String::new();
@@ -1316,7 +1789,81 @@ impl FilesPanel {
                         }))
                     }),
             )
+            .child(
+                div()
+                    .w(px(1.0))
+                    .h(px(14.0))
+                    .mx(px(4.0))
+                    .bg(c(color::SEPARATOR)),
+            )
+            .child(
+                tool_button("files-term-here", "split-right", ready, false)
+                    .tooltip(tip(
+                        "Open a terminal here (new pane on this host, in the selected or current folder)",
+                        &[],
+                    ))
+                    .when(ready, |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| p.open_terminal_here(cx)))
+                    }),
+            )
+            .child(
+                tool_button("files-follow", "link", true, self.follow)
+                    .tooltip(tip(
+                        if self.follow {
+                            "Following the terminal folder (click to stop)"
+                        } else {
+                            "Follow terminal folder (needs OSC 7 from the shell; only on this host)"
+                        },
+                        &[],
+                    ))
+                    .on_click(cx.listener(|p, _, _, cx| {
+                        p.toggle_follow();
+                        cx.notify();
+                    })),
+            )
+            .child({
+                let here = ready
+                    && matches!(
+                        term_folder(self.term_cwd.as_ref(), &self.bound_hosts),
+                        TermFolder::Here(_)
+                    );
+                tool_button("files-goto-term", "terminal", here, false)
+                    .tooltip(tip(
+                        match term_folder(self.term_cwd.as_ref(), &self.bound_hosts) {
+                            TermFolder::Here(p) => format!("Go to terminal folder: {p}"),
+                            TermFolder::Elsewhere(_) => {
+                                "The terminal is on a different host".to_string()
+                            }
+                            TermFolder::Unknown => {
+                                "Go to terminal folder (the shell hasn't reported one: see docs/user/OSC7.md)"
+                                    .to_string()
+                            }
+                        },
+                        &[],
+                    ))
+                    .when(here, |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| {
+                            p.go_to_terminal_folder();
+                            cx.notify();
+                        }))
+                    })
+            })
             .child(div().flex_1())
+            .child(
+                tool_button("files-checksum", "check", true, self.checksum)
+                    .tooltip(tip(
+                        if self.checksum {
+                            "Transfers are verified with SHA-256 (click for size + date only)"
+                        } else {
+                            "Also verify transfers with SHA-256 (needs a shell on the server)"
+                        },
+                        &[],
+                    ))
+                    .on_click(cx.listener(|p, _, _, cx| {
+                        p.toggle_checksum();
+                        cx.notify();
+                    })),
+            )
             .child(
                 tool_button(
                     "files-hidden",
@@ -1513,6 +2060,299 @@ impl FilesPanel {
                             cx.notify();
                         }))
                         .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+                ),
+        )
+    }
+
+    /// Shown while the terminal's shell reports another host (nested ssh …): the panel stays bound and never follows.
+    fn hop_row(&self) -> Option<impl IntoElement> {
+        let TermFolder::Elsewhere(host) = term_folder(self.term_cwd.as_ref(), &self.bound_hosts)
+        else {
+            return None;
+        };
+        let host = if host.is_empty() {
+            "an unnamed host".to_string()
+        } else {
+            host.to_string()
+        };
+        Some(
+            div()
+                .flex_none()
+                .px(px(8.0))
+                .py(px(4.0))
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .bg(c(color::RAISED))
+                .border_b_1()
+                .border_color(c(color::SEPARATOR))
+                .text_size(px(11.0))
+                .text_color(c(color::TEXT_SECONDARY))
+                .child(icon("info", 14.0, color::WARN))
+                .child(div().flex_1().min_w_0().child(format!(
+                    "The terminal is on a different host ({host}); Files stays on {}",
+                    self.label
+                ))),
+        )
+    }
+
+    /// A one-line field row (rename, permissions) in the style of the new-folder row.
+    fn field_row(
+        id: &'static str,
+        field: &Field,
+        focused: bool,
+        cols: usize,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .track_focus(&field.focus)
+            .flex_1()
+            .min_w_0()
+            .h(px(22.0))
+            .px(px(6.0))
+            .flex()
+            .items_center()
+            .rounded(px(4.0))
+            .bg(c(color::APP))
+            .border_1()
+            .border_color(c(if focused {
+                color::ACCENT
+            } else {
+                color::SEPARATOR_STRONG
+            }))
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(color::TEXT))
+            .child(field.display(focused, cols))
+    }
+
+    fn rename_row(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let (_, field) = self.rename.as_ref()?;
+        let focused = field.focus.is_focused(window);
+        let cols = ((self.width.get() - 120.0) / UI_CHAR_PX).max(8.0) as usize;
+        Some(
+            div()
+                .h(px(BAR_H))
+                .flex_none()
+                .mx_1()
+                .px(px(8.0))
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .border_b_1()
+                .border_color(c(color::SEPARATOR))
+                .child(icon("file", 16.0, color::TEXT_SECONDARY))
+                .child(
+                    Self::field_row("files-rename", field, focused, cols)
+                        .on_key_down(cx.listener(Self::rename_key))
+                        .on_action(cx.listener(|p, _: &crate::Paste, _, cx| {
+                            if let (Some((_, f)), Some(text)) = (
+                                p.rename.as_mut(),
+                                cx.read_from_clipboard().and_then(|i| i.text()),
+                            ) {
+                                f.insert(text.lines().next().unwrap_or_default());
+                                cx.notify();
+                            }
+                        })),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .gap(px(2.0))
+                        .child(keycap("↵"))
+                        .child(keycap("esc")),
+                ),
+        )
+    }
+
+    fn delete_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let d = self.confirm_delete.as_ref()?;
+        let full = join_remote(&self.path, &d.name).unwrap_or_else(|| d.name.clone());
+        let (question, button, ready): (String, String, bool) = match (d.is_dir, d.count) {
+            (false, _) => (
+                format!("Delete {full} on {}? This can't be undone.", self.label),
+                "Delete".into(),
+                true,
+            ),
+            (true, None) => (
+                format!("Counting what's in {full}…"),
+                "Delete".into(),
+                false,
+            ),
+            (true, Some((_, true))) => (
+                format!(
+                    "{full} holds more than {} items; delete it from the terminal instead.",
+                    myxterm_files::MAX_DELETE_ENTRIES
+                ),
+                "Too many".into(),
+                false,
+            ),
+            (true, Some((n, false))) => (
+                format!(
+                    "Delete folder {full} on {} including everything in it? This can't be undone.",
+                    self.label
+                ),
+                format!(
+                    "Delete, including {n} item{}",
+                    if n == 1 { "" } else { "s" }
+                ),
+                true,
+            ),
+        };
+        Some(
+            div()
+                .flex_none()
+                .mx_1()
+                .px(px(8.0))
+                .py(px(6.0))
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .bg(c(color::RAISED))
+                .border_1()
+                .border_color(c(color::ERROR).opacity(0.6))
+                .rounded(px(4.0))
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::TEXT))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(6.0))
+                        .child(icon("status-error", 14.0, color::ERROR))
+                        .child(div().flex_1().min_w_0().child(question)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(6.0))
+                        .child(text_button("files-delete-cancel", "Cancel", true).on_click(
+                            cx.listener(|p, _, _, cx| {
+                                p.confirm_delete = None;
+                                cx.notify();
+                            }),
+                        ))
+                        .child(
+                            div()
+                                .id("files-delete-go")
+                                .h(px(24.0))
+                                .px(px(10.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(4.0))
+                                .border_1()
+                                .border_color(c(color::ERROR))
+                                .text_color(c(color::ERROR))
+                                .when(!ready, |d| d.opacity(0.4))
+                                .when(ready, |d| {
+                                    d.cursor_pointer()
+                                        .hover(|s| s.bg(c(color::HOVER)))
+                                        .on_click(cx.listener(|p, _, _, cx| {
+                                            p.delete_confirmed();
+                                            cx.notify();
+                                        }))
+                                })
+                                .child(button),
+                        ),
+                ),
+        )
+    }
+
+    fn chmod_row(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let ch = self.chmod.as_ref()?;
+        let focused = ch.field.focus.is_focused(window);
+        let mut grid = div().flex().flex_col().gap(px(2.0));
+        for (row, who) in ["Owner", "Group", "Others"].iter().enumerate() {
+            let mut line = div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(div().w(px(48.0)).child(*who));
+            for (col, what) in ["read", "write", "run"].iter().enumerate() {
+                let bit = 1u32 << (8 - (row * 3 + col));
+                let on = ch.mode & bit != 0;
+                line = line.child(
+                    div()
+                        .id(("chmod-bit", row * 3 + col))
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |p, _, _, cx| {
+                            p.toggle_bit(bit);
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .size(px(12.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(2.0))
+                                .border_1()
+                                .border_color(c(if on {
+                                    color::ACCENT
+                                } else {
+                                    color::SEPARATOR_STRONG
+                                }))
+                                .when(on, |d| {
+                                    d.bg(c(color::ACCENT)).child(icon(
+                                        "check",
+                                        10.0,
+                                        color::ON_FILL,
+                                    ))
+                                }),
+                        )
+                        .child(*what),
+                );
+            }
+            grid = grid.child(line);
+        }
+        Some(
+            div()
+                .flex_none()
+                .mx_1()
+                .px(px(8.0))
+                .py(px(6.0))
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .border_b_1()
+                .border_color(c(color::SEPARATOR))
+                .text_size(px(11.0))
+                .text_color(c(color::TEXT_SECONDARY))
+                .child(format!(
+                    "Permissions of {} ({})",
+                    ch.name,
+                    perms_label(Some(ch.mode))
+                ))
+                .child(grid)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child("Octal")
+                        .child(
+                            Self::field_row("files-chmod", &ch.field, focused, 6)
+                                .max_w(px(80.0))
+                                .font_family(theme::MONO_FONT)
+                                .on_key_down(cx.listener(Self::chmod_key)),
+                        )
+                        .child(text_button("files-chmod-apply", "Apply", true).on_click(
+                            cx.listener(|p, _, window, cx| {
+                                p.apply_chmod(window, cx);
+                                cx.notify();
+                            }),
+                        ))
+                        .child(text_button("files-chmod-cancel", "Cancel", false).on_click(
+                            cx.listener(|p, _, window, cx| {
+                                p.chmod = None;
+                                window.focus(&p.list_focus, cx);
+                                cx.notify();
+                            }),
+                        )),
                 ),
         )
     }
@@ -2023,11 +2863,165 @@ impl FilesPanel {
             .child(div().font_family(theme::MONO_FONT).child(right))
     }
 
+    /// The inline question for the oldest conflict: what exists where (size and date on both sides), the four answers
+    /// and "apply to all" for the rest of the batch. Nothing is replaced until a button is pressed.
+    fn conflict_card(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+        let card = self.conflicts.first()?;
+        let id = card.id;
+        let rest = self.batch_rest(id);
+        let lines = conflict_lines(card, &self.label, now_secs());
+        let renamed = myxterm_files::numbered(&card.name, 1);
+        let answer = |bid: &'static str, label: &'static str, choice, primary, hint: String| {
+            text_button(bid, label, primary)
+                .tooltip(tip(hint, &[]))
+                .on_click(cx.listener(move |p, _, _, cx| {
+                    p.resolve_conflict(id, choice);
+                    cx.notify();
+                }))
+        };
+        let mut d = div()
+            .id("conflict-card")
+            .mx(px(6.0))
+            .my(px(4.0))
+            .px(px(8.0))
+            .py(px(6.0))
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .rounded(px(4.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::WARN).opacity(0.6))
+            .text_size(px(size::UI_SECONDARY))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(icon("status-error", 14.0, color::WARN))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(c(color::TEXT))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(lines.headline),
+                    ),
+            )
+            .child(
+                div()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font_family(theme::MONO_FONT)
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(card.target.clone()),
+            )
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(lines.existing),
+            )
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(lines.incoming),
+            )
+            .child(
+                div()
+                    .pt(px(2.0))
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.0))
+                    .child(answer(
+                        "conflict-skip",
+                        "Skip",
+                        ConflictChoice::Skip,
+                        true,
+                        "Keep the existing file; nothing is written".into(),
+                    ))
+                    .child(answer(
+                        "conflict-rename",
+                        "Rename",
+                        ConflictChoice::Rename,
+                        false,
+                        format!(
+                            "Keep both: save the new one as “{renamed}” (or the next free name)"
+                        ),
+                    ))
+                    .child(answer(
+                        "conflict-newer",
+                        "Newer only",
+                        ConflictChoice::NewerOnly,
+                        false,
+                        "Replace only if the new file is newer; otherwise skip".into(),
+                    ))
+                    .child(answer(
+                        "conflict-overwrite",
+                        "Overwrite",
+                        ConflictChoice::Overwrite,
+                        false,
+                        format!("Replace {}", card.target),
+                    )),
+            );
+        if rest > 0 {
+            let on = self.apply_all;
+            d = d.child(
+                div()
+                    .id("conflict-apply-all")
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .cursor_pointer()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .on_click(cx.listener(|p, _, _, cx| {
+                        p.apply_all = !p.apply_all;
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .size(px(12.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(2.0))
+                            .border_1()
+                            .border_color(c(if on {
+                                color::ACCENT
+                            } else {
+                                color::SEPARATOR_STRONG
+                            }))
+                            .when(on, |d| d.bg(c(color::ACCENT)))
+                            .when(on, |d| d.child(icon("check", 10.0, color::ON_FILL))),
+                    )
+                    .child(format!(
+                        "Apply to the other {rest} in this batch (asks again for a new batch)"
+                    )),
+            );
+        }
+        if self.conflicts.len() > 1 {
+            d = d.child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(format!("{} more waiting", self.conflicts.len() - 1)),
+            );
+        }
+        Some(d)
+    }
+
     fn transfers(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if self.active.is_empty() && self.history.is_empty() {
             return None;
         }
         let mut list = div().flex().flex_col();
+        if let Some(card) = self.conflict_card(cx) {
+            list = list.child(card);
+        }
         for t in &self.active {
             let id = t.id;
             let frac = if t.total > 0 {
@@ -2113,12 +3107,13 @@ impl FilesPanel {
         }
         for (i, f) in self.history.iter().enumerate() {
             let (icon_name, icon_col, detail) = match &f.outcome {
-                Outcome::Done(at) => ("status-ok", color::OK, at.clone()),
+                Outcome::Done(at, check) => ("status-ok", color::OK, format!("{check} · {at}")),
                 Outcome::Failed(m) => ("status-error", color::ERROR, m.clone()),
+                Outcome::Skipped(why) => ("info", color::TEXT_TERTIARY, format!("skipped: {why}")),
                 Outcome::Cancelled => ("close", color::TEXT_TERTIARY, "cancelled".to_string()),
             };
             let reveal = match &f.outcome {
-                Outcome::Done(at) if !f.upload => Some(PathBuf::from(at)),
+                Outcome::Done(at, _) if !f.upload => Some(PathBuf::from(at)),
                 _ => None,
             };
             let full = format!("{}: {detail}", f.name);
@@ -2256,6 +3251,10 @@ impl Render for FilesPanel {
             .child(self.path_row(window, cx))
             .children(self.notice_row(cx))
             .children(self.new_folder_row(window, cx))
+            .children(self.rename_row(window, cx))
+            .children(self.delete_row(cx))
+            .children(self.chmod_row(window, cx))
+            .children(self.hop_row())
             .when(show_list_chrome, |d| d.child(self.column_headers(cx)))
             .child(
                 div()
@@ -2268,14 +3267,7 @@ impl Render for FilesPanel {
                     .track_focus(&self.list_focus)
                     .key_context("FilesList")
                     .on_key_down(cx.listener(Self::list_key))
-                    .on_action(cx.listener(|p, _: &crate::Copy, _, cx| {
-                        if let Some(path) = p
-                            .selected_entry()
-                            .and_then(|e| join_remote(&p.path, &e.name))
-                        {
-                            cx.write_to_clipboard(ClipboardItem::new_string(path));
-                        }
-                    }))
+                    .on_action(cx.listener(|p, _: &crate::Copy, _, cx| p.copy_path(cx)))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|p, _: &MouseDownEvent, window, cx| {
@@ -2499,5 +3491,90 @@ mod tests {
         assert_eq!(shown, "…es/not/fit▏");
         assert_eq!(shown.width(), 12);
         assert_eq!(tail_cols("abcdef", 3), "def");
+    }
+
+    #[test]
+    fn terminal_folder_is_used_only_on_the_bound_host() {
+        let wd = |host: &str, path: &str| WorkingDir {
+            host: host.into(),
+            path: path.into(),
+        };
+        let bound = vec!["10.0.0.5".to_string()];
+        assert_eq!(term_folder(None, &bound), TermFolder::Unknown);
+        // Connected by IP: the shell's name only matches once `hostname` on the server is known.
+        let here = wd("web01", "/var/log");
+        assert_eq!(
+            term_folder(Some(&here), &bound),
+            TermFolder::Elsewhere("web01")
+        );
+        let bound = vec!["10.0.0.5".to_string(), "web01.example.com".to_string()];
+        assert_eq!(
+            term_folder(Some(&here), &bound),
+            TermFolder::Here("/var/log")
+        );
+        // A nested ssh to another machine is never followed.
+        let nested = wd("db02", "/root");
+        assert_eq!(
+            term_folder(Some(&nested), &bound),
+            TermFolder::Elsewhere("db02")
+        );
+        let anonymous = wd("", "/tmp");
+        assert_eq!(
+            term_folder(Some(&anonymous), &bound),
+            TermFolder::Elsewhere("")
+        );
+    }
+
+    #[test]
+    fn permissions_parse_as_octal_only() {
+        assert_eq!(parse_octal("755"), Some(0o755));
+        assert_eq!(parse_octal(" 0644 "), Some(0o644));
+        assert_eq!(parse_octal("4755"), Some(0o4755));
+        assert_eq!(parse_octal("888"), None);
+        assert_eq!(parse_octal("77777"), None);
+        assert_eq!(parse_octal(""), None);
+        assert_eq!(parse_octal("rwx"), None);
+    }
+
+    #[test]
+    fn conflict_cards_name_both_sides_and_the_host() {
+        let now = 1_800_000_000u64;
+        let card = ConflictCard {
+            id: 1,
+            name: "app.conf".into(),
+            upload: true,
+            target: "/etc/app.conf".into(),
+            local: (2048, Some((now - 120) as u32)),
+            remote: (10, None),
+        };
+        let l = conflict_lines(&card, "root@web01", now);
+        assert_eq!(l.headline, "“app.conf” already exists on root@web01");
+        assert!(
+            l.existing.starts_with("On the server: 10 B"),
+            "{}",
+            l.existing
+        );
+        assert!(l.existing.ends_with("date unknown"), "{}", l.existing);
+        assert!(
+            l.incoming.starts_with("Uploading: 2.0 KB"),
+            "{}",
+            l.incoming
+        );
+        let down = ConflictCard {
+            upload: false,
+            ..card
+        };
+        let l = conflict_lines(&down, "root@web01", now);
+        assert!(l.headline.contains("on your computer"));
+        assert!(
+            l.existing.starts_with("On this computer: 2.0 KB"),
+            "{}",
+            l.existing
+        );
+        assert!(
+            l.incoming.starts_with("Downloading: 10 B"),
+            "{}",
+            l.incoming
+        );
     }
 }

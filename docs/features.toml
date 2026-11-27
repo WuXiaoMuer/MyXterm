@@ -452,8 +452,9 @@ id = "TERM-011"
 name = "OSC 7 working-directory tracking"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27): OSC 7 scanner on the PTY read path (Unix; PtyTap over a dup of the PTY fd), Notice::Cwd(WorkingDir), strict parser (percent-decoding, UTF-8, no controls, no '..', 4096-byte cap) with unit + PTY tests. Not done: identity-strip re-expansion (acc 2); Windows ConPTY and stream sessions are not tapped"
 source = "M05 T5.4"
 acceptance = '''
 1. OSC 7 file://host/path updates the pane's tracked cwd; percent-encoded, space-containing and non-ASCII paths decode correctly (REG-016, REG-042). [all]
@@ -1025,8 +1026,9 @@ id = "SFTP-003"
 name = "Files panel bound to connection identity; follow-terminal modes; nested-hop banner"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27): Follow terminal folder toggle (off by default) and Go to terminal folder, OSC 7 accepted only when its host matches the bound host (session host or `hostname` run once through the master, short/FQDN tolerant; empty host never trusted); otherwise a 'terminal is on a different host' strip and no follow. Pure-function tests only; follow-browser/independent/manual-sync modes and acc 3 timing not done; not visually verified"
 mobaxterm = "both"
 source = "M08 T8.3; UI_SPEC §3"
 acceptance = '''
@@ -1043,8 +1045,9 @@ id = "SFTP-004"
 name = "File operations: breadcrumbs, editable path, favorites/recent, chmod/chown, inline rename, previews"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27): inline rename (F2, never replaces), delete with confirmation naming host and full path (folders counted first: 'Delete, including N items', capped at 10k, links removed not followed, Enter never confirms), chmod row (octal + checkboxes, Cmd/Ctrl+I), copy path (Cmd/Ctrl+C, current folder when nothing is selected). Engine tests against sftp-server. Not done: favorites/recent, back/forward, chown, previews, PROD-specific confirmation, context menu"
 mobaxterm = "both"
 source = "M08 T8.3; mandate §14"
 acceptance = '''
@@ -1114,8 +1117,9 @@ id = "XFER-002"
 name = "Transfer integrity: temp + atomic rename, SHA-256 verification, success only after verify"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27): uploads/downloads write <name>.myxterm-part (O_EXCL; stale regular leftovers replaced, symlinks never followed), keep mtime, verify size+mtime and optionally SHA-256 (local stream vs sha256sum/shasum through the master, path on stdin), then rename: posix-rename for replacements, rename-aside fallback (reported as Commit::ReplaceFallback), local hard-link (no clobber) or atomic rename + dir fsync. Success only after verify; partials removed on failure/cancel (local sftp-server tests). Not done: 4 GiB+1 fixture, retry/interruption SHA test (acc 1), kill-mid-transfer test (acc 2), permissions/empty dirs/symlink preservation (acc 4)"
 source = "M08 T8.2; REG-003"
 acceptance = '''
 1. Random binary fixtures (0 B, 1 B, 1 MiB, 4 GiB + 1) keep identical SHA-256 across transfer, retry and interruption; no false success (REG-003). [all]
@@ -2252,8 +2256,9 @@ id = "XFER-102"
 name = "Transfer conflict policy: ask / overwrite / skip / rename / newer-only, apply-to-all, with preview of what will be replaced"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27): Ask (default) / Overwrite / Skip / Rename (name (N).ext, never clobbers: plain rename or hard link) / Newer only, apply-to-all scoped to the batch (one drop or dialog); engine tests for every policy and the batch scope. Panel: inline conflict card naming host, full target path, size and date on both sides. Not done: a multi-file preview list before replacing (acc 3), PROD-specific second confirmation, keyboard access to the card. MobaXterm 26.4 overwrite confirmation in SSH browser."
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 acceptance = '''
@@ -2263,7 +2268,6 @@ acceptance = '''
 Regression requirements: REG-003, REG-016
 '''
 wave = 2
-notes = "MobaXterm 26.4 overwrite confirmation in SSH browser."
 
 [[feature]]
 id = "XFER-103"
@@ -2742,11 +2746,15 @@ id = "SFTP-105"
 name = "Open terminal here: from a Files folder, open a new pane on the bound host in that directory (or cd the bound pane via paste guard)"
 area = "sftp"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "none"
 source = "USER_PAIN_POINTS top requests #10 (Submarine #226, #72)"
-notes = "Only on the Files panel's bound host+identity (REG-026); path quoted as data, never interpolated into a shell string unescaped."
+notes = "v0.3 (2026-11-27): Files toolbar Open a terminal here opens a pane next to the bound pane with the same connection options (rides the control master), ssh -t, and a remote cd into the POSIX-single-quoted folder followed by exec of the login shell; quoting tested against /bin/sh with hostile names. The cd-the-bound-pane variant is not done. Only on the Files panel's bound host+identity (REG-026); path quoted as data, never interpolated into a shell string unescaped."
+acceptance = '''
+1. From a Files folder, "Open terminal here" opens a new pane on the panel's bound host and identity (same control master: 0 extra prompts) whose shell starts in that folder. [macos, linux]
+2. The path is passed as one quoted literal: names with spaces, quotes, $(...), backticks and newlines never execute anything (REG-016, REG-026). [all]
+'''
 
 [[feature]]
 id = "TERM-118"

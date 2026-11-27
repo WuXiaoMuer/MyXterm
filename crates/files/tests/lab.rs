@@ -30,7 +30,10 @@ fn next(rx: &mpsc::Receiver<Event>, secs: u64) -> Event {
         let e = rx
             .recv_timeout(Duration::from_secs(secs))
             .expect("event in time");
-        if !matches!(e, Event::TransferProgress { .. } | Event::Waiting) {
+        if !matches!(
+            e,
+            Event::TransferProgress { .. } | Event::Waiting | Event::RemoteHost { .. }
+        ) {
             return e;
         }
     }
