@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod demo;
 pub mod mobaxterm;
 pub mod ssh_config;
 
@@ -176,6 +177,29 @@ impl Store {
         Ok(id)
     }
 
+    /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
+    /// Returns (added, already_present).
+    pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
+        let mut added = 0;
+        let mut dup = 0;
+        for mut e in entries {
+            if e.id.is_empty() {
+                e.id = new_id();
+            }
+            if self.entries.iter().any(|x| x.id == e.id) {
+                dup += 1;
+                continue;
+            }
+            e.origin = Origin::Saved;
+            self.entries.push(e);
+            added += 1;
+        }
+        if added > 0 {
+            self.save()?;
+        }
+        Ok((added, dup))
+    }
+
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
         let before = self.entries.len();
         self.entries.retain(|e| e.id != id);
@@ -280,6 +304,22 @@ mod tests {
         assert!(s.remove(&a).expect("remove"));
         assert_eq!(Store::load(&p).expect("reload").entries().len(), 1);
         assert!(p.with_extension("toml.bak").exists());
+    }
+
+    #[test]
+    fn import_keeps_ids_and_is_idempotent() {
+        let p = tmp("import");
+        let mut s = Store::load(&p).expect("load");
+        let mut a = entry("a", "host-a", None, None);
+        a.id = "moba:1".into();
+        let mut b = entry("b", "host-b", None, None);
+        b.id = "moba:2".into();
+        assert_eq!(
+            s.import(vec![a.clone(), b.clone()]).expect("import"),
+            (2, 0)
+        );
+        assert_eq!(s.import(vec![a, b]).expect("re-import"), (0, 2));
+        assert_eq!(Store::load(&p).expect("reload").entries().len(), 2);
     }
 
     #[test]

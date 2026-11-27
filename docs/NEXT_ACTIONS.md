@@ -12,8 +12,11 @@ Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 `cargo xtask bundle-macos` → `target/release/MyXterm.app`: GPUI window, local login-shell tabs, colours, scrollback, selection/copy, paste guard,
 zoom, identity strip, status bar, About tab with credit, ⌘K quick connect via system OpenSSH. 12 features `partial`.
 **v0.2 done (visually verified on macOS):** Sessions sidebar (saved TOML store + read-only ~/.ssh/config), IME/text-input path, wide chars, exit bar.
-**Next (v0.3):** Files panel (SFTP via russh, bound to the session identity), new/edit session dialog, MobaXterm session import, scrollback search, splits,
-settings (font, Option-as-Meta), then russh transport + auth broker (M06). Bake-off gates 3/7 measured on this app.
+**v0.3 done:** Files panel (SFTP over the session's ControlMaster; fixture + real-host tested), MobaXterm import, Hosts start tab + DES-004 visual pass
+(`docs/reviews/DES-004_assessment.md`), demo inventory for screenshots.
+**Next (exact):** (1) inspect v0.3 interactively once the screen is unlocked: type in Hosts search, open a local tab and an SSH tab (tab strip + status
+plate), hover states; (2) Files dock restyle (DES-004 §3.3) + visual test against the lab host; (3) terminal default scheme with a contrast check and
+8/6 px padding; (4) new/edit session dialog (environment, folder, jump); (5) scrollback search, splits, settings; then russh transport + auth broker (M06).
 
 ## Bake-off (continues alongside) (`prompts/tasks/M02_architecture_bakeoff.md`)
 1. **Gate 2 first** (cheap, decisive): headless engine bench of `alacritty_terminal` (and libghostty-vt if the Zig toolchain is obtainable) on the

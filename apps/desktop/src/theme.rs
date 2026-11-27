@@ -23,11 +23,10 @@ pub mod color {
     pub const WARN: u32 = 0xF0BC69;
     pub const ERROR: u32 = 0xF07878;
     pub const LOCAL: u32 = 0x5A6474; // reserved neutral "local" band colour
-    #[allow(
-        dead_code,
-        reason = "production band colour; used once environments land (SAFE-001)"
-    )]
     pub const PROD: u32 = 0xE5484D;
+    pub const PROD_TEXT: u32 = 0xFF6B70; // PROD as text/outline on dark planes (DES-004 §3.1)
+    pub const LAB: u32 = 0x2BB5A0;
+    pub const SELECTED: u32 = 0x2A3550; // bg.selected
     pub const ON_FILL: u32 = 0x0B0E13; // dark text on filled chips
 }
 

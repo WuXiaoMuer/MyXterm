@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod about;
+mod assets;
 mod connect;
 mod files_panel;
 mod keys;
@@ -35,7 +36,9 @@ actions!(
         ZoomReset,
         Minimize,
         ToggleSidebar,
-        ToggleFiles
+        ToggleFiles,
+        ImportMobaXterm,
+        ShowHosts
     ]
 );
 
@@ -69,6 +72,7 @@ fn bindings(cx: &mut App) {
         KeyBinding::new("cmd-m", Minimize, None),
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-shift-l", ToggleFiles, None),
+        KeyBinding::new("cmd-shift-h", ShowHosts, None),
     ];
     b.extend([
         KeyBinding::new("cmd-1", SelectTab1, None),
@@ -95,7 +99,9 @@ fn menus(cx: &mut App) {
         ]),
         Menu::new("Shell").items([
             MenuItem::action("New Tab", NewTab),
+            MenuItem::action("Hosts", ShowHosts),
             MenuItem::action("Connect…", QuickConnect),
+            MenuItem::action("Import MobaXterm Sessions…", ImportMobaXterm),
             MenuItem::separator(),
             MenuItem::action("Close Tab", CloseTab),
         ]),
@@ -123,25 +129,27 @@ fn menus(cx: &mut App) {
 }
 
 fn main() {
-    application().run(|cx: &mut App| {
-        bindings(cx);
-        menus(cx);
-        cx.on_action(|_: &Quit, cx| cx.quit());
-        let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("MyXterm".into()),
-                appears_transparent: true,
-                traffic_light_position: Some(point(px(12.0), px(11.0))),
-            }),
-            window_min_size: Some(size(px(480.0), px(300.0))),
-            ..Default::default()
-        };
-        cx.open_window(options, |window, cx| {
-            cx.new(|cx| Workspace::new(window, cx))
-        })
-        .expect("open the main window");
-        cx.activate(true);
-    });
+    application()
+        .with_assets(assets::Assets)
+        .run(|cx: &mut App| {
+            bindings(cx);
+            menus(cx);
+            cx.on_action(|_: &Quit, cx| cx.quit());
+            let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("MyXterm".into()),
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(12.0), px(11.0))),
+                }),
+                window_min_size: Some(size(px(480.0), px(300.0))),
+                ..Default::default()
+            };
+            cx.open_window(options, |window, cx| {
+                cx.new(|cx| Workspace::new(window, cx))
+            })
+            .expect("open the main window");
+            cx.activate(true);
+        });
 }

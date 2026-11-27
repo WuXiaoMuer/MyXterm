@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- **v0.3 visual pass (Fable DES-004)**: pinned **Hosts** start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
+  `user@host › via jump`, open state), folder sections with environment mix, search with flat results, first-run tiles; 28 original SVG icons;
+  restyled tab bar (environment strip, type icons, hover close), single-line Sessions tree with outlined plates, keycap hints, demo inventory (`MYXTERM_DEMO=1`).
+- **MobaXterm import** (File → Import MobaXterm Sessions…, Hosts → Import): SSH sessions and folders, idempotent, never reads passwords; summary banner.
+- Files panel engine tested on a real host (opt-in `crates/files/tests/lab.rs`): 1 MiB round trip byte-exact over the session's ControlMaster.
 - **v0.2 workstation layout**: Sessions sidebar (Local, Saved with nested folders and environment tags, read-only `~/.ssh/config` import), filter box with keyboard navigation,
   double-click/Enter to connect, open-state dots, ⌘B toggle, ⌘Enter in quick connect saves; `crates/sessions` (TOML store + ssh_config import, 6 tests).
 - Terminal: text input through the macOS input system (correct for all layouts, dead keys, dictation; IME pre-edit drawn at the cursor), wide-character (CJK/emoji) rendering,

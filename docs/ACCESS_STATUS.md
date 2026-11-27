@@ -34,6 +34,8 @@ recommended option for each open decision. The owner can reverse any of these at
 | 7 | Trademark | **Deferred to T13.4**; mitigations in NAME_CHECK.md apply now | Claude (autonomy grant) |
 | 8 | About wording | "Free and open source forever" | Owner |
 | 9 | Palette shortcut / concept method | Ctrl+Shift+K; three configurations of one skeleton | Owner |
+| 10 | Hosts start screen (DES-004) | **Pinned Hosts tab is the start screen**; cards use kind icons, not coloured initials (Fable §1.5); demo inventory (`MYXTERM_DEMO=1`, RFC 5737 addresses) for all screenshots | Claude (autonomy grant) + Fable |
+| 11 | Lab testing scope | Only **key-based** access from the dev Mac. Lab passwords are not used by Claude (no password entry into tools, never stored in the repo or memory). No lab device configuration changes | Claude (autonomy grant) |
 
 ## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
 - Generate and hold the update-signing root and release keys (needed at T4.4 / first release).
@@ -49,3 +51,10 @@ The owner has a home lab with **Linux and Windows machines**. Planned use: (1) s
 the perf gates that hosted runners can't measure (real GPU, latency, cold start, idle power); private repo, so no fork-PR exposure; (2) SSH access from the
 dev Mac for interactive testing (Windows: built-in OpenSSH Server). Details (hostnames, OS versions, GPUs, access method) to be provided by the owner.
 Credentials are never pasted into chat: key-based SSH or runner registration done by the owner.
+
+**2026-11-27 update:** the owner shared lab access details (topology, VMs, rules) in chat. They are kept **out of this repo** (no lab addresses or names
+here). What works from the dev Mac today: the lab is reachable over Tailscale; the KVM lab host accepts the dev Mac's SSH key; the Linux VMs (monitoring,
+database) do **not** yet accept the dev Mac's key. First real-host result: `crates/files/tests/lab.rs` (opt-in, target from `MYXTERM_LAB_SFTP`) passed:
+master 92 ms, SFTP ready 62 ms, 1 MiB upload 52 ms / download 37 ms, byte-exact, remote file removed.
+Owner action (optional): add the dev Mac's public key (`~/.ssh/id_ed25519.pub`) to the Linux lab VMs' `authorized_keys`, so jump-host (`-J`) and
+network-device interop tests can run without passwords.

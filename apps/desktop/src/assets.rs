@@ -1,0 +1,90 @@
+//! Embedded assets (the original MyXterm icon set in assets/icons, Apache-2.0). Compiled into the binary:
+//! no file access or network at runtime.
+
+use gpui::{AssetSource, Result, SharedString};
+use std::borrow::Cow;
+
+macro_rules! icons {
+    ($($name:literal),* $(,)?) => {
+        const ICONS: &[(&str, &[u8])] = &[$((concat!("icons/", $name, ".svg"), include_bytes!(concat!("../assets/icons/", $name, ".svg")))),*];
+    };
+}
+
+icons!(
+    "arrow-up",
+    "bolt",
+    "chevron-down",
+    "chevron-right",
+    "clock",
+    "close",
+    "download",
+    "file",
+    "folder",
+    "gear",
+    "globe",
+    "grid",
+    "home",
+    "import",
+    "info",
+    "key",
+    "link",
+    "list",
+    "lock",
+    "panel-right",
+    "plug",
+    "plus",
+    "refresh",
+    "search",
+    "server",
+    "sidebar",
+    "terminal",
+    "upload",
+);
+
+pub struct Assets;
+
+impl AssetSource for Assets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        Ok(ICONS
+            .iter()
+            .find(|(p, _)| *p == path)
+            .map(|(_, b)| Cow::Borrowed(*b)))
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        Ok(ICONS
+            .iter()
+            .filter(|(p, _)| p.starts_with(path))
+            .map(|(p, _)| SharedString::from(*p))
+            .collect())
+    }
+}
+
+/// A themed icon: tinted by the given colour, sized in logical pixels.
+pub fn icon(name: &'static str, size: f32, color: u32) -> gpui::Svg {
+    use gpui::{Styled, px, svg};
+    svg()
+        .path(SharedString::from(format!("icons/{name}.svg")))
+        .size(px(size))
+        .flex_none()
+        .text_color(crate::theme::c(color))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_icon_is_embedded_and_valid_svg() {
+        for (path, bytes) in ICONS {
+            let text = std::str::from_utf8(bytes).expect("utf8");
+            assert!(
+                text.starts_with("<svg") && text.trim_end().ends_with("</svg>"),
+                "{path}"
+            );
+            assert!(Assets.load(path).expect("load").is_some());
+        }
+        assert!(Assets.load("icons/nope.svg").expect("load").is_none());
+        assert_eq!(Assets.list("icons/").expect("list").len(), ICONS.len());
+    }
+}
