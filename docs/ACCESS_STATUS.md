@@ -57,5 +57,5 @@ Credentials are never pasted into chat: key-based SSH or runner registration don
 here). What works from the dev Mac today: the lab is reachable over Tailscale; the KVM lab host accepts the dev Mac's SSH key; the Linux VMs (monitoring,
 database) do **not** yet accept the dev Mac's key. First real-host result: `crates/files/tests/lab.rs` (opt-in, target from `MYXTERM_LAB_SFTP`) passed:
 master 92 ms, SFTP ready 62 ms, 1 MiB upload 52 ms / download 37 ms, byte-exact, remote file removed.
-Owner action (optional): add the dev Mac's public key (`~/.ssh/id_ed25519.pub`) to the Linux lab VMs' `authorized_keys`, so jump-host (`-J`) and
-network-device interop tests can run without passwords.
+**Later on 2026-11-27:** the Linux lab VMs (monitoring, database) now accept the dev Mac's key. `lab.rs` passed on both (SFTP ready ~195 ms, 1 MiB
+up 63–76 ms / down 37–50 ms, byte-exact), and a jump-host hop (`-J` via the monitoring VM) works. Network devices are not yet key-enabled (optional).
