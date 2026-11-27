@@ -1187,7 +1187,9 @@ impl Render for CredentialsView {
                             )),
                     ),
             )
-            .when(self.form.is_none() && self.store.is_ok(), |d| {
+            .when(
+                self.form.is_none() && self.store.as_ref().is_ok_and(|st| !st.list().is_empty()),
+                |d| {
                 d.child(
                     Workspace::button("cred-add", "plus", "New credential", true)
                         .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx))),
@@ -1223,21 +1225,44 @@ impl Render for CredentialsView {
                 )
             }
             Ok(store) if store.list().is_empty() && self.form.is_none() => {
+                // DES-007 §5.12: the empty state carries the action itself (the header button hides meanwhile).
                 body = body.child(
                     div()
-                        .pt_8()
+                        .pt(px(64.0))
                         .flex()
                         .flex_col()
                         .items_center()
                         .gap_2()
-                        .text_color(c(color::TEXT_SECONDARY))
-                        .child(icon("lock", 32.0, color::TEXT_TERTIARY))
-                        .child("No saved credentials yet.")
                         .child(
                             div()
-                                .text_size(px(size::UI_SECONDARY))
-                                .text_color(c(color::TEXT_TERTIARY))
+                                .size(px(48.0))
+                                .rounded_full()
+                                .bg(c(color::HOVER))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("lock", 24.0, color::TEXT_TERTIARY)),
+                        )
+                        .child(
+                            div()
+                                .mt_2()
+                                .text_size(px(14.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(c(color::TEXT))
+                                .child("No saved credentials yet."),
+                        )
+                        .child(
+                            div()
+                                .max_w(px(380.0))
+                                .text_center()
+                                .text_color(c(color::TEXT_SECONDARY))
                                 .child("Create one, then pick it in a session's Basic settings. One change updates every session that uses it."),
+                        )
+                        .child(
+                            div().mt_3().child(
+                                Workspace::button("cred-add-empty", "plus", "New credential", true)
+                                    .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx))),
+                            ),
                         ),
                 )
             }

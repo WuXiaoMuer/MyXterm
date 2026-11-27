@@ -939,18 +939,15 @@ impl TerminalView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .bg(c(color::APP))
+                    .bg(c(color::SURFACE))
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child(
-                        div()
-                            .px_1()
-                            .bg(c(tag_bg))
-                            .text_color(c(color::ON_FILL))
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(11.0))
-                            .child(tag),
-                    )
+                    // DES-007 §5.11: remote panes keep a filled plate (the safety surface); local is a quiet tint.
+                    .child(crate::workspace::plate(
+                        tag.to_string(),
+                        tag_bg,
+                        tag != "LOCAL",
+                    ))
                     .child(
                         div()
                             .font_family(theme::MONO_FONT)
@@ -966,15 +963,7 @@ impl TerminalView {
                         )
                     })
                     .when_some(state, |d, (label, col)| {
-                        d.child(
-                            div()
-                                .px_1()
-                                .bg(c(col))
-                                .text_color(c(color::ON_FILL))
-                                .font_weight(FontWeight::BOLD)
-                                .text_size(px(11.0))
-                                .child(label),
-                        )
+                        d.child(crate::workspace::plate(label.to_string(), col, false))
                     })
                     .child(div().flex_1())
                     .when_some(note, |d, (n, err)| {

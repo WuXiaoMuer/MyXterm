@@ -4638,14 +4638,17 @@ impl Workspace {
                             color::SEPARATOR
                         })),
                 )
+                // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
+                // terminal reads as a form field).
                 .when(focused && n > 1, |d| {
                     d.child(
                         div()
                             .absolute()
-                            .inset(px(2.0))
-                            .border_2()
-                            .rounded(px(2.0))
-                            .border_color(c(color::ACCENT)),
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .h(px(2.0))
+                            .bg(c(color::ACCENT)),
                     )
                 })
                 .when(receives, |d| {

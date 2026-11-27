@@ -647,28 +647,49 @@ impl Render for TunnelsView {
         }
         match &self.store {
             Err(e) => {
-                body = body.child(
-                    div()
-                        .text_color(c(color::WARN))
-                        .child(format!("Saved tunnels couldn't be read: {e}. The file was left untouched.")),
-                )
+                body = body.child(div().text_color(c(color::WARN)).child(format!(
+                    "Saved tunnels couldn't be read: {e}. The file was left untouched."
+                )))
             }
             Ok(store) if store.tunnels().is_empty() && self.form.is_none() => {
+                // DES-007 §5.12: the empty state carries the action itself (the header button hides meanwhile).
                 body = body.child(
                     div()
-                        .pt_8()
+                        .pt(px(64.0))
                         .flex()
                         .flex_col()
                         .items_center()
                         .gap_2()
-                        .text_color(c(color::TEXT_SECONDARY))
-                        .child(icon("link", 32.0, color::TEXT_TERTIARY))
-                        .child("No tunnels yet.")
                         .child(
                             div()
-                                .text_size(px(size::UI_SECONDARY))
-                                .text_color(c(color::TEXT_TERTIARY))
+                                .size(px(48.0))
+                                .rounded_full()
+                                .bg(c(color::HOVER))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("link", 24.0, color::TEXT_TERTIARY)),
+                        )
+                        .child(
+                            div()
+                                .mt_2()
+                                .text_size(px(14.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(c(color::TEXT))
+                                .child("No tunnels yet."),
+                        )
+                        .child(
+                            div()
+                                .max_w(px(380.0))
+                                .text_center()
+                                .text_color(c(color::TEXT_SECONDARY))
                                 .child("Forward a remote port to this computer (e.g. a database or a web console behind a bastion), or run a SOCKS proxy."),
+                        )
+                        .child(
+                            div().mt_3().child(
+                                Workspace::button("t-new-empty", "plus", "New tunnel", true)
+                                    .on_click(cx.listener(|this, _, window, cx| this.open_form(None, window, cx))),
+                            ),
                         ),
                 )
             }
@@ -703,7 +724,8 @@ impl Render for TunnelsView {
                             .map_or_else(|| "missing session".to_string(), |e| e.name.clone()),
                         Via::Ssh(v) => v.destination.clone(),
                     };
-                    let (id1, id2, id3, edit) = (t.id.clone(), t.id.clone(), t.id.clone(), t.clone());
+                    let (id1, id2, id3, edit) =
+                        (t.id.clone(), t.id.clone(), t.id.clone(), t.clone());
                     let url = t.browser_url().filter(|_| matches!(state, State::Up));
                     let confirming = self.confirm_delete.as_deref() == Some(t.id.as_str());
                     let detail = match &state {
@@ -732,13 +754,20 @@ impl Render for TunnelsView {
                                             .min_w_0()
                                             .flex()
                                             .flex_col()
-                                            .child(div().text_color(c(color::TEXT)).child(t.name.clone()))
+                                            .child(
+                                                div()
+                                                    .text_color(c(color::TEXT))
+                                                    .child(t.name.clone()),
+                                            )
                                             .child(
                                                 div()
                                                     .font_family(theme::MONO_FONT)
                                                     .text_size(px(size::CAPTION))
                                                     .text_color(c(color::TEXT_TERTIARY))
-                                                    .child(format!("{} · via {carrier}", t.summary())),
+                                                    .child(format!(
+                                                        "{} · via {carrier}",
+                                                        t.summary()
+                                                    )),
                                             ),
                                     )
                                     .when_some(url, |d, url| {
@@ -746,14 +775,25 @@ impl Render for TunnelsView {
                                             Workspace::button("t-open", "globe", "Open", false)
                                                 .id(("open", i))
                                                 .h(px(28.0))
-                                                .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))),
+                                                .on_click(cx.listener(move |_, _, _, cx| {
+                                                    cx.open_url(&url)
+                                                })),
                                         )
                                     })
                                     .child(
-                                        Workspace::button("t-run", if active { "close" } else { "plug" }, if active { "Stop" } else { "Start" }, !active)
-                                            .id(("run", i))
-                                            .h(px(28.0))
-                                            .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id1, cx))),
+                                        Workspace::button(
+                                            "t-run",
+                                            if active { "close" } else { "plug" },
+                                            if active { "Stop" } else { "Start" },
+                                            !active,
+                                        )
+                                        .id(("run", i))
+                                        .h(px(28.0))
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.toggle(&id1, cx)
+                                            }),
+                                        ),
                                     )
                                     .child(
                                         Workspace::button("t-edit", "gear", "Edit", false)
@@ -764,18 +804,40 @@ impl Render for TunnelsView {
                                             })),
                                     )
                                     .child(
-                                        Workspace::button("t-del", "close", if confirming { "Click to delete" } else { "Delete" }, false)
-                                            .id(("del", i))
-                                            .h(px(28.0))
-                                            .when(confirming, |d| d.text_color(c(color::ERROR)))
-                                            .on_click(cx.listener(move |this, _, _, cx| this.delete(&id2, cx))),
+                                        Workspace::button(
+                                            "t-del",
+                                            "close",
+                                            if confirming {
+                                                "Click to delete"
+                                            } else {
+                                                "Delete"
+                                            },
+                                            false,
+                                        )
+                                        .id(("del", i))
+                                        .h(px(28.0))
+                                        .when(confirming, |d| d.text_color(c(color::ERROR)))
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.delete(&id2, cx)
+                                            }),
+                                        ),
                                     ),
                             )
                             .when_some(detail, |d, r| {
-                                d.child(div().pl_1().text_size(px(size::CAPTION)).text_color(c(color::ERROR)).child(r))
+                                d.child(
+                                    div()
+                                        .pl_1()
+                                        .text_size(px(size::CAPTION))
+                                        .text_color(c(color::ERROR))
+                                        .child(r),
+                                )
                             })
                             .when_some(
-                                self.last_log.get(&id3).filter(|_| !matches!(state, State::Up)).cloned(),
+                                self.last_log
+                                    .get(&id3)
+                                    .filter(|_| !matches!(state, State::Up))
+                                    .cloned(),
                                 |d, l| {
                                     d.child(
                                         div()
@@ -838,7 +900,10 @@ impl Render for TunnelsView {
                                             .child("SSH port forwarding. Tunnels keep running when this tab is closed; they stop when MyXterm quits."),
                                     ),
                             )
-                            .when(self.form.is_none() && self.store.is_ok(), |d| {
+                            .when(
+                                self.form.is_none()
+                                    && self.store.as_ref().is_ok_and(|st| !st.tunnels().is_empty()),
+                                |d| {
                                 d.child(
                                     Workspace::button("t-new", "plus", "New tunnel", true)
                                         .on_click(cx.listener(|this, _, window, cx| this.open_form(None, window, cx))),
