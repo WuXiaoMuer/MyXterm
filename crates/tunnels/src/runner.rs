@@ -913,7 +913,9 @@ fn classify_line(line: &str, bind: &str, port: u16, kind: Kind) -> Option<(Strin
         || (has("host key for") && has("has changed"))
     {
         return Some((
-            "the server's host key isn't verified: connect to it once in a terminal to check and save it".into(),
+            "the server's host key isn't trusted yet (or it changed): open an SSH session to that server once, check \
+             the fingerprint MyXterm shows and save it, then start the tunnel again"
+                .into(),
             true,
         ));
     }

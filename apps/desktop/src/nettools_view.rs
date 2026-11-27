@@ -867,33 +867,28 @@ fn row_text(row: &Row) -> String {
 
 impl Render for NettoolsView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let header = div()
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(icon("globe", 20.0, color::TEXT_SECONDARY))
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(px(18.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(color::TEXT))
-                            .child("Network tools"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(format!(
-                                "Run from {}. Nothing is sent until you press Run.",
-                                crate::platform::local_label()
-                            )),
-                    ),
-            );
+        let header = div().flex().items_center().gap_3().child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(20.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT))
+                        .child("Network tools"),
+                )
+                .child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(format!(
+                            "Run from {}. Nothing is sent until you press Run.",
+                            crate::platform::local_label()
+                        )),
+                ),
+        );
         let mut segments = div().flex().flex_wrap().gap_2();
         for (i, (tool, label, icon_name)) in TOOLS.iter().copied().enumerate() {
             let on = self.tool == tool;

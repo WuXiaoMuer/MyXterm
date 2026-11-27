@@ -1164,7 +1164,6 @@ impl Render for CredentialsView {
             .flex()
             .items_center()
             .gap_3()
-            .child(icon("key", 20.0, color::TEXT_SECONDARY))
             .child(
                 div()
                     .flex_1()
@@ -1173,7 +1172,7 @@ impl Render for CredentialsView {
                     .flex_col()
                     .child(
                         div()
-                            .text_size(px(18.0))
+                            .text_size(px(20.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(color::TEXT))
                             .child("Credentials"),

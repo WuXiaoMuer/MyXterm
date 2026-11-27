@@ -243,6 +243,12 @@ impl TunnelsView {
                     destination: text(&f.destination),
                     ..SshVia::default()
                 }),
+                // Typed `user@host` (or a host) in the search without picking a row: use it directly instead of
+                // failing with "choose the server" (found in the lab test: it looked like a dead end).
+                (None, false) if !text(&f.carrier_query).is_empty() => Via::Ssh(SshVia {
+                    destination: text(&f.carrier_query),
+                    ..SshVia::default()
+                }),
                 (None, false) => {
                     return Err("Choose the SSH server that carries the tunnel.".into());
                 }
@@ -490,9 +496,10 @@ impl TunnelsView {
         };
         let mut kinds = div().flex().gap_2();
         for (k, label) in [
-            (Kind::Local, "Local  (this computer → remote service)"),
-            (Kind::Remote, "Remote  (server → this computer)"),
-            (Kind::Dynamic, "Dynamic SOCKS proxy"),
+            // Short labels: the long ones ran past the form at 1280 px (lab test). The hint under the row explains.
+            (Kind::Local, "Local → remote"),
+            (Kind::Remote, "Remote → local"),
+            (Kind::Dynamic, "SOCKS proxy"),
         ] {
             kinds = kinds.child(Self::chip(label, f.kind == k, label).on_click(cx.listener(
                 move |this, _, _, cx| {
@@ -811,7 +818,6 @@ impl Render for TunnelsView {
                             .flex()
                             .items_center()
                             .gap_3()
-                            .child(icon("link", 20.0, color::TEXT_SECONDARY))
                             .child(
                                 div()
                                     .flex_1()
@@ -820,7 +826,7 @@ impl Render for TunnelsView {
                                     .flex_col()
                                     .child(
                                         div()
-                                            .text_size(px(18.0))
+                                            .text_size(px(20.0))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(c(color::TEXT))
                                             .child("Tunnels"),

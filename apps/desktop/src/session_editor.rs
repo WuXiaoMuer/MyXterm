@@ -35,6 +35,19 @@ enum Page {
 /// Serial ports found by the last scan: `None` while scanning.
 type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
 
+/// One line under the type control describing the selected type.
+fn kind_blurb(k: Kind) -> &'static str {
+    match k {
+        Kind::Ssh => "Terminal and files over SSH.",
+        Kind::Mosh => "SSH that survives roaming and sleep (needs mosh on both ends).",
+        Kind::Telnet => "Plain-text terminal for legacy devices. Unencrypted.",
+        Kind::Serial => "A console port on this computer (USB or built-in).",
+        Kind::Rdp => "Windows desktop, opened in the system RDP client.",
+        Kind::Vnc => "Remote screen, opened in the system VNC viewer.",
+        Kind::Local => "A shell on this computer.",
+    }
+}
+
 fn kind_name(k: Kind) -> &'static str {
     k.name()
 }
@@ -799,29 +812,33 @@ impl SessionEditor {
         };
         let icon_name = crate::workspace::kind_icon(kind);
         let on = self.kind == kind;
+        let _ = sub; // shown once, under the control, for the selected type
+        // DES-007 §5.9: one segmented control (icon + name) instead of seven outlined two-line tiles.
         crate::workspace::focusable(div().id(id))
-            // Seven types fit one row in the 760 px sheet (Fable UI R2 #5: keep the editor short).
-            // Height = 1 + 6 + icon 18 + 2 + title 16 + 1 + sub 14 + 6 + 1 (fixed line heights): content never
-            // overflows the tile (the icons were clipped at 56 px).
-            .w(px(92.0))
-            .h(px(66.0))
-            .px_1()
-            .py(px(6.0))
+            .flex_1()
+            .min_w_0()
+            .h(px(28.0))
+            .px(px(6.0))
             .flex()
-            .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(1.0))
-            .rounded(px(8.0))
+            .gap(px(6.0))
+            .rounded(px(size::R_MD))
             .cursor_pointer()
-            .border_1()
-            .border_color(c(if on {
-                color::ACCENT
+            .text_size(px(size::UI_SECONDARY))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(if on {
+                color::TEXT
             } else {
-                color::SEPARATOR_STRONG
+                color::TEXT_SECONDARY
             }))
-            .bg(c(if on { color::SELECTED } else { color::RAISED }))
-            .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+            .when(on, |d| {
+                d.bg(c(color::RAISED))
+                    .border_1()
+                    .border_color(c(color::BORDER))
+                    .shadow(theme::elevation(1))
+            })
+            .when(!on, |d| d.hover(|s| s.text_color(c(color::TEXT))))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.kind = kind;
                 this.error = None;
@@ -857,30 +874,14 @@ impl SessionEditor {
             }))
             .child(icon(
                 icon_name,
-                18.0,
+                14.0,
                 if on {
                     color::ACCENT
                 } else {
-                    color::TEXT_SECONDARY
+                    color::TEXT_TERTIARY
                 },
             ))
-            .child(
-                div()
-                    .mt(px(1.0))
-                    .text_size(px(size::UI_TEXT))
-                    .line_height(px(16.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(c(color::TEXT))
-                    .child(text),
-            )
-            .child(
-                div()
-                    .text_size(px(size::TAG))
-                    .line_height(px(14.0))
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .whitespace_nowrap()
-                    .child(sub),
-            )
+            .child(div().whitespace_nowrap().overflow_hidden().child(text))
             .into_any_element()
     }
 
@@ -1953,26 +1954,28 @@ impl Render for SessionEditor {
                     // Session type row
                     .child(
                         div()
-                            .px_5()
+                            .mx_5()
+                            .p(px(2.0))
+                            .rounded(px(size::R_LG))
+                            .bg(c(if theme::theme() == theme::Theme::Light {
+                                color::HOVER
+                            } else {
+                                color::APP
+                            }))
                             .flex()
-                            .flex_wrap()
-                            .gap_2()
+                            .gap(px(2.0))
                             .children(KINDS.map(|k| self.type_tile(k, cx))),
                     )
-                    // Basic settings
                     .child(
                         div()
                             .mx_5()
-                            .mt_4()
-                            .p_3()
-                            .rounded(px(8.0))
-                            .bg(c(color::RAISED))
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(Self::label("BASIC SETTINGS"))
-                            .child(basic),
+                            .mt(px(6.0))
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(kind_blurb(self.kind)),
                     )
+                    // Basic settings: no inner panel (DES-007 §5.9), just the fields.
+                    .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
                     // Settings pages
                     .child(
                         div()

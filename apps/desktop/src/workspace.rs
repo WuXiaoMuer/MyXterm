@@ -4316,38 +4316,57 @@ impl Workspace {
                 }
             }
             MenuTarget::Theme => {
-                for cmd in crate::palette::commands()
-                    .into_iter()
-                    .filter(|c| c.id.starts_with("a-theme-"))
-                {
+                // DES-007 §7 #7: "Appearance", real icons, the check in the left column.
+                items = items.child(
+                    div()
+                        .px_2()
+                        .h(px(24.0))
+                        .flex()
+                        .items_center()
+                        .text_size(px(size::UI_SECONDARY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("Appearance"),
+                );
+                for (id, ic, label) in [
+                    ("a-theme-system", "monitor", "System"),
+                    ("a-theme-dark", "moon", "Dark"),
+                    ("a-theme-light", "sun", "Light"),
+                    ("a-theme-hc", "contrast", "High contrast"),
+                ] {
+                    let Some(cmd) = crate::palette::commands().into_iter().find(|c| c.id == id)
+                    else {
+                        continue;
+                    };
                     let action = cmd.action;
-                    let checked = self.command_checked(cmd.id);
+                    let checked = self.command_checked(id);
                     items = items.child(
-                        Self::menu_item(
-                            cmd.id,
-                            cmd.icon,
-                            {
-                                let l = cmd.label.trim_start_matches("Theme: ");
-                                let mut c = l.chars();
-                                c.next()
-                                    .map(|f| f.to_uppercase().chain(c).collect())
-                                    .unwrap_or_default()
-                            },
-                            false,
-                        )
-                        .child(
-                            div()
-                                .ml_auto()
-                                .w(px(14.0))
-                                .when(checked, |d| d.child(icon("check", 14.0, color::ACCENT))),
-                        )
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            ws.menu = None;
-                            ws.bar_peek = false;
-                            ws.refocus_active(window, cx);
-                            window.dispatch_action(action(), cx);
-                            cx.notify();
-                        })),
+                        focusable(div().id(id))
+                            .h(px(28.0))
+                            .px_2()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .rounded(px(size::R_MD))
+                            .cursor_pointer()
+                            .text_size(px(size::UI_TEXT))
+                            .text_color(c(color::TEXT))
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .child(
+                                div()
+                                    .w(px(14.0))
+                                    .flex_none()
+                                    .when(checked, |d| d.child(icon("check", 14.0, color::ACCENT))),
+                            )
+                            .child(icon(ic, 16.0, color::TEXT_TERTIARY))
+                            .child(label)
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.bar_peek = false;
+                                ws.refocus_active(window, cx);
+                                window.dispatch_action(action(), cx);
+                                cx.notify();
+                            })),
                     );
                 }
             }
