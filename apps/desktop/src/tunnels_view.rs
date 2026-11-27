@@ -26,6 +26,10 @@ struct Form {
     target_host: Entity<TextInput>,
     target_port: Entity<TextInput>,
     destination: Entity<TextInput>,
+    /// Search over saved SSH sessions for the carrier (Fable UI R2: no chip wall, no preselection).
+    carrier_query: Entity<TextInput>,
+    /// The user chose an explicit user@host instead of a saved session.
+    other: bool,
     kind: Kind,
     /// Chosen saved session id (None = explicit destination).
     session: Option<String>,
@@ -44,6 +48,7 @@ pub struct TunnelsView {
     notice: Option<String>,
     focus: FocusHandle,
     _events: gpui::Task<()>,
+    _query_sub: Option<gpui::Subscription>,
 }
 
 impl Focusable for TunnelsView {
@@ -125,6 +130,7 @@ impl TunnelsView {
             notice: None,
             focus: cx.focus_handle(),
             _events: events,
+            _query_sub: None,
         };
         view.autostart();
         view
@@ -152,7 +158,6 @@ impl TunnelsView {
         self.sessions
             .iter()
             .filter(|e| e.kind == SessionKind::Ssh)
-            .take(10)
             .collect()
     }
 
@@ -195,12 +200,21 @@ impl TunnelsView {
                 cx,
             ),
             target_port: Self::field("80", &num(t.target_port), cx),
+            other: !destination.is_empty(),
             destination: Self::field("user@ssh-server[:port]", &destination, cx),
+            carrier_query: Self::field("Find a saved SSH session, or type user@host", "", cx),
             kind: t.kind,
-            session: session.or_else(|| self.ssh_sessions().first().map(|e| e.id.clone())),
+            // Never preselect a carrier: tunnelling through the wrong (e.g. PROD) host must be a deliberate choice.
+            session,
             autostart: t.autostart,
             error: None,
         };
+        let q = form.carrier_query.clone();
+        self._query_sub = Some(
+            cx.subscribe(&q, |_, _, _: &crate::text_input::InputEvent, cx| {
+                cx.notify()
+            }),
+        );
         window.focus(&form.name.focus_handle(cx), cx);
         self.form = Some(form);
         self.notice = None;
@@ -223,12 +237,15 @@ impl TunnelsView {
         };
         let built = (|| -> Result<Tunnel, String> {
             let bind_port = port(text(&f.port), "listen port")?.ok_or("listen port is required")?;
-            let via = match &f.session {
-                Some(id) => Via::Session(id.clone()),
-                None => Via::Ssh(SshVia {
+            let via = match (&f.session, f.other) {
+                (Some(id), _) => Via::Session(id.clone()),
+                (None, true) => Via::Ssh(SshVia {
                     destination: text(&f.destination),
                     ..SshVia::default()
                 }),
+                (None, false) => {
+                    return Err("Choose the SSH server that carries the tunnel.".into());
+                }
             };
             let mut t = Tunnel::new(&text(&f.name), f.kind, bind_port, via);
             if let Some(id) = &f.editing
@@ -331,6 +348,130 @@ impl TunnelsView {
             .child(label.into())
     }
 
+    /// "Through SSH": the chosen carrier as a summary with Change, or a search over saved SSH sessions.
+    fn carrier_picker(&self, f: &Form, cx: &mut Context<Self>) -> gpui::Div {
+        if let Some(e) = f
+            .session
+            .as_deref()
+            .and_then(|id| self.sessions.iter().find(|e| e.id == id))
+        {
+            return div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(icon("server", 14.0, color::TEXT_SECONDARY))
+                .child(div().text_color(c(color::TEXT)).child(e.name.clone()))
+                .children(e.environment.as_deref().map(|env| env_plate(env, true)))
+                .child(
+                    div()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(e.label()),
+                )
+                .child(
+                    Self::chip("via-change", false, "Change").on_click(cx.listener(
+                        |this, _, window, cx| {
+                            if let Some(f) = this.form.as_mut() {
+                                f.session = None;
+                                f.other = false;
+                                window.focus(&f.carrier_query.focus_handle(cx), cx);
+                            }
+                            cx.notify();
+                        },
+                    )),
+                );
+        }
+        if f.other {
+            return div().flex().items_center().gap_2().child(
+                Self::chip("via-saved", false, "Use a saved session instead").on_click(
+                    cx.listener(|this, _, window, cx| {
+                        if let Some(f) = this.form.as_mut() {
+                            f.other = false;
+                            window.focus(&f.carrier_query.focus_handle(cx), cx);
+                        }
+                        cx.notify();
+                    }),
+                ),
+            );
+        }
+        let q = f.carrier_query.read(cx).text();
+        let mut ranked: Vec<(i32, &Entry)> = self
+            .ssh_sessions()
+            .into_iter()
+            .filter_map(|e| {
+                let hay = format!("{} {} {}", e.name, e.label(), e.folder.join(" "));
+                crate::palette::fuzzy_score(&q, &hay).map(|s| (s, e))
+            })
+            .collect();
+        ranked.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
+        let mut list = div().flex().flex_col().gap(px(2.0)).pt_1();
+        for (row, (_, e)) in ranked.iter().take(6).enumerate() {
+            let id = e.id.clone();
+            list = list.child(
+                crate::workspace::focusable(div().id(("via", row)))
+                    .h(px(28.0))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(px(4.0))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(f) = this.form.as_mut() {
+                            f.session = Some(id.clone());
+                            f.other = false;
+                        }
+                        cx.notify();
+                    }))
+                    .child(icon("server", 14.0, color::TEXT_SECONDARY))
+                    .child(div().text_color(c(color::TEXT)).child(e.name.clone()))
+                    .children(e.environment.as_deref().map(|env| env_plate(env, false)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .justify_end()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(e.label()),
+                    ),
+            );
+        }
+        let typed = q.trim().to_string();
+        if typed.contains('@') {
+            list = list.child(
+                Self::chip("via-typed", false, format!("Use {typed} directly")).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        if let Some(f) = this.form.as_mut() {
+                            f.other = true;
+                            f.session = None;
+                            let t = typed.clone();
+                            f.destination.update(cx, |d, cx| d.set_text(&t, cx));
+                        }
+                        cx.notify();
+                    }),
+                ),
+            );
+        } else if ranked.is_empty() {
+            list = list.child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(
+                        "No saved SSH session matches. Type user@host to use a server directly.",
+                    ),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .child(f.carrier_query.clone())
+            .child(list)
+    }
+
     fn form_view(&self, f: &Form, cx: &mut Context<Self>) -> gpui::AnyElement {
         let row = |label: &'static str, control: gpui::AnyElement| {
             div()
@@ -362,36 +503,7 @@ impl TunnelsView {
                 },
             )));
         }
-        let mut carriers = div().flex().flex_wrap().gap_2();
-        for e in self.ssh_sessions() {
-            let id = e.id.clone();
-            let on = f.session.as_deref() == Some(e.id.as_str());
-            let mut chip = Self::chip(
-                gpui::SharedString::from(format!("via-{}", e.id)),
-                on,
-                e.name.clone(),
-            );
-            if let Some(env) = &e.environment {
-                chip = chip.child(env_plate(env, on));
-            }
-            carriers = carriers.child(chip.on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(f) = this.form.as_mut() {
-                    f.session = Some(id.clone());
-                }
-                cx.notify();
-            })));
-        }
-        carriers = carriers.child(
-            Self::chip("via-other", f.session.is_none(), "Other user@host…").on_click(cx.listener(
-                |this, _, window, cx| {
-                    if let Some(f) = this.form.as_mut() {
-                        f.session = None;
-                        window.focus(&f.destination.focus_handle(cx), cx);
-                    }
-                    cx.notify();
-                },
-            )),
-        );
+        let carriers = self.carrier_picker(f, cx);
         let autostart = f.autostart;
         let mut d = div()
             .on_key_down(cx.listener(Self::on_key))
@@ -432,7 +544,7 @@ impl TunnelsView {
             ));
         }
         d = d.child(row("Through SSH", carriers.into_any_element()));
-        if f.session.is_none() {
+        if f.other {
             d = d.child(row("SSH server", f.destination.clone().into_any_element()));
         }
         d.child(row(
