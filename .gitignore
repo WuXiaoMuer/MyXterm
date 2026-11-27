@@ -1,0 +1,19 @@
+# Rust
+/target/
+**/*.rs.bk
+# Node
+node_modules/
+dist/
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Secrets / local
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+# Benchmarks raw output (results JSON is committed separately)
+benchmarks/tmp/
