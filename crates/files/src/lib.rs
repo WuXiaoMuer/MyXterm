@@ -5,7 +5,12 @@
 //! can never ask for a password or MFA code a second time (pain point 2, REG-008), and speaks the SFTP protocol with
 //! `russh-sftp` over the child's stdio. Everything runs on a dedicated thread with its own Tokio runtime: a slow or broken
 //! SFTP server can never block the terminal or the UI (REG-001/002), and a missing subsystem is reported within a timeout
-//! (REG-059). The russh transport (M06) replaces the `ssh` child without changing this API.
+//! (REG-059).
+//!
+//! The same engine also runs over the built-in SSH engine's own connection (SSH-013): the caller hands it a
+//! [`Channels`] provider ([`Files::start_on`]) that opens the SFTP subsystem and the two constant helper commands as new
+//! channels on the terminal's authenticated connection. Listing, transfers, temp files, verification and the conflict
+//! policy are the same code for both transports; only how bytes reach the server differs.
 //!
 //! Browsing and transfers are served concurrently on that thread: listings never wait behind a large download, and
 //! transfers run one at a time from a bounded FIFO queue. Every transfer is cancellable and never leaves a partial file.
@@ -30,6 +35,52 @@ pub struct Remote {
     pub destination: String,
     /// Human label for messages, e.g. `tester@127.0.0.1:2201`.
     pub label: String,
+}
+
+/// A future returned by a [`Channels`] provider (boxed so the trait stays object-safe).
+pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+
+/// The SFTP subsystem's byte stream.
+pub trait SftpIo: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static {}
+impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static> SftpIo for T {}
+
+/// Why [`Channels::open_sftp`] gave no stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenError {
+    /// The server has no SFTP subsystem or refused it (switches, routers, firewalls): an expected, calm answer.
+    NoSftp(String),
+    /// The connection or the channel failed.
+    Failed(String),
+}
+
+/// What one of the engine's constant helper commands printed (stdout only, capped) and its exit status.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CommandOutput {
+    pub stdout: Vec<u8>,
+    pub exit_status: Option<u32>,
+}
+
+/// New channels on a connection the caller owns and has already authenticated (the built-in engine's terminal
+/// connection). The engine never signs in through this: it only opens channels, so there is no second login and no
+/// second host-key prompt. The provider must not keep the connection alive on its own: closing the terminal tab
+/// closes the connection, and with it every channel opened here.
+pub trait Channels: Send + Sync + 'static {
+    /// True once the connection is signed in and the terminal's shell is open.
+    fn is_ready(&self) -> bool;
+    /// Resolves `Ok` once ready, or `Err(reason)` when it never will be (sign-in failed, tab closed).
+    fn ready(&self) -> BoxFuture<'_, Result<(), String>>;
+    /// Opens a new `sftp` subsystem channel.
+    fn open_sftp(&self) -> BoxFuture<'_, Result<Box<dyn SftpIo>, OpenError>>;
+    /// Runs `argv` (no PTY; quoted for a POSIX shell by the provider), writes `stdin` then EOF, and collects at most
+    /// `max_stdout` bytes of stdout. Dropping the future closes the channel.
+    fn exec(
+        &self,
+        argv: Vec<String>,
+        stdin: Vec<u8>,
+        max_stdout: usize,
+    ) -> BoxFuture<'_, Result<CommandOutput, String>>;
+    /// Resolves, with a reason, when the connection ends.
+    fn closed(&self) -> BoxFuture<'static, String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,8 +116,12 @@ pub enum Event {
         path: String,
         size: u64,
     },
-    /// SFTP can't be used on this connection (no subsystem, connection gone). The terminal is unaffected.
+    /// SFTP can't be used on this connection (connection gone, not signed in, channel failed). The terminal is
+    /// unaffected.
     Unavailable { reason: String },
+    /// The server has no SFTP subsystem or refused it (network devices). Not an error: the UI stays quiet unless the
+    /// user opened Files on this tab. The terminal is unaffected.
+    NoSftp { reason: String },
     TransferProgress {
         id: u64,
         name: String,
@@ -437,8 +492,10 @@ impl Control {
 
 /// How the worker reaches an SFTP server.
 enum Transport {
-    /// Through the terminal's OpenSSH master connection (production).
+    /// Through the terminal's OpenSSH master connection (system ssh tabs).
     Ssh(Remote),
+    /// New channels on the built-in engine's connection (built-in-engine tabs).
+    Channels(Arc<dyn Channels>),
     /// A local `sftp-server` binary on stdio (unit tests only: no SSH, no network).
     #[cfg(test)]
     Local(PathBuf),
@@ -521,6 +578,21 @@ impl Files {
     pub fn start(remote: Remote, notify: impl Fn(Event) + Send + Sync + 'static) -> Files {
         let label = remote.label.clone();
         Files::spawn(Transport::Ssh(remote), label, Options::default(), notify)
+    }
+
+    /// Runs the engine over channels of a connection the caller already signed in (the built-in SSH engine). `label`
+    /// names the bound host in messages, e.g. `alice@db01:22`.
+    pub fn start_on(
+        channels: Arc<dyn Channels>,
+        label: impl Into<String>,
+        notify: impl Fn(Event) + Send + Sync + 'static,
+    ) -> Files {
+        Files::spawn(
+            Transport::Channels(channels),
+            label.into(),
+            Options::default(),
+            notify,
+        )
     }
 
     fn spawn(
@@ -712,12 +784,97 @@ async fn master_ready(remote: &Remote) -> bool {
     matches!(c.status().await, Ok(s) if s.success())
 }
 
-/// Waits for the master (SSH transport) and spawns the child that speaks SFTP on its stdio.
+/// What carries the SFTP session, and how its end shows.
+enum Link {
+    /// The `ssh -s sftp` child (or the test `sftp-server`): its exit is the end.
+    Child(tokio::process::Child),
+    /// A channel on the built-in engine's connection: the connection ending, or the SFTP channel alone closing.
+    Stream {
+        closed: BoxFuture<'static, String>,
+        eof: tokio::sync::oneshot::Receiver<()>,
+    },
+}
+
+impl Link {
+    /// Resolves with a reason when the transport has ended. Cancel-safe: called again on every request loop turn.
+    async fn ended(&mut self) -> String {
+        match self {
+            Link::Child(child) => match child.wait().await {
+                Ok(s) if s.success() => "the SSH connection ended".to_string(),
+                Ok(s) => format!("the SSH connection ended ({s})"),
+                Err(e) => format!("the SSH connection ended ({e})"),
+            },
+            Link::Stream { closed, eof } => tokio::select! {
+                reason = closed => format!("the SSH connection ended ({reason})"),
+                _ = eof => "the SFTP channel closed; the terminal keeps working".to_string(),
+            },
+        }
+    }
+
+    async fn shutdown(&mut self) {
+        if let Link::Child(child) = self {
+            let _ = child.kill().await;
+        }
+    }
+}
+
+/// Reports end of stream (or a read error) on the SFTP byte stream once, so a channel that closes by itself is noticed
+/// even while no request is running.
+struct Watched {
+    inner: Box<dyn SftpIo>,
+    eof: Option<tokio::sync::oneshot::Sender<()>>,
+}
+
+impl tokio::io::AsyncRead for Watched {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        let before = buf.filled().len();
+        let want = buf.remaining() > 0;
+        let r = std::pin::Pin::new(&mut self.inner).poll_read(cx, buf);
+        let ended = match &r {
+            std::task::Poll::Ready(Ok(())) => want && buf.filled().len() == before,
+            std::task::Poll::Ready(Err(_)) => true,
+            std::task::Poll::Pending => false,
+        };
+        if ended && let Some(tx) = self.eof.take() {
+            let _ = tx.send(());
+        }
+        r
+    }
+}
+
+impl tokio::io::AsyncWrite for Watched {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+/// Waits until the terminal's connection is signed in, then opens the SFTP byte stream on it: the `ssh -s sftp` child
+/// through the master, or a new subsystem channel on the built-in engine's connection.
 async fn open_transport(
     transport: &Transport,
     rx: &mpsc::UnboundedReceiver<Request>,
     notify: &(dyn Fn(Event) + Send + Sync),
-) -> Option<tokio::process::Child> {
+) -> Option<(Link, Box<dyn SftpIo>)> {
     let mut cmd = match transport {
         Transport::Ssh(remote) => {
             // 1. Wait for the terminal's connection to be signed in (the user may be typing a password or OTP now).
@@ -745,6 +902,42 @@ async fn open_transport(
             c.arg("sftp");
             c
         }
+        Transport::Channels(ch) => {
+            // The tab's own connection: wait for its sign-in and shell (no polling: the provider wakes us).
+            if !ch.is_ready() {
+                notify(Event::Waiting);
+            }
+            if let Err(reason) = ch.ready().await {
+                notify(Event::Unavailable { reason });
+                return None;
+            }
+            return match ch.open_sftp().await {
+                Ok(stream) => {
+                    let (tx, eof) = tokio::sync::oneshot::channel();
+                    let link = Link::Stream {
+                        closed: ch.closed(),
+                        eof,
+                    };
+                    let watched: Box<dyn SftpIo> = Box::new(Watched {
+                        inner: stream,
+                        eof: Some(tx),
+                    });
+                    Some((link, watched))
+                }
+                Err(OpenError::NoSftp(reason)) => {
+                    notify(Event::NoSftp { reason });
+                    None
+                }
+                Err(OpenError::Failed(reason)) => {
+                    notify(Event::Unavailable {
+                        reason: format!(
+                            "couldn't open SFTP ({reason}); the terminal keeps working"
+                        ),
+                    });
+                    None
+                }
+            };
+        }
         #[cfg(test)]
         Transport::Local(server) => {
             let mut c = tokio::process::Command::new(server);
@@ -752,20 +945,27 @@ async fn open_transport(
             c
         }
     };
-    match cmd
+    let mut child = match cmd
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
     {
-        Ok(c) => Some(c),
+        Ok(c) => c,
         Err(e) => {
             notify(Event::Unavailable {
                 reason: format!("couldn't start ssh: {e}"),
             });
-            None
+            return None;
         }
-    }
+    };
+    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        notify(Event::Unavailable {
+            reason: "no stdio from ssh".into(),
+        });
+        return None;
+    };
+    Some((Link::Child(child), Box::new(tokio::io::join(stdout, stdin))))
 }
 
 async fn worker(
@@ -775,30 +975,25 @@ async fn worker(
     notify: &(dyn Fn(Event) + Send + Sync),
     control: &Control,
 ) {
-    let Some(mut child) = open_transport(&transport, &rx, notify).await else {
+    let Some((mut link, stream)) = open_transport(&transport, &rx, notify).await else {
         return;
     };
-    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-        notify(Event::Unavailable {
-            reason: "no stdio from ssh".into(),
-        });
-        return;
-    };
-    let stream = tokio::io::join(stdout, stdin);
     let sftp = match tokio::time::timeout(SFTP_INIT_TIMEOUT, SftpSession::new(stream)).await {
         Ok(Ok(s)) => s,
         Ok(Err(e)) => {
-            notify(Event::Unavailable {
+            notify(Event::NoSftp {
                 reason: format!("this server doesn't offer SFTP ({e}); the terminal keeps working"),
             });
+            link.shutdown().await;
             return;
         }
         Err(_) => {
-            notify(Event::Unavailable {
+            notify(Event::NoSftp {
                 reason:
                     "SFTP didn't answer within 5 s (no SFTP subsystem?); the terminal keeps working"
                         .into(),
             });
+            link.shutdown().await;
             return;
         }
     };
@@ -822,12 +1017,7 @@ async fn worker(
         loop {
             let req = tokio::select! {
                 req = rx.recv() => req,
-                status = child.wait() => {
-                    let reason = match status {
-                        Ok(s) if s.success() => "the SSH connection ended".to_string(),
-                        Ok(s) => format!("the SSH connection ended ({s})"),
-                        Err(e) => format!("the SSH connection ended ({e})"),
-                    };
+                reason = link.ended() => {
                     ended.set(true);
                     notify(Event::Unavailable { reason });
                     break;
@@ -890,9 +1080,18 @@ async fn worker(
                     let _ = answer_tx.try_send(a);
                 }
                 #[cfg(test)]
-                Request::KillTransport => {
-                    let _ = child.start_kill();
-                }
+                Request::KillTransport => match &mut link {
+                    Link::Child(child) => {
+                        let _ = child.start_kill();
+                    }
+                    Link::Stream { .. } => {
+                        ended.set(true);
+                        notify(Event::Unavailable {
+                            reason: "the SSH connection ended (killed by the test)".into(),
+                        });
+                        break;
+                    }
+                },
             }
         }
         drop(stop_host);
@@ -1031,39 +1230,88 @@ async fn worker(
     };
     tokio::join!(requests, transfers, host);
     let _ = sftp.close().await;
-    let _ = child.kill().await;
+    link.shutdown().await;
 }
 
 /// Runs `hostname` on the bound host through the terminal's connection (a constant command: nothing is quoted or
 /// interpolated). `None` if it can't run there (SFTP-only accounts) or prints anything that isn't a host name.
 async fn remote_hostname(transport: &Transport) -> Option<String> {
+    let out = tokio::time::timeout(
+        Duration::from_secs(10),
+        run_helper(transport, Helper::Hostname, b"", 512),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    parse_hostname(&out.stdout)
+}
+
+/// The engine's constant helper commands (nothing is quoted or interpolated into them; data travels on stdin).
+#[derive(Debug, Clone, Copy)]
+enum Helper {
+    Hostname,
+    Hash,
+}
+
+/// Runs a helper on the bound host through the terminal's connection: writes `stdin`, then EOF, and reads at most
+/// `max` bytes of stdout. `Err` = it couldn't be started at all. Dropping the future kills the child or closes the
+/// channel.
+async fn run_helper(
+    transport: &Transport,
+    helper: Helper,
+    stdin: &[u8],
+    max: usize,
+) -> Result<CommandOutput, String> {
     let mut cmd = match transport {
         Transport::Ssh(remote) => {
             let mut c = ssh(remote, &["-T"]);
-            c.arg("hostname");
+            match helper {
+                Helper::Hostname => c.arg("hostname"),
+                // The script has no quote, backslash or `!`: single quotes are literal in every login shell.
+                Helper::Hash => c.arg(format!("sh -c '{HASH_SCRIPT}'")),
+            };
             c
+        }
+        Transport::Channels(ch) => {
+            let argv = match helper {
+                Helper::Hostname => vec!["hostname".to_string()],
+                Helper::Hash => vec!["sh".into(), "-c".into(), HASH_SCRIPT.into()],
+            };
+            return ch.exec(argv, stdin.to_vec(), max).await;
         }
         #[cfg(test)]
         Transport::Local(_) => {
             let mut c = tokio::process::Command::new("/bin/sh");
-            c.args(["-c", "hostname"]).kill_on_drop(true);
+            c.arg("-c")
+                .arg(match helper {
+                    Helper::Hostname => "hostname",
+                    Helper::Hash => HASH_SCRIPT,
+                })
+                .kill_on_drop(true);
             c
         }
     };
-    cmd.stdin(std::process::Stdio::null())
+    cmd.stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
-    let mut child = cmd.spawn().ok()?;
-    let stdout = child.stdout.take()?;
-    let mut out = Vec::with_capacity(64);
-    let read = async {
-        let _ = stdout.take(512).read_to_end(&mut out).await;
-        let _ = child.wait().await;
-    };
-    tokio::time::timeout(Duration::from_secs(10), read)
-        .await
-        .ok()?;
-    parse_hostname(&out)
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    if let Some(mut input) = child.stdin.take() {
+        let _ = input.write_all(stdin).await;
+        // Dropped here: EOF.
+    }
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "no output pipe".to_string())?;
+    let mut out = Vec::with_capacity(160);
+    let _ = stdout.take(max as u64).read_to_end(&mut out).await;
+    let status = child.wait().await.ok();
+    Ok(CommandOutput {
+        stdout: out,
+        exit_status: status
+            .and_then(|s| s.code())
+            .and_then(|c| u32::try_from(c).ok()),
+    })
 }
 
 fn parse_hostname(out: &[u8]) -> Option<String> {
@@ -1623,56 +1871,31 @@ async fn hash_remote(
             "the name contains a line break".into(),
         )));
     }
-    let mut cmd = match ctx.transport {
-        Transport::Ssh(remote) => {
-            let mut c = ssh(remote, &["-T"]);
-            c.arg(format!("sh -c '{HASH_SCRIPT}'"));
-            c
-        }
-        #[cfg(test)]
-        Transport::Local(_) => {
-            let mut c = tokio::process::Command::new("/bin/sh");
-            c.arg("-c").arg(HASH_SCRIPT).kill_on_drop(true);
-            c
-        }
-    };
-    cmd.stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null());
-    let mut child = match cmd.spawn() {
-        Ok(c) => c,
-        Err(e) => {
-            let reason = format!("couldn't run the checksum command: {e}");
-            *ctx.exec_unavailable.borrow_mut() = Some(reason.clone());
-            return Ok(Err(NoHash::Unavailable(reason)));
-        }
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(format!("{path}\n").as_bytes()).await;
-    }
-    let Some(stdout) = child.stdout.take() else {
-        return Ok(Err(NoHash::ThisFile(
-            "no output from the checksum command".into(),
-        )));
-    };
     // Generous for big files (the server reads the whole file), bounded so a stuck server can't hold the queue forever.
     let deadline = Duration::from_secs(30 + size / 50_000_000).min(Duration::from_secs(1800));
-    let run = async {
-        let mut out = Vec::with_capacity(160);
-        let _ = stdout.take(16 * 1024).read_to_end(&mut out).await;
-        let status = child.wait().await.ok();
-        (out, status)
-    };
+    let stdin = format!("{path}\n");
+    let run = run_helper(ctx.transport, Helper::Hash, stdin.as_bytes(), 16 * 1024);
     let cancelled = async {
         while !ctx.control.stopped(id) {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
     };
-    let (out, status) = tokio::select! {
+    let ran = tokio::select! {
         r = run => r,
         _ = cancelled => return Err(Stop::Cancelled),
         _ = tokio::time::sleep(deadline) => {
             return Ok(Err(NoHash::ThisFile("the checksum command timed out".into())));
+        }
+    };
+    let CommandOutput {
+        stdout: out,
+        exit_status,
+    } = match ran {
+        Ok(o) => o,
+        Err(e) => {
+            let reason = format!("couldn't run the checksum command: {e}");
+            *ctx.exec_unavailable.borrow_mut() = Some(reason.clone());
+            return Ok(Err(NoHash::Unavailable(reason)));
         }
     };
     if let Some(h) = parse_sha256(&out) {
@@ -1680,7 +1903,7 @@ async fn hash_remote(
     }
     // Only "command not found" (or a shell that isn't one: an SFTP-only account answers with SFTP noise and no
     // exit code 0) turns checksums off for the session; a per-file failure doesn't (Fable R1 minor 8).
-    let missing = status.and_then(|s| s.code()) == Some(127) || out.contains(&0);
+    let missing = exit_status == Some(127) || out.contains(&0);
     if missing {
         let reason = "the server can't run sha256sum or shasum (SFTP only?)".to_string();
         *ctx.exec_unavailable.borrow_mut() = Some(reason.clone());
@@ -2616,18 +2839,23 @@ mod tests {
                 eprintln!("no sftp-server on this machine; engine test skipped");
                 return None;
             };
+            let h = Harness::over(tag, Transport::Local(server), options);
+            assert!(matches!(h.next(), Event::Ready { .. }));
+            Some(h)
+        }
+
+        /// A fresh fixture folder and an engine on `transport`; no event consumed yet.
+        fn over(tag: &str, transport: Transport, options: Options) -> Harness {
             let dir = std::env::temp_dir().join(format!("mx-files-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(dir.join("remote")).expect("mkdir");
             std::fs::create_dir_all(dir.join("local")).expect("mkdir");
             let dir = dir.canonicalize().expect("canonical");
             let (tx, rx) = std::sync::mpsc::channel();
-            let files = Files::spawn(Transport::Local(server), tag.into(), options, move |e| {
+            let files = Files::spawn(transport, tag.into(), options, move |e| {
                 let _ = tx.send(e);
             });
-            let h = Harness { files, rx, dir };
-            assert!(matches!(h.next(), Event::Ready { .. }));
-            Some(h)
+            Harness { files, rx, dir }
         }
 
         fn remote(&self) -> String {
@@ -3735,5 +3963,249 @@ mod tests {
             let data = h.remote_file(&name);
             assert!(data == b"original" || data == b"replacement");
         }
+    }
+
+    // ---- The Channels transport (built-in engine, SSH-013): the same engine over caller-provided channels. ----
+
+    /// A fake connection: SFTP channels are local `sftp-server` children, exec runs `/bin/sh` locally. `ready` gates
+    /// sign-in, `sftp` = whether the "server" offers the subsystem.
+    struct FakeChannels {
+        server: PathBuf,
+        sftp: bool,
+        ready: tokio::sync::watch::Sender<bool>,
+        /// Pids of the SFTP children, so a test can make the channel fail.
+        pids: Mutex<Vec<u32>>,
+        execs: AtomicU64,
+    }
+
+    impl FakeChannels {
+        fn new(server: PathBuf, sftp: bool, ready: bool) -> Arc<FakeChannels> {
+            Arc::new(FakeChannels {
+                server,
+                sftp,
+                ready: tokio::sync::watch::channel(ready).0,
+                pids: Mutex::default(),
+                execs: AtomicU64::new(0),
+            })
+        }
+    }
+
+    /// A child's stdio as one stream; the child lives (and is killed on drop) with it.
+    struct ChildIo {
+        _child: tokio::process::Child,
+        io: tokio::io::Join<tokio::process::ChildStdout, tokio::process::ChildStdin>,
+    }
+
+    impl tokio::io::AsyncRead for ChildIo {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_read(cx, buf)
+        }
+    }
+
+    impl tokio::io::AsyncWrite for ChildIo {
+        fn poll_write(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::pin::Pin::new(&mut self.io).poll_write(cx, buf)
+        }
+        fn poll_flush(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_flush(cx)
+        }
+        fn poll_shutdown(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_shutdown(cx)
+        }
+    }
+
+    impl Channels for FakeChannels {
+        fn is_ready(&self) -> bool {
+            *self.ready.borrow()
+        }
+        fn ready(&self) -> BoxFuture<'_, Result<(), String>> {
+            let mut rx = self.ready.subscribe();
+            Box::pin(async move {
+                rx.wait_for(|r| *r)
+                    .await
+                    .map(|_| ())
+                    .map_err(|_| "the tab was closed".to_string())
+            })
+        }
+        fn open_sftp(&self) -> BoxFuture<'_, Result<Box<dyn SftpIo>, OpenError>> {
+            Box::pin(async move {
+                if !self.sftp {
+                    return Err(OpenError::NoSftp("the server has no SFTP subsystem".into()));
+                }
+                let mut child = tokio::process::Command::new(&self.server)
+                    .stdin(std::process::Stdio::piped())
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::null())
+                    .kill_on_drop(true)
+                    .spawn()
+                    .map_err(|e| OpenError::Failed(e.to_string()))?;
+                if let Some(pid) = child.id() {
+                    self.pids.lock().unwrap().push(pid);
+                }
+                let (stdout, stdin) = (child.stdout.take().unwrap(), child.stdin.take().unwrap());
+                let io: Box<dyn SftpIo> = Box::new(ChildIo {
+                    _child: child,
+                    io: tokio::io::join(stdout, stdin),
+                });
+                Ok(io)
+            })
+        }
+        fn exec(
+            &self,
+            argv: Vec<String>,
+            stdin: Vec<u8>,
+            max_stdout: usize,
+        ) -> BoxFuture<'_, Result<CommandOutput, String>> {
+            self.execs.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async move {
+                let (prog, args) = match argv[0].as_str() {
+                    "sh" => ("/bin/sh", &argv[1..]),
+                    _ => ("/bin/sh", &argv[..0]),
+                };
+                let mut c = tokio::process::Command::new(prog);
+                if args.is_empty() {
+                    c.arg("-c").arg(&argv[0]);
+                } else {
+                    c.args(args);
+                }
+                let mut child = c
+                    .stdin(std::process::Stdio::piped())
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::null())
+                    .kill_on_drop(true)
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+                if let Some(mut i) = child.stdin.take() {
+                    let _ = i.write_all(&stdin).await;
+                }
+                let mut out = Vec::new();
+                let _ = child
+                    .stdout
+                    .take()
+                    .unwrap()
+                    .take(max_stdout as u64)
+                    .read_to_end(&mut out)
+                    .await;
+                let status = child.wait().await.ok().and_then(|s| s.code());
+                Ok(CommandOutput {
+                    stdout: out,
+                    exit_status: status.and_then(|c| u32::try_from(c).ok()),
+                })
+            })
+        }
+        fn closed(&self) -> BoxFuture<'static, String> {
+            Box::pin(std::future::pending())
+        }
+    }
+
+    fn channels_harness(tag: &str, ch: Arc<FakeChannels>) -> Harness {
+        Harness::over(tag, Transport::Channels(ch), Options::default())
+    }
+
+    #[test]
+    fn channels_transport_lists_and_transfers_with_checksums() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        let ch = FakeChannels::new(server, true, true);
+        let h = channels_harness("ch-xfer", ch.clone());
+        assert!(matches!(h.next(), Event::Ready { .. }));
+        h.files.list(h.remote(), 1);
+        match h.next() {
+            Event::Listing {
+                generation: 1,
+                entries,
+                ..
+            } => assert!(entries.is_empty()),
+            other => panic!("expected the empty listing, got {other:?}"),
+        }
+        let data = b"over the engine's own connection".to_vec();
+        let src = h.dir.join("note.txt");
+        std::fs::write(&src, &data).expect("write");
+        h.files.upload(src, h.remote());
+        let (at, verified, _) = h.done();
+        assert_eq!(std::fs::read(&at).expect("uploaded"), data);
+        assert_eq!(
+            verified,
+            Verified::Sha256(sha256_hex(&data)),
+            "verified by the remote helper"
+        );
+        h.files
+            .download(format!("{}/note.txt", h.remote()), h.local());
+        let (at, verified, _) = h.done();
+        assert_eq!(std::fs::read(&at).expect("downloaded"), data);
+        assert_eq!(verified, Verified::Sha256(sha256_hex(&data)));
+        assert!(h.leftovers().is_empty(), "{:?}", h.leftovers());
+        assert!(
+            ch.execs.load(Ordering::Relaxed) >= 2,
+            "checksums ran as exec channels"
+        );
+    }
+
+    #[test]
+    fn channels_without_sftp_say_so_quietly() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        let h = channels_harness("ch-none", FakeChannels::new(server, false, true));
+        match h.next() {
+            Event::NoSftp { reason } => assert!(reason.contains("no SFTP"), "{reason}"),
+            other => panic!("expected NoSftp, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn channels_wait_for_the_shell_then_connect() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        let ch = FakeChannels::new(server, true, false);
+        let h = channels_harness("ch-wait", ch.clone());
+        assert!(matches!(h.next(), Event::Waiting));
+        assert!(
+            ch.pids.lock().unwrap().is_empty(),
+            "no SFTP channel before the shell is up"
+        );
+        ch.ready.send_replace(true);
+        assert!(matches!(h.next(), Event::Ready { .. }));
+    }
+
+    #[test]
+    fn a_closed_sftp_channel_is_reported_and_reconnects() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        let ch = FakeChannels::new(server, true, true);
+        let h = channels_harness("ch-close", ch.clone());
+        assert!(matches!(h.next(), Event::Ready { .. }));
+        let pid = ch.pids.lock().unwrap()[0];
+        let _ = std::process::Command::new("kill")
+            .arg("-9")
+            .arg(pid.to_string())
+            .status();
+        match h.next() {
+            Event::Unavailable { reason } => {
+                assert!(reason.contains("SFTP channel closed"), "{reason}")
+            }
+            other => panic!("expected Unavailable, got {other:?}"),
+        }
+        // The connection is still there: a new engine on it opens a fresh channel.
+        let again = channels_harness("ch-close2", ch.clone());
+        assert!(matches!(again.next(), Event::Ready { .. }));
+        assert_eq!(ch.pids.lock().unwrap().len(), 2);
     }
 }

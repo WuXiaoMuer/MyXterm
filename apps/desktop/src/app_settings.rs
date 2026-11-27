@@ -25,6 +25,10 @@ pub struct Settings {
     /// Words beside the command bar's icons.
     #[serde(default = "yes")]
     pub command_bar_labels: bool,
+    /// SSH tabs open the Files dock by themselves once SFTP is up on their connection (MobaXterm behaviour). Devices
+    /// without SFTP (switches, routers) keep it closed and quiet.
+    #[serde(default = "yes")]
+    pub files_auto_open: bool,
 }
 
 fn yes() -> bool {
@@ -37,6 +41,7 @@ impl Default for Settings {
             theme: ThemeChoice::default(),
             command_bar_pinned: true,
             command_bar_labels: true,
+            files_auto_open: true,
         }
     }
 }
@@ -94,6 +99,25 @@ mod tests {
             ..Settings::default()
         };
         let back: Settings = toml::from_str(&toml::to_string(&off).expect("ser")).expect("de");
+        assert_eq!(back, off);
+    }
+
+    #[test]
+    fn files_auto_open_is_on_by_default_and_round_trips() {
+        let old: Settings =
+            toml::from_str("theme = \"dark\"\ncommand_bar_pinned = false").expect("old file");
+        assert!(
+            old.files_auto_open,
+            "files from before the setting open Files automatically"
+        );
+        assert!(Settings::default().files_auto_open);
+        let off = Settings {
+            files_auto_open: false,
+            ..Settings::default()
+        };
+        let text = toml::to_string(&off).expect("ser");
+        assert!(text.contains("files_auto_open = false"), "{text}");
+        let back: Settings = toml::from_str(&text).expect("de");
         assert_eq!(back, off);
     }
 }

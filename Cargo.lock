@@ -3686,6 +3686,7 @@ name = "myxterm-sshterm"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "myxterm-files",
  "myxterm-ssh",
  "myxterm-terminal",
  "myxterm-vault",

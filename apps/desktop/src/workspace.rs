@@ -51,8 +51,12 @@ enum PaletteItem {
 struct Pane {
     view: Entity<TerminalView>,
     session: Option<String>,
-    /// Files panel bound to this pane's host for its lifetime (created on first use).
+    /// Files panel bound to this pane's host for its lifetime (created on first use, or by itself: files_auto).
     files: Option<Entity<FilesPanel>>,
+    /// Built-in-engine panes: the seat of the pane's connection, for Files over the same connection.
+    link: Option<myxterm_sshterm::EngineLink>,
+    /// The user toggled the Files dock on this pane ("Open Files automatically" mode only).
+    dock: Option<bool>,
 }
 
 /// How a tab's panes are arranged (MobaXterm-style split layouts).
@@ -273,6 +277,8 @@ pub struct Workspace {
     focus: FocusHandle,
     sidebar_open: bool,
     files_open: bool,
+    /// "Open Files automatically" (files_auto).
+    files_auto: bool,
     store: Option<Store>,
     imported: Vec<Entry>,
     filter: String,
@@ -402,6 +408,7 @@ impl Workspace {
             focus: cx.focus_handle(),
             sidebar_open: true,
             files_open: false,
+            files_auto: settings.files_auto_open,
             store,
             imported,
             filter: String::new(),
@@ -584,9 +591,12 @@ impl Workspace {
             .as_ref()
             .and_then(|e| e.environment.as_deref())
             .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
-        let view = crate::ssh_tab::open(&target, entry.as_ref(), prod, cx)
+        let (view, link) = crate::ssh_tab::open(&target, entry.as_ref(), prod, cx)
             .map_err(std::io::Error::other)?;
-        Ok(self.wire_pane(view, session, window, cx))
+        let mut pane = self.wire_pane(view, session, window, cx);
+        pane.link = Some(link.clone());
+        self.auto_files(&pane.view, Some(link), window, cx);
+        Ok(pane)
     }
 
     /// RDP/VNC (SESS-111): hands the session to the system client; no tab opens. The outcome (or the PROD
@@ -713,11 +723,68 @@ impl Workspace {
             },
         );
         self._subs.push(sub);
+        if matches!(view.read(cx).identity(), Identity::Ssh(t) if !t.is_builtin()) {
+            self.auto_files(&view, None, window, cx);
+        }
         Pane {
             view,
             session,
             files: None,
+            link: None,
+            dock: None,
         }
+    }
+
+    /// "Open Files automatically": once this SSH pane's shell is up, its Files panel connects in the background
+    /// (never before the terminal's first frame). The dock then follows files_auto's rule; a server without SFTP
+    /// stays quiet.
+    fn auto_files(
+        &mut self,
+        view: &Entity<TerminalView>,
+        link: Option<myxterm_sshterm::EngineLink>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.files_auto || !crate::files_auto::tries_sftp(view.read(cx).identity()) {
+            return;
+        }
+        let weak = view.downgrade();
+        match link {
+            // Built-in engine: right after the shell opens; nothing if the tab closes or the sign-in fails first.
+            Some(link) => cx
+                .spawn_in(window, async move |ws, cx| {
+                    if link.up().await
+                        && let Some(view) = weak.upgrade()
+                    {
+                        let _ = ws
+                            .update_in(cx, |ws, window, cx| ws.ensure_files_for(&view, window, cx));
+                    }
+                })
+                .detach(),
+            // System ssh: after the first frame; the engine itself waits for the signed-in control master.
+            None => cx.on_next_frame(window, move |ws, window, cx| {
+                if let Some(view) = weak.upgrade() {
+                    ws.ensure_files_for(&view, window, cx);
+                }
+            }),
+        }
+    }
+
+    /// Whether the Files dock is shown for the active tab (files_auto::dock_open).
+    fn dock_visible(&self, cx: &App) -> bool {
+        use crate::files_auto::{ActiveTab, Sftp};
+        let tab = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => ActiveTab::Terminal {
+                choice: t.pane().dock,
+                sftp: t
+                    .pane()
+                    .files
+                    .as_ref()
+                    .map_or(Sftp::None, |f| f.read(cx).sftp()),
+            },
+            _ => ActiveTab::Other,
+        };
+        crate::files_auto::dock_open(self.files_auto, self.files_open, tab)
     }
 
     /// Multi-input: applies `f` to every other pane in the tab that holds `from`, if that tab is broadcasting.
@@ -1155,7 +1222,7 @@ impl Workspace {
             return;
         }
         self.active = i;
-        if self.files_open {
+        if self.dock_visible(cx) {
             self.ensure_files(window, cx);
         }
         match &self.tabs[i] {
@@ -1171,26 +1238,45 @@ impl Workspace {
 
     /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
     fn ensure_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Tab::Terminal(t)) = self.tabs.get(self.active) {
+            let view = t.pane().view.clone();
+            self.ensure_files_for(&view, window, cx);
+        }
+    }
+
+    /// Creates the Files panel of the pane showing `view` (any tab) if it has none yet. Built-in-engine panes open
+    /// SFTP on their own connection (link), system ssh panes through the control master.
+    fn ensure_files_for(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ti) = self
+            .tabs
+            .iter()
+            .position(|t| matches!(t, Tab::Terminal(t) if t.panes.iter().any(|p| &p.view == view)))
+        else {
+            return; // the tab closed meanwhile
+        };
         // The environment is looked up before the tab is borrowed mutably.
-        let env = self.tabs.get(self.active).and_then(|t| self.tab_env(t));
-        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+        let env = self.tab_env(&self.tabs[ti]);
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
             return;
         };
-        let pane = t.pane_mut();
+        let Some(pane) = t.panes.iter_mut().find(|p| &p.view == view) else {
+            return;
+        };
         if pane.files.is_some() {
             return;
         }
-        let view = pane.view.clone();
         let Identity::Ssh(target) = view.read(cx).identity().clone() else {
             return;
         };
-        if target.is_builtin() {
-            // Built-in-engine sessions get Files once SFTP runs over the engine's own connection (next step).
-            return;
-        }
+        let link = pane.link.clone();
         let cwd = view.read(cx).cwd().cloned();
         let panel = cx.new(|cx| {
-            let mut panel = FilesPanel::new(&target, cx);
+            let mut panel = FilesPanel::new(&target, link, cx);
             panel.set_environment(env, cx);
             if let Some(wd) = cwd {
                 panel.set_terminal_cwd(wd, cx);
@@ -1198,7 +1284,8 @@ impl Workspace {
             panel
         });
         pane.files = Some(panel.clone());
-        self.wire_files(&view, &panel, window, cx);
+        self.wire_files(view, &panel, window, cx);
+        cx.notify();
     }
 
     /// The Files panel hears its own pane's OSC 7 reports (SFTP-003; the panel checks the host) and asks for
@@ -1229,6 +1316,8 @@ impl Workspace {
                         ws.open_terminal_here(&view, dir, window, cx);
                     }
                 }
+                // The dock follows SFTP (files_auto); focus never moves.
+                FilesEvent::SftpChanged => cx.notify(),
             },
         ));
     }
@@ -1303,7 +1392,6 @@ impl Workspace {
                 .unwrap_or_else(|| div().into_any_element()),
             other => {
                 let local = matches!(other, Some(Tab::Terminal(t)) if matches!(t.pane().view.read(cx).identity(), Identity::Local { .. }));
-                let builtin = matches!(other, Some(Tab::Terminal(t)) if matches!(t.pane().view.read(cx).identity(), Identity::Ssh(s) if s.is_builtin()));
                 div()
                     .size_full()
                     .p_3()
@@ -1311,9 +1399,7 @@ impl Workspace {
                     .text_size(px(size::UI_TEXT))
                     .text_color(c(color::TEXT_SECONDARY))
                     .child(div().text_size(px(size::CAPTION)).font_weight(FontWeight::SEMIBOLD).pb_2().child("FILES"))
-                    .child(if builtin {
-                        "Files for built-in-engine sessions: next step. Untick \"Built-in SSH engine\" in this session's Advanced SSH settings to browse files over the system ssh.".to_string()
-                    } else if local {
+                    .child(if local {
                         format!("Files are shown for SSH sessions. This tab is a local shell: use {} for local files.", crate::platform::file_manager())
                     } else {
                         "Open an SSH session to browse its files.".to_string()
@@ -2298,7 +2384,7 @@ impl Workspace {
             .text_size(px(size::UI_SECONDARY))
             .text_color(c(color::TEXT_TERTIARY))
             .child(left)
-            .when(self.main_width(window) >= 760.0, |d| {
+            .when(self.main_width(window, cx) >= 760.0, |d| {
                 d.child(
                     div()
                         .flex()
@@ -2322,14 +2408,14 @@ impl Workspace {
     }
 
     /// Width of the main column (window minus the sidebar and the Files dock).
-    fn main_width(&self, window: &Window) -> f32 {
+    fn main_width(&self, window: &Window, cx: &App) -> f32 {
         let vw = f32::from(window.viewport_size().width);
         let side = if self.sidebar_open {
             sidebar_w(window)
         } else {
             0.0
         };
-        let files = if self.files_open {
+        let files = if self.dock_visible(cx) {
             (vw * 0.45).min(380.0)
         } else {
             0.0
@@ -2497,10 +2583,21 @@ impl Render for Workspace {
                 cx.notify();
             }))
             .on_action(cx.listener(|ws, _: &ToggleFiles, window, cx| {
-                ws.files_open = !ws.files_open;
-                if ws.files_open {
+                let open = !ws.dock_visible(cx);
+                let auto = ws.files_auto;
+                match ws.tabs.get_mut(ws.active) {
+                    // Auto mode: the choice belongs to this pane; other tabs keep following SFTP.
+                    Some(Tab::Terminal(t)) if auto => t.pane_mut().dock = Some(open),
+                    _ => ws.files_open = open,
+                }
+                if open {
                     ws.ensure_files(window, cx);
                 }
+                cx.notify();
+            }))
+            .on_action(cx.listener(|ws, _: &ToggleFilesAuto, _, cx| {
+                ws.files_auto = !ws.files_auto;
+                ws.save_settings();
                 cx.notify();
             }))
             .on_action(cx.listener(|ws, _: &OpenAbout, window, cx| ws.open_about(window, cx)))
@@ -2575,7 +2672,7 @@ impl Render for Workspace {
                                     .min_h_0()
                                     .flex()
                                     .child(div().flex_1().min_w_0().children(content))
-                                    .when(self.files_open, |d| {
+                                    .when(self.dock_visible(cx), |d| {
                                         d.child(
                                             div()
                                                 .w(px(380.0))
@@ -3796,6 +3893,7 @@ impl Workspace {
             theme: self.theme_choice,
             command_bar_pinned: self.bar_pinned,
             command_bar_labels: self.bar_labels,
+            files_auto_open: self.files_auto,
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
@@ -3803,11 +3901,12 @@ impl Workspace {
     }
 
     /// Check mark for toggle commands in the menus.
-    fn command_checked(&self, id: &str) -> bool {
+    fn command_checked(&self, id: &str, cx: &App) -> bool {
         use crate::app_settings::ThemeChoice as T;
         match id {
             "a-sidebar" => self.sidebar_open,
-            "a-files" => self.files_open,
+            "a-files" => self.dock_visible(cx),
+            "a-files-auto" => self.files_auto,
             "a-bar-pin" => self.bar_pinned,
             "a-bar-labels" => self.bar_labels,
             "a-multi" => {
@@ -4132,7 +4231,7 @@ impl Workspace {
                     .filter(|c| c.section == name)
                 {
                     let action = cmd.action;
-                    let checked = self.command_checked(cmd.id);
+                    let checked = self.command_checked(cmd.id, cx);
                     items = items.child(
                         Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
                             .child(
@@ -4186,7 +4285,7 @@ impl Workspace {
                     .filter(|c| c.id.starts_with("a-theme-"))
                 {
                     let action = cmd.action;
-                    let checked = self.command_checked(cmd.id);
+                    let checked = self.command_checked(cmd.id, cx);
                     items = items.child(
                         Self::menu_item(
                             cmd.id,

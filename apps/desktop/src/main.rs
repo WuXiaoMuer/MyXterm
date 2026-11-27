@@ -9,6 +9,7 @@ mod auth_card;
 mod backends;
 mod connect;
 mod credentials_view;
+mod files_auto;
 mod files_panel;
 mod keys;
 mod nettools_view;
@@ -51,6 +52,7 @@ actions!(
         Minimize,
         ToggleSidebar,
         ToggleFiles,
+        ToggleFilesAuto,
         ImportMobaXterm,
         ImportPutty,
         ImportSecureCrt,

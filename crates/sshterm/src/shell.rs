@@ -5,6 +5,7 @@
 
 use crate::Target;
 use crate::broker::{Step, UiBroker};
+use crate::files::EngineLink;
 use bytes::Bytes;
 use myxterm_ssh::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelWriter, Connection, HopLabel, Pty,
@@ -19,6 +20,17 @@ use tokio::sync::watch;
 /// Builds the stream for one SSH tab. `initial` is the PTY size requested with the shell; the session sends the real
 /// grid size right after connecting.
 pub fn stream_spec(target: &Target, broker: Arc<UiBroker>, initial: (u16, u16)) -> StreamSpec {
+    stream_spec_linked(target, broker, initial, EngineLink::default())
+}
+
+/// [`stream_spec`], plus `link`: filled once the shell is open and ended when the connection goes (connect failed,
+/// shell ended, tab closed), so the tab's Files panel can open SFTP on the same connection.
+pub fn stream_spec_linked(
+    target: &Target,
+    broker: Arc<UiBroker>,
+    initial: (u16, u16),
+    link: EngineLink,
+) -> StreamSpec {
     let config = target.connect_config();
     let label = target.label();
     let term = target.term.clone();
@@ -33,6 +45,8 @@ pub fn stream_spec(target: &Target, broker: Arc<UiBroker>, initial: (u16, u16)) 
     StreamSpec {
         connecting: Some(format!("Connecting to {label} (built-in SSH)…")),
         connect: Box::new(move || {
+            // Whatever ends this closure early (error, cancel) ends the link too; `Ctl` takes over once connected.
+            let guard = EndOnDrop(Some(link.clone()));
             let rt = crate::runtime()?;
             let b = broker.clone();
             let opened = rt.block_on(async move {
@@ -62,6 +76,7 @@ pub fn stream_spec(target: &Target, broker: Arc<UiBroker>, initial: (u16, u16)) 
                 }
             })?;
             let (conn, shell) = opened;
+            let conn = Arc::new(conn);
             broker.connected(&conn);
             let banner = connected_line(&conn);
             let (reader, writer) = shell.split();
@@ -70,10 +85,14 @@ pub fn stream_spec(target: &Target, broker: Arc<UiBroker>, initial: (u16, u16)) 
             let ctl = Arc::new(Ctl {
                 rt: rt.handle().clone(),
                 writer: writer.clone(),
-                conn: Mutex::new(Some(conn)),
+                conn: Mutex::new(Some(conn.clone())),
                 close: close_tx,
                 read_timeout: Mutex::new(None),
+                link: link.clone(),
             });
+            link.set_up(&conn, rt.handle().clone());
+            drop(conn); // the control holds the only strong reference
+            guard.disarm();
             Ok(Stream {
                 reader: Box::new(ShellRead {
                     rx: reader,
@@ -122,9 +141,34 @@ fn connected_line(conn: &Connection) -> String {
 struct Ctl {
     rt: Handle,
     writer: Arc<ChannelWriter>,
-    conn: Mutex<Option<Connection>>,
+    /// The only strong reference: the Files panel's link holds a `Weak`, so closing the tab closes everything.
+    conn: Mutex<Option<Arc<Connection>>>,
     close: watch::Sender<bool>,
     read_timeout: Mutex<Option<Duration>>,
+    link: EngineLink,
+}
+
+/// Ends the link if connecting never completes.
+struct EndOnDrop(Option<EngineLink>);
+
+impl EndOnDrop {
+    fn disarm(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for EndOnDrop {
+    fn drop(&mut self) {
+        if let Some(l) = self.0.take() {
+            l.end("the connection couldn't be opened");
+        }
+    }
+}
+
+impl Drop for Ctl {
+    fn drop(&mut self) {
+        self.link.end("the terminal session ended");
+    }
 }
 
 impl Ctl {
@@ -160,6 +204,7 @@ impl StreamControl for Ctl {
     fn close(&self) {
         // Never blocks: wake the reader, then drop the connection (its Drop disconnects on the runtime).
         self.close.send_replace(true);
+        self.link.end("the terminal session ended");
         let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner()).take();
         drop(conn);
     }
