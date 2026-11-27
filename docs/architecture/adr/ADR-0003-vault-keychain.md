@@ -72,3 +72,38 @@ Status: **Accepted for P0** · 2026-11-27 · Fable review: DES-005 (`docs/design
 
 ## Consequences
 Secrets and their scope never touch a file on any OS. Editing `sessions.toml` or `credentials.toml` can't redirect a stored password to another host. `CredentialStore` and askpass are independent of the backend.
+
+## Addendum (2026-11-27): external password managers as credential sources (VAULT-102)
+
+Status: **Accepted for P0**, partial. Code: `crates/vault/src/external.rs`.
+
+### Decision
+- A named credential may name an `ExternalRef` instead of holding a secret: 1Password (`op://vault/item[/section]/field`), Bitwarden (item UUID, password field only) or KeePassXC (absolute path to an existing `.kdbx`, entry path).
+- The reference is stored in the keychain record next to the scope (record format `MXK\x02`; credentials without a source keep `MXK\x01`, so older builds still read them). `credentials.toml` only gets `provider = "…"` as a display hint. If the hint and the record disagree, nothing is released.
+- `release_for_host` checks the rejected mark and the scope first. Only then does it run the provider. The fetched value is checked like a stored secret (1–1024 bytes). It lives only in a `Secret` and is never cached. A provider failure is an error; there is no fallback secret.
+- The vendor CLI is the integration point, read-only. `op read --no-newline <ref>`, `bw get password <id> --nointeraction`, `keepassxc-cli show -s -a password <db> <entry>`. Each value is one argv element; no shell anywhere.
+- MyXterm never handles a provider's master password:
+  - 1Password unlocks through its desktop app (app integration, Touch ID / Windows Hello).
+  - Bitwarden works only with a `BW_SESSION` the user created with `bw unlock`; without one the fetch fails with `Locked` before the CLI runs.
+  - KeePassXC's database password comes from the caller's one-time masked prompt and is written to the child's stdin, then wiped. It is never in argv or the environment.
+
+### Threat model
+| Threat | Mitigation |
+|---|---|
+| **PATH hijack**: a planted `op` earlier in `PATH` receives the reference and returns an attacker-chosen "password" (or, for KeePassXC, receives the database password). | The vendors' standard install directories (macOS `/opt/homebrew/bin`, `/usr/local/bin`, the KeePassXC app bundle; Linux `/usr/bin`, `/usr/local/bin`, `/snap/bin`; Windows Program Files, Chocolatey, WinGet links, Scoop shims) are searched **before** `PATH`. Relative and empty `PATH` entries are skipped. World-writable or non-executable files are rejected. On Windows only `.exe` is accepted (a `.cmd`/`.bat` would run through `cmd.exe`). The first match is pinned for the process. Test shows the resolved path (symlinks followed) and the version, so a surprise is visible. |
+| **The CLI itself is malicious or compromised.** | Out of scope: the user installed it and trusts it with the vault already. We only bound the damage. It can't receive more than the reference (and, for KeePassXC, the database password the user typed for it), and it can't make us send the secret to a host outside the scope, because the scope is checked before the CLI runs. |
+| **Environment injection** (`NODE_OPTIONS` into the Node-based `bw`, `LD_PRELOAD`, `DYLD_*`), or our own variables leaking. | `env_clear` plus an allowlist (home, locale, temp, XDG, proxy, CA bundle, Windows profile paths) plus `OP_*` for 1Password and `BITWARDENCLI_*` for Bitwarden. `BW_SESSION` is added explicitly, for `bw` only. |
+| **stdout handling**: the secret leaks into logs, or a huge output is mistaken for a password. | stdout goes into a zeroizing, pre-sized buffer, capped at 4 KiB (more is rejected and the process group killed), with exactly one trailing newline trimmed. It is never logged. On a failed run it is dropped and redacted from stderr. |
+| **stderr as an injection channel** (terminal escapes, bidi tricks, a huge message, or a CLI echoing the typed password). | stderr is untrusted: at most 16 KiB kept, typed secrets redacted, control and bidi characters replaced, whitespace collapsed, at most 300 characters in a message. It only shapes the hint ("locked", "not signed in"); it never drives a decision. |
+| **A hung CLI or a waiting biometric prompt.** | Every fetch has a timeout (60 s; 10 s for `--version`) and a cancel flag. On Unix the child gets its own process group and the whole group is killed (no orphaned helpers). On Windows only the direct child is killed. |
+| **Reference tampering** in `credentials.toml`. | The reference isn't in the file; editing the hint gives `Inconsistent`. |
+
+### Alternatives considered
+- **Vendor SDKs / Connect servers** (1Password SDK, Bitwarden SDK, KeePass file parsing in-process): more code with secrets in our process, new crypto dependencies, and for KeePass we would hold the database password and decrypt the whole file. The CLIs keep each vendor's own unlock UX (biometrics, sessions).
+- **Re-resolving the executable on every fetch**: picks up updates, but lets a later `PATH` change swap the binary. We pin per process and re-resolve only if the pinned file is gone.
+- **Caching the fetched secret for a session**: fewer prompts, but it contradicts "fetched only at release" and DES-005 §9.3. The presence check may be cached later; the secret is not.
+
+### Verification status and gaps
+- Unit tests for reference validation, argv, the environment allowlist, sanitizing and record v2. Fake-CLI tests (Unix `/bin/sh` scripts) for stdout capture, the 4 KiB cap, timeout with process-group kill, cancel, exit mapping, stderr sanitizing, Bitwarden session handling and the KeePassXC stdin pipe. Canary secrets are asserted absent from `Debug`, `Display` and errors.
+- **Not verified:** the real `op`, `bw` and `keepassxc-cli` (none is installed on the dev Mac, and the owner's real vaults are never touched); Windows and Linux at runtime (cross-`cargo check` only); the CLIs' stderr wording that the Locked hints match.
+- **Not done:** the broker's in-pane KeePassXC prompt at connect (only the Test field exists), Bitwarden TOTP, editing an existing credential's source in the UI, and wiring release into connect (shared with VAULT-101).

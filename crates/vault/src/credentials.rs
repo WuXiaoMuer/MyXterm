@@ -8,17 +8,24 @@
 //!   can be drawn without reading the keychain (no access prompts on listing). It never holds a secret, a user name or
 //!   a host. Atomic write, previous version kept as `.bak`, mode 0600 on Unix, `deny_unknown_fields`.
 //!
-//! If the index and the record disagree (kind), nothing is released ([`Error::Inconsistent`]).
+//! If the index and the record disagree (kind or provider), nothing is released ([`Error::Inconsistent`]).
+//!
+//! A credential may instead name an external source ([`ExternalRef`]: 1Password, Bitwarden, KeePassXC, VAULT-102).
+//! Its record then holds the reference and the scope but no secret, and the index only the provider name. The secret
+//! is fetched by [`CredentialStore::release_for_host`] after the scope check, never cached, and a provider failure
+//! is an error (there is no other secret to fall back to).
 //!
 //! A credential whose secret a server rejected (askpass saw a second password prompt, Fable DES-005 B3) can be marked
 //! with [`CredentialStore::mark_rejected`]; it is then not auto-released by any connection until it is rotated or
 //! the user confirms it ([`CredentialStore::confirm`]). The mark lives in memory only.
 
+use crate::external::{BitwardenField, ExternalRef, FetchContext, ProviderKind, Providers};
 use crate::{Error, Result, Secret, SecretStore, check_id};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use zeroize::Zeroizing;
 
 /// What the secret is used for.
@@ -46,6 +53,8 @@ pub struct Credential {
     /// "Confirm with Touch ID before use": enforced by an app-level LocalAuthentication gate (not implemented yet),
     /// not by a keychain access-control list (that needs a signed build, Fable DES-005 B5).
     pub require_presence: bool,
+    /// Where the secret lives when it isn't in the keychain record (fetched at release time, never cached).
+    pub source: Option<ExternalRef>,
 }
 
 impl Credential {
@@ -58,6 +67,7 @@ impl Credential {
             kind,
             hosts: Vec::new(),
             require_presence: false,
+            source: None,
         }
     }
 
@@ -72,6 +82,7 @@ impl Credential {
             label: self.label.clone(),
             kind: self.kind,
             require_presence: self.require_presence,
+            provider: self.source.as_ref().map(ExternalRef::kind),
         }
     }
 
@@ -95,6 +106,9 @@ impl Credential {
                 )));
             }
         }
+        if let Some(src) = &self.source {
+            src.validate_syntax()?;
+        }
         Ok(())
     }
 }
@@ -109,6 +123,9 @@ pub struct IndexEntry {
     pub kind: Kind,
     #[serde(default)]
     pub require_presence: bool,
+    /// Display hint only: the password manager that holds the secret (the reference itself is in the keychain).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<ProviderKind>,
 }
 
 impl IndexEntry {
@@ -198,21 +215,37 @@ pub fn host_matches(pattern: &str, host: &str) -> bool {
 
 /// The keychain item value: `"MXK" 0x01 | kind u8 | has_user u8 [| u16 len | user] | u16 n | (u16 len | host)* |
 /// u32 len | secret`, all integers big-endian, nothing after the secret. Built and parsed in zeroizing buffers.
+///
+/// Version 2 (`"MXK" 0x02`, only written for credentials with an external source) inserts the source after the hosts:
+/// `source u8` (0 none, 1 1Password, 2 Bitwarden, 3 KeePassXC) followed by its fields: 1Password `u16 len | ref`;
+/// Bitwarden `u16 len | id | field u8` (0 = password); KeePassXC `u16 len | database path | u16 len | entry path`.
+/// With a source, the secret length is 0.
 struct Record {
     kind: Kind,
     username: Option<String>,
     hosts: Vec<String>,
+    source: Option<ExternalRef>,
     secret: Secret,
 }
 
 const RECORD_MAGIC: &[u8; 4] = b"MXK\x01";
+const RECORD_MAGIC_V2: &[u8; 4] = b"MXK\x02";
+
+fn push_text(out: &mut Vec<u8>, s: &str) {
+    out.extend_from_slice(&(s.len() as u16).to_be_bytes());
+    out.extend_from_slice(s.as_bytes());
+}
 
 impl Record {
     fn encode(&self) -> Secret {
         let mut out = Zeroizing::new(Vec::with_capacity(
             64 + self.secret.len() + self.hosts.iter().map(|h| h.len() + 2).sum::<usize>(),
         ));
-        out.extend_from_slice(RECORD_MAGIC);
+        out.extend_from_slice(if self.source.is_some() {
+            RECORD_MAGIC_V2
+        } else {
+            RECORD_MAGIC
+        });
         out.push(match self.kind {
             Kind::Password => 0,
             Kind::KeyPassphrase => 1,
@@ -229,6 +262,26 @@ impl Record {
         for h in &self.hosts {
             out.extend_from_slice(&(h.len() as u16).to_be_bytes());
             out.extend_from_slice(h.as_bytes());
+        }
+        if let Some(src) = &self.source {
+            out.push(src.kind().tag());
+            match src {
+                ExternalRef::OnePassword { item_ref } => push_text(&mut out, item_ref),
+                ExternalRef::Bitwarden { item_id, field } => {
+                    push_text(&mut out, item_id);
+                    out.push(match field {
+                        BitwardenField::Password => 0,
+                    });
+                }
+                ExternalRef::KeePassXc {
+                    database_path,
+                    entry_path,
+                } => {
+                    // Validated as UTF-8 before a record is ever built.
+                    push_text(&mut out, database_path.to_str().unwrap_or_default());
+                    push_text(&mut out, entry_path);
+                }
+            }
         }
         out.extend_from_slice(&(self.secret.len() as u32).to_be_bytes());
         out.extend_from_slice(self.secret.expose());
@@ -252,9 +305,11 @@ impl Record {
             Error::Backend(format!("keychain record for `{id}` is malformed ({what})"))
         };
         let mut r = Reader(blob.expose());
-        if r.take(4).ok_or_else(|| bad("short"))? != RECORD_MAGIC {
-            return Err(bad("unknown format or version"));
-        }
+        let v2 = match r.take(4).ok_or_else(|| bad("short"))? {
+            m if m == RECORD_MAGIC => false,
+            m if m == RECORD_MAGIC_V2 => true,
+            _ => return Err(bad("unknown format or version")),
+        };
         let kind = match r.u8().ok_or_else(|| bad("short"))? {
             0 => Kind::Password,
             1 => Kind::KeyPassphrase,
@@ -278,8 +333,40 @@ impl Record {
         for _ in 0..n {
             hosts.push(text(&mut r)?);
         }
+        let source = if v2 {
+            match r.u8().ok_or_else(|| bad("short"))? {
+                0 => None,
+                1 => Some(ExternalRef::OnePassword {
+                    item_ref: text(&mut r)?,
+                }),
+                2 => {
+                    let item_id = text(&mut r)?;
+                    let field = match r.u8().ok_or_else(|| bad("short"))? {
+                        0 => BitwardenField::Password,
+                        _ => return Err(bad("bitwarden field")),
+                    };
+                    Some(ExternalRef::Bitwarden { item_id, field })
+                }
+                3 => {
+                    let database_path = PathBuf::from(text(&mut r)?);
+                    let entry_path = text(&mut r)?;
+                    Some(ExternalRef::KeePassXc {
+                        database_path,
+                        entry_path,
+                    })
+                }
+                _ => return Err(bad("source")),
+            }
+        } else {
+            None
+        };
         let len = r.u32().ok_or_else(|| bad("short"))? as usize;
-        if len == 0 || len > MAX_SECRET {
+        let len_ok = if source.is_some() {
+            len == 0
+        } else {
+            len > 0 && len <= MAX_SECRET
+        };
+        if !len_ok {
             return Err(bad("secret length"));
         }
         let secret = Secret::from_slice(r.take(len).ok_or_else(|| bad("short"))?);
@@ -290,13 +377,15 @@ impl Record {
             kind,
             username,
             hosts,
+            source,
             secret,
         };
-        // The record is authoritative, so it gets the same validation as user input.
+        // The record is authoritative, so it gets the same validation as user input (source: syntax only).
         let mut probe = Credential::new("x", rec.kind);
         probe.id = id.to_string();
         probe.username = rec.username.clone();
         probe.hosts = rec.hosts.clone();
+        probe.source = rec.source.clone();
         probe.validate().map_err(|_| bad("invalid scope"))?;
         Ok(rec)
     }
@@ -345,6 +434,7 @@ pub struct CredentialStore<S: SecretStore> {
     index: Vec<IndexEntry>,
     secrets: S,
     rejected: HashSet<String>,
+    providers: Arc<Providers>,
 }
 
 impl<S: SecretStore> std::fmt::Debug for CredentialStore<S> {
@@ -421,7 +511,19 @@ impl<S: SecretStore> CredentialStore<S> {
             index,
             secrets,
             rejected: HashSet::new(),
+            providers: Arc::new(Providers::system()),
         })
+    }
+
+    /// Replaces the external providers (tests, or a policy that pins executables). Default: [`Providers::system`].
+    pub fn with_providers(mut self, providers: Arc<Providers>) -> CredentialStore<S> {
+        self.providers = providers;
+        self
+    }
+
+    /// The external providers, e.g. for the UI's Test button.
+    pub fn providers(&self) -> &Arc<Providers> {
+        &self.providers
     }
 
     pub fn path(&self) -> &Path {
@@ -452,7 +554,7 @@ impl<S: SecretStore> CredentialStore<S> {
             .get(id)?
             .ok_or_else(|| Error::MissingSecret(id.to_string()))?;
         let rec = Record::decode(id, &blob)?;
-        if rec.kind != entry.kind {
+        if rec.kind != entry.kind || rec.source.as_ref().map(ExternalRef::kind) != entry.provider {
             return Err(Error::Inconsistent(id.to_string()));
         }
         Ok((entry, rec))
@@ -469,6 +571,7 @@ impl<S: SecretStore> CredentialStore<S> {
             kind: rec.kind,
             hosts: rec.hosts,
             require_presence: e.require_presence,
+            source: rec.source,
         })
     }
 
@@ -483,15 +586,35 @@ impl<S: SecretStore> CredentialStore<S> {
     }
 
     /// The secret, without any host check (e.g. a key passphrase, which never leaves the machine). Use
-    /// [`CredentialStore::release_for_host`] for anything sent to a server.
+    /// [`CredentialStore::release_for_host`] for anything sent to a server. An external source is fetched with the
+    /// default [`FetchContext`] (no unlock prompt, so KeePassXC fails with [`Error::Locked`]); see
+    /// [`CredentialStore::secret_with`].
     pub fn secret(&self, id: &str) -> Result<Secret> {
-        Ok(self.record(id)?.1.secret)
+        self.secret_with(id, &FetchContext::default())
+    }
+
+    /// [`CredentialStore::secret`] with a fetch context (timeout, cancel, unlock prompt) for external sources.
+    pub fn secret_with(&self, id: &str, ctx: &FetchContext<'_>) -> Result<Secret> {
+        let (_, rec) = self.record(id)?;
+        self.resolve(rec, ctx)
     }
 
     /// The user name and secret for an automatic release to `host`. Refused when the host is outside the keychain
     /// record's scope, when the credential is marked rejected, or when index and record disagree.
     /// The caller still enforces `require_presence` (app-level gate) and the askpass prompt checks.
+    /// See [`CredentialStore::release_for_host_with`] for external sources that need an unlock prompt.
     pub fn release_for_host(&self, id: &str, host: &str) -> Result<Release> {
+        self.release_for_host_with(id, host, &FetchContext::default())
+    }
+
+    /// [`CredentialStore::release_for_host`] with a fetch context. The scope is checked first; only then is an
+    /// external provider asked. A provider failure is an error, never a fallback to another secret.
+    pub fn release_for_host_with(
+        &self,
+        id: &str,
+        host: &str,
+        ctx: &FetchContext<'_>,
+    ) -> Result<Release> {
         if self.rejected.contains(id) {
             return Err(Error::Rejected(id.to_string()));
         }
@@ -502,10 +625,25 @@ impl<S: SecretStore> CredentialStore<S> {
                 host: host.to_string(),
             });
         }
-        Ok(Release {
-            username: rec.username,
-            secret: rec.secret,
-        })
+        let username = rec.username.clone();
+        let secret = self.resolve(rec, ctx)?;
+        Ok(Release { username, secret })
+    }
+
+    /// The record's own secret, or the external one fetched now (checked like a stored secret).
+    fn resolve(&self, rec: Record, ctx: &FetchContext<'_>) -> Result<Secret> {
+        let Some(src) = &rec.source else {
+            return Ok(rec.secret);
+        };
+        let secret = self.providers.fetch(src, ctx)?;
+        check_credential_secret(&secret).map_err(|_| {
+            Error::Provider(format!(
+                "{} returned a value of {} bytes; a password must be 1-{MAX_SECRET} bytes",
+                src.kind(),
+                secret.len()
+            ))
+        })?;
+        Ok(secret)
     }
 
     /// Marks the stored secret as rejected by a server (askpass `Event::Rejected`): no automatic release until
@@ -527,7 +665,27 @@ impl<S: SecretStore> CredentialStore<S> {
 
     /// Adds a credential (a fresh id is assigned). The keychain record is written first; if that fails, nothing is
     /// saved. If saving the index then fails, the keychain item is deleted again.
-    pub fn add(&mut self, mut credential: Credential, secret: &Secret) -> Result<String> {
+    pub fn add(&mut self, credential: Credential, secret: &Secret) -> Result<String> {
+        if credential.source.is_some() {
+            return Err(Error::Invalid(
+                "this credential's secret lives in a password manager; use add_external".into(),
+            ));
+        }
+        check_credential_secret(secret)?;
+        self.insert(credential, Secret::from_slice(secret.expose()))
+    }
+
+    /// Adds a credential whose secret lives in an external password manager (`credential.source` must be set and
+    /// valid; a KeePassXC database must exist). Nothing is fetched: use the provider's Test first.
+    pub fn add_external(&mut self, credential: Credential) -> Result<String> {
+        let Some(src) = &credential.source else {
+            return Err(Error::Invalid("no external source given".into()));
+        };
+        src.validate()?;
+        self.insert(credential, Secret::new(Vec::new()))
+    }
+
+    fn insert(&mut self, mut credential: Credential, secret: Secret) -> Result<String> {
         if self.index.len() >= MAX_CREDENTIALS {
             return Err(Error::Invalid(format!(
                 "at most {MAX_CREDENTIALS} credentials"
@@ -539,12 +697,12 @@ impl<S: SecretStore> CredentialStore<S> {
         }
         credential.id = id.clone();
         credential.validate()?;
-        check_credential_secret(secret)?;
         let rec = Record {
             kind: credential.kind,
             username: credential.username.clone(),
             hosts: credential.hosts.clone(),
-            secret: Secret::from_slice(secret.expose()),
+            source: credential.source.clone(),
+            secret,
         };
         self.secrets.set(&id, &rec.encode_checked()?)?;
         self.index.push(credential.index_entry());
@@ -561,6 +719,12 @@ impl<S: SecretStore> CredentialStore<S> {
     pub fn rotate(&mut self, id: &str, secret: &Secret) -> Result<()> {
         check_credential_secret(secret)?;
         let (_, mut rec) = self.record(id)?;
+        if let Some(src) = &rec.source {
+            return Err(Error::Invalid(format!(
+                "this secret lives in {}; change it there",
+                src.kind()
+            )));
+        }
         rec.secret = Secret::from_slice(secret.expose());
         self.secrets.set(id, &rec.encode_checked()?)?;
         self.rejected.remove(id);
@@ -597,11 +761,24 @@ impl<S: SecretStore> CredentialStore<S> {
         credential.id = id.to_string();
         credential.validate()?;
         let (_, old_rec) = self.record(id)?;
+        let secret = match (&old_rec.source, &credential.source) {
+            (_, Some(src)) => {
+                src.validate()?;
+                Secret::new(Vec::new())
+            }
+            (None, None) => Secret::from_slice(old_rec.secret.expose()),
+            (Some(_), None) => {
+                return Err(Error::Invalid(
+                    "this credential has no stored secret; create a new credential to keep the secret in the keychain".into(),
+                ));
+            }
+        };
         let new_rec = Record {
             kind: credential.kind,
             username: credential.username.clone(),
             hosts: credential.hosts.clone(),
-            secret: Secret::from_slice(old_rec.secret.expose()),
+            source: credential.source.clone(),
+            secret,
         };
         self.secrets.set(id, &new_rec.encode_checked()?)?;
         let old = std::mem::replace(&mut self.index[pos], credential.index_entry());
@@ -1045,6 +1222,347 @@ mod tests {
         );
         s.mark_rejected("c-unknown");
         assert!(!s.is_rejected("c-unknown"));
+    }
+
+    // ---------- External sources (VAULT-102) ----------
+
+    use crate::external::{
+        BitwardenField, ExternalRef, FetchContext, Provider, ProviderKind, Providers, Version,
+    };
+
+    const CANARY: &str = "CANARY-EXT-5eb63bbbe0";
+
+    /// An in-process provider that counts fetches and returns a fixed answer.
+    struct FakeProvider {
+        kind: ProviderKind,
+        calls: Arc<AtomicUsize>,
+        answer: fn() -> Result<Secret>,
+    }
+
+    impl Provider for FakeProvider {
+        fn kind(&self) -> ProviderKind {
+            self.kind
+        }
+        fn available(&self) -> Result<Version> {
+            Ok(Version {
+                provider: self.kind,
+                path: PathBuf::from("/fake"),
+                version: "fake".into(),
+            })
+        }
+        fn fetch(&self, r: &ExternalRef, _ctx: &FetchContext<'_>) -> Result<Secret> {
+            assert_eq!(r.kind(), self.kind);
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            (self.answer)()
+        }
+    }
+
+    fn fake_providers(answer: fn() -> Result<Secret>) -> (Arc<Providers>, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mk = |kind| -> Box<dyn Provider> {
+            Box::new(FakeProvider {
+                kind,
+                calls: calls.clone(),
+                answer,
+            })
+        };
+        (
+            Arc::new(Providers::new(
+                mk(ProviderKind::OnePassword),
+                mk(ProviderKind::Bitwarden),
+                mk(ProviderKind::KeePassXc),
+            )),
+            calls,
+        )
+    }
+
+    fn op_credential() -> Credential {
+        let mut c = Credential::new("Core switches (1Password)", Kind::Password);
+        c.username = Some("netops".into());
+        c.hosts = vec!["*.core.example".into()];
+        c.source = Some(ExternalRef::OnePassword {
+            item_ref: "op://Network/core-sw/password".into(),
+        });
+        c
+    }
+
+    #[test]
+    fn external_source_lives_in_the_keychain_record_and_the_index_only_names_the_provider() {
+        let p = tmp("ext-roundtrip");
+        let store = TestStore::default();
+        let (providers, _) = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
+        let mut s = CredentialStore::load(&p, &store)
+            .expect("load")
+            .with_providers(providers.clone());
+        let id = s.add_external(op_credential()).expect("add");
+        let mut bw = Credential::new("Bitwarden one", Kind::Password);
+        bw.source = Some(ExternalRef::Bitwarden {
+            item_id: "0b2c5f3e-1a2b-4c3d-9e8f-0123456789ab".into(),
+            field: BitwardenField::Password,
+        });
+        let id_bw = s.add_external(bw).expect("add bw");
+
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("provider = \"onepassword\""), "{text}");
+        assert!(text.contains("provider = \"bitwarden\""), "{text}");
+        for needle in ["op://", "core-sw", "Network", "0b2c5f3e", "netops", CANARY] {
+            assert!(!text.contains(needle), "{needle} leaked into the index");
+        }
+
+        store.gets.store(0, Ordering::SeqCst);
+        let s2 = CredentialStore::load(&p, &store)
+            .expect("reload")
+            .with_providers(providers);
+        assert_eq!(
+            s2.get(&id).expect("row").provider,
+            Some(ProviderKind::OnePassword)
+        );
+        assert_eq!(
+            store.gets.load(Ordering::SeqCst),
+            0,
+            "listing read the keychain"
+        );
+        assert_eq!(
+            s2.details(&id).expect("details").source,
+            op_credential().source
+        );
+        assert_eq!(
+            s2.details(&id_bw)
+                .expect("details")
+                .source
+                .map(|r| r.kind()),
+            Some(ProviderKind::Bitwarden)
+        );
+        // A stored credential keeps the v1 record format (older builds can still read it).
+        let plain = s
+            .add(sample(), &Secret::from_slice(b"pw"))
+            .expect("add plain");
+        assert_eq!(
+            &store.get(&plain).expect("get").expect("some").expose()[..4],
+            b"MXK\x01"
+        );
+        assert_eq!(
+            &store.get(&id).expect("get").expect("some").expose()[..4],
+            b"MXK\x02"
+        );
+    }
+
+    #[test]
+    fn scope_is_checked_before_the_provider_is_asked() {
+        let p = tmp("ext-scope");
+        let (providers, calls) = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
+        let mut s = CredentialStore::load(&p, MemoryStore::new())
+            .expect("load")
+            .with_providers(providers);
+        let id = s.add_external(op_credential()).expect("add");
+
+        let e = s
+            .release_for_host(&id, "evil.example")
+            .expect_err("out of scope");
+        assert!(matches!(e, Error::HostNotAllowed { .. }));
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "provider asked for an out-of-scope host"
+        );
+
+        s.mark_rejected(&id);
+        assert!(matches!(
+            s.release_for_host(&id, "sw1.core.example"),
+            Err(Error::Rejected(_))
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        s.confirm(&id);
+
+        let r = s
+            .release_for_host(&id, "sw1.core.example")
+            .expect("release");
+        assert_eq!(r.secret.expose(), CANARY.as_bytes());
+        assert_eq!(r.username.as_deref(), Some("netops"));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(!format!("{r:?}").contains(CANARY));
+        // Never cached: every release asks again.
+        drop(r);
+        s.release_for_host(&id, "sw1.core.example").expect("again");
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn provider_failure_is_an_error_never_a_fallback() {
+        let p = tmp("ext-fail");
+        let (providers, calls) =
+            fake_providers(|| Err(Error::Locked("1Password is locked".into())));
+        let mut s = CredentialStore::load(&p, MemoryStore::new())
+            .expect("load")
+            .with_providers(providers);
+        let id = s.add_external(op_credential()).expect("add");
+        assert!(matches!(
+            s.release_for_host(&id, "sw1.core.example"),
+            Err(Error::Locked(_))
+        ));
+        assert!(matches!(s.secret(&id), Err(Error::Locked(_))));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+        // Oversized or empty answers are refused like a stored secret would be, without echoing the value.
+        let (providers, _) = fake_providers(|| {
+            Ok(Secret::new(
+                CANARY.repeat(MAX_SECRET / CANARY.len() + 1).into_bytes(),
+            ))
+        });
+        let mut s = CredentialStore::load(tmp("ext-big"), MemoryStore::new())
+            .expect("load")
+            .with_providers(providers);
+        let id = s.add_external(op_credential()).expect("add");
+        let e = s
+            .release_for_host(&id, "sw1.core.example")
+            .expect_err("too big");
+        assert!(matches!(e, Error::Provider(_)), "{e:?}");
+        assert!(!e.to_string().contains(CANARY));
+        assert!(!format!("{e:?}").contains(CANARY));
+
+        let (providers, _) = fake_providers(|| Ok(Secret::new(Vec::new())));
+        let mut s = CredentialStore::load(tmp("ext-empty"), MemoryStore::new())
+            .expect("load")
+            .with_providers(providers);
+        let id = s.add_external(op_credential()).expect("add");
+        assert!(matches!(
+            s.release_for_host(&id, "sw1.core.example"),
+            Err(Error::Provider(_))
+        ));
+    }
+
+    #[test]
+    fn external_credentials_reject_stored_secret_operations() {
+        let p = tmp("ext-ops");
+        let (providers, _) = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = CredentialStore::load(&p, MemoryStore::new())
+            .expect("load")
+            .with_providers(providers);
+        // `add` with a source and `add_external` without one are both mistakes.
+        assert!(matches!(
+            s.add(op_credential(), &Secret::from_slice(b"pw")),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(s.add_external(sample()), Err(Error::Invalid(_))));
+        let mut bad = op_credential();
+        bad.source = Some(ExternalRef::OnePassword {
+            item_ref: "op://only/two".into(),
+        });
+        assert!(matches!(s.add_external(bad), Err(Error::Invalid(_))));
+        let mut missing_db = op_credential();
+        missing_db.source = Some(ExternalRef::KeePassXc {
+            database_path: std::env::temp_dir().join("myxterm-no-such-db.kdbx"),
+            entry_path: "e".into(),
+        });
+        assert!(matches!(s.add_external(missing_db), Err(Error::Invalid(_))));
+        assert!(s.list().is_empty(), "nothing saved after refused adds");
+
+        let id = s.add_external(op_credential()).expect("add");
+        let e = s
+            .rotate(&id, &Secret::from_slice(b"new"))
+            .expect_err("rotate external");
+        assert!(e.to_string().contains("1Password"), "{e}");
+        // Switching to keychain storage needs a secret, so it's refused.
+        let mut plain = op_credential();
+        plain.source = None;
+        assert!(matches!(s.update(&id, plain), Err(Error::Invalid(_))));
+        // Changing the reference is fine.
+        let mut moved = op_credential();
+        moved.source = Some(ExternalRef::OnePassword {
+            item_ref: "op://Network/core-sw-2/password".into(),
+        });
+        s.update(&id, moved.clone()).expect("update ref");
+        assert_eq!(s.details(&id).expect("details").source, moved.source);
+
+        // A stored credential can be pointed at a password manager; its old secret is dropped.
+        let plain_id = s
+            .add(sample(), &Secret::from_slice(b"old-stored-secret"))
+            .expect("add plain");
+        let mut to_ext = sample();
+        to_ext.source = op_credential().source;
+        s.update(&plain_id, to_ext).expect("to external");
+        assert_eq!(
+            s.get(&plain_id).expect("row").provider,
+            Some(ProviderKind::OnePassword)
+        );
+        assert_eq!(
+            s.release_for_host(&plain_id, "fw1.lab.example")
+                .expect("release")
+                .secret
+                .expose(),
+            b"x"
+        );
+    }
+
+    #[test]
+    fn index_provider_hint_disagreeing_with_the_record_releases_nothing() {
+        let p = tmp("ext-inconsistent");
+        let store = MemoryStore::new();
+        let (providers, calls) = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = CredentialStore::load(&p, &store)
+            .expect("load")
+            .with_providers(providers.clone());
+        let id = s.add_external(op_credential()).expect("add");
+        let plain = s.add(sample(), &Secret::from_slice(b"pw")).expect("add");
+        let text = std::fs::read_to_string(&p).expect("read");
+        // Drop the hint from the external row, and add one to the stored row.
+        let edited = text
+            .replacen("provider = \"onepassword\"\n", "", 1)
+            .replacen(
+                &format!("id = \"{plain}\"\n"),
+                &format!("id = \"{plain}\"\nprovider = \"bitwarden\"\n"),
+                1,
+            );
+        assert_ne!(edited, text);
+        std::fs::write(&p, edited).expect("write");
+        let s2 = CredentialStore::load(&p, &store)
+            .expect("reload")
+            .with_providers(providers);
+        for (cid, host) in [(&id, "sw1.core.example"), (&plain, "fw1.lab.example")] {
+            assert!(
+                matches!(s2.release_for_host(cid, host), Err(Error::Inconsistent(_))),
+                "{cid}"
+            );
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn malformed_v2_records_are_errors() {
+        let p = tmp("ext-malformed");
+        let store = MemoryStore::new();
+        let (providers, calls) = fake_providers(|| Ok(Secret::from_slice(b"x")));
+        let mut s = CredentialStore::load(&p, &store)
+            .expect("load")
+            .with_providers(providers);
+        let id = s.add_external(op_credential()).expect("add");
+        let good = Secret::from_slice(store.get(&id).expect("get").expect("some").expose());
+        let tamper = |f: &dyn Fn(&mut Vec<u8>)| {
+            let mut b = good.expose().to_vec();
+            f(&mut b);
+            store.set(&id, &Secret::new(b)).expect("set");
+            s.release_for_host(&id, "sw1.core.example")
+        };
+        // A secret smuggled next to an external source.
+        assert!(matches!(
+            tamper(&|b| {
+                let n = b.len();
+                b[n - 1] = 1;
+                b.push(b'z');
+            }),
+            Err(Error::Backend(_))
+        ));
+        // Unknown provider tag / a reference that fails validation.
+        let tag_at = good.expose().len() - 4 - 2 - "op://Network/core-sw/password".len() - 1;
+        assert!(matches!(tamper(&|b| b[tag_at] = 9), Err(Error::Backend(_))));
+        assert!(matches!(
+            tamper(&|b| {
+                let start = tag_at + 3;
+                b[start..start + 5].copy_from_slice(b"xx://");
+            }),
+            Err(Error::Backend(_))
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
     #[test]

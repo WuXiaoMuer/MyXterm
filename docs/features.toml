@@ -2448,10 +2448,19 @@ id = "VAULT-102"
 name = "External secret providers resolved at connect time (1Password, Bitwarden, KeePassXC CLIs; structured args), never cached to disk"
 area = "vault"
 tier = "P0"
-status = "planned"
+status = "partial"
 wave = 2
-test_status = "none"
+test_status = "partial"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. A credential's source (1Password `op://` ref, Bitwarden item UUID, KeePassXC .kdbx + entry path) is stored in the keychain record with the host scope; `credentials.toml` holds only the provider name, and an index/record provider mismatch releases nothing (unit tests). [all]
+2. Release checks the scope first and only then runs the provider; a provider failure (not installed, locked, timeout, non-zero exit, empty or oversized output) is an error and never falls back to another secret; nothing is cached between releases (unit tests with a counting fake provider). [all]
+3. The vendor CLI runs with structured argv, a cleared environment plus an allowlist (no NODE_OPTIONS, LD_PRELOAD, DYLD_*), its own process group killed on timeout/cancel (no orphans), stdout capped at 4 KiB and never logged, stderr stripped of control/bidi characters, redacted and capped (fake-CLI tests, Unix). [all]
+4. MyXterm never takes a provider master password: 1Password via app integration, Bitwarden only with an existing BW_SESSION (else Locked with a `bw unlock` hint), KeePassXC's database password from a one-time masked prompt to the child's stdin only, never argv or env (fake-CLI test asserts it). [all]
+5. Test in the Credentials tab shows the resolved executable path and version and "OK, secret received (N characters)", never the value. [all]
+6. Verified against the real op, bw and keepassxc-cli on macOS, Windows and Linux with throw-away vaults. [all; not done]
+'''
+notes = "v0.3 (2026-11-27): crates/vault/src/external.rs (ExternalRef, Provider trait, CliProvider, Providers, FetchContext with timeout/cancel/unlock prompt, test_source); record format MXK v2 for external credentials, v1 unchanged for stored ones; CredentialStore::add_external, release_for_host_with, secret_with. Credentials tab: \"Secret comes from\" chips, reference fields, Test off the UI thread, provider plate in the list. Not done: real-CLI verification (none of op/bw/keepassxc-cli is installed on the dev Mac), Windows/Linux runtime (cross-checked only), app-wide broker prompt for KeePassXC at connect (only the Test field exists), Bitwarden TOTP, editing an existing credential's source in the UI, release wiring into connect (shared with VAULT-101)."
 
 [[feature]]
 id = "SESS-110"

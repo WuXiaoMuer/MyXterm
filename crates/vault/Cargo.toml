@@ -2,7 +2,7 @@
 name = "myxterm-vault"
 version = "0.1.0"
 publish = false
-description = "MyXterm secrets: OS keychain store, named credentials metadata, SSH_ASKPASS broker"
+description = "MyXterm secrets: OS keychain store, named credentials metadata, SSH_ASKPASS broker, external password-manager sources"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -15,7 +15,7 @@ getrandom = "0.3"
 
 [target.'cfg(unix)'.dependencies]
 subtle = "2.6"
-nix = { version = "0.31", default-features = false, features = ["socket", "user", "poll", "fs"] }
+nix = { version = "0.31", default-features = false, features = ["socket", "user", "poll", "fs", "signal"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"
