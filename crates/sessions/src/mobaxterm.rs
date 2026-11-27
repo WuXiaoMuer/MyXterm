@@ -347,6 +347,7 @@ impl Parser {
             environment: None,
             notes,
             origin: Origin::Saved,
+            ..Entry::default()
         });
     }
 

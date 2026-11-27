@@ -125,6 +125,7 @@ pub fn inventory() -> Vec<Entry> {
             environment: env.map(str::to_string),
             notes: None,
             origin: Origin::Saved,
+            ..Entry::default()
         })
         .collect()
 }

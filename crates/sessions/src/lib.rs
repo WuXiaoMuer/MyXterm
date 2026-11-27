@@ -22,7 +22,57 @@ pub enum Origin {
     SshConfig,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Session type (the icon row of the session editor). Only types that really work are listed; new ones are
+/// added together with their transport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    #[default]
+    Ssh,
+    /// Local shell on this machine (`host` unused).
+    Local,
+}
+
+impl Kind {
+    pub fn is_default(&self) -> bool {
+        *self == Kind::Ssh
+    }
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// "Advanced SSH settings" of the session editor. Every option maps to one structured `ssh -o` argument;
+/// nothing is passed through a shell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SshOptions {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub compression: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub x11: bool,
+    /// Agent forwarding (`ForwardAgent`): off by default, shown with a warning in the editor.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub agent_forwarding: bool,
+    /// `ServerAliveInterval` in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keepalive_secs: Option<u32>,
+    /// Command run on the remote instead of the login shell (`RemoteCommand`), e.g. `sudo -i`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_command: Option<String>,
+    /// `ConnectTimeout` in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connect_timeout_secs: Option<u32>,
+}
+
+impl SshOptions {
+    pub fn is_default(&self) -> bool {
+        *self == SshOptions::default()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     /// Stable id (kept across renames and moves).
@@ -46,6 +96,19 @@ pub struct Entry {
     pub environment: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Kind::is_default")]
+    pub kind: Kind,
+    /// Id of a named credential (username + secret held in the OS keychain), shared by many sessions.
+    /// The secret itself is never in this file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
+    #[serde(default, skip_serializing_if = "SshOptions::is_default")]
+    pub ssh: SshOptions,
+    /// Local shell sessions: start directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub favorite: bool,
     #[serde(skip)]
     pub origin: Origin,
 }
@@ -200,6 +263,91 @@ impl Store {
         Ok((added, dup))
     }
 
+    pub fn get(&self, id: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.id == id)
+    }
+
+    /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown.
+    pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
+        let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
+            return Ok(false);
+        };
+        *slot = Entry {
+            origin: Origin::Saved,
+            ..entry
+        };
+        self.save()?;
+        Ok(true)
+    }
+
+    /// Copies a session as "<name> (copy)" next to the original. Returns the new id.
+    pub fn duplicate(&mut self, id: &str) -> Result<Option<String>, Error> {
+        let Some(mut e) = self.get(id).cloned() else {
+            return Ok(None);
+        };
+        e.name = format!("{} (copy)", e.name);
+        self.add(e).map(Some)
+    }
+
+    /// Distinct folder paths (every prefix included), sorted, for folder pickers and the tree.
+    pub fn folders(&self) -> Vec<Vec<String>> {
+        let mut out: Vec<Vec<String>> = Vec::new();
+        for e in &self.entries {
+            for n in 1..=e.folder.len() {
+                let p = e.folder[..n].to_vec();
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// Renames the folder at `path` (last component) for every session inside it, sub-folders included.
+    /// Returns how many sessions moved.
+    pub fn rename_folder(&mut self, path: &[String], new_name: &str) -> Result<usize, Error> {
+        let new_name = new_name.trim();
+        if path.is_empty() || new_name.is_empty() || new_name.contains('/') {
+            return Ok(0);
+        }
+        let mut n = 0;
+        for e in &mut self.entries {
+            if e.folder.starts_with(path) {
+                e.folder[path.len() - 1] = new_name.to_string();
+                n += 1;
+            }
+        }
+        if n > 0 {
+            self.save()?;
+        }
+        Ok(n)
+    }
+
+    /// Moves sessions into `folder` (drag and drop, "Move to…").
+    pub fn move_to(&mut self, ids: &[String], folder: &[String]) -> Result<usize, Error> {
+        let mut n = 0;
+        for e in &mut self.entries {
+            if ids.contains(&e.id) && e.folder != folder {
+                e.folder = folder.to_vec();
+                n += 1;
+            }
+        }
+        if n > 0 {
+            self.save()?;
+        }
+        Ok(n)
+    }
+
+    /// Ids of every session in `path` and its sub-folders (for "Open all" and folder delete confirmation).
+    pub fn in_folder(&self, path: &[String]) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter(|e| e.folder.starts_with(path))
+            .map(|e| e.id.clone())
+            .collect()
+    }
+
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
         let before = self.entries.len();
         self.entries.retain(|e| e.id != id);
@@ -235,17 +383,11 @@ impl Store {
 /// A new saved-session entry (id assigned by [`Store::add`]).
 pub fn entry(name: &str, host: &str, user: Option<&str>, port: Option<u16>) -> Entry {
     Entry {
-        id: String::new(),
         name: name.to_string(),
-        folder: Vec::new(),
         host: host.to_string(),
         user: user.map(str::to_string),
         port,
-        jump: None,
-        identity_file: None,
-        environment: None,
-        notes: None,
-        origin: Origin::Saved,
+        ..Entry::default()
     }
 }
 
@@ -320,6 +462,56 @@ mod tests {
         );
         assert_eq!(s.import(vec![a, b]).expect("re-import"), (0, 2));
         assert_eq!(Store::load(&p).expect("reload").entries().len(), 2);
+    }
+
+    #[test]
+    fn update_duplicate_and_folder_ops() {
+        let p = tmp("folders");
+        let mut s = Store::load(&p).expect("load");
+        let mut a = entry("a", "host-a", None, None);
+        a.folder = vec!["DC".into(), "FW".into()];
+        let a = s.add(a).expect("add");
+        let mut b = entry("b", "host-b", None, None);
+        b.folder = vec!["DC".into()];
+        let b = s.add(b).expect("add");
+        assert_eq!(
+            s.folders(),
+            vec![vec!["DC".to_string()], vec!["DC".into(), "FW".into()]]
+        );
+
+        let mut e = s.get(&a).cloned().expect("get");
+        e.ssh.compression = true;
+        e.credential = Some("cred-1".into());
+        assert!(s.update(e).expect("update"));
+        let c = s.duplicate(&a).expect("dup").expect("id");
+        assert_eq!(s.get(&c).expect("copy").name, "a (copy)");
+        assert!(s.get(&c).expect("copy").ssh.compression);
+
+        assert_eq!(s.rename_folder(&["DC".into()], "East").expect("rename"), 3);
+        assert_eq!(s.in_folder(&["East".into(), "FW".into()]).len(), 2);
+        assert_eq!(s.move_to(std::slice::from_ref(&b), &[]).expect("move"), 1);
+
+        let r = Store::load(&p).expect("reload");
+        assert!(r.get(&b).expect("b").folder.is_empty());
+        assert_eq!(r.get(&a).expect("a").credential.as_deref(), Some("cred-1"));
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("compression = true"));
+        assert!(!text.contains("x11"), "defaults are not written");
+        assert!(!text.contains("kind"), "ssh is the default kind");
+    }
+
+    #[test]
+    fn v1_files_without_new_fields_still_load() {
+        let p = tmp("v1");
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n",
+        )
+        .expect("write");
+        let s = Store::load(&p).expect("load");
+        assert_eq!(s.entries()[0].kind, Kind::Ssh);
+        assert!(s.entries()[0].ssh.is_default());
     }
 
     #[test]
