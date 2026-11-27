@@ -21,6 +21,7 @@ pub fn fonts() -> Vec<Cow<'static, [u8]>> {
 
 icons!(
     "arrow-down",
+    "arrow-right",
     "arrow-up",
     "bolt",
     "check",
@@ -29,6 +30,7 @@ icons!(
     "chevron-right",
     "chevron-up",
     "clock",
+    "columns",
     "contrast",
     "close",
     "copy",
@@ -71,6 +73,7 @@ icons!(
     "status-ok",
     "sun",
     "theme",
+    "trash",
     "terminal",
     "upload",
 );

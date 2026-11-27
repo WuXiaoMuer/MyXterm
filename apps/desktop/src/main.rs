@@ -7,6 +7,7 @@ mod app_settings;
 mod assets;
 mod auth_card;
 mod backends;
+mod commander;
 mod connect;
 mod credentials_view;
 mod file_conn;
@@ -76,6 +77,7 @@ actions!(
         OpenTunnels,
         SendBreak,
         OpenNetTools,
+        OpenCommander,
         FocusNextControl,
         FocusPrevControl,
         ThemeSystem,

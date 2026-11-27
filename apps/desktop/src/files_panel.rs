@@ -451,6 +451,8 @@ pub enum FilesEvent {
     OpenTerminalHere(String),
     /// [`FilesPanel::sftp`] changed (the dock follows it: files_auto).
     SftpChanged,
+    /// "Open in Commander" was pressed in the dock header.
+    OpenCommander,
 }
 
 impl gpui::EventEmitter<FilesEvent> for FilesPanel {}
@@ -1565,7 +1567,8 @@ fn text_button(id: &'static str, label: &'static str, primary: bool) -> gpui::St
 // ---------- Rendering ----------
 
 impl FilesPanel {
-    fn binding_header(&self) -> impl IntoElement {
+    fn binding_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let ready = self.conn == Conn::Ready;
         div()
             .id("files-binding")
             .h(px(HEADER_H))
@@ -1605,7 +1608,20 @@ impl FilesPanel {
                         d.child(plate(env_label(env), env_style(env).0, true))
                     })
                     .child(div().flex_1())
-                    .child(plate("SFTP".into(), color::TEXT_TERTIARY, false)),
+                    .child(plate("SFTP".into(), color::TEXT_TERTIARY, false))
+                    .child(
+                        // FTP_COMMANDER_R1 Q4: the Commander opens from the dock of the tab it is bound to.
+                        tool_button("files-commander", "columns", ready, false)
+                            .tooltip(tip(
+                                "Open in Commander: this computer and this host side by side, on this connection",
+                                &[],
+                            ))
+                            .when(ready, |d| {
+                                d.on_click(cx.listener(|_, _, _, cx| {
+                                    cx.emit(FilesEvent::OpenCommander)
+                                }))
+                            }),
+                    ),
             )
     }
 
@@ -3062,7 +3078,7 @@ impl Render for FilesPanel {
                     .size_full(),
                 ),
             )
-            .child(self.binding_header())
+            .child(self.binding_header(cx))
             .child(self.toolbar(cx))
             .child(self.path_row(window, cx))
             .children(self.notice_row(cx))

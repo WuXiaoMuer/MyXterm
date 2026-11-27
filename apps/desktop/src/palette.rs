@@ -339,6 +339,15 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenNetTools
         ),
+        // SFTP-005: the Session menu is at its 12-row cap, so this lives in Tools (and the palette, the dock header).
+        c!(
+            "a-commander",
+            "Tools",
+            "columns",
+            "Open in Commander",
+            "",
+            OpenCommander
+        ),
         c!("a-about", "Help", "info", "About MyXterm", "", OpenAbout),
     ]
 }
@@ -396,6 +405,7 @@ mod tests {
             "a-creds",
             "a-tunnels",
             "a-nettools",
+            "a-commander",
             "a-new",
             "a-connect",
             "a-split-r",
