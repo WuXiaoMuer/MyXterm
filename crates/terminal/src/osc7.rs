@@ -141,7 +141,16 @@ impl Osc7Scanner {
         while i < bytes.len() {
             if self.state == State::Ground {
                 // Fast path: nothing to do until the next ESC.
-                match bytes[i..].iter().position(|&b| b == 0x1b) {
+                // Escapes come every few bytes in colour output: try a short linear scan first, then SIMD
+                // `memchr` for long plain runs (measured: osc7_scanner_throughput).
+                let rest = &bytes[i..];
+                let near = rest.iter().take(16).position(|&b| b == 0x1b);
+                let found = near.or_else(|| {
+                    rest.get(16..)
+                        .and_then(|r| memchr::memchr(0x1b, r))
+                        .map(|p| p + 16)
+                });
+                match found {
                     Some(p) => {
                         i += p + 1;
                         self.state = State::Esc;
@@ -337,5 +346,33 @@ mod tests {
         assert!(!same_host("web01.other.net", &["web01.example.com"]));
         assert!(!same_host("", &["web01"]), "no host can't be trusted");
         assert!(!same_host("web01", &[""]));
+    }
+
+    /// Throughput probe for the PTY hot path (CLAUDE.md §4: measure first). Run with
+    /// `cargo test --profile fast -p myxterm-terminal osc7_scanner_throughput -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn osc7_scanner_throughput() {
+        use std::time::Instant;
+        let plain: Vec<u8> =
+            b"drwxr-xr-x  5 user staff  160 Nov 27 10:00 projects\r\n".repeat(1 << 20);
+        // Colour-heavy output (ls --color / htop style): an escape every ~12 bytes.
+        let ansi: Vec<u8> =
+            b"\x1b[01;34mprojects\x1b[0m  \x1b[32mrun.sh\x1b[0m\r\n".repeat(1 << 20);
+        for (name, data) in [("plain", &plain), ("ansi", &ansi)] {
+            let mut sc = Osc7Scanner::new();
+            let mut hits = 0usize;
+            let t = Instant::now();
+            for chunk in data.chunks(64 * 1024) {
+                sc.feed(chunk, |_| hits += 1);
+            }
+            let s = t.elapsed().as_secs_f64();
+            eprintln!(
+                "osc7 scan {name}: {:.0} MiB in {:.1} ms = {:.0} MiB/s (reports {hits})",
+                data.len() as f64 / 1048576.0,
+                s * 1e3,
+                data.len() as f64 / 1048576.0 / s
+            );
+        }
     }
 }

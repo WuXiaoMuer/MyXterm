@@ -8,6 +8,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+# SIMD byte search for the OSC 7 fast path on the PTY hot path (already in the lockfile).
+memchr = "2"
 alacritty_terminal = "0.26"
 
 [target.'cfg(unix)'.dependencies]

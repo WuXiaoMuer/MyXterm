@@ -3675,6 +3675,7 @@ name = "myxterm-terminal"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "memchr",
  "polling",
 ]
 
