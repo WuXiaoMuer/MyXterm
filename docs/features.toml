@@ -250,7 +250,7 @@ tier = "P0"
 status = "planned"
 test_status = "none"
 source = "UI_SPEC §12"
-notes = "Owner decision O-1 pending: proposed macOS in v1.0, Windows/Linux v1.x"
+notes = "Decided 2026-11-27 (autonomy grant): macOS VoiceOver in v1.0; NVDA/Narrator and Orca in v1.x unless the bake-off shows they're cheap"
 
 [[feature]]
 id = "TERM-014"

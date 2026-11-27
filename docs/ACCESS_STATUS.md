@@ -19,7 +19,25 @@ Checked 2026-11-27 (T0.1). No tokens or secrets recorded here, ever.
 | Perf lab hardware | ❌ (optional; costs money) | PERFORMANCE_BUDGET open decision 4 |
 | MobaXterm for UX comparison | ⚠ needs Windows. The free **Home Edition** (no payment) is enough for workflow comparisons; check its license terms before *publishing* comparative numbers | T3.4 |
 
-## Open owner decisions (carried)
-1. Approve/amend PERFORMANCE_BUDGET.md · 2. ~~License~~ **Apache-2.0 decided** · 3. Screen-reader scope in v1.0 ·
-4. Update checks: ask on first run (adopted) vs default on · 5. Release signing: offline (recommended) vs isolated CI ·
-6. Repo public earlier (free CI) vs stay private until v1.0 · 7. Trademark search/filing for "MyXterm" before public launch (NAME_CHECK.md).
+## Decisions
+On 2026-11-27 the owner said: *"do not ask me anything, start and do all what needed in the best way"*. Under that grant, Claude took the
+recommended option for each open decision. The owner can reverse any of these at any time.
+
+| # | Decision | Resolution | By |
+|---|---|---|---|
+| 1 | Performance budget | **Approved as proposed** (PERFORMANCE_BUDGET.md); measured baselines after M02 may adjust targets by ADR | Claude (autonomy grant) |
+| 2 | License | **Apache-2.0** | Owner |
+| 3 | Screen-reader scope | **v1.0: macOS VoiceOver must pass the UI_SPEC §12 flows; Windows (NVDA/Narrator) and Linux (Orca) in v1.x**, unless the bake-off shows they're cheap enough for v1.0 | Claude (autonomy grant) |
+| 4 | Update checks | **Ask on first run**; undecided = no network calls | Claude (autonomy grant, Fable DES-002) |
+| 5 | Release signing | **Offline signing of `latest.json` by the owner** (one step per release); isolated-CI fallback documented | Claude (autonomy grant); needs owner action at first release |
+| 6 | Repo visibility | **Stays private** until the owner chooses to publish (publishing is never done autonomously). CI stays lean meanwhile: Linux on every PR, macOS/Windows on `main` and labelled PRs | Claude (autonomy grant) |
+| 7 | Trademark | **Deferred to T13.4**; mitigations in NAME_CHECK.md apply now | Claude (autonomy grant) |
+| 8 | About wording | "Free and open source forever" | Owner |
+| 9 | Palette shortcut / concept method | Ctrl+Shift+K; three configurations of one skeleton | Owner |
+
+## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
+- Generate and hold the update-signing root and release keys (needed at T4.4 / first release).
+- Make the repository public, when wanted (unlocks free CI minutes).
+- Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
+- Provide a Windows machine or VM (for manual Windows checks and MobaXterm Home Edition comparisons) when available.
+- Keep myxterm.org auto-renew on (expires 2027-11-27).

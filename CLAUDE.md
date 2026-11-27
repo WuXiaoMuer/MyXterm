@@ -77,6 +77,9 @@ A pretty happy-path screenshot is not done. Inspect the real rendered app after 
 If a test fails: stop, find root cause, fix, re-run affected regression tests. Never disable/skip tests to go green.
 
 ## 8. Ask the owner before
+**Autonomy grant (2026-11-27):** the owner said "do not ask me anything, start and do all what needed in the best way". So don't ask questions:
+choose the recommended option, record it in `docs/ACCESS_STATUS.md` → Decisions, and continue card after card. The items below are the
+only exceptions. Don't do them; list them under "Pending owner actions" instead:
 Repo name/visibility or making anything public · license choice · installing system-level software ·
 anything costing money (CI minutes beyond free tier, certificates, Apple dev account) · touching real
 production hosts · deleting/rewriting history · signing keys. Otherwise act autonomously and document decisions (ADRs in `docs/architecture/adr/`).

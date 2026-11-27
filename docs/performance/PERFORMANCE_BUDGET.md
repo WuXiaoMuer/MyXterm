@@ -1,6 +1,6 @@
 # MyXterm Performance Budget
 
-Status: **PROPOSED — awaiting owner approval** (Fable disagreement #1: "superfast" needs approved numbers).
+Status: **APPROVED 2026-11-27** under the owner's autonomy grant (see `docs/ACCESS_STATUS.md` → Decisions). Changing a target requires an ADR with measurements.
 Source: Fable review PERF-001 (`docs/reviews/performance/FABLE_PERF_REVIEW_R1.md`, §3 has full methodology per row)
 + Claude assessment below. Nothing here is measured yet. Measured baselines replace "target" columns after M02.
 

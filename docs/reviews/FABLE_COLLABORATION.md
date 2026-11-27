@@ -3,6 +3,22 @@
 Fable = `claude-fable-5-2`, run as a Claude Code subagent (Agent tool, `model: "fable"`), independent reviewer.
 Fable files are authored by Fable and never edited by Claude. Claude's assessments live here and in the spec/budget files.
 
+## How to request a review
+1. **Prepare** a Claude-side record from [`TEMPLATE.md`](TEMPLATE.md) in `docs/reviews/<area>/` with: problem, constraints, existing implementation,
+   your proposal, ≥ 1 alternative, security/perf/cross-platform implications, test strategy, and specific questions.
+2. **Invoke** Fable from Claude Code with the Agent tool: `model: "fable"`, `subagent_type: "general-purpose"`. For a follow-up round on the same
+   topic, resume the same agent with SendMessage so it keeps its context. Run it in the background when other work can proceed.
+3. **Brief** it with: the record (or its contents), the files to read, the exact output path for its response (`docs/design/fable/…` for design,
+   `docs/reviews/<area>/FABLE_<ID>_R<n>.md` otherwise), the required header (`Review ID / Author: Fable (claude-fable-5-2 subagent) / Date / Round`),
+   "write only that file", and a short reply budget. Ask for criticism, missing requirements, risks, alternatives and recommended tests: not approval.
+   Give it raw evidence (numbers, screenshots), not your conclusion, when you want an unanchored read.
+4. **Assess**: read Fable's file, then write the Claude assessment and agreed decision in the record and add a row below.
+   Disagreement → evidence (prototype, benchmark, test); max 2 rounds; then decide and record why.
+5. **Owner gates** (money, publishing, irreversible actions, production access) are never decided by either agent.
+
+**Never send** secrets, private keys, tokens, real hostnames/IPs, customer data or real terminal output to any reviewer; use synthetic fixtures.
+**Never** write, edit, summarize-as-quote or invent Fable text: if Fable is unavailable, mark the review "pending" and continue reversible work.
+
 | Review ID | Date | Milestone | Topic | Rounds | Fable files | Decision record | Status |
 |---|---|---|---|---|---|---|---|
 | PERF-001 | 2026-11-27 | M02 prep | Architecture ranking, performance budget, hot paths, perf CI | 1 | `performance/FABLE_PERF_REVIEW_R1.md` | `../performance/PERFORMANCE_BUDGET.md` § "Claude assessment" | Agreed; budget **awaiting owner approval**; stack decided only by M02 bake-off |
