@@ -38,24 +38,28 @@ const CONTEXT: &str = "TextInput";
 
 /// Key bindings scoped to focused text fields (they win over the app-wide ones while a field has focus).
 pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys(key_bindings());
+}
+
+pub fn key_bindings() -> Vec<KeyBinding> {
     let k = Some(CONTEXT);
-    cx.bind_keys([
+    vec![
         KeyBinding::new("backspace", Backspace, k),
         KeyBinding::new("delete", Delete, k),
         KeyBinding::new("left", Left, k),
         KeyBinding::new("right", Right, k),
         KeyBinding::new("shift-left", SelectLeft, k),
         KeyBinding::new("shift-right", SelectRight, k),
-        KeyBinding::new("cmd-a", SelectAll, k),
-        KeyBinding::new("cmd-v", Paste, k),
-        KeyBinding::new("cmd-c", Copy, k),
-        KeyBinding::new("cmd-x", Cut, k),
+        KeyBinding::new(crate::platform::key("cmd-a", "ctrl-a"), SelectAll, k),
+        KeyBinding::new(crate::platform::key("cmd-v", "ctrl-v"), Paste, k),
+        KeyBinding::new(crate::platform::key("cmd-c", "ctrl-c"), Copy, k),
+        KeyBinding::new(crate::platform::key("cmd-x", "ctrl-x"), Cut, k),
         KeyBinding::new("home", Home, k),
         KeyBinding::new("end", End, k),
-        KeyBinding::new("cmd-left", Home, k),
-        KeyBinding::new("cmd-right", End, k),
+        KeyBinding::new(crate::platform::key("cmd-left", "ctrl-left"), Home, k),
+        KeyBinding::new(crate::platform::key("cmd-right", "ctrl-right"), End, k),
         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, k),
-    ]);
+    ]
 }
 
 pub enum InputEvent {

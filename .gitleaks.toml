@@ -7,4 +7,6 @@ description = "git-ignored build output and locally generated test-fixture keys 
 paths = [
   '''(^|/)target/''',
   '''^test-infrastructure/ssh/\.generated/''',
+  # Local agent worktrees (git-ignored); each worktree runs its own scan before committing.
+  '''^\.claude/worktrees/''',
 ]

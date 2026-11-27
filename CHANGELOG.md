@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Windows/Linux conventions: Ctrl+Shift app shortcuts (⌘ on macOS), Alt+1…9 tabs, Shift+Insert/Ctrl+Insert clipboard, PowerShell local shell and System32 OpenSSH on Windows, platform-correct key hints and labels; a test parses every shortcut so a bad binding can't crash startup.
+- File > Import PuTTY Sessions… / Import SecureCRT Sessions…, and an Import source picker on the Hosts tab.
 - Session editor (⌘N, Shell > New Session…, "New host", sidebar +): SSH or Local shell; Basic settings (host, user, port, name,
   environment); Advanced SSH (key file picker, remote command, keepalive, compression, X11, agent forwarding with a warning),
   Network (jump hosts, connect timeout), Bookmark (folder with existing-folder chips, notes, favorite); live copyable `ssh` preview;

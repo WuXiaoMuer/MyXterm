@@ -278,7 +278,7 @@ impl SessionEditor {
         let k = &ev.keystroke;
         match k.key.as_str() {
             "escape" => cx.emit(EditorEvent::Cancel),
-            "enter" if k.modifiers.platform => self.save(k.modifiers.shift, cx),
+            "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
             "tab" if k.modifiers.shift => window.focus_prev(cx),
             "tab" => window.focus_next(cx),
             _ => return,
@@ -395,7 +395,12 @@ impl SessionEditor {
     fn type_tile(&self, kind: Kind, cx: &mut Context<Self>) -> gpui::AnyElement {
         let (id, icon_name, text, sub) = match kind {
             Kind::Ssh => ("kind-ssh", "server", "SSH", "terminal + files"),
-            Kind::Local => ("kind-local", "terminal", "Local shell", "this Mac"),
+            Kind::Local => (
+                "kind-local",
+                "terminal",
+                "Local shell",
+                crate::platform::local_label(),
+            ),
         };
         let on = self.kind == kind;
         div()
@@ -704,9 +709,7 @@ impl Render for SessionEditor {
                                 .font_family(theme::MONO_FONT)
                                 .text_size(px(size::UI_TEXT))
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(
-                                    std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into()),
-                                ),
+                                .child(crate::platform::local_shell().0),
                         ),
                 ),
         };
@@ -919,7 +922,7 @@ impl Render for SessionEditor {
                                                     .flex()
                                                     .gap(px(2.0))
                                                     .items_center()
-                                                    .child(keycap("⌘"))
+                                                    .child(keycap(crate::platform::SECONDARY))
                                                     .child(keycap("↩"))
                                                     .child(" save"),
                                             )
@@ -929,7 +932,7 @@ impl Render for SessionEditor {
                                                     .gap(px(2.0))
                                                     .items_center()
                                                     .child(keycap("⇧"))
-                                                    .child(keycap("⌘"))
+                                                    .child(keycap(crate::platform::SECONDARY))
                                                     .child(keycap("↩"))
                                                     .child(" connect"),
                                             )

@@ -378,7 +378,7 @@ impl TerminalView {
             Identity::Local { shell } => (
                 "LOCAL",
                 color::LOCAL,
-                format!("{shell} on this Mac"),
+                format!("{shell} on {}", crate::platform::local_label()),
                 color::LOCAL,
             ),
             Identity::Ssh(t) => {

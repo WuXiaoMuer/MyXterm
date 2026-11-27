@@ -7,6 +7,7 @@ mod assets;
 mod connect;
 mod files_panel;
 mod keys;
+mod platform;
 mod session_editor;
 mod terminal_view;
 mod text_input;
@@ -40,6 +41,8 @@ actions!(
         ToggleSidebar,
         ToggleFiles,
         ImportMobaXterm,
+        ImportPutty,
+        ImportSecureCrt,
         ShowHosts,
         NewSession,
         EditSession,
@@ -58,44 +61,58 @@ actions!(
 );
 
 fn bindings(cx: &mut App) {
+    cx.bind_keys(key_bindings());
+}
+
+/// Every app shortcut for this platform (separate from `bindings` so a test can parse them all).
+fn key_bindings() -> Vec<KeyBinding> {
+    use platform::key as k;
+    // macOS: ⌘ shortcuts. Windows/Linux: Ctrl+Shift (plain Ctrl+letter belongs to the shell), like Windows Terminal.
     let mut b = vec![
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-t", NewTab, None),
-        KeyBinding::new("cmd-w", CloseTab, None),
-        KeyBinding::new("cmd-shift-]", NextTab, None),
-        KeyBinding::new("cmd-shift-[", PrevTab, None),
+        KeyBinding::new(k("cmd-q", "ctrl-shift-q"), Quit, None),
+        KeyBinding::new(k("cmd-t", "ctrl-shift-t"), NewTab, None),
+        KeyBinding::new(k("cmd-w", "ctrl-shift-w"), CloseTab, None),
+        KeyBinding::new(k("cmd-shift-]", "ctrl-pagedown"), NextTab, None),
+        KeyBinding::new(k("cmd-shift-[", "ctrl-pageup"), PrevTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
-        KeyBinding::new("cmd-k", QuickConnect, None),
-        KeyBinding::new("cmd-o", QuickConnect, None),
-        KeyBinding::new("cmd-c", Copy, None),
-        KeyBinding::new("cmd-v", Paste, None),
-        KeyBinding::new("cmd-shift-k", ClearScrollback, None),
-        KeyBinding::new("cmd-=", ZoomIn, None),
-        KeyBinding::new("cmd-+", ZoomIn, None),
-        KeyBinding::new("cmd--", ZoomOut, None),
-        KeyBinding::new("cmd-0", ZoomReset, None),
-        KeyBinding::new("cmd-m", Minimize, None),
-        KeyBinding::new("cmd-b", ToggleSidebar, None),
-        KeyBinding::new("cmd-shift-l", ToggleFiles, None),
-        KeyBinding::new("cmd-shift-h", ShowHosts, None),
-        KeyBinding::new("cmd-n", NewSession, None),
-        KeyBinding::new("cmd-e", EditSession, None),
-        KeyBinding::new("cmd-d", DuplicateSession, None),
+        KeyBinding::new(k("cmd-k", "ctrl-shift-k"), QuickConnect, None),
+        KeyBinding::new(k("cmd-o", "ctrl-shift-o"), QuickConnect, None),
+        KeyBinding::new(k("cmd-c", "ctrl-shift-c"), Copy, None),
+        KeyBinding::new(k("cmd-v", "ctrl-shift-v"), Paste, None),
+        KeyBinding::new(k("cmd-shift-k", "ctrl-alt-k"), ClearScrollback, None),
+        KeyBinding::new(k("cmd-=", "ctrl-="), ZoomIn, None),
+        KeyBinding::new(k("cmd-+", "ctrl-+"), ZoomIn, None),
+        KeyBinding::new(k("cmd--", "ctrl--"), ZoomOut, None),
+        KeyBinding::new(k("cmd-0", "ctrl-0"), ZoomReset, None),
+        KeyBinding::new(k("cmd-b", "ctrl-shift-b"), ToggleSidebar, None),
+        KeyBinding::new(k("cmd-shift-l", "ctrl-shift-l"), ToggleFiles, None),
+        KeyBinding::new(k("cmd-shift-h", "ctrl-shift-h"), ShowHosts, None),
+        KeyBinding::new(k("cmd-n", "ctrl-shift-n"), NewSession, None),
+        KeyBinding::new(k("cmd-e", "ctrl-shift-e"), EditSession, None),
+        KeyBinding::new(k("cmd-d", "ctrl-shift-d"), DuplicateSession, None),
         KeyBinding::new("shift-f10", SessionActions, None),
     ];
+    if platform::IS_MAC {
+        b.push(KeyBinding::new("cmd-m", Minimize, None));
+    } else {
+        // Linux/Windows terminal conventions for the clipboard.
+        b.push(KeyBinding::new("shift-insert", Paste, None));
+        b.push(KeyBinding::new("ctrl-insert", Copy, None));
+    }
+    // ⌘1…⌘9 on macOS; Alt+1…Alt+9 on Windows/Linux (GNOME Terminal, Konsole).
     b.extend([
-        KeyBinding::new("cmd-1", SelectTab1, None),
-        KeyBinding::new("cmd-2", SelectTab2, None),
-        KeyBinding::new("cmd-3", SelectTab3, None),
-        KeyBinding::new("cmd-4", SelectTab4, None),
-        KeyBinding::new("cmd-5", SelectTab5, None),
-        KeyBinding::new("cmd-6", SelectTab6, None),
-        KeyBinding::new("cmd-7", SelectTab7, None),
-        KeyBinding::new("cmd-8", SelectTab8, None),
-        KeyBinding::new("cmd-9", SelectTab9, None),
+        KeyBinding::new(k("cmd-1", "alt-1"), SelectTab1, None),
+        KeyBinding::new(k("cmd-2", "alt-2"), SelectTab2, None),
+        KeyBinding::new(k("cmd-3", "alt-3"), SelectTab3, None),
+        KeyBinding::new(k("cmd-4", "alt-4"), SelectTab4, None),
+        KeyBinding::new(k("cmd-5", "alt-5"), SelectTab5, None),
+        KeyBinding::new(k("cmd-6", "alt-6"), SelectTab6, None),
+        KeyBinding::new(k("cmd-7", "alt-7"), SelectTab7, None),
+        KeyBinding::new(k("cmd-8", "alt-8"), SelectTab8, None),
+        KeyBinding::new(k("cmd-9", "alt-9"), SelectTab9, None),
     ]);
-    cx.bind_keys(b);
+    b
 }
 
 fn menus(cx: &mut App) {
@@ -116,6 +133,8 @@ fn menus(cx: &mut App) {
             MenuItem::action("Session Actions…", SessionActions),
             MenuItem::action("Connect…", QuickConnect),
             MenuItem::action("Import MobaXterm Sessions…", ImportMobaXterm),
+            MenuItem::action("Import PuTTY Sessions…", ImportPutty),
+            MenuItem::action("Import SecureCRT Sessions…", ImportSecureCrt),
             MenuItem::separator(),
             MenuItem::action("Close Tab", CloseTab),
         ]),
@@ -171,4 +190,14 @@ fn main() {
             .expect("open the main window");
             cx.activate(true);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    /// `KeyBinding::new` panics on an unparsable keystroke, which would crash the app at launch.
+    #[test]
+    fn every_shortcut_parses_on_this_platform() {
+        assert!(super::key_bindings().len() > 20);
+        assert!(super::text_input::key_bindings().len() > 10);
+    }
 }

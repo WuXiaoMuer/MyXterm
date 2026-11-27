@@ -97,7 +97,7 @@ impl SshTarget {
         args.push("--".into());
         args.push(self.destination());
         Command {
-            program: Some("/usr/bin/ssh".into()),
+            program: Some(crate::platform::ssh_program()),
             args,
             ..Default::default()
         }
@@ -487,7 +487,7 @@ mod tests {
     #[test]
     fn command_uses_structured_args_and_double_dash() {
         let c = parse("ssh -p 2201 tester@127.0.0.1").expect("ok").command();
-        assert_eq!(c.program.as_deref(), Some("/usr/bin/ssh"));
+        assert_eq!(c.program, Some(crate::platform::ssh_program()));
         let n = c.args.len();
         assert_eq!(&c.args[n - 2..], ["--", "tester@127.0.0.1"]);
         assert!(c.args.windows(2).any(|w| w == ["-p", "2201"]));

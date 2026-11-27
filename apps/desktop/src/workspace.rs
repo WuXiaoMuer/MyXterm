@@ -81,6 +81,25 @@ enum Row {
 enum MenuTarget {
     Session(String),
     Folder(Vec<String>),
+    /// The "Import" button's source picker.
+    Import,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum ImportSource {
+    MobaXterm,
+    Putty,
+    SecureCrt,
+}
+
+impl ImportSource {
+    fn name(self) -> &'static str {
+        match self {
+            ImportSource::MobaXterm => "MobaXterm",
+            ImportSource::Putty => "PuTTY",
+            ImportSource::SecureCrt => "SecureCRT",
+        }
+    }
 }
 
 struct ContextMenu {
@@ -109,18 +128,19 @@ pub struct Workspace {
     _subs: Vec<Subscription>,
 }
 
-fn login_shell() -> String {
-    std::env::var("SHELL")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "/bin/zsh".into())
+/// The local shell command for a new local tab, starting in `dir` (home when `None`).
+fn local_command(dir: Option<std::path::PathBuf>) -> Command {
+    let (program, args, _) = crate::platform::local_shell();
+    Command {
+        program: Some(program),
+        args,
+        working_directory: dir.or_else(crate::platform::home_dir),
+        ..Default::default()
+    }
 }
 
 fn shell_name() -> String {
-    let shell = login_shell();
-    std::path::Path::new(&shell)
-        .file_name()
-        .map_or_else(|| shell.clone(), |s| s.to_string_lossy().into_owned())
+    crate::platform::local_shell().2
 }
 
 fn target_of(e: &Entry) -> SshTarget {
@@ -185,13 +205,8 @@ impl Workspace {
     }
 
     fn open_local(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // Login shell (`-l`), like Terminal.app, so the user's profile and PATH are loaded.
-        let cmd = Command {
-            program: Some(login_shell()),
-            args: vec!["-l".into()],
-            working_directory: std::env::var_os("HOME").map(std::path::PathBuf::from),
-            ..Default::default()
-        };
+        // Login shell on Unix (profile and PATH load), PowerShell on Windows: see platform::local_shell.
+        let cmd = local_command(None);
         self.open_terminal(
             cmd,
             Identity::Local {
@@ -221,20 +236,13 @@ impl Workspace {
             return;
         }
         if entry.kind == Kind::Local {
-            let dir = entry
-                .working_dir
-                .as_deref()
-                .map(|d| match (d.strip_prefix("~/"), std::env::var_os("HOME")) {
-                    (Some(rest), Some(h)) => std::path::PathBuf::from(h).join(rest),
+            let dir = entry.working_dir.as_deref().map(|d| {
+                match (d.strip_prefix("~/"), crate::platform::home_dir()) {
+                    (Some(rest), Some(h)) => h.join(rest),
                     _ => std::path::PathBuf::from(d),
-                })
-                .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from));
-            let cmd = Command {
-                program: Some(login_shell()),
-                args: vec!["-l".into()],
-                working_directory: dir,
-                ..Default::default()
-            };
+                }
+            });
+            let cmd = local_command(dir);
             self.open_terminal(
                 cmd,
                 Identity::Local {
@@ -338,9 +346,9 @@ impl Workspace {
                     .text_color(c(color::TEXT_SECONDARY))
                     .child(div().text_size(px(11.0)).font_weight(FontWeight::SEMIBOLD).pb_2().child("FILES"))
                     .child(if local {
-                        "Files are shown for SSH sessions. This tab is a local shell: use Finder for local files."
+                        format!("Files are shown for SSH sessions. This tab is a local shell: use {} for local files.", crate::platform::file_manager())
                     } else {
-                        "Open an SSH session to browse its files."
+                        "Open an SSH session to browse its files.".to_string()
                     })
                     .into_any_element()
             }
@@ -385,7 +393,7 @@ impl Workspace {
         let k = &ev.keystroke;
         let Some(q) = self.quick.as_mut() else { return };
         cx.stop_propagation();
-        if k.modifiers.platform && k.key == "v" {
+        if k.modifiers.secondary(cx) && k.key == "v" {
             if let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) {
                 // Paste-to-connect: only the first line, never submitted automatically (UI_SPEC §15).
                 q.text.push_str(text.lines().next().unwrap_or("").trim());
@@ -401,7 +409,7 @@ impl Workspace {
             }
             "enter" => match connect::parse(&q.text) {
                 Ok(target) => {
-                    let save = k.modifiers.platform;
+                    let save = k.modifiers.secondary(cx);
                     self.quick = None;
                     let mut session = None;
                     if save {
@@ -419,7 +427,7 @@ impl Workspace {
                 q.text.pop();
                 q.error = None;
             }
-            _ if !k.modifiers.platform && !k.modifiers.control => {
+            _ if !k.modifiers.platform && !k.modifiers.control && !k.modifiers.alt => {
                 if let Some(ch) = k
                     .key_char
                     .as_deref()
@@ -649,7 +657,7 @@ impl Workspace {
                     i,
                     "local".into(),
                     shell_name(),
-                    "this Mac".into(),
+                    crate::platform::local_label().into(),
                     None,
                     0,
                     cx,
@@ -786,7 +794,10 @@ impl Workspace {
                     .text_size(px(11.0))
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(format!("{total} host{}", if total == 1 { "" } else { "s" }))
-                    .child(hint(&["⌘", "K"], "Connect")),
+                    .child(hint(
+                        crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
+                        "Connect",
+                    )),
             )
     }
 
@@ -1067,9 +1078,18 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap_4()
-                    .child(hint(&["⌘", "K"], "Connect"))
-                    .child(hint(&["⌘", "B"], "Sessions"))
-                    .child(hint(&["⌘", "⇧", "L"], "Files")),
+                    .child(hint(
+                        crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
+                        "Connect",
+                    ))
+                    .child(hint(
+                        crate::platform::keys(&["⌘", "B"], &["Ctrl", "⇧", "B"]),
+                        "Sessions",
+                    ))
+                    .child(hint(
+                        crate::platform::keys(&["⌘", "⇧", "L"], &["Ctrl", "⇧", "L"]),
+                        "Files",
+                    )),
             )
     }
 
@@ -1112,7 +1132,7 @@ impl Workspace {
                     )
                     .when_some(q.error.clone(), |d, e| d.child(div().text_color(c(color::ERROR)).child(e)))
                     .child(div().text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT_TERTIARY)).child(
-                        "Enter: connect   ·   ⌘Enter: save to Sessions and connect   ·   Esc: cancel   ·   ⌘V pastes the first line only",
+                        format!("Enter: connect   ·   {m}+Enter: save to Sessions and connect   ·   Esc: cancel   ·   {m}+V pastes the first line only", m = crate::platform::SECONDARY),
                     )),
             ),
         )
@@ -1178,6 +1198,14 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &OpenAbout, window, cx| ws.open_about(window, cx)))
             .on_action(cx.listener(|ws, _: &ImportMobaXterm, _, cx| ws.import_mobaxterm(cx)))
+            .on_action(
+                cx.listener(|ws, _: &ImportPutty, _, cx| {
+                    ws.import_sessions(ImportSource::Putty, cx)
+                }),
+            )
+            .on_action(cx.listener(|ws, _: &ImportSecureCrt, _, cx| {
+                ws.import_sessions(ImportSource::SecureCrt, cx)
+            }))
             .on_action(cx.listener(|ws, _: &ShowHosts, window, cx| ws.activate(0, window, cx)))
             .on_action(
                 cx.listener(|ws, _: &QuickConnect, window, cx| ws.open_quick_connect(window, cx)),
@@ -1395,28 +1423,88 @@ pub(crate) fn hint(keys: &[&'static str], label: &'static str) -> gpui::Div {
 
 impl Workspace {
     fn import_mobaxterm(&mut self, cx: &mut Context<Self>) {
+        self.import_sessions(ImportSource::MobaXterm, cx)
+    }
+
+    /// File > Import: MobaXterm (.mxtsessions / MobaXterm.ini), PuTTY (registry export .reg, or the ~/.putty
+    /// sessions folder), SecureCRT (XML export, or its Config folder). Passwords are never imported.
+    fn import_sessions(&mut self, source: ImportSource, cx: &mut Context<Self>) {
+        self.menu = None;
+        let (files, directories, prompt) = match source {
+            ImportSource::MobaXterm => (true, false, "Import MobaXterm sessions"),
+            ImportSource::Putty => (
+                true,
+                true,
+                "Import PuTTY sessions (.reg or sessions folder)",
+            ),
+            ImportSource::SecureCrt => (
+                true,
+                true,
+                "Import SecureCRT sessions (XML or Config folder)",
+            ),
+        };
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
-            files: true,
-            directories: false,
+            files,
+            directories,
             multiple: false,
-            prompt: Some("Import".into()),
+            prompt: Some(prompt.into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = rx.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
-            let message = match std::fs::read(&path) {
-                Err(e) => format!("Couldn't read {}: {e}", path.display()),
-                Ok(bytes) => {
-                    let parsed = myxterm_sessions::mobaxterm::parse(&myxterm_sessions::mobaxterm::decode_bytes(&bytes));
-                    let skipped = parsed.skipped.len();
-                    let unsupported = parsed.unsupported_fields.len();
-                    let result = this.update(cx, |ws, _| ws.store.as_mut().map(|s| s.import(parsed.entries)));
+            use myxterm_sessions::{mobaxterm, putty, securecrt};
+            let parsed: Result<(Vec<Entry>, usize, usize, usize), String> = match source {
+                ImportSource::MobaXterm => std::fs::read(&path)
+                    .map_err(|e| format!("Couldn't read {}: {e}", path.display()))
+                    .map(|bytes| {
+                        let p = mobaxterm::parse(&mobaxterm::decode_bytes(&bytes));
+                        (p.entries, p.skipped.len(), p.unsupported_fields.len(), 0)
+                    }),
+                ImportSource::Putty | ImportSource::SecureCrt => {
+                    let result = if path.is_dir() {
+                        match source {
+                            ImportSource::Putty => putty::parse_unix_dir(&path),
+                            _ => securecrt::parse_ini_dir(&path),
+                        }
+                    } else {
+                        match std::fs::read(&path) {
+                            Err(e) => {
+                                let _ = this.update(cx, |ws, cx| {
+                                    ws.banner = Some(format!("Couldn't read {}: {e}", path.display()));
+                                    cx.notify();
+                                });
+                                return;
+                            }
+                            Ok(bytes) => match source {
+                                ImportSource::Putty => putty::parse_reg(&bytes),
+                                _ => securecrt::parse_xml(&bytes),
+                            },
+                        }
+                    };
+                    result
+                        .map(|p| (p.entries, p.skipped.len(), p.unsupported_fields.len(), p.saved_passwords))
+                        .map_err(|e| format!("Couldn't import {}: {e}", path.display()))
+                }
+            };
+            let message = match parsed {
+                Err(e) => e,
+                Ok((entries, skipped, unsupported, passwords)) => {
+                    let result = this.update(cx, |ws, _| ws.store.as_mut().map(|s| s.import(entries)));
                     match result {
-                        Ok(Some(Ok((added, dup)))) => format!(
-                            "MobaXterm import: {added} SSH session{} added, {dup} already present, {skipped} skipped (other session types come later), {unsupported} unsupported setting{} not applied. Passwords are never imported.",
-                            if added == 1 { "" } else { "s" },
-                            if unsupported == 1 { "" } else { "s" }
-                        ),
+                        Ok(Some(Ok((added, dup)))) => {
+                            let mut m = format!(
+                                "{} import: {added} SSH session{} added, {dup} already present, {skipped} skipped (other session types come later), {unsupported} unsupported setting{} not applied.",
+                                source.name(),
+                                if added == 1 { "" } else { "s" },
+                                if unsupported == 1 { "" } else { "s" }
+                            );
+                            if passwords > 0 {
+                                m.push_str(&format!(" {passwords} saved password(s) were not imported: add them as credentials."));
+                            } else {
+                                m.push_str(" Passwords are never imported.");
+                            }
+                            m
+                        }
                         Ok(Some(Err(e))) => format!("Couldn't save imported sessions: {e}"),
                         _ => "Saved sessions are unavailable.".to_string(),
                     }
@@ -1751,7 +1839,10 @@ impl Workspace {
                     .gap_2()
                     .text_color(c(color::TEXT_TERTIARY))
                     .child("or press")
-                    .child(hint(&["⌘", "K"], ""))
+                    .child(hint(
+                        crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
+                        "",
+                    ))
                     .child("and type user@host"),
             )
             .into_any_element()
@@ -1875,10 +1966,19 @@ impl Workspace {
                             .child(format!("No hosts match \u{201c}{f}\u{201d}.")),
                     )
                     .child(
-                        Self::button("nomatch-connect", "bolt", "Connect to it with ⌘K", false)
-                            .on_click(
-                                cx.listener(|ws, _, window, cx| ws.open_quick_connect(window, cx)),
-                            ),
+                        Self::button(
+                            "nomatch-connect",
+                            "bolt",
+                            if crate::platform::IS_MAC {
+                                "Connect to it with ⌘K"
+                            } else {
+                                "Connect to it with Ctrl+Shift+K"
+                            },
+                            false,
+                        )
+                        .on_click(
+                            cx.listener(|ws, _, window, cx| ws.open_quick_connect(window, cx)),
+                        ),
                     ),
             );
         }
@@ -1988,8 +2088,12 @@ impl Workspace {
                             .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx))),
                     )
                     .child(
-                        Self::button("home-import", "import", "Import", false)
-                            .on_click(cx.listener(|ws, _, _, cx| ws.import_mobaxterm(cx))),
+                        Self::button("home-import", "import", "Import", false).on_click(cx.listener(
+                            |ws, ev: &gpui::ClickEvent, _, cx| {
+                                let at = ev.position() + gpui::point(px(-120.0), px(18.0));
+                                ws.open_menu(MenuTarget::Import, at, cx)
+                            },
+                        )),
                     )
                     .child(Self::button("home-new", "plus", "New host", true).on_click(
                         cx.listener(|ws, _, window, cx| ws.open_editor(None, Vec::new(), window, cx)),
@@ -2266,6 +2370,50 @@ impl Workspace {
                             )),
                         );
                 }
+            }
+            MenuTarget::Import => {
+                items = items
+                    .child(
+                        Self::menu_item(
+                            "i-moba",
+                            "import",
+                            "MobaXterm (.mxtsessions)…".into(),
+                            false,
+                        )
+                        .on_click(cx.listener(|ws, _, _, cx| {
+                            ws.import_sessions(ImportSource::MobaXterm, cx)
+                        })),
+                    )
+                    .child(
+                        Self::menu_item(
+                            "i-putty",
+                            "import",
+                            "PuTTY (.reg or folder)…".into(),
+                            false,
+                        )
+                        .on_click(
+                            cx.listener(|ws, _, _, cx| ws.import_sessions(ImportSource::Putty, cx)),
+                        ),
+                    )
+                    .child(
+                        Self::menu_item(
+                            "i-crt",
+                            "import",
+                            "SecureCRT (XML or folder)…".into(),
+                            false,
+                        )
+                        .on_click(cx.listener(|ws, _, _, cx| {
+                            ws.import_sessions(ImportSource::SecureCrt, cx)
+                        })),
+                    )
+                    .child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child("Passwords are never imported."),
+                    );
             }
             MenuTarget::Folder(path) => {
                 let n = self.store.as_ref().map_or(0, |s| s.in_folder(path).len());
