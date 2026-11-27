@@ -1074,18 +1074,51 @@ fn parse_hostname(out: &[u8]) -> Option<String> {
     .then(|| line.to_ascii_lowercase())
 }
 
-/// Quotes one argument for a POSIX shell: always single-quoted, `'` becomes `'\''`. `None` for NUL (can't be passed).
-/// Non-POSIX login shells (fish with backslashes, csh with `!`) may read some names differently.
-pub fn posix_quote(arg: &str) -> Option<String> {
-    if arg.contains('\0') {
-        return None;
+/// The constant part of "Open terminal here" (SFTP-105, Fable R1 B2). SSH has no remote argv: the command string is
+/// parsed by the user's login shell, which may be bash, zsh, dash, busybox sh, fish or tcsh, and no single quoting
+/// scheme is data-safe in all of them (fish reads `\'` inside single quotes). So the command is a constant with no
+/// `'`, `\`, `!` or newline inside the quotes, and the folder travels as base64 (`[A-Za-z0-9+/=]`, inert in every
+/// shell) in a separate word, decoded by `sh`. The encoded path ends in `/.` so `$(…)` can't eat trailing newlines.
+/// A failed decode or `cd` still opens the shell (in the home folder) rather than closing the pane.
+const TERMINAL_HERE_SCRIPT: &str = r#"d=$(printf %s "$1" | base64 -d 2>/dev/null) || d=$(printf %s "$1" | base64 -D 2>/dev/null); cd -- "$d"; exec "${SHELL:-/bin/sh}" -l"#;
+
+/// Standard base64 (RFC 4648, with padding).
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for (i, shift) in [18u32, 12, 6, 0].into_iter().enumerate() {
+            if i <= chunk.len() {
+                out.push(T[((n >> shift) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
     }
-    Some(format!("'{}'", arg.replace('\'', r"'\''")))
+    out
 }
 
-/// The remote command for "Open terminal here" (SFTP-105): change to `dir` (quoted as data), then the login shell.
-pub fn cd_and_shell(dir: &str) -> Option<String> {
-    Some(format!("cd {} && exec \"$SHELL\" -l", posix_quote(dir)?))
+/// The remote command for "Open terminal here": [`TERMINAL_HERE_SCRIPT`] plus the folder as one base64 word.
+/// `None` unless `dir` is absolute and free of NUL.
+pub fn terminal_here_command(dir: &str) -> Option<String> {
+    if !dir.starts_with('/') || dir.contains('\0') {
+        return None;
+    }
+    let marked = if dir.ends_with('/') {
+        format!("{dir}.")
+    } else {
+        format!("{dir}/.")
+    };
+    Some(format!(
+        "exec sh -c '{TERMINAL_HERE_SCRIPT}' sh {}",
+        base64(marked.as_bytes())
+    ))
 }
 
 /// Remote paths are POSIX; names from the server are untrusted (no '/', no "." / "..").
@@ -3265,29 +3298,107 @@ mod tests {
     }
 
     #[test]
-    fn open_terminal_here_quotes_the_path_as_data() {
-        assert_eq!(posix_quote("/srv/a b").as_deref(), Some("'/srv/a b'"));
-        assert_eq!(posix_quote("it's").as_deref(), Some(r"'it'\''s'"));
-        assert_eq!(posix_quote("a\0b"), None);
-        // Every hostile name survives a real POSIX shell as one literal argument.
-        #[cfg(unix)]
-        for dir in [
-            "/tmp/$(touch pwned)",
-            "/tmp/`id`; rm -rf x",
-            "/tmp/it's \"q\"",
-            "/tmp/a\nb",
-        ] {
-            let script = format!("printf %s {}", posix_quote(dir).expect("quote"));
-            let out = std::process::Command::new("/bin/sh")
-                .args(["-c", &script])
-                .output()
-                .expect("sh");
-            assert_eq!(String::from_utf8_lossy(&out.stdout), dir);
+    fn open_terminal_here_command_is_constant_plus_base64() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"/var/log/."), "L3Zhci9sb2cvLg==");
+        for bad in ['\'', '\\', '!', '\n'] {
+            assert!(
+                !TERMINAL_HERE_SCRIPT.contains(bad),
+                "{bad:?} would need quoting"
+            );
         }
-        assert_eq!(
-            cd_and_shell("/var/log").as_deref(),
-            Some("cd '/var/log' && exec \"$SHELL\" -l")
+        let cmd = terminal_here_command("/srv/x';id;'").expect("cmd");
+        let (constant, word) = cmd.rsplit_once(' ').expect("two parts");
+        assert_eq!(constant, format!("exec sh -c '{TERMINAL_HERE_SCRIPT}' sh"));
+        assert!(
+            word.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
         );
+        assert_eq!(terminal_here_command("relative"), None);
+        assert_eq!(terminal_here_command("-rf"), None);
+        assert_eq!(terminal_here_command("/a\0b"), None);
+    }
+
+    /// B2: the command lands in exactly the hostile-named folder under every login shell installed here (sh, bash,
+    /// zsh, dash, tcsh, fish, busybox sh), and nothing in the name ever runs.
+    #[cfg(unix)]
+    #[test]
+    fn open_terminal_here_is_data_safe_under_every_installed_login_shell() {
+        let root = std::env::temp_dir().join(format!("mx-term-here-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("mkdir");
+        let root = root.canonicalize().expect("canonical");
+        // `$SHELL` for the opened pane: prints where it started, then exits.
+        let probe = root.join("probe.sh");
+        std::fs::write(&probe, "#!/bin/sh\npwd -P > \"$MX_OUT\"\n").expect("write");
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod");
+        }
+        let names = [
+            "plain",
+            "with space",
+            "it's",
+            "back\\slash",
+            r"x\';id;\'",
+            "$(touch PWNED)",
+            "`touch PWNED`",
+            "-leading-dash",
+            "new\nline",
+            "trailing-newline\n",
+            "ü проект",
+            "semi;colon && echo PWNED",
+        ];
+        let mut shells: Vec<Vec<String>> =
+            ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/tcsh"]
+                .iter()
+                .filter(|s| std::path::Path::new(s).exists())
+                .map(|s| vec![s.to_string()])
+                .collect();
+        for (name, args) in [("fish", vec![]), ("busybox", vec!["sh".to_string()])] {
+            match std::process::Command::new("which").arg(name).output() {
+                Ok(o) if o.status.success() => {
+                    let mut v = vec![String::from_utf8_lossy(&o.stdout).trim().to_string()];
+                    v.extend(args);
+                    shells.push(v);
+                }
+                _ => eprintln!("{name} not installed; not tested here"),
+            }
+        }
+        for shell in &shells {
+            for name in names {
+                let dir = root.join(name);
+                std::fs::create_dir_all(&dir).expect("mkdir");
+                let out = root.join("out");
+                let _ = std::fs::remove_file(&out);
+                let cmd = terminal_here_command(&dir.display().to_string()).expect("cmd");
+                let status = std::process::Command::new(&shell[0])
+                    .args(&shell[1..])
+                    .arg("-c")
+                    .arg(&cmd)
+                    .current_dir(&root)
+                    .env("SHELL", &probe)
+                    .env("MX_OUT", &out)
+                    .status()
+                    .expect("run shell");
+                assert!(status.success(), "{shell:?} {name:?}");
+                let landed = std::fs::read_to_string(&out).expect("probe output");
+                assert_eq!(
+                    landed.strip_suffix('\n').unwrap_or(&landed),
+                    dir.display().to_string(),
+                    "{shell:?} {name:?}"
+                );
+                assert!(
+                    !root.join("PWNED").exists(),
+                    "{shell:?} ran part of {name:?}"
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
