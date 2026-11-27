@@ -1,0 +1,829 @@
+//! One SFTP connection's model (FTP_COMMANDER_R1 M2): the engine handle, its state, and the transfer queue, history
+//! and conflict questions. The Files dock and any Commander tab on the same SSH connection observe this one entity,
+//! so there is one engine, one queue and one conflict policy per host: a question answered in one view is gone from
+//! the other, and both show the same transfers.
+//!
+//! Listings, errors and counts are requested by the views with their own generation numbers (handed out here, so
+//! they never collide) and come back as [`ConnEvent`]s; each view keeps only its own.
+
+use crate::connect::SshTarget;
+use futures::StreamExt;
+use gpui::{Context, EventEmitter, Task};
+use myxterm_files::{
+    Channels, ConflictChoice, Event, FileEntry, Files, Mode, Remote, SourceAfter, Verified,
+};
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+/// Finished/failed transfers kept for the strip (bounded: CLAUDE.md §4).
+pub(crate) const HISTORY_CAP: usize = 50;
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Conn {
+    Starting,
+    Waiting,
+    Ready,
+    Unavailable(String),
+    /// The server has no SFTP (switch, router, firewall): a calm state, not an error.
+    NoSftp(String),
+    /// Files can't run for this tab on this platform/setup at all (no reconnect offered).
+    Unsupported(String),
+}
+
+/// How the connection reaches its bound host: always through the terminal's own connection.
+#[derive(Clone)]
+pub(crate) enum Source {
+    /// The system ssh tab's control master.
+    System(Remote),
+    /// New channels on the built-in engine tab's connection (SSH-013).
+    Engine(std::sync::Arc<dyn Channels>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Transfer {
+    pub id: u64,
+    pub name: String,
+    pub upload: bool,
+    pub mode: Mode,
+    /// Upload: the remote folder; download: the local folder (views refresh it when the last transfer into it ends).
+    pub dir: String,
+    pub done: u64,
+    pub total: u64,
+    /// Transfers started together share a batch ("apply to all").
+    pub batch: u64,
+    /// A folder transfer: (files done, files seen so far).
+    pub folder: Option<(u64, u64)>,
+}
+
+/// A transfer waiting for the user's answer: its target already exists (XFER-102).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ConflictCard {
+    pub id: u64,
+    pub name: String,
+    pub upload: bool,
+    pub target: String,
+    pub local: (u64, Option<u32>),
+    pub remote: (u64, Option<u32>),
+    /// The folder transfer the file belongs to ("apply to all" then covers the rest of that folder).
+    pub folder: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Outcome {
+    /// Where it landed, and what was verified ("SHA-256 verified", "size verified"), plus a move's note.
+    Done(String, String),
+    /// A folder transfer: where it landed, the summary line, whether everything arrived.
+    Folder(String, String, bool),
+    Failed(String),
+    /// The target existed and was kept.
+    Skipped(String),
+    Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Finished {
+    pub name: String,
+    pub upload: bool,
+    pub outcome: Outcome,
+}
+
+/// What the strip says about a finished transfer's verification (XFER-002).
+pub(crate) fn check_label(v: &Verified) -> String {
+    match v {
+        Verified::Size {
+            checksum_unavailable: Some(why),
+        } => format!("size verified (no checksum: {why})"),
+        other => other.label().to_string(),
+    }
+}
+
+fn source_note(s: &SourceAfter) -> &'static str {
+    match s {
+        SourceAfter::Kept => "",
+        SourceAfter::Removed => " · moved",
+        SourceAfter::KeptBecause(_) => " · copied, source kept",
+    }
+}
+
+/// The transfer queue, history and questions of one connection. Plain state, unit-tested.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct TransferModel {
+    pub active: Vec<Transfer>,
+    pub history: VecDeque<Finished>,
+    /// Questions about existing targets, oldest first.
+    pub conflicts: Vec<ConflictCard>,
+    /// "Apply to all in this batch" on the shown conflict card.
+    pub apply_all: bool,
+    next_batch: u64,
+}
+
+/// A transfer that ended (views refresh the folder it went into).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Ended {
+    pub id: u64,
+    pub upload: bool,
+    pub dir: String,
+    /// Nothing of this connection's queue goes into `dir` any more.
+    pub last_into_dir: bool,
+    pub ok: bool,
+}
+
+impl TransferModel {
+    /// Records transfers just started as one batch: `items` are (id, name, size if known).
+    pub(crate) fn started(
+        &mut self,
+        items: Vec<(u64, String, u64)>,
+        upload: bool,
+        mode: Mode,
+        dir: String,
+    ) {
+        self.next_batch += 1;
+        for (id, name, total) in items {
+            self.active.push(Transfer {
+                id,
+                name,
+                upload,
+                mode,
+                dir: dir.clone(),
+                done: 0,
+                total,
+                batch: self.next_batch,
+                folder: None,
+            });
+        }
+    }
+
+    /// Applies an engine event. Returns the transfer that ended, if this event ended one.
+    pub(crate) fn on_event(&mut self, e: &Event) -> Option<Ended> {
+        match e {
+            Event::TransferProgress {
+                id, done, total, ..
+            } => {
+                if let Some(t) = self.active.iter_mut().find(|t| t.id == *id) {
+                    t.done = *done;
+                    t.total = *total;
+                }
+                None
+            }
+            Event::FolderProgress {
+                id,
+                files_done,
+                files_seen,
+                ..
+            } => {
+                if let Some(t) = self.active.iter_mut().find(|t| t.id == *id) {
+                    t.folder = Some((*files_done, *files_seen));
+                }
+                None
+            }
+            Event::TransferDone {
+                id,
+                local_or_remote,
+                verified,
+                source,
+                ..
+            } => {
+                let note = match source {
+                    SourceAfter::KeptBecause(why) => format!(" ({why})"),
+                    _ => String::new(),
+                };
+                self.end(
+                    *id,
+                    Outcome::Done(
+                        local_or_remote.clone(),
+                        format!("{}{}{note}", check_label(verified), source_note(source)),
+                    ),
+                )
+            }
+            Event::FolderDone {
+                id, at, summary, ..
+            } => self.end(
+                *id,
+                Outcome::Folder(at.clone(), summary.describe(), summary.complete()),
+            ),
+            Event::TransferFailed { id, message, .. } => {
+                self.end(*id, Outcome::Failed(message.clone()))
+            }
+            Event::TransferCancelled { id, .. } => self.end(*id, Outcome::Cancelled),
+            Event::TransferSkipped { id, reason, .. } => {
+                self.end(*id, Outcome::Skipped(reason.clone()))
+            }
+            Event::Conflict {
+                id,
+                name,
+                upload,
+                target,
+                local_size,
+                local_mtime,
+                remote_size,
+                remote_mtime,
+                folder,
+            } => {
+                // Only for transfers started on this connection (bounded by `active`): a file of a folder transfer
+                // is known through its folder.
+                let known = self
+                    .active
+                    .iter()
+                    .any(|t| t.id == *id || Some(t.id) == *folder);
+                if known && !self.conflicts.iter().any(|c| c.id == *id) {
+                    if self.conflicts.is_empty() {
+                        self.apply_all = false;
+                    }
+                    self.conflicts.push(ConflictCard {
+                        id: *id,
+                        name: name.clone(),
+                        upload: *upload,
+                        target: target.clone(),
+                        local: (*local_size, *local_mtime),
+                        remote: (*remote_size, *remote_mtime),
+                        folder: *folder,
+                    });
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    fn end(&mut self, id: u64, outcome: Outcome) -> Option<Ended> {
+        let pos = self.active.iter().position(|t| t.id == id)?;
+        let t = self.active.remove(pos);
+        // A folder's questions go with it.
+        self.conflicts
+            .retain(|c| c.id != id && c.folder != Some(id));
+        let ok = matches!(outcome, Outcome::Done(..) | Outcome::Folder(..));
+        self.history.push_front(Finished {
+            name: t.name.clone(),
+            upload: t.upload,
+            outcome,
+        });
+        self.history.truncate(HISTORY_CAP);
+        let last_into_dir = !self
+            .active
+            .iter()
+            .any(|o| o.upload == t.upload && o.dir == t.dir);
+        Some(Ended {
+            id,
+            upload: t.upload,
+            dir: t.dir,
+            last_into_dir,
+            ok,
+        })
+    }
+
+    /// The question for `id` was answered (here or in the other view): it disappears everywhere.
+    pub(crate) fn answered(&mut self, id: u64) {
+        self.conflicts.retain(|c| c.id != id);
+        self.apply_all = false;
+    }
+
+    /// Other transfers of `id`'s batch still waiting or running (what "apply to all" would cover). For a file of a
+    /// folder transfer, the rest of its folder counts as one more.
+    pub(crate) fn batch_rest(&self, card: &ConflictCard) -> usize {
+        let key = card.folder.unwrap_or(card.id);
+        let Some(batch) = self.active.iter().find(|t| t.id == key).map(|t| t.batch) else {
+            return 0;
+        };
+        let others = self
+            .active
+            .iter()
+            .filter(|t| t.batch == batch && t.id != key)
+            .count();
+        others + usize::from(card.folder.is_some())
+    }
+
+    /// The connection went away: everything still running failed, and nobody can answer the questions.
+    pub(crate) fn connection_lost(&mut self, why: &str) {
+        for t in std::mem::take(&mut self.active) {
+            self.history.push_front(Finished {
+                name: t.name,
+                upload: t.upload,
+                outcome: Outcome::Failed(why.to_string()),
+            });
+        }
+        self.history.truncate(HISTORY_CAP);
+        self.conflicts.clear();
+    }
+}
+
+/// What the connection tells the views. Listing-type events carry the requesting view's generation.
+#[derive(Debug, Clone)]
+pub(crate) enum ConnEvent {
+    /// The connection's state or engine changed (Ready, lost, reconnected). Views re-read [`FileConn::conn`].
+    State,
+    /// The server said its own host name (for OSC 7 matching).
+    RemoteHost(String),
+    Listing {
+        generation: u64,
+        path: String,
+        entries: Vec<FileEntry>,
+    },
+    Error {
+        generation: u64,
+        message: String,
+    },
+    NotADirectory {
+        generation: u64,
+        path: String,
+        size: u64,
+    },
+    Counted {
+        generation: u64,
+        items: u64,
+        truncated: bool,
+    },
+    /// A file operation requested with `generation` failed (its fresh listing follows).
+    OperationFailed {
+        generation: u64,
+        message: String,
+    },
+    /// A transfer ended.
+    TransferEnded(Ended),
+}
+
+pub(crate) struct FileConn {
+    source: Option<Source>,
+    /// `user@host:port` as the session names it.
+    pub label: String,
+    /// The bound session's environment (`prod`, `staging` …).
+    pub environment: Option<String>,
+    client: Option<Rc<Files>>,
+    pub conn: Conn,
+    /// SFTP was up at least once (a later loss keeps the dock open to show it: files_auto).
+    pub ever_ready: bool,
+    pub home: String,
+    pub transfers: TransferModel,
+    /// Verify transfers by SHA-256 too (off: size + mtime).
+    pub checksum: bool,
+    /// What `hostname` printed on the bound host.
+    pub remote_host: Option<String>,
+    next_generation: u64,
+    /// Generations of file operations in flight, oldest first (their failures name the requester).
+    ops: VecDeque<u64>,
+    _task: Task<()>,
+}
+
+impl EventEmitter<ConnEvent> for FileConn {}
+
+impl FileConn {
+    /// The connection of `target`'s pane. Built-in-engine tabs pass their pane's `link` (SFTP opens on that
+    /// connection); system ssh tabs pass `None` and share the control master.
+    pub(crate) fn new(
+        target: &SshTarget,
+        link: Option<myxterm_sshterm::EngineLink>,
+        environment: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> FileConn {
+        let source = if target.is_builtin() {
+            link.map(|l| Source::Engine(std::sync::Arc::new(l)))
+        } else {
+            target.files_remote().map(Source::System)
+        };
+        let mut c = FileConn {
+            source,
+            label: target.label(),
+            environment,
+            client: None,
+            conn: Conn::Starting,
+            ever_ready: false,
+            home: String::new(),
+            transfers: TransferModel::default(),
+            checksum: true, // B1: SHA-256 by default; "size verified" where the server can't run it
+            remote_host: None,
+            next_generation: 0,
+            ops: VecDeque::new(),
+            _task: Task::ready(()),
+        };
+        c.connect(cx);
+        c
+    }
+
+    pub(crate) fn can_reconnect(&self) -> bool {
+        self.source.is_some()
+    }
+
+    pub(crate) fn is_prod(&self) -> bool {
+        self.environment
+            .as_deref()
+            .is_some_and(|e| matches!(e.to_lowercase().as_str(), "prod" | "production"))
+    }
+
+    /// The engine, for views to send requests (listings, operations) with their own generations.
+    pub(crate) fn files(&self) -> Option<&Files> {
+        self.client.as_deref().filter(|_| self.conn == Conn::Ready)
+    }
+
+    /// A generation number for a request; unique across all views of this connection.
+    pub(crate) fn generation(&mut self) -> u64 {
+        self.next_generation += 1;
+        self.next_generation
+    }
+
+    /// Starts (or restarts, after a disconnect) the engine for the bound host. The old engine, if any, is dropped,
+    /// which stops its thread, transfers and `ssh` child.
+    pub(crate) fn connect(&mut self, cx: &mut Context<Self>) {
+        self.transfers.connection_lost("the connection ended");
+        self.client = None;
+        self.ops.clear();
+        let Some(source) = self.source.clone() else {
+            // Windows OpenSSH has no ControlMaster, so a system ssh tab has no connection to share.
+            self.conn = Conn::Unsupported(if cfg!(windows) {
+                "On Windows, Files share the connection of built-in-engine tabs: tick \"Built-in SSH engine\" in this session's Advanced SSH settings. The terminal works as usual.".into()
+            } else {
+                "There's no private control-socket directory, so Files can't share the terminal's sign-in. The terminal works as usual."
+                    .into()
+            });
+            cx.emit(ConnEvent::State);
+            return;
+        };
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
+        let notify = move |e| {
+            let _ = tx.unbounded_send(e);
+        };
+        let client = match source {
+            Source::System(remote) => Files::start(remote, notify),
+            Source::Engine(channels) => Files::start_on(channels, self.label.clone(), notify),
+        };
+        client.set_checksum(self.checksum);
+        self.client = Some(Rc::new(client));
+        self.conn = Conn::Starting;
+        cx.emit(ConnEvent::State);
+        self._task = cx.spawn(async move |this, cx| {
+            while let Some(e) = rx.next().await {
+                if this.update(cx, |c, cx| c.handle(e, cx)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
+    fn handle(&mut self, e: Event, cx: &mut Context<Self>) {
+        match e {
+            Event::Waiting => {
+                self.conn = Conn::Waiting;
+                cx.emit(ConnEvent::State);
+            }
+            Event::Ready { home } => {
+                self.conn = Conn::Ready;
+                self.ever_ready = true;
+                self.home = home;
+                cx.emit(ConnEvent::State);
+            }
+            Event::RemoteHost { name } => {
+                self.remote_host = Some(name.clone());
+                cx.emit(ConnEvent::RemoteHost(name));
+            }
+            Event::Unavailable { reason } => {
+                self.transfers.connection_lost(&reason);
+                self.conn = Conn::Unavailable(reason);
+                self.ops.clear();
+                cx.emit(ConnEvent::State);
+            }
+            Event::NoSftp { reason } => {
+                self.conn = Conn::NoSftp(reason);
+                cx.emit(ConnEvent::State);
+            }
+            Event::Listing {
+                generation,
+                path,
+                entries,
+            } => {
+                self.ops.retain(|g| *g != generation);
+                cx.emit(ConnEvent::Listing {
+                    generation,
+                    path,
+                    entries,
+                });
+            }
+            Event::Error {
+                generation,
+                message,
+            } => {
+                self.ops.retain(|g| *g != generation);
+                cx.emit(ConnEvent::Error {
+                    generation,
+                    message,
+                });
+            }
+            Event::NotADirectory {
+                generation,
+                path,
+                size,
+            } => cx.emit(ConnEvent::NotADirectory {
+                generation,
+                path,
+                size,
+            }),
+            Event::Counted {
+                generation,
+                items,
+                truncated,
+            } => cx.emit(ConnEvent::Counted {
+                generation,
+                items,
+                truncated,
+            }),
+            Event::OperationFailed { message } => {
+                // Operations are served in order and each is followed by its listing: the oldest one in flight.
+                let generation = self.ops.front().copied().unwrap_or(0);
+                cx.emit(ConnEvent::OperationFailed {
+                    generation,
+                    message,
+                });
+            }
+            other => {
+                if let Some(ended) = self.transfers.on_event(&other) {
+                    cx.emit(ConnEvent::TransferEnded(ended));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    // ---- Requests (each view passes its own generation) ----
+
+    pub(crate) fn list(&mut self, path: String, generation: u64) -> bool {
+        match self.files() {
+            Some(f) => {
+                f.list(path, generation);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub(crate) fn mkdir(&mut self, dir: String, name: String, generation: u64) {
+        if let Some(f) = self.files() {
+            f.mkdir(dir, name, generation);
+            self.ops.push_back(generation);
+        }
+    }
+
+    pub(crate) fn operate(&mut self, dir: String, op: myxterm_files::Op, generation: u64) {
+        if let Some(f) = self.files() {
+            f.operate(dir, op, generation);
+            self.ops.push_back(generation);
+        }
+    }
+
+    pub(crate) fn count(&mut self, dir: String, names: Vec<String>, generation: u64) {
+        if let Some(f) = self.files() {
+            f.count(dir, names, generation);
+        }
+    }
+
+    /// Downloads remote files or folders into `local_dir` as one batch.
+    pub(crate) fn download(
+        &mut self,
+        items: Vec<(String, String, u64)>,
+        local_dir: PathBuf,
+        mode: Mode,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(f) = self.files() else { return };
+        let remotes: Vec<String> = items.iter().map(|(r, _, _)| r.clone()).collect();
+        let ids = f.download_batch_as(remotes, local_dir.clone(), mode);
+        let started = ids
+            .into_iter()
+            .zip(items)
+            .map(|(id, (_, name, size))| (id, name, size))
+            .collect();
+        self.transfers
+            .started(started, false, mode, local_dir.display().to_string());
+        cx.notify();
+    }
+
+    /// Uploads local files or folders into `remote_dir` as one batch.
+    pub(crate) fn upload(
+        &mut self,
+        paths: Vec<PathBuf>,
+        remote_dir: String,
+        mode: Mode,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(f) = self.files() else { return };
+        if paths.is_empty() || remote_dir.is_empty() {
+            return;
+        }
+        let names: Vec<String> = paths
+            .iter()
+            .map(|p| {
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let ids = f.upload_batch_as(paths, remote_dir.clone(), mode);
+        let started = ids
+            .into_iter()
+            .zip(names)
+            .map(|(id, name)| (id, name, 0))
+            .collect();
+        self.transfers.started(started, true, mode, remote_dir);
+        cx.notify();
+    }
+
+    /// Answers the conflict card for `id`. On PROD "apply to all" never extends an Overwrite to other files (B3).
+    pub(crate) fn resolve(&mut self, id: u64, choice: ConflictChoice, cx: &mut Context<Self>) {
+        let all =
+            self.transfers.apply_all && !(self.is_prod() && choice == ConflictChoice::Overwrite);
+        if let Some(f) = &self.client {
+            f.resolve(id, choice, all);
+        }
+        self.transfers.answered(id);
+        cx.notify();
+    }
+
+    pub(crate) fn cancel(&mut self, id: u64) {
+        if let Some(f) = &self.client {
+            f.cancel(id);
+        }
+    }
+
+    pub(crate) fn toggle_checksum(&mut self, cx: &mut Context<Self>) {
+        self.checksum = !self.checksum;
+        if let Some(f) = &self.client {
+            f.set_checksum(self.checksum);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn clear_history(&mut self, cx: &mut Context<Self>) {
+        self.transfers.history.clear();
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_apply_all(&mut self, cx: &mut Context<Self>) {
+        self.transfers.apply_all = !self.transfers.apply_all;
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use myxterm_files::FolderSummary;
+
+    fn conflict(id: u64, folder: Option<u64>) -> Event {
+        Event::Conflict {
+            id,
+            name: format!("f{id}"),
+            upload: true,
+            target: format!("/srv/f{id}"),
+            local_size: 1,
+            local_mtime: None,
+            remote_size: 2,
+            remote_mtime: None,
+            folder,
+        }
+    }
+
+    #[test]
+    fn transfers_start_progress_and_end_into_history() {
+        let mut m = TransferModel::default();
+        m.started(
+            vec![(1, "a".into(), 10), (2, "b".into(), 20)],
+            true,
+            Mode::Copy,
+            "/srv".into(),
+        );
+        m.on_event(&Event::TransferProgress {
+            id: 1,
+            name: "a".into(),
+            done: 5,
+            total: 10,
+        });
+        assert_eq!(m.active[0].done, 5);
+        let ended = m
+            .on_event(&Event::TransferFailed {
+                id: 1,
+                name: "a".into(),
+                message: "nope".into(),
+            })
+            .expect("ended");
+        assert!(!ended.ok && !ended.last_into_dir, "b still goes into /srv");
+        let ended = m
+            .on_event(&Event::TransferSkipped {
+                id: 2,
+                name: "b".into(),
+                reason: "exists".into(),
+            })
+            .expect("ended");
+        assert!(ended.last_into_dir);
+        assert!(m.active.is_empty());
+        assert_eq!(m.history.len(), 2);
+        assert!(
+            m.on_event(&Event::TransferCancelled {
+                id: 9,
+                name: "x".into()
+            })
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn one_answer_clears_the_question_for_every_view() {
+        // Both views render this one model: a card answered in one is gone from the other by construction.
+        let mut m = TransferModel::default();
+        m.started(vec![(7, "dir".into(), 0)], true, Mode::Copy, "/srv".into());
+        m.on_event(&conflict(70, Some(7)));
+        m.on_event(&conflict(71, Some(7)));
+        m.on_event(&conflict(70, Some(7)));
+        assert_eq!(m.conflicts.len(), 2, "a repeated question is shown once");
+        assert_eq!(
+            m.batch_rest(&m.conflicts[0].clone()),
+            1,
+            "the rest of the folder"
+        );
+        m.answered(70);
+        assert_eq!(m.conflicts.len(), 1);
+        // Questions about transfers this connection didn't start are ignored.
+        m.on_event(&conflict(99, None));
+        assert_eq!(m.conflicts.len(), 1);
+        // The folder ends: its remaining questions go with it.
+        m.on_event(&Event::FolderDone {
+            id: 7,
+            name: "dir".into(),
+            upload: true,
+            at: "/srv/dir".into(),
+            summary: FolderSummary {
+                files: 2,
+                folders: 1,
+                ..FolderSummary::default()
+            },
+        });
+        assert!(m.conflicts.is_empty());
+        match &m.history[0].outcome {
+            Outcome::Folder(at, line, complete) => {
+                assert_eq!(at, "/srv/dir");
+                assert_eq!(line, "2 files, 1 folder");
+                assert!(complete);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_lost_connection_fails_what_runs_and_drops_questions() {
+        let mut m = TransferModel::default();
+        m.started(vec![(1, "a".into(), 1)], false, Mode::Move, "/tmp".into());
+        m.on_event(&conflict(1, None));
+        m.connection_lost("the SSH connection ended");
+        assert!(m.active.is_empty() && m.conflicts.is_empty());
+        assert_eq!(
+            m.history[0].outcome,
+            Outcome::Failed("the SSH connection ended".into())
+        );
+    }
+
+    #[test]
+    fn moves_say_whether_the_source_went() {
+        let mut m = TransferModel::default();
+        m.started(
+            vec![(1, "a".into(), 1), (2, "b".into(), 1)],
+            false,
+            Mode::Move,
+            "/tmp".into(),
+        );
+        let done = |id, source| Event::TransferDone {
+            id,
+            name: "x".into(),
+            local_or_remote: "/tmp/x".into(),
+            bytes: 1,
+            verified: Verified::Sha256("ab".into()),
+            commit: myxterm_files::Commit::Local,
+            source,
+        };
+        m.on_event(&done(1, SourceAfter::Removed));
+        m.on_event(&done(2, SourceAfter::KeptBecause("it changed".into())));
+        let lines: Vec<String> = m
+            .history
+            .iter()
+            .map(|f| match &f.outcome {
+                Outcome::Done(_, check) => check.clone(),
+                o => format!("{o:?}"),
+            })
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                "SHA-256 verified · copied, source kept (it changed)",
+                "SHA-256 verified · moved"
+            ]
+        );
+    }
+
+    #[test]
+    fn history_is_bounded() {
+        let mut m = TransferModel::default();
+        for i in 0..(HISTORY_CAP as u64 + 10) {
+            m.started(vec![(i, "f".into(), 0)], true, Mode::Copy, "/".into());
+            m.on_event(&Event::TransferCancelled {
+                id: i,
+                name: "f".into(),
+            });
+        }
+        assert_eq!(m.history.len(), HISTORY_CAP);
+    }
+}

@@ -2,8 +2,10 @@
 
 use crate::about::{self, AboutView};
 use crate::assets::icon;
+use crate::commander::CommanderView;
 use crate::connect::{self, SshTarget};
 use crate::credentials_view::CredentialsView;
+use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
 use crate::nettools_view::NettoolsView;
 use crate::session_editor::{EditorEvent, SessionEditor};
@@ -57,6 +59,9 @@ struct Pane {
     session: Option<String>,
     /// Files panel bound to this pane's host for its lifetime (created on first use, or by itself: files_auto).
     files: Option<Entity<FilesPanel>>,
+    /// The pane's SFTP connection (engine, queue, conflicts), shared by its Files dock and any Commander tab opened
+    /// from it (FTP_COMMANDER_R1 M2).
+    conn: Option<Entity<FileConn>>,
     /// Built-in-engine panes: the seat of the pane's connection, for Files over the same connection.
     link: Option<myxterm_sshterm::EngineLink>,
     /// The user toggled the Files dock on this pane ("Open Files automatically" mode only).
@@ -107,6 +112,8 @@ enum Tab {
     NetTools(Entity<NettoolsView>),
     /// The Settings page (APP-007), rendered by the workspace (it owns the settings).
     Settings,
+    /// Two-panel Commander over an SSH tab's connection (SFTP-005).
+    Commander(Entity<CommanderView>),
 }
 
 impl Tab {
@@ -124,6 +131,7 @@ impl Tab {
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
             Tab::Settings => "Settings".into(),
+            Tab::Commander(v) => v.read(cx).title(),
             Tab::Home => "Hosts".into(),
         }
     }
@@ -135,6 +143,7 @@ impl Tab {
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Settings => None,
+            Tab::Commander(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
         }
     }
@@ -147,6 +156,7 @@ impl Tab {
             Tab::Tunnels(_) => "link",
             Tab::NetTools(_) => "globe",
             Tab::Settings => "gear",
+            Tab::Commander(_) => "columns",
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
@@ -784,6 +794,7 @@ impl Workspace {
             view,
             session,
             files: None,
+            conn: None,
             link: None,
             dock: None,
         }
@@ -1268,6 +1279,7 @@ impl Workspace {
             Some(Tab::Credentials(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Commander(v)) => window.focus(&v.focus_handle(cx), cx),
             _ => window.focus(&self.focus, cx),
         }
     }
@@ -1294,6 +1306,7 @@ impl Workspace {
                 Some(s) => window.focus(&s.focus_handle(cx), cx),
                 None => window.focus(&self.focus, cx),
             },
+            Tab::Commander(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         cx.notify();
@@ -1323,7 +1336,7 @@ impl Workspace {
             return; // the tab closed meanwhile
         };
         // The environment is looked up before the tab is borrowed mutably.
-        let env = self.tab_env(&self.tabs[ti]);
+        let env = self.tab_env(&self.tabs[ti], cx);
         let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
             return;
         };
@@ -1338,9 +1351,16 @@ impl Workspace {
         };
         let link = pane.link.clone();
         let cwd = view.read(cx).cwd().cloned();
+        let fc = match &pane.conn {
+            Some(fc) => fc.clone(),
+            None => {
+                let fc = cx.new(|cx| FileConn::new(&target, link, env, cx));
+                pane.conn = Some(fc.clone());
+                fc
+            }
+        };
         let panel = cx.new(|cx| {
-            let mut panel = FilesPanel::new(&target, link, cx);
-            panel.set_environment(env, cx);
+            let mut panel = FilesPanel::new(fc, &target, cx);
             if let Some(wd) = cwd {
                 panel.set_terminal_cwd(wd, cx);
             }
@@ -1381,8 +1401,90 @@ impl Workspace {
                 }
                 // The dock follows SFTP (files_auto); focus never moves.
                 FilesEvent::SftpChanged => cx.notify(),
+                FilesEvent::OpenCommander => {
+                    if let Some(view) = source.upgrade() {
+                        ws.open_commander_for(&view, window, cx);
+                    }
+                }
             },
         ));
+    }
+
+    /// "Open in Commander" (SFTP-005): a Commander tab over the SFTP connection of the SSH pane showing `view`, bound
+    /// to that pane's host and identity (no second sign-in; FTP_COMMANDER_R1 M4: only from an SSH tab). An open
+    /// Commander for the same connection is reused.
+    fn open_commander_for(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let Some(ti) = self
+            .tabs
+            .iter()
+            .position(|t| matches!(t, Tab::Terminal(t) if t.panes.iter().any(|p| &p.view == view)))
+        else {
+            return;
+        };
+        let env = self.tab_env(&self.tabs[ti], cx);
+        let Identity::Ssh(target) = view.read(cx).identity().clone() else {
+            self.banner =
+                Some("The Commander opens from an SSH tab: it uses that tab's connection.".into());
+            cx.notify();
+            return;
+        };
+        let title = view.read(cx).title().to_string();
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
+            return;
+        };
+        let Some(pane) = t.panes.iter_mut().find(|p| &p.view == view) else {
+            return;
+        };
+        let fc = match &pane.conn {
+            Some(fc) => fc.clone(),
+            None => {
+                let link = pane.link.clone();
+                let fc = cx.new(|cx| FileConn::new(&target, link, env, cx));
+                pane.conn = Some(fc.clone());
+                fc
+            }
+        };
+        if let Some(i) = self
+            .tabs
+            .iter()
+            .position(|t| matches!(t, Tab::Commander(v) if v.read(cx).connection() == &fc))
+        {
+            self.activate(i, window, cx);
+            return;
+        }
+        let weak = view.downgrade();
+        let commander = cx.new(|cx| CommanderView::new(fc, weak, title, cx));
+        // Right after its SSH tab, so the pair stays together in the tab bar.
+        let at = (ti + 1).min(self.tabs.len());
+        self.tabs.insert(at, Tab::Commander(commander));
+        if self.active >= at {
+            self.active += 1;
+        }
+        self.activate(at, window, cx);
+    }
+
+    /// The palette / menu command: the active tab's focused SSH pane.
+    fn open_commander(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => {
+                let view = t.pane().view.clone();
+                self.open_commander_for(&view, window, cx);
+            }
+            Some(Tab::Commander(_)) => {}
+            _ => {
+                self.banner = Some(
+                    "Open the Commander from an SSH tab: it uses that tab's connection, so there is no second sign-in."
+                        .into(),
+                );
+                cx.notify();
+            }
+        }
     }
 
     /// Opens a pane next to `source` on the same host (same control master: no second sign-in) that starts in `dir`.
@@ -1866,7 +1968,7 @@ impl Workspace {
             .or_else(|| self.imported.iter().find(|e| e.id == id))
     }
 
-    fn tab_env(&self, tab: &Tab) -> Option<String> {
+    fn tab_env(&self, tab: &Tab, cx: &App) -> Option<String> {
         match tab {
             Tab::Terminal(t) => t
                 .pane()
@@ -1874,6 +1976,7 @@ impl Workspace {
                 .as_deref()
                 .and_then(|id| self.entry_by_id(id))
                 .and_then(|e| e.environment.clone()),
+            Tab::Commander(v) => v.read(cx).environment(),
             _ => None,
         }
     }
@@ -2264,7 +2367,7 @@ impl Workspace {
             // A sign-in card waits in this tab: badge it; the card never takes focus from the active tab.
             let waiting = matches!(tab, Tab::Terminal(t) if t.panes.iter().any(|p| p.view.read(cx).needs_attention(cx)));
             let group: gpui::SharedString = format!("tab-{i}").into();
-            let env = self.tab_env(tab);
+            let env = self.tab_env(tab, cx);
             let prod = env_style(env.as_deref()).is_some_and(|(col, _)| col == color::PROD);
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
@@ -2421,7 +2524,7 @@ impl Workspace {
                         );
                     }
                     Identity::Ssh(t) => {
-                        if let Some(env) = self.tab_env(tab) {
+                        if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left
@@ -2429,7 +2532,7 @@ impl Workspace {
                             .child("SSH");
                     }
                     Identity::Serial { port, settings, .. } => {
-                        if let Some(env) = self.tab_env(tab) {
+                        if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left
@@ -2442,7 +2545,7 @@ impl Workspace {
                             .child("SERIAL");
                     }
                     Identity::Telnet { host, port } => {
-                        if let Some(env) = self.tab_env(tab) {
+                        if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left
@@ -2458,7 +2561,7 @@ impl Workspace {
                             );
                     }
                     Identity::Mosh { label, .. } => {
-                        if let Some(env) = self.tab_env(tab) {
+                        if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left
@@ -2477,6 +2580,7 @@ impl Workspace {
             Some(Tab::Tunnels(_)) => left = left.child("Tunnels"),
             Some(Tab::NetTools(_)) => left = left.child("Network tools"),
             Some(Tab::Settings) => left = left.child("Settings"),
+            Some(Tab::Commander(v)) => left = left.child(v.read(cx).title()),
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
                 match self
@@ -2743,6 +2847,9 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenSettings, window, cx| ws.open_settings(window, cx)))
+            .on_action(
+                cx.listener(|ws, _: &OpenCommander, window, cx| ws.open_commander(window, cx)),
+            )
             .on_action(cx.listener(|ws, _: &NextTab, window, cx| {
                 let n = ws.tabs.len().max(1);
                 ws.activate((ws.active + 1) % n, window, cx)

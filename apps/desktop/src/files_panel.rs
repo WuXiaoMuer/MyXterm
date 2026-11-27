@@ -2,54 +2,42 @@
 //! always names the host it is bound to, it never follows a nested `ssh` silently, and it shares the terminal's sign-in
 //! (no second prompt). Visual language: DES-004 §3.3 (binding header, breadcrumbs, toolbar, columns, 24 px rows).
 //!
+//! The connection, its transfer queue and its conflict questions live in [`FileConn`] (shared with a Commander tab
+//! on the same SSH tab, FTP_COMMANDER_R1 M2); the list is the shared [`FileList`] (M3).
+//!
 //! Performance: the list is virtualized (`uniform_list`); sorting and filtering run only when a listing, the sort or the
 //! hidden-files toggle changes; nothing animates or polls, so an idle panel costs nothing. All SFTP work runs on the
 //! engine's own thread (`myxterm-files`); the UI thread only receives events. Focus moves only on a user action.
 
 use crate::assets::icon;
 use crate::connect::SshTarget;
+use crate::file_conn::{ConflictCard, Conn, ConnEvent, FileConn, Outcome, TransferModel};
+use crate::file_list::{
+    Columns, FileList, ListHost, MONO_CHAR_PX, Side, UI_CHAR_PX, crumbs, fit_crumbs, human_size,
+    middle_ellipsis, modified_label, now_secs, perms_label, tail_cols,
+};
 use crate::theme::{self, c, color, size};
-use futures::StreamExt;
 use gpui::{
-    AnyView, App, ClipboardItem, Context, ExternalPaths, FocusHandle, FontWeight, KeyDownEvent,
-    MouseButton, MouseDownEvent, PathPromptOptions, ScrollStrategy, SharedString, Task,
-    UniformListScrollHandle, Window, canvas, div, prelude::*, px, relative, uniform_list,
+    AnyView, App, ClipboardItem, Context, Entity, ExternalPaths, FocusHandle, FontWeight,
+    KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, PathPromptOptions, SharedString,
+    Subscription, Window, canvas, div, prelude::*, px, relative,
 };
-use myxterm_files::{
-    Channels, ConflictChoice, Event, FileEntry, Files, Op, Remote, Verified, join_remote,
-    parent_remote,
-};
+use myxterm_files::{ConflictChoice, Mode, Op, join_remote, parent_remote};
 use myxterm_terminal::{WorkingDir, same_host};
 use std::cell::Cell;
-use std::cmp::Ordering;
-use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
-const ROW_H: f32 = 24.0;
 const HEADER_H: f32 = 36.0;
 const BAR_H: f32 = 28.0;
-const COLUMNS_H: f32 = 24.0;
 const FOOTER_H: f32 = 24.0;
-const SIZE_W: f32 = 52.0;
-const MODIFIED_W: f32 = 64.0;
-const PERMS_W: f32 = 62.0;
-const GAP: f32 = 6.0;
-/// Row chrome outside the name column: margins, padding, icon, gaps and the three fact columns.
-const ROW_FIXED: f32 =
-    8.0 + 8.0 + 16.0 + GAP + GAP + SIZE_W + GAP + MODIFIED_W + GAP + PERMS_W + 8.0;
-/// Average advance of the 12 px UI font and the 12 px mono font, for the character budgets of ellipsis decisions.
-const UI_CHAR_PX: f32 = 6.4;
-const MONO_CHAR_PX: f32 = 7.3;
-/// Finished/failed transfers kept for the strip (bounded: CLAUDE.md §4).
-const HISTORY_CAP: usize = 50;
 /// The dock's default width until the first layout measures it.
 const DEFAULT_W: f32 = 340.0;
 
 /// Files-list shortcuts per platform (macOS ⌘; Windows/Linux Ctrl, and Alt+arrows for folder moves like Explorer).
 /// Matched against [`combo`]; the lead switches these to `platform::key` at merge.
-mod keys {
+pub(crate) mod keys {
     const MAC: bool = cfg!(target_os = "macos");
     pub const PARENT: &str = if MAC { "cmd-up" } else { "alt-up" };
     pub const OPEN: &str = if MAC { "cmd-down" } else { "alt-down" };
@@ -59,6 +47,7 @@ mod keys {
     pub const TOGGLE_HIDDEN: &str = if MAC { "cmd-shift-." } else { "ctrl-shift-." };
     pub const PERMISSIONS: &str = if MAC { "cmd-i" } else { "ctrl-i" };
     pub const DELETE: &str = if MAC { "cmd-backspace" } else { "delete" };
+    pub const SELECT_ALL: &str = if MAC { "cmd-a" } else { "ctrl-a" };
     pub const REFRESH_CAPS: &[&str] = if MAC { &["⌘", "R"] } else { &["Ctrl", "R"] };
     pub const PARENT_CAPS: &[&str] = if MAC {
         &["⌘", "↑"]
@@ -87,7 +76,7 @@ mod keys {
 }
 
 /// A keystroke as `ctrl-alt-shift-cmd-key` (only the modifiers that are down), for matching [`keys`].
-fn combo(k: &gpui::Keystroke) -> String {
+pub(crate) fn combo(k: &gpui::Keystroke) -> String {
     let m = &k.modifiers;
     // ⇧. arrives as ">" on some layouts: fold it back so one binding string matches.
     let (key, shift) = match k.key.as_str() {
@@ -110,31 +99,6 @@ fn combo(k: &gpui::Keystroke) -> String {
     s
 }
 
-#[derive(Debug, Clone, PartialEq)]
-enum Conn {
-    Starting,
-    Waiting,
-    Ready,
-    Unavailable(String),
-    /// The server has no SFTP (switch, router, firewall): a calm state, not an error.
-    NoSftp(String),
-    /// Files can't run for this tab on this platform/setup at all (no reconnect offered).
-    Unsupported(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SortKey {
-    Name,
-    Size,
-    Modified,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Sort {
-    key: SortKey,
-    ascending: bool,
-}
-
 /// What the in-flight listing request was for, so its answer is handled right.
 #[derive(Debug, Clone, PartialEq)]
 enum Pending {
@@ -145,65 +109,14 @@ enum Pending {
     OpenLink,
 }
 
-#[derive(Debug, Clone)]
-struct Transfer {
-    id: u64,
-    name: String,
-    upload: bool,
-    /// Upload: the remote folder (refreshed when the last upload into it ends).
-    remote_dir: String,
-    done: u64,
-    total: u64,
-    /// Transfers started together share a batch ("apply to all").
-    batch: u64,
-}
-
-/// A transfer waiting for the user's answer: its target already exists (XFER-102).
-#[derive(Debug, Clone, PartialEq)]
-struct ConflictCard {
-    id: u64,
-    name: String,
-    upload: bool,
-    target: String,
-    local: (u64, Option<u32>),
-    remote: (u64, Option<u32>),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum Outcome {
-    /// Where it landed, and what was verified ("SHA-256 verified", "size verified").
-    Done(String, String),
-    Failed(String),
-    /// The target existed and was kept.
-    Skipped(String),
-    Cancelled,
-}
-
-/// What the strip says about a finished transfer's verification (XFER-002).
-fn check_label(v: &Verified) -> String {
-    match v {
-        Verified::Size {
-            checksum_unavailable: Some(why),
-        } => format!("size verified (no checksum: {why})"),
-        other => other.label().to_string(),
-    }
-}
-
-#[derive(Debug, Clone)]
-struct Finished {
-    name: String,
-    upload: bool,
-    outcome: Outcome,
-}
-
 /// A minimal single-line text field (path bar, new-folder name): caret, editing keys, paste. No selection.
-struct Field {
-    text: String,
-    caret: usize,
-    focus: FocusHandle,
+pub(crate) struct Field {
+    pub(crate) text: String,
+    pub(crate) caret: usize,
+    pub(crate) focus: FocusHandle,
 }
 
-enum FieldKey {
+pub(crate) enum FieldKey {
     Edited,
     Submit,
     Cancel,
@@ -211,7 +124,7 @@ enum FieldKey {
 }
 
 impl Field {
-    fn new(text: String, focus: FocusHandle) -> Field {
+    pub(crate) fn new(text: String, focus: FocusHandle) -> Field {
         let caret = text.len();
         Field { text, caret, focus }
     }
@@ -253,13 +166,13 @@ impl Field {
             .map_or(self.text.len(), |(i, _)| self.caret + skipped + i)
     }
 
-    fn insert(&mut self, s: &str) {
+    pub(crate) fn insert(&mut self, s: &str) {
         let clean: String = s.chars().filter(|ch| !ch.is_control()).collect();
         self.text.insert_str(self.caret, &clean);
         self.caret += clean.len();
     }
 
-    fn key(&mut self, ev: &KeyDownEvent) -> FieldKey {
+    pub(crate) fn key(&mut self, ev: &KeyDownEvent) -> FieldKey {
         let k = &ev.keystroke;
         let m = &k.modifiers;
         match k.key.as_str() {
@@ -301,7 +214,7 @@ impl Field {
     }
 
     /// The text with a caret glyph, windowed so the caret stays visible within `cols` columns.
-    fn display(&self, focused: bool, cols: usize) -> String {
+    pub(crate) fn display(&self, focused: bool, cols: usize) -> String {
         caret_display(&self.text, self.caret, focused, cols)
     }
 }
@@ -320,70 +233,28 @@ fn caret_display(text: &str, caret: usize, focused: bool, cols: usize) -> String
     format!("…{}▏", tail_cols(before, cols - 2))
 }
 
-/// The last `cols` display columns of `s`.
-fn tail_cols(s: &str, cols: usize) -> &str {
-    let mut used = 0;
-    let mut start = s.len();
-    for (i, ch) in s.char_indices().rev() {
-        let w = ch.width().unwrap_or(0);
-        if used + w > cols {
-            break;
-        }
-        used += w;
-        start = i;
-    }
-    &s[start..]
-}
-
-/// How the panel reaches its bound host: always through the terminal's own connection.
-#[derive(Clone)]
-enum Source {
-    /// The system ssh tab's control master.
-    System(Remote),
-    /// New channels on the built-in engine tab's connection (SSH-013).
-    Engine(std::sync::Arc<dyn Channels>),
-}
-
 pub struct FilesPanel {
-    source: Option<Source>,
-    /// SFTP was up at least once (a later loss keeps the dock open to show it: files_auto).
+    /// The connection this panel shows (shared with a Commander on the same tab).
+    fc: Entity<FileConn>,
+    /// Mirrors of the connection's state, refreshed on [`ConnEvent::State`].
+    conn: Conn,
     ever_ready: bool,
-    client: Option<Files>,
+    home: String,
     label: String,
     environment: Option<String>,
-    conn: Conn,
-    home: String,
-    path: String,
-    entries: Vec<FileEntry>,
-    /// Indices into `entries`, filtered (hidden files) and sorted; rebuilt only when those inputs change.
-    view: Vec<usize>,
-    hidden_count: usize,
-    sort: Sort,
-    show_hidden: bool,
+    list: FileList,
     generation: u64,
     loading: bool,
     pending: Pending,
     requested: String,
-    /// A failed listing: (path, message). The previous listing stays in `entries`.
+    /// A failed listing: (path, message). The previous listing stays in the list.
     error: Option<(String, String)>,
     /// A non-blocking message (a failed new folder, "this is a file"), dismissable.
     notice: Option<String>,
-    /// Index into `view`.
-    selected: Option<usize>,
     reselect: Option<String>,
     list_focus: FocusHandle,
-    scroll: UniformListScrollHandle,
     path_field: Option<Field>,
     new_folder: Option<Field>,
-    active: Vec<Transfer>,
-    history: VecDeque<Finished>,
-    /// Questions about existing targets, oldest first (the engine asks one at a time; bounded by `active`).
-    conflicts: Vec<ConflictCard>,
-    /// "Apply to all in this batch" on the shown conflict card.
-    apply_all: bool,
-    /// Verify transfers by SHA-256 too (off: size + mtime).
-    checksum: bool,
-    next_batch: u64,
     /// Names of the bound host: the session's host and what `hostname` prints there (OSC 7 matching, SFTP-003).
     bound_hosts: Vec<String>,
     /// The host as the session names it (alias, name or IP).
@@ -400,12 +271,12 @@ pub struct FilesPanel {
     chmod: Option<Chmod>,
     /// chmod waiting for confirmation (old → new mode).
     confirm_chmod: Option<ChmodConfirm>,
-    /// Request counter for delete counts (separate from listing generations: minor 13).
+    /// Request generation of the pending delete count (separate from listing generations: minor 13).
     count_gen: u64,
     /// Keyboard state of the card that owns the keyboard (conflict, delete, chmod).
     nav: CardNav,
     width: Rc<Cell<f32>>,
-    _task: Task<()>,
+    _subs: Vec<Subscription>,
 }
 
 /// "Delete … ?" for one entry. Folders are deleted only after the count is known and the button names it.
@@ -428,7 +299,7 @@ struct ChmodConfirm {
 
 /// A button on a confirmation or conflict card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CardAction {
+pub(crate) enum CardAction {
     Skip,
     Rename,
     NewerOnly,
@@ -436,14 +307,25 @@ enum CardAction {
     Delete,
     ChmodApply,
     Cancel,
+    /// Commander: copy / move to the other panel (FTP_COMMANDER_R1 Q4).
+    Copy,
+    Move,
+    /// Commander, local panel: move to the OS trash; `Delete` there is permanent (no trash on that volume).
+    Trash,
 }
 
 impl CardAction {
-    /// Replaces or removes something on the server: on PROD it needs a second, deliberate press.
-    fn destructive(self) -> bool {
+    /// Replaces or removes something: on PROD it needs a second, deliberate press. Copy is listed too, because a
+    /// copy onto PROD writes there (the Commander decides per card whether PROD is involved).
+    pub(crate) fn destructive(self) -> bool {
         matches!(
             self,
-            CardAction::Overwrite | CardAction::Delete | CardAction::ChmodApply
+            CardAction::Overwrite
+                | CardAction::Delete
+                | CardAction::ChmodApply
+                | CardAction::Copy
+                | CardAction::Move
+                | CardAction::Trash
         )
     }
 }
@@ -459,24 +341,37 @@ enum CardId {
 /// The card's buttons in Tab order; the first is the safe one (Escape presses it too).
 fn card_actions(id: CardId) -> &'static [CardAction] {
     match id {
-        CardId::Conflict(_) => &[
-            CardAction::Skip,
-            CardAction::Rename,
-            CardAction::NewerOnly,
-            CardAction::Overwrite,
-        ],
+        CardId::Conflict(_) => CONFLICT_ACTIONS,
         CardId::Delete(_) => &[CardAction::Cancel, CardAction::Delete],
         CardId::Chmod => &[CardAction::Cancel, CardAction::ChmodApply],
     }
 }
 
+/// A conflict card's buttons in Tab order (the dock and the Commander show the same card).
+pub(crate) const CONFLICT_ACTIONS: &[CardAction] = &[
+    CardAction::Skip,
+    CardAction::Rename,
+    CardAction::NewerOnly,
+    CardAction::Overwrite,
+];
+
+/// The answer a conflict card button gives.
+pub(crate) fn conflict_choice(a: CardAction) -> ConflictChoice {
+    match a {
+        CardAction::Rename => ConflictChoice::Rename,
+        CardAction::NewerOnly => ConflictChoice::NewerOnly,
+        CardAction::Overwrite => ConflictChoice::Overwrite,
+        _ => ConflictChoice::Skip,
+    }
+}
+
 /// The safe default is selected so Enter never destroys anything; on PROD nothing is selected (no Enter default).
-fn default_selection(prod: bool) -> Option<usize> {
+pub(crate) fn default_selection(prod: bool) -> Option<usize> {
     (!prod).then_some(0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum NavKey {
+pub(crate) enum NavKey {
     Move(isize),
     Press,
     Cancel,
@@ -486,7 +381,7 @@ enum NavKey {
 
 /// Keys on a focused card: Tab / Shift-Tab / arrows move between buttons, Enter or Space press the selected one,
 /// Escape takes the safe way out, A toggles "apply to all".
-fn nav_key(key: &str, shift: bool) -> NavKey {
+pub(crate) fn nav_key(key: &str, shift: bool) -> NavKey {
     match key {
         "tab" if shift => NavKey::Move(-1),
         "tab" | "right" | "down" => NavKey::Move(1),
@@ -499,7 +394,7 @@ fn nav_key(key: &str, shift: bool) -> NavKey {
 }
 
 /// Moves a selection over `n` buttons, wrapping; from "nothing selected" forward lands on the first, back on the last.
-fn move_selection(selected: Option<usize>, delta: isize, n: usize) -> Option<usize> {
+pub(crate) fn move_selection(selected: Option<usize>, delta: isize, n: usize) -> Option<usize> {
     if n == 0 {
         return None;
     }
@@ -514,12 +409,16 @@ fn move_selection(selected: Option<usize>, delta: isize, n: usize) -> Option<usi
 
 /// What pressing `action` does: on PROD a destructive button arms first and acts on the second press (B3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PressOutcome {
+pub(crate) enum PressOutcome {
     Arm,
     Execute,
 }
 
-fn press_outcome(action: CardAction, prod: bool, armed: Option<CardAction>) -> PressOutcome {
+pub(crate) fn press_outcome(
+    action: CardAction,
+    prod: bool,
+    armed: Option<CardAction>,
+) -> PressOutcome {
     if action.destructive() && prod && armed != Some(action) {
         PressOutcome::Arm
     } else {
@@ -552,6 +451,8 @@ pub enum FilesEvent {
     OpenTerminalHere(String),
     /// [`FilesPanel::sftp`] changed (the dock follows it: files_auto).
     SftpChanged,
+    /// "Open in Commander" was pressed in the dock header.
+    OpenCommander,
 }
 
 impl gpui::EventEmitter<FilesEvent> for FilesPanel {}
@@ -597,54 +498,83 @@ fn parse_octal(s: &str) -> Option<u32> {
     u32::from_str_radix(s, 8).ok().filter(|m| *m <= 0o7777)
 }
 
-impl FilesPanel {
-    /// A panel bound to `target`. Built-in-engine tabs pass their pane's `link` (SFTP opens on that connection);
-    /// system ssh tabs pass `None` and share the control master.
-    pub fn new(
-        target: &SshTarget,
-        link: Option<myxterm_sshterm::EngineLink>,
+impl ListHost for FilesPanel {
+    fn file_list(&self, _: Side) -> &FileList {
+        &self.list
+    }
+
+    fn file_list_mut(&mut self, _: Side) -> &mut FileList {
+        &mut self.list
+    }
+
+    fn row_pressed(
+        &mut self,
+        _: Side,
+        vi: usize,
+        click_count: usize,
+        _: Modifiers,
+        window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> FilesPanel {
-        let source = if target.is_builtin() {
-            link.map(|l| Source::Engine(std::sync::Arc::new(l)))
-        } else {
-            target.files_remote().map(Source::System)
+    ) {
+        window.focus(&self.list_focus, cx);
+        self.path_field = None;
+        self.list.selected = Some(vi);
+        if click_count >= 2 {
+            self.open(vi, cx);
+        }
+        cx.notify();
+    }
+
+    fn external_drop(
+        &mut self,
+        _: Side,
+        dir_name: String,
+        paths: Vec<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(dir) = join_remote(&self.list.path, &dir_name) {
+            self.upload_paths(paths, dir, cx);
+            cx.notify();
+        }
+    }
+
+    fn accepts_external(&self, _: Side) -> bool {
+        self.conn == Conn::Ready
+    }
+}
+
+impl FilesPanel {
+    /// A panel showing `fc`, the connection of the SSH pane `target` (created by the workspace and shared with any
+    /// Commander on the same tab).
+    pub fn new(fc: Entity<FileConn>, target: &SshTarget, cx: &mut Context<Self>) -> FilesPanel {
+        let subs = vec![
+            cx.subscribe(&fc, |p: &mut FilesPanel, _, ev: &ConnEvent, cx| {
+                p.on_conn(ev, cx)
+            }),
+            cx.observe(&fc, |_, _, cx| cx.notify()),
+        ];
+        let (label, remote_host) = {
+            let f = fc.read(cx);
+            (f.label.clone(), f.remote_host.clone())
         };
         let mut panel = FilesPanel {
-            source,
-            ever_ready: false,
-            client: None,
-            label: target.label(),
-            environment: None,
+            fc,
             conn: Conn::Starting,
+            ever_ready: false,
             home: String::new(),
-            path: String::new(),
-            entries: Vec::new(),
-            view: Vec::new(),
-            hidden_count: 0,
-            sort: Sort {
-                key: SortKey::Name,
-                ascending: true,
-            },
-            show_hidden: false,
+            label,
+            environment: None,
+            list: FileList::new(),
             generation: 0,
             loading: false,
             pending: Pending::Browse,
             requested: String::new(),
             error: None,
             notice: None,
-            selected: None,
             reselect: None,
             list_focus: cx.focus_handle(),
-            scroll: UniformListScrollHandle::new(),
             path_field: None,
             new_folder: None,
-            active: Vec::new(),
-            history: VecDeque::new(),
-            conflicts: Vec::new(),
-            apply_all: false,
-            checksum: true, // B1: SHA-256 by default; "size verified" where the server can't run it
-            next_batch: 0,
             bound_hosts: vec![target.host.clone()],
             target_host: target.host.clone(),
             follow: false,
@@ -662,64 +592,61 @@ impl FilesPanel {
                 want_focus: false,
             },
             width: Rc::new(Cell::new(DEFAULT_W)),
-            _task: Task::ready(()),
+            _subs: subs,
         };
-        panel.connect(cx);
+        if let Some(name) = remote_host {
+            panel.bound_hosts = bound_after_hostname(&panel.target_host, name);
+        }
+        panel.sync_state(cx);
         panel
     }
 
-    /// The bound session's environment (`prod`, `staging`, `lab` …): drives the band and plate in the binding header.
-    pub fn set_environment(&mut self, environment: Option<String>, cx: &mut Context<Self>) {
-        if self.environment != environment {
-            self.environment = environment;
-            cx.notify();
+    /// Re-reads the connection's state; a connection that just became ready lists its start folder.
+    fn sync_state(&mut self, cx: &mut Context<Self>) {
+        let before = self.sftp();
+        let (conn, home, ever_ready, environment) = {
+            let f = self.fc.read(cx);
+            (
+                f.conn.clone(),
+                f.home.clone(),
+                f.ever_ready,
+                f.environment.clone(),
+            )
+        };
+        let was_ready = self.conn == Conn::Ready;
+        self.conn = conn;
+        self.home = home.clone();
+        self.ever_ready = ever_ready;
+        self.environment = environment;
+        match &self.conn {
+            Conn::Ready if !was_ready => {
+                self.loading = false;
+                let start = match term_folder(self.term_cwd.as_ref(), &self.bound_hosts) {
+                    TermFolder::Here(p) if self.follow => p.to_string(),
+                    _ if self.list.path.is_empty() => home,
+                    _ => self.list.path.clone(), // reconnected: stay where the user was
+                };
+                self.navigate(start, Pending::Browse, cx);
+            }
+            Conn::Ready => {}
+            Conn::Starting | Conn::Waiting => self.loading = false,
+            _ => {
+                self.loading = false;
+                self.path_field = None;
+                self.new_folder = None;
+                self.rename = None;
+                self.confirm_delete = None;
+                self.chmod = None;
+            }
+        }
+        if self.sftp() != before {
+            cx.emit(FilesEvent::SftpChanged);
         }
     }
 
-    /// Starts (or restarts, after a disconnect) the engine for the bound host. The old engine, if any, is dropped,
-    /// which stops its thread, transfers and `ssh` child.
-    fn connect(&mut self, cx: &mut Context<Self>) {
-        for t in std::mem::take(&mut self.active) {
-            self.finish(&t, Outcome::Failed("the connection ended".into()));
-        }
-        self.conflicts.clear();
-        self.client = None;
-        let Some(source) = self.source.clone() else {
-            // Windows OpenSSH has no ControlMaster, so a system ssh tab has no connection to share.
-            self.conn = Conn::Unsupported(if cfg!(windows) {
-                "On Windows, Files share the connection of built-in-engine tabs: tick \"Built-in SSH engine\" in this session's Advanced SSH settings. The terminal works as usual.".into()
-            } else {
-                "There's no private control-socket directory, so Files can't share the terminal's sign-in. The terminal works as usual."
-                    .into()
-            });
-            return;
-        };
-        let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
-        let notify = move |e| {
-            let _ = tx.unbounded_send(e);
-        };
-        let client = match source {
-            Source::System(remote) => Files::start(remote, notify),
-            Source::Engine(channels) => Files::start_on(channels, self.label.clone(), notify),
-        };
-        client.set_checksum(self.checksum);
-        self.client = Some(client);
-        self.conn = Conn::Starting;
-        self.loading = false;
-        self._task = cx.spawn(async move |this, cx| {
-            while let Some(e) = rx.next().await {
-                let r = this.update(cx, |p, cx| {
-                    let before = p.sftp();
-                    p.handle(e, cx);
-                    if p.sftp() != before {
-                        cx.emit(FilesEvent::SftpChanged);
-                    }
-                });
-                if r.is_err() {
-                    break;
-                }
-            }
-        });
+    /// Restarts the connection after a disconnect (shared: a Commander on the same tab reconnects too).
+    fn reconnect(&mut self, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, cx| c.connect(cx));
     }
 
     /// This panel's SFTP for the dock rule (files_auto). Once SFTP was up, any later state counts as `Lost`, so a
@@ -735,28 +662,17 @@ impl FilesPanel {
         }
     }
 
-    fn handle(&mut self, e: Event, cx: &mut Context<Self>) {
-        match e {
-            Event::Waiting => self.conn = Conn::Waiting,
-            Event::Ready { home } => {
-                self.conn = Conn::Ready;
-                self.ever_ready = true;
-                self.home = home.clone();
-                let start = match term_folder(self.term_cwd.as_ref(), &self.bound_hosts) {
-                    TermFolder::Here(p) if self.follow => p.to_string(),
-                    _ if self.path.is_empty() => home,
-                    _ => self.path.clone(), // reconnected: stay where the user was
-                };
-                self.navigate(start, Pending::Browse);
-            }
-            Event::RemoteHost { name } => {
+    fn on_conn(&mut self, e: &ConnEvent, cx: &mut Context<Self>) {
+        match e.clone() {
+            ConnEvent::State => self.sync_state(cx),
+            ConnEvent::RemoteHost(name) => {
                 self.bound_hosts = bound_after_hostname(&self.target_host, name);
                 // A report that didn't match the session's host name may match the server's own name.
                 if self.follow {
-                    self.go_to_terminal_folder();
+                    self.go_to_terminal_folder(cx);
                 }
             }
-            Event::Counted {
+            ConnEvent::Counted {
                 generation,
                 items,
                 truncated,
@@ -767,39 +683,23 @@ impl FilesPanel {
                     c.count = Some((items, truncated));
                 }
             }
-            Event::Listing {
+            ConnEvent::Listing {
                 generation,
                 path,
                 entries,
             } if generation == self.generation => {
-                let keep = if path == self.path {
-                    self.selected_entry().map(|e| e.name.clone())
-                } else {
-                    None
-                };
-                let changed_dir = path != self.path;
+                let changed_dir = path != self.list.path;
                 if changed_dir {
                     self.rename = None;
                     self.confirm_delete = None;
                     self.chmod = None;
                 }
-                self.path = path;
-                self.entries = entries;
                 self.loading = false;
                 self.error = None;
-                self.rebuild_view();
-                self.selected = self
-                    .reselect
-                    .take()
-                    .or(keep)
-                    .and_then(|name| self.position_of(&name));
-                if let Some(i) = self.selected {
-                    self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
-                } else if changed_dir {
-                    self.scroll.scroll_to_item(0, ScrollStrategy::Top);
-                }
+                let select = self.reselect.take();
+                self.list.set_listing(path, entries, select);
             }
-            Event::Error {
+            ConnEvent::Error {
                 generation,
                 message,
             } if generation == self.generation => {
@@ -807,7 +707,7 @@ impl FilesPanel {
                 self.reselect = None;
                 self.error = Some((self.requested.clone(), message));
             }
-            Event::NotADirectory {
+            ConnEvent::NotADirectory {
                 generation,
                 path,
                 size,
@@ -815,271 +715,115 @@ impl FilesPanel {
                 self.loading = false;
                 if self.pending == Pending::OpenLink {
                     let name = path.rsplit('/').next().unwrap_or_default().to_string();
-                    self.start_download(path, name, size);
+                    self.start_download(path, name, size, cx);
                 } else {
                     self.notice = Some(format!("{path} is a file, not a folder"));
                 }
             }
-            // Stale responses after fast navigation are ignored (REG-004).
-            Event::Listing { .. } | Event::Error { .. } | Event::NotADirectory { .. } => {}
-            Event::Unavailable { .. } | Event::NoSftp { .. } => {
-                self.conn = match e {
-                    Event::NoSftp { reason } => Conn::NoSftp(reason),
-                    Event::Unavailable { reason } => Conn::Unavailable(reason),
-                    _ => unreachable!("matched above"),
-                };
-                self.loading = false;
-                self.path_field = None;
-                self.new_folder = None;
-                self.rename = None;
-                self.confirm_delete = None;
-                self.chmod = None;
-            }
-            Event::TransferProgress {
-                id, done, total, ..
-            } => {
-                if let Some(t) = self.active.iter_mut().find(|t| t.id == id) {
-                    t.done = done;
-                    t.total = total;
+            ConnEvent::OperationFailed {
+                generation,
+                message,
+            } if generation == self.generation => self.notice = Some(message),
+            // Stale responses after fast navigation, and answers to the other view, are ignored (REG-004).
+            ConnEvent::Listing { .. }
+            | ConnEvent::Error { .. }
+            | ConnEvent::NotADirectory { .. }
+            | ConnEvent::OperationFailed { .. } => {}
+            ConnEvent::TransferEnded(ended) => {
+                let refresh =
+                    ended.upload && ended.ok && ended.last_into_dir && ended.dir == self.list.path;
+                if refresh && self.conn == Conn::Ready && !self.loading {
+                    self.navigate(self.list.path.clone(), Pending::Refresh, cx);
                 }
             }
-            Event::TransferDone {
-                id,
-                local_or_remote,
-                verified,
-                ..
-            } => self.end_transfer(id, Outcome::Done(local_or_remote, check_label(&verified))),
-            Event::TransferFailed { id, message, .. } => {
-                self.end_transfer(id, Outcome::Failed(message))
-            }
-            Event::TransferCancelled { id, .. } => self.end_transfer(id, Outcome::Cancelled),
-            Event::TransferSkipped { id, reason, .. } => {
-                self.end_transfer(id, Outcome::Skipped(reason))
-            }
-            Event::Conflict {
-                id,
-                name,
-                upload,
-                target,
-                local_size,
-                local_mtime,
-                remote_size,
-                remote_mtime,
-            } => {
-                // Only for transfers this panel started (bounded by `active`).
-                if self.active.iter().any(|t| t.id == id)
-                    && !self.conflicts.iter().any(|c| c.id == id)
-                {
-                    if self.conflicts.is_empty() {
-                        self.apply_all = false;
-                    }
-                    self.conflicts.push(ConflictCard {
-                        id,
-                        name,
-                        upload,
-                        target,
-                        local: (local_size, local_mtime),
-                        remote: (remote_size, remote_mtime),
-                    });
-                }
-            }
-            Event::OperationFailed { message } => self.notice = Some(message),
         }
         cx.notify();
     }
 
-    fn end_transfer(&mut self, id: u64, outcome: Outcome) {
-        let Some(pos) = self.active.iter().position(|t| t.id == id) else {
-            return;
-        };
-        let t = self.active.remove(pos);
-        self.conflicts.retain(|c| c.id != id);
-        let refresh = t.upload
-            && matches!(outcome, Outcome::Done(..))
-            && t.remote_dir == self.path
-            && !self
-                .active
-                .iter()
-                .any(|o| o.upload && o.remote_dir == t.remote_dir);
-        self.finish(&t, outcome);
-        if refresh && self.conn == Conn::Ready && !self.loading {
-            self.navigate(self.path.clone(), Pending::Refresh);
-        }
-    }
-
-    fn finish(&mut self, t: &Transfer, outcome: Outcome) {
-        self.history.push_front(Finished {
-            name: t.name.clone(),
-            upload: t.upload,
-            outcome,
-        });
-        self.history.truncate(HISTORY_CAP);
-    }
-
-    fn navigate(&mut self, path: String, pending: Pending) {
-        let Some(client) = &self.client else { return };
+    fn navigate(&mut self, path: String, pending: Pending, cx: &mut Context<Self>) {
         if self.conn != Conn::Ready {
             return;
         }
-        self.generation += 1;
+        let generation = self.fc.update(cx, |c, _| {
+            let g = c.generation();
+            c.list(path.clone(), g).then_some(g)
+        });
+        let Some(generation) = generation else { return };
+        self.generation = generation;
         self.loading = true;
         self.notice = None;
         self.pending = pending;
-        self.requested = path.clone();
-        client.list(path, self.generation);
+        self.requested = path;
     }
 
-    fn refresh(&mut self) {
-        let path = if self.path.is_empty() {
+    fn refresh(&mut self, cx: &mut Context<Self>) {
+        let path = if self.list.path.is_empty() {
             self.home.clone()
         } else {
-            self.path.clone()
+            self.list.path.clone()
         };
-        self.navigate(path, Pending::Refresh);
+        self.navigate(path, Pending::Refresh, cx);
     }
 
-    fn go_up(&mut self) {
-        if self.path.is_empty() || self.path == "/" {
+    fn go_up(&mut self, cx: &mut Context<Self>) {
+        if self.list.path.is_empty() || self.list.path == "/" {
             return;
         }
         // Select the folder we came from, like every file manager.
-        self.reselect = self.path.rsplit('/').next().map(str::to_string);
-        self.navigate(parent_remote(&self.path), Pending::Browse);
+        self.reselect = self.list.path.rsplit('/').next().map(str::to_string);
+        self.navigate(parent_remote(&self.list.path), Pending::Browse, cx);
     }
 
-    fn rebuild_view(&mut self) {
-        let (view, hidden) = build_view(&self.entries, self.show_hidden, self.sort);
-        self.view = view;
-        self.hidden_count = hidden;
-    }
-
-    /// Re-sorts or re-filters while keeping the selected entry selected.
-    fn relayout(&mut self) {
-        let keep = self.selected_entry().map(|e| e.name.clone());
-        self.rebuild_view();
-        self.selected = keep.and_then(|n| self.position_of(&n));
-        if let Some(i) = self.selected {
-            self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
-        }
-    }
-
-    fn position_of(&self, name: &str) -> Option<usize> {
-        self.view.iter().position(|&i| self.entries[i].name == name)
-    }
-
-    fn selected_entry(&self) -> Option<&FileEntry> {
-        self.selected
-            .and_then(|i| self.view.get(i))
-            .map(|&i| &self.entries[i])
-    }
-
-    fn set_sort(&mut self, key: SortKey) {
-        self.sort = if self.sort.key == key {
-            Sort {
-                key,
-                ascending: !self.sort.ascending,
-            }
-        } else {
-            // Names A→Z; sizes and dates biggest/newest first: the useful first click.
-            Sort {
-                key,
-                ascending: key == SortKey::Name,
-            }
-        };
-        self.relayout();
-    }
-
-    fn toggle_hidden(&mut self) {
-        self.show_hidden = !self.show_hidden;
-        self.relayout();
-    }
-
-    fn open(&mut self, i: usize) {
-        let Some(e) = self.view.get(i).map(|&i| self.entries[i].clone()) else {
+    fn open(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some(e) = self.list.entry_at(i).cloned() else {
             return;
         };
-        let Some(full) = join_remote(&self.path, &e.name) else {
+        let Some(full) = join_remote(&self.list.path, &e.name) else {
             return;
         };
         if e.is_dir {
-            self.navigate(full, Pending::Browse);
+            self.navigate(full, Pending::Browse, cx);
         } else if e.is_symlink {
-            self.navigate(full, Pending::OpenLink);
+            self.navigate(full, Pending::OpenLink, cx);
         } else {
-            self.start_download(full, e.name, e.size);
+            self.start_download(full, e.name, e.size, cx);
         }
     }
 
-    fn download_selected(&mut self) {
-        let Some(e) = self.selected_entry().cloned() else {
+    fn download_selected(&mut self, cx: &mut Context<Self>) {
+        let Some(e) = self.list.selected_entry().cloned() else {
             return;
         };
         if e.is_dir {
             return;
         }
-        if let Some(full) = join_remote(&self.path, &e.name) {
+        if let Some(full) = join_remote(&self.list.path, &e.name) {
             if e.is_symlink {
-                self.navigate(full, Pending::OpenLink);
+                self.navigate(full, Pending::OpenLink, cx);
             } else {
-                self.start_download(full, e.name, e.size);
+                self.start_download(full, e.name, e.size, cx);
             }
         }
     }
 
-    fn start_download(&mut self, remote: String, name: String, size: u64) {
-        let Some(client) = &self.client else { return };
-        let id = client.download(remote, downloads_dir());
-        self.next_batch += 1;
-        self.active.push(Transfer {
-            id,
-            name,
-            upload: false,
-            remote_dir: String::new(),
-            done: 0,
-            total: size,
-            batch: self.next_batch,
+    fn start_download(&mut self, remote: String, name: String, size: u64, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, cx| {
+            c.download(vec![(remote, name, size)], downloads_dir(), Mode::Copy, cx)
         });
     }
 
-    fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String) {
+    fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String, cx: &mut Context<Self>) {
         if self.conn != Conn::Ready || remote_dir.is_empty() || paths.is_empty() {
             return;
         }
-        let Some(client) = &self.client else { return };
-        let names: Vec<String> = paths
-            .iter()
-            .map(|local| {
-                local
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default()
-            })
-            .collect();
         // One drop or one dialog = one batch: "apply to all" covers exactly these files.
-        let ids = client.upload_batch(paths, remote_dir.clone());
-        self.next_batch += 1;
-        for (id, name) in ids.into_iter().zip(names) {
-            self.active.push(Transfer {
-                id,
-                name,
-                upload: true,
-                remote_dir: remote_dir.clone(),
-                done: 0,
-                total: 0,
-                batch: self.next_batch,
-            });
-        }
+        self.fc
+            .update(cx, |c, cx| c.upload(paths, remote_dir, Mode::Copy, cx));
     }
 
-    /// Answers the conflict card for `id`. On PROD "apply to all" never extends an Overwrite to other files (B3): each
-    /// replacement is confirmed on its own.
-    fn resolve_conflict(&mut self, id: u64, choice: ConflictChoice) {
-        let all = self.apply_all && !(self.is_prod() && choice == ConflictChoice::Overwrite);
-        if let Some(client) = &self.client {
-            client.resolve(id, choice, all);
-        }
-        self.conflicts.retain(|c| c.id != id);
-        self.apply_all = false;
+    /// Answers the conflict card for `id` (the question disappears from every view of this connection).
+    fn resolve_conflict(&mut self, id: u64, choice: ConflictChoice, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, cx| c.resolve(id, choice, cx));
     }
 
     fn is_prod(&self) -> bool {
@@ -1089,19 +833,24 @@ impl FilesPanel {
     }
 
     /// The card that owns the keyboard: a pending delete or chmod first, then the oldest conflict.
-    fn top_card(&self) -> Option<CardId> {
+    fn top_card(&self, cx: &App) -> Option<CardId> {
         if let Some(d) = &self.confirm_delete {
             return Some(CardId::Delete(d.generation));
         }
         if self.confirm_chmod.is_some() {
             return Some(CardId::Chmod);
         }
-        self.conflicts.first().map(|c| CardId::Conflict(c.id))
+        self.fc
+            .read(cx)
+            .transfers
+            .conflicts
+            .first()
+            .map(|c| CardId::Conflict(c.id))
     }
 
     /// Called at render: a new card gets the safe default (none on PROD) and, if the panel has focus, the focus.
     fn sync_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let top = self.top_card();
+        let top = self.top_card(cx);
         if self.nav.id != top {
             let had_card_focus = self.nav.focus.is_focused(window);
             self.nav.id = top;
@@ -1145,7 +894,7 @@ impl FilesPanel {
             NavKey::Cancel => self.press(actions[0], window, cx),
             NavKey::ToggleAll => {
                 if matches!(id, CardId::Conflict(_)) {
-                    self.apply_all = !self.apply_all;
+                    self.fc.update(cx, |c, cx| c.toggle_apply_all(cx));
                 }
             }
         }
@@ -1172,24 +921,19 @@ impl FilesPanel {
         }
         let refocus = self.nav.focus.is_focused(window);
         match (id, action) {
-            (CardId::Conflict(cid), a) => {
-                let choice = match a {
-                    CardAction::Rename => ConflictChoice::Rename,
-                    CardAction::NewerOnly => ConflictChoice::NewerOnly,
-                    CardAction::Overwrite => ConflictChoice::Overwrite,
-                    _ => ConflictChoice::Skip,
-                };
-                self.resolve_conflict(cid, choice);
-            }
-            (CardId::Delete(_), CardAction::Delete) => self.delete_confirmed(),
+            (CardId::Conflict(cid), a) => self.resolve_conflict(cid, conflict_choice(a), cx),
+            (CardId::Delete(_), CardAction::Delete) => self.delete_confirmed(cx),
             (CardId::Delete(_), _) => self.confirm_delete = None,
             (CardId::Chmod, CardAction::ChmodApply) => {
                 if let Some(c) = self.confirm_chmod.take() {
                     self.reselect = Some(c.name.clone());
-                    self.operate(Op::Chmod {
-                        name: c.name,
-                        mode: c.new,
-                    });
+                    self.operate(
+                        Op::Chmod {
+                            name: c.name,
+                            mode: c.new,
+                        },
+                        cx,
+                    );
                 }
             }
             (CardId::Chmod, _) => self.confirm_chmod = None,
@@ -1198,17 +942,6 @@ impl FilesPanel {
         if refocus {
             window.focus(&self.list_focus, cx);
         }
-    }
-
-    /// Other transfers of `id`'s batch still waiting or running (what "apply to all" would cover).
-    fn batch_rest(&self, id: u64) -> usize {
-        let Some(batch) = self.active.iter().find(|t| t.id == id).map(|t| t.batch) else {
-            return 0;
-        };
-        self.active
-            .iter()
-            .filter(|t| t.batch == batch && t.id != id)
-            .count()
     }
 
     // ---- Follow the terminal folder (SFTP-003) ----
@@ -1221,48 +954,52 @@ impl FilesPanel {
         }
         self.term_cwd = Some(wd);
         if self.follow {
-            self.go_to_terminal_folder();
+            self.go_to_terminal_folder(cx);
         }
         cx.notify();
     }
 
-    fn go_to_terminal_folder(&mut self) {
+    fn go_to_terminal_folder(&mut self, cx: &mut Context<Self>) {
         if let TermFolder::Here(p) = term_folder(self.term_cwd.as_ref(), &self.bound_hosts)
-            && p != self.path
+            && p != self.list.path
             && self.conn == Conn::Ready
         {
             let p = p.to_string();
-            self.navigate(p, Pending::Browse);
+            self.navigate(p, Pending::Browse, cx);
         }
     }
 
-    fn toggle_follow(&mut self) {
+    fn toggle_follow(&mut self, cx: &mut Context<Self>) {
         self.follow = !self.follow;
         if self.follow {
-            self.go_to_terminal_folder();
+            self.go_to_terminal_folder(cx);
         }
     }
 
     // ---- File operations (SFTP-004) ----
 
-    fn operate(&mut self, op: Op) {
-        let Some(client) = &self.client else { return };
+    fn operate(&mut self, op: Op, cx: &mut Context<Self>) {
         if self.conn != Conn::Ready {
             return;
         }
-        self.generation += 1;
+        let path = self.list.path.clone();
+        let generation = self.fc.update(cx, |c, _| {
+            let g = c.generation();
+            c.operate(path, op, g);
+            g
+        });
+        self.generation = generation;
         self.loading = true;
         self.notice = None;
         self.pending = Pending::Refresh;
-        self.requested = self.path.clone();
-        client.operate(self.path.clone(), op, self.generation);
+        self.requested = self.list.path.clone();
     }
 
     fn begin_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.conn != Conn::Ready || self.loading {
             return;
         }
-        let Some(name) = self.selected_entry().map(|e| e.name.clone()) else {
+        let Some(name) = self.list.selected_entry().map(|e| e.name.clone()) else {
             return;
         };
         let mut field = Field::new(name.clone(), cx.focus_handle());
@@ -1294,11 +1031,11 @@ impl FilesPanel {
                 if to.is_empty() || to == from {
                     self.rename = None;
                     window.focus(&self.list_focus, cx);
-                } else if join_remote(&self.path, &to).is_none() {
+                } else if join_remote(&self.list.path, &to).is_none() {
                     self.notice = Some(format!("“{to}” isn't a valid name (no “/”, “.” or “..”)"));
                 } else {
                     self.reselect = Some(to.clone());
-                    self.operate(Op::Rename { from, to });
+                    self.operate(Op::Rename { from, to }, cx);
                     self.rename = None;
                     window.focus(&self.list_focus, cx);
                 }
@@ -1308,21 +1045,25 @@ impl FilesPanel {
         cx.notify();
     }
 
-    fn begin_delete(&mut self) {
-        let Some(e) = self.selected_entry().cloned() else {
+    fn begin_delete(&mut self, cx: &mut Context<Self>) {
+        let Some(e) = self.list.selected_entry().cloned() else {
             return;
         };
         if self.conn != Conn::Ready {
             return;
         }
-        self.count_gen += 1;
-        let generation = self.count_gen;
-        // Folders: count first, so the button can say exactly what goes.
-        if e.is_dir
-            && let Some(client) = &self.client
-        {
-            client.count(self.path.clone(), vec![e.name.clone()], generation);
-        }
+        let path = self.list.path.clone();
+        let name = e.name.clone();
+        let is_dir = e.is_dir;
+        let generation = self.fc.update(cx, |c, _| {
+            let g = c.generation();
+            // Folders: count first, so the button can say exactly what goes.
+            if is_dir {
+                c.count(path, vec![name], g);
+            }
+            g
+        });
+        self.count_gen = generation;
         self.confirm_delete = Some(DeleteConfirm {
             name: e.name,
             is_dir: e.is_dir,
@@ -1331,21 +1072,24 @@ impl FilesPanel {
         });
     }
 
-    fn delete_confirmed(&mut self) {
+    fn delete_confirmed(&mut self, cx: &mut Context<Self>) {
         let Some(c) = self.confirm_delete.take() else {
             return;
         };
         match c.count {
-            Some((_, false)) => self.operate(Op::Delete {
-                names: vec![c.name],
-                recursive: c.is_dir,
-            }),
+            Some((_, false)) => self.operate(
+                Op::Delete {
+                    names: vec![c.name],
+                    recursive: c.is_dir,
+                },
+                cx,
+            ),
             _ => self.confirm_delete = Some(c), // still counting, or too big: nothing happens
         }
     }
 
     fn begin_chmod(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(e) = self.selected_entry().cloned() else {
+        let Some(e) = self.list.selected_entry().cloned() else {
             return;
         };
         if self.conn != Conn::Ready {
@@ -1415,9 +1159,9 @@ impl FilesPanel {
 
     /// The folder to open a terminal in: the selected folder, else the current one.
     fn terminal_target(&self) -> Option<String> {
-        match self.selected_entry() {
-            Some(e) if e.is_dir => join_remote(&self.path, &e.name),
-            _ => (!self.path.is_empty()).then(|| self.path.clone()),
+        match self.list.selected_entry() {
+            Some(e) if e.is_dir => join_remote(&self.list.path, &e.name),
+            _ => (!self.list.path.is_empty()).then(|| self.list.path.clone()),
         }
     }
 
@@ -1431,20 +1175,17 @@ impl FilesPanel {
     }
 
     fn copy_path(&self, cx: &mut Context<Self>) {
-        let path = match self.selected_entry() {
-            Some(e) => join_remote(&self.path, &e.name),
-            None => (!self.path.is_empty()).then(|| self.path.clone()),
+        let path = match self.list.selected_entry() {
+            Some(e) => join_remote(&self.list.path, &e.name),
+            None => (!self.list.path.is_empty()).then(|| self.list.path.clone()),
         };
         if let Some(path) = path {
             cx.write_to_clipboard(ClipboardItem::new_string(path));
         }
     }
 
-    fn toggle_checksum(&mut self) {
-        self.checksum = !self.checksum;
-        if let Some(client) = &self.client {
-            client.set_checksum(self.checksum);
-        }
+    fn toggle_checksum(&mut self, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, cx| c.toggle_checksum(cx));
     }
 
     fn upload_dialog(&mut self, cx: &mut Context<Self>) {
@@ -1457,30 +1198,28 @@ impl FilesPanel {
             multiple: true,
             prompt: Some("Upload".into()),
         });
-        let remote_dir = self.path.clone();
+        let remote_dir = self.list.path.clone();
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = rx.await else {
                 return;
             };
             let _ = this.update(cx, |p, cx| {
-                p.upload_paths(paths, remote_dir);
+                p.upload_paths(paths, remote_dir, cx);
                 cx.notify();
             });
         })
         .detach();
     }
 
-    fn cancel_transfer(&mut self, id: u64) {
-        if let Some(client) = &self.client {
-            client.cancel(id);
-        }
+    fn cancel_transfer(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, _| c.cancel(id));
     }
 
     fn begin_path_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.conn != Conn::Ready {
             return;
         }
-        let field = Field::new(self.path.clone(), cx.focus_handle());
+        let field = Field::new(self.list.path.clone(), cx.focus_handle());
         window.focus(&field.focus, cx);
         self.path_field = Some(field);
         cx.notify();
@@ -1511,8 +1250,8 @@ impl FilesPanel {
                 let typed = field.text.trim().to_string();
                 self.path_field = None;
                 window.focus(&self.list_focus, cx);
-                if let Some(target) = resolve_typed_path(&typed, &self.path, &self.home) {
-                    self.navigate(target, Pending::Browse);
+                if let Some(target) = resolve_typed_path(&typed, &self.list.path, &self.home) {
+                    self.navigate(target, Pending::Browse, cx);
                 }
             }
         }
@@ -1536,18 +1275,23 @@ impl FilesPanel {
                 if name.is_empty() {
                     self.new_folder = None;
                     window.focus(&self.list_focus, cx);
-                } else if join_remote(&self.path, &name).is_none() {
+                } else if join_remote(&self.list.path, &name).is_none() {
                     self.notice = Some(format!(
                         "“{name}” isn't a valid folder name (no “/”, “.” or “..”)"
                     ));
-                } else if let Some(client) = &self.client {
-                    self.generation += 1;
+                } else if self.conn == Conn::Ready {
+                    let dir = self.list.path.clone();
+                    let new = name.clone();
+                    self.generation = self.fc.update(cx, |c, _| {
+                        let g = c.generation();
+                        c.mkdir(dir, new, g);
+                        g
+                    });
                     self.loading = true;
                     self.notice = None;
                     self.pending = Pending::Refresh;
-                    self.requested = self.path.clone();
-                    self.reselect = Some(name.clone());
-                    client.mkdir(self.path.clone(), name, self.generation);
+                    self.requested = self.list.path.clone();
+                    self.reselect = Some(name);
                     self.new_folder = None;
                     window.focus(&self.list_focus, cx);
                 }
@@ -1557,43 +1301,33 @@ impl FilesPanel {
         cx.notify();
     }
 
-    fn select(&mut self, i: usize) {
-        if self.view.is_empty() {
-            self.selected = None;
-            return;
-        }
-        let i = i.min(self.view.len() - 1);
-        self.selected = Some(i);
-        self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
-    }
-
     fn list_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let page = 10;
-        let cur = self.selected;
+        let cur = self.list.selected;
         match combo(&ev.keystroke).as_str() {
-            k if k == keys::PARENT => self.go_up(),
+            k if k == keys::PARENT => self.go_up(cx),
             k if k == keys::OPEN || k == "enter" => {
                 if let Some(i) = cur {
-                    self.open(i);
+                    self.open(i, cx);
                 }
             }
-            k if k == keys::REFRESH || k == "f5" => self.refresh(),
+            k if k == keys::REFRESH || k == "f5" => self.refresh(cx),
             k if k == keys::EDIT_PATH => self.begin_path_edit(window, cx),
             k if k == keys::NEW_FOLDER => self.begin_new_folder(window, cx),
-            k if k == keys::TOGGLE_HIDDEN => self.toggle_hidden(),
+            k if k == keys::TOGGLE_HIDDEN => self.list.toggle_hidden(),
             k if k == keys::PERMISSIONS => self.begin_chmod(window, cx),
-            k if k == keys::DELETE => self.begin_delete(),
+            k if k == keys::DELETE => self.begin_delete(cx),
             "f2" => self.begin_rename(window, cx),
             // Escape closes a pending delete question first; Enter never confirms it.
             "escape" if self.confirm_delete.is_some() => self.confirm_delete = None,
-            "down" => self.select(cur.map_or(0, |i| i + 1)),
-            "up" => self.select(cur.map_or(0, |i| i.saturating_sub(1))),
-            "pagedown" => self.select(cur.map_or(0, |i| i + page)),
-            "pageup" => self.select(cur.map_or(0, |i| i.saturating_sub(page))),
-            "home" => self.select(0),
-            "end" => self.select(usize::MAX),
-            "backspace" => self.go_up(),
-            "escape" => self.selected = None,
+            "down" => self.list.select(cur.map_or(0, |i| i + 1)),
+            "up" => self.list.select(cur.map_or(0, |i| i.saturating_sub(1))),
+            "pagedown" => self.list.select(cur.map_or(0, |i| i + page)),
+            "pageup" => self.list.select(cur.map_or(0, |i| i.saturating_sub(page))),
+            "home" => self.list.select(0),
+            "end" => self.list.select(usize::MAX),
+            "backspace" => self.go_up(cx),
+            "escape" => self.list.selected = None,
             _ => return,
         }
         cx.stop_propagation();
@@ -1628,81 +1362,14 @@ fn resolve_typed_path(typed: &str, current: &str, home: &str) -> Option<String> 
     })
 }
 
-// ---------- Pure presentation helpers (unit-tested) ----------
-
-/// Case-insensitive name order without allocating, exact order as the tie-break.
-fn name_cmp(a: &str, b: &str) -> Ordering {
-    a.chars()
-        .flat_map(char::to_lowercase)
-        .cmp(b.chars().flat_map(char::to_lowercase))
-        .then_with(|| a.cmp(b))
-}
-
-/// Visible entries (hidden files filtered unless shown), folders first, then by the sort key. Returns the view and
-/// how many entries are hidden.
-fn build_view(entries: &[FileEntry], show_hidden: bool, sort: Sort) -> (Vec<usize>, usize) {
-    let mut view: Vec<usize> = (0..entries.len())
-        .filter(|&i| show_hidden || !entries[i].name.starts_with('.'))
-        .collect();
-    let hidden = entries.len() - view.len();
-    view.sort_by(|&a, &b| {
-        let (x, y) = (&entries[a], &entries[b]);
-        y.is_dir.cmp(&x.is_dir).then_with(|| {
-            let o = match sort.key {
-                SortKey::Name => Ordering::Equal,
-                SortKey::Size if x.is_dir && y.is_dir => Ordering::Equal,
-                SortKey::Size => x.size.cmp(&y.size),
-                SortKey::Modified => x.mtime.cmp(&y.mtime),
-            }
-            .then_with(|| name_cmp(&x.name, &y.name));
-            if sort.ascending { o } else { o.reverse() }
-        })
-    });
-    (view, hidden)
-}
-
-/// `512 B`, `4.2 KB`, `187 MB`, `1.3 GB` (binary units, two or three significant digits).
-fn human_size(n: u64) -> String {
-    const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
-    if n < 1024 {
-        return format!("{n} B");
-    }
-    let mut v = n as f64;
-    let mut u = 0;
-    while v >= 1024.0 && u < UNITS.len() - 1 {
-        v /= 1024.0;
-        u += 1;
-    }
-    if v < 10.0 {
-        format!("{v:.1} {}", UNITS[u])
-    } else {
-        format!("{v:.0} {}", UNITS[u])
-    }
-}
-
-/// Civil date (UTC) from days since 1970-01-01 (H. Hinnant's algorithm).
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (yoe + era * 400 + i64::from(m <= 2), m, d)
-}
-
-/// Relative when under 7 days (`now`, `12 min`, `3 h`, `5 d`), else the date (`2026-11-20`, UTC). Computed when the
-/// row is drawn, never ticking.
 /// Text of a conflict card: what is where, so the user sees exactly what would be replaced.
-struct ConflictLines {
-    headline: String,
-    existing: String,
-    incoming: String,
+pub(crate) struct ConflictLines {
+    pub(crate) headline: String,
+    pub(crate) existing: String,
+    pub(crate) incoming: String,
 }
 
-fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> ConflictLines {
+pub(crate) fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> ConflictLines {
     let side = |label: &str, (size, mtime): (u64, Option<u32>)| {
         let when = if mtime.is_some() {
             modified_label(mtime, now)
@@ -1724,113 +1391,6 @@ fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> ConflictLines {
             incoming: side("Downloading", card.remote),
         }
     }
-}
-
-fn modified_label(mtime: Option<u32>, now: u64) -> String {
-    let Some(t) = mtime.map(u64::from) else {
-        return String::new();
-    };
-    if t <= now + 60 {
-        let age = now.saturating_sub(t);
-        match age {
-            0..60 => return "now".into(),
-            60..3_600 => return format!("{} min", age / 60),
-            3_600..86_400 => return format!("{} h", age / 3_600),
-            86_400..604_800 => return format!("{} d", age / 86_400),
-            _ => {}
-        }
-    }
-    // Like `ls -l`: "Sep 17" this year, "Apr 2024" otherwise; fits the narrow dock column.
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let (y, m, d) = civil_from_days((t / 86_400) as i64);
-    let (this_year, _, _) = civil_from_days((now / 86_400) as i64);
-    let month = MONTHS[(m.clamp(1, 12) - 1) as usize];
-    if y == this_year {
-        format!("{month} {d}")
-    } else {
-        format!("{month} {y}")
-    }
-}
-
-/// `rwxr-xr-x`, with setuid/setgid/sticky as `s`/`S`/`t`/`T`.
-fn perms_label(mode: Option<u32>) -> String {
-    let Some(m) = mode else {
-        return String::new();
-    };
-    let mut s = String::with_capacity(9);
-    for (i, shift) in [6u32, 3, 0].into_iter().enumerate() {
-        let bits = (m >> shift) & 7;
-        s.push(if bits & 4 != 0 { 'r' } else { '-' });
-        s.push(if bits & 2 != 0 { 'w' } else { '-' });
-        let x = bits & 1 != 0;
-        let special = m & [0o4000, 0o2000, 0o1000][i] != 0;
-        s.push(match (special, x, i) {
-            (true, true, 2) => 't',
-            (true, false, 2) => 'T',
-            (true, true, _) => 's',
-            (true, false, _) => 'S',
-            (false, true, _) => 'x',
-            (false, false, _) => '-',
-        });
-    }
-    s
-}
-
-/// Shortens `s` to `max` display columns by cutting the middle, keeping a short extension visible
-/// (`very_long_rep…2026.tar.gz`). `None` when it already fits.
-fn middle_ellipsis(s: &str, max: usize) -> Option<String> {
-    if s.width() <= max || max < 5 {
-        return None;
-    }
-    let avail = max - 1;
-    let ext = s
-        .rfind('.')
-        .filter(|&i| i > 0 && s.len() - i <= 8)
-        .map_or(0, |i| s[i..].width());
-    let tail_w = (avail / 2).max(ext.min(avail.saturating_sub(3)));
-    let head_w = avail - tail_w;
-    let mut head = String::new();
-    let mut used = 0;
-    for ch in s.chars() {
-        let w = ch.width().unwrap_or(0);
-        if used + w > head_w {
-            break;
-        }
-        used += w;
-        head.push(ch);
-    }
-    Some(format!("{head}…{}", tail_cols(s, tail_w)))
-}
-
-/// Breadcrumb segments: `("/", "/")`, then each folder with its full path.
-fn crumbs(path: &str) -> Vec<(String, String)> {
-    let mut out = vec![("/".to_string(), "/".to_string())];
-    let mut acc = String::new();
-    for part in path.split('/').filter(|p| !p.is_empty()) {
-        acc.push('/');
-        acc.push_str(part);
-        out.push((part.to_string(), acc.clone()));
-    }
-    out
-}
-
-/// Which crumbs fit in `budget` px: all of them, or the root, an ellipsis and as many trailing segments as fit (the
-/// last one always). Returns (first trailing index, collapsed).
-fn fit_crumbs(crumbs: &[(String, String)], budget: f32) -> (usize, bool) {
-    let cost = |i: usize| crumbs[i].0.width() as f32 * MONO_CHAR_PX + 8.0 + 16.0;
-    let total: f32 = (0..crumbs.len()).map(cost).sum();
-    if total <= budget || crumbs.len() <= 2 {
-        return (1, false);
-    }
-    let mut used = cost(0) + 28.0; // root + "…"
-    let mut start = crumbs.len();
-    while start > 1 && used + cost(start - 1) <= budget {
-        used += cost(start - 1);
-        start -= 1;
-    }
-    (start.min(crumbs.len() - 1).max(1), start > 1)
 }
 
 // ---------- Shared chrome (mirrors workspace.rs: plate, band, env colour; one definition each per DES-004) ----------
@@ -2004,16 +1564,11 @@ fn text_button(id: &'static str, label: &'static str, primary: bool) -> gpui::St
         .child(label)
 }
 
-fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
-
 // ---------- Rendering ----------
 
 impl FilesPanel {
-    fn binding_header(&self) -> impl IntoElement {
+    fn binding_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let ready = self.conn == Conn::Ready;
         div()
             .id("files-binding")
             .h(px(HEADER_H))
@@ -2053,14 +1608,28 @@ impl FilesPanel {
                         d.child(plate(env_label(env), env_style(env).0, true))
                     })
                     .child(div().flex_1())
-                    .child(plate("SFTP".into(), color::TEXT_TERTIARY, false)),
+                    .child(plate("SFTP".into(), color::TEXT_TERTIARY, false))
+                    .child(
+                        // FTP_COMMANDER_R1 Q4: the Commander opens from the dock of the tab it is bound to.
+                        tool_button("files-commander", "columns", ready, false)
+                            .tooltip(tip(
+                                "Open in Commander: this computer and this host side by side, on this connection",
+                                &[],
+                            ))
+                            .when(ready, |d| {
+                                d.on_click(cx.listener(|_, _, _, cx| {
+                                    cx.emit(FilesEvent::OpenCommander)
+                                }))
+                            }),
+                    ),
             )
     }
 
     fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ready = self.conn == Conn::Ready;
-        let can_up = ready && !self.path.is_empty() && self.path != "/";
-        let can_download = ready && self.selected_entry().is_some_and(|e| !e.is_dir);
+        let checksum = self.fc.read(cx).checksum;
+        let can_up = ready && !self.list.path.is_empty() && self.list.path != "/";
+        let can_download = ready && self.list.selected_entry().is_some_and(|e| !e.is_dir);
         div()
             .h(px(BAR_H))
             .flex_none()
@@ -2075,7 +1644,7 @@ impl FilesPanel {
                     .tooltip(tip("Up one folder", keys::PARENT_CAPS))
                     .when(can_up, |d| {
                         d.on_click(cx.listener(|p, _, _, cx| {
-                            p.go_up();
+                            p.go_up(cx);
                             cx.notify();
                         }))
                     }),
@@ -2085,7 +1654,7 @@ impl FilesPanel {
                     .tooltip(tip("Refresh", keys::REFRESH_CAPS))
                     .when(ready, |d| {
                         d.on_click(cx.listener(|p, _, _, cx| {
-                            p.refresh();
+                            p.refresh(cx);
                             cx.notify();
                         }))
                     }),
@@ -2116,7 +1685,7 @@ impl FilesPanel {
                     .tooltip(tip("Download to your Downloads folder", &["↵"]))
                     .when(can_download, |d| {
                         d.on_click(cx.listener(|p, _, _, cx| {
-                            p.download_selected();
+                            p.download_selected(cx);
                             cx.notify();
                         }))
                     }),
@@ -2149,7 +1718,7 @@ impl FilesPanel {
                         &[],
                     ))
                     .on_click(cx.listener(|p, _, _, cx| {
-                        p.toggle_follow();
+                        p.toggle_follow(cx);
                         cx.notify();
                     })),
             )
@@ -2175,16 +1744,16 @@ impl FilesPanel {
                     ))
                     .when(here, |d| {
                         d.on_click(cx.listener(|p, _, _, cx| {
-                            p.go_to_terminal_folder();
+                            p.go_to_terminal_folder(cx);
                             cx.notify();
                         }))
                     })
             })
             .child(div().flex_1())
             .child(
-                tool_button("files-checksum", "check", true, self.checksum)
+                tool_button("files-checksum", "check", true, checksum)
                     .tooltip(tip(
-                        if self.checksum {
+                        if checksum {
                             "Transfers are verified with SHA-256 (click for size + date only)"
                         } else {
                             "Also verify transfers with SHA-256 (needs a shell on the server)"
@@ -2192,19 +1761,19 @@ impl FilesPanel {
                         &[],
                     ))
                     .on_click(cx.listener(|p, _, _, cx| {
-                        p.toggle_checksum();
+                        p.toggle_checksum(cx);
                         cx.notify();
                     })),
             )
             .child(
                 tool_button(
                     "files-hidden",
-                    if self.show_hidden { "eye" } else { "eye-off" },
+                    if self.list.show_hidden { "eye" } else { "eye-off" },
                     true,
-                    self.show_hidden,
+                    self.list.show_hidden,
                 )
                 .tooltip(tip(
-                    if self.show_hidden {
+                    if self.list.show_hidden {
                         "Hide hidden files"
                     } else {
                         "Show hidden files"
@@ -2212,7 +1781,7 @@ impl FilesPanel {
                     keys::TOGGLE_HIDDEN_CAPS,
                 ))
                 .on_click(cx.listener(|p, _, _, cx| {
-                    p.toggle_hidden();
+                    p.list.toggle_hidden();
                     cx.notify();
                 })),
             )
@@ -2277,10 +1846,10 @@ impl FilesPanel {
                     .child(keycap("↵"))
                     .child(keycap("esc")),
             )
-        } else if self.path.is_empty() {
+        } else if self.list.path.is_empty() {
             row.child(div().text_color(c(color::TEXT_TERTIARY)).child("—"))
         } else {
-            let all = crumbs(&self.path);
+            let all = crumbs(&self.list.path);
             let (start, collapsed) = fit_crumbs(&all, inner - 24.0);
             let last = all.len() - 1;
             let mut row = row
@@ -2334,7 +1903,7 @@ impl FilesPanel {
                         .when(is_last, |d| d.font_weight(FontWeight::SEMIBOLD))
                         .on_click(cx.listener(move |p, _, _, cx| {
                             cx.stop_propagation();
-                            p.navigate(target.clone(), Pending::Browse);
+                            p.navigate(target.clone(), Pending::Browse, cx);
                             cx.notify();
                         }))
                         .child(label),
@@ -2606,7 +2175,7 @@ impl FilesPanel {
 
     fn delete_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let d = self.confirm_delete.as_ref()?;
-        let full = join_remote(&self.path, &d.name).unwrap_or_else(|| d.name.clone());
+        let full = join_remote(&self.list.path, &d.name).unwrap_or_else(|| d.name.clone());
         let (question, button, ready): (String, String, bool) = match (d.is_dir, d.count) {
             (false, _) => (
                 format!(
@@ -2665,7 +2234,7 @@ impl FilesPanel {
 
     fn chmod_confirm_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let ch = self.confirm_chmod.as_ref()?;
-        let full = join_remote(&self.path, &ch.name).unwrap_or_else(|| ch.name.clone());
+        let full = join_remote(&self.list.path, &ch.name).unwrap_or_else(|| ch.name.clone());
         let special = ch.new & 0o7000 != 0 && ch.new & 0o7000 != ch.old & 0o7000;
         let question = format!(
             "Change permissions of {full} on {} from {:o} ({}) to {:o} ({})?{}",
@@ -2873,221 +2442,6 @@ impl FilesPanel {
         )
     }
 
-    fn column_headers(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let header = |id: &'static str,
-                      label: &'static str,
-                      key: Option<SortKey>,
-                      w: Option<f32>,
-                      right: bool| {
-            let active = key.is_some_and(|k| k == self.sort.key);
-            let mut d = div()
-                .id(id)
-                .h_full()
-                .flex()
-                .items_center()
-                .gap(px(2.0))
-                .text_color(c(if active {
-                    color::TEXT_SECONDARY
-                } else {
-                    color::TEXT_TERTIARY
-                }))
-                .when(right, |d| d.justify_end())
-                .child(label)
-                .when(active, |d| {
-                    d.child(icon(
-                        if self.sort.ascending {
-                            "chevron-up"
-                        } else {
-                            "chevron-down"
-                        },
-                        10.0,
-                        color::TEXT_SECONDARY,
-                    ))
-                });
-            d = match w {
-                Some(w) => d.w(px(w)).flex_none(),
-                None => d.flex_1().min_w_0(),
-            };
-            if let Some(k) = key {
-                d = d
-                    .cursor_pointer()
-                    .hover(|s| s.text_color(c(color::TEXT)))
-                    .on_click(cx.listener(move |p, _, _, cx| {
-                        p.set_sort(k);
-                        cx.notify();
-                    }));
-            }
-            d
-        };
-        div()
-            .h(px(COLUMNS_H))
-            .flex_none()
-            .mx_1()
-            .pl(px(8.0 + 16.0 + GAP))
-            .pr(px(8.0))
-            .flex()
-            .items_center()
-            .gap(px(GAP))
-            .border_b_1()
-            .border_color(c(color::SEPARATOR))
-            .text_size(px(10.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(header("col-name", "NAME", Some(SortKey::Name), None, false))
-            .child(header(
-                "col-size",
-                "SIZE",
-                Some(SortKey::Size),
-                Some(SIZE_W),
-                true,
-            ))
-            .child(header(
-                "col-modified",
-                "MODIFIED",
-                Some(SortKey::Modified),
-                Some(MODIFIED_W),
-                false,
-            ))
-            .child(header("col-perms", "PERMS", None, Some(PERMS_W), false))
-    }
-
-    fn rows(
-        &self,
-        range: std::ops::Range<usize>,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<gpui::AnyElement> {
-        let now = now_secs();
-        let focused = self.list_focus.is_focused(window);
-        let name_cols = ((self.width.get() - ROW_FIXED) / UI_CHAR_PX).max(6.0) as usize;
-        let dir_for_drop = self.path.clone();
-        range
-            .filter_map(|vi| {
-                let &ei = self.view.get(vi)?;
-                let e = &self.entries[ei];
-                let selected = self.selected == Some(vi);
-                let hidden = e.name.starts_with('.');
-                let short = middle_ellipsis(&e.name, name_cols);
-                let (kind, kind_col) = if e.is_dir {
-                    ("folder", color::TEXT_SECONDARY)
-                } else if e.is_symlink {
-                    ("link", color::TEXT_TERTIARY)
-                } else {
-                    ("file", color::TEXT_TERTIARY)
-                };
-                let drop_dir = if e.is_dir {
-                    join_remote(&dir_for_drop, &e.name)
-                } else {
-                    None
-                };
-                let full_name = e.name.clone();
-                let row = div()
-                    .id(("file", vi))
-                    .relative()
-                    .h(px(ROW_H))
-                    .mx_1()
-                    .pl(px(8.0))
-                    .pr(px(8.0))
-                    .flex()
-                    .items_center()
-                    .gap(px(GAP))
-                    .rounded(px(size::R_SM))
-                    .when(selected, |d| {
-                        d.bg(c(color::SELECTED)).when(focused, |d| {
-                            d.child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .top(px(4.0))
-                                    .bottom(px(4.0))
-                                    .w(px(2.0))
-                                    .rounded(px(1.0))
-                                    .bg(c(color::ACCENT)),
-                            )
-                        })
-                    })
-                    .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |p, ev: &MouseDownEvent, window, cx| {
-                            window.focus(&p.list_focus, cx);
-                            p.path_field = None;
-                            p.selected = Some(vi);
-                            if ev.click_count >= 2 {
-                                p.open(vi);
-                            }
-                            cx.notify();
-                        }),
-                    )
-                    .when_some(drop_dir, |d, dir| {
-                        d.drag_over::<ExternalPaths>(|s, _, _, _| {
-                            s.bg(c(color::SELECTED))
-                                .border_1()
-                                .border_dashed()
-                                .border_color(c(color::ACCENT))
-                        })
-                        .on_drop(cx.listener(
-                            move |p, paths: &ExternalPaths, _, cx| {
-                                p.upload_paths(paths.paths().to_vec(), dir.clone());
-                                cx.notify();
-                            },
-                        ))
-                    })
-                    .when(short.is_some(), |d| d.tooltip(tip(full_name, &[])))
-                    .child(icon(kind, 16.0, kind_col))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(if hidden {
-                                color::TEXT_TERTIARY
-                            } else {
-                                color::TEXT
-                            }))
-                            .when(selected, |d| d.font_weight(FontWeight::SEMIBOLD))
-                            .child(short.unwrap_or_else(|| e.name.clone())),
-                    )
-                    .child(
-                        div()
-                            .w(px(SIZE_W))
-                            .flex_none()
-                            .flex()
-                            .justify_end()
-                            .whitespace_nowrap()
-                            .font_family(theme::MONO_FONT)
-                            .text_size(px(11.0))
-                            .text_color(c(color::TEXT_SECONDARY))
-                            .when(!e.is_dir, |d| d.child(human_size(e.size))),
-                    )
-                    .child(
-                        div()
-                            .w(px(MODIFIED_W))
-                            .flex_none()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_size(px(11.0))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(modified_label(e.mtime, now)),
-                    )
-                    .child(
-                        div()
-                            .w(px(PERMS_W))
-                            .flex_none()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .font_family(theme::MONO_FONT)
-                            .text_size(px(11.0))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(perms_label(e.permissions)),
-                    );
-                Some(row.into_any_element())
-            })
-            .collect()
-    }
-
     /// A centred message for the empty / error / disconnected / waiting states.
     fn state_message(
         icon_name: &'static str,
@@ -3131,7 +2485,7 @@ impl FilesPanel {
         d
     }
 
-    fn body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn body(&self, focused: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
         match &self.conn {
             Conn::Starting | Conn::Waiting => Self::state_message(
                 "server",
@@ -3144,7 +2498,7 @@ impl FilesPanel {
             )
             .into_any_element(),
             Conn::Unavailable(reason) => {
-                let can_retry = self.source.is_some();
+                let can_retry = self.fc.read(cx).can_reconnect();
                 Self::state_message(
                     "disconnected",
                     color::TEXT_TERTIARY,
@@ -3163,7 +2517,7 @@ impl FilesPanel {
                                     &[],
                                 ))
                                 .on_click(cx.listener(|p, _, _, cx| {
-                                    p.connect(cx);
+                                    p.reconnect(cx);
                                     cx.notify();
                                 })),
                         ),
@@ -3188,7 +2542,7 @@ impl FilesPanel {
                     text_button("files-retry", "Try again", false)
                         .tooltip(tip("Asks the server for SFTP again on the same connection", &[]))
                         .on_click(cx.listener(|p, _, _, cx| {
-                            p.connect(cx);
+                            p.reconnect(cx);
                             cx.notify();
                         })),
                 ),
@@ -3204,7 +2558,7 @@ impl FilesPanel {
             Conn::Ready => {
                 if let Some((path, message)) = &self.error {
                     let denied = message.to_lowercase().contains("permission");
-                    let has_listing = !self.path.is_empty();
+                    let has_listing = !self.list.path.is_empty();
                     let retry = path.clone();
                     let parent = parent_remote(path);
                     Self::state_message(
@@ -3225,7 +2579,7 @@ impl FilesPanel {
                             .child(
                                 text_button("files-retry", "Retry", true).on_click(cx.listener(
                                     move |p, _, _, cx| {
-                                        p.navigate(retry.clone(), Pending::Browse);
+                                        p.navigate(retry.clone(), Pending::Browse, cx);
                                         cx.notify();
                                     },
                                 )),
@@ -3240,29 +2594,29 @@ impl FilesPanel {
                             } else {
                                 text_button("files-parent", "Open parent", false).on_click(
                                     cx.listener(move |p, _, _, cx| {
-                                        p.navigate(parent.clone(), Pending::Browse);
+                                        p.navigate(parent.clone(), Pending::Browse, cx);
                                         cx.notify();
                                     }),
                                 )
                             }),
                     )
                     .into_any_element()
-                } else if self.view.is_empty() && !self.path.is_empty() && !self.loading {
+                } else if self.list.view.is_empty() && !self.list.path.is_empty() && !self.loading {
                     let mut lines = vec![("Drop files here to upload them.".to_string(), false)];
-                    if self.hidden_count > 0 && !self.show_hidden {
+                    if self.list.hidden_count > 0 && !self.list.show_hidden {
                         lines.insert(
                             0,
                             (
                                 format!(
                                     "{} hidden item{}",
-                                    self.hidden_count,
-                                    if self.hidden_count == 1 { "" } else { "s" }
+                                    self.list.hidden_count,
+                                    if self.list.hidden_count == 1 { "" } else { "s" }
                                 ),
                                 false,
                             ),
                         );
                     }
-                    let show = self.hidden_count > 0 && !self.show_hidden;
+                    let show = self.list.hidden_count > 0 && !self.list.show_hidden;
                     Self::state_message(
                         "folder",
                         color::TEXT_TERTIARY,
@@ -3273,7 +2627,7 @@ impl FilesPanel {
                         d.child(div().pt(px(8.0)).child(
                             text_button("files-show-hidden", "Show hidden files", false).on_click(
                                 cx.listener(|p, _, _, cx| {
-                                    p.toggle_hidden();
+                                    p.list.toggle_hidden();
                                     cx.notify();
                                 }),
                             ),
@@ -3281,31 +2635,28 @@ impl FilesPanel {
                     })
                     .into_any_element()
                 } else {
-                    uniform_list(
+                    self.list.list_element(
                         "files-list",
-                        self.view.len(),
-                        cx.processor(|p, range: std::ops::Range<usize>, window, cx| {
-                            p.rows(range, window, cx)
-                        }),
+                        Side::Remote,
+                        focused,
+                        self.width.get(),
+                        cx,
                     )
-                    .track_scroll(&self.scroll)
-                    .size_full()
-                    .into_any_element()
                 }
             }
         }
     }
 
     fn footer(&self) -> impl IntoElement {
-        let ready = self.conn == Conn::Ready && !self.path.is_empty();
-        let n = self.view.len();
+        let ready = self.conn == Conn::Ready && !self.list.path.is_empty();
+        let n = self.list.view.len();
         let left = if !ready {
             String::new()
-        } else if self.hidden_count > 0 && !self.show_hidden {
+        } else if self.list.hidden_count > 0 && !self.list.show_hidden {
             format!(
                 "{n} item{} · {} hidden",
                 if n == 1 { "" } else { "s" },
-                self.hidden_count
+                self.list.hidden_count
             )
         } else {
             format!("{n} item{}", if n == 1 { "" } else { "s" })
@@ -3313,7 +2664,8 @@ impl FilesPanel {
         let right = if self.loading {
             "Loading…".to_string()
         } else {
-            self.selected_entry()
+            self.list
+                .selected_entry()
                 .filter(|e| !e.is_dir)
                 .map(|e| human_size(e.size))
                 .unwrap_or_default()
@@ -3335,10 +2687,14 @@ impl FilesPanel {
 
     /// The inline question for the oldest conflict: what exists where (size and date on both sides), the four answers
     /// and "apply to all" for the rest of the batch. Nothing is replaced until a button is pressed.
-    fn conflict_card(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
-        let card = self.conflicts.first()?;
+    fn conflict_card(
+        &self,
+        tm: &TransferModel,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<gpui::Div>> {
+        let card: &ConflictCard = tm.conflicts.first()?;
         let id = card.id;
-        let rest = self.batch_rest(id);
+        let rest = tm.batch_rest(card);
         let lines = conflict_lines(card, &self.label, now_secs());
         let renamed = myxterm_files::numbered(&card.name, 1);
         let owns = self.nav.id == Some(CardId::Conflict(id));
@@ -3428,7 +2784,7 @@ impl FilesPanel {
             )
             .when(owns, |d| d.child(self.card_hint()));
         if rest > 0 {
-            let on = self.apply_all;
+            let on = tm.apply_all;
             d = d.child(
                 div()
                     .id("conflict-apply-all")
@@ -3439,8 +2795,7 @@ impl FilesPanel {
                     .text_size(px(11.0))
                     .text_color(c(color::TEXT_SECONDARY))
                     .on_click(cx.listener(|p, _, _, cx| {
-                        p.apply_all = !p.apply_all;
-                        cx.notify();
+                        p.fc.update(cx, |c, cx| c.toggle_apply_all(cx));
                     }))
                     .child(
                         div()
@@ -3467,36 +2822,38 @@ impl FilesPanel {
                     }),
             );
         }
-        if self.conflicts.len() > 1 {
+        if tm.conflicts.len() > 1 {
             d = d.child(
                 div()
                     .text_size(px(11.0))
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child(format!("{} more waiting", self.conflicts.len() - 1)),
+                    .child(format!("{} more waiting", tm.conflicts.len() - 1)),
             );
         }
         Some(d)
     }
 
     fn transfers(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        if self.active.is_empty() && self.history.is_empty() {
+        // A snapshot of the shared queue (bounded: queue cap, 50 history rows), so listeners can borrow `cx`.
+        let tm = self.fc.read(cx).transfers.clone();
+        if tm.active.is_empty() && tm.history.is_empty() {
             return None;
         }
         let mut list = div().flex().flex_col();
-        if let Some(card) = self.conflict_card(cx) {
+        if let Some(card) = self.conflict_card(&tm, cx) {
             list = list.child(card);
         }
-        for t in &self.active {
+        for t in &tm.active {
             let id = t.id;
             let frac = if t.total > 0 {
                 (t.done as f32 / t.total as f32).clamp(0.0, 1.0)
             } else {
                 0.0
             };
-            let bytes = if t.done == 0 && t.total == 0 {
-                "queued".to_string()
-            } else {
-                format!("{} / {}", human_size(t.done), human_size(t.total))
+            let bytes = match t.folder {
+                Some((done, seen)) => format!("{done} / {seen}+ files"),
+                None if t.done == 0 && t.total == 0 => "queued".to_string(),
+                None => format!("{} / {}", human_size(t.done), human_size(t.total)),
             };
             list = list.child(
                 div()
@@ -3547,7 +2904,7 @@ impl FilesPanel {
                                     .hover(|s| s.bg(c(color::HOVER)))
                                     .tooltip(tip("Cancel transfer", &[]))
                                     .on_click(cx.listener(move |p, _, _, cx| {
-                                        p.cancel_transfer(id);
+                                        p.cancel_transfer(id, cx);
                                         cx.notify();
                                     }))
                                     .child(icon("close", 12.0, color::TEXT_SECONDARY)),
@@ -3569,15 +2926,26 @@ impl FilesPanel {
                     ),
             );
         }
-        for (i, f) in self.history.iter().enumerate() {
+        for (i, f) in tm.history.iter().enumerate() {
             let (icon_name, icon_col, detail) = match &f.outcome {
                 Outcome::Done(at, check) => ("status-ok", color::OK, format!("{check} · {at}")),
+                Outcome::Folder(at, line, complete) => (
+                    if *complete {
+                        "status-ok"
+                    } else {
+                        "status-error"
+                    },
+                    if *complete { color::OK } else { color::WARN },
+                    format!("{line} · {at}"),
+                ),
                 Outcome::Failed(m) => ("status-error", color::ERROR, m.clone()),
                 Outcome::Skipped(why) => ("info", color::TEXT_TERTIARY, format!("skipped: {why}")),
                 Outcome::Cancelled => ("close", color::TEXT_TERTIARY, "cancelled".to_string()),
             };
             let reveal = match &f.outcome {
-                Outcome::Done(at, _) if !f.upload => Some(PathBuf::from(at)),
+                Outcome::Done(at, _) | Outcome::Folder(at, ..) if !f.upload => {
+                    Some(PathBuf::from(at))
+                }
                 _ => None,
             };
             let full = format!("{}: {detail}", f.name);
@@ -3626,7 +2994,7 @@ impl FilesPanel {
                     ),
             );
         }
-        let active = self.active.len();
+        let active = tm.active.len();
         Some(
             div()
                 .flex_none()
@@ -3648,7 +3016,7 @@ impl FilesPanel {
                         .child("TRANSFERS")
                         .when(active > 0, |d| d.child(format!("{active} ACTIVE")))
                         .child(div().flex_1())
-                        .when(!self.history.is_empty(), |d| {
+                        .when(!tm.history.is_empty(), |d| {
                             d.child(
                                 div()
                                     .id("transfers-clear")
@@ -3659,8 +3027,7 @@ impl FilesPanel {
                                     .text_size(px(11.0))
                                     .hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
                                     .on_click(cx.listener(|p, _, _, cx| {
-                                        p.history.clear();
-                                        cx.notify();
+                                        p.fc.update(cx, |c, cx| c.clear_history(cx));
                                     }))
                                     .child("Clear"),
                             )
@@ -3685,7 +3052,7 @@ impl Render for FilesPanel {
         let width = self.width.clone();
         let entity = cx.entity().downgrade();
         let list_focused = self.list_focus.is_focused(window);
-        let current = self.path.clone();
+        let current = self.list.path.clone();
         let show_list_chrome = ready && self.error.is_none();
         div()
             .size_full()
@@ -3711,7 +3078,7 @@ impl Render for FilesPanel {
                     .size_full(),
                 ),
             )
-            .child(self.binding_header())
+            .child(self.binding_header(cx))
             .child(self.toolbar(cx))
             .child(self.path_row(window, cx))
             .children(self.notice_row(cx))
@@ -3721,7 +3088,13 @@ impl Render for FilesPanel {
             .children(self.chmod_confirm_row(cx))
             .children(self.chmod_row(window, cx))
             .children(self.hop_row())
-            .when(show_list_chrome, |d| d.child(self.column_headers(cx)))
+            .when(show_list_chrome, |d| {
+                d.child(self.list.column_headers(
+                    Side::Remote,
+                    Columns::for_width(self.width.get()),
+                    cx,
+                ))
+            })
             .child(
                 div()
                     .id("files-list-area")
@@ -3750,7 +3123,7 @@ impl Render for FilesPanel {
                         })
                         .on_drop(cx.listener(
                             move |p, paths: &ExternalPaths, _, cx| {
-                                p.upload_paths(paths.paths().to_vec(), current.clone());
+                                p.upload_paths(paths.paths().to_vec(), current.clone(), cx);
                                 cx.notify();
                             },
                         ))
@@ -3760,7 +3133,7 @@ impl Render for FilesPanel {
                     })
                     // A stale listing stays readable while the next one loads.
                     .when(self.loading, |d| d.opacity(0.6))
-                    .child(self.body(cx)),
+                    .child(self.body(list_focused, cx)),
             )
             .child(self.footer())
             .children(self.transfers(cx))
@@ -3770,6 +3143,8 @@ impl Render for FilesPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file_list::{Sort, SortKey, build_view, civil_from_days};
+    use myxterm_files::FileEntry;
 
     fn entry(name: &str, is_dir: bool, size: u64, mtime: u32) -> FileEntry {
         FileEntry {
@@ -4094,6 +3469,7 @@ mod tests {
             target: "/etc/app.conf".into(),
             local: (2048, Some((now - 120) as u32)),
             remote: (10, None),
+            folder: None,
         };
         let l = conflict_lines(&card, "root@web01", now);
         assert_eq!(l.headline, "“app.conf” already exists on root@web01");

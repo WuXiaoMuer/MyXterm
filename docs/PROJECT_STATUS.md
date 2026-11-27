@@ -24,8 +24,8 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 94 | 48 | 1 | 45 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P1 | 61 | 57 | 0 | 4 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P0 | 94 | 49 | 1 | 44 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P1 | 61 | 56 | 0 | 5 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 | P2 | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 | **All** | 190 | 140 | 1 | 49 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 
