@@ -6,18 +6,18 @@
 //! That boundary lets the interim engine (`alacritty_terminal`, ADR-0002) be replaced by our compact grid (ADR-0001)
 //! without touching the UI.
 
-// `deny`, not `forbid`: the PTY tap (pty_tap.rs) forwards alacritty's `unsafe fn register` and is the only module
-// allowed to. Everything else stays unsafe-free.
-#![deny(unsafe_code)]
+// The PTY tap's one unsafe forwarding lives in its own crate (`myxterm-pty-tap`), so this crate forbids unsafe.
+#![forbid(unsafe_code)]
 
 mod osc7;
 mod palette;
-#[cfg(unix)]
-mod pty_tap;
 mod search;
 mod stream;
 
-pub use osc7::{MAX_OSC7_LEN, Osc7Scanner, WorkingDir, parse_osc7, same_host};
+pub use osc7::{
+    CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
+    same_host,
+};
 pub use palette::{Palette, contrast_ratio, relative_luminance};
 pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
@@ -90,10 +90,10 @@ pub enum Notice {
     /// New output arrived; the UI should redraw (coalesce these).
     Damage,
     Title(String),
-    /// The shell reported its working directory with OSC 7 (validated: see [`parse_osc7`]). The host is what the
-    /// shell claims; whoever acts on it must check it against the host the session is bound to ([`same_host`]).
-    /// PTY sessions on Unix only.
-    Cwd(WorkingDir),
+    /// The shell reported a new working directory with OSC 7; read it with [`Session::take_cwd`] (validated: see
+    /// [`parse_osc7`]). Reports are coalesced: at most one of these is pending until it is taken. The host is what the
+    /// shell claims; whoever acts on it must check it against the bound host ([`same_host`]). PTY sessions on Unix only.
+    Cwd,
     Bell,
     /// The child exited (or the PTY closed); for a stream backend, the stream ended or failed to open
     /// ([`Session::exit_reason`] says why).
@@ -191,9 +191,20 @@ pub struct Snapshot {
     pub alt_screen: bool,
 }
 
-/// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports are seen (pty_tap.rs).
+/// Feeds the PTY tap's chunks to the OSC 7 watcher.
 #[cfg(unix)]
-type LoopPty = pty_tap::TapPty;
+struct Osc7Observer(Osc7Watcher);
+
+#[cfg(unix)]
+impl myxterm_pty_tap::Observer for Osc7Observer {
+    fn observe(&mut self, bytes: &[u8]) {
+        self.0.observe(bytes);
+    }
+}
+
+/// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports are seen (`myxterm-pty-tap`).
+#[cfg(unix)]
+type LoopPty = myxterm_pty_tap::TapPty<Osc7Observer>;
 #[cfg(not(unix))]
 type LoopPty = tty::Pty;
 
@@ -217,6 +228,8 @@ pub struct Session {
     /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
     find: Mutex<Option<search::Find>>,
     output_since_find: Arc<AtomicBool>,
+    /// Latest OSC 7 report (TERM-011); stays empty for stream sessions and on Windows.
+    cwd: Arc<CwdSlot>,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -270,10 +283,12 @@ impl Session {
             ..Config::default()
         };
         let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        let cwd = CwdSlot::new();
         #[cfg(unix)]
         let pty = {
             let notify = listener.notify.clone();
-            pty_tap::TapPty::new(pty, Arc::new(move |wd| notify(Notice::Cwd(wd))))?
+            let watcher = Osc7Watcher::new(cwd.clone(), Arc::new(move || notify(Notice::Cwd)));
+            myxterm_pty_tap::TapPty::new(pty, Osc7Observer(watcher))?
         };
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
@@ -286,6 +301,7 @@ impl Session {
             clipboard,
             find: Mutex::new(None),
             output_since_find,
+            cwd,
         })
     }
 
@@ -322,6 +338,7 @@ impl Session {
             clipboard,
             find: Mutex::new(None),
             output_since_find,
+            cwd: CwdSlot::new(),
         })
     }
 
@@ -333,6 +350,11 @@ impl Session {
             }
             Io::Stream(h) => h.write(bytes.into()),
         }
+    }
+
+    /// The OSC 7 report that arrived since the last call, if any (after a [`Notice::Cwd`]).
+    pub fn take_cwd(&self) -> Option<WorkingDir> {
+        self.cwd.take()
     }
 
     /// Whether this session runs on a byte stream rather than a PTY.
@@ -797,7 +819,9 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut cwds = Vec::new();
         while Instant::now() < deadline && cwds.is_empty() {
-            if let Ok(Notice::Cwd(wd)) = rx.recv_timeout(Duration::from_millis(200)) {
+            if let Ok(Notice::Cwd) = rx.recv_timeout(Duration::from_millis(200))
+                && let Some(wd) = s.take_cwd()
+            {
                 cwds.push(wd);
             }
         }

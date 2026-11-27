@@ -79,3 +79,10 @@ Fable's review `docs/reviews/vault/VAULT_102_R1.md` (gates: vault, threat model)
   - F21: no `waitid(WNOWAIT)` on macOS, so the runner never kills after a reap.
 - **Deferred with reasons:** F3 (`SecretInput` widget, required before the in-pane prompt), F7, F11, F18, F20, F25, F27, F28.
 
+## PTY tap + Files R1 resolution summary (Claude assessment)
+Fable's review `docs/reviews/terminal/PTY_TAP_AND_FILES_R1.md` (gates "terminal engine", "SFTP/transfer"): 3 blockers, 7 majors.
+Claude's response with the test for each fix: `docs/reviews/terminal/PTY_TAP_AND_FILES_R1_response.md`. B1, B2, B3 (logic), M1, M2,
+M3, M5, M6 part 2 and M7 are fixed; M4 partly. Decisions: the PTY tap moves to `crates/pty-tap` so `myxterm-terminal` is
+`forbid(unsafe)` again; remote commands are constants with data out of band (ADR-0006); inline rename is not confirmed on PROD
+(never replaces, reversible). Deferred with reasons in the response: M6 part 1 measurements, restore action for `*.myxterm-old`,
+owner/sticky checks before descending, follow suspension during drags, the "needs answer" tab mark.

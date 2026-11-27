@@ -212,15 +212,22 @@ impl Verified {
 /// How the finished temporary file was moved into place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Commit {
-    /// Remote, onto a free name: plain SFTP rename (OpenSSH's server refuses to clobber a file that appeared meanwhile).
+    /// Remote, onto a free name: `hardlink@openssh.com` then removal of the temporary name. A link can't replace
+    /// anything on any server, so this never clobbers a file that appeared meanwhile.
+    Link,
+    /// Remote, onto a free name, on a server without the hardlink extension (or a file system without links): the
+    /// name was checked free immediately before a plain SFTP rename. OpenSSH refuses to rename onto an existing
+    /// file; other servers may not, so a file created in the instant between the check and the rename could be
+    /// replaced. Not guaranteed no-clobber on such servers.
     Rename,
     /// Remote, replacing a file: `posix-rename@openssh.com`, atomic.
     PosixRename,
-    /// Remote, replacing a file on a server without posix-rename: the old file is renamed aside, the new one is renamed
-    /// in, then the old one is deleted. Not atomic (a reader may briefly see no file); if the second step fails the old
-    /// file is put back.
+    /// Remote, replacing a file on a server without posix-rename: the old file is renamed aside (unique name), the new
+    /// one is renamed in, then the old one is deleted. Not atomic (a reader may briefly see no file); if the second
+    /// step fails the old file is put back, and if that fails too the transfer fails and says where both files are.
     ReplaceFallback,
-    /// Local: atomic rename over the old file, or a hard link onto a free name (never clobbers).
+    /// Local: atomic rename over the old file, or a hard link onto a free name (never clobbers; on file systems without
+    /// hard links a checked rename, with the same small window as [`Commit::Rename`]).
     Local,
 }
 
@@ -248,21 +255,40 @@ enum Request {
         generation: u64,
     },
     Transfer(TransferRequest),
+    /// The user answered a parked conflict, or cancelled a transfer (forwarded to the transfer loop).
+    Answer(Answer),
     #[cfg(test)]
     KillTransport,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
+enum Answer {
+    Resolve {
+        id: u64,
+        choice: ConflictChoice,
+        apply_all: bool,
+    },
+    Cancel(u64),
+}
+
+/// The user's answer and the (size, mtime) of the existing file the question showed: the answer only applies while
+/// the file is still exactly that one (M1).
+type Given = (ConflictChoice, (u64, Option<u32>));
+
+#[derive(Debug, Clone)]
 enum TransferRequest {
     Download {
         id: u64,
         remote: String,
         local_dir: PathBuf,
+        /// The user's answer to this transfer's conflict question, once given (re-run after parking).
+        answer: Option<Given>,
     },
     Upload {
         id: u64,
         local: PathBuf,
         remote_dir: String,
+        answer: Option<Given>,
     },
 }
 
@@ -282,6 +308,14 @@ impl TransferRequest {
                 .unwrap_or_default(),
         }
     }
+
+    fn set_answer(&mut self, choice: Option<Given>) {
+        match self {
+            TransferRequest::Download { answer, .. } | TransferRequest::Upload { answer, .. } => {
+                *answer = choice
+            }
+        }
+    }
 }
 
 /// One queued or running transfer.
@@ -298,24 +332,30 @@ struct Batch {
     choice: Option<ConflictChoice>,
 }
 
-type Answer = tokio::sync::oneshot::Sender<(ConflictChoice, bool)>;
-
-/// Shared between the UI handle and the worker: transfers that are queued or running, whether the user cancelled
-/// them, their batches and pending conflict questions. Entries are removed when a transfer ends, so all of it is
-/// bounded by the transfer queue.
-#[derive(Default)]
+/// Shared between the UI handle and the worker: transfers that are queued, parked or running, whether the user
+/// cancelled them, and their batches. Entries are removed when a transfer ends, so all of it is bounded by the
+/// transfer queue.
 struct Control {
     transfers: Mutex<HashMap<u64, Entry>>,
     batches: Mutex<HashMap<u64, Batch>>,
-    /// A transfer waiting for [`Files::resolve`]. Dropping the sender (cancel, close) wakes it as cancelled.
-    questions: Mutex<HashMap<u64, Answer>>,
     closed: AtomicBool,
-    /// The SSH connection ended: no question can be answered any more.
-    ended: AtomicBool,
-    /// Verify transfers with SHA-256 on both sides (off: size + mtime only).
+    /// Verify transfers with SHA-256 on both sides (off: size + mtime only). On by default; servers that can't run
+    /// the checksum command fall back to "size verified" with the reason.
     checksum: AtomicBool,
     /// [`ConflictPolicy`] as `u8`.
     policy: std::sync::atomic::AtomicU8,
+}
+
+impl Default for Control {
+    fn default() -> Control {
+        Control {
+            transfers: Mutex::default(),
+            batches: Mutex::default(),
+            closed: AtomicBool::new(false),
+            checksum: AtomicBool::new(true),
+            policy: std::sync::atomic::AtomicU8::new(ConflictPolicy::Ask.to_u8()),
+        }
+    }
 }
 
 impl Control {
@@ -339,9 +379,6 @@ impl Control {
             && let Some(e) = t.get_mut(&id)
         {
             e.cancelled = true;
-        }
-        if let Ok(mut q) = self.questions.lock() {
-            q.remove(&id);
         }
     }
 
@@ -371,15 +408,6 @@ impl Control {
                 b.remove(&batch);
             }
         }
-        if let Ok(mut q) = self.questions.lock() {
-            q.remove(&id);
-        }
-    }
-
-    fn finish_question(&self, id: u64) {
-        if let Ok(mut q) = self.questions.lock() {
-            q.remove(&id);
-        }
     }
 
     fn batch_of(&self, id: u64) -> Option<u64> {
@@ -405,13 +433,6 @@ impl Control {
             entry.choice = Some(choice);
         }
     }
-
-    /// Wakes every waiting question as cancelled (connection gone, handle dropped).
-    fn drop_questions(&self) {
-        if let Ok(mut q) = self.questions.lock() {
-            q.clear();
-        }
-    }
 }
 
 /// How the worker reaches an SFTP server.
@@ -423,16 +444,36 @@ enum Transport {
     Local(PathBuf),
 }
 
-/// Engine switches; production uses [`Options::default`]. Tests turn features off to simulate older servers.
+/// Engine switches; production uses [`Options::default`]. Tests turn features off to simulate older servers and inject
+/// failures into single steps.
 #[derive(Debug, Clone, Copy)]
 struct Options {
     /// Use `posix-rename@openssh.com` when the server offers it.
     posix_rename: bool,
+    /// Use `hardlink@openssh.com` for no-clobber commits when the server offers it.
+    hardlink: bool,
+    #[cfg(test)]
+    fail: Fail,
+}
+
+/// Test-only fault injection in the replace fallback (M2).
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, Default)]
+struct Fail {
+    /// Renaming the new file onto the target fails.
+    second_rename: bool,
+    /// Putting the old file back fails too.
+    restore: bool,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { posix_rename: true }
+        Options {
+            posix_rename: true,
+            hardlink: true,
+            #[cfg(test)]
+            fail: Fail::default(),
+        }
     }
 }
 
@@ -456,7 +497,12 @@ enum Stop {
     Cancelled,
     /// The target existed and was kept; nothing was written.
     Skipped(String),
+    /// The policy is Ask and the user hasn't answered: an [`Event::Conflict`] was sent and the transfer waits aside
+    /// so the rest of the queue keeps moving (M7). Nothing has been committed.
+    Park((u64, Option<u32>)),
     Failed(String),
+    /// Failed, and the temporary file must be kept (it may be the only copy of the data; the message says where).
+    FailedKeep(String),
 }
 
 impl From<String> for Stop {
@@ -572,6 +618,7 @@ impl Files {
                     id,
                     remote,
                     local_dir: local_dir.clone(),
+                    answer: None,
                 }));
                 id
             })
@@ -594,6 +641,7 @@ impl Files {
                     id,
                     local,
                     remote_dir: remote_dir.clone(),
+                    answer: None,
                 }));
                 id
             })
@@ -604,20 +652,18 @@ impl Files {
     /// leaves no partial file. A transfer that already finished is unaffected.
     pub fn cancel(&self, id: u64) {
         self.control.cancel(id);
+        let _ = self.tx.send(Request::Answer(Answer::Cancel(id)));
     }
 
-    /// Answers [`Event::Conflict`] for `id`. `apply_all` = use the same answer for the rest of its batch without
-    /// asking. Unknown or already answered ids are ignored.
+    /// Answers [`Event::Conflict`] for `id`: the parked transfer runs again with this answer. `apply_all` = use the
+    /// same answer for the rest of its batch, including other questions of the batch already waiting. Unknown or
+    /// already answered ids are ignored.
     pub fn resolve(&self, id: u64, choice: ConflictChoice, apply_all: bool) {
-        let waiting = self
-            .control
-            .questions
-            .lock()
-            .ok()
-            .and_then(|mut q| q.remove(&id));
-        if let Some(tx) = waiting {
-            let _ = tx.send((choice, apply_all));
-        }
+        let _ = self.tx.send(Request::Answer(Answer::Resolve {
+            id,
+            choice,
+            apply_all,
+        }));
     }
 
     /// The policy for conflicts not covered by an "apply to all" answer (default: Ask).
@@ -641,7 +687,6 @@ impl Files {
 impl Drop for Files {
     fn drop(&mut self) {
         self.control.closed.store(true, Ordering::Relaxed);
-        self.control.drop_questions();
     }
 }
 
@@ -768,6 +813,9 @@ async fn worker(
     // 3. Serve requests until the UI drops the handle or the connection ends. Transfers run in their own FIFO loop on
     // the same task, so browsing never waits behind a large download.
     let (queue_tx, mut queue_rx) = mpsc::channel::<TransferRequest>(MAX_QUEUED_TRANSFERS);
+    // Answers and cancels for parked transfers; bounded by the queue cap too (one answer per parked transfer is useful,
+    // extras are dropped).
+    let (answer_tx, mut answer_rx) = mpsc::channel::<Answer>(MAX_QUEUED_TRANSFERS);
     let ended = std::cell::Cell::new(false);
     let (stop_host, host_stopped) = tokio::sync::oneshot::channel::<()>();
     let requests = async {
@@ -781,7 +829,6 @@ async fn worker(
                         Err(e) => format!("the SSH connection ended ({e})"),
                     };
                     ended.set(true);
-                    control.ended.store(true, Ordering::Relaxed);
                     notify(Event::Unavailable { reason });
                     break;
                 }
@@ -806,7 +853,7 @@ async fn worker(
                     op,
                     generation,
                 } => {
-                    if let Err(message) = run_op(&sftp, &dir, &op).await {
+                    if let Err(message) = run_op(&sftp, &dir, &op, options).await {
                         notify(Event::OperationFailed { message });
                     }
                     notify(list_event(&sftp, &dir, generation).await);
@@ -839,16 +886,18 @@ async fn worker(
                         });
                     }
                 }
+                Request::Answer(a) => {
+                    let _ = answer_tx.try_send(a);
+                }
                 #[cfg(test)]
                 Request::KillTransport => {
                     let _ = child.start_kill();
                 }
             }
         }
-        // Nobody can answer a conflict question any more.
-        control.drop_questions();
         drop(stop_host);
         drop(queue_tx);
+        drop(answer_tx);
     };
     let ctx = Ctx {
         sftp: &sftp,
@@ -859,22 +908,86 @@ async fn worker(
         exec_unavailable: std::cell::RefCell::new(None),
     };
     let transfers = async {
-        while let Some(t) = queue_rx.recv().await {
+        // Transfers waiting for an answer (M7: they wait aside, the queue keeps moving), and answered ones to re-run
+        // before anything new. Both are bounded by the queue cap: each holds transfers that came through it.
+        let mut parked: HashMap<u64, (TransferRequest, (u64, Option<u32>))> = HashMap::new();
+        let mut rerun: std::collections::VecDeque<TransferRequest> = Default::default();
+        let mut queue_open = true;
+        let mut answers_open = true;
+        loop {
+            let t = if let Some(t) = rerun.pop_front() {
+                t
+            } else {
+                if !queue_open && (parked.is_empty() || !answers_open) {
+                    break;
+                }
+                tokio::select! {
+                    t = queue_rx.recv(), if queue_open => match t {
+                        Some(t) => t,
+                        None => { queue_open = false; continue; }
+                    },
+                    a = answer_rx.recv(), if answers_open => {
+                        match a {
+                            None => answers_open = false,
+                            Some(Answer::Cancel(id)) => {
+                                if let Some((t, _)) = parked.remove(&id) {
+                                    control.finish(id);
+                                    notify(Event::TransferCancelled { id, name: t.name() });
+                                }
+                            }
+                            Some(Answer::Resolve { id, choice, apply_all }) => {
+                                if let Some((mut t, shown)) = parked.remove(&id) {
+                                    if apply_all {
+                                        control.remember(id, choice);
+                                        // The rest of the batch that is already waiting takes the same answer.
+                                        let batch = control.batch_of(id);
+                                        let same: Vec<u64> = parked
+                                            .keys()
+                                            .copied()
+                                            .filter(|other| control.batch_of(*other) == batch)
+                                            .collect();
+                                        for other in same {
+                                            if let Some((o, _)) = parked.remove(&other) {
+                                                rerun.push_back(o);
+                                            }
+                                        }
+                                    }
+                                    t.set_answer(Some((choice, shown)));
+                                    rerun.push_front(t);
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                }
+            };
             let (id, name) = (t.id(), t.name());
             let result = if ended.get() {
                 Err(Stop::Failed("the SSH connection ended".into()))
             } else if control.stopped(id) {
                 Err(Stop::Cancelled)
             } else {
-                match t {
+                match &t {
                     TransferRequest::Download {
-                        remote, local_dir, ..
-                    } => download(&ctx, &remote, &local_dir, id, &name).await,
+                        remote,
+                        local_dir,
+                        answer,
+                        ..
+                    } => download(&ctx, remote, local_dir, id, &name, *answer).await,
                     TransferRequest::Upload {
-                        local, remote_dir, ..
-                    } => upload(&ctx, &local, &remote_dir, id, &name).await,
+                        local,
+                        remote_dir,
+                        answer,
+                        ..
+                    } => upload(&ctx, local, remote_dir, id, &name, *answer).await,
                 }
             };
+            if let Err(Stop::Park(shown)) = result {
+                let mut t = t;
+                t.set_answer(None);
+                parked.insert(id, (t, shown));
+                continue;
+            }
             control.finish(id);
             notify(match result {
                 Ok(done) => Event::TransferDone {
@@ -887,7 +1000,21 @@ async fn worker(
                 },
                 Err(Stop::Cancelled) => Event::TransferCancelled { id, name },
                 Err(Stop::Skipped(reason)) => Event::TransferSkipped { id, name, reason },
-                Err(Stop::Failed(message)) => Event::TransferFailed { id, name, message },
+                Err(Stop::Failed(message) | Stop::FailedKeep(message)) => {
+                    Event::TransferFailed { id, name, message }
+                }
+                Err(Stop::Park(_)) => unreachable!("handled above"),
+            });
+        }
+        // The connection or the handle is gone: nobody can answer the questions still waiting.
+        for (id, (t, _)) in parked.drain() {
+            control.finish(id);
+            notify(Event::TransferFailed {
+                id,
+                name: t.name(),
+                message:
+                    "the connection ended before the question was answered; nothing was written"
+                        .into(),
             });
         }
     };
@@ -949,18 +1076,51 @@ fn parse_hostname(out: &[u8]) -> Option<String> {
     .then(|| line.to_ascii_lowercase())
 }
 
-/// Quotes one argument for a POSIX shell: always single-quoted, `'` becomes `'\''`. `None` for NUL (can't be passed).
-/// Non-POSIX login shells (fish with backslashes, csh with `!`) may read some names differently.
-pub fn posix_quote(arg: &str) -> Option<String> {
-    if arg.contains('\0') {
-        return None;
+/// The constant part of "Open terminal here" (SFTP-105, Fable R1 B2). SSH has no remote argv: the command string is
+/// parsed by the user's login shell, which may be bash, zsh, dash, busybox sh, fish or tcsh, and no single quoting
+/// scheme is data-safe in all of them (fish reads `\'` inside single quotes). So the command is a constant with no
+/// `'`, `\`, `!` or newline inside the quotes, and the folder travels as base64 (`[A-Za-z0-9+/=]`, inert in every
+/// shell) in a separate word, decoded by `sh`. The encoded path ends in `/.` so `$(…)` can't eat trailing newlines.
+/// A failed decode or `cd` still opens the shell (in the home folder) rather than closing the pane.
+const TERMINAL_HERE_SCRIPT: &str = r#"d=$(printf %s "$1" | base64 -d 2>/dev/null) || d=$(printf %s "$1" | base64 -D 2>/dev/null); cd -- "$d"; exec "${SHELL:-/bin/sh}" -l"#;
+
+/// Standard base64 (RFC 4648, with padding).
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for (i, shift) in [18u32, 12, 6, 0].into_iter().enumerate() {
+            if i <= chunk.len() {
+                out.push(T[((n >> shift) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
     }
-    Some(format!("'{}'", arg.replace('\'', r"'\''")))
+    out
 }
 
-/// The remote command for "Open terminal here" (SFTP-105): change to `dir` (quoted as data), then the login shell.
-pub fn cd_and_shell(dir: &str) -> Option<String> {
-    Some(format!("cd {} && exec \"$SHELL\" -l", posix_quote(dir)?))
+/// The remote command for "Open terminal here": [`TERMINAL_HERE_SCRIPT`] plus the folder as one base64 word.
+/// `None` unless `dir` is absolute and free of NUL.
+pub fn terminal_here_command(dir: &str) -> Option<String> {
+    if !dir.starts_with('/') || dir.contains('\0') {
+        return None;
+    }
+    let marked = if dir.ends_with('/') {
+        format!("{dir}.")
+    } else {
+        format!("{dir}/.")
+    };
+    Some(format!(
+        "exec sh -c '{TERMINAL_HERE_SCRIPT}' sh {}",
+        base64(marked.as_bytes())
+    ))
 }
 
 /// Remote paths are POSIX; names from the server are untrusted (no '/', no "." / "..").
@@ -1057,7 +1217,7 @@ async fn list(sftp: &SftpSession, path: &str) -> Result<(String, Vec<FileEntry>)
     Ok((path, entries))
 }
 
-async fn run_op(sftp: &SftpSession, dir: &str, op: &Op) -> Result<(), String> {
+async fn run_op(sftp: &SftpSession, dir: &str, op: &Op, options: Options) -> Result<(), String> {
     let path = |name: &str| {
         join_remote(dir, name)
             .ok_or_else(|| format!("“{name}” isn't a valid name (no “/”, “.” or “..”)"))
@@ -1068,6 +1228,25 @@ async fn run_op(sftp: &SftpSession, dir: &str, op: &Op) -> Result<(), String> {
             if src == dst {
                 return Ok(());
             }
+            let m = sftp
+                .symlink_metadata(src.as_str())
+                .await
+                .map_err(|e| format!("{src}: {e}"))?;
+            // M1: a link can't replace anything on any server; a checked rename otherwise.
+            if options.hardlink && !m.is_dir() {
+                match sftp.hardlink(src.as_str(), dst.as_str()).await {
+                    Ok(true) => {
+                        return sftp.remove_file(src.as_str()).await.map_err(|e| {
+                            format!("renamed, but couldn't remove the old name {src}: {e}")
+                        });
+                    }
+                    Ok(false) => {}
+                    Err(_) if sftp.symlink_metadata(dst.as_str()).await.is_ok() => {
+                        return Err(format!("{dst} already exists; nothing was renamed"));
+                    }
+                    Err(_) => {} // no hard links on this file system
+                }
+            }
             if sftp.symlink_metadata(dst.as_str()).await.is_ok() {
                 return Err(format!("{dst} already exists; nothing was renamed"));
             }
@@ -1077,6 +1256,16 @@ async fn run_op(sftp: &SftpSession, dir: &str, op: &Op) -> Result<(), String> {
         }
         Op::Chmod { name, mode } => {
             let p = path(name)?;
+            // Minor 7: SETSTAT follows links, so a link (or a file swapped for one) is refused.
+            let m = sftp
+                .symlink_metadata(p.as_str())
+                .await
+                .map_err(|e| format!("{p}: {e}"))?;
+            if m.is_symlink() {
+                return Err(format!(
+                    "{p} is a symbolic link; change the permissions of the file it points to instead"
+                ));
+            }
             let mut attrs = russh_sftp::client::fs::Metadata::empty();
             attrs.permissions = Some(mode & 0o7777);
             sftp.set_metadata(p.as_str(), attrs)
@@ -1093,22 +1282,36 @@ async fn run_op(sftp: &SftpSession, dir: &str, op: &Op) -> Result<(), String> {
                     ));
                 }
             }
+            // M4: the cap is enforced while deleting too (a tree that grew after the count stops, and says so).
+            let mut budget = MAX_DELETE_ENTRIES;
             for t in targets {
-                remove_tree(sftp, &t, *recursive, 0).await?;
+                remove_tree(sftp, &t, *recursive, 0, &mut budget).await?;
             }
             Ok(())
         }
     }
 }
 
-/// Removes `path`: a file or symlink directly (never following the link); a folder only when `recursive`
-/// (depth-first, bounded depth), else only if empty.
+/// Removes `path`: a file or symlink directly (the link, never its target); a folder only when `recursive`
+/// (depth-first, bounded depth and count), else only if empty.
+///
+/// M4: right before reading or removing a folder it is checked again with `lstat` and its canonical path must still be
+/// `path` (paths here are built from a canonical folder plus names), so a folder swapped for a link to elsewhere is
+/// refused. SFTP v3 has no `openat`/`O_NOFOLLOW`, so a swap in the instant between that check and the server's own
+/// `opendir` can't be excluded; the window is one round trip, not the whole delete.
 async fn remove_tree(
     sftp: &SftpSession,
     path: &str,
     recursive: bool,
     depth: usize,
+    budget: &mut u64,
 ) -> Result<(), String> {
+    if *budget == 0 {
+        return Err(format!(
+            "stopped after {MAX_DELETE_ENTRIES} items (the folder grew after it was counted); some items were deleted"
+        ));
+    }
+    *budget -= 1;
     let m = sftp
         .symlink_metadata(path)
         .await
@@ -1119,22 +1322,47 @@ async fn remove_tree(
             .await
             .map_err(|e| format!("couldn't delete {path}: {e}"));
     }
+    let still_this_dir = async || -> Result<(), String> {
+        let m = sftp
+            .symlink_metadata(path)
+            .await
+            .map_err(|e| format!("{path}: {e}"))?;
+        let canon = sftp
+            .canonicalize(path)
+            .await
+            .map(|s| s.to_string())
+            .map_err(|e| format!("{path}: {e}"))?;
+        if !m.is_dir() || canon != path {
+            return Err(format!(
+                "{path} changed into a link while deleting; stopped without following it"
+            ));
+        }
+        Ok(())
+    };
     if recursive {
         if depth >= MAX_DELETE_DEPTH {
             return Err(format!("{path} is nested too deeply; stopped"));
         }
+        still_this_dir().await?;
         let entries: Vec<String> = sftp
             .read_dir(path)
             .await
             .map_err(|e| format!("{path}: {e}"))?
             .map(|e| e.file_name().to_string())
+            .take(
+                usize::try_from(*budget)
+                    .unwrap_or(usize::MAX)
+                    .saturating_add(1),
+            )
             .collect();
+        still_this_dir().await?;
         for name in entries {
             if let Some(child) = join_remote(path, &name) {
-                Box::pin(remove_tree(sftp, &child, true, depth + 1)).await?;
+                Box::pin(remove_tree(sftp, &child, true, depth + 1, budget)).await?;
             }
         }
     }
+    still_this_dir().await?;
     sftp.remove_dir(path)
         .await
         .map_err(|e| format!("couldn't delete folder {path}: {e} (is it empty?)"))
@@ -1213,7 +1441,7 @@ struct Done {
 }
 
 /// Suffix of the temporary file a transfer writes before it is moved into place.
-pub const PART_SUFFIX: &str = ".myxterm-part";
+pub const PART_SUFFIX: &str = ".part";
 
 /// A file name from the server, made safe for the local file system: never a path, never `.`/`..`; on Windows the
 /// characters Windows forbids are replaced and reserved device names get a `_` prefix (REG-016, REG-023).
@@ -1344,12 +1572,14 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// SHA-256 of a local file, streamed in chunks (never loaded whole), cancellable.
-async fn hash_local(ctx: &Ctx<'_>, path: &Path, id: u64) -> Result<String, Stop> {
+/// SHA-256 of an open local file, read through that same handle from the start (B1: what was written, not whatever the
+/// path names now). Streamed in chunks, cancellable.
+async fn hash_handle(ctx: &Ctx<'_>, f: &mut tokio::fs::File, id: u64) -> Result<String, Stop> {
     use sha2::Digest;
-    let mut f = tokio::fs::File::open(path)
+    use tokio::io::AsyncSeekExt;
+    f.seek(std::io::SeekFrom::Start(0))
         .await
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+        .map_err(|e| e.to_string())?;
     let mut h = sha2::Sha256::new();
     let mut buf = vec![0u8; CHUNK];
     loop {
@@ -1366,23 +1596,32 @@ async fn hash_local(ctx: &Ctx<'_>, path: &Path, id: u64) -> Result<String, Stop>
 
 /// The remote checksum command. It is a constant: the path is sent on stdin, never put into the command line, so no
 /// quoting of untrusted names is needed and every login shell (sh, bash, zsh, fish, csh) passes it through unchanged
-/// (no `'`, `\`, `!` inside).
+/// (no `'`, `\`, `!` inside). Exit status 127 means neither tool exists.
 const HASH_SCRIPT: &str =
     r#"IFS= read -r p && { sha256sum -- "$p" 2>/dev/null || shasum -a 256 -- "$p"; }"#;
 
-/// SHA-256 of a remote file, computed on the server through the terminal's connection. `Ok(Err(reason))` means the
-/// server can't do it (the caller falls back to size verification); `Err` means cancelled.
+/// Why a remote checksum wasn't available.
+enum NoHash {
+    /// The server can't run the tools at all (SFTP-only account, tools missing): remembered for the session.
+    Unavailable(String),
+    /// This file only (unreadable, timed out): the next transfer tries again.
+    ThisFile(String),
+}
+
+/// SHA-256 of a remote file, computed on the server through the terminal's connection. `Err` means cancelled.
 async fn hash_remote(
     ctx: &Ctx<'_>,
     path: &str,
     size: u64,
     id: u64,
-) -> Result<Result<String, String>, Stop> {
+) -> Result<Result<String, NoHash>, Stop> {
     if let Some(reason) = ctx.exec_unavailable.borrow().clone() {
-        return Ok(Err(reason));
+        return Ok(Err(NoHash::Unavailable(reason)));
     }
     if path.contains('\n') || path.contains('\0') {
-        return Ok(Err("the name contains a line break".into()));
+        return Ok(Err(NoHash::ThisFile(
+            "the name contains a line break".into(),
+        )));
     }
     let mut cmd = match ctx.transport {
         Transport::Ssh(remote) => {
@@ -1402,49 +1641,68 @@ async fn hash_remote(
         .stderr(std::process::Stdio::null());
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return Ok(Err(format!("couldn't run the checksum command: {e}"))),
+        Err(e) => {
+            let reason = format!("couldn't run the checksum command: {e}");
+            *ctx.exec_unavailable.borrow_mut() = Some(reason.clone());
+            return Ok(Err(NoHash::Unavailable(reason)));
+        }
     };
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(format!("{path}\n").as_bytes()).await;
     }
     let Some(stdout) = child.stdout.take() else {
-        return Ok(Err("no output from the checksum command".into()));
+        return Ok(Err(NoHash::ThisFile(
+            "no output from the checksum command".into(),
+        )));
     };
     // Generous for big files (the server reads the whole file), bounded so a stuck server can't hold the queue forever.
     let deadline = Duration::from_secs(30 + size / 50_000_000).min(Duration::from_secs(1800));
     let run = async {
         let mut out = Vec::with_capacity(160);
-        let _ = stdout.take(4096).read_to_end(&mut out).await;
-        let _ = child.wait().await;
-        out
+        let _ = stdout.take(16 * 1024).read_to_end(&mut out).await;
+        let status = child.wait().await.ok();
+        (out, status)
     };
     let cancelled = async {
         while !ctx.control.stopped(id) {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
     };
-    let out = tokio::select! {
-        out = run => out,
+    let (out, status) = tokio::select! {
+        r = run => r,
         _ = cancelled => return Err(Stop::Cancelled),
-        _ = tokio::time::sleep(deadline) => return Ok(Err("the checksum command timed out".into())),
-    };
-    match parse_sha256(&out) {
-        Some(h) => Ok(Ok(h)),
-        None => {
-            let reason = "the server can't run sha256sum or shasum (SFTP only?)".to_string();
-            *ctx.exec_unavailable.borrow_mut() = Some(reason.clone());
-            Ok(Err(reason))
+        _ = tokio::time::sleep(deadline) => {
+            return Ok(Err(NoHash::ThisFile("the checksum command timed out".into())));
         }
+    };
+    if let Some(h) = parse_sha256(&out) {
+        return Ok(Ok(h));
+    }
+    // Only "command not found" (or a shell that isn't one: an SFTP-only account answers with SFTP noise and no
+    // exit code 0) turns checksums off for the session; a per-file failure doesn't (Fable R1 minor 8).
+    let missing = status.and_then(|s| s.code()) == Some(127) || out.contains(&0);
+    if missing {
+        let reason = "the server can't run sha256sum or shasum (SFTP only?)".to_string();
+        *ctx.exec_unavailable.borrow_mut() = Some(reason.clone());
+        Ok(Err(NoHash::Unavailable(reason)))
+    } else {
+        Ok(Err(NoHash::ThisFile(
+            "the server couldn't checksum this file".into(),
+        )))
     }
 }
 
-/// The hash from `sha256sum`/`shasum` output: the first word, 64 hex digits.
+/// The hash from `sha256sum`/`shasum` output: the first line that starts with 64 hex digits and a space (a login
+/// banner or greeting printed before it is skipped).
 fn parse_sha256(out: &[u8]) -> Option<String> {
-    let text = std::str::from_utf8(out.get(..out.len().min(256))?).ok()?;
-    let word = text.split_whitespace().next()?;
-    let word = word.strip_prefix('\\').unwrap_or(word);
-    (word.len() == 64 && word.bytes().all(|b| b.is_ascii_hexdigit()))
-        .then(|| word.to_ascii_lowercase())
+    let text = std::str::from_utf8(out).ok()?;
+    text.lines().find_map(|line| {
+        let line = line.strip_prefix('\\').unwrap_or(line);
+        let word = line.get(..64)?;
+        let next = line[64..].chars().next();
+        (word.bytes().all(|b| b.is_ascii_hexdigit()) && matches!(next, Some(' ' | '\t') | None))
+            .then(|| word.to_ascii_lowercase())
+    })
 }
 
 /// Checksum step shared by both directions: `local` is the local hash (when checksums are on), `remote` the remote
@@ -1466,70 +1724,121 @@ async fn verify_checksum(
         Ok(theirs) => Err(Stop::Failed(format!(
             "checksum mismatch: local {local}, server {theirs}; the transfer is not trusted"
         ))),
-        Err(reason) => Ok(Verified::Size {
+        Err(NoHash::Unavailable(reason) | NoHash::ThisFile(reason)) => Ok(Verified::Size {
             checksum_unavailable: Some(reason),
         }),
     }
 }
 
-/// Creates a temporary file exclusively (never follows or truncates someone else's file). A leftover regular file from
-/// a crashed earlier transfer is removed first; anything else at that name (a symlink, a folder) is left alone.
-async fn create_local_part(part: &Path) -> Result<tokio::fs::File, String> {
-    for attempt in 0..2 {
-        match tokio::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(part)
-            .await
-        {
-            Ok(f) => return Ok(f),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt == 0 => {
-                match tokio::fs::symlink_metadata(part).await {
-                    Ok(m) if m.file_type().is_file() => {
-                        tokio::fs::remove_file(part)
-                            .await
-                            .map_err(|e| format!("{}: {e}", part.display()))?;
-                    }
-                    _ => {
-                        return Err(format!(
-                            "{} exists and isn't a leftover temporary file; not touched",
-                            part.display()
-                        ));
-                    }
-                }
-            }
-            Err(e) => return Err(format!("{}: {e}", part.display())),
-        }
+/// 96 random bits as hex, for temporary names nobody else can predict or share (B1).
+fn random_tag() -> String {
+    let mut b = [0u8; 12];
+    if getrandom::fill(&mut b).is_err() {
+        // Uniqueness still holds (exclusive create + retry); only unpredictability is lost.
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        b[..12].copy_from_slice(&t.to_le_bytes()[..12]);
     }
-    Err(format!("{}: couldn't create", part.display()))
+    hex(&b)
 }
 
-/// Remote counterpart of [`create_local_part`] (`CREATE | EXCLUDE`: O_EXCL on the server).
-async fn create_remote_part(
-    sftp: &SftpSession,
-    part: &str,
-) -> Result<russh_sftp::client::fs::File, String> {
-    use russh_sftp::protocol::OpenFlags;
-    let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::TRUNCATE;
-    for attempt in 0..2 {
-        match sftp.open_with_flags(part, flags).await {
-            Ok(f) => return Ok(f),
-            Err(e) => match sftp.symlink_metadata(part).await {
-                Ok(m) if attempt == 0 && is_regular(&m) => {
-                    sftp.remove_file(part)
-                        .await
-                        .map_err(|e| format!("{part}: {e}"))?;
-                }
-                Ok(_) => {
-                    return Err(format!(
-                        "{part} exists and isn't a leftover temporary file; not touched"
-                    ));
-                }
-                Err(_) => return Err(format!("couldn't create {part}: {e}")),
-            },
+/// `.name.myxterm-<random>.part`: hidden, per transfer, never shared with another transfer (B1).
+fn part_name(name: &str) -> String {
+    format!(".{name}.myxterm-{}{PART_SUFFIX}", random_tag())
+}
+
+/// Whether `name` looks like a MyXterm temporary (`.x.myxterm-<hex>.part`) or set-aside (`.x.myxterm-<hex>.old`)
+/// file. Such files are never removed automatically by a new transfer; this is for listing them.
+pub fn is_temp_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix('.') else {
+        return false;
+    };
+    let Some(stem) = rest
+        .strip_suffix(PART_SUFFIX)
+        .or_else(|| rest.strip_suffix(".old"))
+    else {
+        return false;
+    };
+    stem.rsplit_once(".myxterm-").is_some_and(|(base, tag)| {
+        !base.is_empty() && tag.len() == 24 && tag.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+
+/// Identity of an open local file, to check that a path still names the file this transfer wrote (B1).
+#[cfg(unix)]
+type FileId = (u64, u64);
+#[cfg(not(unix))]
+type FileId = ();
+
+#[cfg(unix)]
+fn file_id(m: &std::fs::Metadata) -> FileId {
+    use std::os::unix::fs::MetadataExt;
+    (m.dev(), m.ino())
+}
+#[cfg(not(unix))]
+fn file_id(_: &std::fs::Metadata) -> FileId {}
+
+/// True when `path` (not following links) is still the file with identity `id`.
+async fn still_ours(path: &Path, id: FileId) -> bool {
+    match tokio::fs::symlink_metadata(path).await {
+        Ok(m) => m.file_type().is_file() && file_id(&m) == id,
+        Err(_) => false,
+    }
+}
+
+/// Creates this transfer's own temporary file in `dir`: a fresh random name, exclusive create, mode 0600 on Unix
+/// (a private file is never world-readable while in flight, M3). A collision is retried with a new name; an existing
+/// file is never deleted (B1).
+async fn create_local_part(dir: &Path, name: &str) -> Result<(PathBuf, tokio::fs::File), String> {
+    let mut last = String::new();
+    for _ in 0..8 {
+        let part = dir.join(part_name(name));
+        let mut o = tokio::fs::OpenOptions::new();
+        o.read(true).write(true).create_new(true);
+        #[cfg(unix)]
+        o.mode(0o600);
+        match o.open(&part).await {
+            Ok(f) => return Ok((part, f)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => last = format!("{}: {e}", part.display()),
         }
     }
-    Err(format!("couldn't create {part}"))
+    Err(if last.is_empty() {
+        format!("couldn't create a temporary file in {}", dir.display())
+    } else {
+        last
+    })
+}
+
+/// Remote counterpart: a fresh random name opened `CREATE | EXCLUDE` (no TRUNCATE: on a server that ignored EXCLUDE a
+/// planted file must not be emptied), then checked to be a regular, empty file. Nothing existing is ever deleted.
+async fn create_remote_part(
+    sftp: &SftpSession,
+    dir: &str,
+    name: &str,
+) -> Result<(String, russh_sftp::client::fs::File), String> {
+    use russh_sftp::protocol::OpenFlags;
+    let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE;
+    let mut last = String::new();
+    for _ in 0..8 {
+        let part = join_remote(dir, &part_name(name)).ok_or("invalid file name")?;
+        if sftp.symlink_metadata(part.as_str()).await.is_ok() {
+            continue; // taken (astronomically unlikely): another random name
+        }
+        match sftp.open_with_flags(part.as_str(), flags).await {
+            Ok(f) => {
+                return match sftp.symlink_metadata(part.as_str()).await {
+                    Ok(m) if is_regular(&m) && m.size.unwrap_or(0) == 0 => Ok((part, f)),
+                    _ => Err(format!(
+                        "{part} isn't the new empty file that was just created; stopped without touching it"
+                    )),
+                };
+            }
+            Err(e) => last = format!("couldn't create {part}: {e}"),
+        }
+    }
+    Err(last)
 }
 
 /// What happens to an existing target.
@@ -1541,31 +1850,30 @@ enum Resolved {
 }
 
 /// The two sides of a conflict: (size, mtime) of the file being sent and of the one already there.
+#[derive(Debug, Clone, Copy)]
 struct Sides {
     source: (u64, Option<u32>),
     existing: (u64, Option<u32>),
 }
 
-/// Applies the conflict policy to an existing target; with Ask, emits [`Event::Conflict`] and waits for
-/// [`Files::resolve`] (cancel or a lost connection end the wait as cancelled).
-async fn decide(
+/// Applies the conflict policy to an existing target. `answer` is the user's reply when this transfer was parked and
+/// re-run. With Ask and no answer it emits [`Event::Conflict`] and returns [`Stop::Park`]: the transfer waits aside
+/// and the queue keeps moving (M7).
+fn decide(
     ctx: &Ctx<'_>,
     id: u64,
     name: &str,
     upload: bool,
     target: &str,
     sides: Sides,
+    answer: Option<Given>,
 ) -> Result<Resolved, Stop> {
-    let mut policy = ctx.control.policy_for(id);
+    let policy = match answer {
+        // M1: the answer covers the file the question showed; if it has changed since, ask again.
+        Some((choice, shown)) if shown == sides.existing => choice.into(),
+        _ => ctx.control.policy_for(id),
+    };
     if policy == ConflictPolicy::Ask {
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        if let Ok(mut q) = ctx.control.questions.lock() {
-            q.insert(id, tx);
-        }
-        if ctx.control.stopped(id) || ctx.control.ended.load(Ordering::Relaxed) {
-            ctx.control.finish_question(id);
-            return Err(Stop::Cancelled);
-        }
         let ((local_size, local_mtime), (remote_size, remote_mtime)) = if upload {
             (sides.source, sides.existing)
         } else {
@@ -1581,16 +1889,7 @@ async fn decide(
             remote_size,
             remote_mtime,
         });
-        let Ok((choice, apply_all)) = rx.await else {
-            return Err(Stop::Cancelled);
-        };
-        if ctx.control.stopped(id) {
-            return Err(Stop::Cancelled);
-        }
-        if apply_all {
-            ctx.control.remember(id, choice);
-        }
-        policy = choice.into();
+        return Err(Stop::Park(sides.existing));
     }
     Ok(match policy {
         ConflictPolicy::Overwrite => Resolved::Overwrite,
@@ -1616,15 +1915,23 @@ async fn unique_remote(sftp: &SftpSession, dir: &str, name: &str) -> Result<Stri
     Err(format!("no free name for {name} in {dir}"))
 }
 
+/// What the user approved for the target: `None` = it was free; `Some((size, mtime))` = replace exactly that file.
+type Approved = Option<(u64, Option<u32>)>;
+
+/// The state of a target right now, for [`Approved`] comparisons.
+fn same_state(now: Option<(u64, Option<u32>)>, approved: Approved) -> bool {
+    now == approved
+}
+
 /// Moves a finished local temporary file into place. `replace` = the user chose to overwrite `final_path`: an atomic
 /// rename. Otherwise a hard link onto the free name, which fails rather than clobber a file that appeared meanwhile
 /// (with a checked rename for file systems without hard links). The folder entry is synced afterwards (Unix).
-async fn commit_local(part: &Path, final_path: &Path, replace: bool) -> Result<(), String> {
+async fn commit_local(part: &Path, final_path: &Path, replace: bool) -> Result<(), CommitError> {
     let appeared = || {
-        format!(
+        CommitError::appeared(format!(
             "{} appeared while downloading; it was not overwritten",
             final_path.display()
-        )
+        ))
     };
     if replace {
         tokio::fs::rename(part, final_path)
@@ -1655,15 +1962,76 @@ async fn commit_local(part: &Path, final_path: &Path, replace: bool) -> Result<(
     Ok(())
 }
 
+/// A failed commit, and whether the temporary file must survive it (it may be the only copy of the data, M2).
+#[derive(Debug)]
+struct CommitError {
+    message: String,
+    keep_part: bool,
+    /// The free name was taken in the meantime (nothing was replaced): the caller decides again.
+    appeared: bool,
+}
+
+impl CommitError {
+    fn appeared(message: String) -> CommitError {
+        CommitError {
+            message,
+            keep_part: false,
+            appeared: true,
+        }
+    }
+}
+
+impl From<String> for CommitError {
+    fn from(message: String) -> CommitError {
+        CommitError {
+            message,
+            keep_part: false,
+            appeared: false,
+        }
+    }
+}
+
+impl From<CommitError> for Stop {
+    fn from(e: CommitError) -> Stop {
+        if e.keep_part {
+            Stop::FailedKeep(e.message)
+        } else {
+            Stop::Failed(e.message)
+        }
+    }
+}
+
 /// Moves a finished remote temporary file into place (see [`Commit`]).
 async fn commit_remote(
     ctx: &Ctx<'_>,
     part: &str,
     target: &str,
     replace: bool,
-) -> Result<Commit, String> {
+) -> Result<Commit, CommitError> {
     let sftp = ctx.sftp;
     if !replace {
+        if ctx.options.hardlink {
+            match sftp.hardlink(part, target).await {
+                Ok(true) => {
+                    let _ = sftp.remove_file(part).await;
+                    return Ok(Commit::Link);
+                }
+                Ok(false) => {} // the server doesn't offer it
+                Err(_) => {
+                    if sftp.symlink_metadata(target).await.is_ok() {
+                        return Err(CommitError::appeared(format!(
+                            "{target} appeared during the upload; it was not replaced"
+                        )));
+                    }
+                    // A file system without hard links: fall through to the checked rename.
+                }
+            }
+        }
+        if sftp.symlink_metadata(target).await.is_ok() {
+            return Err(CommitError::appeared(format!(
+                "{target} appeared during the upload; it was not replaced"
+            )));
+        }
         sftp.rename(part, target)
             .await
             .map_err(|e| format!("couldn't move the upload into place at {target}: {e}"))?;
@@ -1673,36 +2041,89 @@ async fn commit_remote(
         match sftp.posix_rename(part, target).await {
             Ok(true) => return Ok(Commit::PosixRename),
             Ok(false) => {}
-            Err(e) => return Err(format!("couldn't replace {target}: {e}")),
+            Err(e) => return Err(format!("couldn't replace {target}: {e}").into()),
         }
     }
-    // No posix-rename: move the old file aside, rename the new one in, then delete the old one.
-    let aside = format!("{target}.myxterm-old");
-    if let Ok(m) = sftp.symlink_metadata(aside.as_str()).await {
-        if !is_regular(&m) {
-            return Err(format!(
-                "{aside} exists and isn't a regular file; not touched"
-            ));
-        }
-        sftp.remove_file(aside.as_str())
-            .await
-            .map_err(|e| format!("{aside}: {e}"))?;
+    // No posix-rename: move the old file aside under a unique name, rename the new one in, then delete the old one.
+    let dir = parent_remote(target);
+    let aside = join_remote(
+        &dir,
+        &format!(".{}.myxterm-{}.old", basename(target), random_tag()),
+    )
+    .ok_or_else(|| format!("{target}: invalid name"))?;
+    if sftp.symlink_metadata(aside.as_str()).await.is_ok() {
+        return Err(format!("{aside} exists; nothing was replaced").into());
     }
     sftp.rename(target, aside.as_str())
         .await
-        .map_err(|e| format!("couldn't move {target} aside: {e}"))?;
-    match sftp.rename(part, target).await {
+        .map_err(|e| format!("couldn't move {target} aside: {e}; nothing was replaced"))?;
+    #[cfg(test)]
+    let second: Result<(), String> = if ctx.options.fail.second_rename {
+        Err("injected failure".into())
+    } else {
+        sftp.rename(part, target).await.map_err(|e| e.to_string())
+    };
+    #[cfg(not(test))]
+    let second: Result<(), String> = sftp.rename(part, target).await.map_err(|e| e.to_string());
+    match second {
         Ok(()) => {
             let _ = sftp.remove_file(aside.as_str()).await;
             Ok(Commit::ReplaceFallback)
         }
         Err(e) => {
-            let _ = sftp.rename(aside.as_str(), target).await;
-            Err(format!(
-                "couldn't replace {target}: {e}; the old file was kept"
-            ))
+            #[cfg(test)]
+            let restored: Result<(), String> = if ctx.options.fail.restore {
+                Err("injected failure".into())
+            } else {
+                sftp.rename(aside.as_str(), target)
+                    .await
+                    .map_err(|e| e.to_string())
+            };
+            #[cfg(not(test))]
+            let restored: Result<(), String> = sftp
+                .rename(aside.as_str(), target)
+                .await
+                .map_err(|e| e.to_string());
+            match restored {
+                Ok(()) => Err(format!(
+                    "couldn't replace {target}: {e}; the old file is back in place"
+                )
+                .into()),
+                // M2: the real state, and the upload is kept (it may be the only copy of the new data).
+                Err(e2) => Err(CommitError {
+                    message: format!(
+                        "couldn't replace {target}: {e}; putting the old file back failed too ({e2}). \
+                         The old file is at {aside} and the upload at {part}; nothing was deleted"
+                    ),
+                    keep_part: true,
+                    appeared: false,
+                }),
+            }
         }
     }
+}
+
+/// A remote target as it is now, for comparing with what the user approved.
+async fn remote_state(sftp: &SftpSession, target: &str) -> Option<(u64, Option<u32>)> {
+    sftp.symlink_metadata(target)
+        .await
+        .ok()
+        .map(|m| (m.size.unwrap_or(0), m.mtime))
+}
+
+/// A local target as it is now (not following links).
+async fn local_state(path: &Path) -> Option<(u64, Option<u32>)> {
+    tokio::fs::symlink_metadata(path)
+        .await
+        .ok()
+        .map(|m| (m.len(), mtime_secs(&m)))
+}
+
+/// The mode for a downloaded file: the server's permission bits as if under umask 022 (`0600` stays `0600`, `0666`
+/// becomes `0644`). The real umask isn't read (no libc); 022 is the common default.
+#[cfg(unix)]
+fn local_mode(remote: Option<u32>) -> u32 {
+    remote.map_or(0o644, |m| m & 0o777 & !0o022)
 }
 
 async fn download(
@@ -1711,6 +2132,7 @@ async fn download(
     local_dir: &Path,
     id: u64,
     name: &str,
+    answer: Option<Given>,
 ) -> Result<Done, Stop> {
     let sftp = ctx.sftp;
     let local = local_name(name).ok_or("invalid file name")?;
@@ -1721,7 +2143,21 @@ async fn download(
     let total = meta.size.unwrap_or(0);
     let mut final_path = local_dir.join(&local);
     let mut replace = false;
-    if let Ok(existing) = tokio::fs::symlink_metadata(&final_path).await {
+    let mut approved: Approved = None;
+    if let Ok(mut existing) = tokio::fs::symlink_metadata(&final_path).await {
+        // M3: a symlink is not severed: the file it points to is the one replaced (or the transfer refuses).
+        if existing.file_type().is_symlink() {
+            let real = tokio::fs::canonicalize(&final_path).await.map_err(|_| {
+                format!(
+                    "{} is a link to a missing file; not replaced",
+                    final_path.display()
+                )
+            })?;
+            existing = tokio::fs::symlink_metadata(&real)
+                .await
+                .map_err(|e| e.to_string())?;
+            final_path = real;
+        }
         if existing.is_dir() {
             return Err(format!(
                 "a folder named {local} is already in {}",
@@ -1734,28 +2170,38 @@ async fn download(
             existing: (existing.len(), mtime_secs(&existing)),
         };
         let shown = final_path.display().to_string();
-        match decide(ctx, id, name, false, &shown, sides).await? {
-            Resolved::Overwrite => replace = true,
+        match decide(ctx, id, name, false, &shown, sides, answer)? {
+            Resolved::Overwrite => {
+                replace = true;
+                approved = Some(sides.existing);
+            }
             Resolved::Rename => final_path = unique_local(local_dir, &local),
             Resolved::Skip(why) => return Err(Stop::Skipped(why)),
         }
     }
-    let part = final_path.with_file_name(format!(
-        "{}{PART_SUFFIX}",
-        final_path
-            .file_name()
-            .map(|n| n.to_string_lossy())
-            .unwrap_or_default()
-    ));
+    let dir = final_path
+        .parent()
+        .map_or_else(|| local_dir.to_path_buf(), Path::to_path_buf);
     let mut src = sftp.open(remote).await.map_err(|e| e.to_string())?;
-    let mut dst = create_local_part(&part).await?;
+    let (part, mut dst) = create_local_part(&dir, &local).await?;
+    let ident = dst
+        .metadata()
+        .await
+        .map(|m| file_id(&m))
+        .map_err(|e| e.to_string());
     let result: Result<Verified, Stop> = async {
+        let ident = ident.clone()?;
         let done = pump(ctx, &mut src, &mut dst, id, name, total, None).await?;
         dst.flush().await.map_err(|e| e.to_string())?;
         if done != total {
-            return Err(format!("size mismatch: got {done} bytes, server reports {total}").into());
+            return Err(if total == 0 {
+                format!("the server reported 0 bytes but sent {done} (a special file?); not saved")
+                    .into()
+            } else {
+                format!("size mismatch: got {done} bytes, server reports {total}").into()
+            });
         }
-        // Keep the server's modification time, then make the data durable before it is renamed into place.
+        // Keep the server's modification time, then make the data durable before it is moved into place.
         let file = dst
             .try_clone()
             .await
@@ -1777,25 +2223,93 @@ async fn download(
         if after.size.unwrap_or(0) != total || after.mtime != meta.mtime {
             return Err("the file changed on the server during the download; try again".into());
         }
+        // B1: hash what this transfer wrote, through its own handle.
         let local_hash = if ctx.control.checksum.load(Ordering::Relaxed) {
-            Some(hash_local(ctx, &part, id).await?)
+            Some(hash_handle(ctx, &mut dst, id).await?)
         } else {
             None
         };
-        verify_checksum(ctx, local_hash, remote, total, id).await
+        let verified = verify_checksum(ctx, local_hash, remote, total, id).await?;
+        if !still_ours(&part, ident).await {
+            return Err(
+                "the temporary file was replaced by something else; nothing was saved".into(),
+            );
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = local_mode(meta.permissions);
+            tokio::fs::set_permissions(&part, std::fs::Permissions::from_mode(mode))
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(verified)
     }
     .await;
     drop(dst);
+    let cleanup = async || {
+        // Only this transfer's own file is ever removed (B1).
+        if let Ok(ident) = &ident
+            && still_ours(&part, *ident).await
+        {
+            let _ = tokio::fs::remove_file(&part).await;
+        }
+    };
     let verified = match result {
         Ok(v) => v,
         Err(e) => {
-            let _ = tokio::fs::remove_file(&part).await;
+            cleanup().await;
             return Err(e);
         }
     };
-    if let Err(e) = commit_local(&part, &final_path, replace).await {
-        let _ = tokio::fs::remove_file(&part).await;
-        return Err(e.into());
+    // M1: replace only the file the user approved; a target that appeared or changed meanwhile is asked about again.
+    for attempt in 0.. {
+        let now = local_state(&final_path).await;
+        if !same_state(now, approved) {
+            match now {
+                Some(existing) => {
+                    let sides = Sides {
+                        source: (total, meta.mtime),
+                        existing,
+                    };
+                    let shown = final_path.display().to_string();
+                    match decide(ctx, id, name, false, &shown, sides, None) {
+                        // The policy (not a stale answer) covers the file as it is now.
+                        Ok(Resolved::Overwrite) => {
+                            replace = true;
+                            approved = Some(existing);
+                        }
+                        Ok(Resolved::Rename) => {
+                            final_path = unique_local(&dir, &local);
+                            replace = false;
+                            approved = None;
+                        }
+                        Ok(Resolved::Skip(why)) => {
+                            cleanup().await;
+                            return Err(Stop::Skipped(why));
+                        }
+                        // Asked again: the transfer runs again once answered.
+                        Err(e) => {
+                            cleanup().await;
+                            return Err(e);
+                        }
+                    }
+                }
+                // The approved file went away: nothing to replace any more, so commit without clobbering.
+                None => {
+                    replace = false;
+                    approved = None;
+                }
+            }
+        }
+        match commit_local(&part, &final_path, replace).await {
+            Ok(()) => break,
+            Err(e) if e.appeared && attempt < 3 => continue,
+            Err(e) => {
+                cleanup().await;
+                return Err(e.into());
+            }
+        }
     }
     Ok(Done {
         at: final_path.display().to_string(),
@@ -1811,10 +2325,12 @@ async fn upload(
     remote_dir: &str,
     id: u64,
     name: &str,
+    answer: Option<Given>,
 ) -> Result<Done, Stop> {
     use sha2::Digest;
     let sftp = ctx.sftp;
     let mut target = join_remote(remote_dir, name).ok_or("invalid file name")?;
+    let mut dir = remote_dir.to_string();
     let meta = tokio::fs::metadata(local)
         .await
         .map_err(|e| e.to_string())?;
@@ -1822,7 +2338,31 @@ async fn upload(
         return Err("folders can't be uploaded yet; drop the files inside it".into());
     }
     let mut replace = false;
-    if let Ok(existing) = sftp.symlink_metadata(target.as_str()).await {
+    let mut approved: Approved = None;
+    // Mode for the new file: the local file's permission bits, or the replaced file's (M3).
+    #[cfg(unix)]
+    let mut mode = {
+        use std::os::unix::fs::PermissionsExt;
+        Some(meta.permissions().mode() & 0o777)
+    };
+    #[cfg(not(unix))]
+    let mut mode: Option<u32> = None;
+    let mut owner: Option<(u32, u32)> = None;
+    if let Ok(mut existing) = sftp.symlink_metadata(target.as_str()).await {
+        // M3: never sever a symlink: replace the file it points to, in its own folder, or refuse.
+        if existing.is_symlink() {
+            let real = sftp
+                .canonicalize(target.as_str())
+                .await
+                .map(|s| s.to_string())
+                .map_err(|_| format!("{target} is a link to a missing file; not replaced"))?;
+            existing = sftp
+                .symlink_metadata(real.as_str())
+                .await
+                .map_err(|_| format!("{target} is a link to a missing file; not replaced"))?;
+            dir = parent_remote(&real);
+            target = real;
+        }
         if existing.is_dir() {
             return Err(format!("a folder named {name} is already in {remote_dir}").into());
         }
@@ -1830,18 +2370,25 @@ async fn upload(
             source: (meta.len(), mtime_secs(&meta)),
             existing: (existing.size.unwrap_or(0), existing.mtime),
         };
-        match decide(ctx, id, name, true, &target, sides).await? {
-            Resolved::Overwrite => replace = true,
-            Resolved::Rename => target = unique_remote(sftp, remote_dir, name).await?,
+        match decide(ctx, id, name, true, &target, sides, answer)? {
+            Resolved::Overwrite => {
+                replace = true;
+                approved = Some(sides.existing);
+                if let Some(p) = existing.permissions {
+                    mode = Some(p & 0o7777);
+                }
+                owner = existing.uid.zip(existing.gid);
+            }
+            Resolved::Rename => target = unique_remote(sftp, &dir, name).await?,
             Resolved::Skip(why) => return Err(Stop::Skipped(why)),
         }
     }
-    let part = format!("{target}{PART_SUFFIX}");
     let total = meta.len();
+    let local_mtime = mtime_secs(&meta);
     let mut src = tokio::fs::File::open(local)
         .await
         .map_err(|e| e.to_string())?;
-    let mut dst = create_remote_part(sftp, &part).await?;
+    let (part, mut dst) = create_remote_part(sftp, &dir, &basename(&target)).await?;
     let result: Result<(Verified, Commit), Stop> = async {
         let mut hasher = ctx
             .control
@@ -1850,37 +2397,97 @@ async fn upload(
             .then(sha2::Sha256::new);
         let done = pump(ctx, &mut src, &mut dst, id, name, total, hasher.as_mut()).await?;
         dst.flush().await.map_err(|e| e.to_string())?;
-        let _ = dst.sync_all().await; // fsync@openssh.com where offered
-        dst.shutdown().await.map_err(|e| e.to_string())?;
-        if done != total {
-            return Err(format!(
-                "the local file changed size during the upload ({done} of {total} bytes)"
-            )
-            .into());
-        }
-        // Keep the local modification time (also what "newer only" compares).
-        let mtime = mtime_secs(&meta);
-        let mut times = russh_sftp::client::fs::Metadata::empty();
-        times.mtime = mtime;
-        times.atime = mtime;
-        let times_set = mtime.is_some() && sftp.set_metadata(part.as_str(), times).await.is_ok();
-        let m = sftp
-            .metadata(part.as_str())
+        // Minor 9: a local file changed in place while it was read is not "verified".
+        let after = tokio::fs::metadata(local)
             .await
             .map_err(|e| e.to_string())?;
-        let size = m.size.unwrap_or(0);
-        if size != total {
-            return Err(format!("size mismatch on the server: {size} of {total} bytes").into());
+        if done != total || after.len() != total || mtime_secs(&after) != local_mtime {
+            return Err("the local file changed during the upload; nothing was replaced".into());
         }
-        if times_set && m.mtime.is_some() && m.mtime != mtime {
+        // B1: size by the open handle, not by a path someone else could swap.
+        let written = dst
+            .metadata()
+            .await
+            .map_err(|e| e.to_string())?
+            .size
+            .unwrap_or(0);
+        if written != total {
+            return Err(format!("size mismatch on the server: {written} of {total} bytes").into());
+        }
+        // Times, mode and (if allowed) owner on the handle (M3). Owner changes need privileges; that one may fail.
+        let mut attrs = russh_sftp::client::fs::Metadata::empty();
+        attrs.mtime = local_mtime;
+        attrs.atime = local_mtime;
+        attrs.permissions = mode;
+        let times_set = local_mtime.is_some() && dst.set_metadata(attrs).await.is_ok();
+        if let Some((uid, gid)) = owner {
+            let mut o = russh_sftp::client::fs::Metadata::empty();
+            o.uid = Some(uid);
+            o.gid = Some(gid);
+            let _ = dst.set_metadata(o).await;
+        }
+        // fsync@openssh.com where offered (russh-sftp skips it when not); a real fsync error fails the transfer.
+        dst.sync_all()
+            .await
+            .map_err(|e| format!("the server couldn't sync the file: {e}"))?;
+        dst.shutdown().await.map_err(|e| e.to_string())?;
+        // Re-check the exact temporary path this transfer created, right before using it by path.
+        let m = sftp
+            .symlink_metadata(part.as_str())
+            .await
+            .map_err(|e| e.to_string())?;
+        if !is_regular(&m) || m.size.unwrap_or(0) != total {
+            return Err("the temporary file changed on the server; nothing was replaced".into());
+        }
+        // Minor 11: servers with coarse timestamps round; 2 s is tolerated.
+        if times_set
+            && let (Some(got), Some(want)) = (m.mtime, local_mtime)
+            && got.abs_diff(want) > 2
+        {
             return Err(
                 "the server didn't keep the modification time; the upload is not trusted".into(),
             );
         }
         let local_hash = hasher.map(|h| hex(&h.finalize()));
         let verified = verify_checksum(ctx, local_hash, &part, total, id).await?;
-        let commit = commit_remote(ctx, &part, &target, replace).await?;
-        Ok((verified, commit))
+        // M1: replace only the file the user approved; ask again if it changed or appeared meanwhile (also when it
+        // appears in the instant before the no-clobber commit, which then refuses).
+        for attempt in 0.. {
+            let now = remote_state(sftp, &target).await;
+            if !same_state(now, approved) {
+                match now {
+                    Some(existing) => {
+                        let sides = Sides {
+                            source: (total, local_mtime),
+                            existing,
+                        };
+                        // The policy covers the file as it is now; Ask parks and the transfer runs again when answered.
+                        match decide(ctx, id, name, true, &target, sides, None)? {
+                            Resolved::Overwrite => {
+                                replace = true;
+                                approved = Some(existing);
+                            }
+                            Resolved::Rename => {
+                                target = unique_remote(sftp, &dir, name).await?;
+                                replace = false;
+                                approved = None;
+                            }
+                            Resolved::Skip(why) => return Err(Stop::Skipped(why)),
+                        }
+                    }
+                    None => {
+                        replace = false;
+                        approved = None;
+                    }
+                }
+            }
+            match commit_remote(ctx, &part, &target, replace).await {
+                Err(e) if e.appeared && attempt < 3 => continue,
+                Err(e) => return Err(e.into()),
+                Ok(commit) => return Ok((verified, commit)),
+            }
+        }
+        unreachable!("the loop returns")
     }
     .await;
     match result {
@@ -1893,7 +2500,10 @@ async fn upload(
         Err(e) => {
             let _ = dst.shutdown().await;
             drop(dst);
-            let _ = sftp.remove_file(part).await;
+            // Only the exact temporary path this transfer created is removed, and never when it may be the only copy.
+            if !matches!(e, Stop::FailedKeep(_)) {
+                let _ = sftp.remove_file(part).await;
+            }
             Err(e)
         }
     }
@@ -2141,7 +2751,7 @@ mod tests {
             .chain(std::fs::read_dir(h.local()).expect("ls"))
             .filter_map(Result::ok)
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.contains("myxterm-part") || n == "big.bin" || n == "hello (1).txt")
+            .filter(|n| is_temp_name(n) || n == "big.bin" || n == "hello (1).txt")
             .collect();
         assert!(leftovers.is_empty(), "left behind: {leftovers:?}");
 
@@ -2197,7 +2807,7 @@ mod tests {
                 .chain(std::fs::read_dir(self.local()).expect("ls"))
                 .filter_map(Result::ok)
                 .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.ends_with(PART_SUFFIX) || n.ends_with(".myxterm-old"))
+                .filter(|n| is_temp_name(n))
                 .collect()
         }
 
@@ -2220,7 +2830,25 @@ mod tests {
     }
 
     #[test]
-    fn transfers_write_a_temp_file_then_rename_and_keep_mtime() {
+    fn temp_names_are_random_hidden_and_recognisable() {
+        let a = part_name("report.txt");
+        let b = part_name("report.txt");
+        assert_ne!(a, b, "every transfer has its own temporary name");
+        assert!(
+            a.starts_with(".report.txt.myxterm-") && a.ends_with(".part"),
+            "{a}"
+        );
+        assert!(is_temp_name(&a));
+        assert!(
+            !is_temp_name("report.txt.myxterm-part"),
+            "an old-style name is not ours"
+        );
+        assert!(!is_temp_name(".x.myxterm-zz.part"));
+        assert!(!is_temp_name("notes.part"));
+    }
+
+    #[test]
+    fn transfers_write_a_temp_file_then_link_into_place_and_keep_mtime() {
         let Some(h) = Harness::start("temp") else {
             return;
         };
@@ -2230,31 +2858,34 @@ mod tests {
             .collect();
         std::fs::write(&src, &data).expect("write");
         let old = std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
-        std::fs::File::options()
-            .write(true)
-            .open(&src)
-            .and_then(|f| f.set_modified(old))
-            .expect("mtime");
+        set_mtime(&src, 1_600_000_000);
 
+        // SHA-256 is on by default where the server can run it (the local fixture can).
         h.files.upload(src, h.remote());
         let (at, verified, commit) = h.done();
         assert_eq!(at, format!("{}/data.bin", h.remote()));
-        assert_eq!(commit, Commit::Rename, "a free name is a plain rename");
+        assert_eq!(
+            commit,
+            Commit::Link,
+            "a free name is committed with a hard link"
+        );
+        assert_eq!(verified, Verified::Sha256(sha256_hex(&data)));
+        let remote = h.dir.join("remote/data.bin");
+        assert_eq!(std::fs::read(&remote).expect("read"), data);
+        let m = std::fs::metadata(&remote).expect("stat");
+        assert_eq!(m.modified().expect("mtime"), old, "upload keeps the mtime");
+
+        h.files.set_checksum(false);
+        h.files
+            .download(format!("{}/data.bin", h.remote()), h.local());
+        let (at, verified, commit) = h.done();
+        assert_eq!(commit, Commit::Local);
         assert_eq!(
             verified,
             Verified::Size {
                 checksum_unavailable: None
             }
         );
-        let remote = h.dir.join("remote/data.bin");
-        assert_eq!(std::fs::read(&remote).expect("read"), data);
-        let m = std::fs::metadata(&remote).expect("stat");
-        assert_eq!(m.modified().expect("mtime"), old, "upload keeps the mtime");
-
-        h.files
-            .download(format!("{}/data.bin", h.remote()), h.local());
-        let (at, _, commit) = h.done();
-        assert_eq!(commit, Commit::Local);
         assert_eq!(std::fs::read(&at).expect("read"), data);
         assert_eq!(
             std::fs::metadata(&at)
@@ -2266,12 +2897,80 @@ mod tests {
         assert!(h.leftovers().is_empty(), "left behind: {:?}", h.leftovers());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn modes_are_kept_and_private_files_stay_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let Some(h) = Harness::start("modes") else {
+            return;
+        };
+        let key = h.dir.join("id_test");
+        std::fs::write(&key, b"secret").expect("write");
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).expect("chmod");
+        let script = h.dir.join("run.sh");
+        std::fs::write(&script, b"#!/bin/sh").expect("write");
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        for f in [&key, &script] {
+            h.files.upload(f.clone(), h.remote());
+            h.done();
+        }
+        let mode = |p: PathBuf| std::fs::metadata(p).expect("stat").permissions().mode() & 0o777;
+        assert_eq!(mode(h.dir.join("remote/id_test")), 0o600);
+        assert_eq!(mode(h.dir.join("remote/run.sh")), 0o755);
+        h.files
+            .download(format!("{}/id_test", h.remote()), h.local());
+        let (at, ..) = h.done();
+        assert_eq!(
+            mode(PathBuf::from(at)),
+            0o600,
+            "a private file stays private locally"
+        );
+
+        // Overwriting keeps the replaced file's mode (M3).
+        std::fs::set_permissions(
+            h.dir.join("remote/run.sh"),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .expect("chmod");
+        h.files.set_conflict_policy(ConflictPolicy::Overwrite);
+        std::fs::write(&script, b"#!/bin/sh\necho v2").expect("write");
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o644)).expect("chmod");
+        h.files.upload(script, h.remote());
+        h.done();
+        assert_eq!(mode(h.dir.join("remote/run.sh")), 0o700);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn overwriting_a_symlink_replaces_its_target_not_the_link() {
+        let Some(h) = Harness::start("link") else {
+            return;
+        };
+        std::fs::create_dir_all(h.dir.join("remote/available")).expect("mkdir");
+        std::fs::write(h.dir.join("remote/available/site.conf"), b"old").expect("write");
+        std::os::unix::fs::symlink("available/site.conf", h.dir.join("remote/site.conf"))
+            .expect("symlink");
+        let src = h.dir.join("site.conf");
+        std::fs::write(&src, b"new config").expect("write");
+        h.files.set_conflict_policy(ConflictPolicy::Overwrite);
+        h.files.upload(src, h.remote());
+        let (at, ..) = h.done();
+        assert_eq!(at, format!("{}/available/site.conf", h.remote()));
+        assert!(
+            std::fs::symlink_metadata(h.dir.join("remote/site.conf"))
+                .expect("lstat")
+                .file_type()
+                .is_symlink(),
+            "the link survives"
+        );
+        assert_eq!(h.remote_file("available/site.conf"), b"new config");
+    }
+
     #[test]
     fn checksums_verify_both_directions_including_empty_and_odd_names() {
         let Some(h) = Harness::start("sha") else {
             return;
         };
-        h.files.set_checksum(true);
         for (name, data) in [
             ("empty", Vec::new()),
             ("one byte", vec![0x42]),
@@ -2304,39 +3003,72 @@ mod tests {
     }
 
     #[test]
-    fn a_leftover_temp_file_is_replaced_but_a_symlink_is_never_followed() {
+    fn existing_files_with_temp_like_names_are_never_touched() {
         let Some(h) = Harness::start("stale") else {
             return;
         };
-        let src = h.dir.join("a.txt");
-        std::fs::write(&src, b"new").expect("write");
-        // A crash left a partial upload behind: it is replaced, never appended to.
-        std::fs::write(
-            h.dir.join(format!("remote/a.txt{PART_SUFFIX}")),
-            b"old partial junk",
-        )
-        .expect("write");
-        h.files.upload(src.clone(), h.remote());
-        h.done();
-        assert_eq!(
-            std::fs::read(h.dir.join("remote/a.txt")).expect("read"),
-            b"new"
-        );
-
-        // A symlink at the temporary name could redirect the write: refused, its target untouched.
+        // B1: a file that looks like a temporary file (old style, or ours from a crash) is never deleted or reused.
+        let old_style = h.dir.join("remote/a.txt.myxterm-part");
+        std::fs::write(&old_style, b"someone's file").expect("write");
+        let ours = h.dir.join(format!("remote/{}", part_name("a.txt")));
+        std::fs::write(&ours, b"leftover").expect("write");
         let victim = h.dir.join("victim");
         std::fs::write(&victim, b"precious").expect("write");
-        let src = h.dir.join("b.txt");
-        std::fs::write(&src, b"attack").expect("write");
         #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(&victim, h.dir.join(format!("remote/b.txt{PART_SUFFIX}")))
-                .expect("symlink");
-            h.files.upload(src, h.remote());
-            assert!(matches!(h.next(), Event::TransferFailed { .. }));
-            assert_eq!(std::fs::read(&victim).expect("read"), b"precious");
-            assert!(!h.dir.join("remote/b.txt").exists());
+        std::os::unix::fs::symlink(&victim, h.dir.join("remote/.a.txt.myxterm-part"))
+            .expect("symlink");
+        let src = h.dir.join("a.txt");
+        std::fs::write(&src, b"new").expect("write");
+        h.files.upload(src, h.remote());
+        h.done();
+        assert_eq!(h.remote_file("a.txt"), b"new");
+        assert_eq!(std::fs::read(&old_style).expect("read"), b"someone's file");
+        assert_eq!(std::fs::read(&ours).expect("read"), b"leftover");
+        assert_eq!(std::fs::read(&victim).expect("read"), b"precious");
+    }
+
+    /// B1: two engines (two tabs) downloading the same name into one folder, and uploading the same name into one
+    /// remote folder, at the same time: each result holds exactly its own source's bytes.
+    #[test]
+    fn concurrent_transfers_of_one_name_never_mix() {
+        let (Some(a), Some(b)) = (Harness::start("mix-a"), Harness::start("mix-b")) else {
+            return;
+        };
+        let big = |seed: u8| -> Vec<u8> {
+            (0..(6usize << 20))
+                .map(|i| (i as u8).wrapping_mul(seed))
+                .collect()
+        };
+        let (da, db) = (big(3), big(7));
+        std::fs::write(a.dir.join("remote/syslog"), &da).expect("write");
+        std::fs::write(b.dir.join("remote/syslog"), &db).expect("write");
+        for h in [&a, &b] {
+            h.files.set_conflict_policy(ConflictPolicy::Rename);
         }
+        // Same local folder for both.
+        let shared = a.local();
+        a.files
+            .download(format!("{}/syslog", a.remote()), shared.clone());
+        b.files
+            .download(format!("{}/syslog", b.remote()), shared.clone());
+        let (pa, ..) = a.done();
+        let (pb, ..) = b.done();
+        assert_ne!(pa, pb);
+        assert_eq!(std::fs::read(&pa).expect("read"), da, "tab A got A's bytes");
+        assert_eq!(std::fs::read(&pb).expect("read"), db, "tab B got B's bytes");
+
+        // Two uploads of one name into one remote folder (A's remote).
+        let (ua, ub) = (a.dir.join("u.bin"), b.dir.join("u.bin"));
+        std::fs::write(&ua, &da).expect("write");
+        std::fs::write(&ub, &db).expect("write");
+        a.files.upload(ua, a.remote());
+        b.files.upload(ub, a.remote());
+        let (ra, ..) = a.done();
+        let (rb, ..) = b.done();
+        assert_ne!(ra, rb);
+        assert_eq!(std::fs::read(&ra).expect("read"), da);
+        assert_eq!(std::fs::read(&rb).expect("read"), db);
+        assert!(a.leftovers().is_empty() && b.leftovers().is_empty());
     }
 
     #[test]
@@ -2348,7 +3080,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mx-commit-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
-        let part = dir.join(format!("f{PART_SUFFIX}"));
+        let part = dir.join(part_name("f"));
         let target = dir.join("f");
         std::fs::write(&part, b"downloaded").expect("write");
         std::fs::write(&target, b"someone else's").expect("write");
@@ -2503,6 +3235,48 @@ mod tests {
         );
     }
 
+    /// M4: a folder reached through a link (or swapped for one) is refused, not followed; the cap holds while deleting.
+    #[cfg(unix)]
+    #[test]
+    fn recursive_delete_never_descends_through_a_link() {
+        let Some(h) = Harness::start("op-swap") else {
+            return;
+        };
+        let outside = h.dir.join("outside");
+        std::fs::create_dir_all(outside.join("sub")).expect("mkdir");
+        std::fs::write(outside.join("sub/keep"), b"keep").expect("write");
+        std::os::unix::fs::symlink(&outside, h.dir.join("remote/linkdir")).expect("symlink");
+        h.files.operate(
+            format!("{}/linkdir", h.remote()),
+            Op::Delete {
+                names: vec!["sub".into()],
+                recursive: true,
+            },
+            1,
+        );
+        match h.next() {
+            Event::OperationFailed { message } => {
+                assert!(message.contains("link"), "{message}")
+            }
+            e => panic!("expected a refusal, got {e:?}"),
+        }
+        assert_eq!(
+            std::fs::read(outside.join("sub/keep")).expect("read"),
+            b"keep"
+        );
+        // chmod on a link is refused too (SETSTAT would change the target).
+        h.next();
+        h.files.operate(
+            h.remote(),
+            Op::Chmod {
+                name: "linkdir".into(),
+                mode: 0o777,
+            },
+            2,
+        );
+        assert!(matches!(h.next(), Event::OperationFailed { .. }));
+    }
+
     #[test]
     fn chmod_sets_only_permission_bits() {
         let Some(h) = Harness::start("op-chmod") else {
@@ -2526,29 +3300,107 @@ mod tests {
     }
 
     #[test]
-    fn open_terminal_here_quotes_the_path_as_data() {
-        assert_eq!(posix_quote("/srv/a b").as_deref(), Some("'/srv/a b'"));
-        assert_eq!(posix_quote("it's").as_deref(), Some(r"'it'\''s'"));
-        assert_eq!(posix_quote("a\0b"), None);
-        // Every hostile name survives a real POSIX shell as one literal argument.
-        #[cfg(unix)]
-        for dir in [
-            "/tmp/$(touch pwned)",
-            "/tmp/`id`; rm -rf x",
-            "/tmp/it's \"q\"",
-            "/tmp/a\nb",
-        ] {
-            let script = format!("printf %s {}", posix_quote(dir).expect("quote"));
-            let out = std::process::Command::new("/bin/sh")
-                .args(["-c", &script])
-                .output()
-                .expect("sh");
-            assert_eq!(String::from_utf8_lossy(&out.stdout), dir);
+    fn open_terminal_here_command_is_constant_plus_base64() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"/var/log/."), "L3Zhci9sb2cvLg==");
+        for bad in ['\'', '\\', '!', '\n'] {
+            assert!(
+                !TERMINAL_HERE_SCRIPT.contains(bad),
+                "{bad:?} would need quoting"
+            );
         }
-        assert_eq!(
-            cd_and_shell("/var/log").as_deref(),
-            Some("cd '/var/log' && exec \"$SHELL\" -l")
+        let cmd = terminal_here_command("/srv/x';id;'").expect("cmd");
+        let (constant, word) = cmd.rsplit_once(' ').expect("two parts");
+        assert_eq!(constant, format!("exec sh -c '{TERMINAL_HERE_SCRIPT}' sh"));
+        assert!(
+            word.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
         );
+        assert_eq!(terminal_here_command("relative"), None);
+        assert_eq!(terminal_here_command("-rf"), None);
+        assert_eq!(terminal_here_command("/a\0b"), None);
+    }
+
+    /// B2: the command lands in exactly the hostile-named folder under every login shell installed here (sh, bash,
+    /// zsh, dash, tcsh, fish, busybox sh), and nothing in the name ever runs.
+    #[cfg(unix)]
+    #[test]
+    fn open_terminal_here_is_data_safe_under_every_installed_login_shell() {
+        let root = std::env::temp_dir().join(format!("mx-term-here-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("mkdir");
+        let root = root.canonicalize().expect("canonical");
+        // `$SHELL` for the opened pane: prints where it started, then exits.
+        let probe = root.join("probe.sh");
+        std::fs::write(&probe, "#!/bin/sh\npwd -P > \"$MX_OUT\"\n").expect("write");
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod");
+        }
+        let names = [
+            "plain",
+            "with space",
+            "it's",
+            "back\\slash",
+            r"x\';id;\'",
+            "$(touch PWNED)",
+            "`touch PWNED`",
+            "-leading-dash",
+            "new\nline",
+            "trailing-newline\n",
+            "ü проект",
+            "semi;colon && echo PWNED",
+        ];
+        let mut shells: Vec<Vec<String>> =
+            ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/tcsh"]
+                .iter()
+                .filter(|s| std::path::Path::new(s).exists())
+                .map(|s| vec![s.to_string()])
+                .collect();
+        for (name, args) in [("fish", vec![]), ("busybox", vec!["sh".to_string()])] {
+            match std::process::Command::new("which").arg(name).output() {
+                Ok(o) if o.status.success() => {
+                    let mut v = vec![String::from_utf8_lossy(&o.stdout).trim().to_string()];
+                    v.extend(args);
+                    shells.push(v);
+                }
+                _ => eprintln!("{name} not installed; not tested here"),
+            }
+        }
+        for shell in &shells {
+            for name in names {
+                let dir = root.join(name);
+                std::fs::create_dir_all(&dir).expect("mkdir");
+                let out = root.join("out");
+                let _ = std::fs::remove_file(&out);
+                let cmd = terminal_here_command(&dir.display().to_string()).expect("cmd");
+                let status = std::process::Command::new(&shell[0])
+                    .args(&shell[1..])
+                    .arg("-c")
+                    .arg(&cmd)
+                    .current_dir(&root)
+                    .env("SHELL", &probe)
+                    .env("MX_OUT", &out)
+                    .status()
+                    .expect("run shell");
+                assert!(status.success(), "{shell:?} {name:?}");
+                let landed = std::fs::read_to_string(&out).expect("probe output");
+                assert_eq!(
+                    landed.strip_suffix('\n').unwrap_or(&landed),
+                    dir.display().to_string(),
+                    "{shell:?} {name:?}"
+                );
+                assert!(
+                    !root.join("PWNED").exists(),
+                    "{shell:?} ran part of {name:?}"
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -2642,7 +3494,7 @@ mod tests {
         h.files.resolve(id, ConflictChoice::Rename, false);
         let (at, _, commit) = h.done();
         assert_eq!(at, format!("{}/c (1).txt", h.remote()));
-        assert_eq!(commit, Commit::Rename);
+        assert_eq!(commit, Commit::Link);
         assert_eq!(h.remote_file("c (1).txt"), b"mine!");
         assert_eq!(h.remote_file("c.txt"), b"old");
 
@@ -2670,6 +3522,50 @@ mod tests {
         h.done();
         assert_eq!(h.remote_file("c.txt"), b"v2");
         assert!(h.leftovers().is_empty(), "left behind: {:?}", h.leftovers());
+    }
+
+    /// M1: an answer covers the file the question showed. If that file changes before the answer is applied, the
+    /// user is asked again with the new size; nothing is replaced on the old answer.
+    #[test]
+    fn overwrite_applies_only_to_the_file_that_was_shown() {
+        let Some(h) = Harness::start("conflict-stale") else {
+            return;
+        };
+        let src = h.clash("s.txt", b"mine", b"theirs");
+        let id = h.files.upload(src, h.remote());
+        let (_, _, _, shown) = h.conflict();
+        assert_eq!(shown, 6);
+        // A colleague saves a new version while the question is open.
+        std::fs::write(h.dir.join("remote/s.txt"), b"colleague's newer save").expect("write");
+        h.files.resolve(id, ConflictChoice::Overwrite, false);
+        let (again, _, _, now) = h.conflict();
+        assert_eq!((again, now), (id, 22), "asked again about the changed file");
+        assert_eq!(h.remote_file("s.txt"), b"colleague's newer save");
+        h.files.resolve(id, ConflictChoice::Overwrite, false);
+        h.done();
+        assert_eq!(h.remote_file("s.txt"), b"mine");
+    }
+
+    /// M7: a question doesn't hold up the queue: a later transfer without a conflict finishes first.
+    #[test]
+    fn an_unanswered_conflict_does_not_stall_other_transfers() {
+        let Some(h) = Harness::start("conflict-park") else {
+            return;
+        };
+        let clash = h.clash("x.txt", b"new", b"old");
+        let free = h.dir.join("free.txt");
+        std::fs::write(&free, b"no conflict").expect("write");
+        let waiting = h.files.upload(clash, h.remote());
+        let other = h.files.upload(free, h.remote());
+        let (cid, ..) = h.conflict();
+        assert_eq!(cid, waiting);
+        match h.next() {
+            Event::TransferDone { id, .. } => assert_eq!(id, other, "overtook the question"),
+            e => panic!("expected the free upload to finish, got {e:?}"),
+        }
+        h.files.resolve(waiting, ConflictChoice::Overwrite, false);
+        h.done();
+        assert_eq!(h.remote_file("x.txt"), b"new");
     }
 
     #[test]
@@ -2711,24 +3607,24 @@ mod tests {
             .map(|n| h.clash(n, b"new", b"old"))
             .collect();
         let ids = h.files.upload_batch(srcs.clone(), h.remote());
-        let (first, ..) = h.conflict();
-        assert_eq!(first, ids[0]);
-        h.files.resolve(first, ConflictChoice::Skip, true);
-        // One question for the whole batch.
-        let skipped: Vec<u64> = (0..3).map(|_| h.skipped()).collect();
+        // Every conflict of the batch is asked (the queue doesn't stop at the first one) …
+        let asked: Vec<u64> = (0..3).map(|_| h.conflict().0).collect();
+        assert_eq!(asked, ids);
+        // … and one answer with "apply to all" settles all of them.
+        h.files.resolve(ids[0], ConflictChoice::Skip, true);
+        let mut skipped: Vec<u64> = (0..3).map(|_| h.skipped()).collect();
+        skipped.sort_unstable();
         assert_eq!(skipped, ids);
         // A new batch asks again.
         let ids = h.files.upload_batch(srcs, h.remote());
-        let (again, ..) = h.conflict();
-        assert_eq!(again, ids[0]);
-        h.files.resolve(again, ConflictChoice::Overwrite, false);
+        let asked: Vec<u64> = (0..3).map(|_| h.conflict().0).collect();
+        assert_eq!(asked, ids);
+        h.files.resolve(ids[0], ConflictChoice::Overwrite, false);
         h.done();
-        let (next, ..) = h.conflict();
-        assert_eq!(next, ids[1], "without apply-to-all the next one asks");
         h.files.cancel(ids[2]);
-        h.files.resolve(next, ConflictChoice::Overwrite, true);
-        h.done();
         assert!(matches!(h.next(), Event::TransferCancelled { .. }));
+        h.files.resolve(ids[1], ConflictChoice::Overwrite, true);
+        h.done();
         assert_eq!(
             (h.remote_file("a"), h.remote_file("b"), h.remote_file("c")),
             (b"new".to_vec(), b"new".to_vec(), b"old".to_vec())
@@ -2747,18 +3643,26 @@ mod tests {
         assert!(matches!(h.next(), Event::TransferCancelled { .. }));
         // An answer after the cancel is ignored.
         h.files.resolve(id, ConflictChoice::Overwrite, false);
+        h.files.list(h.remote(), 3);
+        assert!(matches!(h.next(), Event::Listing { generation: 3, .. }));
         assert_eq!(h.remote_file("q.txt"), b"old");
         assert!(h.leftovers().is_empty());
     }
 
-    #[test]
-    fn replacing_without_posix_rename_uses_the_fallback_and_reports_it() {
-        let Some(h) = Harness::with(
-            "conflict-fallback",
+    fn fallback(tag: &str, fail: Fail) -> Option<Harness> {
+        Harness::with(
+            tag,
             Options {
                 posix_rename: false,
+                fail,
+                ..Options::default()
             },
-        ) else {
+        )
+    }
+
+    #[test]
+    fn replacing_without_posix_rename_uses_the_fallback_and_reports_it() {
+        let Some(h) = fallback("conflict-fallback", Fail::default()) else {
             return;
         };
         let src = h.clash("r.txt", b"replacement", b"original");
@@ -2768,5 +3672,62 @@ mod tests {
         assert_eq!(commit, Commit::ReplaceFallback);
         assert_eq!(h.remote_file("r.txt"), b"replacement");
         assert!(h.leftovers().is_empty(), "left behind: {:?}", h.leftovers());
+    }
+
+    /// M2: a failed second rename puts the old file back and says so.
+    #[test]
+    fn a_failed_replace_restores_the_old_file() {
+        let fail = Fail {
+            second_rename: true,
+            restore: false,
+        };
+        let Some(h) = fallback("fallback-restore", fail) else {
+            return;
+        };
+        let src = h.clash("r.txt", b"replacement", b"original");
+        h.files.set_conflict_policy(ConflictPolicy::Overwrite);
+        h.files.upload(src, h.remote());
+        match h.next() {
+            Event::TransferFailed { message, .. } => {
+                assert!(message.contains("old file is back"), "{message}")
+            }
+            e => panic!("expected failure, got {e:?}"),
+        }
+        assert_eq!(h.remote_file("r.txt"), b"original");
+        assert!(h.leftovers().is_empty(), "left behind: {:?}", h.leftovers());
+    }
+
+    /// M2: when putting the old file back fails too, nothing is deleted and the message says where both files are.
+    #[test]
+    fn a_failed_restore_keeps_both_files_and_says_where() {
+        let fail = Fail {
+            second_rename: true,
+            restore: true,
+        };
+        let Some(h) = fallback("fallback-lost", fail) else {
+            return;
+        };
+        let src = h.clash("r.txt", b"replacement", b"original");
+        h.files.set_conflict_policy(ConflictPolicy::Overwrite);
+        h.files.upload(src, h.remote());
+        let message = match h.next() {
+            Event::TransferFailed { message, .. } => message,
+            e => panic!("expected failure, got {e:?}"),
+        };
+        assert!(
+            message.contains("putting the old file back failed"),
+            "{message}"
+        );
+        let left = h.leftovers();
+        assert_eq!(
+            left.len(),
+            2,
+            "the set-aside old file and the upload: {left:?}"
+        );
+        for name in left {
+            assert!(message.contains(&name), "{message} names {name}");
+            let data = h.remote_file(&name);
+            assert!(data == b"original" || data == b"replacement");
+        }
     }
 }

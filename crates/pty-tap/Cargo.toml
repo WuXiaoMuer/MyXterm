@@ -1,0 +1,17 @@
+[package]
+name = "myxterm-pty-tap"
+version = "0.1.0"
+publish = false
+description = "MyXterm: a PTY wrapper that lets an observer see the child's output before alacritty_terminal parses it (the workspace's only unsafe forwarding)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Pinned: the tap relies on how 0.26 reads from `Pty::reader()` and registers the master descriptor
+# (tty/unix.rs, event_loop.rs). Re-read both before any bump.
+alacritty_terminal = "=0.26.0"
+
+[target.'cfg(unix)'.dependencies]
+# The polling types in alacritty's EventedReadWrite trait (same major).
+polling = "3.8"

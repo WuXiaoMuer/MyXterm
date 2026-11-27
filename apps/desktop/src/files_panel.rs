@@ -372,6 +372,8 @@ pub struct FilesPanel {
     next_batch: u64,
     /// Names of the bound host: the session's host and what `hostname` prints there (OSC 7 matching, SFTP-003).
     bound_hosts: Vec<String>,
+    /// The host as the session names it (alias, name or IP).
+    target_host: String,
     /// Follow the terminal's folder (OSC 7) while the terminal is on the bound host. Off by default.
     follow: bool,
     /// The pane's last OSC 7 report.
@@ -382,6 +384,12 @@ pub struct FilesPanel {
     confirm_delete: Option<DeleteConfirm>,
     /// Permissions dialog for the selected entry.
     chmod: Option<Chmod>,
+    /// chmod waiting for confirmation (old → new mode).
+    confirm_chmod: Option<ChmodConfirm>,
+    /// Request counter for delete counts (separate from listing generations: minor 13).
+    count_gen: u64,
+    /// Keyboard state of the card that owns the keyboard (conflict, delete, chmod).
+    nav: CardNav,
     width: Rc<Cell<f32>>,
     _task: Task<()>,
 }
@@ -396,9 +404,130 @@ struct DeleteConfirm {
     count: Option<(u64, bool)>,
 }
 
+/// "Change permissions of … from 644 to 755?" (Fable R1 B3: chmod is confirmed like delete).
+#[derive(Debug, Clone, PartialEq)]
+struct ChmodConfirm {
+    name: String,
+    old: u32,
+    new: u32,
+}
+
+/// A button on a confirmation or conflict card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardAction {
+    Skip,
+    Rename,
+    NewerOnly,
+    Overwrite,
+    Delete,
+    ChmodApply,
+    Cancel,
+}
+
+impl CardAction {
+    /// Replaces or removes something on the server: on PROD it needs a second, deliberate press.
+    fn destructive(self) -> bool {
+        matches!(
+            self,
+            CardAction::Overwrite | CardAction::Delete | CardAction::ChmodApply
+        )
+    }
+}
+
+/// Which card currently owns the keyboard (one at a time: a pending delete or chmod first, then the oldest conflict).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardId {
+    Conflict(u64),
+    Delete(u64),
+    Chmod,
+}
+
+/// The card's buttons in Tab order; the first is the safe one (Escape presses it too).
+fn card_actions(id: CardId) -> &'static [CardAction] {
+    match id {
+        CardId::Conflict(_) => &[
+            CardAction::Skip,
+            CardAction::Rename,
+            CardAction::NewerOnly,
+            CardAction::Overwrite,
+        ],
+        CardId::Delete(_) => &[CardAction::Cancel, CardAction::Delete],
+        CardId::Chmod => &[CardAction::Cancel, CardAction::ChmodApply],
+    }
+}
+
+/// The safe default is selected so Enter never destroys anything; on PROD nothing is selected (no Enter default).
+fn default_selection(prod: bool) -> Option<usize> {
+    (!prod).then_some(0)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NavKey {
+    Move(isize),
+    Press,
+    Cancel,
+    ToggleAll,
+    Ignored,
+}
+
+/// Keys on a focused card: Tab / Shift-Tab / arrows move between buttons, Enter or Space press the selected one,
+/// Escape takes the safe way out, A toggles "apply to all".
+fn nav_key(key: &str, shift: bool) -> NavKey {
+    match key {
+        "tab" if shift => NavKey::Move(-1),
+        "tab" | "right" | "down" => NavKey::Move(1),
+        "left" | "up" => NavKey::Move(-1),
+        "enter" | "space" => NavKey::Press,
+        "escape" => NavKey::Cancel,
+        "a" => NavKey::ToggleAll,
+        _ => NavKey::Ignored,
+    }
+}
+
+/// Moves a selection over `n` buttons, wrapping; from "nothing selected" forward lands on the first, back on the last.
+fn move_selection(selected: Option<usize>, delta: isize, n: usize) -> Option<usize> {
+    if n == 0 {
+        return None;
+    }
+    let n = n as isize;
+    let next = match selected {
+        Some(i) => (i as isize + delta).rem_euclid(n),
+        None if delta > 0 => 0,
+        None => n - 1,
+    };
+    Some(next as usize)
+}
+
+/// What pressing `action` does: on PROD a destructive button arms first and acts on the second press (B3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PressOutcome {
+    Arm,
+    Execute,
+}
+
+fn press_outcome(action: CardAction, prod: bool, armed: Option<CardAction>) -> PressOutcome {
+    if action.destructive() && prod && armed != Some(action) {
+        PressOutcome::Arm
+    } else {
+        PressOutcome::Execute
+    }
+}
+
+/// Keyboard state of the card that owns the keyboard.
+struct CardNav {
+    id: Option<CardId>,
+    selected: Option<usize>,
+    armed: Option<CardAction>,
+    focus: FocusHandle,
+    /// Move focus into the card at the next render, but only if the panel already has it (never steal focus).
+    want_focus: bool,
+}
+
 /// The permissions dialog: the bits as checkboxes plus an octal field, kept in sync.
 struct Chmod {
     name: String,
+    /// The mode when the dialog opened (shown as "old → new" in the confirmation).
+    old: u32,
     mode: u32,
     field: Field,
 }
@@ -419,6 +548,16 @@ enum TermFolder<'a> {
     Here(&'a str),
     /// The shell says it's on another host (nested ssh, su to a container …): never followed.
     Elsewhere(&'a str),
+}
+
+/// What OSC 7 reports are matched against once the server said its own name: that name, plus the address the user
+/// connected to if it is an IP literal (a typed alias is dropped: it may be a short name a nested host also has).
+fn bound_after_hostname(target_host: &str, hostname: String) -> Vec<String> {
+    let mut v = vec![hostname];
+    if target_host.parse::<std::net::IpAddr>().is_ok() && !v.contains(&target_host.to_string()) {
+        v.push(target_host.to_string());
+    }
+    v
 }
 
 fn term_folder<'a>(cwd: Option<&'a WorkingDir>, bound: &[String]) -> TermFolder<'a> {
@@ -476,14 +615,24 @@ impl FilesPanel {
             history: VecDeque::new(),
             conflicts: Vec::new(),
             apply_all: false,
-            checksum: false,
+            checksum: true, // B1: SHA-256 by default; "size verified" where the server can't run it
             next_batch: 0,
             bound_hosts: vec![target.host.clone()],
+            target_host: target.host.clone(),
             follow: false,
             term_cwd: None,
             rename: None,
             confirm_delete: None,
             chmod: None,
+            confirm_chmod: None,
+            count_gen: 0,
+            nav: CardNav {
+                id: None,
+                selected: None,
+                armed: None,
+                focus: cx.focus_handle(),
+                want_focus: false,
+            },
             width: Rc::new(Cell::new(DEFAULT_W)),
             _task: Task::ready(()),
         };
@@ -548,9 +697,7 @@ impl FilesPanel {
                 self.navigate(start, Pending::Browse);
             }
             Event::RemoteHost { name } => {
-                if !self.bound_hosts.contains(&name) {
-                    self.bound_hosts.push(name);
-                }
+                self.bound_hosts = bound_after_hostname(&self.target_host, name);
                 // A report that didn't match the session's host name may match the server's own name.
                 if self.follow {
                     self.go_to_terminal_folder();
@@ -867,13 +1014,133 @@ impl FilesPanel {
         }
     }
 
-    /// Answers the conflict card for `id`.
+    /// Answers the conflict card for `id`. On PROD "apply to all" never extends an Overwrite to other files (B3): each
+    /// replacement is confirmed on its own.
     fn resolve_conflict(&mut self, id: u64, choice: ConflictChoice) {
+        let all = self.apply_all && !(self.is_prod() && choice == ConflictChoice::Overwrite);
         if let Some(client) = &self.client {
-            client.resolve(id, choice, self.apply_all);
+            client.resolve(id, choice, all);
         }
         self.conflicts.retain(|c| c.id != id);
         self.apply_all = false;
+    }
+
+    fn is_prod(&self) -> bool {
+        self.environment
+            .as_deref()
+            .is_some_and(|e| matches!(e.to_lowercase().as_str(), "prod" | "production"))
+    }
+
+    /// The card that owns the keyboard: a pending delete or chmod first, then the oldest conflict.
+    fn top_card(&self) -> Option<CardId> {
+        if let Some(d) = &self.confirm_delete {
+            return Some(CardId::Delete(d.generation));
+        }
+        if self.confirm_chmod.is_some() {
+            return Some(CardId::Chmod);
+        }
+        self.conflicts.first().map(|c| CardId::Conflict(c.id))
+    }
+
+    /// Called at render: a new card gets the safe default (none on PROD) and, if the panel has focus, the focus.
+    fn sync_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let top = self.top_card();
+        if self.nav.id != top {
+            let had_card_focus = self.nav.focus.is_focused(window);
+            self.nav.id = top;
+            self.nav.selected = default_selection(self.is_prod());
+            self.nav.armed = None;
+            self.nav.want_focus = top.is_some();
+            if top.is_none() && had_card_focus {
+                window.focus(&self.list_focus, cx);
+            }
+        }
+        if self.nav.want_focus {
+            self.nav.want_focus = false;
+            // Never steal focus from the terminal: only move it when the panel already has it.
+            let panel_has_focus = self.list_focus.is_focused(window)
+                || self
+                    .chmod
+                    .as_ref()
+                    .is_some_and(|c| c.field.focus.is_focused(window))
+                || self.nav.focus.is_focused(window);
+            if panel_has_focus {
+                window.focus(&self.nav.focus, cx);
+            }
+        }
+    }
+
+    fn card_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.nav.id else { return };
+        let actions = card_actions(id);
+        let k = &ev.keystroke;
+        match nav_key(k.key.as_str(), k.modifiers.shift) {
+            NavKey::Ignored => return,
+            NavKey::Move(d) => {
+                self.nav.selected = move_selection(self.nav.selected, d, actions.len());
+                self.nav.armed = None;
+            }
+            NavKey::Press => {
+                if let Some(&action) = self.nav.selected.and_then(|i| actions.get(i)) {
+                    self.press(action, window, cx);
+                }
+            }
+            NavKey::Cancel => self.press(actions[0], window, cx),
+            NavKey::ToggleAll => {
+                if matches!(id, CardId::Conflict(_)) {
+                    self.apply_all = !self.apply_all;
+                }
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    /// Presses a card button (click or keyboard). Destructive ones on PROD arm first (B3).
+    fn press(&mut self, action: CardAction, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.nav.id else { return };
+        // A folder delete can't be pressed until its count is known (and isn't over the cap).
+        if action == CardAction::Delete
+            && !self
+                .confirm_delete
+                .as_ref()
+                .is_some_and(|d| matches!(d.count, Some((_, false))))
+        {
+            return;
+        }
+        if press_outcome(action, self.is_prod(), self.nav.armed) == PressOutcome::Arm {
+            self.nav.armed = Some(action);
+            self.nav.selected = card_actions(id).iter().position(|&a| a == action);
+            return;
+        }
+        let refocus = self.nav.focus.is_focused(window);
+        match (id, action) {
+            (CardId::Conflict(cid), a) => {
+                let choice = match a {
+                    CardAction::Rename => ConflictChoice::Rename,
+                    CardAction::NewerOnly => ConflictChoice::NewerOnly,
+                    CardAction::Overwrite => ConflictChoice::Overwrite,
+                    _ => ConflictChoice::Skip,
+                };
+                self.resolve_conflict(cid, choice);
+            }
+            (CardId::Delete(_), CardAction::Delete) => self.delete_confirmed(),
+            (CardId::Delete(_), _) => self.confirm_delete = None,
+            (CardId::Chmod, CardAction::ChmodApply) => {
+                if let Some(c) = self.confirm_chmod.take() {
+                    self.reselect = Some(c.name.clone());
+                    self.operate(Op::Chmod {
+                        name: c.name,
+                        mode: c.new,
+                    });
+                }
+            }
+            (CardId::Chmod, _) => self.confirm_chmod = None,
+        }
+        self.nav.armed = None;
+        if refocus {
+            window.focus(&self.list_focus, cx);
+        }
     }
 
     /// Other transfers of `id`'s batch still waiting or running (what "apply to all" would cover).
@@ -991,8 +1258,8 @@ impl FilesPanel {
         if self.conn != Conn::Ready {
             return;
         }
-        self.generation += 1;
-        let generation = self.generation;
+        self.count_gen += 1;
+        let generation = self.count_gen;
         // Folders: count first, so the button can say exactly what goes.
         if e.is_dir
             && let Some(client) = &self.client
@@ -1032,6 +1299,7 @@ impl FilesPanel {
         window.focus(&field.focus, cx);
         self.chmod = Some(Chmod {
             name: e.name,
+            old: mode,
             mode,
             field,
         });
@@ -1068,12 +1336,19 @@ impl FilesPanel {
     fn apply_chmod(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(c) = self.chmod.as_ref() else { return };
         match parse_octal(&c.field.text) {
-            Some(mode) => {
-                let name = c.name.clone();
+            Some(mode) if mode == c.old => {
                 self.chmod = None;
-                self.reselect = Some(name.clone());
-                self.operate(Op::Chmod { name, mode });
                 window.focus(&self.list_focus, cx);
+            }
+            // B3: nothing changes until the old → new confirmation is pressed.
+            Some(mode) => {
+                self.confirm_chmod = Some(ChmodConfirm {
+                    name: c.name.clone(),
+                    old: c.old,
+                    new: mode,
+                });
+                self.chmod = None;
+                window.focus(&self.nav.focus, cx);
             }
             None => {
                 self.notice = Some("Permissions are 3 or 4 octal digits, like 644 or 0755".into())
@@ -1692,7 +1967,7 @@ impl FilesPanel {
             .border_b_1()
             .border_color(c(color::SEPARATOR))
             .tooltip(tip(
-                "Bound to this tab's SSH connection; it never follows a nested ssh",
+                "Bound to this tab's SSH connection. It follows only folder reports that name this host exactly; a nested host with the same name can't be told apart",
                 &[],
             ))
             .when_some(self.environment.as_deref(), |d, env| d.child(band(env)))
@@ -2167,12 +2442,120 @@ impl FilesPanel {
         )
     }
 
+    /// One card button: the selected one has a focus ring; a destructive one armed on PROD says what the second press
+    /// will do (B3, M7: everything here works from the keyboard too).
+    fn card_button(
+        &self,
+        index: usize,
+        action: CardAction,
+        label: String,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let selected = self.nav.selected == Some(index);
+        let armed = self.nav.armed == Some(action);
+        let danger = action.destructive();
+        let label = if armed {
+            format!("Press again: {label} on PROD")
+        } else {
+            label
+        };
+        div()
+            .id(("card-button", index))
+            .h(px(24.0))
+            .px(px(10.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .rounded(px(4.0))
+            .text_size(px(size::UI_SECONDARY))
+            .border_1()
+            .border_color(c(if danger {
+                color::ERROR
+            } else {
+                color::SEPARATOR_STRONG
+            }))
+            .text_color(c(if danger { color::ERROR } else { color::TEXT }))
+            .when(armed, |d| {
+                d.bg(c(color::ERROR))
+                    .text_color(c(color::ON_FILL))
+                    .font_weight(FontWeight::SEMIBOLD)
+            })
+            .when(selected, |d| d.border_2().border_color(c(color::ACCENT)))
+            .when(!enabled, |d| d.opacity(0.4))
+            .when(enabled, |d| {
+                d.cursor_pointer()
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .on_click(cx.listener(move |p, _, window, cx| {
+                        p.nav.selected = Some(index);
+                        p.press(action, window, cx);
+                        cx.notify();
+                    }))
+            })
+            .child(label)
+    }
+
+    /// The frame shared by confirmation cards: focusable, keyboard-driven, PROD plate when bound to PROD.
+    fn card_frame(
+        &self,
+        id: &'static str,
+        border: u32,
+        owns: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .when(owns, |d| {
+                d.track_focus(&self.nav.focus)
+                    .on_key_down(cx.listener(Self::card_key))
+            })
+            .flex_none()
+            .mx_1()
+            .px(px(8.0))
+            .py(px(6.0))
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(border).opacity(0.6))
+            .rounded(px(4.0))
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(color::TEXT))
+    }
+
+    fn card_header(&self, icon_name: &'static str, col: u32, text: String) -> gpui::Div {
+        div()
+            .flex()
+            .gap(px(6.0))
+            .items_center()
+            .child(icon(icon_name, 14.0, col))
+            .when(self.is_prod(), |d| {
+                d.child(plate("PROD".into(), color::PROD, true))
+            })
+            .child(div().flex_1().min_w_0().child(text))
+    }
+
+    fn card_hint(&self) -> gpui::Div {
+        div()
+            .text_size(px(11.0))
+            .text_color(c(color::TEXT_TERTIARY))
+            .child(if self.is_prod() {
+                "Tab to choose, Enter or Space to press; destructive buttons need a second press on PROD. Esc cancels."
+            } else {
+                "Tab or arrows to choose, Enter or Space to press, Esc cancels."
+            })
+    }
+
     fn delete_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let d = self.confirm_delete.as_ref()?;
         let full = join_remote(&self.path, &d.name).unwrap_or_else(|| d.name.clone());
         let (question, button, ready): (String, String, bool) = match (d.is_dir, d.count) {
             (false, _) => (
-                format!("Delete {full} on {}? This can't be undone.", self.label),
+                format!(
+                    "Delete the file {full} on {}? This can't be undone.",
+                    self.label
+                ),
                 "Delete".into(),
                 true,
             ),
@@ -2191,8 +2574,10 @@ impl FilesPanel {
             ),
             (true, Some((n, false))) => (
                 format!(
-                    "Delete folder {full} on {} including everything in it? This can't be undone.",
-                    self.label
+                    "Delete the folder {full} on {} and everything inside it ({n} item{} in all, recursively)? \
+                     This can't be undone.",
+                    self.label,
+                    if n == 1 { "" } else { "s" }
                 ),
                 format!(
                     "Delete, including {n} item{}",
@@ -2202,60 +2587,65 @@ impl FilesPanel {
             ),
         };
         Some(
-            div()
-                .flex_none()
-                .mx_1()
-                .px(px(8.0))
-                .py(px(6.0))
-                .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .bg(c(color::RAISED))
-                .border_1()
-                .border_color(c(color::ERROR).opacity(0.6))
-                .rounded(px(4.0))
-                .text_size(px(size::UI_SECONDARY))
-                .text_color(c(color::TEXT))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(6.0))
-                        .child(icon("status-error", 14.0, color::ERROR))
-                        .child(div().flex_1().min_w_0().child(question)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(6.0))
-                        .child(text_button("files-delete-cancel", "Cancel", true).on_click(
-                            cx.listener(|p, _, _, cx| {
-                                p.confirm_delete = None;
-                                cx.notify();
-                            }),
-                        ))
-                        .child(
-                            div()
-                                .id("files-delete-go")
-                                .h(px(24.0))
-                                .px(px(10.0))
-                                .flex()
-                                .items_center()
-                                .rounded(px(4.0))
-                                .border_1()
-                                .border_color(c(color::ERROR))
-                                .text_color(c(color::ERROR))
-                                .when(!ready, |d| d.opacity(0.4))
-                                .when(ready, |d| {
-                                    d.cursor_pointer()
-                                        .hover(|s| s.bg(c(color::HOVER)))
-                                        .on_click(cx.listener(|p, _, _, cx| {
-                                            p.delete_confirmed();
-                                            cx.notify();
-                                        }))
-                                })
-                                .child(button),
-                        ),
-                ),
+            self.card_frame(
+                "files-delete-card",
+                color::ERROR,
+                matches!(self.nav.id, Some(CardId::Delete(_))),
+                cx,
+            )
+            .child(self.card_header("status-error", color::ERROR, question))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.0))
+                    .child(self.card_button(0, CardAction::Cancel, "Cancel".into(), true, cx))
+                    .child(self.card_button(1, CardAction::Delete, button, ready, cx)),
+            )
+            .child(self.card_hint()),
+        )
+    }
+
+    fn chmod_confirm_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let ch = self.confirm_chmod.as_ref()?;
+        let full = join_remote(&self.path, &ch.name).unwrap_or_else(|| ch.name.clone());
+        let special = ch.new & 0o7000 != 0 && ch.new & 0o7000 != ch.old & 0o7000;
+        let question = format!(
+            "Change permissions of {full} on {} from {:o} ({}) to {:o} ({})?{}",
+            self.label,
+            ch.old,
+            perms_label(Some(ch.old)),
+            ch.new,
+            perms_label(Some(ch.new)),
+            if special {
+                " This sets setuid/setgid/sticky bits."
+            } else {
+                ""
+            }
+        );
+        Some(
+            self.card_frame(
+                "files-chmod-card",
+                color::WARN,
+                self.nav.id == Some(CardId::Chmod),
+                cx,
+            )
+            .child(self.card_header("lock", color::WARN, question))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.0))
+                    .child(self.card_button(0, CardAction::Cancel, "Cancel".into(), true, cx))
+                    .child(self.card_button(
+                        1,
+                        CardAction::ChmodApply,
+                        format!("Change to {:o}", ch.new),
+                        true,
+                        cx,
+                    )),
+            )
+            .child(self.card_hint()),
         )
     }
 
@@ -2871,16 +3261,13 @@ impl FilesPanel {
         let rest = self.batch_rest(id);
         let lines = conflict_lines(card, &self.label, now_secs());
         let renamed = myxterm_files::numbered(&card.name, 1);
-        let answer = |bid: &'static str, label: &'static str, choice, primary, hint: String| {
-            text_button(bid, label, primary)
-                .tooltip(tip(hint, &[]))
-                .on_click(cx.listener(move |p, _, _, cx| {
-                    p.resolve_conflict(id, choice);
-                    cx.notify();
-                }))
-        };
+        let owns = self.nav.id == Some(CardId::Conflict(id));
         let mut d = div()
             .id("conflict-card")
+            .when(owns, |d| {
+                d.track_focus(&self.nav.focus)
+                    .on_key_down(cx.listener(Self::card_key))
+            })
             .mx(px(6.0))
             .my(px(4.0))
             .px(px(8.0))
@@ -2899,6 +3286,9 @@ impl FilesPanel {
                     .items_center()
                     .gap(px(6.0))
                     .child(icon("status-error", 14.0, color::WARN))
+                    .when(self.is_prod(), |d| {
+                        d.child(plate("PROD".into(), color::PROD, true))
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -2936,37 +3326,27 @@ impl FilesPanel {
                     .flex()
                     .flex_wrap()
                     .gap(px(6.0))
-                    .child(answer(
-                        "conflict-skip",
-                        "Skip",
-                        ConflictChoice::Skip,
-                        true,
-                        "Keep the existing file; nothing is written".into(),
-                    ))
-                    .child(answer(
-                        "conflict-rename",
-                        "Rename",
-                        ConflictChoice::Rename,
-                        false,
-                        format!(
-                            "Keep both: save the new one as “{renamed}” (or the next free name)"
-                        ),
-                    ))
-                    .child(answer(
-                        "conflict-newer",
-                        "Newer only",
-                        ConflictChoice::NewerOnly,
-                        false,
-                        "Replace only if the new file is newer; otherwise skip".into(),
-                    ))
-                    .child(answer(
-                        "conflict-overwrite",
-                        "Overwrite",
-                        ConflictChoice::Overwrite,
-                        false,
-                        format!("Replace {}", card.target),
-                    )),
-            );
+                    .child(
+                        self.card_button(0, CardAction::Skip, "Skip".into(), owns, cx)
+                            .tooltip(tip("Keep the existing file; nothing is written (Esc)", &[])),
+                    )
+                    .child(
+                        self.card_button(1, CardAction::Rename, "Rename".into(), owns, cx)
+                            .tooltip(tip(
+                                format!("Keep both: save the new one as “{renamed}” (or the next free name)"),
+                                &[],
+                            )),
+                    )
+                    .child(
+                        self.card_button(2, CardAction::NewerOnly, "Newer only".into(), owns, cx)
+                            .tooltip(tip("Replace only if the new file is newer; otherwise skip", &[])),
+                    )
+                    .child(
+                        self.card_button(3, CardAction::Overwrite, "Overwrite".into(), owns, cx)
+                            .tooltip(tip(format!("Replace {} (only the version shown here)", card.target), &[])),
+                    ),
+            )
+            .when(owns, |d| d.child(self.card_hint()));
         if rest > 0 {
             let on = self.apply_all;
             d = d.child(
@@ -2998,9 +3378,13 @@ impl FilesPanel {
                             .when(on, |d| d.bg(c(color::ACCENT)))
                             .when(on, |d| d.child(icon("check", 10.0, color::ON_FILL))),
                     )
-                    .child(format!(
-                        "Apply to the other {rest} in this batch (asks again for a new batch)"
-                    )),
+                    .child(if self.is_prod() {
+                        format!(
+                            "Apply to the other {rest} in this batch (A); on PROD each overwrite is still asked"
+                        )
+                    } else {
+                        format!("Apply to the other {rest} in this batch (A; asks again for a new batch)")
+                    }),
             );
         }
         if self.conflicts.len() > 1 {
@@ -3216,6 +3600,7 @@ impl FilesPanel {
 
 impl Render for FilesPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_card(window, cx);
         let ready = self.conn == Conn::Ready;
         let width = self.width.clone();
         let entity = cx.entity().downgrade();
@@ -3253,6 +3638,7 @@ impl Render for FilesPanel {
             .children(self.new_folder_row(window, cx))
             .children(self.rename_row(window, cx))
             .children(self.delete_row(cx))
+            .children(self.chmod_confirm_row(cx))
             .children(self.chmod_row(window, cx))
             .children(self.hop_row())
             .when(show_list_chrome, |d| d.child(self.column_headers(cx)))
@@ -3507,7 +3893,7 @@ mod tests {
             term_folder(Some(&here), &bound),
             TermFolder::Elsewhere("web01")
         );
-        let bound = vec!["10.0.0.5".to_string(), "web01.example.com".to_string()];
+        let bound = vec!["10.0.0.5".to_string(), "web01".to_string()];
         assert_eq!(
             term_folder(Some(&here), &bound),
             TermFolder::Here("/var/log")
@@ -3523,6 +3909,88 @@ mod tests {
             term_folder(Some(&anonymous), &bound),
             TermFolder::Elsewhere("")
         );
+    }
+
+    #[test]
+    fn the_servers_own_hostname_replaces_a_typed_alias() {
+        // Fable R1 M5: after `hostname` answers, an alias like "web01" no longer matches a nested web01.dev shell.
+        assert_eq!(
+            bound_after_hostname("web01", "web01.prod.example".into()),
+            vec!["web01.prod.example".to_string()]
+        );
+        // An IP the user connected to stays valid next to the server's name.
+        assert_eq!(
+            bound_after_hostname("10.0.0.5", "web01".into()),
+            vec!["web01".to_string(), "10.0.0.5".to_string()]
+        );
+        assert_eq!(
+            bound_after_hostname("::1", "box".into()),
+            vec!["box".to_string(), "::1".to_string()]
+        );
+        let bound = bound_after_hostname("10.0.0.5", "web01".into());
+        let short = WorkingDir {
+            host: "10".into(),
+            path: "/x".into(),
+        };
+        assert_eq!(
+            term_folder(Some(&short), &bound),
+            TermFolder::Elsewhere("10")
+        );
+    }
+
+    #[test]
+    fn cards_are_keyboard_operable_with_a_safe_default() {
+        // Tab / arrows move, Enter / Space press, Escape cancels, A toggles apply-to-all.
+        assert_eq!(nav_key("tab", false), NavKey::Move(1));
+        assert_eq!(nav_key("tab", true), NavKey::Move(-1));
+        assert_eq!(nav_key("right", false), NavKey::Move(1));
+        assert_eq!(nav_key("left", false), NavKey::Move(-1));
+        assert_eq!(nav_key("enter", false), NavKey::Press);
+        assert_eq!(nav_key("space", false), NavKey::Press);
+        assert_eq!(nav_key("escape", false), NavKey::Cancel);
+        assert_eq!(nav_key("a", false), NavKey::ToggleAll);
+        assert_eq!(nav_key("x", false), NavKey::Ignored);
+        assert_eq!(move_selection(Some(3), 1, 4), Some(0), "wraps");
+        assert_eq!(move_selection(Some(0), -1, 4), Some(3));
+        assert_eq!(move_selection(None, 1, 2), Some(0));
+        assert_eq!(move_selection(None, -1, 2), Some(1));
+        // The first button of every card is the safe one (Escape presses it), and it is the default off PROD.
+        for id in [CardId::Conflict(1), CardId::Delete(1), CardId::Chmod] {
+            let first = card_actions(id)[0];
+            assert!(!first.destructive(), "{id:?}");
+            assert!(card_actions(id).iter().any(|a| a.destructive()), "{id:?}");
+        }
+        assert_eq!(default_selection(false), Some(0), "Enter = the safe button");
+        assert_eq!(default_selection(true), None, "no Enter default on PROD");
+    }
+
+    #[test]
+    fn prod_needs_a_second_deliberate_press_for_destructive_actions() {
+        for action in [
+            CardAction::Overwrite,
+            CardAction::Delete,
+            CardAction::ChmodApply,
+        ] {
+            assert_eq!(press_outcome(action, false, None), PressOutcome::Execute);
+            assert_eq!(press_outcome(action, true, None), PressOutcome::Arm);
+            assert_eq!(
+                press_outcome(action, true, Some(action)),
+                PressOutcome::Execute
+            );
+            // Arming one button doesn't arm another.
+            assert_eq!(
+                press_outcome(action, true, Some(CardAction::Skip)),
+                PressOutcome::Arm
+            );
+        }
+        for safe in [
+            CardAction::Skip,
+            CardAction::Rename,
+            CardAction::NewerOnly,
+            CardAction::Cancel,
+        ] {
+            assert_eq!(press_outcome(safe, true, None), PressOutcome::Execute);
+        }
     }
 
     #[test]

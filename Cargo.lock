@@ -3626,6 +3626,7 @@ dependencies = [
 name = "myxterm-files"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.3.4",
  "russh-sftp",
  "sha2 0.10.9",
  "tokio",
@@ -3636,6 +3637,14 @@ name = "myxterm-nettools"
 version = "0.1.0"
 dependencies = [
  "tokio",
+]
+
+[[package]]
+name = "myxterm-pty-tap"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "polling",
 ]
 
 [[package]]
@@ -3695,7 +3704,7 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "memchr",
- "polling",
+ "myxterm-pty-tap",
 ]
 
 [[package]]

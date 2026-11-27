@@ -13,5 +13,5 @@ memchr = "2"
 alacritty_terminal = "0.26"
 
 [target.'cfg(unix)'.dependencies]
-# Same major as alacritty_terminal's, for the PTY tap that watches for OSC 7 (pty_tap.rs).
-polling = "3.8"
+# The PTY tap that lets the OSC 7 watcher see output before the parser: its own crate, the only unsafe forwarding.
+myxterm-pty-tap = { path = "../pty-tap" }
