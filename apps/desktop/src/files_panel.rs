@@ -1,28 +1,140 @@
-//! Files panel (SFTP) for one SSH tab, bound to that tab's host and identity (UI_SPEC §3.5): it never follows
-//! a nested `ssh` silently, and it shares the terminal's sign-in (no second prompt).
+//! Files panel (SFTP) for one SSH tab, bound to that tab's host and identity (UI_SPEC §3.5, §5): the binding header
+//! always names the host it is bound to, it never follows a nested `ssh` silently, and it shares the terminal's sign-in
+//! (no second prompt). Visual language: DES-004 §3.3 (binding header, breadcrumbs, toolbar, columns, 24 px rows).
+//!
+//! Performance: the list is virtualized (`uniform_list`); sorting and filtering run only when a listing, the sort or the
+//! hidden-files toggle changes; nothing animates or polls, so an idle panel costs nothing. All SFTP work runs on the
+//! engine's own thread (`myxterm-files`); the UI thread only receives events. Focus moves only on a user action.
 
+use crate::assets::icon;
 use crate::connect::SshTarget;
 use crate::theme::{self, c, color, size};
 use futures::StreamExt;
 use gpui::{
-    Context, FontWeight, MouseButton, MouseDownEvent, PathPromptOptions, Task, Window, div,
-    prelude::*, px, uniform_list,
+    AnyView, App, ClipboardItem, Context, ExternalPaths, FocusHandle, FontWeight, KeyDownEvent,
+    MouseButton, MouseDownEvent, PathPromptOptions, ScrollStrategy, SharedString, Task,
+    UniformListScrollHandle, Window, canvas, div, prelude::*, px, relative, uniform_list,
 };
-use myxterm_files::{Event, FileEntry, Files, join_remote, parent_remote};
+use myxterm_files::{Event, FileEntry, Files, Remote, join_remote, parent_remote};
+use std::cell::Cell;
+use std::cmp::Ordering;
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::rc::Rc;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+const ROW_H: f32 = 24.0;
+const HEADER_H: f32 = 36.0;
+const BAR_H: f32 = 28.0;
+const COLUMNS_H: f32 = 24.0;
+const FOOTER_H: f32 = 24.0;
+const SIZE_W: f32 = 52.0;
+const MODIFIED_W: f32 = 56.0;
+const PERMS_W: f32 = 62.0;
+const GAP: f32 = 6.0;
+/// Row chrome outside the name column: margins, padding, icon, gaps and the three fact columns.
+const ROW_FIXED: f32 =
+    8.0 + 8.0 + 16.0 + GAP + GAP + SIZE_W + GAP + MODIFIED_W + GAP + PERMS_W + 8.0;
+/// Average advance of the 12 px UI font and the 12 px mono font, for the character budgets of ellipsis decisions.
+const UI_CHAR_PX: f32 = 6.4;
+const MONO_CHAR_PX: f32 = 7.3;
+/// Finished/failed transfers kept for the strip (bounded: CLAUDE.md §4).
+const HISTORY_CAP: usize = 50;
+/// The dock's default width until the first layout measures it.
+const DEFAULT_W: f32 = 340.0;
+
+/// Files-list shortcuts per platform (macOS ⌘; Windows/Linux Ctrl, and Alt+arrows for folder moves like Explorer).
+/// Matched against [`combo`]; the lead switches these to `platform::key` at merge.
+mod keys {
+    const MAC: bool = cfg!(target_os = "macos");
+    pub const PARENT: &str = if MAC { "cmd-up" } else { "alt-up" };
+    pub const OPEN: &str = if MAC { "cmd-down" } else { "alt-down" };
+    pub const REFRESH: &str = if MAC { "cmd-r" } else { "ctrl-r" };
+    pub const EDIT_PATH: &str = if MAC { "cmd-l" } else { "ctrl-l" };
+    pub const NEW_FOLDER: &str = if MAC { "cmd-shift-n" } else { "ctrl-shift-n" };
+    pub const TOGGLE_HIDDEN: &str = if MAC { "cmd-shift-." } else { "ctrl-shift-." };
+    pub const REFRESH_CAPS: &[&str] = if MAC { &["⌘", "R"] } else { &["Ctrl", "R"] };
+    pub const PARENT_CAPS: &[&str] = if MAC {
+        &["⌘", "↑"]
+    } else {
+        &["Alt", "↑"]
+    };
+    pub const EDIT_PATH_CAPS: &[&str] = if MAC { &["⌘", "L"] } else { &["Ctrl", "L"] };
+    pub const NEW_FOLDER_CAPS: &[&str] = if MAC {
+        &["⇧", "⌘", "N"]
+    } else {
+        &["Ctrl", "Shift", "N"]
+    };
+    pub const TOGGLE_HIDDEN_CAPS: &[&str] = if MAC {
+        &["⇧", "⌘", "."]
+    } else {
+        &["Ctrl", "Shift", "."]
+    };
+    /// Word-wise caret moves and deletes in text fields: ⌥ on macOS, Ctrl elsewhere.
+    pub fn word(m: &gpui::Modifiers) -> bool {
+        if MAC { m.alt } else { m.control }
+    }
+    /// Line-wise (to start / end) caret moves and deletes: ⌘ on macOS only.
+    pub fn line(m: &gpui::Modifiers) -> bool {
+        MAC && m.platform
+    }
+}
+
+/// A keystroke as `ctrl-alt-shift-cmd-key` (only the modifiers that are down), for matching [`keys`].
+fn combo(k: &gpui::Keystroke) -> String {
+    let m = &k.modifiers;
+    // ⇧. arrives as ">" on some layouts: fold it back so one binding string matches.
+    let (key, shift) = match k.key.as_str() {
+        ">" => (".", true),
+        other => (other, m.shift),
+    };
+    let mut s = String::with_capacity(24);
+    for (on, name) in [
+        (m.control, "ctrl-"),
+        (m.alt, "alt-"),
+        (m.platform, "cmd-"),
+        (shift, "shift-"),
+    ] {
+        if on {
+            s.push_str(name);
+        }
+    }
+    // Canonical order used by the constants: cmd/ctrl/alt first, then shift.
+    s.push_str(key);
+    s
+}
 
 #[derive(Debug, Clone, PartialEq)]
-enum State {
+enum Conn {
     Starting,
     Waiting,
     Ready,
     Unavailable(String),
+    /// Files can't run for this tab on this platform/setup at all (no reconnect offered).
+    Unsupported(String),
 }
 
-#[derive(Debug, Clone)]
-enum TransferState {
-    Running { done: u64, total: u64 },
-    Done(String),
-    Failed(String),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SortKey {
+    Name,
+    Size,
+    Modified,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Sort {
+    key: SortKey,
+    ascending: bool,
+}
+
+/// What the in-flight listing request was for, so its answer is handled right.
+#[derive(Debug, Clone, PartialEq)]
+enum Pending {
+    Browse,
+    /// Same folder again: keep the selection.
+    Refresh,
+    /// A symlink was opened: a folder is entered, a file is downloaded.
+    OpenLink,
 }
 
 #[derive(Debug, Clone)]
@@ -30,175 +142,545 @@ struct Transfer {
     id: u64,
     name: String,
     upload: bool,
-    state: TransferState,
+    /// Upload: the remote folder (refreshed when the last upload into it ends).
+    remote_dir: String,
+    done: u64,
+    total: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Outcome {
+    Done(String),
+    Failed(String),
+    Cancelled,
+}
+
+#[derive(Debug, Clone)]
+struct Finished {
+    name: String,
+    upload: bool,
+    outcome: Outcome,
+}
+
+/// A minimal single-line text field (path bar, new-folder name): caret, editing keys, paste. No selection.
+struct Field {
+    text: String,
+    caret: usize,
+    focus: FocusHandle,
+}
+
+enum FieldKey {
+    Edited,
+    Submit,
+    Cancel,
+    Ignored,
+}
+
+impl Field {
+    fn new(text: String, focus: FocusHandle) -> Field {
+        let caret = text.len();
+        Field { text, caret, focus }
+    }
+
+    fn prev(&self) -> usize {
+        self.text[..self.caret]
+            .chars()
+            .next_back()
+            .map_or(0, |ch| self.caret - ch.len_utf8())
+    }
+
+    fn next(&self) -> usize {
+        self.text[self.caret..]
+            .chars()
+            .next()
+            .map_or(self.text.len(), |ch| self.caret + ch.len_utf8())
+    }
+
+    /// Start of the previous word (path separators, spaces and punctuation end a word).
+    fn prev_word(&self) -> usize {
+        let sep = |ch: char| !ch.is_alphanumeric();
+        let before = &self.text[..self.caret];
+        let trimmed = before.trim_end_matches(sep);
+        trimmed
+            .char_indices()
+            .rev()
+            .find(|&(_, ch)| sep(ch))
+            .map_or(0, |(i, ch)| i + ch.len_utf8())
+    }
+
+    /// End of the next word.
+    fn next_word(&self) -> usize {
+        let sep = |ch: char| !ch.is_alphanumeric();
+        let after = &self.text[self.caret..];
+        let skipped = after.len() - after.trim_start_matches(sep).len();
+        after[skipped..]
+            .char_indices()
+            .find(|&(_, ch)| sep(ch))
+            .map_or(self.text.len(), |(i, _)| self.caret + skipped + i)
+    }
+
+    fn insert(&mut self, s: &str) {
+        let clean: String = s.chars().filter(|ch| !ch.is_control()).collect();
+        self.text.insert_str(self.caret, &clean);
+        self.caret += clean.len();
+    }
+
+    fn key(&mut self, ev: &KeyDownEvent) -> FieldKey {
+        let k = &ev.keystroke;
+        let m = &k.modifiers;
+        match k.key.as_str() {
+            "enter" => return FieldKey::Submit,
+            "escape" => return FieldKey::Cancel,
+            "left" if keys::line(m) => self.caret = 0,
+            "right" if keys::line(m) => self.caret = self.text.len(),
+            "left" if keys::word(m) => self.caret = self.prev_word(),
+            "right" if keys::word(m) => self.caret = self.next_word(),
+            "left" => self.caret = self.prev(),
+            "right" => self.caret = self.next(),
+            "home" | "up" => self.caret = 0,
+            "end" | "down" => self.caret = self.text.len(),
+            "backspace" if keys::line(m) => {
+                self.text.replace_range(..self.caret, "");
+                self.caret = 0;
+            }
+            "backspace" if keys::word(m) => {
+                let p = self.prev_word();
+                self.text.replace_range(p..self.caret, "");
+                self.caret = p;
+            }
+            "backspace" => {
+                let p = self.prev();
+                self.text.replace_range(p..self.caret, "");
+                self.caret = p;
+            }
+            "delete" => {
+                let n = self.next();
+                self.text.replace_range(self.caret..n, "");
+            }
+            _ if !m.platform && !m.control => match k.key_char.as_deref() {
+                Some(ch) if !ch.chars().any(char::is_control) => self.insert(ch),
+                _ => return FieldKey::Ignored,
+            },
+            _ => return FieldKey::Ignored,
+        }
+        FieldKey::Edited
+    }
+
+    /// The text with a caret glyph, windowed so the caret stays visible within `cols` columns.
+    fn display(&self, focused: bool, cols: usize) -> String {
+        caret_display(&self.text, self.caret, focused, cols)
+    }
+}
+
+/// `text` with a caret glyph at byte `caret`; when the text before the caret doesn't fit in `cols`, its tail is shown
+/// after an ellipsis so the caret stays visible.
+fn caret_display(text: &str, caret: usize, focused: bool, cols: usize) -> String {
+    if !focused {
+        return text.to_string();
+    }
+    let (before, after) = text.split_at(caret.min(text.len()));
+    let cols = cols.max(4);
+    if before.width() + 1 < cols {
+        return format!("{before}▏{after}");
+    }
+    format!("…{}▏", tail_cols(before, cols - 2))
+}
+
+/// The last `cols` display columns of `s`.
+fn tail_cols(s: &str, cols: usize) -> &str {
+    let mut used = 0;
+    let mut start = s.len();
+    for (i, ch) in s.char_indices().rev() {
+        let w = ch.width().unwrap_or(0);
+        if used + w > cols {
+            break;
+        }
+        used += w;
+        start = i;
+    }
+    &s[start..]
 }
 
 pub struct FilesPanel {
+    remote: Option<Remote>,
     client: Option<Files>,
     label: String,
-    state: State,
+    environment: Option<String>,
+    conn: Conn,
     home: String,
     path: String,
     entries: Vec<FileEntry>,
+    /// Indices into `entries`, filtered (hidden files) and sorted; rebuilt only when those inputs change.
+    view: Vec<usize>,
+    hidden_count: usize,
+    sort: Sort,
+    show_hidden: bool,
     generation: u64,
     loading: bool,
-    error: Option<String>,
+    pending: Pending,
+    requested: String,
+    /// A failed listing: (path, message). The previous listing stays in `entries`.
+    error: Option<(String, String)>,
+    /// A non-blocking message (a failed new folder, "this is a file"), dismissable.
+    notice: Option<String>,
+    /// Index into `view`.
     selected: Option<usize>,
-    transfers: Vec<Transfer>,
+    reselect: Option<String>,
+    list_focus: FocusHandle,
+    scroll: UniformListScrollHandle,
+    path_field: Option<Field>,
+    new_folder: Option<Field>,
+    active: Vec<Transfer>,
+    history: VecDeque<Finished>,
+    width: Rc<Cell<f32>>,
     _task: Task<()>,
-}
-
-fn human(n: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut v = n as f64;
-    let mut u = 0;
-    while v >= 1024.0 && u < UNITS.len() - 1 {
-        v /= 1024.0;
-        u += 1;
-    }
-    if u == 0 {
-        format!("{n} B")
-    } else {
-        format!("{v:.1} {}", UNITS[u])
-    }
-}
-
-fn downloads_dir() -> std::path::PathBuf {
-    std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .map(|h| h.join("Downloads"))
-        .unwrap_or_else(std::env::temp_dir)
 }
 
 impl FilesPanel {
     pub fn new(target: &SshTarget, cx: &mut Context<Self>) -> FilesPanel {
-        let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
-        let (client, state) = match target.files_remote() {
-            Some(remote) => (
-                Some(Files::start(remote, move |e| {
-                    let _ = tx.unbounded_send(e);
-                })),
-                State::Starting,
-            ),
-            None => (None, State::Unavailable("no private control-socket directory, so the Files panel can't share the terminal's sign-in".into())),
+        let mut panel = FilesPanel {
+            remote: target.files_remote(),
+            client: None,
+            label: target.label(),
+            environment: None,
+            conn: Conn::Starting,
+            home: String::new(),
+            path: String::new(),
+            entries: Vec::new(),
+            view: Vec::new(),
+            hidden_count: 0,
+            sort: Sort {
+                key: SortKey::Name,
+                ascending: true,
+            },
+            show_hidden: false,
+            generation: 0,
+            loading: false,
+            pending: Pending::Browse,
+            requested: String::new(),
+            error: None,
+            notice: None,
+            selected: None,
+            reselect: None,
+            list_focus: cx.focus_handle(),
+            scroll: UniformListScrollHandle::new(),
+            path_field: None,
+            new_folder: None,
+            active: Vec::new(),
+            history: VecDeque::new(),
+            width: Rc::new(Cell::new(DEFAULT_W)),
+            _task: Task::ready(()),
         };
-        let task = cx.spawn(async move |this, cx| {
+        panel.connect(cx);
+        panel
+    }
+
+    /// The bound session's environment (`prod`, `staging`, `lab` …): drives the band and plate in the binding header.
+    #[allow(dead_code)] // wired by the workspace when it creates the panel
+    pub fn set_environment(&mut self, environment: Option<String>, cx: &mut Context<Self>) {
+        if self.environment != environment {
+            self.environment = environment;
+            cx.notify();
+        }
+    }
+
+    /// Starts (or restarts, after a disconnect) the engine for the bound host. The old engine, if any, is dropped,
+    /// which stops its thread, transfers and `ssh` child.
+    fn connect(&mut self, cx: &mut Context<Self>) {
+        for t in std::mem::take(&mut self.active) {
+            self.finish(&t, Outcome::Failed("the connection ended".into()));
+        }
+        self.client = None;
+        let Some(remote) = self.remote.clone() else {
+            // Windows OpenSSH has no ControlMaster, so there is no connection to share yet (built-in engine: M06).
+            self.conn = Conn::Unsupported(if cfg!(windows) {
+                "Files need the built-in SSH engine on Windows (coming in M06). The terminal works as usual.".into()
+            } else {
+                "There's no private control-socket directory, so Files can't share the terminal's sign-in. The terminal works as usual."
+                    .into()
+            });
+            return;
+        };
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
+        self.client = Some(Files::start(remote, move |e| {
+            let _ = tx.unbounded_send(e);
+        }));
+        self.conn = Conn::Starting;
+        self.loading = false;
+        self._task = cx.spawn(async move |this, cx| {
             while let Some(e) = rx.next().await {
                 if this.update(cx, |p, cx| p.handle(e, cx)).is_err() {
                     break;
                 }
             }
         });
-        FilesPanel {
-            client,
-            label: target.label(),
-            state,
-            home: String::new(),
-            path: String::new(),
-            entries: Vec::new(),
-            generation: 0,
-            loading: false,
-            error: None,
-            selected: None,
-            transfers: Vec::new(),
-            _task: task,
-        }
     }
 
     fn handle(&mut self, e: Event, cx: &mut Context<Self>) {
         match e {
-            Event::Waiting => self.state = State::Waiting,
+            Event::Waiting => self.conn = Conn::Waiting,
             Event::Ready { home } => {
-                self.state = State::Ready;
+                self.conn = Conn::Ready;
                 self.home = home.clone();
-                self.navigate(home);
+                let start = if self.path.is_empty() {
+                    home
+                } else {
+                    self.path.clone() // reconnected: stay where the user was
+                };
+                self.navigate(start, Pending::Browse);
             }
             Event::Listing {
                 generation,
                 path,
                 entries,
             } if generation == self.generation => {
+                let keep = if path == self.path {
+                    self.selected_entry().map(|e| e.name.clone())
+                } else {
+                    None
+                };
+                let changed_dir = path != self.path;
                 self.path = path;
                 self.entries = entries;
                 self.loading = false;
                 self.error = None;
-                self.selected = None;
+                self.rebuild_view();
+                self.selected = self
+                    .reselect
+                    .take()
+                    .or(keep)
+                    .and_then(|name| self.position_of(&name));
+                if let Some(i) = self.selected {
+                    self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
+                } else if changed_dir {
+                    self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                }
             }
             Event::Error {
                 generation,
                 message,
             } if generation == self.generation => {
                 self.loading = false;
-                self.error = Some(message);
+                self.reselect = None;
+                self.error = Some((self.requested.clone(), message));
             }
-            Event::Listing { .. } | Event::Error { .. } => {} // stale response after fast navigation: ignored (REG-004)
-            Event::Unavailable { reason } => self.state = State::Unavailable(reason),
+            Event::NotADirectory {
+                generation,
+                path,
+                size,
+            } if generation == self.generation => {
+                self.loading = false;
+                if self.pending == Pending::OpenLink {
+                    let name = path.rsplit('/').next().unwrap_or_default().to_string();
+                    self.start_download(path, name, size);
+                } else {
+                    self.notice = Some(format!("{path} is a file, not a folder"));
+                }
+            }
+            // Stale responses after fast navigation are ignored (REG-004).
+            Event::Listing { .. } | Event::Error { .. } | Event::NotADirectory { .. } => {}
+            Event::Unavailable { reason } => {
+                self.conn = Conn::Unavailable(reason);
+                self.loading = false;
+                self.path_field = None;
+                self.new_folder = None;
+            }
             Event::TransferProgress {
                 id, done, total, ..
             } => {
-                if let Some(t) = self.transfers.iter_mut().find(|t| t.id == id) {
-                    t.state = TransferState::Running { done, total };
+                if let Some(t) = self.active.iter_mut().find(|t| t.id == id) {
+                    t.done = done;
+                    t.total = total;
                 }
             }
             Event::TransferDone {
                 id,
                 local_or_remote,
                 ..
-            } => {
-                let mut refresh = false;
-                if let Some(t) = self.transfers.iter_mut().find(|t| t.id == id) {
-                    t.state = TransferState::Done(local_or_remote);
-                    refresh = t.upload;
-                }
-                if refresh {
-                    self.navigate(self.path.clone());
-                }
-            }
+            } => self.end_transfer(id, Outcome::Done(local_or_remote)),
             Event::TransferFailed { id, message, .. } => {
-                if let Some(t) = self.transfers.iter_mut().find(|t| t.id == id) {
-                    t.state = TransferState::Failed(message);
-                }
+                self.end_transfer(id, Outcome::Failed(message))
             }
+            Event::TransferCancelled { id, .. } => self.end_transfer(id, Outcome::Cancelled),
+            Event::OperationFailed { message } => self.notice = Some(message),
         }
         cx.notify();
     }
 
-    fn navigate(&mut self, path: String) {
+    fn end_transfer(&mut self, id: u64, outcome: Outcome) {
+        let Some(pos) = self.active.iter().position(|t| t.id == id) else {
+            return;
+        };
+        let t = self.active.remove(pos);
+        let refresh = t.upload
+            && matches!(outcome, Outcome::Done(_))
+            && t.remote_dir == self.path
+            && !self
+                .active
+                .iter()
+                .any(|o| o.upload && o.remote_dir == t.remote_dir);
+        self.finish(&t, outcome);
+        if refresh && self.conn == Conn::Ready && !self.loading {
+            self.navigate(self.path.clone(), Pending::Refresh);
+        }
+    }
+
+    fn finish(&mut self, t: &Transfer, outcome: Outcome) {
+        self.history.push_front(Finished {
+            name: t.name.clone(),
+            upload: t.upload,
+            outcome,
+        });
+        self.history.truncate(HISTORY_CAP);
+    }
+
+    fn navigate(&mut self, path: String, pending: Pending) {
         let Some(client) = &self.client else { return };
+        if self.conn != Conn::Ready {
+            return;
+        }
         self.generation += 1;
         self.loading = true;
+        self.notice = None;
+        self.pending = pending;
+        self.requested = path.clone();
         client.list(path, self.generation);
     }
 
-    fn open_entry(&mut self, i: usize, cx: &mut Context<Self>) {
-        let Some(e) = self.entries.get(i).cloned() else {
+    fn refresh(&mut self) {
+        let path = if self.path.is_empty() {
+            self.home.clone()
+        } else {
+            self.path.clone()
+        };
+        self.navigate(path, Pending::Refresh);
+    }
+
+    fn go_up(&mut self) {
+        if self.path.is_empty() || self.path == "/" {
+            return;
+        }
+        // Select the folder we came from, like every file manager.
+        self.reselect = self.path.rsplit('/').next().map(str::to_string);
+        self.navigate(parent_remote(&self.path), Pending::Browse);
+    }
+
+    fn rebuild_view(&mut self) {
+        let (view, hidden) = build_view(&self.entries, self.show_hidden, self.sort);
+        self.view = view;
+        self.hidden_count = hidden;
+    }
+
+    /// Re-sorts or re-filters while keeping the selected entry selected.
+    fn relayout(&mut self) {
+        let keep = self.selected_entry().map(|e| e.name.clone());
+        self.rebuild_view();
+        self.selected = keep.and_then(|n| self.position_of(&n));
+        if let Some(i) = self.selected {
+            self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
+        }
+    }
+
+    fn position_of(&self, name: &str) -> Option<usize> {
+        self.view.iter().position(|&i| self.entries[i].name == name)
+    }
+
+    fn selected_entry(&self) -> Option<&FileEntry> {
+        self.selected
+            .and_then(|i| self.view.get(i))
+            .map(|&i| &self.entries[i])
+    }
+
+    fn set_sort(&mut self, key: SortKey) {
+        self.sort = if self.sort.key == key {
+            Sort {
+                key,
+                ascending: !self.sort.ascending,
+            }
+        } else {
+            // Names A→Z; sizes and dates biggest/newest first: the useful first click.
+            Sort {
+                key,
+                ascending: key == SortKey::Name,
+            }
+        };
+        self.relayout();
+    }
+
+    fn toggle_hidden(&mut self) {
+        self.show_hidden = !self.show_hidden;
+        self.relayout();
+    }
+
+    fn open(&mut self, i: usize) {
+        let Some(e) = self.view.get(i).map(|&i| self.entries[i].clone()) else {
             return;
         };
         let Some(full) = join_remote(&self.path, &e.name) else {
             return;
         };
-        if e.is_dir || e.is_symlink {
-            self.navigate(full);
-        } else if let Some(client) = &self.client {
-            let id = client.download(full, downloads_dir());
-            self.transfers.insert(
-                0,
-                Transfer {
-                    id,
-                    name: e.name,
-                    upload: false,
-                    state: TransferState::Running {
-                        done: 0,
-                        total: e.size,
-                    },
-                },
-            );
+        if e.is_dir {
+            self.navigate(full, Pending::Browse);
+        } else if e.is_symlink {
+            self.navigate(full, Pending::OpenLink);
+        } else {
+            self.start_download(full, e.name, e.size);
         }
-        cx.notify();
     }
 
-    fn upload(&mut self, cx: &mut Context<Self>) {
-        if self.state != State::Ready {
+    fn download_selected(&mut self) {
+        let Some(e) = self.selected_entry().cloned() else {
+            return;
+        };
+        if e.is_dir {
+            return;
+        }
+        if let Some(full) = join_remote(&self.path, &e.name) {
+            if e.is_symlink {
+                self.navigate(full, Pending::OpenLink);
+            } else {
+                self.start_download(full, e.name, e.size);
+            }
+        }
+    }
+
+    fn start_download(&mut self, remote: String, name: String, size: u64) {
+        let Some(client) = &self.client else { return };
+        let id = client.download(remote, downloads_dir());
+        self.active.push(Transfer {
+            id,
+            name,
+            upload: false,
+            remote_dir: String::new(),
+            done: 0,
+            total: size,
+        });
+    }
+
+    fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String) {
+        if self.conn != Conn::Ready || remote_dir.is_empty() {
+            return;
+        }
+        let Some(client) = &self.client else { return };
+        for local in paths {
+            let name = local
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let id = client.upload(local, remote_dir.clone());
+            self.active.push(Transfer {
+                id,
+                name,
+                upload: true,
+                remote_dir: remote_dir.clone(),
+                done: 0,
+                total: 0,
+            });
+        }
+    }
+
+    fn upload_dialog(&mut self, cx: &mut Context<Self>) {
+        if self.conn != Conn::Ready {
             return;
         }
         let rx = cx.prompt_for_paths(PathPromptOptions {
@@ -213,246 +695,1795 @@ impl FilesPanel {
                 return;
             };
             let _ = this.update(cx, |p, cx| {
-                if let Some(client) = &p.client {
-                    for local in paths {
-                        let name = local
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_default();
-                        let id = client.upload(local, remote_dir.clone());
-                        p.transfers.insert(
-                            0,
-                            Transfer {
-                                id,
-                                name,
-                                upload: true,
-                                state: TransferState::Running { done: 0, total: 0 },
-                            },
-                        );
-                    }
-                }
+                p.upload_paths(paths, remote_dir);
                 cx.notify();
             });
         })
         .detach();
     }
 
-    fn button(id: &'static str, label: &'static str, enabled: bool) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id(id)
-            .px_2()
-            .py(px(2.0))
-            .rounded(px(4.0))
-            .border_1()
-            .border_color(c(color::CONTROL_BORDER))
-            .text_size(px(size::UI_SECONDARY))
-            .text_color(c(if enabled {
-                color::TEXT
-            } else {
-                color::TEXT_TERTIARY
-            }))
-            .when(enabled, |d| {
-                d.cursor_pointer().hover(|s| s.bg(c(color::HOVER)))
-            })
-            .child(label)
+    fn cancel_transfer(&mut self, id: u64) {
+        if let Some(client) = &self.client {
+            client.cancel(id);
+        }
     }
 
-    fn breadcrumbs(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut row = div()
+    fn begin_path_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.conn != Conn::Ready {
+            return;
+        }
+        let field = Field::new(self.path.clone(), cx.focus_handle());
+        window.focus(&field.focus, cx);
+        self.path_field = Some(field);
+        cx.notify();
+    }
+
+    fn begin_new_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.conn != Conn::Ready || self.loading {
+            return;
+        }
+        let field = Field::new(String::new(), cx.focus_handle());
+        window.focus(&field.focus, cx);
+        self.new_folder = Some(field);
+        cx.notify();
+    }
+
+    fn path_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.path_field.as_mut() else {
+            return;
+        };
+        match field.key(ev) {
+            FieldKey::Ignored => return,
+            FieldKey::Edited => {}
+            FieldKey::Cancel => {
+                self.path_field = None;
+                window.focus(&self.list_focus, cx);
+            }
+            FieldKey::Submit => {
+                let typed = field.text.trim().to_string();
+                self.path_field = None;
+                window.focus(&self.list_focus, cx);
+                if let Some(target) = resolve_typed_path(&typed, &self.path, &self.home) {
+                    self.navigate(target, Pending::Browse);
+                }
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn folder_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.new_folder.as_mut() else {
+            return;
+        };
+        match field.key(ev) {
+            FieldKey::Ignored => return,
+            FieldKey::Edited => {}
+            FieldKey::Cancel => {
+                self.new_folder = None;
+                window.focus(&self.list_focus, cx);
+            }
+            FieldKey::Submit => {
+                let name = field.text.trim().to_string();
+                if name.is_empty() {
+                    self.new_folder = None;
+                    window.focus(&self.list_focus, cx);
+                } else if join_remote(&self.path, &name).is_none() {
+                    self.notice = Some(format!(
+                        "“{name}” isn't a valid folder name (no “/”, “.” or “..”)"
+                    ));
+                } else if let Some(client) = &self.client {
+                    self.generation += 1;
+                    self.loading = true;
+                    self.notice = None;
+                    self.pending = Pending::Refresh;
+                    self.requested = self.path.clone();
+                    self.reselect = Some(name.clone());
+                    client.mkdir(self.path.clone(), name, self.generation);
+                    self.new_folder = None;
+                    window.focus(&self.list_focus, cx);
+                }
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn select(&mut self, i: usize) {
+        if self.view.is_empty() {
+            self.selected = None;
+            return;
+        }
+        let i = i.min(self.view.len() - 1);
+        self.selected = Some(i);
+        self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
+    }
+
+    fn list_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let page = 10;
+        let cur = self.selected;
+        match combo(&ev.keystroke).as_str() {
+            k if k == keys::PARENT => self.go_up(),
+            k if k == keys::OPEN || k == "enter" => {
+                if let Some(i) = cur {
+                    self.open(i);
+                }
+            }
+            k if k == keys::REFRESH || k == "f5" => self.refresh(),
+            k if k == keys::EDIT_PATH => self.begin_path_edit(window, cx),
+            k if k == keys::NEW_FOLDER => self.begin_new_folder(window, cx),
+            k if k == keys::TOGGLE_HIDDEN => self.toggle_hidden(),
+            "down" => self.select(cur.map_or(0, |i| i + 1)),
+            "up" => self.select(cur.map_or(0, |i| i.saturating_sub(1))),
+            "pagedown" => self.select(cur.map_or(0, |i| i + page)),
+            "pageup" => self.select(cur.map_or(0, |i| i.saturating_sub(page))),
+            "home" => self.select(0),
+            "end" => self.select(usize::MAX),
+            "backspace" => self.go_up(),
+            "escape" => self.selected = None,
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+}
+
+/// The user's Downloads folder (`%USERPROFILE%\Downloads` on Windows, `~/Downloads` elsewhere). Local paths are only
+/// ever built with `Path::join`, never by string concatenation; remote paths stay POSIX.
+fn downloads_dir() -> PathBuf {
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(home)
+        .filter(|h| !h.is_empty())
+        .map(PathBuf::from)
+        .map(|h| h.join("Downloads"))
+        .unwrap_or_else(std::env::temp_dir)
+}
+
+/// A path typed in the path bar: absolute, `~`-relative (the remote home) or relative to the current folder.
+fn resolve_typed_path(typed: &str, current: &str, home: &str) -> Option<String> {
+    if typed.is_empty() || typed.contains('\0') {
+        return None;
+    }
+    Some(if typed.starts_with('/') {
+        typed.to_string()
+    } else if typed == "~" {
+        home.to_string()
+    } else if let Some(rest) = typed.strip_prefix("~/") {
+        format!("{}/{rest}", home.trim_end_matches('/'))
+    } else {
+        format!("{}/{typed}", current.trim_end_matches('/'))
+    })
+}
+
+// ---------- Pure presentation helpers (unit-tested) ----------
+
+/// Case-insensitive name order without allocating, exact order as the tie-break.
+fn name_cmp(a: &str, b: &str) -> Ordering {
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
+        .then_with(|| a.cmp(b))
+}
+
+/// Visible entries (hidden files filtered unless shown), folders first, then by the sort key. Returns the view and
+/// how many entries are hidden.
+fn build_view(entries: &[FileEntry], show_hidden: bool, sort: Sort) -> (Vec<usize>, usize) {
+    let mut view: Vec<usize> = (0..entries.len())
+        .filter(|&i| show_hidden || !entries[i].name.starts_with('.'))
+        .collect();
+    let hidden = entries.len() - view.len();
+    view.sort_by(|&a, &b| {
+        let (x, y) = (&entries[a], &entries[b]);
+        y.is_dir.cmp(&x.is_dir).then_with(|| {
+            let o = match sort.key {
+                SortKey::Name => Ordering::Equal,
+                SortKey::Size if x.is_dir && y.is_dir => Ordering::Equal,
+                SortKey::Size => x.size.cmp(&y.size),
+                SortKey::Modified => x.mtime.cmp(&y.mtime),
+            }
+            .then_with(|| name_cmp(&x.name, &y.name));
+            if sort.ascending { o } else { o.reverse() }
+        })
+    });
+    (view, hidden)
+}
+
+/// `512 B`, `4.2 KB`, `187 MB`, `1.3 GB` (binary units, two or three significant digits).
+fn human_size(n: u64) -> String {
+    const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
+    if n < 1024 {
+        return format!("{n} B");
+    }
+    let mut v = n as f64;
+    let mut u = 0;
+    while v >= 1024.0 && u < UNITS.len() - 1 {
+        v /= 1024.0;
+        u += 1;
+    }
+    if v < 10.0 {
+        format!("{v:.1} {}", UNITS[u])
+    } else {
+        format!("{v:.0} {}", UNITS[u])
+    }
+}
+
+/// Civil date (UTC) from days since 1970-01-01 (H. Hinnant's algorithm).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// Relative when under 7 days (`now`, `12 min`, `3 h`, `5 d`), else the date (`2026-11-20`, UTC). Computed when the
+/// row is drawn, never ticking.
+fn modified_label(mtime: Option<u32>, now: u64) -> String {
+    let Some(t) = mtime.map(u64::from) else {
+        return String::new();
+    };
+    if t <= now + 60 {
+        let age = now.saturating_sub(t);
+        match age {
+            0..60 => return "now".into(),
+            60..3_600 => return format!("{} min", age / 60),
+            3_600..86_400 => return format!("{} h", age / 3_600),
+            86_400..604_800 => return format!("{} d", age / 86_400),
+            _ => {}
+        }
+    }
+    let (y, m, d) = civil_from_days((t / 86_400) as i64);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// `rwxr-xr-x`, with setuid/setgid/sticky as `s`/`S`/`t`/`T`.
+fn perms_label(mode: Option<u32>) -> String {
+    let Some(m) = mode else {
+        return String::new();
+    };
+    let mut s = String::with_capacity(9);
+    for (i, shift) in [6u32, 3, 0].into_iter().enumerate() {
+        let bits = (m >> shift) & 7;
+        s.push(if bits & 4 != 0 { 'r' } else { '-' });
+        s.push(if bits & 2 != 0 { 'w' } else { '-' });
+        let x = bits & 1 != 0;
+        let special = m & [0o4000, 0o2000, 0o1000][i] != 0;
+        s.push(match (special, x, i) {
+            (true, true, 2) => 't',
+            (true, false, 2) => 'T',
+            (true, true, _) => 's',
+            (true, false, _) => 'S',
+            (false, true, _) => 'x',
+            (false, false, _) => '-',
+        });
+    }
+    s
+}
+
+/// Shortens `s` to `max` display columns by cutting the middle, keeping a short extension visible
+/// (`very_long_rep…2026.tar.gz`). `None` when it already fits.
+fn middle_ellipsis(s: &str, max: usize) -> Option<String> {
+    if s.width() <= max || max < 5 {
+        return None;
+    }
+    let avail = max - 1;
+    let ext = s
+        .rfind('.')
+        .filter(|&i| i > 0 && s.len() - i <= 8)
+        .map_or(0, |i| s[i..].width());
+    let tail_w = (avail / 2).max(ext.min(avail.saturating_sub(3)));
+    let head_w = avail - tail_w;
+    let mut head = String::new();
+    let mut used = 0;
+    for ch in s.chars() {
+        let w = ch.width().unwrap_or(0);
+        if used + w > head_w {
+            break;
+        }
+        used += w;
+        head.push(ch);
+    }
+    Some(format!("{head}…{}", tail_cols(s, tail_w)))
+}
+
+/// Breadcrumb segments: `("/", "/")`, then each folder with its full path.
+fn crumbs(path: &str) -> Vec<(String, String)> {
+    let mut out = vec![("/".to_string(), "/".to_string())];
+    let mut acc = String::new();
+    for part in path.split('/').filter(|p| !p.is_empty()) {
+        acc.push('/');
+        acc.push_str(part);
+        out.push((part.to_string(), acc.clone()));
+    }
+    out
+}
+
+/// Which crumbs fit in `budget` px: all of them, or the root, an ellipsis and as many trailing segments as fit (the
+/// last one always). Returns (first trailing index, collapsed).
+fn fit_crumbs(crumbs: &[(String, String)], budget: f32) -> (usize, bool) {
+    let cost = |i: usize| crumbs[i].0.width() as f32 * MONO_CHAR_PX + 8.0 + 16.0;
+    let total: f32 = (0..crumbs.len()).map(cost).sum();
+    if total <= budget || crumbs.len() <= 2 {
+        return (1, false);
+    }
+    let mut used = cost(0) + 28.0; // root + "…"
+    let mut start = crumbs.len();
+    while start > 1 && used + cost(start - 1) <= budget {
+        used += cost(start - 1);
+        start -= 1;
+    }
+    (start.min(crumbs.len() - 1).max(1), start > 1)
+}
+
+// ---------- Shared chrome (mirrors workspace.rs: plate, band, env colour; one definition each per DES-004) ----------
+
+/// Environment colour and whether the band is solid (PROD), dashed (staging) or dotted (lab, other).
+fn env_style(env: &str) -> (u32, f32, f32) {
+    match env.to_lowercase().as_str() {
+        "prod" | "production" => (color::PROD, 0.0, 0.0),
+        "staging" | "stage" | "stg" => (color::WARN, 6.0, 3.0),
+        "lab" | "dev" | "test" => (color::LAB, 3.0, 3.0),
+        _ => (color::TEXT_TERTIARY, 3.0, 3.0),
+    }
+}
+
+fn env_label(env: &str) -> String {
+    match env.to_lowercase().as_str() {
+        "production" => "PROD".into(),
+        "staging" | "stage" => "STG".into(),
+        other => other.to_uppercase(),
+    }
+}
+
+/// The 3 px vertical environment band on the binding header's left edge (DES-004 §4.2).
+fn band(env: &str) -> gpui::Div {
+    let (col, on, off) = env_style(env);
+    let base = div()
+        .w(px(size::BAND))
+        .h_full()
+        .flex_none()
+        .overflow_hidden();
+    if on == 0.0 {
+        return base.bg(c(col));
+    }
+    let mut d = base.flex().flex_col().gap(px(off));
+    for _ in 0..8 {
+        d = d.child(div().w_full().h(px(on)).flex_none().bg(c(col)));
+    }
+    d
+}
+
+fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
+    div()
+        .h(px(16.0))
+        .px(px(4.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .rounded(px(2.0))
+        .text_size(px(10.0))
+        .font_family(theme::UI_FONT)
+        .font_weight(FontWeight::SEMIBOLD)
+        .when(filled, |d| d.bg(c(col)).text_color(c(color::ON_FILL)))
+        .when(!filled, |d| {
+            d.border_1().border_color(c(col)).text_color(c(col))
+        })
+        .child(text)
+}
+
+fn keycap(k: &'static str) -> gpui::Div {
+    div()
+        .h(px(16.0))
+        .min_w(px(16.0))
+        .px(px(3.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(3.0))
+        .border_1()
+        .border_color(c(color::SEPARATOR_STRONG))
+        .bg(c(color::SURFACE))
+        .font_family(theme::MONO_FONT)
+        .text_size(px(11.0))
+        .text_color(c(color::TEXT_SECONDARY))
+        .child(k)
+}
+
+/// Tooltip: one line of text plus optional keycaps, on the raised plane.
+struct Tip {
+    text: SharedString,
+    keys: &'static [&'static str],
+}
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(px(8.0))
+            .py(px(4.0))
             .flex()
-            .flex_wrap()
             .items_center()
-            .gap_1()
+            .gap(px(6.0))
+            .rounded(px(4.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::SEPARATOR_STRONG))
+            .font_family(theme::UI_FONT)
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(color::TEXT))
+            .child(self.text.clone())
+            .child(
+                div()
+                    .flex()
+                    .gap(px(2.0))
+                    .children(self.keys.iter().map(|k| keycap(k))),
+            )
+    }
+}
+
+fn tip(
+    text: impl Into<SharedString>,
+    keys: &'static [&'static str],
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let text = text.into();
+    move |_, cx| {
+        let text = text.clone();
+        cx.new(|_| Tip { text, keys }).into()
+    }
+}
+
+fn tool_button(
+    id: &'static str,
+    icon_name: &'static str,
+    enabled: bool,
+    on: bool,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .size(px(24.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.0))
+        .when(on, |d| d.bg(c(color::HOVER)))
+        .when(enabled, |d| {
+            d.cursor_pointer().hover(|s| s.bg(c(color::HOVER)))
+        })
+        .when(!enabled, |d| d.opacity(0.4))
+        .child(icon(
+            icon_name,
+            16.0,
+            if on {
+                color::TEXT
+            } else {
+                color::TEXT_SECONDARY
+            },
+        ))
+}
+
+fn text_button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .h(px(24.0))
+        .px(px(10.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .rounded(px(4.0))
+        .cursor_pointer()
+        .text_size(px(size::UI_SECONDARY))
+        .when(primary, |d| {
+            d.bg(c(color::ACCENT))
+                .text_color(c(color::ON_FILL))
+                .font_weight(FontWeight::SEMIBOLD)
+        })
+        .when(!primary, |d| {
+            d.border_1()
+                .border_color(c(color::SEPARATOR_STRONG))
+                .text_color(c(color::TEXT))
+                .hover(|s| s.bg(c(color::HOVER)))
+        })
+        .child(label)
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+// ---------- Rendering ----------
+
+impl FilesPanel {
+    fn binding_header(&self) -> impl IntoElement {
+        div()
+            .id("files-binding")
+            .h(px(HEADER_H))
+            .flex_none()
+            .flex()
+            .items_center()
+            .bg(c(color::SURFACE))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .tooltip(tip(
+                "Bound to this tab's SSH connection; it never follows a nested ssh",
+                &[],
+            ))
+            .when_some(self.environment.as_deref(), |d, env| d.child(band(env)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(icon("server", 16.0, color::TEXT_SECONDARY))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::UI_TEXT))
+                            .text_color(c(color::TEXT))
+                            .child(self.label.clone()),
+                    )
+                    .when_some(self.environment.as_deref(), |d, env| {
+                        d.child(plate(env_label(env), env_style(env).0, true))
+                    })
+                    .child(div().flex_1())
+                    .child(plate("SFTP".into(), color::TEXT_TERTIARY, false)),
+            )
+    }
+
+    fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let ready = self.conn == Conn::Ready;
+        let can_up = ready && !self.path.is_empty() && self.path != "/";
+        let can_download = ready && self.selected_entry().is_some_and(|e| !e.is_dir);
+        div()
+            .h(px(BAR_H))
+            .flex_none()
+            .px(px(6.0))
+            .flex()
+            .items_center()
+            .gap(px(2.0))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .child(
+                tool_button("files-up", "arrow-up", can_up, false)
+                    .tooltip(tip("Up one folder", keys::PARENT_CAPS))
+                    .when(can_up, |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| {
+                            p.go_up();
+                            cx.notify();
+                        }))
+                    }),
+            )
+            .child(
+                tool_button("files-refresh", "refresh", ready, false)
+                    .tooltip(tip("Refresh", keys::REFRESH_CAPS))
+                    .when(ready, |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| {
+                            p.refresh();
+                            cx.notify();
+                        }))
+                    }),
+            )
+            .child(
+                div()
+                    .w(px(1.0))
+                    .h(px(14.0))
+                    .mx(px(4.0))
+                    .bg(c(color::SEPARATOR)),
+            )
+            .child(
+                tool_button("files-mkdir", "folder-plus", ready, false)
+                    .tooltip(tip("New folder", keys::NEW_FOLDER_CAPS))
+                    .when(ready, |d| {
+                        d.on_click(cx.listener(|p, _, window, cx| p.begin_new_folder(window, cx)))
+                    }),
+            )
+            .child(
+                tool_button("files-upload", "upload", ready, false)
+                    .tooltip(tip("Upload files… (or drop them on the list)", &[]))
+                    .when(ready, |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| p.upload_dialog(cx)))
+                    }),
+            )
+            .child(
+                tool_button("files-download", "download", can_download, false)
+                    .tooltip(tip("Download to your Downloads folder", &["↵"]))
+                    .when(can_download, |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| {
+                            p.download_selected();
+                            cx.notify();
+                        }))
+                    }),
+            )
+            .child(div().flex_1())
+            .child(
+                tool_button(
+                    "files-hidden",
+                    if self.show_hidden { "eye" } else { "eye-off" },
+                    true,
+                    self.show_hidden,
+                )
+                .tooltip(tip(
+                    if self.show_hidden {
+                        "Hide hidden files"
+                    } else {
+                        "Show hidden files"
+                    },
+                    keys::TOGGLE_HIDDEN_CAPS,
+                ))
+                .on_click(cx.listener(|p, _, _, cx| {
+                    p.toggle_hidden();
+                    cx.notify();
+                })),
+            )
+    }
+
+    fn path_row(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let inner = (self.width.get() - 16.0).max(80.0);
+        let row = div()
+            .id("files-path")
+            .relative()
+            .h(px(BAR_H))
+            .flex_none()
+            .px(px(8.0))
+            .flex()
+            .items_center()
+            .gap(px(2.0))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
             .font_family(theme::MONO_FONT)
             .text_size(px(size::UI_SECONDARY));
-        let mut acc = String::new();
-        let parts: Vec<&str> = self.path.split('/').filter(|p| !p.is_empty()).collect();
-        row = row.child(
-            div()
-                .id("crumb-root")
-                .text_color(c(color::ACCENT))
-                .cursor_pointer()
-                .on_click(cx.listener(|p, _, _, cx| {
-                    p.navigate("/".into());
-                    cx.notify();
-                }))
-                .child("/"),
-        );
-        for (i, part) in parts.iter().enumerate() {
-            acc.push('/');
-            acc.push_str(part);
-            let target = acc.clone();
-            let last = i + 1 == parts.len();
-            row = row.child(
+        let row = if let Some(field) = &self.path_field {
+            let focused = field.focus.is_focused(window);
+            row.child(
                 div()
-                    .id(("crumb", i))
-                    .text_color(c(if last { color::TEXT } else { color::ACCENT }))
-                    .when(!last, |d| d.cursor_pointer())
-                    .on_click(cx.listener(move |p, _, _, cx| {
-                        p.navigate(target.clone());
-                        cx.notify();
+                    .id("files-path-field")
+                    .track_focus(&field.focus)
+                    .on_key_down(cx.listener(Self::path_key))
+                    .on_action(cx.listener(|p, _: &crate::Paste, _, cx| {
+                        if let (Some(f), Some(text)) = (
+                            p.path_field.as_mut(),
+                            cx.read_from_clipboard().and_then(|i| i.text()),
+                        ) {
+                            f.insert(text.lines().next().unwrap_or_default());
+                            cx.notify();
+                        }
                     }))
-                    .child(format!("{part}{}", if last { "" } else { " /" })),
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(22.0))
+                    .px(px(6.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.0))
+                    .bg(c(color::APP))
+                    .border_1()
+                    .border_color(c(if focused {
+                        color::ACCENT
+                    } else {
+                        color::SEPARATOR_STRONG
+                    }))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_color(c(color::TEXT))
+                    .child(field.display(focused, ((inner - 14.0) / MONO_CHAR_PX) as usize)),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .pl(px(4.0))
+                    .flex()
+                    .gap(px(2.0))
+                    .child(keycap("↵"))
+                    .child(keycap("esc")),
+            )
+        } else if self.path.is_empty() {
+            row.child(div().text_color(c(color::TEXT_TERTIARY)).child("—"))
+        } else {
+            let all = crumbs(&self.path);
+            let (start, collapsed) = fit_crumbs(&all, inner - 24.0);
+            let last = all.len() - 1;
+            let mut row = row
+                .cursor_text()
+                .tooltip(tip("Edit path", keys::EDIT_PATH_CAPS))
+                .on_click(cx.listener(|p, _, window, cx| p.begin_path_edit(window, cx)));
+            let mut shown: Vec<usize> = vec![0];
+            shown.extend(start..all.len());
+            for (n, &i) in shown.iter().enumerate() {
+                if n == 1 && collapsed {
+                    row = row.child(
+                        div()
+                            .id("crumb-more")
+                            .px(px(4.0))
+                            .rounded(px(3.0))
+                            .cursor_pointer()
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .on_click(cx.listener(|p, _, window, cx| {
+                                cx.stop_propagation();
+                                p.begin_path_edit(window, cx);
+                            }))
+                            .child("…"),
+                    );
+                }
+                if i > 0 {
+                    row = row.child(icon("chevron-right", 12.0, color::TEXT_TERTIARY));
+                }
+                let (label, target) = all[i].clone();
+                let is_last = i == last;
+                let label = if is_last {
+                    let room = ((inner - 60.0) / MONO_CHAR_PX).max(6.0) as usize;
+                    middle_ellipsis(&label, room).unwrap_or(label)
+                } else {
+                    label
+                };
+                row = row.child(
+                    div()
+                        .id(("crumb", i))
+                        .flex_none()
+                        .px(px(4.0))
+                        .rounded(px(3.0))
+                        .whitespace_nowrap()
+                        .cursor_pointer()
+                        .hover(|s| s.bg(c(color::HOVER)))
+                        .text_color(c(if is_last {
+                            color::TEXT
+                        } else {
+                            color::TEXT_SECONDARY
+                        }))
+                        .when(is_last, |d| d.font_weight(FontWeight::SEMIBOLD))
+                        .on_click(cx.listener(move |p, _, _, cx| {
+                            cx.stop_propagation();
+                            p.navigate(target.clone(), Pending::Browse);
+                            cx.notify();
+                        }))
+                        .child(label),
+                );
+            }
+            row
+        };
+        // Loading: a thin static line along the bottom edge (no animation, so nothing redraws while waiting).
+        row.when(
+            self.loading || matches!(self.conn, Conn::Starting | Conn::Waiting),
+            |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(-1.0))
+                        .h(px(2.0))
+                        .bg(c(color::ACCENT).opacity(0.7)),
+                )
+            },
+        )
+    }
+
+    fn notice_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let text = self.notice.clone()?;
+        Some(
+            div()
+                .flex_none()
+                .px(px(8.0))
+                .py(px(5.0))
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .bg(c(color::RAISED))
+                .border_b_1()
+                .border_color(c(color::SEPARATOR))
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::TEXT_SECONDARY))
+                .child(icon("status-error", 14.0, color::WARN))
+                .child(div().flex_1().min_w_0().child(text))
+                .child(
+                    div()
+                        .id("notice-close")
+                        .size(px(20.0))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(3.0))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(c(color::HOVER)))
+                        .on_click(cx.listener(|p, _, _, cx| {
+                            p.notice = None;
+                            cx.notify();
+                        }))
+                        .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+                ),
+        )
+    }
+
+    fn new_folder_row(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let field = self.new_folder.as_ref()?;
+        let focused = field.focus.is_focused(window);
+        let cols = ((self.width.get() - 120.0) / UI_CHAR_PX).max(8.0) as usize;
+        Some(
+            div()
+                .h(px(BAR_H))
+                .flex_none()
+                .mx_1()
+                .px(px(8.0))
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .border_b_1()
+                .border_color(c(color::SEPARATOR))
+                .child(icon("folder-plus", 16.0, color::TEXT_SECONDARY))
+                .child(
+                    div()
+                        .id("files-new-folder")
+                        .track_focus(&field.focus)
+                        .on_key_down(cx.listener(Self::folder_key))
+                        .on_action(cx.listener(|p, _: &crate::Paste, _, cx| {
+                            if let (Some(f), Some(text)) = (
+                                p.new_folder.as_mut(),
+                                cx.read_from_clipboard().and_then(|i| i.text()),
+                            ) {
+                                f.insert(text.lines().next().unwrap_or_default());
+                                cx.notify();
+                            }
+                        }))
+                        .flex_1()
+                        .min_w_0()
+                        .h(px(22.0))
+                        .px(px(6.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.0))
+                        .bg(c(color::APP))
+                        .border_1()
+                        .border_color(c(if focused {
+                            color::ACCENT
+                        } else {
+                            color::SEPARATOR_STRONG
+                        }))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(if field.text.is_empty() && !focused {
+                            color::TEXT_TERTIARY
+                        } else {
+                            color::TEXT
+                        }))
+                        .child(if field.text.is_empty() && !focused {
+                            "Folder name".to_string()
+                        } else {
+                            field.display(focused, cols)
+                        }),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .gap(px(2.0))
+                        .child(keycap("↵"))
+                        .child(keycap("esc")),
+                ),
+        )
+    }
+
+    fn column_headers(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let header = |id: &'static str,
+                      label: &'static str,
+                      key: Option<SortKey>,
+                      w: Option<f32>,
+                      right: bool| {
+            let active = key.is_some_and(|k| k == self.sort.key);
+            let mut d = div()
+                .id(id)
+                .h_full()
+                .flex()
+                .items_center()
+                .gap(px(2.0))
+                .text_color(c(if active {
+                    color::TEXT_SECONDARY
+                } else {
+                    color::TEXT_TERTIARY
+                }))
+                .when(right, |d| d.justify_end())
+                .child(label)
+                .when(active, |d| {
+                    d.child(icon(
+                        if self.sort.ascending {
+                            "chevron-up"
+                        } else {
+                            "chevron-down"
+                        },
+                        10.0,
+                        color::TEXT_SECONDARY,
+                    ))
+                });
+            d = match w {
+                Some(w) => d.w(px(w)).flex_none(),
+                None => d.flex_1().min_w_0(),
+            };
+            if let Some(k) = key {
+                d = d
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(c(color::TEXT)))
+                    .on_click(cx.listener(move |p, _, _, cx| {
+                        p.set_sort(k);
+                        cx.notify();
+                    }));
+            }
+            d
+        };
+        div()
+            .h(px(COLUMNS_H))
+            .flex_none()
+            .mx_1()
+            .pl(px(8.0 + 16.0 + GAP))
+            .pr(px(8.0))
+            .flex()
+            .items_center()
+            .gap(px(GAP))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .text_size(px(10.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(header("col-name", "NAME", Some(SortKey::Name), None, false))
+            .child(header(
+                "col-size",
+                "SIZE",
+                Some(SortKey::Size),
+                Some(SIZE_W),
+                true,
+            ))
+            .child(header(
+                "col-modified",
+                "MODIFIED",
+                Some(SortKey::Modified),
+                Some(MODIFIED_W),
+                false,
+            ))
+            .child(header("col-perms", "PERMS", None, Some(PERMS_W), false))
+    }
+
+    fn rows(
+        &self,
+        range: std::ops::Range<usize>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::AnyElement> {
+        let now = now_secs();
+        let focused = self.list_focus.is_focused(window);
+        let name_cols = ((self.width.get() - ROW_FIXED) / UI_CHAR_PX).max(6.0) as usize;
+        let dir_for_drop = self.path.clone();
+        range
+            .filter_map(|vi| {
+                let &ei = self.view.get(vi)?;
+                let e = &self.entries[ei];
+                let selected = self.selected == Some(vi);
+                let hidden = e.name.starts_with('.');
+                let short = middle_ellipsis(&e.name, name_cols);
+                let (kind, kind_col) = if e.is_dir {
+                    ("folder", color::TEXT_SECONDARY)
+                } else if e.is_symlink {
+                    ("link", color::TEXT_TERTIARY)
+                } else {
+                    ("file", color::TEXT_TERTIARY)
+                };
+                let drop_dir = if e.is_dir {
+                    join_remote(&dir_for_drop, &e.name)
+                } else {
+                    None
+                };
+                let full_name = e.name.clone();
+                let row = div()
+                    .id(("file", vi))
+                    .relative()
+                    .h(px(ROW_H))
+                    .mx_1()
+                    .pl(px(8.0))
+                    .pr(px(8.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(GAP))
+                    .rounded(px(4.0))
+                    .when(selected, |d| {
+                        d.bg(c(color::SELECTED)).when(focused, |d| {
+                            d.child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .top(px(4.0))
+                                    .bottom(px(4.0))
+                                    .w(px(2.0))
+                                    .rounded(px(1.0))
+                                    .bg(c(color::ACCENT)),
+                            )
+                        })
+                    })
+                    .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |p, ev: &MouseDownEvent, window, cx| {
+                            window.focus(&p.list_focus, cx);
+                            p.path_field = None;
+                            p.selected = Some(vi);
+                            if ev.click_count >= 2 {
+                                p.open(vi);
+                            }
+                            cx.notify();
+                        }),
+                    )
+                    .when_some(drop_dir, |d, dir| {
+                        d.drag_over::<ExternalPaths>(|s, _, _, _| {
+                            s.bg(c(color::SELECTED))
+                                .border_1()
+                                .border_dashed()
+                                .border_color(c(color::ACCENT))
+                        })
+                        .on_drop(cx.listener(
+                            move |p, paths: &ExternalPaths, _, cx| {
+                                p.upload_paths(paths.paths().to_vec(), dir.clone());
+                                cx.notify();
+                            },
+                        ))
+                    })
+                    .when(short.is_some(), |d| d.tooltip(tip(full_name, &[])))
+                    .child(icon(kind, 16.0, kind_col))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(if hidden {
+                                color::TEXT_TERTIARY
+                            } else {
+                                color::TEXT
+                            }))
+                            .when(selected, |d| d.font_weight(FontWeight::SEMIBOLD))
+                            .child(short.unwrap_or_else(|| e.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .w(px(SIZE_W))
+                            .flex_none()
+                            .flex()
+                            .justify_end()
+                            .whitespace_nowrap()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .when(!e.is_dir, |d| d.child(human_size(e.size))),
+                    )
+                    .child(
+                        div()
+                            .w(px(MODIFIED_W))
+                            .flex_none()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(modified_label(e.mtime, now)),
+                    )
+                    .child(
+                        div()
+                            .w(px(PERMS_W))
+                            .flex_none()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(perms_label(e.permissions)),
+                    );
+                Some(row.into_any_element())
+            })
+            .collect()
+    }
+
+    /// A centred message for the empty / error / disconnected / waiting states.
+    fn state_message(
+        icon_name: &'static str,
+        icon_col: u32,
+        title: String,
+        lines: Vec<(String, bool)>,
+    ) -> gpui::Div {
+        let mut d = div()
+            .px(px(20.0))
+            .pt(px(28.0))
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(6.0))
+            .text_size(px(size::UI_SECONDARY))
+            .child(icon(icon_name, 24.0, icon_col))
+            .child(
+                div()
+                    .pt(px(2.0))
+                    .text_size(px(size::UI_TEXT))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(color::TEXT))
+                    .child(title),
+            );
+        for (line, mono) in lines {
+            d = d.child(
+                div()
+                    .max_w_full()
+                    .text_center()
+                    .text_color(c(if mono {
+                        color::TEXT_TERTIARY
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .when(mono, |d| {
+                        d.font_family(theme::MONO_FONT).text_size(px(11.0))
+                    })
+                    .child(line),
             );
         }
-        row
+        d
+    }
+
+    fn body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        match &self.conn {
+            Conn::Starting | Conn::Waiting => Self::state_message(
+                "server",
+                color::TEXT_TERTIARY,
+                "Waiting for the terminal to sign in".into(),
+                vec![(
+                    "Files uses the same connection, so you won't be asked again.".into(),
+                    false,
+                )],
+            )
+            .into_any_element(),
+            Conn::Unavailable(reason) => {
+                let can_retry = self.remote.is_some();
+                Self::state_message(
+                    "disconnected",
+                    color::TEXT_TERTIARY,
+                    "Files disconnected".into(),
+                    vec![
+                        (reason.clone(), false),
+                        ("The terminal is not affected.".into(), false),
+                    ],
+                )
+                .when(can_retry, |d| {
+                    d.child(
+                        div().pt(px(8.0)).child(
+                            text_button("files-reconnect", "Reconnect", true)
+                                .tooltip(tip(
+                                    "Reuses the terminal's sign-in; it never asks again",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|p, _, _, cx| {
+                                    p.connect(cx);
+                                    cx.notify();
+                                })),
+                        ),
+                    )
+                })
+                .into_any_element()
+            }
+            Conn::Unsupported(reason) => Self::state_message(
+                "info",
+                color::TEXT_TERTIARY,
+                "Files aren't available for this tab yet".into(),
+                vec![(reason.clone(), false)],
+            )
+            .into_any_element(),
+            Conn::Ready => {
+                if let Some((path, message)) = &self.error {
+                    let denied = message.to_lowercase().contains("permission");
+                    let has_listing = !self.path.is_empty();
+                    let retry = path.clone();
+                    let parent = parent_remote(path);
+                    Self::state_message(
+                        if denied { "lock" } else { "status-error" },
+                        if denied { color::WARN } else { color::ERROR },
+                        if denied {
+                            "Permission denied".into()
+                        } else {
+                            "Couldn't open this folder".into()
+                        },
+                        vec![(path.clone(), true), (message.clone(), false)],
+                    )
+                    .child(
+                        div()
+                            .pt(px(8.0))
+                            .flex()
+                            .gap(px(8.0))
+                            .child(
+                                text_button("files-retry", "Retry", true).on_click(cx.listener(
+                                    move |p, _, _, cx| {
+                                        p.navigate(retry.clone(), Pending::Browse);
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(if has_listing {
+                                text_button("files-back", "Back", false).on_click(cx.listener(
+                                    |p, _, _, cx| {
+                                        p.error = None;
+                                        cx.notify();
+                                    },
+                                ))
+                            } else {
+                                text_button("files-parent", "Open parent", false).on_click(
+                                    cx.listener(move |p, _, _, cx| {
+                                        p.navigate(parent.clone(), Pending::Browse);
+                                        cx.notify();
+                                    }),
+                                )
+                            }),
+                    )
+                    .into_any_element()
+                } else if self.view.is_empty() && !self.path.is_empty() && !self.loading {
+                    let mut lines = vec![("Drop files here to upload them.".to_string(), false)];
+                    if self.hidden_count > 0 && !self.show_hidden {
+                        lines.insert(
+                            0,
+                            (
+                                format!(
+                                    "{} hidden item{}",
+                                    self.hidden_count,
+                                    if self.hidden_count == 1 { "" } else { "s" }
+                                ),
+                                false,
+                            ),
+                        );
+                    }
+                    let show = self.hidden_count > 0 && !self.show_hidden;
+                    Self::state_message(
+                        "folder",
+                        color::TEXT_TERTIARY,
+                        "This folder is empty".into(),
+                        lines,
+                    )
+                    .when(show, |d| {
+                        d.child(div().pt(px(8.0)).child(
+                            text_button("files-show-hidden", "Show hidden files", false).on_click(
+                                cx.listener(|p, _, _, cx| {
+                                    p.toggle_hidden();
+                                    cx.notify();
+                                }),
+                            ),
+                        ))
+                    })
+                    .into_any_element()
+                } else {
+                    uniform_list(
+                        "files-list",
+                        self.view.len(),
+                        cx.processor(|p, range: std::ops::Range<usize>, window, cx| {
+                            p.rows(range, window, cx)
+                        }),
+                    )
+                    .track_scroll(&self.scroll)
+                    .size_full()
+                    .into_any_element()
+                }
+            }
+        }
+    }
+
+    fn footer(&self) -> impl IntoElement {
+        let ready = self.conn == Conn::Ready && !self.path.is_empty();
+        let n = self.view.len();
+        let left = if !ready {
+            String::new()
+        } else if self.hidden_count > 0 && !self.show_hidden {
+            format!(
+                "{n} item{} · {} hidden",
+                if n == 1 { "" } else { "s" },
+                self.hidden_count
+            )
+        } else {
+            format!("{n} item{}", if n == 1 { "" } else { "s" })
+        };
+        let right = if self.loading {
+            "Loading…".to_string()
+        } else {
+            self.selected_entry()
+                .filter(|e| !e.is_dir)
+                .map(|e| human_size(e.size))
+                .unwrap_or_default()
+        };
+        div()
+            .h(px(FOOTER_H))
+            .flex_none()
+            .px(px(10.0))
+            .flex()
+            .items_center()
+            .justify_between()
+            .border_t_1()
+            .border_color(c(color::SEPARATOR))
+            .text_size(px(11.0))
+            .text_color(c(color::TEXT_TERTIARY))
+            .child(left)
+            .child(div().font_family(theme::MONO_FONT).child(right))
+    }
+
+    fn transfers(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        if self.active.is_empty() && self.history.is_empty() {
+            return None;
+        }
+        let mut list = div().flex().flex_col();
+        for t in &self.active {
+            let id = t.id;
+            let frac = if t.total > 0 {
+                (t.done as f32 / t.total as f32).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let bytes = if t.done == 0 && t.total == 0 {
+                "queued".to_string()
+            } else {
+                format!("{} / {}", human_size(t.done), human_size(t.total))
+            };
+            list = list.child(
+                div()
+                    .px(px(10.0))
+                    .py(px(4.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(icon(
+                                if t.upload { "arrow-up" } else { "arrow-down" },
+                                14.0,
+                                color::TEXT_SECONDARY,
+                            ))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT))
+                                    .child(t.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .font_family(theme::MONO_FONT)
+                                    .text_size(px(11.0))
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(bytes),
+                            )
+                            .child(
+                                div()
+                                    .id(("cancel-transfer", id as usize))
+                                    .size(px(20.0))
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(3.0))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .tooltip(tip("Cancel transfer", &[]))
+                                    .on_click(cx.listener(move |p, _, _, cx| {
+                                        p.cancel_transfer(id);
+                                        cx.notify();
+                                    }))
+                                    .child(icon("close", 12.0, color::TEXT_SECONDARY)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .h(px(2.0))
+                            .w_full()
+                            .rounded(px(1.0))
+                            .bg(c(color::SEPARATOR))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(relative(frac))
+                                    .rounded(px(1.0))
+                                    .bg(c(color::ACCENT)),
+                            ),
+                    ),
+            );
+        }
+        for (i, f) in self.history.iter().enumerate() {
+            let (icon_name, icon_col, detail) = match &f.outcome {
+                Outcome::Done(at) => ("status-ok", color::OK, at.clone()),
+                Outcome::Failed(m) => ("status-error", color::ERROR, m.clone()),
+                Outcome::Cancelled => ("close", color::TEXT_TERTIARY, "cancelled".to_string()),
+            };
+            let reveal = match &f.outcome {
+                Outcome::Done(at) if !f.upload => Some(PathBuf::from(at)),
+                _ => None,
+            };
+            let full = format!("{}: {detail}", f.name);
+            list = list.child(
+                div()
+                    .id(("transfer-done", i))
+                    .h(px(22.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .text_size(px(11.0))
+                    .tooltip(tip(
+                        if reveal.is_some() {
+                            format!("{full} — click to open in file manager")
+                        } else {
+                            full
+                        },
+                        &[],
+                    ))
+                    .when_some(reveal, |d, path| {
+                        d.cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .on_click(cx.listener(move |_, _, _, cx| cx.reveal_path(&path)))
+                    })
+                    .child(icon(icon_name, 14.0, icon_col))
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(px(140.0))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(f.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(detail),
+                    ),
+            );
+        }
+        let active = self.active.len();
+        Some(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .border_t_1()
+                .border_color(c(color::SEPARATOR))
+                .bg(c(color::SURFACE))
+                .child(
+                    div()
+                        .h(px(FOOTER_H))
+                        .px(px(10.0))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("TRANSFERS")
+                        .when(active > 0, |d| d.child(format!("{active} ACTIVE")))
+                        .child(div().flex_1())
+                        .when(!self.history.is_empty(), |d| {
+                            d.child(
+                                div()
+                                    .id("transfers-clear")
+                                    .px(px(6.0))
+                                    .rounded(px(3.0))
+                                    .cursor_pointer()
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_size(px(11.0))
+                                    .hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                                    .on_click(cx.listener(|p, _, _, cx| {
+                                        p.history.clear();
+                                        cx.notify();
+                                    }))
+                                    .child("Clear"),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .id("transfers-list")
+                        .max_h(px(150.0))
+                        .overflow_y_scroll()
+                        .pb(px(4.0))
+                        .child(list),
+                ),
+        )
     }
 }
 
 impl Render for FilesPanel {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let ready = self.state == State::Ready;
-        let count = self.entries.len();
-        let body: gpui::AnyElement = match &self.state {
-            State::Starting | State::Waiting => div()
-                .p_3()
-                .text_color(c(color::TEXT_SECONDARY))
-                .child("Waiting for the terminal to finish signing in… The Files panel uses the same connection, so you won't be asked again.")
-                .into_any_element(),
-            State::Unavailable(reason) => div()
-                .p_3()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(div().text_color(c(color::WARN)).font_weight(FontWeight::SEMIBOLD).child("Files unavailable"))
-                .child(div().text_color(c(color::TEXT_SECONDARY)).child(reason.clone()))
-                .child(div().text_color(c(color::TEXT_TERTIARY)).child("The terminal is not affected."))
-                .into_any_element(),
-            State::Ready => uniform_list(
-                "files-list",
-                count,
-                cx.processor(|p, range: std::ops::Range<usize>, _window, cx| {
-                    range
-                        .map(|i| {
-                            let e = &p.entries[i];
-                            let selected = p.selected == Some(i);
-                            let icon = if e.is_dir { "▸" } else if e.is_symlink { "↪" } else { "·" };
-                            div()
-                                .id(("file", i))
-                                .h(px(24.0))
-                                .px_2()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .rounded(px(3.0))
-                                .when(selected, |d| d.bg(c(color::HOVER)))
-                                .hover(|s| s.bg(c(color::HOVER)))
-                                .cursor_pointer()
-                                .on_mouse_down(MouseButton::Left, cx.listener(move |p, ev: &MouseDownEvent, _, cx| {
-                                    p.selected = Some(i);
-                                    if ev.click_count >= 2 {
-                                        p.open_entry(i, cx);
-                                    }
-                                    cx.notify();
-                                }))
-                                .child(div().w(px(10.0)).text_color(c(if e.is_dir { color::ACCENT } else { color::TEXT_TERTIARY })).child(icon))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .overflow_hidden()
-                                        .whitespace_nowrap()
-                                        .text_ellipsis()
-                                        .text_color(c(if e.is_dir { color::TEXT } else { color::TEXT_SECONDARY }))
-                                        .child(e.name.clone()),
-                                )
-                                .when(!e.is_dir, |d| {
-                                    d.child(div().flex_none().font_family(theme::MONO_FONT).text_size(px(11.0)).text_color(c(color::TEXT_TERTIARY)).child(human(e.size)))
-                                })
-                        })
-                        .collect()
-                }),
-            )
-            .flex_1()
-            .into_any_element(),
-        };
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ready = self.conn == Conn::Ready;
+        let width = self.width.clone();
+        let entity = cx.entity().downgrade();
+        let list_focused = self.list_focus.is_focused(window);
+        let current = self.path.clone();
+        let show_list_chrome = ready && self.error.is_none();
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .bg(c(color::SURFACE))
+            .font_family(theme::UI_FONT)
             .text_size(px(size::UI_TEXT))
+            // Measures the dock once per layout change (no per-frame work when the width is stable).
             .child(
-                div()
-                    .h(px(size::TAB_BAR))
-                    .flex_none()
-                    .px_3()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .border_b_1()
-                    .border_color(c(color::SEPARATOR))
-                    .child(div().text_size(px(11.0)).font_weight(FontWeight::SEMIBOLD).text_color(c(color::TEXT_SECONDARY)).child("FILES"))
-                    .child(
-                        div().px_1().bg(c(color::ACCENT)).text_color(c(color::ON_FILL)).text_size(px(10.0)).font_weight(FontWeight::BOLD).child("SFTP"),
+                div().absolute().top_0().left_0().size_full().child(
+                    canvas(
+                        move |bounds, _, cx| {
+                            let w = f32::from(bounds.size.width);
+                            if (w - width.get()).abs() > 0.5 {
+                                width.set(w);
+                                let _ = entity.update(cx, |_, cx| cx.notify());
+                            }
+                        },
+                        |_, _, _, _| {},
                     )
-                    .child(div().font_family(theme::MONO_FONT).text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT)).child(self.label.clone())),
+                    .size_full(),
+                ),
             )
+            .child(self.binding_header())
+            .child(self.toolbar(cx))
+            .child(self.path_row(window, cx))
+            .children(self.notice_row(cx))
+            .children(self.new_folder_row(window, cx))
+            .when(show_list_chrome, |d| d.child(self.column_headers(cx)))
             .child(
                 div()
-                    .px_3()
-                    .py_2()
-                    .flex_none()
+                    .id("files-list-area")
+                    .flex_1()
+                    .min_h_0()
                     .flex()
                     .flex_col()
-                    .gap_2()
-                    .border_b_1()
-                    .border_color(c(color::SEPARATOR))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(Self::button("files-up", "↑ Up", ready).on_click(cx.listener(|p, _, _, cx| {
-                                p.navigate(parent_remote(&p.path));
-                                cx.notify();
-                            })))
-                            .child(Self::button("files-home", "Home", ready).on_click(cx.listener(|p, _, _, cx| {
-                                p.navigate(p.home.clone());
-                                cx.notify();
-                            })))
-                            .child(Self::button("files-refresh", "Refresh", ready).on_click(cx.listener(|p, _, _, cx| {
-                                p.navigate(p.path.clone());
-                                cx.notify();
-                            })))
-                            .child(Self::button("files-upload", "Upload…", ready).on_click(cx.listener(|p, _, _, cx| p.upload(cx)))),
+                    .pt(px(2.0))
+                    .track_focus(&self.list_focus)
+                    .key_context("FilesList")
+                    .on_key_down(cx.listener(Self::list_key))
+                    .on_action(cx.listener(|p, _: &crate::Copy, _, cx| {
+                        if let Some(path) = p
+                            .selected_entry()
+                            .and_then(|e| join_remote(&p.path, &e.name))
+                        {
+                            cx.write_to_clipboard(ClipboardItem::new_string(path));
+                        }
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|p, _: &MouseDownEvent, window, cx| {
+                            window.focus(&p.list_focus, cx);
+                            cx.notify();
+                        }),
                     )
-                    .when(ready, |d| d.child(self.breadcrumbs(cx)))
-                    .when(self.loading, |d| d.child(div().text_size(px(11.0)).text_color(c(color::TEXT_TERTIARY)).child("Loading…")))
-                    .when_some(self.error.clone(), |d, e| d.child(div().text_size(px(11.0)).text_color(c(color::ERROR)).child(e))),
+                    .when(ready, |d| {
+                        d.drag_over::<ExternalPaths>(|s, _, _, _| {
+                            s.border_1()
+                                .border_dashed()
+                                .border_color(c(color::ACCENT))
+                                .bg(c(color::SELECTED).opacity(0.35))
+                        })
+                        .on_drop(cx.listener(
+                            move |p, paths: &ExternalPaths, _, cx| {
+                                p.upload_paths(paths.paths().to_vec(), current.clone());
+                                cx.notify();
+                            },
+                        ))
+                    })
+                    .when(list_focused, |d| {
+                        d.border_t_1().border_color(c(color::ACCENT).opacity(0.5))
+                    })
+                    // A stale listing stays readable while the next one loads.
+                    .when(self.loading, |d| d.opacity(0.6))
+                    .child(self.body(cx)),
             )
-            .child(div().flex_1().min_h_0().flex().flex_col().py_1().child(body))
-            .when(!self.transfers.is_empty(), |d| {
-                let mut list = div().flex_none().max_h(px(160.0)).overflow_hidden().border_t_1().border_color(c(color::SEPARATOR)).px_3().py_2().flex().flex_col().gap_1();
-                list = list.child(div().text_size(px(11.0)).font_weight(FontWeight::SEMIBOLD).text_color(c(color::TEXT_SECONDARY)).child("TRANSFERS"));
-                for t in self.transfers.iter().take(6) {
-                    let arrow = if t.upload { "↑" } else { "↓" };
-                    let (status, col) = match &t.state {
-                        TransferState::Running { done, total } if *total > 0 => (format!("{}%", done * 100 / total), color::TEXT_SECONDARY),
-                        TransferState::Running { .. } => ("…".to_string(), color::TEXT_SECONDARY),
-                        TransferState::Done(where_) => (format!("✓ {where_}"), color::OK),
-                        TransferState::Failed(m) => (format!("✗ {m}"), color::ERROR),
-                    };
-                    list = list.child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .text_size(px(11.0))
-                            .child(div().flex_none().text_color(c(color::TEXT)).child(format!("{arrow} {}", t.name)))
-                            .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_color(c(col)).child(status)),
-                    );
-                }
-                d.child(list)
-            })
-            .child(
-                div()
-                    .flex_none()
-                    .px_3()
-                    .py_1()
-                    .border_t_1()
-                    .border_color(c(color::SEPARATOR))
-                    .text_size(px(11.0))
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .child("Double-click a folder to open it, a file to download it to ~/Downloads. Bound to this tab's host; it never follows a nested ssh."),
+            .child(self.footer())
+            .children(self.transfers(cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(name: &str, is_dir: bool, size: u64, mtime: u32) -> FileEntry {
+        FileEntry {
+            name: name.into(),
+            is_dir,
+            is_symlink: false,
+            size,
+            mtime: Some(mtime),
+            permissions: Some(0o644),
+        }
+    }
+
+    fn names(entries: &[FileEntry], view: &[usize]) -> Vec<String> {
+        view.iter().map(|&i| entries[i].name.clone()).collect()
+    }
+
+    #[test]
+    fn view_puts_folders_first_and_sorts_by_each_column() {
+        let e = vec![
+            entry("b.log", false, 300, 10),
+            entry("Zeta", true, 0, 50),
+            entry("a.txt", false, 100, 30),
+            entry(".hidden", false, 999, 99),
+            entry("alpha", true, 0, 20),
+            entry("C.bin", false, 200, 20),
+        ];
+        let by = |key, ascending, hidden| {
+            let (v, h) = build_view(&e, hidden, Sort { key, ascending });
+            (names(&e, &v), h)
+        };
+        assert_eq!(
+            by(SortKey::Name, true, false),
+            (
+                vec!["alpha", "Zeta", "a.txt", "b.log", "C.bin"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+                1
             )
+        );
+        assert_eq!(
+            by(SortKey::Name, false, false).0,
+            vec!["Zeta", "alpha", "C.bin", "b.log", "a.txt"]
+        );
+        assert_eq!(
+            by(SortKey::Size, false, false).0,
+            vec!["Zeta", "alpha", "b.log", "C.bin", "a.txt"],
+            "folders stay first; sizes biggest first"
+        );
+        assert_eq!(
+            by(SortKey::Modified, false, true).0,
+            vec!["Zeta", "alpha", ".hidden", "a.txt", "C.bin", "b.log"]
+        );
+        assert_eq!(by(SortKey::Name, true, true).1, 0);
+    }
+
+    #[test]
+    fn sizes_are_short_and_human() {
+        assert_eq!(human_size(0), "0 B");
+        assert_eq!(human_size(1023), "1023 B");
+        assert_eq!(human_size(1024), "1.0 KB");
+        assert_eq!(human_size(4300), "4.2 KB");
+        assert_eq!(human_size(187 << 20), "187 MB");
+        assert_eq!(human_size(64 << 20), "64 MB");
+        assert_eq!(human_size((13 << 30) / 10), "1.3 GB");
+    }
+
+    #[test]
+    fn modified_is_relative_within_a_week_then_a_date() {
+        let now = 1_764_000_000; // 2025-11-24
+        assert_eq!(modified_label(Some(now as u32), now), "now");
+        assert_eq!(modified_label(Some((now - 125) as u32), now), "2 min");
+        assert_eq!(modified_label(Some((now - 3 * 3600) as u32), now), "3 h");
+        assert_eq!(modified_label(Some((now - 6 * 86_400) as u32), now), "6 d");
+        assert_eq!(modified_label(Some(1_700_000_000), now), "2023-11-14");
+        assert_eq!(modified_label(Some(0), now), "1970-01-01");
+        assert_eq!(
+            modified_label(Some((now + 86_400) as u32), now),
+            "2025-11-25",
+            "future (clock skew) shows the date"
+        );
+        assert_eq!(modified_label(None, now), "");
+        assert_eq!(civil_from_days(19_782), (2024, 2, 29));
+    }
+
+    #[test]
+    fn permissions_render_like_ls() {
+        assert_eq!(perms_label(Some(0o755)), "rwxr-xr-x");
+        assert_eq!(perms_label(Some(0o100_644)), "rw-r--r--");
+        assert_eq!(perms_label(Some(0o4755)), "rwsr-xr-x");
+        assert_eq!(perms_label(Some(0o2750)), "rwxr-s---");
+        assert_eq!(perms_label(Some(0o1777)), "rwxrwxrwt");
+        assert_eq!(perms_label(Some(0o1666)), "rw-rw-rwT");
+        assert_eq!(perms_label(None), "");
+    }
+
+    #[test]
+    fn middle_ellipsis_keeps_both_ends_and_the_extension() {
+        assert_eq!(middle_ellipsis("short.txt", 20), None);
+        let s = middle_ellipsis("very_long_report_for_2026.tar.gz", 18).expect("shortened");
+        assert_eq!(s.width(), 18);
+        assert!(
+            s.starts_with("very_lon") && s.ends_with(".tar.gz") && s.contains('…'),
+            "{s}"
+        );
+        let wide = middle_ellipsis("日本語のとても長いファイル名.txt", 12).expect("shortened");
+        assert!(wide.width() <= 12 && wide.ends_with(".txt"), "{wide}");
+    }
+
+    #[test]
+    fn breadcrumbs_collapse_the_middle_and_keep_the_last() {
+        let all = crumbs("/var/log/nginx");
+        assert_eq!(
+            all.iter().map(|c| c.1.as_str()).collect::<Vec<_>>(),
+            vec!["/", "/var", "/var/log", "/var/log/nginx"]
+        );
+        assert_eq!(fit_crumbs(&all, 1000.0), (1, false));
+        let deep = crumbs("/srv/data/projects/customer-a/releases/2026/november/build-42");
+        let (start, collapsed) = fit_crumbs(&deep, 260.0);
+        assert!(collapsed && start > 1 && start < deep.len());
+        let (start, _) = fit_crumbs(&deep, 10.0);
+        assert_eq!(start, deep.len() - 1, "the last segment is always shown");
+        assert_eq!(crumbs("/"), vec![("/".to_string(), "/".to_string())]);
+    }
+
+    #[test]
+    fn typed_paths_resolve_against_home_and_current() {
+        assert_eq!(
+            resolve_typed_path("/etc", "/home/u", "/home/u").as_deref(),
+            Some("/etc")
+        );
+        assert_eq!(
+            resolve_typed_path("~", "/tmp", "/home/u").as_deref(),
+            Some("/home/u")
+        );
+        assert_eq!(
+            resolve_typed_path("~/logs", "/tmp", "/home/u/").as_deref(),
+            Some("/home/u/logs")
+        );
+        assert_eq!(
+            resolve_typed_path("sub", "/", "/home/u").as_deref(),
+            Some("/sub")
+        );
+        assert_eq!(resolve_typed_path("", "/", "/"), None);
+        assert_eq!(resolve_typed_path("a\0b", "/", "/"), None);
+    }
+
+    #[test]
+    fn platform_shortcuts_match_their_keystrokes() {
+        for k in [
+            keys::PARENT,
+            keys::OPEN,
+            keys::REFRESH,
+            keys::EDIT_PATH,
+            keys::NEW_FOLDER,
+            keys::TOGGLE_HIDDEN,
+            "enter",
+            "f5",
+            "backspace",
+        ] {
+            let ks = gpui::Keystroke::parse(k).expect("parse");
+            assert_eq!(combo(&ks), k);
+        }
+        if cfg!(target_os = "macos") {
+            assert_eq!(keys::PARENT, "cmd-up");
+        } else {
+            assert_eq!((keys::PARENT, keys::REFRESH), ("alt-up", "ctrl-r"));
+        }
+    }
+
+    #[test]
+    fn caret_window_keeps_the_caret_visible() {
+        let text = "/very/long/path/that/does/not/fit";
+        assert_eq!(
+            caret_display(text, 5, true, 80),
+            "/very▏/long/path/that/does/not/fit"
+        );
+        assert_eq!(caret_display(text, 5, false, 80), text);
+        let shown = caret_display(text, text.len(), true, 12);
+        assert_eq!(shown, "…es/not/fit▏");
+        assert_eq!(shown.width(), 12);
+        assert_eq!(tail_cols("abcdef", 3), "def");
     }
 }

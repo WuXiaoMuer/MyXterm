@@ -4,6 +4,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- **Files panel restyle (DES-004 §3.3, SFTP-001)**: binding header (`user@host` in mono, environment band and plate), clickable breadcrumbs that collapse
+  the middle plus an editable path field (Enter navigates, Esc reverts, `~` and relative paths), icon toolbar with tooltips (up, refresh, new folder,
+  upload, download, hidden files), virtualized 24 px list with sortable Name/Size/Modified columns (folders first), middle-ellipsis names, human sizes,
+  relative times under 7 days, `rwxr-xr-x` permissions; keyboard (arrows, Enter, Backspace/⌘↑ or Alt+↑, F5/⌘R or Ctrl+R, ⌘L/Ctrl+L, ⇧⌘N, ⇧⌘.);
+  loading line, empty, permission-denied/error (Retry) and disconnected (Reconnect) states; Windows shows a clear "needs the built-in engine (M06)" state;
+  drag-and-drop upload onto the list or a folder row; transfers strip with progress bars, cancel and a 50-entry history.
+  Engine (`crates/files`): `mkdir`, `cancel` (no partial files left), `NotADirectory` / `TransferCancelled` / `OperationFailed` events, disconnect
+  detection, browsing served concurrently with a bounded FIFO transfer queue; 6 new engine tests against the local `sftp-server` (no SSH needed).
 - **v0.3 visual pass (Fable DES-004)**: pinned **Hosts** start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
   `user@host › via jump`, open state), folder sections with environment mix, search with flat results, first-run tiles; 28 original SVG icons;
   restyled tab bar (environment strip, type icons, hover close), single-line Sessions tree with outlined plates, keycap hints, demo inventory (`MYXTERM_DEMO=1`).
