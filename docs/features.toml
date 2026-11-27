@@ -1267,10 +1267,11 @@ id = "SESS-006"
 name = "Import PuTTY sessions"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
+notes = "v0.3: parser done (crates/sessions/src/putty.rs): .reg export (UTF-16LE/UTF-8/REGEDIT4) and ~/.putty/sessions files; SSH host/port/user/key file/compression/X11/agent/keepalive/remote command, Folder/Name names, proxy and .ppk/Windows key paths reported; 13 unit tests incl. truncated/garbage input. Pending: File > Import menu, live Windows registry read, dry-run UI, golden fixture from a real PuTTY"
 acceptance = '''
 1. PuTTY sessions import from the Windows registry [Windows] and from a .reg export file [all].
 2. Host, port, user, protocol, key file, proxy and terminal settings map to session fields per a golden fixture; unmapped fields appear in the report. [all]
@@ -1303,10 +1304,19 @@ id = "SESS-008"
 name = "Import SecureCRT and Royal TS exports"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
+notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Pending: File > Import menu, verification against a real SecureCRT export; Royal TS not started"
+acceptance = '''
+1. SecureCRT sessions import from an XML export (File > Export Settings) and from the Config/Sessions folder of .ini files, preserving folders. [all]
+2. Host, port, user and protocol map to session fields; firewall/jump, key-path and other unmapped settings appear in the report; non-SSH sessions are listed as skipped. [all]
+3. Saved SecureCRT passwords are never read, decoded or decrypted; the summary says how many must be entered again. [all]
+4. Hostile inputs (DOCTYPE/entity expansion, deep nesting, huge fields, truncated files) are rejected without crash or unbounded memory (REG-025); re-import is idempotent. [all]
+5. Royal TS export import. [all]
+Regression requirements: REG-025
+'''
 
 [[feature]]
 id = "WS-001"
