@@ -9,7 +9,7 @@ Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
   (`docs/architecture/SSH_STACK_EVAL.md`: russh passes the matrix; SFTP 1.9× OpenSSH on LAN but 0.7× at 50 ms → own pipelined engine; shared-transport p99 doubles under bulk → REG-058).
 
 ## v0.1 macOS build (owner request, 2026-11-27): DONE, see ADR-0002
-`cargo xtask bundle-macos` → `target/release/MyXterm.app`: GPUI window, local login-shell tabs, colours, scrollback, selection/copy, paste guard,
+`cargo xtask run` (everyday, seconds) or `cargo xtask bundle-macos` → `target/release/MyXterm.app`: GPUI window, local login-shell tabs, colours, scrollback, selection/copy, paste guard,
 zoom, identity strip, status bar, About tab with credit, ⌘K quick connect via system OpenSSH. 12 features `partial`.
 **v0.2 done (visually verified on macOS):** Sessions sidebar (saved TOML store + read-only ~/.ssh/config), IME/text-input path, wide chars, exit bar.
 **v0.3 done:** Files panel (SFTP over the session's ControlMaster; fixture + real-host tested), MobaXterm import, Hosts start tab + DES-004 visual pass

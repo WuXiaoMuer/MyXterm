@@ -1050,6 +1050,14 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        static TRACED: std::sync::Once = std::sync::Once::new();
+        TRACED.call_once(|| {
+            if std::env::var_os("MYXTERM_TRACE_STARTUP").is_some()
+                && let Some(t0) = crate::STARTED.get()
+            {
+                eprintln!("startup: first render in {:?}", t0.elapsed());
+            }
+        });
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
             Some(t) => t.view().map(|v| v.into_any_element()),

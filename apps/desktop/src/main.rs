@@ -128,7 +128,11 @@ fn menus(cx: &mut App) {
     ]);
 }
 
+/// Process start, for `MYXTERM_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
+pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
 fn main() {
+    STARTED.get_or_init(std::time::Instant::now);
     application()
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {
