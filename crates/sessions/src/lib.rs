@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod mobaxterm;
 pub mod ssh_config;
 
 use serde::{Deserialize, Serialize};

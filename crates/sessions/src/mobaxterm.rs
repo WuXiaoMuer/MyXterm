@@ -1,0 +1,881 @@
+//! Read-only MobaXterm session import (SESS-007): `.mxtsessions` / `.moba` exports and the `[Bookmarks]` /
+//! `[Bookmarks_N]` sections of `MobaXterm.ini` (same format). One-way: MyXterm never writes MobaXterm files.
+//!
+//! Format (undocumented by the vendor; verified against MobaXterm's own `ServersListToMxtSessions.sh` and the
+//! community write-up at <https://gist.github.com/Ruzgfpegk/ab597838e4abbe8de30d7224afd062ea>):
+//! - INI text, Windows-1252 (newer builds may write UTF-8) with CRLF line endings; see [`decode_bytes`].
+//! - Each `[Bookmarks]` / `[Bookmarks_N]` section is one folder: `SubRep=` holds the folder path with `\` between
+//!   levels (empty = top level), `ImgNum=` the folder icon. Every other key is a session:
+//!   `Name=<flags>#<icon>#<type>%<field1>%<field2>…#<terminal settings>#<start mode>#<comments>#<tab colour>`.
+//! - The session type is the first `%` field of the third `#` group: 0 SSH, 1 Telnet, 4 RDP, 5 VNC, 7 SFTP,
+//!   11 browser (2 Rsh, 3 XDMCP, 6 FTP, 8 serial, 9 file, 10 shell, 12 Mosh, 13 S3, 14 WSL per third-party importers).
+//! - SSH fields: 1 host, 2 port, 3 user (empty or `<default>` = MobaXterm's default login), 7 command at login,
+//!   8/9/10 gateway hosts/ports/users (`__PIPE__`-separated), 14 private key, 19 proxy type.
+//! - Escapes inside fields: `__PIPE__` `|`, `__DIEZE__` `#`, `__PERCENT__` `%`, `__PTVIRG__` `;`, `__DBLQUO__` `"`.
+//!
+//! Security (REG-025, untrusted input): never panics; lines over [`MAX_LINE_BYTES`] are ignored; hosts and users are
+//! validated (no empty values, control characters, or leading `-` that ssh would read as an option). Passwords are
+//! never imported: MobaXterm keeps them encrypted in other sections (`[Passwords]`, `[Credentials]`), which this
+//! parser doesn't read, and nothing here tries to decrypt anything (CLAUDE.md §5).
+
+use crate::{Entry, Origin};
+use std::collections::{BTreeMap, HashSet};
+
+/// Lines longer than this are ignored (reported in [`MobaImport::skipped`] when inside a bookmarks section).
+pub const MAX_LINE_BYTES: usize = 8 * 1024;
+/// Session lines read from one file; the rest are reported as one skipped item.
+pub const MAX_SESSIONS: usize = 100_000;
+const MAX_HOST_LEN: usize = 255;
+const MAX_USER_LEN: usize = 255;
+const MAX_DISPLAY_NAME: usize = 80;
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct MobaImport {
+    pub entries: Vec<Entry>,
+    /// Sessions not imported (other protocols, malformed or hostile lines), shown in the import summary.
+    pub skipped: Vec<Skipped>,
+    /// MobaXterm settings seen on imported sessions but not applied, with counts (never silently dropped).
+    pub unsupported_fields: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Skipped {
+    /// Session name as shown to the user (control characters replaced, truncated).
+    pub name: String,
+    /// Session type ("SSH", "Telnet", "RDP", …) or "malformed".
+    pub kind: String,
+    pub reason: String,
+}
+
+/// Decodes a MobaXterm file: UTF-8 when the bytes are valid UTF-8 (a leading BOM is dropped), otherwise Windows-1252.
+pub fn decode_bytes(bytes: &[u8]) -> String {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return s.to_string();
+    }
+    bytes.iter().map(|&b| cp1252(b)).collect()
+}
+
+/// One Windows-1252 byte → char. The five undefined bytes map to the matching C1 control (as WHATWG does),
+/// which host/user validation then rejects.
+fn cp1252(b: u8) -> char {
+    const HIGH: [char; 32] = [
+        '\u{20AC}', '\u{81}', '\u{201A}', '\u{192}', '\u{201E}', '\u{2026}', '\u{2020}',
+        '\u{2021}', '\u{2C6}', '\u{2030}', '\u{160}', '\u{2039}', '\u{152}', '\u{8D}', '\u{17D}',
+        '\u{8F}', '\u{90}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}',
+        '\u{2014}', '\u{2DC}', '\u{2122}', '\u{161}', '\u{203A}', '\u{153}', '\u{9D}', '\u{17E}',
+        '\u{178}',
+    ];
+    match b {
+        0x80..=0x9F => HIGH[usize::from(b - 0x80)],
+        _ => char::from(b),
+    }
+}
+
+/// Reverses MobaXterm's field escapes in one left-to-right pass (decoded text is never re-scanned).
+pub fn decode_escapes(s: &str) -> String {
+    const ESCAPES: [(&str, char); 5] = [
+        ("__PIPE__", '|'),
+        ("__DIEZE__", '#'),
+        ("__PERCENT__", '%'),
+        ("__PTVIRG__", ';'),
+        ("__DBLQUO__", '"'),
+    ];
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    'outer: while let Some(c) = rest.chars().next() {
+        if c == '_' {
+            for (token, ch) in ESCAPES {
+                if let Some(after) = rest.strip_prefix(token) {
+                    out.push(ch);
+                    rest = after;
+                    continue 'outer;
+                }
+            }
+        }
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// Parses the text of a `.mxtsessions` / `.moba` file or `MobaXterm.ini`. Only bookmarks sections are read.
+pub fn parse(text: &str) -> MobaImport {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut p = Parser::default();
+    let mut section: Option<Section<'_>> = None;
+    for (idx, raw) in text.lines().enumerate() {
+        let lineno = idx + 1;
+        if raw.len() > MAX_LINE_BYTES {
+            if section.is_some() && p.admit() {
+                let name = raw.split('=').next().unwrap_or("");
+                p.skip(
+                    name,
+                    "malformed",
+                    format!("line {lineno} is longer than 8 KiB and was ignored"),
+                );
+            }
+            continue;
+        }
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with(';') {
+            continue;
+        }
+        if line.starts_with('[') {
+            if let Some(s) = section.take() {
+                p.flush(s);
+            }
+            section = line
+                .strip_prefix('[')
+                .and_then(|l| l.strip_suffix(']'))
+                .filter(|h| is_bookmarks_header(h.trim()))
+                .map(|_| Section::default());
+            continue;
+        }
+        let Some(sec) = section.as_mut() else {
+            continue; // not a bookmarks section (e.g. [Passwords]): never read
+        };
+        let Some((key, value)) = line.split_once('=') else {
+            if p.admit() {
+                p.skip(
+                    line,
+                    "malformed",
+                    format!("line {lineno} is not `name=value`"),
+                );
+            }
+            continue;
+        };
+        let key = key.trim();
+        if key.eq_ignore_ascii_case("SubRep") {
+            sec.subrep.get_or_insert(value.trim());
+        } else if !key.eq_ignore_ascii_case("ImgNum") && p.admit() {
+            sec.sessions.push((lineno, key, value));
+        }
+    }
+    if let Some(s) = section.take() {
+        p.flush(s);
+    }
+    p.finish()
+}
+
+fn is_bookmarks_header(h: &str) -> bool {
+    let Some(prefix) = h.get(..9) else {
+        return false;
+    };
+    if !prefix.eq_ignore_ascii_case("Bookmarks") {
+        return false;
+    }
+    match &h[9..] {
+        "" => true,
+        rest => rest
+            .strip_prefix('_')
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())),
+    }
+}
+
+#[derive(Default)]
+struct Section<'a> {
+    subrep: Option<&'a str>,
+    sessions: Vec<(usize, &'a str, &'a str)>,
+}
+
+#[derive(Default)]
+struct Parser {
+    out: MobaImport,
+    ids: HashSet<String>,
+    unsupported: BTreeMap<&'static str, usize>,
+    seen: usize,
+    limit_reported: bool,
+}
+
+impl Parser {
+    /// Counts one session-ish line against [`MAX_SESSIONS`]; false once the cap is reached.
+    fn admit(&mut self) -> bool {
+        if self.seen < MAX_SESSIONS {
+            self.seen += 1;
+            return true;
+        }
+        if !self.limit_reported {
+            self.limit_reported = true;
+            self.skip(
+                "(remaining sessions)",
+                "limit",
+                format!("the file has more than {MAX_SESSIONS} sessions; the rest were not read"),
+            );
+        }
+        false
+    }
+
+    fn skip(&mut self, name: &str, kind: &str, reason: String) {
+        self.out.skipped.push(Skipped {
+            name: display_name(name),
+            kind: kind.to_string(),
+            reason,
+        });
+    }
+
+    fn flush(&mut self, sec: Section<'_>) {
+        let folder = match parse_folder(sec.subrep.unwrap_or("")) {
+            Ok(f) => f,
+            Err(reason) => {
+                for (_, key, _) in sec.sessions {
+                    self.skip(key, "malformed", reason.to_string());
+                }
+                return;
+            }
+        };
+        for (lineno, key, value) in sec.sessions {
+            self.session(lineno, key, value, &folder);
+        }
+    }
+
+    fn session(&mut self, lineno: usize, key: &str, value: &str, folder: &[String]) {
+        let name = decode_escapes(key.trim());
+        if name.is_empty() {
+            return self.skip(
+                key,
+                "malformed",
+                format!("line {lineno}: session has no name"),
+            );
+        }
+        if name.chars().any(char::is_control) {
+            return self.skip(
+                key,
+                "malformed",
+                format!("line {lineno}: session name contains control characters"),
+            );
+        }
+        let groups: Vec<&str> = value.split('#').collect();
+        let fields: Vec<&str> = match groups.as_slice() {
+            [_, icon, first, ..] if icon.trim().parse::<u32>().is_ok() => {
+                first.split('%').collect()
+            }
+            _ => {
+                return self.skip(
+                    key,
+                    "malformed",
+                    format!("line {lineno}: not a MobaXterm session line"),
+                );
+            }
+        };
+        let Ok(kind) = fields[0].trim().parse::<u32>() else {
+            return self.skip(
+                key,
+                "malformed",
+                format!("line {lineno}: session type is missing or not a number"),
+            );
+        };
+        if kind != 0 {
+            let (label, reason) = other_kind(kind);
+            return self.skip(key, &label, reason);
+        }
+        let field = |i: usize| decode_escapes(fields.get(i).map_or("", |f| f.trim()));
+
+        let host = field(1);
+        if let Err(why) = check_host(&host) {
+            return self.skip(key, "SSH", format!("host {why}"));
+        }
+        let user = optional_user(&field(3));
+        if let Some(u) = &user
+            && let Err(why) = check_user(u)
+        {
+            return self.skip(key, "SSH", format!("user name {why}"));
+        }
+        let port = match parse_port(&field(2)) {
+            Ok(p) => p,
+            Err(why) => return self.skip(key, "SSH", why),
+        };
+        // Importing without a configured gateway would reach the host by another network path: skip instead.
+        let jump = match gateway_chain(&field(8), &field(9), &field(10)) {
+            Ok(j) => j,
+            Err(why) => return self.skip(key, "SSH", why),
+        };
+
+        let id = stable_id(folder, &name);
+        if !self.ids.insert(id.clone()) {
+            return self.skip(
+                key,
+                "SSH",
+                "another session with this name is in the same folder (the first one was imported)"
+                    .into(),
+            );
+        }
+
+        if !field(7).is_empty() {
+            *self
+                .unsupported
+                .entry("command executed at login")
+                .or_default() += 1;
+        }
+        if !field(14).is_empty() {
+            *self
+                .unsupported
+                .entry("private key path (choose the key again in MyXterm)")
+                .or_default() += 1;
+        }
+        if field(15).chars().any(|c| c != '|') {
+            *self
+                .unsupported
+                .entry("SSH gateway private keys")
+                .or_default() += 1;
+        }
+        if !matches!(field(19).as_str(), "" | "0") {
+            *self.unsupported.entry("proxy settings").or_default() += 1;
+        }
+
+        let notes = groups
+            .get(5)
+            .map(|c| {
+                decode_escapes(c.trim())
+                    .chars()
+                    .map(|ch| if ch.is_control() { ' ' } else { ch })
+                    .collect::<String>()
+                    .trim()
+                    .to_string()
+            })
+            .filter(|c| !c.is_empty());
+
+        self.out.entries.push(Entry {
+            id,
+            name,
+            folder: folder.to_vec(),
+            host,
+            user,
+            port,
+            jump,
+            identity_file: None,
+            environment: None,
+            notes,
+            origin: Origin::Saved,
+        });
+    }
+
+    fn finish(mut self) -> MobaImport {
+        self.out.unsupported_fields = self
+            .unsupported
+            .iter()
+            .map(|(what, n)| {
+                let s = if *n == 1 { "" } else { "s" };
+                format!("{what} ({n} session{s}, not imported)")
+            })
+            .collect();
+        self.out
+    }
+}
+
+fn other_kind(kind: u32) -> (String, String) {
+    let label = match kind {
+        1 => "Telnet",
+        2 => "Rsh",
+        3 => "XDMCP",
+        4 => "RDP",
+        5 => "VNC",
+        6 => "FTP",
+        7 => "SFTP",
+        8 => "Serial",
+        9 => "File",
+        10 => "Shell",
+        11 => "Browser",
+        12 => "Mosh",
+        13 => "AWS S3",
+        14 => "WSL",
+        _ => {
+            return (
+                "unknown".into(),
+                format!("unknown MobaXterm session type {kind}"),
+            );
+        }
+    };
+    let reason = match kind {
+        1 => "telnet sessions arrive with telnet support (P0, not yet in this build)".to_string(),
+        4 | 5 | 8 => format!(
+            "{label} sessions are planned for a later tier and are not imported by this build"
+        ),
+        6 | 7 => format!(
+            "standalone {label} sessions are not imported by this build; only SSH sessions are"
+        ),
+        10 | 14 => "local shell sessions are not imported; open a local tab instead".to_string(),
+        _ => format!("{label} sessions are not supported by this build"),
+    };
+    (label.to_string(), reason)
+}
+
+/// `SubRep` → folder components; `\` separates levels, empty components are dropped.
+fn parse_folder(subrep: &str) -> Result<Vec<String>, &'static str> {
+    let parts: Vec<String> = subrep
+        .split('\\')
+        .map(|p| decode_escapes(p.trim()))
+        .filter(|p| !p.is_empty())
+        .collect();
+    if parts.iter().any(|p| p.chars().any(char::is_control)) {
+        return Err("folder path (SubRep) contains control characters");
+    }
+    Ok(parts)
+}
+
+fn check_host(host: &str) -> Result<(), &'static str> {
+    if host.is_empty() {
+        Err("is empty")
+    } else if host.len() > MAX_HOST_LEN {
+        Err("is too long")
+    } else if host.starts_with('-') {
+        Err("starts with '-' (ssh would read it as an option)")
+    } else if host.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        Err("contains control characters or spaces")
+    } else if host.contains(['@', ',']) {
+        Err("contains '@' or ','")
+    } else {
+        Ok(())
+    }
+}
+
+fn check_user(user: &str) -> Result<(), &'static str> {
+    if user.len() > MAX_USER_LEN {
+        Err("is too long")
+    } else if user.starts_with('-') {
+        Err("starts with '-' (ssh would read it as an option)")
+    } else if user.chars().any(char::is_control) {
+        Err("contains control characters")
+    } else {
+        Ok(())
+    }
+}
+
+/// Empty and `<default>` mean MobaXterm's global default login, which isn't part of the export.
+fn optional_user(u: &str) -> Option<String> {
+    (!u.is_empty() && !u.eq_ignore_ascii_case("<default>")).then(|| u.to_string())
+}
+
+fn parse_port(p: &str) -> Result<Option<u16>, String> {
+    if p.is_empty() {
+        return Ok(None);
+    }
+    match p.parse::<u16>() {
+        Ok(n) if n > 0 => Ok(Some(n)),
+        _ => Err(format!(
+            "port {:?} is not a valid TCP port",
+            display_name(p)
+        )),
+    }
+}
+
+/// MobaXterm's parallel gateway lists → an OpenSSH `ProxyJump` chain (`user@host:port,…`).
+fn gateway_chain(hosts: &str, ports: &str, users: &str) -> Result<Option<String>, String> {
+    if hosts.is_empty() {
+        return Ok(None);
+    }
+    let ports: Vec<&str> = ports.split('|').collect();
+    let users: Vec<&str> = users.split('|').collect();
+    let mut hops = Vec::new();
+    for (i, host) in hosts.split('|').map(str::trim).enumerate() {
+        check_host(host).map_err(|why| format!("SSH gateway host {why}"))?;
+        let mut hop = String::new();
+        if let Some(u) = optional_user(users.get(i).map_or("", |u| u.trim())) {
+            check_user(&u).map_err(|why| format!("SSH gateway user name {why}"))?;
+            if u.contains([',', '@']) {
+                return Err("SSH gateway user name contains ',' or '@'".into());
+            }
+            hop.push_str(&u);
+            hop.push('@');
+        }
+        hop.push_str(host);
+        if let Some(port) = parse_port(ports.get(i).map_or("", |p| p.trim()))
+            .map_err(|why| format!("SSH gateway {why}"))?
+            .filter(|p| *p != 22)
+        {
+            hop.push_str(&format!(":{port}"));
+        }
+        hops.push(hop);
+    }
+    Ok(Some(hops.join(",")))
+}
+
+/// `moba:` + 64-bit FNV-1a of folder path and name: identical across imports, so re-importing finds duplicates.
+fn stable_id(folder: &[String], name: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut eat = |bytes: &[u8]| {
+        for &b in bytes {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
+    for part in folder {
+        eat(part.as_bytes());
+        eat(&[0x1f]); // unit separator: ["a","b"] and ["a\\b"] can't collide
+    }
+    eat(&[0x1e]);
+    eat(name.as_bytes());
+    format!("moba:{h:016x}")
+}
+
+/// Safe for the import summary: control characters replaced, at most [`MAX_DISPLAY_NAME`] chars.
+fn display_name(s: &str) -> String {
+    let s = s.trim();
+    let mut out: String = s
+        .chars()
+        .take(MAX_DISPLAY_NAME)
+        .map(|c| if c.is_control() { '\u{FFFD}' } else { c })
+        .collect();
+    if s.chars().count() > MAX_DISPLAY_NAME {
+        out.push('…');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A realistic SSH line as MobaXterm 23.x writes it (synthetic host / user).
+    fn ssh_line(name: &str, host: &str, port: &str, user: &str) -> String {
+        format!(
+            "{name}= #109#0%{host}%{port}%{user}%%-1%-1%%%%%0%0%0%%%-1%0%0%0%%1080%%0%0%1%%0%%%%0%-1%-1%0\
+             #MobaFont%10%0%0%-1%15%236,236,236%30,30,30%180,180,192%0%-1%0%%xterm%-1%0%_Std_Colors_0_%80%24%0%1%-1%\
+             <none>%%0%0%-1%-1#0# #-1"
+        )
+    }
+
+    fn reason_for<'a>(imp: &'a MobaImport, name: &str) -> &'a str {
+        imp.skipped
+            .iter()
+            .find(|s| s.name == name)
+            .map(|s| s.reason.as_str())
+            .unwrap_or_else(|| panic!("{name} not skipped: {:?}", imp.skipped))
+    }
+
+    #[test]
+    fn empty_input_and_non_bookmark_text() {
+        assert_eq!(parse(""), MobaImport::default());
+        assert_eq!(parse("\r\n\r\n"), MobaImport::default());
+        let ini =
+            "[Misc]\r\nSessionTab=1\r\n[Passwords]\r\nssh22:ops@192.0.2.5=QmFzZTY0Q2lwaGVy\r\n";
+        assert_eq!(parse(ini), MobaImport::default());
+    }
+
+    #[test]
+    fn ssh_session_in_folder_with_crlf() {
+        let text = format!(
+            "[Bookmarks]\r\nSubRep=\r\nImgNum=42\r\n{}\r\n\r\n[Bookmarks_1]\r\nSubRep=DC-East\r\nImgNum=41\r\n{}\r\n",
+            ssh_line("edge", "192.0.2.10", "22", "admin"),
+            ssh_line("fw 01", "fw01.example.net", "2222", "<default>"),
+        );
+        let imp = parse(&text);
+        assert!(imp.skipped.is_empty(), "{:?}", imp.skipped);
+        assert_eq!(imp.entries.len(), 2);
+        let edge = &imp.entries[0];
+        assert_eq!(edge.name, "edge");
+        assert!(edge.folder.is_empty());
+        assert_eq!(
+            (edge.host.as_str(), edge.user.as_deref(), edge.port),
+            ("192.0.2.10", Some("admin"), Some(22))
+        );
+        assert_eq!(edge.origin, Origin::Saved);
+        assert_eq!(edge.environment, None);
+        assert_eq!(edge.jump, None);
+        assert!(edge.id.starts_with("moba:"));
+        let fw = &imp.entries[1];
+        assert_eq!(fw.name, "fw 01");
+        assert_eq!(fw.folder, vec!["DC-East"]);
+        assert_eq!(fw.user, None, "<default> is MobaXterm's default login");
+        assert_eq!(fw.label(), "fw01.example.net:2222");
+        assert!(imp.unsupported_fields.is_empty());
+    }
+
+    #[test]
+    fn nested_folders_split_on_backslash() {
+        let text = format!(
+            "[Bookmarks_3]\nSubRep=Lab\\Core\\\\Edge \\\nImgNum=41\n{}\n",
+            ssh_line("r1", "192.0.2.1", "", "")
+        );
+        let imp = parse(&text);
+        assert_eq!(imp.entries[0].folder, vec!["Lab", "Core", "Edge"]);
+        assert_eq!(imp.entries[0].port, None);
+        assert_eq!(imp.entries[0].user, None);
+    }
+
+    #[test]
+    fn subrep_after_sessions_still_applies_to_the_section() {
+        let text = format!(
+            "[Bookmarks_1]\n{}\nSubRep=Late\n",
+            ssh_line("a", "192.0.2.2", "22", "")
+        );
+        assert_eq!(parse(&text).entries[0].folder, vec!["Late"]);
+    }
+
+    #[test]
+    fn non_ssh_types_are_skipped_with_reasons() {
+        let text = "[Bookmarks]\nSubRep=\n\
+            tn= #98#1%192.0.2.20%23%%%0%%22%%%0\n\
+            rdp= #91#4%192.0.2.21%3389%%0%-1%-1%-1%-1%0%0%-1\n\
+            vnc= #128#5%192.0.2.22%5900%-1\n\
+            ser= #131#8%-2%115200%3%0%0%1%2%COM1\n\
+            files= #140#7%192.0.2.23%22%ops\n\
+            sh= #97#10%0%%\n\
+            wat= #1#99%x\n";
+        let imp = parse(text);
+        assert!(imp.entries.is_empty());
+        assert_eq!(imp.skipped.len(), 7);
+        assert_eq!(
+            reason_for(&imp, "tn"),
+            "telnet sessions arrive with telnet support (P0, not yet in this build)"
+        );
+        let kinds: Vec<&str> = imp.skipped.iter().map(|s| s.kind.as_str()).collect();
+        assert_eq!(
+            kinds,
+            vec!["Telnet", "RDP", "VNC", "Serial", "SFTP", "Shell", "unknown"]
+        );
+        assert!(reason_for(&imp, "rdp").contains("later tier"));
+        assert!(reason_for(&imp, "wat").contains("99"));
+    }
+
+    #[test]
+    fn escapes_are_decoded_once() {
+        assert_eq!(
+            decode_escapes("a__PIPE__b__DIEZE__c__PERCENT__d__PTVIRG__e__DBLQUO__f"),
+            "a|b#c%d;e\"f"
+        );
+        // Decoded output is not re-scanned; partial tokens stay literal.
+        assert_eq!(decode_escapes("__PIPE__PIPE__"), "|PIPE__");
+        assert_eq!(decode_escapes("___PIPE__"), "_|");
+        assert_eq!(decode_escapes("__PIPE"), "__PIPE");
+        assert_eq!(decode_escapes("é__DIEZE__ü"), "é#ü");
+
+        let line = "db= #109#0%192.0.2.30%22%ops%%-1%-1%%%%%0%0%0%%%-1%0%0%0%%1080%%0%0%1%#MobaFont#0#rack __DIEZE__4 __PTVIRG__ row 2#-1";
+        let imp = parse(&format!("[Bookmarks]\nSubRep=Ops__PIPE__Lab\n{line}\n"));
+        let e = &imp.entries[0];
+        assert_eq!(e.notes.as_deref(), Some("rack #4 ; row 2"));
+        assert_eq!(e.folder, vec!["Ops|Lab"]);
+    }
+
+    #[test]
+    fn gateways_become_a_proxy_jump_chain() {
+        let line = "inner= #109#0%192.0.2.40%22%ops%%-1%-1%%bastion.example.net__PIPE__192.0.2.1%22__PIPE__2200%jump__PIPE__%0%0%0%%%-1%0%0%0%%1080%%0%0%1%#MobaFont#0# #-1";
+        let imp = parse(&format!("[Bookmarks]\n{line}\n"));
+        assert_eq!(
+            imp.entries[0].jump.as_deref(),
+            Some("jump@bastion.example.net,192.0.2.1:2200")
+        );
+
+        let bad = "inner= #109#0%192.0.2.40%22%ops%%-1%-1%%-oProxyCommand=x%22%%0#x#0# #-1";
+        let imp = parse(&format!("[Bookmarks]\n{bad}\n"));
+        assert!(
+            imp.entries.is_empty(),
+            "never drop a gateway and connect directly"
+        );
+        assert!(reason_for(&imp, "inner").contains("gateway host"));
+    }
+
+    #[test]
+    fn unsupported_fields_are_reported_with_counts() {
+        let key = "k1= #109#0%192.0.2.50%22%ops%%-1%-1%ls __PTVIRG__ id%%%%0%0%0%_CurrentDrive_:\\keys\\a.ppk%%-1%0%0%2%socks.example.net%1080%%0#x#0# #-1";
+        let key2 =
+            "k2= #109#0%192.0.2.51%22%ops%%-1%-1%%%%%0%0%0%D:\\b.ppk%%-1%0%0%0%%1080%%0#x#0# #-1";
+        let imp = parse(&format!("[Bookmarks]\n{key}\n{key2}\n"));
+        assert_eq!(imp.entries.len(), 2);
+        assert_eq!(imp.entries[0].identity_file, None);
+        assert_eq!(
+            imp.unsupported_fields,
+            vec![
+                "command executed at login (1 session, not imported)",
+                "private key path (choose the key again in MyXterm) (2 sessions, not imported)",
+                "proxy settings (1 session, not imported)",
+            ]
+        );
+    }
+
+    #[test]
+    fn malformed_lines_are_skipped_not_fatal() {
+        let text = "[Bookmarks]\nSubRep=\n\
+            just some text\n\
+            plain=value without hashes\n\
+            badicon= #x#0%192.0.2.1%22%\n\
+            notype= #109#ssh%192.0.2.1%22%\n\
+            nohost= #109#0%%22%ops\n\
+            bigport= #109#0%192.0.2.1%70000%ops\n\
+            wordport= #109#0%192.0.2.1%ssh%ops\n\
+            zeroport= #109#0%192.0.2.1%0%ops\n\
+            = #109#0%192.0.2.1%22%ops\n";
+        let imp = parse(text);
+        assert!(imp.entries.is_empty());
+        assert_eq!(imp.skipped.len(), 9, "{:#?}", imp.skipped);
+        assert!(reason_for(&imp, "nohost").contains("empty"));
+        assert!(reason_for(&imp, "bigport").contains("port"));
+        assert!(reason_for(&imp, "plain").contains("not a MobaXterm session line"));
+    }
+
+    #[test]
+    fn hostile_values_are_rejected() {
+        let text = "[Bookmarks]\n\
+            esc= #109#0%192.0.2.1\x1b[31m%22%ops\n\
+            opt= #109#0%-oProxyCommand=calc%22%ops\n\
+            optuser= #109#0%192.0.2.1%22%-oProxyCommand=calc\n\
+            at= #109#0%root@192.0.2.1%22%\n\
+            spc= #109#0%192.0.2.1 -p 1%22%\n\
+            ctluser= #109#0%192.0.2.1%22%op\x07s\n\
+            ctl\x01name= #109#0%192.0.2.1%22%ops\n";
+        let imp = parse(text);
+        assert!(imp.entries.is_empty(), "{:?}", imp.entries);
+        assert_eq!(imp.skipped.len(), 7);
+        assert!(reason_for(&imp, "opt").contains("'-'"));
+        assert!(reason_for(&imp, "optuser").contains("'-'"));
+        assert!(reason_for(&imp, "at").contains("'@'"));
+        // Names shown in the summary never carry raw control characters.
+        assert!(
+            imp.skipped
+                .iter()
+                .all(|s| !s.name.chars().any(char::is_control))
+        );
+        assert!(imp.skipped.iter().any(|s| s.name == "ctl\u{FFFD}name"));
+    }
+
+    #[test]
+    fn overlong_lines_are_ignored() {
+        let long = format!("huge= #109#0%{}%22%ops", "a".repeat(MAX_LINE_BYTES));
+        let text = format!(
+            "[Bookmarks]\n{long}\n{}\n[Misc]\n{long}\n",
+            ssh_line("ok", "192.0.2.60", "22", "ops")
+        );
+        let imp = parse(&text);
+        assert_eq!(imp.entries.len(), 1);
+        assert_eq!(imp.entries[0].name, "ok");
+        assert_eq!(
+            imp.skipped.len(),
+            1,
+            "the line outside bookmarks isn't reported"
+        );
+        assert!(imp.skipped[0].reason.contains("8 KiB"));
+        // An overlong name is truncated for display.
+        let huge_name = format!("{}= #109#0%192.0.2.1%22%", "n".repeat(MAX_LINE_BYTES));
+        let imp = parse(&format!("[Bookmarks]\n{huge_name}\n"));
+        assert_eq!(imp.skipped[0].name.chars().count(), MAX_DISPLAY_NAME + 1);
+    }
+
+    #[test]
+    fn control_chars_in_folder_skip_its_sessions() {
+        let text = format!(
+            "[Bookmarks_1]\nSubRep=Lab\x1b]0;x\x07\n{}\n",
+            ssh_line("r", "192.0.2.1", "22", "")
+        );
+        let imp = parse(&text);
+        assert!(imp.entries.is_empty());
+        assert!(reason_for(&imp, "r").contains("SubRep"));
+    }
+
+    #[test]
+    fn same_name_in_different_folders_gets_different_stable_ids() {
+        let text = format!(
+            "[Bookmarks_1]\nSubRep=A\n{a}\n[Bookmarks_2]\nSubRep=B\n{a}\n[Bookmarks_3]\nSubRep=A\\B\n{a}\n\
+             [Bookmarks_4]\nSubRep=A\n{dup}\n",
+            a = ssh_line("sw1", "192.0.2.70", "22", ""),
+            dup = ssh_line("sw1", "192.0.2.71", "22", ""),
+        );
+        let imp = parse(&text);
+        assert_eq!(imp.entries.len(), 3);
+        let ids: HashSet<&str> = imp.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids.len(), 3);
+        // A second `sw1` in folder A (written by hand or by a broken tool) is not imported twice.
+        assert_eq!(imp.skipped.len(), 1);
+        assert_eq!(imp.entries[0].host, "192.0.2.70");
+        // Re-importing yields the same ids.
+        let again = parse(&text);
+        let ids2: Vec<&str> = again.entries.iter().map(|e| e.id.as_str()).collect();
+        let ids1: Vec<&str> = imp.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids1, ids2);
+        assert_eq!(stable_id(&["A".into()], "sw1"), imp.entries[0].id);
+        assert_ne!(
+            stable_id(&["A".into(), "B".into()], "x"),
+            stable_id(&["A\\B".into()], "x")
+        );
+        assert_ne!(
+            stable_id(&["A".into()], "Bx"),
+            stable_id(&["AB".into()], "x")
+        );
+    }
+
+    #[test]
+    fn section_headers_are_matched_exactly() {
+        assert!(is_bookmarks_header("Bookmarks"));
+        assert!(is_bookmarks_header("bookmarks_12"));
+        assert!(!is_bookmarks_header("Bookmarks_"));
+        assert!(!is_bookmarks_header("Bookmarks_1a"));
+        assert!(!is_bookmarks_header("BookmarksX"));
+        assert!(!is_bookmarks_header("Bookm"));
+        assert!(!is_bookmarks_header("Bookmarké"));
+        let text = format!("[BookmarksX]\n{}\n", ssh_line("a", "192.0.2.1", "22", ""));
+        assert!(parse(&text).entries.is_empty());
+    }
+
+    #[test]
+    fn decodes_windows_1252_and_utf8() {
+        assert_eq!(decode_bytes(b"caf\xe9 \x80 \x99"), "café € ™");
+        assert_eq!(decode_bytes("café".as_bytes()), "café");
+        assert_eq!(decode_bytes(b"\xEF\xBB\xBF[Bookmarks]"), "[Bookmarks]");
+        assert_eq!(decode_bytes(b"\x81"), "\u{81}");
+        let mut bytes = b"[Bookmarks]\r\nSubRep=R\xe9seau\r\n".to_vec();
+        bytes.extend_from_slice(ssh_line("cafe", "192.0.2.80", "22", "").as_bytes());
+        // Not valid UTF-8 (the folder byte is CP1252), so the whole file decodes as CP1252.
+        let imp = parse(&decode_bytes(&bytes));
+        assert_eq!(imp.entries[0].folder, vec!["Réseau"]);
+        assert_eq!(imp.entries[0].name, "cafe");
+        // A BOM left in already-decoded text is ignored too.
+        let imp = parse(&format!(
+            "\u{feff}[Bookmarks]\n{}\n",
+            ssh_line("b", "192.0.2.81", "22", "")
+        ));
+        assert_eq!(imp.entries.len(), 1);
+    }
+
+    #[test]
+    fn session_cap_is_enforced() {
+        let mut text = String::from("[Bookmarks]\n");
+        for i in 0..=MAX_SESSIONS {
+            text.push_str(&format!("s{i}= #109#0%192.0.2.1%22%\n"));
+        }
+        let imp = parse(&text);
+        assert_eq!(imp.entries.len(), MAX_SESSIONS);
+        assert_eq!(imp.skipped.len(), 1);
+        assert_eq!(imp.skipped[0].kind, "limit");
+    }
+
+    #[test]
+    fn arbitrary_input_never_panics() {
+        // Deterministic pseudo-random token soup (xorshift), REG-025.
+        const TOKENS: [&str; 18] = [
+            "[Bookmarks]",
+            "[Bookmarks_1]",
+            "SubRep=",
+            "\\",
+            "=",
+            "#",
+            "%",
+            "\r\n",
+            "\n",
+            "109",
+            "0",
+            "-",
+            " ",
+            "__PIPE__",
+            "__DIE",
+            "é",
+            "\u{1b}",
+            "192.0.2.1",
+        ];
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        for _ in 0..2_000 {
+            let mut s = String::new();
+            for _ in 0..64 {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                s.push_str(TOKENS[(x % TOKENS.len() as u64) as usize]);
+            }
+            let imp = parse(&s);
+            for e in &imp.entries {
+                assert!(check_host(&e.host).is_ok());
+                assert!(e.user.as_deref().is_none_or(|u| check_user(u).is_ok()));
+            }
+            let bytes: Vec<u8> = s.bytes().map(|b| b ^ (x as u8 & 0x80)).collect();
+            let _ = parse(&decode_bytes(&bytes));
+        }
+    }
+}

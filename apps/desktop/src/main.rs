@@ -4,6 +4,7 @@
 
 mod about;
 mod connect;
+mod files_panel;
 mod keys;
 mod terminal_view;
 mod theme;
@@ -33,7 +34,8 @@ actions!(
         ZoomOut,
         ZoomReset,
         Minimize,
-        ToggleSidebar
+        ToggleSidebar,
+        ToggleFiles
     ]
 );
 
@@ -66,6 +68,7 @@ fn bindings(cx: &mut App) {
         KeyBinding::new("cmd-0", ZoomReset, None),
         KeyBinding::new("cmd-m", Minimize, None),
         KeyBinding::new("cmd-b", ToggleSidebar, None),
+        KeyBinding::new("cmd-shift-l", ToggleFiles, None),
     ];
     b.extend([
         KeyBinding::new("cmd-1", SelectTab1, None),
@@ -108,6 +111,7 @@ fn menus(cx: &mut App) {
             MenuItem::action("Actual Size", ZoomReset),
             MenuItem::separator(),
             MenuItem::action("Toggle Sessions Sidebar", ToggleSidebar),
+            MenuItem::action("Toggle Files Panel", ToggleFiles),
         ]),
         Menu::new("Window").items([
             MenuItem::action("Minimize", Minimize),

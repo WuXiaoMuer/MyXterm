@@ -28,8 +28,15 @@ impl SshTarget {
     }
 
     /// Structured `ssh` invocation. `--` ends options, so a destination can never be read as an option.
-    pub fn command(&self) -> Command {
+    /// Options shared by the terminal and the Files panel, so OpenSSH's `%C` resolves to the same control socket.
+    fn shared_options(&self) -> Vec<String> {
         let mut args = Vec::new();
+        if let Some(dir) = control_dir() {
+            args.extend([
+                "-o".to_string(),
+                format!("ControlPath={}/%C", dir.display()),
+            ]);
+        }
         if let Some(p) = self.port {
             args.extend(["-p".to_string(), p.to_string()]);
         }
@@ -39,17 +46,77 @@ impl SshTarget {
         if let Some(i) = &self.identity_file {
             args.extend(["-i".to_string(), i.clone()]);
         }
-        args.push("--".into());
-        args.push(match &self.user {
+        args
+    }
+
+    fn destination(&self) -> String {
+        match &self.user {
             Some(u) => format!("{u}@{}", self.host),
             None => self.host.clone(),
-        });
+        }
+    }
+
+    /// Structured `ssh` invocation. `--` ends options, so a destination can never be read as an option.
+    /// The terminal's connection is an OpenSSH master (private control socket), so the Files panel reuses its
+    /// authentication instead of asking for passwords or MFA codes again.
+    pub fn command(&self) -> Command {
+        let mut args = self.shared_options();
+        if control_dir().is_some() {
+            args.extend([
+                "-o".into(),
+                "ControlMaster=auto".into(),
+                "-o".into(),
+                "ControlPersist=15".into(),
+            ]);
+        }
+        args.push("--".into());
+        args.push(self.destination());
         Command {
             program: Some("/usr/bin/ssh".into()),
             args,
             ..Default::default()
         }
     }
+
+    /// How the Files panel reaches this host through the terminal's connection; `None` without a safe control dir.
+    pub fn files_remote(&self) -> Option<myxterm_files::Remote> {
+        control_dir()?;
+        Some(myxterm_files::Remote {
+            options: self.shared_options(),
+            destination: self.destination(),
+            label: self.label(),
+        })
+    }
+}
+
+/// Private directory for OpenSSH control sockets: owned by the user, mode 0700, short enough for the 104-byte
+/// Unix-socket limit. `None` (multiplexing off) if any check fails; never an unsafe shared location.
+#[cfg(unix)]
+pub fn control_dir() -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    use std::sync::OnceLock;
+    static DIR: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let home = std::path::PathBuf::from(std::env::var_os("HOME")?);
+        let uid = std::fs::metadata(&home).ok()?.uid();
+        let preferred = home.join("Library/Caches/MyXterm/cm");
+        // 41 = "/" + 40-char %C hash; keep well under the 104-byte sun_path limit.
+        let dir = if preferred.as_os_str().len() + 41 < 100 {
+            preferred
+        } else {
+            std::env::temp_dir().join(format!("myxterm-cm-{uid}"))
+        };
+        std::fs::create_dir_all(&dir).ok()?;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).ok()?;
+        let m = std::fs::symlink_metadata(&dir).ok()?;
+        (m.is_dir() && m.uid() == uid && m.mode() & 0o077 == 0).then_some(dir)
+    })
+    .clone()
+}
+
+#[cfg(not(unix))]
+pub fn control_dir() -> Option<std::path::PathBuf> {
+    None // Windows OpenSSH has no ControlMaster; the russh transport (M06) provides sharing there.
 }
 
 fn valid_host(h: &str) -> bool {
@@ -255,6 +322,20 @@ mod tests {
     fn command_uses_structured_args_and_double_dash() {
         let c = parse("ssh -p 2201 tester@127.0.0.1").expect("ok").command();
         assert_eq!(c.program.as_deref(), Some("/usr/bin/ssh"));
-        assert_eq!(c.args, vec!["-p", "2201", "--", "tester@127.0.0.1"]);
+        let n = c.args.len();
+        assert_eq!(&c.args[n - 2..], ["--", "tester@127.0.0.1"]);
+        assert!(c.args.windows(2).any(|w| w == ["-p", "2201"]));
+        assert!(!c.args.iter().any(|a| a.contains("ProxyCommand")));
+        if let Some(dir) = control_dir() {
+            assert!(
+                c.args
+                    .contains(&format!("ControlPath={}/%C", dir.display()))
+            );
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&dir).expect("dir").permissions().mode() & 0o777,
+                0o700
+            );
+        }
     }
 }

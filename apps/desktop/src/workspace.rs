@@ -2,6 +2,7 @@
 
 use crate::about::{self, AboutView};
 use crate::connect::{self, SshTarget};
+use crate::files_panel::FilesPanel;
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
 use crate::theme::{self, c, color, size};
 use crate::*;
@@ -21,6 +22,7 @@ enum Tab {
     Terminal {
         view: Entity<TerminalView>,
         session: Option<String>,
+        files: Option<Entity<FilesPanel>>,
     },
     About(Entity<AboutView>),
 }
@@ -63,6 +65,7 @@ pub struct Workspace {
     banner: Option<String>,
     focus: FocusHandle,
     sidebar_open: bool,
+    files_open: bool,
     store: Option<Store>,
     imported: Vec<Entry>,
     filter: String,
@@ -119,6 +122,7 @@ impl Workspace {
             banner,
             focus: cx.focus_handle(),
             sidebar_open: true,
+            files_open: false,
             store,
             imported,
             filter: String::new(),
@@ -200,7 +204,11 @@ impl Workspace {
                         }
                     });
                 self._subs.push(sub);
-                self.tabs.push(Tab::Terminal { view, session });
+                self.tabs.push(Tab::Terminal {
+                    view,
+                    session,
+                    files: None,
+                });
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -215,11 +223,51 @@ impl Workspace {
             return;
         }
         self.active = i;
+        if self.files_open {
+            self.ensure_files(cx);
+        }
         match &self.tabs[i] {
             Tab::Terminal { view, .. } => window.focus(&view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
         }
         cx.notify();
+    }
+
+    /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
+    fn ensure_files(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal { view, files, .. }) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        if files.is_some() {
+            return;
+        }
+        if let Identity::Ssh(target) = view.read(cx).identity().clone() {
+            *files = Some(cx.new(|cx| FilesPanel::new(&target, cx)));
+        }
+    }
+
+    fn files_dock(&self, cx: &App) -> gpui::AnyElement {
+        match self.tabs.get(self.active) {
+            Some(Tab::Terminal {
+                files: Some(panel), ..
+            }) => panel.clone().into_any_element(),
+            other => {
+                let local = matches!(other, Some(Tab::Terminal { view, .. }) if matches!(view.read(cx).identity(), Identity::Local { .. }));
+                div()
+                    .size_full()
+                    .p_3()
+                    .bg(c(color::SURFACE))
+                    .text_size(px(size::UI_TEXT))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(div().text_size(px(11.0)).font_weight(FontWeight::SEMIBOLD).pb_2().child("FILES"))
+                    .child(if local {
+                        "Files are shown for SSH sessions. This tab is a local shell: use Finder for local files."
+                    } else {
+                        "Open an SSH session to browse its files."
+                    })
+                    .into_any_element()
+            }
+        }
     }
 
     fn close(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -759,7 +807,7 @@ impl Workspace {
             .text_color(c(color::TEXT_TERTIARY))
             .child(div().font_family(theme::MONO_FONT).child(left))
             .child(format!(
-                "{} {}  ·  ⌘B sessions  ·  ⌘K connect  ·  ⌘T new tab",
+                "{} {}  ·  ⌘B sessions  ·  ⌘⇧L files  ·  ⌘K connect",
                 about::NAME,
                 about::version()
             ))
@@ -849,6 +897,13 @@ impl Render for Workspace {
                 ws.sidebar_open = !ws.sidebar_open;
                 cx.notify();
             }))
+            .on_action(cx.listener(|ws, _: &ToggleFiles, _, cx| {
+                ws.files_open = !ws.files_open;
+                if ws.files_open {
+                    ws.ensure_files(cx);
+                }
+                cx.notify();
+            }))
             .on_action(cx.listener(|ws, _: &OpenAbout, window, cx| ws.open_about(window, cx)))
             .on_action(
                 cx.listener(|ws, _: &QuickConnect, window, cx| ws.open_quick_connect(window, cx)),
@@ -872,7 +927,23 @@ impl Render for Workspace {
                                 .child(b),
                         )
                     })
-                    .child(div().flex_1().min_h_0().children(content))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .child(div().flex_1().min_w_0().children(content))
+                            .when(self.files_open, |d| {
+                                d.child(
+                                    div()
+                                        .w(px(340.0))
+                                        .flex_none()
+                                        .border_l_1()
+                                        .border_color(c(color::SEPARATOR))
+                                        .child(self.files_dock(cx)),
+                                )
+                            }),
+                    )
                     .child(self.status_bar(cx)),
             )
             .when_some(self.quick_box(cx), |d, q| d.child(q))
