@@ -839,6 +839,18 @@ impl Workspace {
         self.close(ti, window, cx);
     }
 
+    /// Gives keyboard focus back to the active tab's focused pane (or the tab's own view) without other side effects.
+    fn refocus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => window.focus(&t.pane().view.focus_handle(cx), cx),
+            Some(Tab::Home) => window.focus(&self.home_focus, cx),
+            Some(Tab::Credentials(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
+            _ => window.focus(&self.focus, cx),
+        }
+    }
+
     fn activate(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         if i >= self.tabs.len() {
             return;
@@ -1821,7 +1833,10 @@ impl Workspace {
                 .when(enabled, |d| {
                     d.cursor_pointer()
                         .hover(|s| s.bg(c(color::HOVER)))
-                        .on_click(cx.listener(move |_, _, window, cx| {
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            // A toolbar click must not leave the keyboard nowhere: refocus the active pane first,
+                            // so pane-level actions (Find) reach it and typing continues where it was.
+                            ws.refocus_active(window, cx);
                             window.dispatch_action(action.boxed_clone(), cx)
                         }))
                 })
@@ -3504,6 +3519,7 @@ impl Workspace {
                             )
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
+                                ws.refocus_active(window, cx);
                                 window.dispatch_action(action(), cx);
                                 cx.notify();
                             })),
