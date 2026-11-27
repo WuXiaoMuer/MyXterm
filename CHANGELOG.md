@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Tunnels tab (Shell > Tunnels, palette): saved local / remote / SOCKS forwards through a saved session or user@host; Start/Stop, live state (Up, reconnecting, failed with reason), conflict warnings, Open in browser for web targets, autostart (never for PROD). Tunnels keep running when the tab is closed. Verified against a lab VM: banner read through the forward, no ssh left after Stop.
 - Command palette (⌘⇧P / Ctrl+Shift+P, Shell > Command Palette…): one fuzzy list of every command and every saved or ~/.ssh/config host; typing user@host offers "Connect to …"; ↑↓ ↩ esc. The main menu and the palette share one command list (unit-tested: unique ids, no ⌘ shortcuts off macOS). Quit asks first when sessions are live.
 - Close guard: closing tabs that still hold live sessions asks first ("N live sessions will be disconnected"); PROD needs a click, Enter never confirms there. Tab right-click: Duplicate tab (SSH reuses the connection), Split right, Close, Close other tabs, Close tabs to the right.
 - Command toolbar in the tab bar (MobaXterm's ribbon, compact): Split right, Split down, Change layout, Multi-input (highlighted while on), Find, Files panel, Credentials, each with a tooltip showing its shortcut; and a main menu (☰) listing every command by section with shortcuts. It is the menu on Windows/Linux, where GPUI has no native menu bar.

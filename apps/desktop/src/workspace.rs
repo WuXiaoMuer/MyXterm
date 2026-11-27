@@ -9,6 +9,7 @@ use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
+use crate::tunnels_view::TunnelsView;
 use crate::*;
 use gpui::{
     AnyView, App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, MouseButton,
@@ -80,6 +81,7 @@ enum Tab {
     Terminal(TermTab),
     About(Entity<AboutView>),
     Credentials(Entity<CredentialsView>),
+    Tunnels(Entity<TunnelsView>),
 }
 
 impl Tab {
@@ -94,6 +96,7 @@ impl Tab {
             }
             Tab::About(_) => "About MyXterm".into(),
             Tab::Credentials(_) => "Credentials".into(),
+            Tab::Tunnels(_) => "Tunnels".into(),
             Tab::Home => "Hosts".into(),
         }
     }
@@ -102,6 +105,7 @@ impl Tab {
         match self {
             Tab::About(v) => Some(v.clone().into()),
             Tab::Credentials(v) => Some(v.clone().into()),
+            Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
         }
     }
@@ -111,6 +115,7 @@ impl Tab {
             Tab::Home => "home",
             Tab::About(_) => "info",
             Tab::Credentials(_) => "key",
+            Tab::Tunnels(_) => "link",
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
@@ -208,6 +213,8 @@ pub struct Workspace {
     broadcast_armed: bool,
     /// Tabs waiting for "close anyway?" because they hold live sessions.
     pending_close: Option<Vec<usize>>,
+    /// The tunnel manager outlives its tab: closing the tab never stops running tunnels.
+    tunnels: Option<Entity<TunnelsView>>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
     pending_quit: bool,
     /// Command palette (⌘⇧P / Ctrl+Shift+P): commands and hosts in one fuzzy list.
@@ -300,6 +307,7 @@ impl Workspace {
             broadcast_armed: false,
             pending_close: None,
             pending_quit: false,
+            tunnels: None,
             palette: None,
             close_focus: cx.focus_handle(),
             menu: None,
@@ -733,6 +741,7 @@ impl Workspace {
             Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         cx.notify();
@@ -887,6 +896,37 @@ impl Workspace {
         }
         let view = cx.new(|cx| CredentialsView::new(usage, cx));
         self.tabs.push(Tab::Credentials(view));
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    fn session_snapshot(&self) -> Vec<Entry> {
+        self.store
+            .iter()
+            .flat_map(|s| s.entries())
+            .chain(self.imported.iter())
+            .cloned()
+            .collect()
+    }
+
+    fn open_tunnels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let sessions = self.session_snapshot();
+        let view = match &self.tunnels {
+            Some(v) => {
+                v.update(cx, |v, cx| v.set_sessions(sessions, cx));
+                v.clone()
+            }
+            None => {
+                let v = cx.new(|cx| TunnelsView::new(sessions, cx));
+                self.tunnels = Some(v.clone());
+                v
+            }
+        };
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Tunnels(_))) {
+            self.activate(i, window, cx);
+            return;
+        }
+        self.tabs.push(Tab::Tunnels(view));
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
@@ -1781,6 +1821,7 @@ impl Workspace {
             }
             Some(Tab::About(_)) => left = left.child("About"),
             Some(Tab::Credentials(_)) => left = left.child("Credentials"),
+            Some(Tab::Tunnels(_)) => left = left.child("Tunnels"),
             Some(Tab::Home) => {
                 let total =
                     self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
@@ -1898,6 +1939,7 @@ impl Render for Workspace {
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
+            .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {
                 // Quit asks first when sessions are live (same guard as closing tabs).
                 let all: Vec<usize> = (0..ws.tabs.len()).collect();

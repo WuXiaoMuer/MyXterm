@@ -14,6 +14,7 @@ mod session_editor;
 mod terminal_view;
 mod text_input;
 mod theme;
+mod tunnels_view;
 mod workspace;
 
 use gpui::{
@@ -58,7 +59,8 @@ actions!(
         ToggleMultiInput,
         Find,
         OpenCredentials,
-        OpenPalette
+        OpenPalette,
+        OpenTunnels
     ]
 );
 
@@ -147,6 +149,7 @@ fn menus(cx: &mut App) {
             MenuItem::action("Hosts", ShowHosts),
             MenuItem::action("Command Palette…", OpenPalette),
             MenuItem::action("Credentials", OpenCredentials),
+            MenuItem::action("Tunnels", OpenTunnels),
             MenuItem::action("New Session…", NewSession),
             MenuItem::action("Edit Session…", EditSession),
             MenuItem::action("Duplicate Session", DuplicateSession),
