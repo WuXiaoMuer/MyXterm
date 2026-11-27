@@ -83,6 +83,11 @@ pub enum Identity {
         host: String,
         port: u16,
     },
+    /// Mosh through the external client (PROTO-002): `user@host[:port]` and the command, reused by splits.
+    Mosh {
+        label: String,
+        launch: Command,
+    },
 }
 
 impl Identity {
@@ -95,6 +100,7 @@ impl Identity {
                 port.rsplit(['/', '\\']).next().unwrap_or(port).to_string()
             }
             Identity::Telnet { host, port } => format!("telnet {host}:{port}"),
+            Identity::Mosh { label, .. } => label.clone(),
         }
     }
 
@@ -644,6 +650,12 @@ impl TerminalView {
                     color::SEPARATOR_STRONG,
                 )
             }
+            Identity::Mosh { label, .. } => (
+                "MOSH",
+                color::ACCENT,
+                format!("{label}  ·  mosh over SSH + UDP (reported)"),
+                color::SEPARATOR_STRONG,
+            ),
             Identity::Serial { port, settings, .. } => (
                 "SERIAL",
                 color::ACCENT,

@@ -1467,10 +1467,18 @@ id = "PROTO-002"
 name = "Mosh via external mosh-client"
 area = "protocols"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.2"
+notes = "2026-11-27 (feature/sess-111-protocols): Mosh session type (host, user, SSH port, key file). Runs the system mosh in a PTY tab as `mosh --ssh=<ssh -p N [-i key]> -- user@host`; the --ssh value is one argv element built from validated fields only (strict character set, jump hosts refused). mosh is looked up on PATH plus Homebrew/MacPorts/Snap dirs; its dir is prepended to PATH and a UTF-8 locale set when missing. Missing mosh = banner with per-OS install hint (Windows: use WSL). MOSH identity strip and status bar; splits/duplicates start another mosh. Unit-tested argv building and validation. Not verified against a real mosh-server (mosh is not installed on the dev Mac)."
+acceptance = '''
+1. A Mosh session opens a terminal tab running the system mosh with structured arguments; the identity strip says MOSH. [macOS, Linux]
+2. When mosh isn't installed, opening the session shows an install hint for the OS and opens no tab; on Windows the hint points to WSL. [all]
+3. The --ssh value is built only from validated fields (port, key path in a strict character set); free text never reaches it. [all]
+4. Roaming (network change) keeps the session alive; verified against a real mosh-server. [macOS, Linux]
+(Acceptance drafted 2026-11-27 with the implementation; lead to confirm. 1-3 implemented, 4 not verified.)
+'''
 
 [[feature]]
 id = "TOOL-001"
@@ -1949,8 +1957,8 @@ id = "TERM-111"
 name = "Auto-detected local shell profiles (WSL distros, Git-Bash, MSYS2, Cygwin, PowerShell 7/5, cmd, zsh/fish/nushell) with default-shell picker"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 acceptance = '''
@@ -1961,7 +1969,7 @@ acceptance = '''
 Regression requirements: REG-019, REG-042
 '''
 wave = 2
-notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells."
+notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells. 2026-11-27 (feature/sess-111-protocols): apps/desktop/src/shells.rs. Detection on demand off the UI thread (session editor, Local shell type): /etc/shells + zsh/bash/fish/nu/pwsh on PATH and Homebrew dirs (Unix); PowerShell 7, Windows PowerShell, cmd, Git Bash, MSYS2, Cygwin and WSL distros via `wsl.exe -l -q` (UTF-16LE) on Windows. Shell chip picker in Basic settings (default = current behaviour); the choice is stored per session (`shell`, `wsl_distro`, serde defaults) and re-checked at open time (absolute, executable; WSL name charset); a vanished shell falls back to the default with a banner notice. WSL opens as `wsl.exe -d <name>` (+ `--cd` for ~ or absolute Linux paths). Splits and duplicates reuse the session's shell. Unit tests: /etc/shells and wsl -l -q samples, args per shell, open-time validation. Not done: a global default-shell setting for unsaved local tabs (acceptance 3 is per session only); Windows detection not verified on a real machine (CI builds only)."
 
 [[feature]]
 id = "TERM-112"
@@ -2640,10 +2648,20 @@ id = "SESS-111"
 name = "Open imported RDP/VNC sessions in the system client (mstsc, Windows App, desktop client) with structured args, no password on the command line"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 source = "ARCH-001 §2"
 wave = 2
+notes = "2026-11-27 (feature/sess-111-protocols): RDP and VNC session types (editor tiles, desktop/monitor icons, cards and rows). Launch per OS in apps/desktop/src/remote_desktop.rs: macOS RDP = temporary .rdp file opened with /usr/bin/open (Windows App / Microsoft Remote Desktop; Homebrew sdl-freerdp/xfreerdp when no Microsoft app), macOS VNC = open vnc://host:port (Screen Sharing); Windows RDP = System32\\mstsc.exe <file.rdp> /v:host:port, Windows VNC = TigerVNC/RealVNC/TightVNC/UltraVNC from Program Files or PATH; Linux RDP = Remmina, else sdl-freerdp3/sdl-freerdp/xfreerdp3/xfreerdp (/v /u, /cert:tofu only when ticked), Linux VNC = vncviewer host::port, else Remmina. No terminal tab; outcome or precise reason in the banner; PROD needs a second open. Optional SSH tunnel through a saved SSH session (Tunnels engine, local forward on a free loopback port, keys/agent only; closes when the spawned client exits, or at quit for clients started through open). .rdp file: address, user name, screen mode only, private dir 0700, file 0600, deleted 20 s after launch, stale files swept. Unit tests: argv per OS and client, .rdp content, validation, no password in args or file. Not done: importing RDP/VNC sessions from MobaXterm/PuTTY/SecureCRT, RD Gateway, multi-monitor; macOS verified 2026-11-27 on the dev Mac: open vnc://127.0.0.1:59001 started Screen Sharing, which tried that address; the generated .rdp opened in Windows App, which tried 127.0.0.1:59002 without importing a saved device; the .rdp file was gone 22 s after launch. Windows and Linux launches not verified (unit-tested argv only); SSH-tunnel launch not verified end to end."
+acceptance = '''
+1. RDP and VNC sessions can be created in the session editor (host, port, RDP user name, full screen, FreeRDP trust-on-first-use, optional SSH tunnel through a saved SSH session) and show their own icon in the sidebar, Hosts cards and palette. [all]
+2. Opening one starts the platform client with a structured argument vector and creates no terminal tab: macOS Windows App via a generated .rdp file / Screen Sharing via vnc://; Windows mstsc.exe / an installed VNC viewer; Linux Remmina, FreeRDP or vncviewer. A missing client is reported with what to install. [all]
+3. No password is ever written to the .rdp file or passed as an argument; the .rdp file lives in a private per-user directory (0600 on Unix) and is deleted after launch. [all]
+4. Opening a PROD RDP/VNC session asks for one confirmation (open it again) before the client starts. [all]
+5. With "via SSH", a local forward to host:port is started through the chosen SSH session and the client connects to 127.0.0.1:<port>; a tunnel failure is reported and no client starts. [all]
+6. MobaXterm / PuTTY / SecureCRT imports bring RDP and VNC sessions in as these types. [all]
+(Acceptance drafted 2026-11-27 with the implementation; lead to confirm. 1-5 implemented, 6 not yet.)
+'''
 
 # Added 2026-11-27 from docs/research/GAP_ANALYSIS_2026-11-27.md §5 (lead-approved).
 [[feature]]

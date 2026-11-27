@@ -37,11 +37,35 @@ pub enum Kind {
     Serial,
     /// Telnet (cleartext): `host`, and `port` (default 23).
     Telnet,
+    /// Remote Desktop, opened in the system client (SESS-111): `host`, `user`, `port` (default 3389), `desktop`.
+    Rdp,
+    /// VNC, opened in the system viewer (SESS-111): `host`, `port` (default 5900), `desktop`.
+    Vnc,
+    /// Mosh through the external `mosh` client (PROTO-002): `host`, `user`, `port` (the SSH port, default 22).
+    Mosh,
 }
 
 impl Kind {
     pub fn is_default(&self) -> bool {
         *self == Kind::Ssh
+    }
+
+    /// Display name ("SSH", "RDP" …).
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Ssh => "SSH",
+            Kind::Local => "Local shell",
+            Kind::Serial => "Serial",
+            Kind::Telnet => "Telnet",
+            Kind::Rdp => "RDP",
+            Kind::Vnc => "VNC",
+            Kind::Mosh => "Mosh",
+        }
+    }
+
+    /// RDP or VNC: opened in an external client, never in a terminal tab.
+    pub fn is_remote_desktop(self) -> bool {
+        matches!(self, Kind::Rdp | Kind::Vnc)
     }
 }
 
@@ -51,6 +75,10 @@ fn is_false(b: &bool) -> bool {
 
 /// Default telnet port.
 pub const TELNET_PORT: u16 = 23;
+/// Default Remote Desktop port.
+pub const RDP_PORT: u16 = 3389;
+/// Default VNC port (display :0).
+pub const VNC_PORT: u16 = 5900;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -190,6 +218,29 @@ impl SshOptions {
     }
 }
 
+/// RDP / VNC settings (SESS-111). The client asks for the password itself: MyXterm never writes one to a file or a
+/// command line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct DesktopOptions {
+    /// Id of a saved SSH session whose connection carries a local forward to `host:port`; the client then connects
+    /// to `127.0.0.1:<local port>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tunnel_via: Option<String>,
+    /// RDP: full screen instead of a window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fullscreen: bool,
+    /// FreeRDP clients only: accept the server certificate on first use (`/cert:tofu`). Off unless ticked.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cert_tofu: bool,
+}
+
+impl DesktopOptions {
+    pub fn is_default(&self) -> bool {
+        *self == DesktopOptions::default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -228,6 +279,15 @@ pub struct Entry {
     /// Local shell sessions: start directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub working_dir: Option<String>,
+    /// Local shell sessions: absolute path of the shell (TERM-111); `None` = the platform default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<String>,
+    /// Local shell sessions on Windows: a WSL distribution, opened as `wsl.exe -d <name>`; wins over `shell`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wsl_distro: Option<String>,
+    /// RDP / VNC sessions.
+    #[serde(default, skip_serializing_if = "DesktopOptions::is_default")]
+    pub desktop: DesktopOptions,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
     #[serde(skip)]
@@ -239,10 +299,44 @@ impl Entry {
     pub fn label(&self) -> String {
         match self.kind {
             Kind::Local => {
-                return match &self.working_dir {
-                    Some(d) => format!("local · {d}"),
-                    None => "local shell".into(),
+                let shell = match (&self.wsl_distro, &self.shell) {
+                    (Some(d), _) => Some(format!("WSL {d}")),
+                    (None, Some(s)) => Some(
+                        s.rsplit(['/', '\\'])
+                            .next()
+                            .unwrap_or(s)
+                            .trim_end_matches(".exe")
+                            .to_string(),
+                    ),
+                    (None, None) => None,
                 };
+                return match (shell, &self.working_dir) {
+                    (Some(s), Some(d)) => format!("{s} · {d}"),
+                    (Some(s), None) => s,
+                    (None, Some(d)) => format!("local · {d}"),
+                    (None, None) => "local shell".into(),
+                };
+            }
+            Kind::Rdp | Kind::Vnc => {
+                let (scheme, default) = if self.kind == Kind::Rdp {
+                    ("rdp", RDP_PORT)
+                } else {
+                    ("vnc", VNC_PORT)
+                };
+                let user = match (&self.user, self.kind) {
+                    (Some(u), Kind::Rdp) => format!("{u}@"),
+                    _ => String::new(),
+                };
+                let via = if self.desktop.tunnel_via.is_some() {
+                    " · via SSH"
+                } else {
+                    ""
+                };
+                return format!(
+                    "{scheme} {user}{}:{}{via}",
+                    self.host,
+                    self.port.unwrap_or(default)
+                );
             }
             Kind::Serial => {
                 let port = if self.serial.port.is_empty() {
@@ -255,9 +349,12 @@ impl Entry {
             Kind::Telnet => {
                 return format!("telnet {}:{}", self.host, self.port.unwrap_or(TELNET_PORT));
             }
-            Kind::Ssh => {}
+            Kind::Ssh | Kind::Mosh => {}
         }
         let mut s = String::new();
+        if self.kind == Kind::Mosh {
+            s.push_str("mosh ");
+        }
         if let Some(u) = &self.user {
             s.push_str(u);
             s.push('@');
@@ -710,6 +807,61 @@ mod tests {
         tel2.port = Some(2001);
         assert_eq!(tel2.label(), "telnet ts1.lab.example:2001");
         assert!(r.get(&ser_id).expect("s").matches("usbserial"));
+    }
+
+    #[test]
+    fn desktop_mosh_and_shell_fields_round_trip_and_stay_clean() {
+        let p = tmp("desktop-mosh-shell");
+        let mut s = Store::load(&p).expect("load");
+        let mut rdp = entry("jump-win", "win01.lab.example", Some("ops"), None);
+        rdp.kind = Kind::Rdp;
+        rdp.desktop.tunnel_via = Some("s-bastion".into());
+        rdp.desktop.fullscreen = true;
+        let rdp_id = s.add(rdp).expect("add");
+        let mut vnc = entry("kvm", "192.0.2.30", None, Some(5901));
+        vnc.kind = Kind::Vnc;
+        let vnc_id = s.add(vnc).expect("add");
+        let mut mosh = entry("roam", "dev.example", Some("me"), Some(2222));
+        mosh.kind = Kind::Mosh;
+        let mosh_id = s.add(mosh).expect("add");
+        let mut fish = entry("fish", "", None, None);
+        fish.kind = Kind::Local;
+        fish.shell = Some("/opt/homebrew/bin/fish".into());
+        let fish_id = s.add(fish).expect("add");
+        let mut wsl = entry("ubuntu", "", None, None);
+        wsl.kind = Kind::Local;
+        wsl.wsl_distro = Some("Ubuntu-24.04".into());
+        wsl.working_dir = Some("~/src".into());
+        let wsl_id = s.add(wsl).expect("add");
+
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("kind = \"rdp\"") && text.contains("kind = \"vnc\""));
+        assert!(text.contains("kind = \"mosh\""));
+        assert!(text.contains("tunnel_via = \"s-bastion\""));
+        assert!(!text.contains("cert_tofu"), "defaults are not written");
+        assert!(
+            !text
+                .lines()
+                .any(|l| l.to_lowercase().starts_with("password")),
+            "{text}"
+        );
+
+        let r = Store::load(&p).expect("reload");
+        let rdp = r.get(&rdp_id).expect("rdp");
+        assert_eq!(rdp.kind, Kind::Rdp);
+        assert!(rdp.desktop.fullscreen && !rdp.desktop.cert_tofu);
+        assert_eq!(rdp.label(), "rdp ops@win01.lab.example:3389 · via SSH");
+        assert_eq!(r.get(&vnc_id).expect("vnc").label(), "vnc 192.0.2.30:5901");
+        assert_eq!(
+            r.get(&mosh_id).expect("mosh").label(),
+            "mosh me@dev.example:2222"
+        );
+        assert_eq!(r.get(&fish_id).expect("fish").label(), "fish");
+        assert_eq!(
+            r.get(&wsl_id).expect("wsl").label(),
+            "WSL Ubuntu-24.04 · ~/src"
+        );
+        assert!(Kind::Rdp.is_remote_desktop() && !Kind::Mosh.is_remote_desktop());
     }
 
     #[test]
