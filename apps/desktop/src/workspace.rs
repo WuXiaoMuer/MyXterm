@@ -33,6 +33,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 mod command_bar;
 #[path = "settings_page.rs"]
 mod settings_page;
+#[path = "toasts.rs"]
+pub(crate) mod toasts;
 use command_bar::MENU_IDS;
 
 struct PaletteState {
@@ -293,7 +295,12 @@ pub struct Workspace {
     rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
     quick: Option<QuickConnectBox>,
+    /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
+    /// A confirmation ("Moved to …"): shown as a toast, never as a banner.
+    info: Option<String>,
+    toasts: Vec<toasts::Toast>,
+    toast_seq: u64,
     /// Demo mode (invented inventory): shown as a DEMO plate in the status bar.
     demo: bool,
     focus: FocusHandle,
@@ -434,6 +441,9 @@ impl Workspace {
             active: 0,
             quick: None,
             banner,
+            info: None,
+            toasts: Vec::new(),
+            toast_seq: 0,
             demo,
             focus: cx.focus_handle(),
             sidebar_open: true,
@@ -647,7 +657,12 @@ impl Workspace {
             None => {
                 let l = cx.new(crate::remote_desktop::Launcher::new);
                 let sub = cx.subscribe(&l, |ws, _, n: &crate::remote_desktop::Notice, cx| {
-                    ws.banner = Some(n.0.clone());
+                    // Launcher notes can be either ("Opened …" / "No app opens .rdp files"): sort by wording.
+                    if crate::workspace::toasts::is_warning(&n.0) {
+                        ws.banner = Some(n.0.clone());
+                    } else {
+                        ws.info = Some(n.0.clone());
+                    }
                     cx.notify();
                 });
                 self._subs.push(sub);
@@ -2537,6 +2552,9 @@ impl Render for Workspace {
                 eprintln!("startup: first render in {:?}", t0.elapsed());
             }
         });
+        if let Some(text) = self.info.take() {
+            self.push_toast(text, cx);
+        }
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
             Some(Tab::Settings) => Some(self.settings_page(cx)),
@@ -2557,6 +2575,8 @@ impl Render for Workspace {
             .flex_col()
             .bg(c(color::TERMINAL))
             .font_family(theme::UI_FONT)
+            // DES-007 R2 #1: the base size for everything that doesn't set one (GPUI's default is ~16 px).
+            .text_size(px(size::UI_TEXT))
             // Inherited by every text below: no ligatures anywhere (hosts, ports and commands are facts).
             .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
@@ -2765,6 +2785,7 @@ impl Render for Workspace {
             .when_some(self.close_box(cx), |d, b| d.child(b))
             .when_some(self.palette_box(cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
+            .children(self.toast_stack(cx))
     }
 }
 
@@ -2798,6 +2819,16 @@ pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     })
 }
 
+/// The mark colour (bands, card edges, summary squares) for an environment's text colour (DES-007 R2 #3).
+pub(crate) fn mark_of(col: u32) -> u32 {
+    match col {
+        color::PROD => color::PROD_MARK,
+        color::STG => color::STG_MARK,
+        color::LAB => color::LAB_MARK,
+        other => other,
+    }
+}
+
 pub(crate) fn env_label(env: &str) -> String {
     match env.to_lowercase().as_str() {
         "production" => "PROD".into(),
@@ -2817,7 +2848,7 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
     .flex_none()
     .overflow_hidden();
     Some(match pattern {
-        Pattern::Solid => base.bg(c(col)).into_any_element(),
+        Pattern::Solid => base.bg(c(mark_of(col))).into_any_element(),
         Pattern::Hatched | Pattern::Dotted => {
             let (on, off) = if pattern == Pattern::Hatched {
                 (6.0, 3.0)
@@ -2834,7 +2865,7 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
                 } else {
                     div().h_full().w(px(on))
                 };
-                d = d.child(seg.flex_none().bg(c(col)));
+                d = d.child(seg.flex_none().bg(c(mark_of(col))));
             }
             d.into_any_element()
         }
@@ -3010,7 +3041,11 @@ impl Workspace {
                 }
             };
             let _ = this.update(cx, |ws, cx| {
-                ws.banner = Some(message);
+                if toasts::is_warning(&message) {
+                    ws.banner = Some(message);
+                } else {
+                    ws.info = Some(message);
+                }
                 cx.notify();
             });
         })
@@ -3071,7 +3106,10 @@ impl Workspace {
                     .hover(|s| s.bg(c(color::HOVER))),
                 ButtonKind::Ghost => d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT))),
             })
-            .child(icon(icon_name, 16.0, icon_col))
+            // An empty icon name means a text-only button (DES-007 R2 #4: only the primary keeps its icon).
+            .when(!icon_name.is_empty(), |d| {
+                d.child(icon(icon_name, 16.0, icon_col))
+            })
             .child(label)
     }
 
@@ -3089,7 +3127,7 @@ impl Workspace {
         let selected = self.selected.as_deref() == Some(e.id.as_str());
         let light = theme::theme() == theme::Theme::Light;
         let entry = e.clone();
-        let edge = env_style(e.environment.as_deref()).map(|(col, _)| col);
+        let edge = env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col));
         focusable(div().id(("host-card", key)))
             .w(px(264.0))
             .h(px(68.0))
@@ -3411,7 +3449,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap(px(5.0))
-                    .child(div().size(px(6.0)).rounded(px(1.0)).bg(c(col)))
+                    .child(div().size(px(6.0)).rounded(px(1.0)).bg(c(mark_of(col))))
                     .child(format!("{n} {word}")),
             );
         }
@@ -3546,20 +3584,22 @@ impl Workspace {
                 .flex_col()
                 .child(
                     div()
-                        .h(px(26.0))
+                        .h(px(28.0))
                         .flex_none()
                         .px_2()
                         .flex()
                         .items_center()
                         .gap_3()
-                        .text_size(px(size::CAPTION))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(c(color::TEXT_SECONDARY))
+                        .border_b_1()
+                        .border_color(c(color::SEPARATOR))
+                        .text_size(px(size::UI_SECONDARY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(color::TEXT_TERTIARY))
                         .child(div().w(px(size::BAND)).flex_none())
-                        .child(div().w(px(244.0)).flex_none().child("NAME"))
-                        .child(div().flex_1().min_w_0().child("ADDRESS"))
-                        .child(div().w(px(200.0)).flex_none().child("FOLDER"))
-                        .child(div().w(px(64.0)).flex_none().child("ENV")),
+                        .child(div().w(px(244.0)).flex_none().child("Name"))
+                        .child(div().flex_1().min_w_0().child("Address"))
+                        .child(div().w(px(200.0)).flex_none().child("Folder"))
+                        .child(div().w(px(84.0)).flex_none().child("Environment")),
                 )
                 .child(
                     gpui::uniform_list(
@@ -3960,7 +4000,7 @@ impl Workspace {
         if let Some(store) = self.store.as_mut() {
             match store.move_to(&[id.to_string()], folder) {
                 Ok(n) if n > 0 => {
-                    self.banner = Some(format!(
+                    self.info = Some(format!(
                         "Moved to {}.",
                         if folder.is_empty() {
                             "the top level".to_string()
@@ -3996,18 +4036,8 @@ impl Workspace {
     /// The banner (DES-007 §5.10): Info is a quiet neutral bar; Warn ("couldn't…", "can't…", "failed…") is a
     /// tint with a glyph. Both can be dismissed; neither shouts.
     fn banner_bar(&self, text: String, cx: &mut Context<Self>) -> impl IntoElement {
-        let lower = text.to_lowercase();
-        let warn = [
-            "couldn't",
-            "can't",
-            "cannot",
-            "failed",
-            "error",
-            "not saved",
-            "refused",
-        ]
-        .iter()
-        .any(|w| lower.contains(w));
+        // Banners are warnings only; confirmations are toasts (typed at the call site, DES-007 R2).
+        let warn = true;
         div()
             .h(px(30.0))
             .flex_none()
@@ -4160,7 +4190,7 @@ impl Workspace {
             }
         }
         if ids.len() > 50 {
-            self.banner = Some(format!(
+            self.info = Some(format!(
                 "Opened the first 50 of {} sessions in this folder.",
                 ids.len()
             ));
@@ -4685,7 +4715,7 @@ impl Workspace {
                                             }
                                         }
                                     }
-                                    ws.banner = Some(format!(
+                                    ws.info = Some(format!(
                                         "Folder removed; {moved} session(s) moved up one level."
                                     ));
                                 }
@@ -5389,7 +5419,7 @@ impl Workspace {
             .map(|p| p.view.clone())
             .collect();
         if down.is_empty() {
-            self.banner = Some("No dropped sessions in this tab.".into());
+            self.info = Some("No dropped sessions in this tab.".into());
             cx.notify();
             return;
         }

@@ -694,12 +694,28 @@ impl SessionEditor {
         cx.stop_propagation();
     }
 
+    /// Field label (DES-007 §5.6): 12/500 secondary; "required" spelled out instead of an asterisk.
     fn label(text: &'static str) -> gpui::Div {
+        let (name, required) = match text.strip_suffix(" *") {
+            Some(n) => (n, true),
+            None => (text, false),
+        };
         div()
-            .text_size(px(11.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(color::TEXT_TERTIARY))
-            .child(text)
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_size(px(size::UI_SECONDARY))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(color::TEXT_SECONDARY))
+            .child(name)
+            .when(required, |d| {
+                d.child(
+                    div()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("required"),
+                )
+            })
     }
 
     fn field(label: &'static str, input: &Entity<TextInput>) -> gpui::Div {
@@ -812,7 +828,7 @@ impl SessionEditor {
     fn type_tile(&self, kind: Kind, cx: &mut Context<Self>) -> gpui::AnyElement {
         let (id, text, sub) = match kind {
             Kind::Ssh => ("kind-ssh", "SSH", "terminal + files"),
-            Kind::Local => ("kind-local", "Local shell", crate::platform::local_label()),
+            Kind::Local => ("kind-local", "Local", crate::platform::local_label()),
             Kind::Serial => ("kind-serial", "Serial", "console port"),
             Kind::Telnet => ("kind-telnet", "Telnet", "unencrypted"),
             Kind::Mosh => ("kind-mosh", "Mosh", "roaming SSH"),
@@ -1104,7 +1120,7 @@ impl SessionEditor {
                             .bg(c(color::RAISED))
                             .cursor_pointer()
                             .hover(|s| s.bg(c(color::HOVER)))
-                            .text_size(px(11.0))
+                            .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_SECONDARY))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let f = f2.clone();
@@ -1237,7 +1253,7 @@ impl SessionEditor {
             .child(row)
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(size::UI_SECONDARY))
                     .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
                     .child(if missing {
                         "This session's credential no longer exists. Pick another or use keys."
@@ -1253,7 +1269,7 @@ impl SessionEditor {
                 d.child(
                     div()
                         .id("engine-hint")
-                        .text_size(px(11.0))
+                        .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::WARN))
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -1397,7 +1413,12 @@ impl SessionEditor {
                     ),
             )
             .child(found)
-            .children(status.map(|(t, col)| div().text_size(px(11.0)).text_color(c(col)).child(t)))
+            .children(status.map(|(t, col)| {
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(col))
+                    .child(t)
+            }))
             .child(
                 div()
                     .flex()
@@ -1588,7 +1609,7 @@ impl SessionEditor {
                     .child(vias)
                     .child(
                         div()
-                            .text_size(px(11.0))
+                            .text_size(px(size::UI_SECONDARY))
                             .text_color(c(if missing {
                                 color::WARN
                             } else {
@@ -1600,7 +1621,7 @@ impl SessionEditor {
             .when(rdp, |d| d.child(checks))
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(client),
             )
@@ -1680,7 +1701,7 @@ impl SessionEditor {
             .child(row)
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(size::UI_SECONDARY))
                     .text_color(c(if saved_missing {
                         color::WARN
                     } else {
@@ -1782,7 +1803,7 @@ impl Render for SessionEditor {
                         .flex()
                         .items_center()
                         .gap_1()
-                        .text_size(px(11.0))
+                        .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::WARN))
                         .child(icon("lock", 12.0, color::WARN))
                         .child(
@@ -1897,7 +1918,7 @@ impl Render for SessionEditor {
                             .rounded(px(4.0))
                             .cursor_pointer()
                             .hover(|s| s.bg(c(color::HOVER)))
-                            .text_size(px(11.0))
+                            .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_SECONDARY))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.write_to_clipboard(ClipboardItem::new_string(p2.clone()));
@@ -1923,11 +1944,16 @@ impl Render for SessionEditor {
                 div()
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key))
-                    .w(px(760.0))
+                    // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
+                    .w(px(680.0))
                     .max_w(gpui::relative(0.94))
-                    .bg(c(color::SURFACE))
+                    .bg(c(if theme::theme() == theme::Theme::Light {
+                        color::SURFACE
+                    } else {
+                        color::RAISED
+                    }))
                     .border_1()
-                    .border_color(c(color::SEPARATOR_STRONG))
+                    .border_color(c(color::BORDER))
                     .rounded(px(size::R_XL))
                     .shadow(theme::elevation(3))
                     .overflow_hidden()
@@ -1951,7 +1977,7 @@ impl Render for SessionEditor {
                                     .overflow_hidden()
                                     .whitespace_nowrap()
                                     .text_ellipsis()
-                                    .text_size(px(16.0))
+                                    .text_size(px(15.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(c(color::TEXT))
                                     .child(title),
@@ -2033,7 +2059,7 @@ impl Render for SessionEditor {
                                             .flex()
                                             .items_center()
                                             .gap_3()
-                                            .text_size(px(11.0))
+                                            .text_size(px(size::UI_SECONDARY))
                                             .text_color(c(color::TEXT_TERTIARY))
                                             .child(
                                                 div()
@@ -2066,7 +2092,7 @@ impl Render for SessionEditor {
                                     .child(
                                         Workspace::button_kind(
                                             "ed-cancel",
-                                            "close",
+                                            "",
                                             "Cancel",
                                             crate::workspace::ButtonKind::Ghost,
                                         )
@@ -2075,10 +2101,9 @@ impl Render for SessionEditor {
                                         ),
                                     )
                                     .child(
-                                        Workspace::button("ed-save", "check", "Save", false)
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.save(false, cx)),
-                                            ),
+                                        Workspace::button("ed-save", "", "Save", false).on_click(
+                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                        ),
                                     )
                                     .child(
                                         Workspace::button(

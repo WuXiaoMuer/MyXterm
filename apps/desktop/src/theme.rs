@@ -150,6 +150,9 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             LAB => 0x0A6B5F,
             BROADCAST => 0xA3166F,
             ON_FILL => 0xFFFFFF,
+            PROD_MARK => 0xD9363C,
+            STG_MARK => 0xB87A00,
+            LAB_MARK => 0x0E8A7A,
             other => other,
         },
         Theme::HighContrast => match role {
@@ -179,6 +182,9 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             LAB => 0x6FF0F0,
             BROADCAST => 0xFF8AD8,
             ON_FILL => 0x000000,
+            PROD_MARK => 0xFF5A5F,
+            STG_MARK => 0xFFC233,
+            LAB_MARK => 0x6FF0F0,
             other => other,
         },
     }
@@ -216,6 +222,11 @@ pub mod color {
     pub const LAB: u32 = 0x35BFAA;
     /// Multi-input is on: its own colour, never the staging/warning amber.
     pub const BROADCAST: u32 = 0xF06FC6;
+    /// Non-text environment marks (card edges, bands, summary squares): >= 3:1 on every plane, brighter than the
+    /// text roles in Light (DES-007 R2 #3: Light card edges read brown / bottle green).
+    pub const PROD_MARK: u32 = 0xE5484E;
+    pub const STG_MARK: u32 = 0xE9A23C;
+    pub const LAB_MARK: u32 = 0x35BFAB;
     pub const ON_FILL: u32 = 0x0B0C0F; // text on env/status fills
 }
 
@@ -338,6 +349,9 @@ mod tests {
             ACCENT_FILL,
             ON_ACCENT,
             STG,
+            PROD_MARK,
+            STG_MARK,
+            LAB_MARK,
         ];
         let mut sorted = roles.to_vec();
         sorted.sort_unstable();
@@ -366,6 +380,10 @@ mod tests {
                 ] {
                     let v = ratio(r(fg), r(plane));
                     assert!(v >= text_min, "{t:?}: {fg:06X} on {plane:06X} = {v:.2}");
+                }
+                for mark in [PROD_MARK, STG_MARK, LAB_MARK, PROD, LAB] {
+                    let v = ratio(r(mark), r(plane));
+                    assert!(v >= 3.0, "{t:?}: mark {mark:06X} on {plane:06X} = {v:.2}");
                 }
                 for border in [SEPARATOR_STRONG, CONTROL_BORDER] {
                     if plane == APP && t != Theme::HighContrast {
