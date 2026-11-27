@@ -21,10 +21,11 @@ id = "APP-001"
 name = "Native windows, native menus, high-DPI, multi-monitor, detachable windows"
 area = "app"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §2; M04 T4.3"
+notes = "v0.1: native macOS window, menus, transparent title bar; single window"
 acceptance = '''
 1. Launch smoke test: the release build opens a native top-level window and exits cleanly; on macOS the menus live in the system menu bar, on Windows/Linux in-window; menu presence is asserted through the OS accessibility API, not a screenshot. [all]
 2. High-DPI: at scale 1.0, 1.5 and 2.0 (macOS Retina, Windows 100/150/200 %, Linux Wayland fractional 1.25/1.5 and X11 Xft.dpi) a mouse click at the centre of grid cell (c, r) hit-tests to exactly (c, r) and no UI text renders below 11 logical px (REG-021). [all]
@@ -149,9 +150,10 @@ id = "APP-008"
 name = "About screen (tool tab, developer credit, licenses viewer, copy version info)"
 area = "app"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 source = "DES-002 §9; PROJECT_INFO.md"
+notes = "v0.1: About tab with developer credit, links, copy version info; no licence viewer yet"
 acceptance = '''
 1. About opens as a tool tab (on macOS the app-menu "About" item opens the tab, not a sheet) and shows name, version, build commit and date, and update status; values equal docs/PROJECT_INFO.md and build metadata (generated-value test). [all]
 2. Credit "Developed by Pavel Stegnii", e-mail and https://myxterm.org are visible text with Copy; links open only on explicit click; the credit is still shown with a policy fixture that tries to hide it. [all]
@@ -257,10 +259,11 @@ id = "TERM-001"
 name = "Local shells via PTY/ConPTY (bash, zsh, fish, sh, PowerShell, cmd, WSL), no orphans"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M05 T5.1"
+notes = "v0.1: macOS login shell on a PTY (alacritty_terminal); unit tests spawn/echo/exit; Windows/Linux app not built yet"
 acceptance = '''
 1. Integration test spawns bash, zsh, fish and sh (macOS, Linux) and pwsh, Windows PowerShell 5, cmd and a WSL distro (Windows; WSL marked "not verified" where the runner has none); each prints a marker, honours cwd, env and login-shell flag, and the reported exit code equals the child's. [all]
 2. After each of 100 random resizes the child's view of the size (stty size / console buffer) equals the grid size, with vim and tmux running and no screen corruption (snapshot compare) (REG-005, REG-019). [all]
@@ -295,7 +298,7 @@ id = "TERM-003"
 name = "Tabs: groups, pin, colors, badges, Open view (vertical inventory), move between windows"
 area = "terminal"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "M05 T5.3; UI_SPEC §3"
@@ -308,7 +311,7 @@ acceptance = '''
 Regression requirements: REG-004, REG-037
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view"
 
 [[feature]]
 id = "TERM-004"
@@ -370,10 +373,11 @@ id = "TERM-007"
 name = "Selection (word/line/rect), clipboard, OSC 52 off by default"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M05 T5.4"
+notes = "v0.1: drag/double/triple/Alt-block selection, ⌘C copy; OSC 52 writes dropped"
 acceptance = '''
 1. Word (double-click), line (triple-click) and rectangular (modifier-drag) selection on fixture screens copy the expected text, including wide CJK cells; a soft-wrapped logical line copies without an inserted newline. [all]
 2. The clipboard changes only on an explicit copy action (with copy-on-select off) (REG-036); X11 PRIMARY and CLIPBOARD and Wayland behave per platform (REG-020). [all]
@@ -406,10 +410,11 @@ id = "TERM-009"
 name = "Multi-line / bracketed paste guard (always on for PROD)"
 area = "terminal"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §5"
+notes = "v0.1: multi-line and hidden-character pastes need Enter to confirm"
 acceptance = '''
 1. A multi-line paste into a PROD pane always shows a confirmation with line count and preview, and no user setting can turn this off for PROD (UI_SPEC §5); right-click paste is off by default on PROD panes. [all]
 2. When the remote app enabled mode 2004 the pasted bytes are wrapped in ESC[200~ ... ESC[201~; an ESC[201~ embedded in clipboard content cannot end the bracket early (ambiguity: neutralising embedded end markers is read as part of "honour bracketed paste"). [all]
@@ -551,9 +556,10 @@ id = "TERM-017"
 name = "Identity strip on every pane (host, hops, environment, confidence); local collapse rules"
 area = "terminal"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 source = "UI_SPEC §3–4"
+notes = "v0.1: LOCAL/SSH strip with band; no confidence tracking or nested-hop detection yet"
 acceptance = '''
 1. Every remote pane shows a strip with user@host, hop chain, environment tag and confidence verified/reported/unknown; no setting, preset, chrome level (incl. Focus) or density hides it (enumerated-settings test). [all]
 2. "verified" is shown only for an identity verified by the transport's host-key check; after a nested ssh inside the pane the strip no longer says verified for the new host (ambiguity: exact downgrade rules for reported vs unknown not specified; test checks only "never verified for an unverified host") (REG-026, REG-027). [all]
@@ -1217,10 +1223,11 @@ id = "SESS-004"
 name = "Quick connect, ssh:// URI handler, paste-to-connect with interpreted card"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §15"
+notes = "v0.1: quick connect ⌘K: user@host[:port], ssh://, ssh -p/-l/-J/-i; launches system OpenSSH; parser tests"
 acceptance = '''
 1. Paste-to-connect parser fixtures (ssh with -p -l -i -J -L/-R/-D -A -X/-Y -4/-6 -o, user@host, trailing command; ssh:// sftp:// telnet:// rdp:// vnc://; telnet host port; mosh user@host) give the expected "Interpreted as" fields; a matching saved session is offered first. [all]
 2. Safety rules (UI_SPEC §15): nothing connects on paste and no DNS/network traffic while typing (socket test); only the first line is parsed; ProxyCommand/LocalCommand/Match exec refused; StrictHostKeyChecking=no-style options ignored and listed; trailing command and -A unticked; embedded passwords dropped and absent from DB/keychain. [all]
@@ -1636,7 +1643,7 @@ id = "APP-102"
 name = "Native signed installers and packages per OS (MSI/MSIX, DMG/pkg, deb/rpm/AppImage/Flatpak) with locked-down install-dir permissions"
 area = "app"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download.html"
@@ -1648,7 +1655,7 @@ acceptance = '''
 Regression requirements: REG-035, REG-056
 '''
 wave = 2
-notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions. | ARCH-001 (2026-11-27): narrowed. v1.0: DMG; per-user Windows installer (no admin) + ZIP; AppImage, deb, tar.gz. P1: MSIX, pkg, rpm, Flatpak"
+notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions. | ARCH-001 (2026-11-27): narrowed. v1.0: DMG; per-user Windows installer (no admin) + ZIP; AppImage, deb, tar.gz. P1: MSIX, pkg, rpm, Flatpak | v0.1: cargo xtask bundle-macos builds an unsigned MyXterm.app (no DMG yet)"
 
 [[feature]]
 id = "APP-103"
@@ -1752,8 +1759,8 @@ id = "TERM-102"
 name = "xterm-compatible emulation baseline: truecolor/256-colour, mouse reporting modes, alt screen toggle, focus events, cursor styles, conformance suite (vttest/esctest)"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#1_5"
 acceptance = '''
@@ -1765,14 +1772,14 @@ acceptance = '''
 Regression requirements: REG-005, REG-041, REG-053
 '''
 wave = 1
-notes = "MobaXterm: PuTTY-based engine, 24-bit colour (8.3), alt-screen toggle (24.0), hollow cursor on blur (26.0). No existing feature row covered emulation conformance itself."
+notes = "MobaXterm: PuTTY-based engine, 24-bit colour (8.3), alt-screen toggle (24.0), hollow cursor on blur (26.0). No existing feature row covered emulation conformance itself. | v0.1: xterm keys incl. app-cursor, F-keys, modifiers (keys.rs tests); emulation by alacritty_terminal"
 
 [[feature]]
 id = "TERM-103"
 name = "Per-pane font zoom (Ctrl/Cmd +/-/0, Ctrl+wheel), live cols×rows tooltip while resizing, optional fixed rows×cols geometry"
 area = "terminal"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
@@ -1784,7 +1791,7 @@ acceptance = '''
 Regression requirements: REG-005
 '''
 wave = 3
-notes = "MobaXterm changelog 8.0, 8.1, 8.3, 21.2."
+notes = "MobaXterm changelog 8.0, 8.1, 8.3, 21.2. | v0.1: ⌘+/⌘-/⌘0 zoom per pane"
 
 [[feature]]
 id = "TERM-104"
@@ -1928,7 +1935,7 @@ id = "SAFE-101"
 name = "Paste risk analysis: homoglyphs, zero-width/non-breaking spaces, curl|sh, writes to shell profiles, extraction to /; editable preview"
 area = "safety"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
@@ -1940,7 +1947,7 @@ acceptance = '''
 Regression requirements: REG-036
 '''
 wave = 1
-notes = "MobaXterm 26.2 'malicious paste' warning (Home and Pro). Extends TERM-009. | ARCH-001 (2026-11-27): narrowed. v1.0: control, zero-width, bidi characters, trailing newline. P1: heuristic patterns (curl|sh etc.)"
+notes = "MobaXterm 26.2 'malicious paste' warning (Home and Pro). Extends TERM-009. | ARCH-001 (2026-11-27): narrowed. v1.0: control, zero-width, bidi characters, trailing newline. P1: heuristic patterns (curl|sh etc.) | v0.1: paste guard flags control, zero-width and bidi characters"
 
 [[feature]]
 id = "SSH-101"

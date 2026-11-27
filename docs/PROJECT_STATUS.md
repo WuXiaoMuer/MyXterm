@@ -8,7 +8,7 @@ and never quote a progress percentage that doesn't come from it.
 | Item | Value |
 |---|---|
 | Phase | Pre-alpha, design and bootstrap |
-| Current milestone | **M02 Bake-off** (T2.1 harness ✅, T2.4 SSH spike first pass ✅; next: kill gates 1–2) |
+| Current milestone | **v0.1 macOS build** done (ADR-0002) · **M02 Bake-off** (gates 1–2 evidence in; gates 3/4/7 run on the v0.1 app) |
 | Last completed milestone | **M01 Research** (2026-11-27: T1.1–T1.4, T3.0, T1.5 requirements frozen after Fable ARCH-001) · M00 Bootstrap |
 | Exact next action | see `docs/NEXT_ACTIONS.md` |
 | Branch | `main` (direct commits during M00; PR flow with CI starts at T4.2) |
@@ -24,10 +24,10 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 90 | 90 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P0 | 90 | 78 | 0 | 12 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 | P1 | 60 | 60 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 | P2 | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| **All** | 180 | 180 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| **All** | 180 | 168 | 0 | 12 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 
 Verified per area: ai 0/1 · app 0/20 · appliances 0/1 · automation 0/5 · editor 0/4 · enterprise 0/8 · files 0/15 · incident 0/1 · monitoring 0/1 · protocols 0/12 · release 0/2 · safety 0/4 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/19 · ssh 0/28 · terminal 0/38 · toolbox 0/5 · tunnels 0/3 · update 0/2 · vault 0/5 · workspaces 0/1.
 P0 delivery waves: wave 1: 0/32 verified · wave 2: 0/53 verified · wave 3: 0/5 verified.

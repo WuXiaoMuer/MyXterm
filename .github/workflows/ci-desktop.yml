@@ -28,7 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        include:
+          - os: macos-15
+            scope: --workspace
+          - os: windows-2025
+            scope: --workspace --exclude myxterm-desktop   # Windows port of the app comes later
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -42,9 +46,9 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy ${{ matrix.scope }} --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo nextest run --workspace --locked
+        run: cargo nextest run ${{ matrix.scope }} --locked
       - name: Status page is current
         run: cargo xtask status --check
 

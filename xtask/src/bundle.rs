@@ -1,0 +1,86 @@
+//! `cargo xtask bundle-macos`: builds the release binary and wraps it in `target/release/MyXterm.app`.
+//! Identity values mirror docs/PROJECT_INFO.md. Unsigned until a Developer ID exists (owner gate).
+
+use std::path::Path;
+use std::process::Command;
+
+const BUNDLE_ID: &str = "org.myxterm.MyXterm";
+
+pub fn macos(root: &Path) -> Result<String, String> {
+    let version = workspace_version(root)?;
+    let commit = Command::new("git")
+        .args(["rev-parse", "--short", "HEAD"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_else(|| "unknown".into());
+    let status = Command::new("cargo")
+        .args(["build", "--release", "-p", "myxterm-desktop"])
+        .env("MYXTERM_COMMIT", &commit)
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("cargo: {e}"))?;
+    if !status.success() {
+        return Err("release build failed".into());
+    }
+    let app = root.join("target/release/MyXterm.app");
+    let macos = app.join("Contents/MacOS");
+    let resources = app.join("Contents/Resources");
+    if app.exists() {
+        std::fs::remove_dir_all(&app).map_err(|e| format!("{}: {e}", app.display()))?;
+    }
+    std::fs::create_dir_all(&macos).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&resources).map_err(|e| e.to_string())?;
+    std::fs::copy(root.join("target/release/myxterm"), macos.join("MyXterm"))
+        .map_err(|e| format!("copy binary: {e}"))?;
+    for doc in ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"] {
+        let _ = std::fs::copy(root.join(doc), resources.join(doc));
+    }
+    std::fs::write(
+        app.join("Contents/Info.plist"),
+        info_plist(&version, &commit),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(format!(
+        "built {} ({version}, {commit}); unsigned",
+        app.display()
+    ))
+}
+
+fn workspace_version(root: &Path) -> Result<String, String> {
+    let manifest =
+        std::fs::read_to_string(root.join("apps/desktop/Cargo.toml")).map_err(|e| e.to_string())?;
+    manifest
+        .lines()
+        .find_map(|l| {
+            l.strip_prefix("version = \"")
+                .and_then(|v| v.strip_suffix('"'))
+        })
+        .map(str::to_string)
+        .ok_or_else(|| "no version in apps/desktop/Cargo.toml".into())
+}
+
+fn info_plist(version: &str, commit: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>MyXterm</string>
+  <key>CFBundleDisplayName</key><string>MyXterm</string>
+  <key>CFBundleIdentifier</key><string>{BUNDLE_ID}</string>
+  <key>CFBundleExecutable</key><string>MyXterm</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>{version}</string>
+  <key>CFBundleVersion</key><string>{version}+{commit}</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Pavel Stegnii and MyXterm contributors. Apache-2.0. Free and open source forever.</string>
+</dict>
+</plist>
+"#
+    )
+}

@@ -1,0 +1,20 @@
+[package]
+name = "myxterm-desktop"
+version = "0.1.0"
+publish = false
+description = "MyXterm desktop application (GPUI)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "myxterm"
+path = "src/main.rs"
+
+[dependencies]
+myxterm-terminal = { path = "../../crates/terminal" }
+futures = "0.3"
+unicode-width = "0.2"
+# Pinned Zed revision (M02 gate 1). `runtime_shaders`: no Xcode Metal Toolchain needed (see benchmarks/results/2026-11-27-gpui-gate1).
+gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["font-kit", "runtime_shaders"] }

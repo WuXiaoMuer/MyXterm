@@ -8,7 +8,13 @@ Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 - **M02 so far**: T2.1 `mxbench` harness; Terminal.app baseline (18–30 MB/s); SSH fixtures (`cargo xtask ssh-fixtures up`); T2.4 spike first pass
   (`docs/architecture/SSH_STACK_EVAL.md`: russh passes the matrix; SFTP 1.9× OpenSSH on LAN but 0.7× at 50 ms → own pipelined engine; shared-transport p99 doubles under bulk → REG-058).
 
-## Exact next task: M02 Gate 1 + Gate 2 (`prompts/tasks/M02_architecture_bakeoff.md`)
+## v0.1 macOS build (owner request, 2026-11-27): DONE, see ADR-0002
+`cargo xtask bundle-macos` → `target/release/MyXterm.app`: GPUI window, local login-shell tabs, colours, scrollback, selection/copy, paste guard,
+zoom, identity strip, status bar, About tab with credit, ⌘K quick connect via system OpenSSH. 12 features `partial`.
+**Next for v0.2:** visual check of the running app (needs the owner to approve screen access once), scrollback search, splits, settings (font, Option-as-Meta),
+saved sessions + MobaXterm import, then the russh transport (M06). Bake-off gates 3/4/7 run on this app.
+
+## Bake-off (continues alongside) (`prompts/tasks/M02_architecture_bakeoff.md`)
 1. **Gate 2 first** (cheap, decisive): headless engine bench of `alacritty_terminal` (and libghostty-vt if the Zig toolchain is obtainable) on the
    `mxbench` corpora → parser MB/s and bytes/100k lines; try the libghostty-vt MSVC link in CI later.
 2. **Gate 1**: pin a Zed revision; minimal GPUI window builds on macOS; then CI build matrix for six targets (needs T4.2 CI).

@@ -1,0 +1,11 @@
+[package]
+name = "myxterm-terminal"
+version = "0.1.0"
+publish = false
+description = "MyXterm terminal sessions: PTY process + VT engine behind a stable interface (interim engine: alacritty_terminal, ADR-0002)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+alacritty_terminal = "0.26"

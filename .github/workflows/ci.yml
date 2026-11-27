@@ -1,4 +1,4 @@
-# CI (Linux) on every push/PR. macOS + Windows live in ci-desktop.yml to save minutes while the repo is private.
+# CI (Linux) on every push/PR. The GPUI desktop app is excluded on Linux until the Linux port (system libs) lands. macOS + Windows live in ci-desktop.yml to save minutes while the repo is private.
 name: ci
 
 on:
@@ -34,9 +34,9 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --exclude myxterm-desktop --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo nextest run --workspace --locked
+        run: cargo nextest run --workspace --exclude myxterm-desktop --locked
       - name: Status page is current
         run: cargo xtask status --check
 

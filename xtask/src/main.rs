@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod bundle;
 mod fixtures;
 mod status;
 
@@ -16,6 +17,7 @@ Usage: cargo xtask <command>
 Commands:
   status            Validate docs/features.toml + docs/bugs.toml and regenerate the numbers in docs/PROJECT_STATUS.md
   status --check    Validate and fail (exit 1) if PROJECT_STATUS.md is out of date (for CI)
+  bundle-macos      Build target/release/MyXterm.app (release, unsigned)
   ssh-fixtures keys|up|down|status
                     Manage the test-only SSH servers in test-infrastructure/ssh (needs ssh-keygen + docker)
   help              Show this help
@@ -28,6 +30,7 @@ fn main() -> ExitCode {
         ["status"] => run(status::Mode::Write),
         ["status", "--check"] => run(status::Mode::Check),
         ["ssh-fixtures", action] => report(fixtures::run(&repo_root(), action)),
+        ["bundle-macos"] => report(bundle::macos(&repo_root())),
         [] | ["help"] | ["--help"] | ["-h"] => {
             print!("{USAGE}");
             ExitCode::SUCCESS
