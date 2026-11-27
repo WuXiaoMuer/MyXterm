@@ -45,6 +45,8 @@ pub fn c(role: u32) -> Hsla {
 pub fn tint(role: u32) -> Hsla {
     let a = match theme() {
         Theme::Dark => 0.16,
+        // PROD a little stronger in Light so it isn't the quietest plate there (DES-007 R2 #14).
+        Theme::Light if role == color::PROD => 0.14,
         Theme::Light => 0.10,
         Theme::HighContrast => 0.0,
     };
@@ -97,6 +99,24 @@ pub fn elevation(level: u8) -> Vec<gpui::BoxShadow> {
         },
         offset: point(px(0.0), px(y)),
         blur_radius: px(blur),
+        spread_radius: px(0.0),
+        inset: false,
+    }]
+}
+
+/// Card hover lift (DES-007 R2 D2): light theme only (dark cards lift by fill).
+pub fn card_hover() -> Vec<gpui::BoxShadow> {
+    use gpui::{point, px};
+    if theme() != Theme::Light {
+        return Vec::new();
+    }
+    vec![gpui::BoxShadow {
+        color: Hsla {
+            a: 0.08,
+            ..Hsla::from(rgb(0x14120C))
+        },
+        offset: point(px(0.0), px(2.0)),
+        blur_radius: px(8.0),
         spread_radius: px(0.0),
         inset: false,
     }]
@@ -429,6 +449,11 @@ mod tests {
                 (ERROR, ERROR),
                 (ACCENT, ACCENT),
             ] {
+                let alpha = if t == Theme::Light && tint == PROD {
+                    0.14
+                } else {
+                    alpha
+                };
                 for plane in [TERMINAL, APP, SURFACE, RAISED] {
                     let v = ratio(r(fg), blend(r(tint), alpha, r(plane)));
                     assert!(

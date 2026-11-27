@@ -1959,7 +1959,30 @@ impl Workspace {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(c(color::TEXT_SECONDARY))
                     .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY))
-                    .child(path.last().cloned().unwrap_or_default())
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(path.last().cloned().unwrap_or_default()),
+                    )
+                    .child(
+                        div()
+                            .pr_2()
+                            .text_size(px(size::UI_SECONDARY))
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(
+                                self.store
+                                    .as_ref()
+                                    .map_or(0, |st| {
+                                        st.entries()
+                                            .iter()
+                                            .filter(|e| e.folder.starts_with(&path))
+                                            .count()
+                                    })
+                                    .to_string(),
+                            ),
+                    )
                     .into_any_element(),
                 Row::Local => self.session_row(
                     i,
@@ -1992,7 +2015,7 @@ impl Workspace {
                 div()
                     .h(px(size::TAB_BAR))
                     .flex_none()
-                    .pl(px(self.top_inset().max(12.0)))
+                    .pl(px(self.top_inset().max(14.0)))
                     .pr_2()
                     .flex()
                     .items_center()
@@ -2122,7 +2145,7 @@ impl Workspace {
         // Only saved sessions move between folders (~/.ssh/config entries are read-only).
         let draggable = self.store.as_ref().is_some_and(|s| s.get(&id).is_some());
         let click_id = id.clone();
-        let indent = 8.0 + 14.0 * depth as f32 + if depth > 0 { 18.0 } else { 0.0 };
+        let indent = 8.0 + 14.0 * depth as f32 + if depth > 0 { 4.0 } else { 0.0 };
         // DES-007 §5.4: the address only when it fits whole-ish next to the name (no "me@192…" stubs; the address
         // is on the card, in the tooltip and in the editor). Estimated from character counts: rows don't re-layout.
         let room = SIDEBAR_W
@@ -2455,9 +2478,36 @@ impl Workspace {
             Some(Tab::NetTools(_)) => left = left.child("Network tools"),
             Some(Tab::Settings) => left = left.child("Settings"),
             Some(Tab::Home) => {
-                let total =
-                    self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
-                left = left.child(format!("{total} hosts"));
+                // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
+                match self
+                    .selected
+                    .as_deref()
+                    .filter(|id| *id != "local")
+                    .and_then(|id| self.entry_by_id(id))
+                {
+                    Some(e) => {
+                        if let Some(env) = &e.environment {
+                            left = left.child(env_plate(env, true));
+                        }
+                        left = left
+                            .child(
+                                div()
+                                    .font_family(theme::UI_FONT)
+                                    .text_color(c(color::TEXT))
+                                    .child(e.name.clone()),
+                            )
+                            .child(hop_chain(&e.label(), e.jump.as_deref()));
+                    }
+                    None => {
+                        let total = self.store.as_ref().map_or(0, |s| s.entries().len())
+                            + self.imported.len();
+                        left = left.child(
+                            div()
+                                .font_family(theme::UI_FONT)
+                                .child(format!("{total} hosts")),
+                        );
+                    }
+                }
             }
             None => {}
         }
@@ -2475,16 +2525,52 @@ impl Workspace {
             .text_color(c(color::TEXT_TERTIARY))
             .child(left)
             .when(self.main_width(window, cx) >= 760.0, |d| {
+                // A selected host on Hosts: the keys for it, with "Connect to PROD" said out loud (R2 S1).
+                let sel = matches!(self.tabs.get(self.active), Some(Tab::Home))
+                    .then(|| {
+                        self.selected
+                            .as_deref()
+                            .filter(|id| *id != "local")
+                            .and_then(|id| self.entry_by_id(id))
+                    })
+                    .flatten();
+                if let Some(e) = sel {
+                    let prod = env_style(e.environment.as_deref())
+                        .is_some_and(|(col, _)| col == color::PROD);
+                    return d.child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap_4()
+                            .child(if prod {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.0))
+                                    .child(keycap("↩"))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(c(color::PROD_TEXT))
+                                            .child("Connect to PROD"),
+                                    )
+                            } else {
+                                hint(&["↩"], "Connect")
+                            })
+                            .child(hint(&["⇧", "↩"], "New tab"))
+                            .child(hint(
+                                crate::platform::keys(&["⌘", "E"], &["Ctrl", "⇧", "E"]),
+                                "Edit",
+                            )),
+                    );
+                }
                 d.child(
                     div()
                         .flex()
                         .flex_none()
                         .items_center()
                         .gap_4()
-                        .child(hint(
-                            crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
-                            "Connect",
-                        ))
                         .child(hint(
                             crate::platform::keys(&["⌘", "B"], &["Ctrl", "⇧", "B"]),
                             "Sessions",
@@ -2819,6 +2905,58 @@ pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     })
 }
 
+/// One drawing of "how you get there" (DES-007 R2 S2): jump hosts, then `user@host`, mono 12 — `user@` tertiary,
+/// hops secondary with a small chevron, the final host bright. Used on cards and in the selection line.
+pub(crate) fn hop_chain(label: &str, jump: Option<&str>) -> gpui::Div {
+    let mut d = div()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .font_family(theme::MONO_FONT)
+        .text_size(px(size::UI_SECONDARY));
+    for hop in jump
+        .into_iter()
+        .flat_map(|j| j.split(','))
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+    {
+        d = d
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(hop.to_string()),
+            )
+            .child(icon("chevron-right", 10.0, color::TEXT_TERTIARY));
+    }
+    match label.split_once('@') {
+        Some((user, host)) => d
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(format!("{user}@")),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .text_ellipsis()
+                    .text_color(c(color::TEXT))
+                    .child(host.to_string()),
+            ),
+        None => d.child(
+            div()
+                .min_w_0()
+                .text_ellipsis()
+                .text_color(c(color::TEXT))
+                .child(label.to_string()),
+        ),
+    }
+}
+
 /// The mark colour (bands, card edges, summary squares) for an environment's text colour (DES-007 R2 #3).
 pub(crate) fn mark_of(col: u32) -> u32 {
     match col {
@@ -2905,7 +3043,7 @@ pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
             d.bg(theme::tint(col)).text_color(c(text_col))
         })
         .when(!filled && !theme::tints(), |d| {
-            d.border_2().border_color(c(col)).text_color(c(text_col))
+            d.border_1().border_color(c(col)).text_color(c(text_col))
         })
         .child(text)
 }
@@ -3121,6 +3259,7 @@ impl Workspace {
         key: usize,
         e: &Entry,
         show_folder: bool,
+        width: f32,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let open = self.is_open(&e.id);
@@ -3129,7 +3268,7 @@ impl Workspace {
         let entry = e.clone();
         let edge = env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col));
         focusable(div().id(("host-card", key)))
-            .w(px(264.0))
+            .w(px(width))
             .h(px(68.0))
             .flex_none()
             .flex()
@@ -3150,7 +3289,9 @@ impl Workspace {
             }))
             .shadow(theme::elevation(1))
             .cursor_pointer()
-            .when(!selected, |d| d.hover(|s| s.bg(c(color::RAISED))))
+            .when(!selected, |d| {
+                d.hover(|s| s.bg(c(color::RAISED)).shadow(theme::card_hover()))
+            })
             .active(|s| s.bg(c(color::HOVER)))
             .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                 ws.selected = Some(entry.id.clone());
@@ -3198,7 +3339,9 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
+                            .when(e.kind != Kind::Ssh, |d| {
+                                d.child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -3220,35 +3363,21 @@ impl Workspace {
                     )
                     .child(
                         div()
-                            .pl(px(24.0))
+                            .when(e.kind != Kind::Ssh, |d| d.pl(px(24.0)))
                             .flex()
+                            .items_center()
+                            .gap_2()
                             .min_w_0()
                             .overflow_hidden()
-                            .whitespace_nowrap()
-                            .font_family(theme::MONO_FONT)
-                            .text_size(px(12.0))
-                            .text_color(c(color::TEXT_SECONDARY))
-                            .child(div().flex_none().child(e.label()))
-                            .when_some(e.jump.clone(), |d, j| {
-                                d.child(
-                                    div()
-                                        .ml_1()
-                                        .min_w_0()
-                                        .overflow_hidden()
-                                        .text_ellipsis()
-                                        .font_family(theme::UI_FONT)
-                                        .text_color(c(color::TEXT_TERTIARY))
-                                        .child(format!("via {j}")),
-                                )
-                            })
+                            .child(hop_chain(&e.label(), e.jump.as_deref()))
                             .when(show_folder && !e.folder.is_empty(), |d| {
                                 d.child(
                                     div()
-                                        .ml_2()
                                         .min_w_0()
                                         .overflow_hidden()
                                         .text_ellipsis()
-                                        .font_family(theme::UI_FONT)
+                                        .whitespace_nowrap()
+                                        .text_size(px(size::UI_SECONDARY))
                                         .text_color(c(color::TEXT_TERTIARY))
                                         .child(e.folder.join(" / ")),
                                 )
@@ -3436,8 +3565,9 @@ impl Workspace {
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(entries.len().to_string()),
             );
+        // DES-007 R2 S3: a rule fills the row; the summary sits right, at the grid's edge.
+        d = d.child(div().flex_1().h(px(1.0)).mx_2().bg(c(color::SEPARATOR)));
         let mut summary = div()
-            .ml_2()
             .flex()
             .items_center()
             .gap_3()
@@ -3616,11 +3746,15 @@ impl Workspace {
                 .home_frame(list.into_any_element(), total, focused, &f, cx)
                 .into_any_element();
         }
+        // DES-007 R2 #5: columns resolve to the page edge (gap 12, cards 240-340 px).
+        let inner = (self.main_width(window, cx) - 48.0).max(240.0);
+        let cols = ((inner + 12.0) / (264.0 + 12.0)).floor().max(1.0);
+        let card_w = ((inner - 12.0 * (cols - 1.0)) / cols).clamp(240.0, 340.0);
         let mut key = 0usize;
         for (title, lock, entries) in groups {
-            let mut grid = div().flex().flex_wrap().gap_4();
+            let mut grid = div().flex().flex_wrap().gap_3();
             for e in &entries {
-                grid = grid.child(self.host_card(key, e, searching, cx));
+                grid = grid.child(self.host_card(key, e, searching, card_w, cx));
                 key += 1;
             }
             body = body.child(

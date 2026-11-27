@@ -104,6 +104,7 @@ const SEP: f32 = 9.0; // group separator incl. margins
 const MENU_PAD: f32 = 16.0; // horizontal padding of a menu title
 const CAPTION_BTN: f32 = 40.0; // a drawn window control
 const MIN_DRAG: f32 = 48.0; // empty space always left for dragging the window
+const SEARCH_W: f32 = 220.0; // the search field with its text (DES-007 R2 #11)
 
 /// Measured text widths (UI font, 12 px), computed once.
 pub(super) struct Metrics {
@@ -169,7 +170,7 @@ pub(crate) fn fit(i: &FitInput) -> Fit {
             w += ICON_BTN; // »
         }
         w += if f.search_text {
-            ICON_BTN + LABEL_GAP + i.search_text_w
+            SEARCH_W.max(ICON_BTN + LABEL_GAP + i.search_text_w)
         } else {
             ICON_BTN
         };
@@ -528,8 +529,15 @@ impl Workspace {
                     format!("Search commands and hosts, or type user@host to connect  {palette}"),
                     &[],
                 ))
+                .when(f.search_text, |d| d.w(px(SEARCH_W)))
                 .child(icon("search", 14.0, color::TEXT_TERTIARY))
-                .when(f.search_text, |d| d.child(SEARCH_LABEL))
+                .when(f.search_text, |d| {
+                    let mut caps = div().ml_auto().flex().items_center().gap(px(2.0));
+                    for k in crate::platform::keys(&["⌘", "⇧", "P"], &["Ctrl", "⇧", "P"]) {
+                        caps = caps.child(keycap(k));
+                    }
+                    d.child(SEARCH_LABEL).child(caps)
+                })
                 .on_click(cx.listener(|ws, _, window, cx| {
                     ws.bar_peek = false;
                     ws.refocus_active(window, cx);
@@ -565,7 +573,6 @@ impl Workspace {
                 },
                 cx,
             )
-            .when(pinned, |d| d.bg(c(color::SELECTED)))
             .on_click(cx.listener(|_, _, window, cx| {
                 window.dispatch_action(Box::new(ToggleCommandBar), cx)
             })),
