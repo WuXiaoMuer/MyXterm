@@ -786,8 +786,9 @@ async fn master_ready(remote: &Remote) -> bool {
 
 /// What carries the SFTP session, and how its end shows.
 enum Link {
-    /// The `ssh -s sftp` child (or the test `sftp-server`): its exit is the end.
-    Child(tokio::process::Child),
+    /// The `ssh -s sftp` child (or the test `sftp-server`): its exit is the end. Boxed: a process handle is
+    /// 272 bytes on Windows (clippy `large_enum_variant`).
+    Child(Box<tokio::process::Child>),
     /// A channel on the built-in engine's connection: the connection ending, or the SFTP channel alone closing.
     Stream {
         closed: BoxFuture<'static, String>,
@@ -965,7 +966,10 @@ async fn open_transport(
         });
         return None;
     };
-    Some((Link::Child(child), Box::new(tokio::io::join(stdout, stdin))))
+    Some((
+        Link::Child(Box::new(child)),
+        Box::new(tokio::io::join(stdout, stdin)),
+    ))
 }
 
 async fn worker(
