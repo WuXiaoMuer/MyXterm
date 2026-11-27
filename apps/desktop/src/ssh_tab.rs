@@ -82,6 +82,27 @@ pub fn open(
     prod: bool,
     cx: &mut App,
 ) -> Result<Entity<TerminalView>, String> {
+    let (target, spec, requests) = prepare(target, entry, (100, 30))?;
+    TerminalView::open_engine(spec, Identity::Ssh(target), requests, prod, cx)
+        .map_err(|e| e.to_string())
+}
+
+/// A new built-in-engine connection to `target`, not yet started: the target with the credential's user name
+/// filled in, the stream to run and the queue of its broker's sign-in requests. Used for a new tab and for a
+/// reconnect (SSH-012), which therefore always gets a fresh broker: the sign-in runs again in the pane and a stored
+/// credential is released under the usual rules. Nothing from an earlier connection is reused.
+pub fn prepare(
+    target: &SshTarget,
+    entry: Option<&Entry>,
+    size: (u16, u16),
+) -> Result<
+    (
+        SshTarget,
+        myxterm_terminal::StreamSpec,
+        tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+    ),
+    String,
+> {
     let plan = entry.and_then(plan_for);
     let mut target = target.clone();
     if target.user.is_none() {
@@ -97,7 +118,6 @@ pub fn open(
             "Compression is set for this session; the built-in SSH engine doesn't use it.",
         );
     }
-    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
-    TerminalView::open_engine(spec, Identity::Ssh(target), requests, prod, cx)
-        .map_err(|e| e.to_string())
+    let spec = myxterm_sshterm::stream_spec(&t, broker, size);
+    Ok((target, spec, requests))
 }

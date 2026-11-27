@@ -3,6 +3,7 @@
 use crate::auth_card::{AuthEvent, AuthPane};
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
+use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, size};
 use crate::{ClearScrollback, Copy, Find, Paste, SendBreak, ZoomIn, ZoomOut, ZoomReset};
 use find_bar::{FindBar, FindBarEvent};
@@ -127,6 +128,23 @@ pub enum TerminalEvent {
     CwdChanged,
     /// A sign-in card started or stopped waiting (tab badge), or the connection came up (identity strip).
     Attention,
+    /// Reconnect pressed on the reconnect bar (SSH-012): re-open the bound session into this pane, then call
+    /// [`TerminalView::restart`] or [`TerminalView::reconnect_failed`].
+    ReconnectRequested(Request),
+    /// "Duplicate as new tab" on the reconnect bar.
+    DuplicateRequested,
+}
+
+/// How [`TerminalView::restart`] starts the pane's next session.
+pub enum Launch {
+    Pty(Command),
+    Stream(StreamSpec),
+    /// Built-in-engine SSH: a new connection with its own broker queue (the sign-in runs again in the pane).
+    Engine {
+        spec: StreamSpec,
+        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        prod: bool,
+    },
 }
 
 pub struct TerminalView {
@@ -162,6 +180,8 @@ pub struct TerminalView {
     _io: Task<()>,
     /// Last OSC 7 report (TERM-011).
     cwd: Option<myxterm_terminal::WorkingDir>,
+    /// Dropped / reconnecting state behind the reconnect bar (SSH-012).
+    link: Link,
 }
 
 struct PendingPaste {
@@ -225,13 +245,12 @@ impl TerminalView {
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
     }
 
-    fn from_parts(
-        session: Session,
+    /// Delivers a session's notices to the view, a burst at a time.
+    fn pump(
         mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
-        identity: Identity,
         cx: &mut Context<Self>,
-    ) -> TerminalView {
-        let io = cx.spawn(async move |this, cx| {
+    ) -> Task<()> {
+        cx.spawn(async move |this, cx| {
             while let Some(first) = rx.next().await {
                 // Coalesce a burst of notices into one redraw.
                 let mut batch = vec![first];
@@ -242,7 +261,16 @@ impl TerminalView {
                     break;
                 }
             }
-        });
+        })
+    }
+
+    fn from_parts(
+        session: Session,
+        rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
+        identity: Identity,
+        cx: &mut Context<Self>,
+    ) -> TerminalView {
+        let io = Self::pump(rx, cx);
         let title = identity.default_title();
         TerminalView {
             session,
@@ -270,6 +298,7 @@ impl TerminalView {
             _auth_events: None,
             _io: io,
             cwd: None,
+            link: Link::default(),
         }
     }
 
@@ -283,19 +312,121 @@ impl TerminalView {
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
         let view = TerminalView::open_stream(spec, identity, cx)?;
-        view.update(cx, |v, cx| {
-            let focus = v.focus.clone();
-            let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
-            v._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
-                AuthEvent::Changed => {
-                    cx.emit(TerminalEvent::Attention);
-                    cx.notify();
-                }
-                AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
-            }));
-            v.auth = Some(auth);
-        });
+        view.update(cx, |v, cx| v.attach_auth(requests, prod, cx));
         Ok(view)
+    }
+
+    /// A new sign-in pane for one connection attempt (the earlier one, with anything typed into it, is dropped).
+    fn attach_auth(
+        &mut self,
+        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        prod: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = self.focus.clone();
+        let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
+        self._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
+            AuthEvent::Changed => {
+                cx.emit(TerminalEvent::Attention);
+                cx.notify();
+            }
+            AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+        }));
+        self.auth = Some(auth);
+    }
+
+    /// The saved session this pane shows and whether it is PROD (set once by the workspace; SSH-012).
+    pub fn bind_session(&mut self, session: Option<String>, prod: bool) {
+        self.link.bind(session, prod);
+    }
+
+    /// The pane's link state (reconnect bar).
+    pub fn link(&self) -> &Link {
+        &self.link
+    }
+
+    /// A reconnect-bar action from outside the pane ("Reconnect dropped in tab"); PROD arms first.
+    pub fn press(&mut self, ask: Ask, cx: &mut Context<Self>) -> Press {
+        let p = self.link.press(ask);
+        self.apply_press(p, cx);
+        p
+    }
+
+    fn apply_press(&mut self, p: Press, cx: &mut Context<Self>) {
+        match p {
+            Press::Run(Ask::Reconnect) => {
+                if let Some(req) = self.link.begin() {
+                    cx.emit(TerminalEvent::ReconnectRequested(req));
+                }
+            }
+            Press::Run(Ask::Duplicate) => cx.emit(TerminalEvent::DuplicateRequested),
+            Press::Run(Ask::Close) => cx.emit(TerminalEvent::CloseRequested),
+            Press::Armed(_) | Press::Ignored => {}
+        }
+        cx.notify();
+    }
+
+    /// Starts the pane's next session (SSH-012) in place of the ended one, with the same grid size. The earlier
+    /// scrollback is carried over as plain text under a "— reconnected HH:MM —" line; nothing is sent to the new
+    /// session. The earlier session, its sign-in pane and its find state are dropped.
+    pub fn restart(
+        &mut self,
+        launch: Launch,
+        identity: Identity,
+        cx: &mut Context<Self>,
+    ) -> std::io::Result<()> {
+        let hhmm = crate::reconnect::clock_hhmm();
+        let marker = crate::reconnect::marker(&identity, &hhmm);
+        let prelude = myxterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
+        let size = self.session.size();
+        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let notify = move |n| {
+            let _ = tx.unbounded_send(n);
+        };
+        let (session, auth) = match launch {
+            Launch::Pty(cmd) => (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None),
+            Launch::Stream(spec) => (
+                Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
+                None,
+            ),
+            Launch::Engine {
+                spec,
+                requests,
+                prod,
+            } => (
+                Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
+                Some((requests, prod)),
+            ),
+        };
+        // The old notice queue goes with its task, so a late notice from the old session can't reach this one.
+        self._io = Self::pump(rx, cx);
+        self.session = session;
+        self.auth = None;
+        self._auth_events = None;
+        if let Some((requests, prod)) = auth {
+            self.attach_auth(requests, prod, cx);
+        }
+        self.title = identity.default_title();
+        self.identity = identity;
+        self.exited = false;
+        self.cwd = None;
+        self.break_note = None;
+        self.pending_paste = None;
+        self.marked = None;
+        if let Some(bar) = &self.find {
+            bar.update(cx, |b, cx| b.set_result(None, cx));
+        }
+        self.link.started();
+        cx.emit(TerminalEvent::TitleChanged);
+        cx.emit(TerminalEvent::Attention);
+        cx.notify();
+        Ok(())
+    }
+
+    /// The reconnect couldn't be started: the bar shows why and offers it again.
+    pub fn reconnect_failed(&mut self, error: String, cx: &mut Context<Self>) {
+        self.link.failed(error);
+        cx.notify();
     }
 
     /// A sign-in card waits in this pane (the tab shows a badge; the card never takes focus from another tab).
@@ -404,6 +535,7 @@ impl TerminalView {
                 }
                 Notice::Exited => {
                     self.exited = true;
+                    self.link.dropped(self.session.exit_reason());
                     cx.emit(TerminalEvent::Exited);
                 }
             }
@@ -498,8 +630,10 @@ impl TerminalView {
             return;
         }
         if self.exited {
-            if k.key == "enter" {
-                cx.emit(TerminalEvent::CloseRequested);
+            // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
+            if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
+                let p = self.link.key(&k.key.to_ascii_lowercase());
+                self.apply_press(p, cx);
             }
             cx.stop_propagation();
             return;
@@ -784,7 +918,7 @@ impl TerminalView {
         } else {
             None
         };
-        let reason = self.exited.then(|| self.session.exit_reason()).flatten();
+        // The reason is on the reconnect bar under the terminal (SSH-012).
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
         let note = self.break_note.clone().filter(|_| !self.exited);
         div()
@@ -833,17 +967,6 @@ impl TerminalView {
                                 .font_weight(FontWeight::BOLD)
                                 .text_size(px(11.0))
                                 .child(label),
-                        )
-                    })
-                    .when_some(reason, |d, r| {
-                        d.child(
-                            div()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child(r),
                         )
                     })
                     .child(div().flex_1())
@@ -1053,38 +1176,136 @@ impl Render for TerminalView {
                         )
                     }),
             )
-            .when(self.exited, |d| {
-                // In the layout (not an overlay), so the last output, usually the reason, stays readable.
+            .when(self.exited, |d| d.child(self.reconnect_bar(cx)))
+    }
+}
+
+impl TerminalView {
+    /// The reconnect bar (SSH-012): in the layout under the terminal (not an overlay), so the last output stays
+    /// readable; it never takes focus. State and reason, then Reconnect · Duplicate as new tab · Close. On PROD the
+    /// first Reconnect / Duplicate arms and the bar says what the second press will do.
+    fn reconnect_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let link = &self.link;
+        let (state, state_col) = match link.phase() {
+            Phase::Failed => ("RECONNECT FAILED", color::ERROR),
+            Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
+            _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
+            _ => ("EXITED", color::WARN),
+        };
+        let dest = self.identity.default_title();
+        let (detail, detail_col) = match link.armed() {
+            Some(Ask::Reconnect) => (
+                format!("PROD: press R again or click Reconnect to connect to {dest}"),
+                color::PROD_TEXT,
+            ),
+            Some(Ask::Duplicate) => (
+                format!("PROD: press N again or click Duplicate to open {dest} in a new tab"),
+                color::PROD_TEXT,
+            ),
+            _ => match (link.error(), link.reason()) {
+                (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
+                (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
+                (None, None) if self.identity.is_stream() => {
+                    ("The connection closed.".to_string(), color::TEXT_SECONDARY)
+                }
+                (None, None) => (
+                    "The process in this pane has exited.".to_string(),
+                    color::TEXT_SECONDARY,
+                ),
+            },
+        };
+        let attempts = link.attempts();
+        let prod = link.prod();
+        let armed = link.armed();
+        let button = |id: &'static str,
+                      label: &'static str,
+                      key: &'static str,
+                      ask: Ask,
+                      cx: &mut Context<Self>| {
+            div()
+                .id(id)
+                .h(px(20.0))
+                .px_2()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_1()
+                .rounded(px(4.0))
+                .cursor_pointer()
+                .border_1()
+                .border_color(c(if armed == Some(ask) {
+                    color::PROD
+                } else {
+                    color::SEPARATOR_STRONG
+                }))
+                .hover(|s| s.bg(c(color::HOVER)))
+                .text_color(c(color::TEXT))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.press(ask, cx);
+                    // A click in this pane puts the keyboard on this pane's terminal, like a click on the grid.
+                    window.focus(&this.focus, cx);
+                }))
+                .child(label)
+                .when(!key.is_empty(), |d| {
+                    d.child(div().text_color(c(color::TEXT_TERTIARY)).child(key))
+                })
+        };
+        div()
+            .id("reconnect-bar")
+            .h(px(28.0))
+            .flex_none()
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_2()
+            .bg(c(color::RAISED))
+            .border_t_1()
+            .border_color(c(if prod { color::PROD } else { state_col }))
+            .text_size(px(size::UI_SECONDARY))
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(c(state_col))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(state),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(c(detail_col))
+                    .child(detail),
+            )
+            .when(attempts > 0 && link.phase() == Phase::Dropped, |d| {
                 d.child(
                     div()
-                        .h(px(28.0))
                         .flex_none()
-                        .px_3()
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .bg(c(color::RAISED))
-                        .border_t_1()
-                        .border_color(c(color::WARN))
-                        .text_size(px(size::UI_SECONDARY))
-                        .child(
-                            div()
-                                .text_color(c(color::WARN))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("Session ended"),
-                        )
-                        .child(
-                            div()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child("The process in this tab has exited."),
-                        )
-                        .child(
-                            div()
-                                .text_color(c(color::TEXT_TERTIARY))
-                                .child("Enter: close tab   ·   ⌘T: new tab"),
-                        ),
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(format!(
+                            "after {attempts} reconnect{}",
+                            if attempts == 1 { "" } else { "s" }
+                        )),
                 )
             })
+            .when(prod, |d| d.child(crate::workspace::env_plate("prod", true)))
+            .child(button("rc-reconnect", "Reconnect", "R", Ask::Reconnect, cx))
+            .child(button(
+                "rc-duplicate",
+                "Duplicate as new tab",
+                "N",
+                Ask::Duplicate,
+                cx,
+            ))
+            .child(button(
+                "rc-close",
+                "Close",
+                crate::platform::key("⌘W", "Ctrl+Shift+W"),
+                Ask::Close,
+                cx,
+            ))
     }
 }
 
