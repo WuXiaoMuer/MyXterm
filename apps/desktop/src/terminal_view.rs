@@ -182,6 +182,8 @@ pub struct TerminalView {
     cwd: Option<myxterm_terminal::WorkingDir>,
     /// Dropped / reconnecting state behind the reconnect bar (SSH-012).
     link: Link,
+    /// key_down already gave this keystroke to the reconnect bar (so the committed-text path skips it).
+    bar_key_taken: bool,
 }
 
 struct PendingPaste {
@@ -299,6 +301,7 @@ impl TerminalView {
             _io: io,
             cwd: None,
             link: Link::default(),
+            bar_key_taken: false,
         }
     }
 
@@ -586,6 +589,7 @@ impl TerminalView {
 
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
+        self.bar_key_taken = false;
         if !self.focus.is_focused(window) {
             // Focus is in a child (the find bar): its keys must never reach the PTY.
             return;
@@ -633,6 +637,9 @@ impl TerminalView {
             // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
             if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
                 let p = self.link.key(&k.key.to_ascii_lowercase());
+                // The same keystroke may also arrive as committed text (macOS text input): count it once, or a
+                // PROD pane would arm and confirm on a single press. Only a key the bar used counts.
+                self.bar_key_taken = !matches!(p, crate::reconnect::Press::Ignored);
                 self.apply_press(p, cx);
             }
             cx.stop_propagation();
@@ -1542,7 +1549,20 @@ impl EntityInputHandler for TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.marked = None;
-        if text.is_empty() || self.exited || self.pending_paste.is_some() {
+        if self.exited {
+            // Plain letters can reach an ended pane only as committed text: route them to the reconnect bar,
+            // unless key_down already handled this keystroke.
+            if !std::mem::take(&mut self.bar_key_taken) {
+                let t = text.trim();
+                if t.chars().count() == 1 {
+                    let p = self.link.key(&t.to_ascii_lowercase());
+                    self.apply_press(p, cx);
+                }
+            }
+            cx.notify();
+            return;
+        }
+        if text.is_empty() || self.pending_paste.is_some() {
             cx.notify();
             return;
         }
