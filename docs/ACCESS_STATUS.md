@@ -41,3 +41,5 @@ recommended option for each open decision. The owner can reverse any of these at
 - Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
 - Provide a Windows machine or VM (for manual Windows checks and MobaXterm Home Edition comparisons) when available.
 - Keep myxterm.org auto-renew on (expires 2027-11-27).
+- Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets), only repo size. Without approval, it stays.
+- Optional: open Ghostty.app once by hand (Gatekeeper first-launch check), so its baseline can run.

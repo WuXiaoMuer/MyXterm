@@ -11,6 +11,9 @@ The binding rules are in [`CLAUDE.md`](../CLAUDE.md) (constitution). This page a
 | `cargo clippy --workspace --all-targets -- -D warnings` | lints (must be clean) |
 | `cargo fmt --all --check` | formatting |
 | `gitleaks git . && gitleaks dir .` | secret scan |
+
+**Commit gate:** chain checks with `&&`, never `;`: `cargo xtask status --check && cargo clippy … && cargo nextest run && gitleaks dir . && git commit …`.
+A failing check must stop the commit. (Lesson from `174c603`, where build output got committed because a scan warning didn't block.)
 More `xtask` commands (bootstrap, build, run, test-*, bench, lint, package) arrive in T4.1.
 
 ## Toolchain
