@@ -3702,9 +3702,12 @@ impl Workspace {
         if list_mode && !groups.is_empty() {
             // Dense, virtualized list (CLAUDE.md §4: virtualize every list; 10k sessions stay smooth).
             let n = self.home_flat().len();
+            // R2 #2: capped at 960 px so a wide window doesn't stretch the address column across the screen.
             let list = div()
                 .flex_1()
                 .min_h_0()
+                .w_full()
+                .max_w(px(960.0))
                 .px_6()
                 .pb_4()
                 .pt_3()
@@ -3970,12 +3973,17 @@ impl Workspace {
                         }),
                     )
                     // Always reserve the band slot so rows with and without an environment line up.
+                    // A solid 3 px edge in the mark colour, like the cards (no dashes in a list: R2 #2).
                     .child(
                         div()
                             .w(px(size::BAND))
                             .h(px(20.0))
                             .flex_none()
-                            .children(band(e.environment.as_deref(), true)),
+                            .rounded(px(1.0))
+                            .when_some(
+                                env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col)),
+                                |d, col| d.bg(c(col)),
+                            ),
                     )
                     .child(
                         div()
@@ -3985,21 +3993,16 @@ impl Workspace {
                             .items_center()
                             .gap_2()
                             .overflow_hidden()
-                            .child(icon(
-                                if e.kind == Kind::Local {
-                                    "terminal"
-                                } else {
-                                    "server"
-                                },
-                                16.0,
-                                color::TEXT_SECONDARY,
-                            ))
+                            .when(e.kind != Kind::Ssh, |d| {
+                                d.child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
+                            })
                             .child(
                                 div()
                                     .min_w_0()
                                     .overflow_hidden()
                                     .whitespace_nowrap()
                                     .text_ellipsis()
+                                    .font_weight(FontWeight::MEDIUM)
                                     .text_color(c(color::TEXT))
                                     .child(e.name.clone()),
                             )
@@ -4009,13 +4012,7 @@ impl Workspace {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .font_family(theme::MONO_FONT)
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(color::TEXT_SECONDARY))
-                            .child(e.label()),
+                            .child(hop_chain(&e.label(), e.jump.as_deref())),
                     )
                     .child(
                         div()
@@ -4034,7 +4031,7 @@ impl Workspace {
                     )
                     .child(
                         div()
-                            .w(px(64.0))
+                            .w(px(84.0))
                             .flex_none()
                             .children(e.environment.as_deref().map(|env| env_plate(env, false))),
                     )
