@@ -12,7 +12,7 @@ Write `docs/PERFORMANCE_REPORT.md` with hardware, OS, version, method, runs, med
 
 ## T13.3 Packaging & update pipeline
 **Do** macOS: arm64 + x64 (or universal) .app, DMG, ZIP, Homebrew cask; Windows: x64 (+ARM64) MSI/EXE + portable ZIP, WinGet manifest; Linux: AppImage, DEB, RPM, tar.gz, Flatpak (limits documented).
-SHA-256 checksums, SBOM (CycloneDX). Update **install** path (`update-apply`, design in `docs/architecture/UPDATE_SYSTEM.md`): background resumable download, verify, stage, atomic swap at quit, keep previous version, auto-rollback after 2 failed starts, never restart over live sessions without consent; package-managed installs show the upgrade command only. Homebrew cask + WinGet manifests updated by the release job.
+SHA-256 checksums, SBOM (CycloneDX). Update **install** path (`update-apply`, design in `docs/architecture/UPDATE_SYSTEM.md`): user-initiated resumable download, verify, stage, swap at quit via an unelevated helper (no services or scheduled tasks), session-store snapshot + auto-rollback, 14-day revert, a restart sheet where Enter never restarts; notify-only for DEB/RPM/MSI-per-machine; Flatpak without the checker; verify Homebrew/WinGet self-update tolerance. Homebrew cask + WinGet manifests updated by the release job.
 Signing: if no Apple Developer ID / Windows cert → unsigned builds with honest install notes (never tell users to disable Gatekeeper/SIP). Buying certificates = Owner gate.
 **Gate** `release.yml` builds every artifact from a tag in CI; artifacts install and launch on each OS (record which were tested by hand).
 

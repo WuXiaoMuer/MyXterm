@@ -6,6 +6,7 @@ Fable files are authored by Fable and never edited by Claude. Claude's assessmen
 | Review ID | Date | Milestone | Topic | Rounds | Fable files | Decision record | Status |
 |---|---|---|---|---|---|---|---|
 | PERF-001 | 2026-11-27 | M02 prep | Architecture ranking, performance budget, hot paths, perf CI | 1 | `performance/FABLE_PERF_REVIEW_R1.md` | `../performance/PERFORMANCE_BUDGET.md` § "Claude assessment" | Agreed; budget **awaiting owner approval**; stack decided only by M02 bake-off |
+| DES-002 | 2026-11-27 | M04 prep | Update system (consent, source, signing, apply, UI) + About screen | 1 | `../design/fable/UPDATE_REVIEW_R1.md` | `../architecture/UPDATE_SYSTEM.md` v1.0, M04 T4.4/T4.3 | Agreed; owner decides consent model, signing model, About wording |
 | DES-001 | 2026-11-27 | M03 prep | Layout, all interface elements, tokens, keyboard, UX risks | 2 | `../design/fable/UI_REVIEW_R1.md`, `../design/fable/UI_REVIEW_R2.md` | `../design/UI_SPEC.md` v1.0 | Agreed; not user-tested |
 
 ## DES-001 resolution summary (Claude assessment)
@@ -21,3 +22,10 @@ Fable files are authored by Fable and never edited by Claude. Claude's assessmen
 ## Pending reviews (mandatory gates, see CLAUDE.md §6)
 Requirements freeze (T1.5) · stack decision (T2.5) · terminal engine (T5.2) · SSH (T6.1) · vault (T6.3) · SFTP/transfer (T8.1) ·
 UI round 3 with real screenshots (T3.2) · threat model (T13.1) · plugins (T12.3) · release readiness (T13.4).
+
+## DES-002 resolution summary (Claude assessment)
+Claude proposed default-ON checks with disclosure, a CI-held signing key, auto-download, a fetched notes URL, and `min_safe_version` as a field.
+Fable rejected default-ON (no network call before consent), CI-held keys (sign offline; two-key root/release scheme), auto-download/install defaults,
+remote notes rendering, any remote kill switch, mirror→public fallback, elevation/services, auto-rollback without a session snapshot, and a 1.0 beta selector.
+**Claude accepts all of these**: each one reduces attack surface or trust risk at a small cost. The owner's "check every run" survives as "every launch checks if the last success is older than 6 h", once the user opts in.
+About screen: accepted fully (tool tab, credit not policy-removable, three separate contact channels, exact copied version info, build fails without the license list).
