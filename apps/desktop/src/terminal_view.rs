@@ -112,6 +112,8 @@ pub enum TerminalEvent {
     Input(Vec<u8>),
     /// A confirmed paste while broadcasting; each receiver applies its own bracketed-paste mode.
     Pasted(String),
+    /// The shell reported a new working directory (OSC 7); read it with [`TerminalView::cwd`].
+    CwdChanged,
 }
 
 pub struct TerminalView {
@@ -141,6 +143,8 @@ pub struct TerminalView {
     find: Option<Entity<FindBar>>,
     _find_events: Option<Subscription>,
     _io: Task<()>,
+    /// Last OSC 7 report (TERM-011).
+    cwd: Option<myxterm_terminal::WorkingDir>,
 }
 
 struct PendingPaste {
@@ -245,6 +249,7 @@ impl TerminalView {
             find: None,
             _find_events: None,
             _io: io,
+            cwd: None,
         }
     }
 
@@ -254,6 +259,11 @@ impl TerminalView {
 
     pub fn identity(&self) -> &Identity {
         &self.identity
+    }
+
+    /// The last directory the shell reported with OSC 7, if any (unverified: the host is the shell's claim).
+    pub fn cwd(&self) -> Option<&myxterm_terminal::WorkingDir> {
+        self.cwd.as_ref()
     }
 
     pub fn exited(&self) -> bool {
@@ -308,6 +318,13 @@ impl TerminalView {
         for n in batch {
             match n {
                 Notice::Damage | Notice::Bell => {}
+                // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
+                Notice::Cwd(wd) => {
+                    if self.cwd.as_ref() != Some(&wd) {
+                        self.cwd = Some(wd);
+                        cx.emit(TerminalEvent::CwdChanged);
+                    }
+                }
                 Notice::Title(t) => {
                     self.title = if t.trim().is_empty() {
                         self.identity.default_title()

@@ -508,6 +508,8 @@ impl Workspace {
             window,
             |ws, view, ev: &TerminalEvent, window, cx| match ev {
                 TerminalEvent::TitleChanged | TerminalEvent::Exited => cx.notify(),
+                // The pane's Files panel subscribes to this itself (ensure_files).
+                TerminalEvent::CwdChanged => {}
                 TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
                 TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),

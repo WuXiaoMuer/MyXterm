@@ -6,12 +6,18 @@
 //! That boundary lets the interim engine (`alacritty_terminal`, ADR-0002) be replaced by our compact grid (ADR-0001)
 //! without touching the UI.
 
-#![forbid(unsafe_code)]
+// `deny`, not `forbid`: the PTY tap (pty_tap.rs) forwards alacritty's `unsafe fn register` and is the only module
+// allowed to. Everything else stays unsafe-free.
+#![deny(unsafe_code)]
 
+mod osc7;
 mod palette;
+#[cfg(unix)]
+mod pty_tap;
 mod search;
 mod stream;
 
+pub use osc7::{MAX_OSC7_LEN, Osc7Scanner, WorkingDir, parse_osc7, same_host};
 pub use palette::{Palette, contrast_ratio, relative_luminance};
 pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
@@ -84,6 +90,10 @@ pub enum Notice {
     /// New output arrived; the UI should redraw (coalesce these).
     Damage,
     Title(String),
+    /// The shell reported its working directory with OSC 7 (validated: see [`parse_osc7`]). The host is what the
+    /// shell claims; whoever acts on it must check it against the host the session is bound to ([`same_host`]).
+    /// PTY sessions on Unix only.
+    Cwd(WorkingDir),
     Bell,
     /// The child exited (or the PTY closed); for a stream backend, the stream ended or failed to open
     /// ([`Session::exit_reason`] says why).
@@ -181,12 +191,18 @@ pub struct Snapshot {
     pub alt_screen: bool,
 }
 
+/// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports are seen (pty_tap.rs).
+#[cfg(unix)]
+type LoopPty = pty_tap::TapPty;
+#[cfg(not(unix))]
+type LoopPty = tty::Pty;
+
 /// The session's I/O: alacritty's PTY event loop, or a stream backend's reader/writer threads.
 enum Io {
     Pty {
         sender: EventLoopSender,
         _io: std::thread::JoinHandle<(
-            EventLoop<tty::Pty, Listener>,
+            EventLoop<LoopPty, Listener>,
             alacritty_terminal::event_loop::State,
         )>,
     },
@@ -251,6 +267,11 @@ impl Session {
             ..Config::default()
         };
         let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        #[cfg(unix)]
+        let pty = {
+            let notify = listener.notify.clone();
+            pty_tap::TapPty::new(pty, Arc::new(move |wd| notify(Notice::Cwd(wd))))?
+        };
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
@@ -734,6 +755,49 @@ mod tests {
         }
         assert!(saw_damage, "got a damage notice");
         assert!(saw_exit, "got an exit notice");
+    }
+
+    #[test]
+    fn osc7_from_the_shell_becomes_a_cwd_notice_and_output_is_unchanged() {
+        let (tx, rx) = mpsc::channel();
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                // A bogus report first (traversal), then a real one split across two writes, then visible text.
+                "printf '\\033]7;file://h/a/../b\\007'; printf '\\033]7;file://Box1/tmp/my%%20'; \
+                 sleep 0.1; printf 'dir\\033\\\\after-osc7'; sleep 2"
+                    .into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), move |n| {
+            let _ = tx.send(n);
+        })
+        .expect("spawn");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut cwds = Vec::new();
+        while Instant::now() < deadline && cwds.is_empty() {
+            if let Ok(Notice::Cwd(wd)) = rx.recv_timeout(Duration::from_millis(200)) {
+                cwds.push(wd);
+            }
+        }
+        assert_eq!(
+            cwds,
+            vec![WorkingDir {
+                host: "box1".into(),
+                path: "/tmp/my dir".into()
+            }]
+        );
+        assert!(
+            wait_for(&s, "after-osc7"),
+            "the VT parser still sees the bytes"
+        );
+        let snap = s.snapshot(&Palette::default());
+        assert!(
+            !snap.lines.iter().any(|l| l.text.contains("file://")),
+            "OSC 7 is not printed"
+        );
     }
 
     #[test]
