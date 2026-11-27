@@ -1,7 +1,7 @@
 # ADR-0004: Native SSH engine on `russh` (`crates/ssh`), system OpenSSH kept as fallback
 
 Status: **Accepted** (2026-11-27, M06 start) · evidence: `docs/architecture/SSH_STACK_EVAL.md` (T2.4 spike), `crates/ssh` tests ·
-Fable review of the engine design is still due (CLAUDE.md §6 gate "SSH"); this ADR is the input for it.
+Fable review R1: `docs/reviews/ssh/SSH_ENGINE_R1.md`; our response and what changed: `docs/reviews/ssh/SSH_ENGINE_R1_response.md`.
 
 ## Context
 v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/connect.rs`) and put SFTP on that master
@@ -16,25 +16,45 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 
 ## Decision
 1. New crate `crates/ssh` (`myxterm-ssh`) on **russh 0.65.4** (+ russh-sftp 4.0.0, already in the workspace), default
-   features: `aws-lc-rs` crypto, RSA, zlib. Apache-2.0; `cargo deny` licenses/advisories/bans/sources are clean for it on
-   all six release targets. No crypto of our own: hashed known_hosts use RustCrypto `hmac`/`sha1` (the versions russh
+   features: `aws-lc-rs` crypto, RSA, zlib (compiled in, but compression is not advertised). Apache-2.0; `cargo deny`
+   licenses/advisories/bans/sources are clean for it on all six release targets (a dependency check, not a build: the
+   Windows and ARM64 builds of `aws-lc-sys` are verified only by CI). No crypto of our own: hashed known_hosts use RustCrypto `hmac`/`sha1` (the versions russh
    already pulls in), fingerprints come from `ssh-key`.
 2. **Why russh** (spike numbers in SSH_STACK_EVAL): pure Rust, every auth path the fixtures cover works (password,
    ed25519, keyboard-interactive TOTP, user certificates, jump via `direct-tcpip`), legacy algorithms are off by default with
    per-host opt-in possible, flow control keeps RSS flat under a 256 MiB flood, LAN SFTP is 1.9× OpenSSH. Alternatives:
    libssh2 (C + OpenSSL, slow-moving, no clear wins), libssh (LGPL static linking; banned in `deny.toml`), only the system
    ssh (see Context). Risks: one lead maintainer, frequent breaking releases, 2026 advisories. Mitigation: russh types stay
-   inside the crate (public API is ours: `HostKey`, `Prompt`, `ChannelEvent`, `Error`; the one exception is `SftpStream`,
-   a russh `ChannelStream`, until our own SFTP engine lands), `cargo deny` is a CI gate, and the system-ssh path stays.
+   inside the crate (public API is ours: `HostKey`, `Prompt`, `ChannelEvent`, `ChannelStream`, `Error` (russh errors as
+   text); the one exception is the re-exported `russh_sftp::client::SftpSession`, until our own SFTP engine lands), `cargo deny` is a CI gate, and the system-ssh path stays.
 3. **Policy in the engine, not in callers**: known_hosts is checked for every hop before any credential is sent; Changed,
-   `@revoked` and `@cert-authority`-only hosts are refused; Unknown goes to the broker and is never persisted implicitly
-   (`KnownHosts::add` is a separate, atomic call). Each prompt kind is asked at most once per hop unless the broker opts in
+   `@revoked`, `@cert-authority`-only hosts and hosts pinned by an entry we can't read (`Unverifiable`) are refused;
+   Unknown goes to the broker and is never persisted implicitly. `KnownHosts::add` is a separate call that appends one
+   line like OpenSSH (follows symlinks, file lock + in-process mutex) and refuses unless the host is currently Unknown. Each prompt kind is asked at most once per hop unless the broker opts in
    (hard cap 3); wrong passwords are never re-sent; Cancel aborts with nothing sent. SHA-1 `ssh-rsa` host keys are not
    offered. Host-key algorithms already recorded for a host are preferred, so a genuine server presents a key we can
    compare, and any recorded key that differs, of any type, is a Changed hard stop.
 4. **No `~/.ssh/config` in the native engine.** Callers resolve sessions (our store, or the v0.2 import) into an explicit
    `ConnectConfig`. Reading OpenSSH config semantics into the native path would make "where do the bytes go" depend on a
    file we do not control (VAULT_SESSION_EDITOR_R1 B2.4).
+
+5. **Flow control (R1 B1).** russh re-opens a channel's window when data *arrives* and then waits on a bounded
+   per-channel queue, so one unread channel used to freeze the whole transport (other channels, keepalives, disconnect,
+   every hop behind a jump). Interim design, in the engine: every channel (shell, exec, SFTP, forwarded connection, jump
+   hop) has a pump task that always drains russh's queue into an engine queue capped in **bytes**
+   (`ConnectConfig::channel_byte_cap`, default 16 MiB). A consumer that falls further behind gets **its channel** closed
+   with `ChannelCloseReason::Overflow`; the transport and the other channels keep running. Accepted for terminal + SFTP
+   (SFTP inbound is bounded by our outstanding requests). **Forwards must not be wired into the tunnel manager on the
+   interim**: their inbound volume is chosen by the far end, so a legitimate bulk transfer to a slow local reader can be
+   cut. The real fix is consumer-driven window adjustment in russh (send `WINDOW_ADJUST` when the consumer takes data);
+   to be proposed upstream and carried as a pinned patch if needed, before TUN-001 uses the engine.
+6. **Cleanup without an ambient runtime (R1 B4).** `connect` captures the tokio runtime handle; `Connection`, channel
+   writers, streams and forwards use it in `Drop`, so a tab closed on the UI thread still sends DISCONNECT/CLOSE (with
+   timeouts). Dropping the `connect()` future cancels a pending host-key prompt inside russh's session task.
+7. **Broker interface (R1 M2).** `Prompt` carries the hop's verified host key and status; `Broker::outcome` reports
+   Accepted/PartialSuccess/Rejected for every used answer; `Broker::notice` delivers the banner (also on failure) and the
+   agent "signing / touch your key" state; `Answer::SkipKey` skips an encrypted key. `Prompt::may_release_stored_secret`
+   is the engine half of the stored-secret rule (target hop, password kind, attempt 1, host key Known).
 
 ## What stays on the system-ssh path (SSH-016, P1) vs native
 | Capability | Native (`crates/ssh`) | System OpenSSH |
@@ -48,7 +68,7 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 | FIDO/`sk-` keys | only through an agent (untested) | yes, direct |
 | PKCS#11 / smart cards | only through an agent | yes |
 | `@cert-authority` host certificates | refused for now | yes |
-| Legacy algorithms | off; per-host opt-in not built yet (SSH-015) | per `~/.ssh/config` |
+| Legacy algorithms | off; first per-hop switch (`rsa_sha1_user_sig`) exists, the rest of SSH-015 not yet | per `~/.ssh/config` |
 | ProxyCommand / SOCKS / HTTP proxies | not yet (SSH-010) | yes |
 | X11, agent forwarding, remote/dynamic forwards | not yet | yes |
 
@@ -60,13 +80,15 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 3. **System ssh as fallback**, per session and automatic only with a visible reason: sessions imported with directives the
    native engine does not support (GSSAPI, `ProxyCommand`, `Match exec`, PKCS#11, `sk-` keys without an agent, host
    certificates) are marked "OpenSSH transport" in the identity strip, and the user can switch a session either way.
-4. Before step 2 ships: Fable review (SSH gate), the in-pane broker cards (UI_SPEC §3/§11), a 3-hop fixture, IPv6 and
-   dead-peer keepalive fixtures, and Windows verification of agent pipe/Pageant.
+4. Before step 2 ships: the R1 "safe to wire" checklist (SSH_ENGINE_R1 §3; status in the response file), the in-pane
+   broker cards (UI_SPEC §3/§11), a 3-hop fixture, IPv6 and dead-peer keepalive fixtures, and Windows verification of
+   agent pipe/Pageant. Tunnels additionally wait for the consumer-driven window fix (point 5).
 
 ## Consequences
-- The crate is runtime-neutral beyond tokio: callers own the runtime (the Files engine already runs its own).
-- Dropping a `Connection` disconnects every hop and stops forwards; this needs a tokio runtime at drop time
-  (otherwise only the handles are released). `Connection::disconnect()` is the awaited, deterministic path.
+- The crate is runtime-neutral beyond tokio: callers own the runtime (the Files engine already runs its own); `connect`
+  must be called inside it, and cleanup then works from any thread.
+- `Connection::closed()` resolves with a reason when any hop's transport ends; forwards stop with it (no polling).
 - Known limitations, recorded in features.toml: no publickey "query" before asking a passphrase (russh lacks it), TCP
-  connect is sequential over resolved addresses (no happy eyeballs), concurrent `KnownHosts::add` from two processes can
-  lose one of the two entries (no file lock yet), the in-crate timeout pauses while a broker prompt is open.
+  connect is sequential over resolved addresses (no happy eyeballs), OpenSSH itself does not take our file lock, the
+  in-crate timeout pauses while a broker prompt or an agent signature is pending (agent signatures have their own
+  120 s cap), the known_hosts file is re-read on every connect (no cache yet; needs a benchmark first).

@@ -619,7 +619,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.1"
-notes = "crates/ssh (ADR-0004), engine only: TCP/jump-open/KEX/auth timeouts (broker wait excluded), configurable keepalive (russh), drop = disconnect all hops + stop forwards, no-leaked-task test. Not yet: explicit state machine + property tests, IPv6/happy-eyeballs fixtures, dead-peer keepalive fixture, UI wiring."
+notes = "crates/ssh (ADR-0004), engine only: TCP/jump-open/KEX/auth timeouts (broker and agent waits excluded), keepalive (max_missed >= 1), per-channel byte-capped pump so one stalled channel never stalls the transport (SSH_ENGINE_R1 B1, interim), cleanup via the captured runtime from any thread, cancelled connect closes its socket, Connection::closed() with reason, no-leaked-task test. Not yet: explicit state machine + property tests, IPv6/happy-eyeballs and dead-peer keepalive fixtures, UI wiring."
 acceptance = '''
 1. Property tests over the transition table (Created ... Closed | Failed): every event in every state yields a defined state, and every path ends in Closed or Failed with no leaked socket or task. [all]
 2. Cancelling in Resolving, Connecting, VerifyingHost and Authenticating closes the socket (OS socket listing) and sends no credential (REG-028, REG-057). [all]
@@ -657,7 +657,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
-notes = "crates/ssh engine: password and keyboard-interactive answered only by the broker, server text marked Unverified, once per hop, never auto-retried, Cancel sends nothing; TOTP+password kbdint fixture passes. Not yet: in-pane cards, zeroize/log-scan tests, UI wiring."
+notes = "crates/ssh engine: password and keyboard-interactive answered only by the broker; server text sanitised (bidi/zero-width/controls) and marked Unverified; at most 8 prompts per round; once per hop with a correct attempt ledger (R1 M1); never auto-retried; Cancel sends nothing; outcomes reported. TOTP+password kbdint fixture passes. Not yet: in-pane cards, zeroize/log-scan tests, UI wiring."
 acceptance = '''
 1. Fixtures for password, keyboard-interactive with 2 prompts and PAM OTP authenticate; every prompt renders in-pane and masked in every window state (REG-029). [all]
 2. Terminal, SFTP and a tunnel on the same connection produce exactly one prompt per credential (REG-008). [all]
@@ -677,7 +677,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
-notes = "crates/ssh engine: OpenSSH ed25519 key files and encrypted keys (passphrase via broker, once, wrong = specific error) tested; <key>-cert.pub used if present (untested); RSA uses rsa-sha2. Not yet tested: ECDSA, RSA, PEM, PuTTY, fuzz corpus. No publickey query before the passphrase prompt (russh lacks it)."
+notes = "crates/ssh engine: OpenSSH ed25519 key files and encrypted keys (passphrase via broker, once, SkipKey, wrong = specific error) tested; RSA via ssh-keygen tested; SHA-1 RSA signatures only with the per-hop legacy flag (R1 M9); <key>-cert.pub used if present (untested); one public-key offer budget per hop. Not yet tested: ECDSA, PEM, PuTTY, fuzz corpus. No publickey query before the passphrase prompt (russh lacks it)."
 acceptance = '''
 1. Ed25519, ECDSA P-256/384/521 and RSA keys in OpenSSH, PEM (PKCS#1, PKCS#8) and PuTTY ppk v2/v3 formats authenticate to the fixture. [all]
 2. Encrypted keys prompt for the passphrase in-pane once per connection; a wrong passphrase gives a specific error and retry; cancel sends nothing (REG-028). [all]
@@ -696,7 +696,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
-notes = "crates/ssh engine: SSH_AUTH_SOCK / explicit socket tested against the fixtures with a private ssh-agent; Disabled source never connects. Windows OpenSSH agent pipe and Pageant paths are cfg-gated and only CI-compiled, not verified. 1Password/Secretive not verified."
+notes = "crates/ssh engine: SSH_AUTH_SOCK / explicit socket tested with a private ssh-agent on the fixtures; a hung agent is skipped after agent_timeout; signatures pause the auth timeout and are announced to the broker (touch/confirm state); identity_fingerprints picks the keys. Windows: SSH_AUTH_SOCK pipe, OpenSSH agent pipe, then Pageant, cfg-gated and only CI-compiled, not verified; pipe-owner check not done. 1Password/Secretive not verified."
 acceptance = '''
 1. Authentication through ssh-agent (Unix socket) [macOS, Linux], Pageant and the Windows OpenSSH agent pipe [Windows], and 1Password / Secretive agent sockets [macOS; 1Password also Windows, Linux] — recorded as "not verified" where CI cannot install the agent.
 2. A disabled agent or Pageant bridge receives zero connections (socket monitor); disabling takes effect for new and reconnected sessions (REG-030). [all]
@@ -750,7 +750,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2; UI_SPEC §11"
-notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read; @cert-authority refused (unsupported); Changed = hard stop with both fingerprints before any credential; Unknown asks the broker; KnownHosts::add is separate and atomic. OpenSSH interop both ways verified on the fixtures (plain + hashed). Not yet: first-use/changed-key UI cards, pinning."
+notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read, BOM stripped; unreadable entries still pin their host (Unverifiable = hard stop, R1 B2); @cert-authority refused; Changed = hard stop with both fingerprints before any credential; Unknown asks the broker. KnownHosts::add appends like OpenSSH (symlink-safe, file lock) and refuses unless the host is Unknown (R1 B3/M5). OpenSSH interop both ways verified on the fixtures. Not yet: UI cards, replace/remove API, pinning."
 acceptance = '''
 1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyXterm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
 2. Unknown host: the first-use card shows the SHA256 fingerprint in monospace; accepting costs exactly +1 deliberate key; on PROD the card has no default button (UI_SPEC §5, §11). [all]
@@ -841,7 +841,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §3; REG-008"
-notes = "crates/ssh: transport-neutral Broker trait (prompt per hop with kind, attempt, first-use flag; opt-in retry capped at 3); one transport for shell/exec/SFTP/forwards. Not yet: UI cards, vault adapter, focus rules (REG-043), app wiring."
+notes = "crates/ssh: transport-neutral Broker trait: prompts per hop with kind, attempt, verified host key and status; outcome and notice callbacks; SkipKey; opt-in retry capped at 3; Prompt::may_release_stored_secret (engine half of the vault rule, tested). One transport for shell/exec/SFTP/forwards. Not yet: UI cards, vault adapter, focus rules (REG-043), app wiring."
 acceptance = '''
 1. Shell, SFTP and two tunnels on one connection: the fixture server sees one TCP connection and one authentication; exactly one prompt per credential (REG-008) (ambiguity: "when transport reuse is supported"; servers that refuse extra channels fall back to a new connection, which may prompt). [all]
 2. steps: "Open Files for current pane" = 1 step with 0 extra auth prompts. [all]

@@ -1,16 +1,20 @@
-//! The transport-neutral auth broker interface (SSH-013, VAULT_SESSION_EDITOR_R1 §6).
+//! The transport-neutral auth broker interface (SSH-013, VAULT_SESSION_EDITOR_R1 §6, SSH_ENGINE_R1 M2).
 //!
 //! The engine never reads a secret from anywhere but [`Broker::prompt`]. Every prompt names the hop it is for (jump hop or
-//! target, host, port, user), so a broker can enforce "a stored secret goes only to its scoped host, never to a jump hop".
-//! Server-chosen text (keyboard-interactive name, instructions and prompts) arrives wrapped in [`Unverified`].
+//! target, host, port, user) and carries that hop's verified host key, so a broker can enforce "a stored secret goes only
+//! to its scoped host, never to a jump hop" ([`Prompt::may_release_stored_secret`]). Server-chosen text
+//! (keyboard-interactive name, instructions and prompts, the banner) arrives sanitised and wrapped in [`Unverified`].
 //!
 //! Policy enforced by the engine, whatever the broker does:
 //! - each prompt kind is asked at most once per hop per connection (a passphrase once per key file), unless the broker opts
 //!   into a retry through [`Broker::allow_retry`], and never more than [`MAX_ATTEMPTS`] times;
 //! - a rejected password (or passphrase, or keyboard-interactive answer) is never re-sent automatically;
-//! - an answer is used only for the hop and kind it was asked for, then dropped (zeroized);
-//! - [`Answer::Cancel`] aborts the whole connection attempt and nothing further is sent.
+//! - an answer is used only for the hop and kind it was asked for, then dropped (zeroized on our side);
+//! - [`Answer::Cancel`] aborts the whole connection attempt and no further secret is sent. (The user name and public-key
+//!   offers made before the prompt have already gone out; they are not secrets.)
+//! - a prompt whose future is dropped (the connect was cancelled, the card destroyed) counts as Cancel.
 
+use crate::known_hosts::HostKey;
 use std::fmt;
 use std::future::Future;
 use std::path::PathBuf;
@@ -19,8 +23,10 @@ use zeroize::Zeroizing;
 
 /// Hard cap on attempts per kind per hop, even when the broker opts into retries.
 pub const MAX_ATTEMPTS: u32 = 3;
+/// At most this many questions in one keyboard-interactive round; more fails the round (M4).
+pub const MAX_KBD_PROMPTS: usize = 8;
 
-/// Which hop of a connection something refers to.
+/// Which hop of a connection something refers to. UIs should render the fields, not `Display`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct HopLabel {
     /// 0-based position in the chain; the target is `count - 1`.
@@ -49,26 +55,78 @@ impl fmt::Display for HopLabel {
     }
 }
 
+/// How a hop's host key was trusted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostKeyStatus {
+    /// Found in known_hosts.
+    Known,
+    /// Not in known_hosts; the broker accepted it for this connection. Not persisted: call [`crate::KnownHosts::add`].
+    AcceptedFirstUse,
+}
+
+/// Bidi controls, zero-width characters and other invisible format characters a server could use to fake layout.
+fn is_invisible_format(c: char) -> bool {
+    matches!(c,
+        '\u{00AD}' | '\u{061C}' | '\u{180E}'
+        | '\u{200B}'..='\u{200F}'
+        | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{2064}'
+        | '\u{2066}'..='\u{2069}'
+        | '\u{FEFF}'
+        | '\u{FFF9}'..='\u{FFFB}')
+}
+
 /// Text chosen by the server. It may imitate anything (another host's password prompt, a MyXterm message), so the UI must
-/// show it as the server's words and a broker must never match stored secrets against it.
+/// show it under a fixed "Text from server (not verified)" label and a broker must never match stored secrets against it.
+///
+/// Sanitised on construction: control characters (except newline and tab where lines are allowed), bidi overrides and
+/// isolates, zero-width and other invisible format characters are removed; length and line count are capped.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Unverified(pub String);
+pub struct Unverified(String);
 
 impl Unverified {
     /// Upper bound on server text we keep, so a hostile server cannot make us hold megabytes.
     pub const MAX_LEN: usize = 1024;
+    /// Upper bound on lines in multi-line server text (instructions, banner).
+    pub const MAX_LINES: usize = 24;
 
+    /// Multi-line text (instructions, banner).
     pub(crate) fn new(text: &str) -> Unverified {
-        let mut s: String = text
-            .chars()
-            .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
-            .collect();
-        if s.len() > Self::MAX_LEN {
-            let mut cut = Self::MAX_LEN;
-            while !s.is_char_boundary(cut) {
-                cut -= 1;
+        Self::build(text, true, Self::MAX_LEN)
+    }
+
+    /// Single-line text (a prompt): newlines become spaces.
+    pub(crate) fn line(text: &str) -> Unverified {
+        Self::build(text, false, Self::MAX_LEN)
+    }
+
+    pub(crate) fn banner(text: &str, max_len: usize) -> Unverified {
+        Self::build(text, true, max_len)
+    }
+
+    fn build(text: &str, multiline: bool, max_len: usize) -> Unverified {
+        let mut s = String::with_capacity(text.len().min(max_len));
+        let mut lines = 1usize;
+        for c in text.chars() {
+            if is_invisible_format(c) {
+                continue;
             }
-            s.truncate(cut);
+            let c = match c {
+                '\n' if multiline => {
+                    lines += 1;
+                    if lines > Self::MAX_LINES {
+                        break;
+                    }
+                    '\n'
+                }
+                '\n' | '\r' | '\t' => ' ',
+                c if c.is_control() => continue,
+                c => c,
+            };
+            if s.len() + c.len_utf8() > max_len {
+                break;
+            }
+            s.push(c);
         }
         Unverified(s)
     }
@@ -88,7 +146,8 @@ impl fmt::Debug for Unverified {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KbdPrompt {
     pub text: Unverified,
-    /// Whether the answer may be shown while typing (usually false).
+    /// The server asks for the answer to be shown while typing. Server-chosen: a card must not un-mask a field on the
+    /// server's word without saying so.
     pub echo: bool,
 }
 
@@ -97,7 +156,7 @@ pub struct KbdPrompt {
 pub enum PromptKind {
     /// The `password` method. Client-generated: the text is ours, not the server's.
     Password,
-    /// Passphrase for an encrypted private key file. Never leaves this machine.
+    /// Passphrase for an encrypted private key file. Never leaves this machine. [`Answer::SkipKey`] skips the key.
     KeyPassphrase {
         path: PathBuf,
         /// SHA256 fingerprint of the key's public half, when readable without the passphrase.
@@ -110,14 +169,14 @@ pub enum PromptKind {
         prompts: Vec<KbdPrompt>,
     },
     /// The host key is not in known_hosts. Accepting connects this once; persisting it is a separate call
-    /// ([`crate::KnownHosts::add`]).
+    /// ([`crate::KnownHosts::add`]). The key is in [`Prompt::host_key`].
     HostKey {
         algorithm: String,
         fingerprint: String,
     },
 }
 
-/// Kind discriminant used for the once-per-connection ledger and for [`Broker::allow_retry`].
+/// Kind discriminant used for the once-per-connection ledger, [`Broker::allow_retry`] and [`Broker::outcome`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PromptKindTag {
     Password,
@@ -144,13 +203,30 @@ pub struct Prompt {
     pub kind: PromptKind,
     /// 1 for the first time this kind is asked on this hop, 2+ only after the broker opted into a retry.
     pub attempt: u32,
+    /// The hop's host key: verified (for credential prompts) or the presented, still unknown one (for the host-key prompt).
+    pub host_key: HostKey,
+    /// `None` for the host-key prompt itself.
+    pub host_key_status: Option<HostKeyStatus>,
     /// True when the user accepted an unknown host key for this hop during this connection. A vault should not release
     /// a stored secret automatically in that case (VAULT_SESSION_EDITOR_R1 §3.4).
     pub host_key_first_use: bool,
 }
 
-/// A secret string that is zeroized on drop and never printed.
-#[derive(Clone, PartialEq, Eq)]
+impl Prompt {
+    /// The engine-side half of the stored-secret release rule (SSH_ENGINE_R1 M2): only a client-generated password prompt,
+    /// only for the target hop, only on the first attempt, only when the host key was already known. The adapter must also
+    /// check the credential's scope (host, port, user, and later the pinned host key). Never true for
+    /// keyboard-interactive, whose text is server-chosen.
+    pub fn may_release_stored_secret(&self) -> bool {
+        self.kind == PromptKind::Password
+            && self.hop.is_target()
+            && self.attempt == 1
+            && !self.host_key_first_use
+            && self.host_key_status == Some(HostKeyStatus::Known)
+    }
+}
+
+/// A secret string that is zeroized on drop and never printed. Deliberately neither `Clone` nor `PartialEq`.
 pub struct Secret(Zeroizing<String>);
 
 impl Secret {
@@ -170,7 +246,7 @@ impl fmt::Debug for Secret {
 }
 
 /// The broker's reply.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Answer {
     /// For [`PromptKind::Password`] and [`PromptKind::KeyPassphrase`].
     Secret(Secret),
@@ -178,19 +254,56 @@ pub enum Answer {
     Responses(Vec<Secret>),
     /// For [`PromptKind::HostKey`]: connect this once.
     AcceptHostKey,
-    /// Abort the connection attempt; nothing is sent.
+    /// For [`PromptKind::KeyPassphrase`]: don't use this key, continue with the next method.
+    SkipKey,
+    /// Abort the connection attempt; nothing further is sent.
     Cancel,
 }
 
+/// What became of an answer (M2), so an adapter can mark a stored credential rejected or confirmed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthOutcome {
+    /// The server accepted it and authentication is complete for this hop (or, for a passphrase: the key decrypted).
+    Accepted,
+    /// The server accepted it but wants another method too.
+    PartialSuccess,
+    /// The server (or the key file, for a passphrase) rejected it.
+    Rejected,
+}
+
+/// Non-secret events for the auth card (M2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Notice {
+    /// The pre-authentication banner, delivered as soon as it arrives (also on failure).
+    Banner(Unverified),
+    /// The agent is signing with this key and may be waiting for the user (touch a security key, confirm a dialog).
+    AgentSigning { fingerprint: String },
+    /// The agent signature finished (signed or declined).
+    AgentDone,
+}
+
 /// Supplies answers to prompts. Implemented by the UI (in-pane cards), by a vault adapter, or by tests.
+///
+/// A prompt whose card is destroyed must resolve to [`Answer::Cancel`]; if the engine drops the future instead (the
+/// connect was cancelled), that is a Cancel too.
 pub trait Broker: Send + Sync + 'static {
     fn prompt(&self, prompt: Prompt) -> impl Future<Output = Answer> + Send;
 
-    /// Called after an answer for `kind` on `hop` was rejected by the server (or a passphrase was wrong). Return true to be
-    /// asked again. Default: never, so a wrong password is never retried.
+    /// Called after an answer for `kind` on `hop` was rejected by the server (or a passphrase was wrong) and the method
+    /// is still offered. Return true to be asked again. Default: never, so a wrong password is never retried.
     fn allow_retry(&self, hop: &HopLabel, kind: PromptKindTag, failed_attempts: u32) -> bool {
         let _ = (hop, kind, failed_attempts);
         false
+    }
+
+    /// Called once for every answer that was used, with what the server made of it.
+    fn outcome(&self, hop: &HopLabel, kind: PromptKindTag, outcome: AuthOutcome) {
+        let _ = (hop, kind, outcome);
+    }
+
+    /// Non-secret progress for the auth card.
+    fn notice(&self, hop: &HopLabel, notice: Notice) {
+        let _ = (hop, notice);
     }
 }
 
@@ -198,6 +311,8 @@ pub trait Broker: Send + Sync + 'static {
 pub(crate) trait DynBroker: Send + Sync {
     fn prompt_dyn(&self, prompt: Prompt) -> Pin<Box<dyn Future<Output = Answer> + Send + '_>>;
     fn allow_retry_dyn(&self, hop: &HopLabel, kind: PromptKindTag, failed_attempts: u32) -> bool;
+    fn outcome_dyn(&self, hop: &HopLabel, kind: PromptKindTag, outcome: AuthOutcome);
+    fn notice_dyn(&self, hop: &HopLabel, notice: Notice);
 }
 
 impl<B: Broker> DynBroker for B {
@@ -207,29 +322,41 @@ impl<B: Broker> DynBroker for B {
     fn allow_retry_dyn(&self, hop: &HopLabel, kind: PromptKindTag, failed_attempts: u32) -> bool {
         self.allow_retry(hop, kind, failed_attempts)
     }
+    fn outcome_dyn(&self, hop: &HopLabel, kind: PromptKindTag, outcome: AuthOutcome) {
+        self.outcome(hop, kind, outcome)
+    }
+    fn notice_dyn(&self, hop: &HopLabel, notice: Notice) {
+        self.notice(hop, notice)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn label(index: usize, count: usize) -> HopLabel {
+        HopLabel {
+            index,
+            count,
+            host: "h".into(),
+            port: 22,
+            user: "u".into(),
+        }
+    }
+
     #[test]
     fn hop_labels() {
         let jump = HopLabel {
-            index: 0,
-            count: 3,
             host: "bastion".into(),
-            port: 22,
-            user: "u".into(),
+            ..label(0, 3)
         };
         assert!(!jump.is_target());
         assert_eq!(jump.to_string(), "jump 1/2 u@bastion:22");
         let target = HopLabel {
-            index: 2,
-            count: 3,
             host: "db".into(),
             port: 2222,
             user: "root".into(),
+            ..label(2, 3)
         };
         assert!(target.is_target());
         assert_eq!(target.to_string(), "target root@db:2222");
@@ -240,17 +367,82 @@ mod tests {
         let s = Secret::new("hunter2");
         assert_eq!(format!("{s:?}"), "Secret(<redacted>)");
         assert_eq!(
-            format!("{:?}", Answer::Secret(s.clone())),
-            "Secret(Secret(<redacted>))"
+            format!("{:?}", Answer::Responses(vec![Secret::new("x")])),
+            "Responses([Secret(<redacted>)])"
         );
         assert_eq!(s.expose(), "hunter2");
     }
 
     #[test]
-    fn unverified_text_is_bounded_and_stripped() {
-        let u = Unverified::new("Pass\x1b[2Jword:\x07");
-        assert_eq!(u.as_str(), "Pass[2Jword:");
+    fn unverified_text_is_sanitised_and_bounded() {
+        assert_eq!(
+            Unverified::new("Pass\x1b[2Jword:\x07").as_str(),
+            "Pass[2Jword:"
+        );
+        // Bidi override, isolates, zero-width and BOM are removed.
+        assert_eq!(
+            Unverified::new("a\u{202E}b\u{2066}c\u{200B}d\u{FEFF}e\u{2069}").as_str(),
+            "abcde"
+        );
+        // A prompt is one line.
+        assert_eq!(
+            Unverified::line("Password:\nMyXterm: ok").as_str(),
+            "Password: MyXterm: ok"
+        );
         let long = "é".repeat(2000);
         assert!(Unverified::new(&long).as_str().len() <= Unverified::MAX_LEN);
+        let many = "x\n".repeat(100);
+        assert_eq!(
+            Unverified::new(&many).as_str().lines().count(),
+            Unverified::MAX_LINES
+        );
+    }
+
+    #[test]
+    fn stored_secret_release_rule() {
+        let key = HostKey::from_openssh(
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIM8/1OxuVJfoJwfOegTJmVYKog1p11Ojnp0PmCJDhdF",
+        )
+        .unwrap();
+        let ok = Prompt {
+            hop: label(1, 2),
+            kind: PromptKind::Password,
+            attempt: 1,
+            host_key: key,
+            host_key_status: Some(HostKeyStatus::Known),
+            host_key_first_use: false,
+        };
+        assert!(ok.may_release_stored_secret());
+        let jump = Prompt {
+            hop: label(0, 2),
+            ..ok.clone()
+        };
+        assert!(!jump.may_release_stored_secret(), "never to a jump hop");
+        let retry = Prompt {
+            attempt: 2,
+            ..ok.clone()
+        };
+        assert!(!retry.may_release_stored_secret(), "never re-sent");
+        let first_use = Prompt {
+            host_key_first_use: true,
+            host_key_status: Some(HostKeyStatus::AcceptedFirstUse),
+            ..ok.clone()
+        };
+        assert!(!first_use.may_release_stored_secret());
+        let kbd = Prompt {
+            kind: PromptKind::KeyboardInteractive {
+                name: Unverified::new(""),
+                instructions: Unverified::new(""),
+                prompts: vec![KbdPrompt {
+                    text: Unverified::line("Password:"),
+                    echo: false,
+                }],
+            },
+            ..ok
+        };
+        assert!(
+            !kbd.may_release_stored_secret(),
+            "never for server-chosen prompts"
+        );
     }
 }

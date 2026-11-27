@@ -53,6 +53,18 @@ pub enum Error {
         reason: &'static str,
     },
 
+    /// A known_hosts entry for this host can't be read (unsupported key type, broken line), so the presented key can't be
+    /// compared with it. Treated like Changed: the host is pinned, this is not a first use.
+    #[error(
+        "{hop}: known_hosts line {line} pins this host but can't be read ({reason}); server presented {got}. Not connecting."
+    )]
+    HostKeyUnverifiable {
+        hop: Box<HopLabel>,
+        got: String,
+        line: usize,
+        reason: String,
+    },
+
     /// The host key is unknown and the broker did not accept it.
     #[error("{hop}: unknown host key {fingerprint} was not accepted")]
     HostKeyNotAccepted {
@@ -80,12 +92,9 @@ pub enum Error {
         reason: String,
     },
 
-    #[error("{hop}: ssh protocol: {source}")]
-    Protocol {
-        hop: Box<HopLabel>,
-        #[source]
-        source: Box<russh::Error>,
-    },
+    /// russh's error, as text (its types are not part of this crate's API: F21).
+    #[error("{hop}: ssh protocol: {message}")]
+    Protocol { hop: Box<HopLabel>, message: String },
 
     #[error("channel: {0}")]
     Channel(String),
@@ -112,6 +121,7 @@ impl Error {
             Error::HostKeyChanged { .. }
             | Error::HostKeyRevoked { .. }
             | Error::HostKeyUnsupported { .. }
+            | Error::HostKeyUnverifiable { .. }
             | Error::HostKeyNotAccepted { .. } => "host-key",
             Error::Cancelled { .. } => "cancelled",
             Error::WrongPassphrase { .. } | Error::AuthFailed { .. } => "auth",

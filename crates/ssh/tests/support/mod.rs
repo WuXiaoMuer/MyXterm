@@ -6,7 +6,10 @@
 #![allow(dead_code)]
 
 use bytes::Bytes;
-use myxterm_ssh::{Answer, Broker, HopLabel, HostKey, Prompt, PromptKind, PromptKindTag, Secret};
+use myxterm_ssh::{
+    Answer, AuthOutcome, Broker, HopLabel, HostKey, Notice, Prompt, PromptKind, PromptKindTag,
+    Secret,
+};
 use russh::keys::ssh_key::private::Ed25519Keypair;
 use russh::keys::ssh_key::{LineEnding, PrivateKey, PublicKey};
 use russh::server::{self, Auth, Msg, Session};
@@ -39,7 +42,13 @@ pub struct ServerOpts {
     pub accepted_key: Option<PublicKey>,
     /// One prompt per keyboard-interactive round: (prompt text, expected answer).
     pub kbd_rounds: Vec<(String, String)>,
+    /// Start every keyboard-interactive attempt with an empty info request (M1).
+    pub kbd_empty_first: bool,
+    /// Ask this many questions in every keyboard-interactive round (default 1).
+    pub kbd_prompts_per_round: usize,
     pub banner: Option<String>,
+    /// Advertise only `ssh-ed25519` and SHA-1 `ssh-rsa` in server-sig-algs (M9).
+    pub sha1_rsa_only: bool,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -69,25 +78,35 @@ impl TestServer {
             rt.block_on(async move {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 addr_tx.send(listener.local_addr().unwrap()).unwrap();
-                let config = Arc::new(server::Config {
+                let mut config = server::Config {
                     methods: MethodSet::from(&opts.methods[..]),
                     auth_rejection_time: Duration::from_millis(1),
                     auth_rejection_time_initial: Some(Duration::ZERO),
+                    max_auth_attempts: 20,
                     keys: vec![key],
                     ..Default::default()
-                });
+                };
+                if opts.sha1_rsa_only {
+                    config.preferred.key = Cow::Owned(vec![
+                        russh::keys::Algorithm::Ed25519,
+                        russh::keys::Algorithm::Rsa { hash: None },
+                    ]);
+                }
+                let config = Arc::new(config);
                 let mut stop_rx = stop_rx;
                 loop {
                     tokio::select! {
                         _ = &mut stop_rx => break,
                         acc = listener.accept() => {
                             let Ok((sock, _)) = acc else { continue };
-                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, sessions: Default::default() };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default() };
                             let config = config.clone();
+                            let log3 = log2.clone();
                             tokio::spawn(async move {
                                 if let Ok(session) = server::run_stream(config, sock, handler).await {
                                     let _ = session.await;
                                 }
+                                log3.lock().unwrap().push("session:end".into());
                             });
                         }
                     }
@@ -136,6 +155,7 @@ struct Handler {
     opts: ServerOpts,
     log: Log,
     kbd_round: usize,
+    kbd_empty_pending: bool,
     /// Only session channels echo; direct-tcpip channels carry raw bytes.
     sessions: std::collections::HashSet<ChannelId>,
 }
@@ -152,10 +172,11 @@ impl Handler {
     }
     fn kbd_prompt(&self) -> Auth {
         let (text, _) = &self.opts.kbd_rounds[self.kbd_round];
+        let n = self.opts.kbd_prompts_per_round.max(1);
         Auth::Partial {
             name: Cow::Borrowed("test-kbd"),
             instructions: Cow::Borrowed("answer the server"),
-            prompts: Cow::Owned(vec![(Cow::Owned(text.clone()), false)]),
+            prompts: Cow::Owned(vec![(Cow::Owned(text.clone()), false); n]),
         }
     }
 }
@@ -191,6 +212,11 @@ impl server::Handler for Handler {
             .accepted_key
             .as_ref()
             .is_some_and(|k| k.key_data() == offer.public_key.key_data());
+        self.log(format!(
+            "auth:offer:{}:{}",
+            offer.algorithm,
+            if ok { "ok" } else { "bad" }
+        ));
         Ok(if ok { Auth::Accept } else { self.reject() })
     }
 
@@ -221,6 +247,18 @@ impl server::Handler for Handler {
             None => {
                 self.kbd_round = 0;
                 self.log("kbd:start");
+                if self.opts.kbd_empty_first {
+                    self.kbd_empty_pending = true;
+                    return Ok(Auth::Partial {
+                        name: Cow::Borrowed(""),
+                        instructions: Cow::Borrowed(""),
+                        prompts: Cow::Owned(vec![]),
+                    });
+                }
+                Ok(self.kbd_prompt())
+            }
+            Some(_) if self.kbd_empty_pending => {
+                self.kbd_empty_pending = false;
                 Ok(self.kbd_prompt())
             }
             Some(mut r) => {
@@ -329,6 +367,19 @@ impl server::Handler for Handler {
         let cmd = String::from_utf8_lossy(data).into_owned();
         self.log(format!("exec:{cmd}"));
         session.channel_success(channel)?;
+        if cmd == "flood" {
+            // 128 MiB in 32 KiB chunks, paced only by the client's window.
+            let handle = session.handle();
+            tokio::spawn(async move {
+                let chunk = Bytes::from(vec![b'x'; 32 * 1024]);
+                for _ in 0..4096 {
+                    if handle.data(channel, chunk.clone()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            return Ok(());
+        }
         session.data(channel, Bytes::from(format!("ran: {cmd}\n")))?;
         session.extended_data(channel, 1, Bytes::from_static(b"err\n"))?;
         session.exit_status_request(channel, 7)?;
@@ -368,23 +419,34 @@ pub struct ScriptBroker {
     pub prompts: Mutex<Vec<Prompt>>,
     answers: Mutex<Vec<(PromptKindTag, Answer)>>,
     pub retry: bool,
+    pub outcomes: Mutex<Vec<(usize, PromptKindTag, AuthOutcome)>>,
+    pub notices: Mutex<Vec<(usize, Notice)>>,
+    /// Never answer host-key prompts (to test a dropped connect).
+    pub hang_on_host_key: bool,
 }
 
 impl ScriptBroker {
-    pub fn new(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
+    fn build(answers: Vec<(PromptKindTag, Answer)>, retry: bool, hang: bool) -> Arc<ScriptBroker> {
         Arc::new(ScriptBroker {
             prompts: Mutex::default(),
             answers: Mutex::new(answers),
-            retry: false,
+            retry,
+            outcomes: Mutex::default(),
+            notices: Mutex::default(),
+            hang_on_host_key: hang,
         })
     }
 
+    pub fn new(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
+        Self::build(answers, false, false)
+    }
+
     pub fn with_retry(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
-        Arc::new(ScriptBroker {
-            prompts: Mutex::default(),
-            answers: Mutex::new(answers),
-            retry: true,
-        })
+        Self::build(answers, true, false)
+    }
+
+    pub fn hanging() -> Arc<ScriptBroker> {
+        Self::build(vec![], false, true)
     }
 
     pub fn seen(&self) -> Vec<Prompt> {
@@ -397,12 +459,23 @@ impl ScriptBroker {
             .map(|p| (p.hop.index, p.kind.tag()))
             .collect()
     }
+
+    pub fn outcomes(&self) -> Vec<(usize, PromptKindTag, AuthOutcome)> {
+        self.outcomes.lock().unwrap().clone()
+    }
+
+    pub fn notices(&self) -> Vec<(usize, Notice)> {
+        self.notices.lock().unwrap().clone()
+    }
 }
 
 impl Broker for ScriptBroker {
     async fn prompt(&self, prompt: Prompt) -> Answer {
         let tag = prompt.kind.tag();
         self.prompts.lock().unwrap().push(prompt);
+        if self.hang_on_host_key && tag == PromptKindTag::HostKey {
+            std::future::pending::<()>().await;
+        }
         let mut answers = self.answers.lock().unwrap();
         match answers.iter().position(|(t, _)| *t == tag) {
             Some(i) => answers.remove(i).1,
@@ -412,6 +485,17 @@ impl Broker for ScriptBroker {
 
     fn allow_retry(&self, _hop: &HopLabel, _kind: PromptKindTag, _failed: u32) -> bool {
         self.retry
+    }
+
+    fn outcome(&self, hop: &HopLabel, kind: PromptKindTag, outcome: AuthOutcome) {
+        self.outcomes
+            .lock()
+            .unwrap()
+            .push((hop.index, kind, outcome));
+    }
+
+    fn notice(&self, hop: &HopLabel, notice: Notice) {
+        self.notices.lock().unwrap().push((hop.index, notice));
     }
 }
 

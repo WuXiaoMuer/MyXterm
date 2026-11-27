@@ -401,12 +401,84 @@ async fn agent_auth_with_private_agent() {
         keyboard_interactive: false,
     });
     let broker = ScriptBroker::new(vec![accept_host()]);
-    let conn = connect(c, broker.clone()).await.unwrap();
+    let conn = connect(c.clone(), broker.clone()).await.unwrap();
     assert_eq!(broker.kinds(), vec![(0, PromptKindTag::HostKey)]);
     let out = conn.exec_output(&["echo", "agent-ok"], 64).await.unwrap();
     assert_eq!(out.stdout, b"agent-ok\n");
+    // The signature was announced to the broker (M2/M3: "waiting for the agent" state on the card).
+    assert!(
+        broker
+            .notices()
+            .iter()
+            .any(|(_, n)| matches!(n, myxterm_ssh::Notice::AgentSigning { .. }))
+    );
     conn.disconnect().await;
+
+    // M6: naming the key to use: a fingerprint the agent doesn't hold means nothing is offered.
+    c.target.identity_fingerprints = vec!["SHA256:not-a-key-in-this-agent".into()];
+    let err = connect(c, ScriptBroker::new(vec![accept_host()]))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::AuthFailed { .. }), "{err}");
     let _ = agent.kill().await;
+}
+
+/// B1 against real OpenSSH: a 256 MiB stream on one channel that nobody reads closes that channel only; the shell on the
+/// same connection keeps echoing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stalled_channel_does_not_freeze_the_shell() {
+    if !enabled() {
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let kh = d.path().join("known_hosts");
+    let mut c = config(2201, &kh);
+    c.channel_byte_cap = 2 * 1024 * 1024;
+    let conn = connect(c, ScriptBroker::new(vec![accept_host()]))
+        .await
+        .unwrap();
+    let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
+    let mut flood = conn
+        .exec(&["head", "-c", "268435456", "/dev/zero"])
+        .await
+        .unwrap();
+    for i in 0..10 {
+        let marker = format!("mx-echo-{i}");
+        let t = std::time::Instant::now();
+        shell
+            .write(format!("echo {marker}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut seen = Vec::new();
+        loop {
+            match tokio::time::timeout(Duration::from_secs(5), shell.recv())
+                .await
+                .expect("shell stalled behind an unread channel")
+            {
+                Some(ChannelEvent::Data(d)) => {
+                    seen.extend_from_slice(&d);
+                    if String::from_utf8_lossy(&seen).matches(&marker).count() >= 2 {
+                        break; // the echoed command line and the output
+                    }
+                }
+                Some(_) => {}
+                None => panic!("shell closed"),
+            }
+        }
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "echo took {:?}",
+            t.elapsed()
+        );
+    }
+    while flood.recv().await.is_some() {}
+    assert!(matches!(
+        flood.reader.close_reason(),
+        Some(myxterm_ssh::ChannelCloseReason::Overflow { .. })
+    ));
+    let t = std::time::Instant::now();
+    conn.disconnect().await;
+    assert!(t.elapsed() < Duration::from_secs(3));
 }
 
 /// SSH-008 interop: an entry we write is accepted by OpenSSH with strict checking, and one OpenSSH writes is Known to us.

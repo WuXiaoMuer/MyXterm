@@ -57,3 +57,9 @@ All 12 Fable recommendations accepted. Where they depart from the owner's mandat
 - **C12**: the three concepts are three configurations of one skeleton, not three skeletons (cheaper, and doesn't reopen safety decisions).
 - **C7**: the mandate's palette is adopted with fixes (tertiary text, control border, no teal secondary accent, info = accent, pink broadcast). Fable corrected two of its own R1 tokens using computed numbers.
 - **C8**: the mandate's budgets become never-exceed ceilings; ours stay the targets.
+
+## SSH-ENGINE R1 resolution summary (Claude assessment)
+Fable's review `docs/reviews/ssh/SSH_ENGINE_R1.md` (gate "SSH"): 4 blockers, 9 majors. Claude's response, with the test for each fix:
+`docs/reviews/ssh/SSH_ENGINE_R1_response.md`. B1–B4, M1–M4, M6 and M9 are fixed; M7 and M8 are partly fixed. Deferred with reasons: M7 cache
+(needs a benchmark first), F10, F11, F15, F17 pipe-owner check, F20. One deviation, recorded in ADR-0004 point 5: forwards stay on the
+interim byte-capped pump instead of russh's stream, and the tunnel manager is gated on consumer-driven windows.
