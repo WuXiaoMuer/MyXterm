@@ -73,6 +73,7 @@ icons!(
     "theme",
     "terminal",
     "upload",
+    "warning",
 );
 
 pub struct Assets;

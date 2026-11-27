@@ -138,13 +138,13 @@ impl Focusable for SessionEditor {
 fn engine_hint(e: Engine) -> &'static str {
     match e {
         Engine::Builtin => {
-            "Sign-in cards in the tab and stored passwords. Doesn't read ~/.ssh/config; no X11 or agent forwarding, remote command or Files panel yet."
+            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no X11, agent forwarding or remote command yet."
         }
         Engine::System if cfg!(windows) => {
             "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
         }
         Engine::System => {
-            "Off: the system ssh (reads ~/.ssh/config, asks for passwords in the terminal)."
+            "Off: your system ssh (reads ~/.ssh/config, asks for passwords in the terminal)."
         }
     }
 }
@@ -731,17 +731,25 @@ impl SessionEditor {
                     .text_color(c(color::TEXT_SECONDARY))
                     .child(label),
             )
-            .child(div().flex_1().min_w_0().child(control))
-            .when_some(hint, |d, h| {
-                d.child(
-                    div()
-                        .w(px(150.0))
-                        .flex_none()
-                        .text_size(px(size::UI_SECONDARY))
-                        .text_color(c(color::TEXT_TERTIARY))
-                        .child(h),
-                )
-            })
+            // DES-007 §5.9: the hint sits under its control, not in a far-right third column.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .py_1()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(control)
+                    .when_some(hint, |d, h| {
+                        d.child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(h),
+                        )
+                    }),
+            )
     }
 
     fn checkbox(
@@ -997,7 +1005,7 @@ impl SessionEditor {
                         .child(Self::checkbox(
                             "o-engine",
                             self.engine == Engine::Builtin,
-                            "Built-in SSH engine",
+                            "Use MyXterm's SSH engine (instead of system ssh)",
                             None,
                             |t| {
                                 t.engine = match t.engine {
@@ -1950,14 +1958,19 @@ impl Render for SessionEditor {
                             )
                             .children(self.env.as_deref().map(|e| env_plate(e, true)))
                             .child(
-                                div()
+                                crate::workspace::focusable(div().id("ed-close"))
+                                    .size(px(28.0))
                                     .flex()
                                     .items_center()
-                                    .gap_1()
-                                    .text_size(px(11.0))
-                                    .text_color(c(color::TEXT_TERTIARY))
-                                    .child(keycap("esc"))
-                                    .child("close"),
+                                    .justify_center()
+                                    .rounded(px(size::R_MD))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .tooltip(crate::files_panel::tip("Close", &["esc"]))
+                                    .on_click(
+                                        cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
+                                    )
+                                    .child(icon("close", 14.0, color::TEXT_TERTIARY)),
                             ),
                     )
                     // Session type row

@@ -372,10 +372,10 @@ impl NettoolsView {
         };
         let mut d = div()
             .p_4()
-            .rounded(px(8.0))
-            .bg(c(color::RAISED))
+            .rounded(px(crate::theme::size::R_LG))
+            .bg(c(color::SURFACE))
             .border_1()
-            .border_color(c(color::SEPARATOR_STRONG))
+            .border_color(c(color::BORDER))
             .flex()
             .flex_col()
             .gap_2();
@@ -889,7 +889,18 @@ impl Render for NettoolsView {
                         )),
                 ),
         );
-        let mut segments = div().flex().flex_wrap().gap_2();
+        // DES-007 §5.12: the tool picker is one segmented control.
+        let mut segments = div()
+            .flex()
+            .flex_wrap()
+            .p(px(2.0))
+            .gap(px(2.0))
+            .rounded(px(crate::theme::size::R_LG))
+            .bg(c(if crate::theme::theme() == crate::theme::Theme::Light {
+                color::HOVER
+            } else {
+                color::APP
+            }));
         for (i, (tool, label, icon_name)) in TOOLS.iter().copied().enumerate() {
             let on = self.tool == tool;
             let busy = self.states[i].run.is_some();
@@ -900,16 +911,16 @@ impl Render for NettoolsView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .rounded(px(6.0))
+                    .rounded(px(crate::theme::size::R_MD))
                     .cursor_pointer()
-                    .border_1()
-                    .border_color(c(if on {
-                        color::ACCENT
-                    } else {
-                        color::SEPARATOR_STRONG
-                    }))
-                    .when(on, |d| d.bg(c(color::SELECTED)))
-                    .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .when(on, |d| {
+                        d.bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .shadow(crate::theme::elevation(1))
+                    })
+                    .when(!on, |d| d.hover(|s| s.text_color(c(color::TEXT))))
                     .text_color(c(if on {
                         color::TEXT
                     } else {
@@ -922,7 +933,7 @@ impl Render for NettoolsView {
                         if on {
                             color::ACCENT
                         } else {
-                            color::TEXT_SECONDARY
+                            color::TEXT_TERTIARY
                         },
                     ))
                     .child(label)

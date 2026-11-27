@@ -809,21 +809,44 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .h(px(28.0))
+            // DES-007 §5.6: inset fill, 3:1 border (it's an input), accent border + soft glow when focused.
+            .h(px(30.0))
             .w_full()
-            .px_2()
-            .rounded(px(5.0))
-            .bg(c(color::TERMINAL))
+            .px(px(10.0))
+            .rounded(px(size::R_MD))
+            .bg(c(if theme::theme() == theme::Theme::Light {
+                color::RAISED
+            } else {
+                color::APP
+            }))
             .border_1()
             .border_color(c(if focused {
                 color::ACCENT
             } else {
-                color::SEPARATOR_STRONG
+                color::CONTROL_BORDER
             }))
+            .when(!focused, |d| {
+                d.hover(|s| s.border_color(c(color::TEXT_TERTIARY)))
+            })
+            .when(focused, |d| {
+                d.shadow(vec![gpui::BoxShadow {
+                    color: gpui::Hsla {
+                        a: 0.35,
+                        ..c(color::ACCENT)
+                    },
+                    offset: gpui::point(px(0.0), px(0.0)),
+                    blur_radius: px(0.0),
+                    spread_radius: px(2.0),
+                    inset: false,
+                }])
+            })
             .text_size(px(size::UI_TEXT))
             .line_height(px(18.0))
             .text_color(c(color::TEXT))
-            .when(self.mono, |d| d.font_family(theme::MONO_FONT))
+            // Placeholders are prose: UI font even in mono fields (a mono placeholder looks like a filled value).
+            .when(self.mono && !self.content.is_empty(), |d| {
+                d.font_family(theme::MONO_FONT)
+            })
             .overflow_hidden()
             .child(TextElement { input: cx.entity() })
     }

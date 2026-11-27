@@ -273,6 +273,8 @@ pub struct Workspace {
     drag_armed: bool,
     /// Label widths measured once with the UI font (overflow decisions use real text widths).
     bar_metrics: Option<command_bar::Metrics>,
+    /// Recently opened session ids, newest first (Hosts page "Recent"; saved in settings.toml).
+    recent: Vec<String>,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -413,6 +415,7 @@ impl Workspace {
             bar_peek: false,
             drag_armed: false,
             bar_metrics: None,
+            recent: settings.recent.clone(),
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -476,6 +479,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !entry.id.is_empty() {
+            crate::app_settings::push_recent(&mut self.recent, &entry.id);
+            self.save_settings();
+        }
         if !force_new
             && let Some(i) = self
                 .tabs
@@ -1244,6 +1251,10 @@ impl Workspace {
         if i >= self.tabs.len() {
             return;
         }
+        // Switching tabs dismisses floating UI: otherwise the palette could stay on screen with keyboard focus
+        // already on the new tab, so Esc no longer reached it (found in the phase A pass).
+        self.palette = None;
+        self.menu = None;
         self.active = i;
         if self.dock_visible(cx) {
             self.ensure_files(window, cx);
@@ -3433,6 +3444,15 @@ impl Workspace {
             if !favs.is_empty() {
                 groups.push(("Favorites".into(), false, favs));
             }
+            // Recent (DES-007 §7 #4): the page's own job next to the sidebar's tree.
+            let recent: Vec<Entry> = self
+                .recent
+                .iter()
+                .filter_map(|id| saved.iter().find(|e| &e.id == id).cloned())
+                .collect();
+            if !recent.is_empty() {
+                groups.push(("Recent".into(), false, recent));
+            }
             for e in saved {
                 let title = e
                     .folder
@@ -3734,18 +3754,24 @@ impl Workspace {
                 let (e1, id2) = (e.clone(), e.id.clone());
                 focusable(div().id(("home-row", i)))
                     .w_full()
-                    .h(px(30.0))
+                    .h(px(32.0))
                     .px_2()
                     .flex()
                     .items_center()
                     .gap_3()
-                    .rounded(px(4.0))
+                    .rounded(px(size::R_MD))
                     .cursor_pointer()
                     .when(selected, |d| d.bg(c(color::SELECTED)))
                     .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                    // Same rule as the cards (owner decision D2): click selects, double-click / Enter connects.
                     .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                         ws.selected = Some(e1.id.clone());
-                        ws.open_entry(&e1, ev.modifiers().shift, window, cx);
+                        if matches!(ev, gpui::ClickEvent::Keyboard(_)) || ev.click_count() >= 2 {
+                            ws.open_entry(&e1, ev.modifiers().shift, window, cx);
+                        } else {
+                            window.focus(&ws.home_focus, cx);
+                        }
+                        cx.notify();
                     }))
                     .on_mouse_down(
                         MouseButton::Right,
@@ -3983,7 +4009,7 @@ impl Workspace {
                 }
             })
             .child(icon(
-                if warn { "status-error" } else { "info" },
+                if warn { "warning" } else { "info" },
                 14.0,
                 if warn {
                     color::WARN
@@ -4037,9 +4063,37 @@ impl Workspace {
             command_bar_pinned: self.bar_pinned,
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
+            recent: self.recent.clone(),
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
+        }
+    }
+
+    /// Why a command can't run right now (greyed in the menus with this as the tooltip), or `None`.
+    fn command_blocked(&self, id: &str) -> Option<&'static str> {
+        let term = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => Some(t),
+            _ => None,
+        };
+        match id {
+            "a-split-r" | "a-split-d" | "a-find" | "a-clear" | "a-zoom-in" | "a-zoom-out"
+            | "a-zoom-0"
+                if term.is_none() =>
+            {
+                Some("Needs a terminal tab")
+            }
+            "a-layout" | "a-next" | "a-prev" | "a-multi"
+                if term.is_none_or(|t| t.panes.len() < 2) =>
+            {
+                Some("Needs a split terminal tab (two panes or more)")
+            }
+            "a-edit" | "a-dup" | "a-actions"
+                if self.selected.as_deref().is_none_or(|s| s == "local") =>
+            {
+                Some("Select a saved session first")
+            }
+            _ => None,
         }
     }
 
@@ -4109,7 +4163,7 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .rounded(px(4.0))
+            .rounded(px(size::R_MD))
             .cursor_pointer()
             .text_size(px(size::UI_TEXT))
             .text_color(c(if danger { color::ERROR } else { color::TEXT }))
@@ -4375,31 +4429,37 @@ impl Workspace {
                 {
                     let action = cmd.action;
                     let checked = self.command_checked(cmd.id, cx);
-                    items = items.child(
-                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
-                            .child(
-                                div()
-                                    .ml_auto()
-                                    .pl_4()
-                                    .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .font_family(theme::MONO_FONT)
-                                    .text_size(px(size::CAPTION))
-                                    .text_color(c(color::TEXT_TERTIARY))
-                                    .child(cmd.shortcut)
-                                    .child(div().w(px(14.0)).when(checked, |d| {
-                                        d.child(icon("check", 14.0, color::ACCENT))
-                                    })),
-                            )
-                            .on_click(cx.listener(move |ws, _, window, cx| {
-                                ws.menu = None;
-                                ws.bar_peek = false;
-                                ws.refocus_active(window, cx);
-                                window.dispatch_action(action(), cx);
-                                cx.notify();
-                            })),
+                    // DES-007 §5.8: the check sits in the left column; a command that can't run now is greyed and
+                    // says why instead of silently doing nothing.
+                    let blocked = self.command_blocked(cmd.id);
+                    let row = Self::menu_item(
+                        cmd.id,
+                        if checked { "check" } else { cmd.icon },
+                        cmd.label.into(),
+                        false,
+                    )
+                    .child(
+                        div()
+                            .ml_auto()
+                            .pl_4()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::CAPTION))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(cmd.shortcut),
                     );
+                    items = items.child(match blocked {
+                        Some(why) => row
+                            .opacity(0.45)
+                            .cursor_default()
+                            .tooltip(crate::files_panel::tip(why, &[])),
+                        None => row.on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.bar_peek = false;
+                            ws.refocus_active(window, cx);
+                            window.dispatch_action(action(), cx);
+                            cx.notify();
+                        })),
+                    });
                 }
             }
             MenuTarget::Overflow(from) => {
@@ -5036,8 +5096,29 @@ impl Workspace {
             .max_h(px(420.0))
             .overflow_hidden();
         let first = p.selected.unwrap_or(0).saturating_sub(11);
+        let mut last_group: Option<&'static str> = None;
         for (row, (_, item)) in items.iter().enumerate().skip(first).take(12) {
             let on = p.selected == Some(row);
+            // DES-007 §5.13: captions where the kind of result changes.
+            let group = match item {
+                PaletteItem::Host(_) => Some("Hosts"),
+                PaletteItem::Command(_) => Some("Commands"),
+                PaletteItem::Connect(_) => None,
+            };
+            if group.is_some() && group != last_group {
+                last_group = group;
+                list = list.child(
+                    div()
+                        .h(px(24.0))
+                        .px(px(14.0))
+                        .flex()
+                        .items_end()
+                        .text_size(px(size::UI_SECONDARY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(group.unwrap_or_default()),
+                );
+            }
             let (icon_name, label, right, env): (&'static str, String, String, Option<String>) =
                 match item {
                     PaletteItem::Command(i) => {
@@ -5060,15 +5141,15 @@ impl Workspace {
             list = list.child(
                 div()
                     .id(("pal", row))
-                    .h(px(32.0))
-                    .mx_1()
+                    .h(px(34.0))
+                    .mx(px(6.0))
                     .px_2()
                     .flex()
                     .items_center()
-                    .gap_2()
-                    .rounded(px(5.0))
+                    .gap(px(10.0))
+                    .rounded(px(size::R_MD))
                     .cursor_pointer()
-                    .when(on, |d| d.bg(c(color::SELECTED)))
+                    .when(on, |d| d.bg(c(color::HOVER)))
                     .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
                     .on_click(cx.listener(move |ws, _, window, cx| {
                         let q = ws
@@ -5084,9 +5165,9 @@ impl Workspace {
                         icon_name,
                         16.0,
                         if on {
-                            color::ACCENT
-                        } else {
                             color::TEXT_SECONDARY
+                        } else {
+                            color::TEXT_TERTIARY
                         },
                     ))
                     .child(
@@ -5096,10 +5177,15 @@ impl Workspace {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
+                            .font_weight(FontWeight::MEDIUM)
                             .text_color(c(color::TEXT))
                             .child(label),
                     )
-                    .children(env.as_deref().map(|e| env_plate(e, false)))
+                    // Filled for PROD (Enter would connect there), tinted for the rest.
+                    .children(env.as_deref().map(|e| {
+                        let prod = env_style(Some(e)).is_some_and(|(col, _)| col == color::PROD);
+                        env_plate(e, prod)
+                    }))
                     .child(
                         div()
                             .flex_1()

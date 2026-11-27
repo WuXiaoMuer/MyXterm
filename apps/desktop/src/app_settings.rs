@@ -25,10 +25,23 @@ pub struct Settings {
     /// Words beside the command bar's icons.
     #[serde(default = "yes")]
     pub command_bar_labels: bool,
+    /// Ids of the sessions opened most recently, newest first (at most [`RECENT_MAX`]). Ids only, no secrets.
+    #[serde(default)]
+    pub recent: Vec<String>,
     /// SSH tabs open the Files dock by themselves once SFTP is up on their connection (MobaXterm behaviour). Devices
     /// without SFTP (switches, routers) keep it closed and quiet.
     #[serde(default = "yes")]
     pub files_auto_open: bool,
+}
+
+/// How many recent sessions the Hosts page shows.
+pub const RECENT_MAX: usize = 6;
+
+/// `id` becomes the newest recent session (deduplicated, capped).
+pub fn push_recent(list: &mut Vec<String>, id: &str) {
+    list.retain(|x| x != id);
+    list.insert(0, id.to_string());
+    list.truncate(RECENT_MAX);
 }
 
 fn yes() -> bool {
@@ -42,6 +55,7 @@ impl Default for Settings {
             command_bar_pinned: true,
             command_bar_labels: true,
             files_auto_open: true,
+            recent: Vec::new(),
         }
     }
 }
@@ -83,6 +97,17 @@ mod tests {
         assert_eq!(s.theme, ThemeChoice::HighContrast);
         let back = toml::to_string(&s).expect("ser");
         assert!(back.contains("high-contrast"));
+    }
+
+    #[test]
+    fn recent_sessions_are_newest_first_unique_and_capped() {
+        let mut r = Vec::new();
+        for id in ["a", "b", "c", "a", "d", "e", "f", "g"] {
+            push_recent(&mut r, id);
+        }
+        assert_eq!(r, ["g", "f", "e", "d", "a", "c"]);
+        let s: Settings = toml::from_str("").expect("empty");
+        assert!(s.recent.is_empty());
     }
 
     #[test]
