@@ -1,7 +1,8 @@
 # M07 — Sessions, import, workspaces
 
 ## T7.1 Session store & sidebar
-**Do** SQLite (WAL, prepared statements, FTS5 trigram index on name/host/IP/tags/notes), folders with inherited defaults, favorites, recent, tags, env classification (prod/staging/lab/custom), colors, icons, notes, templates, bulk edit/move/delete (confirm), duplicate, quick connect (`user@host:port`, `ssh://` URI handler), stats.
+**Do** SQLite (WAL + pragmas from PERFORMANCE_BUDGET, `prepare_cached`, single writer thread) as storage; the interactive
+session filter is an **in-memory fuzzy index** (not FTS5 — check matcher license); FTS5 only for notes/history. Folders with inherited defaults, favorites, recent, tags, env classification (prod/staging/lab/custom), colors, icons, notes, templates, bulk edit/move/delete (confirm), duplicate, quick connect (`user@host:port`, `ssh://` URI handler), stats.
 Sidebar: virtualized tree, incremental filter as you type, keyboard navigation, drag-drop.
 **Perf** Search over 10k (and 100k stress) sessions within budget; sidebar scroll at display refresh rate.
 **Gate** Generated 10k/100k fixtures; benchmark in CI; REG-013 (corrupt DB recovery) passes.

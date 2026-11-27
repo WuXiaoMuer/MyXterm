@@ -26,6 +26,19 @@ Principle: **write the benchmarks and the kill criteria before the prototypes.**
 Test russh vs libssh vs system OpenSSH (ControlMaster) on: compat matrix, auth methods, agent, FIDO/sk keys, GSSAPI, forwarding, SFTP throughput on 50 ms RTT, connection setup time.
 **Gate** Matrix in `docs/architecture/SSH_STACK_EVAL.md` with real results; recommendation (likely: embedded lib for core + system OpenSSH fallback behind a common transport trait).
 
+## T2.4b Non-terminal UI spikes (in the native candidate)
+**Do** Fable PERF-001 P3/P4: (P3) winit+wgpu atlas renderer ceiling, 1 day; (P4a) 10k-node tree + fuzzy filter; (P4b) 100k-row sortable table;
+(P4c) IME matrix — macOS Pinyin/Japanese/Hangul, Windows TSF, Linux fcitx5 + IBus on Wayland and X11; (P4d) 1080p60 RGBA frames (RDP path);
+(P4e) VoiceOver/NVDA/Orca smoke test. Plus NOGPU start in a VM per OS.
+**Gate** Pass/fail table recorded per environment.
+
+## Decision gates (written before measuring — from PERF-001 §5.1)
+Native candidate (B) is accepted only if, on all three tier-1 OSes: cold start ≤ 400 ms · input-to-present p99 ≤ 10 ms ·
+≤ 1 % frames > 16.7 ms in a 60 s flood · 1-tab RSS ≤ 150 MB · IME correct in ≥ 5 of 6 environments with a fix path for the 6th ·
+NOGPU starts and types at ≤ 33 ms frames · RDP spike 30 fps under 50 % of a core.
+Fails on NOGPU/IME with no fix path → evaluate Qt Quick + Rust core (D) for one more week. Fails broadly → Tauri (A) with
+web-realistic budgets **only with the owner's explicit sign-off** that "superfast" was redefined. Hybrid (C) is struck (child webviews are X11-only on Linux).
+
 ## T2.5 Decision  · Fable gate
 **Do** Compare against the pre-written kill criteria. Write ADRs: UI stack, terminal engine, SSH stack, storage, vault, async runtime, IPC, plugin isolation direction.
 Ask Fable to attack the decision with the raw numbers (not your conclusion). Max 2 rounds; disagreements settled with an extra benchmark.

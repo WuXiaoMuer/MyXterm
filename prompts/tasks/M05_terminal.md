@@ -2,7 +2,8 @@
 
 ## T5.1 PTY core
 **Do** Unix PTY + Windows ConPTY behind one trait; spawn bash/zsh/fish/sh/pwsh/cmd/WSL distros; login shell, cwd, env, startup cmd; resize; exit codes; process-group kill on close; no orphans (REG-019, REG-024).
-Dedicated reader thread or task per PTY → lock-free/bounded ring → parser; backpressure when UI is behind.
+Unix: non-blocking master fd on the reactor (`AsyncFd`), no thread per PTY. Windows: bundle current ConPTY + OpenConsole (MIT),
+one 128 KiB-stack reader thread per PTY. Reader and parser are the same task (reusable 1 MiB buffer); backpressure = stop reading.
 **Gate** Unit + integration tests on all 3 OSes in CI; orphan test (kill app mid-session → no child processes remain).
 
 ## T5.2 Render pipeline  · Fable gate (terminal engine)

@@ -1,0 +1,85 @@
+# MyXterm Performance Budget
+
+Status: **PROPOSED — awaiting owner approval** (Fable disagreement #1: "superfast" needs approved numbers).
+Source: Fable review PERF-001 (`docs/reviews/performance/FABLE_PERF_REVIEW_R1.md`, §3 has full methodology per row)
++ Claude assessment below. Nothing here is measured yet. Measured baselines replace "target" columns after M02.
+
+"Target" = goal. "Fail" = blocks a release. Relative targets are measured on the same machine, same day.
+
+## Reference conditions
+- **Tier-1 perf platforms** (gated): macOS ARM64, Windows 11 x64, Linux x64 (Wayland + X11).
+- **Tier-2** (build + functional only until hardware exists): macOS x64, Windows ARM64, Linux ARM64.
+- REF-MAC: Apple Silicon laptop, 60 Hz + one 120 Hz panel. MIN machine: 2018 4-core i5/8 GB (times may be 2×).
+- NOGPU: VM without GPU passthrough on each OS (WARP / llvmpipe). Separate budget below. **In scope for v1.0.**
+- 100-tab mix: 70 SSH, 20 local, 5 SFTP browsers, 5 other; one window, ≤ 4 panes visible; default scrollback 10k lines hot.
+
+## Headline budget (what users feel, in priority order)
+
+| Metric | Target | Fail |
+|---|---|---|
+| Input-to-present (app-side trace), idle tab | p50 ≤ 4 ms · p99 ≤ 10 ms | p99 > 16 ms |
+| Input-to-present while another tab floods `yes` | p99 ≤ 16 ms | > 33 ms |
+| Keystroke-to-photon (hardware rig), vs fastest reference terminal on same machine | within +2 ms p50 / +4 ms p99 | > +6 ms p50 |
+| Cold start → first frame (session list interactive) | ≤ 250 ms p50 | > 400 ms |
+| Cold start → first PTY byte rendered | ≤ 300 ms p50 | > 500 ms |
+| Warm start → first frame | ≤ 120 ms | > 200 ms |
+| Tab switch → presented frame | ≤ 1 refresh | > 2 refreshes |
+| Ctrl-C under flood → output stops | ≤ 50 ms local · ≤ 100 ms + RTT SSH | > 250 ms |
+| Main-thread longest task | ≤ 8 ms p99.9, never > 50 ms | any > 50 ms |
+| Idle, 1 tab, blink off | ≤ 0.1 % core · **0 frames** · ≤ 2 wakeups/s | > 0.5 % or any periodic frame |
+| Idle, 100 tabs | ≤ 0.5 % core · ≤ 10 wakeups/s | > 2 % |
+| RSS 1 / 25 / 100 tabs | ≤ 100 / 220 / 550 MB | > 150 / 320 / 800 MB |
+| Marginal memory per idle tab (excl. child shell) | ≤ 3 MB local · ≤ 4 MB SSH | > 8 MB |
+| Scrollback per 100k lines | ≤ 25 MB (stretch ≤ 10 MB compressed cold tier) | > 60 MB |
+| Session filter per keystroke, 10k sessions | p50 ≤ 3 ms · p99 ≤ 10 ms, same frame | p99 > 16 ms |
+| Session tree load 10k (off main thread) | ≤ 30 ms | > 100 ms |
+| Frame build+submit under streaming | p50 ≤ 3 ms · p99 ≤ 8.3 ms · ≤ 0.5 % frames > 16.7 ms | p99 > 16.7 ms |
+| Throughput local `cat` 1 GB | ≥ 0.8× Alacritty (floors: Linux 100, macOS 60, Win 20 MB/s) | < 0.5× |
+| Parser-only | ≥ 400 MB/s ASCII · 120 MB/s SGR-dense · 100 MB/s CJK | −30 % |
+| SFTP 1 GB @ 50 ms RTT | ≥ 1.0× OpenSSH `sftp` (stretch 1.3× download) | < 0.85× |
+| SFTP 10k × 4 KiB @ 50 ms RTT | ≥ 10× OpenSSH `sftp -r` | < 3× |
+| Remote listing 100k entries | first 1k rows ≤ 200 ms + 3 RTT | > 1 s on LAN |
+| 10 GB log → first line | ≤ 100 ms; index ≥ 1 GB/s, ≤ 64 MB | > 500 ms |
+| Binary (stripped) / installer | ≤ 40 MB / ≤ 20 MB | > 60 MB |
+| Heap allocations per steady-state frame and per parsed byte | **0** | any |
+
+NOGPU: starts on all 3 OSes · typing frames ≤ 16 ms p99 (fail > 33 ms) · idle ≤ 0.2 %.
+Secondary rows (new tab ≤ 30 ms, SSH connect overhead ≤ 30 ms CPU, resize with 100k scrollback ≤ 16 ms, RDP 1080p ≥ 30 fps ≤ 25 % core): see Fable §3.3.
+
+## The rules that get us there (summary; details Fable §4)
+1. **Event-driven, vsync-paced frames** — first damage after quiet draws immediately; ≤ 1 frame/refresh; background tabs parse but never shape/render; occluded windows present nothing.
+2. **Per-row damage + cached shaped rows**; ASCII bypasses the shaper; procedural box-drawing; glyph atlas prewarmed for ASCII.
+3. **Parser fast path**: SIMD scan for control bytes, bulk-insert ASCII runs, `simdutf8`; reader and parser are the same task, reusable 1 MiB buffer; parser yields every 64 KiB / 2 ms when the renderer waits.
+4. **Scrollback**: small hot ring + LZ4/zstd-1 compressed cold blocks of logical lines; never store trailing blanks; disk spill off by default and encrypted.
+5. **Flow control tied to consumption**: SSH window adjust only after parse; shell channels 256 KiB–1 MiB windows; byte-bounded queues everywhere.
+6. **SFTP**: adaptive pipelining (64→256 requests / 32 MiB in flight), server max chunk via `limits@openssh.com`, parallel channels for uploads, cross-file pipelining for small files, concurrent READDIR streaming, AES-GCM/ChaCha via `aws-lc-rs`, compression off.
+7. **Threads**: UI thread never blocks (lint-banned fs/net/block_on in UI crates; watchdog at 16 ms); separate Tokio runtimes for terminals (2 workers) and network; blocking pool capped at 8; single DB writer.
+8. **Startup**: at `main`, in parallel spawn the shell PTY, open SQLite, create the window/GPU device. Defer keychain, agent, known_hosts/ssh_config, font discovery, network runtime, indexes, update check.
+9. **Session filter = in-memory fuzzy index**; SQLite FTS5 only for notes/history/logs.
+10. **Build**: `lto=fat`, `codegen-units=1`, `opt-level=3`, line-table debuginfo split, **`panic=unwind`** (one bad task costs one tab, not 100), x86-64-v2 baseline + runtime SIMD dispatch, mimalloc (measured), PGO before releases, BOLT on Linux if it pays.
+
+## CI gates (Fable §5.2)
+Hard per-PR (deterministic): iai-callgrind instruction counts (> 3 % fail), allocation counters (any increase on zero-alloc paths), binary size (> +1 % / +300 KiB), headless peak RSS (> 8 %), idle frames/wakeups (any frame), VT conformance.
+Soft per-PR: same-job interleaved A/B criterion runs, fail at median ratio > 1.15 with p < 0.01.
+Not on hosted runners: real latency, frame times, cold start, power → local Mac trace + Typometer now; perf lab later (**owner gate — costs money**).
+
+## Claude assessment of PERF-001 (Claude's own analysis, not Fable's)
+| Fable point | Assessment | Action |
+|---|---|---|
+| Rank B (GPUI native) > D (Qt) > A (Tauri) > C | **Agree**, conditional on the bake-off. C struck. | M02 cards updated to P0–P5 + Fable's decision gates. |
+| Approve numbers first | Agree | Owner question below. |
+| Throughput least important | Agree; parity with Alacritty is enough | Weighted in table order. |
+| russh + per-session OpenSSH fallback, no ControlMaster | Agree (matches T2.4 intent) | T2.4/T6.1 wording updated. |
+| FTS5 wrong for session filter | Agree | T7.1 updated. |
+| `panic=unwind` | Agree — my CLAUDE.md said abort | CLAUDE.md fixed. |
+| portable-pty thread-per-PTY | Agree; reactor on Unix, bundled ConPTY/OpenConsole on Windows | T5.1 updated. |
+| License decides deps | Apache-2.0 recommended: enterprise-friendly, all planned core deps (alacritty_terminal, GPUI crate, russh, IronRDP) are compatible; we don't need GPL Zed app crates | Owner decision. |
+| Six targets ≠ six perf tiers | Agree: 3 tier-1, 3 tier-2 | Reflected above. |
+| Bundled X server / mosh = hidden scope | Agree: no bundled X server in v1 (use XQuartz/WSLg/VcXsrv), mosh via external binary, both P1+ | T10.2 already external; noted. |
+| A11y could flip ranking | Agree it's a real risk; recommend: basic screen-reader support is a v1.0 requirement on macOS, Win/Linux in v1.x; P4e spike in week 1 decides | Owner decision. |
+
+## Open owner decisions
+1. Approve / amend this budget.
+2. License: Apache-2.0 (recommended) or other.
+3. Screen-reader support: v1.0 requirement or later?
+4. Perf lab hardware (≈ 3 small machines) — later, optional; costs money.

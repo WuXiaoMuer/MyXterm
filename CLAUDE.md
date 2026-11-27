@@ -30,7 +30,10 @@ Budget numbers: `docs/performance/PERFORMANCE_BUDGET.md`. Rules:
 - **Lazy everything**: first frame + local shell before loading SFTP, monitoring, plugins, fonts beyond the first, DB indexes.
 - **Bounded everything**: scrollback, queues, channels, caches have hard caps and backpressure.
 - **Virtualize every list** (session tree, file lists, transfer history, logs). Never load a whole large file into RAM.
-- **Release profile**: LTO, codegen-units=1, `panic=abort` where safe, PGO before releases; check binary size each release.
+- **Release profile**: LTO=fat, codegen-units=1, **`panic=unwind`** (catch at task boundaries: one bad task costs one tab,
+  not 100), mimalloc if measured better, PGO before releases; binary size tracked per PR.
+- **Zero heap allocations** per steady-state frame and per parsed byte — enforced by a counting-allocator test.
+- Background tabs parse but never render; occluded windows present nothing; cursor blink off by default.
 - Perf regressions > the noise threshold fail CI.
 
 ## 5. Architecture rules
@@ -78,3 +81,5 @@ Untested platform = "not verified". Unmeasured target = "proposed". Progress % o
 ## 11. Environment facts (update in docs/ENVIRONMENT.md)
 Dev host: macOS 26 arm64, 8 cores, 16 GB. Node 26, pnpm 9, Docker 29, gh 2.92 present. Rust not installed yet (T0.1).
 Windows/Linux verification only via GitHub Actions and Docker/VMs.
+GitHub: repo `adramelech/MyXterm` (PRIVATE, owner-chosen account `adramelech`). Its token lacks the `workflow`
+scope — owner must run `gh auth refresh -h github.com -s workflow` before `.github/workflows/` can be pushed.
