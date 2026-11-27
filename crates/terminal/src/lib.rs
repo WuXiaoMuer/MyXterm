@@ -8,8 +8,13 @@
 #![forbid(unsafe_code)]
 
 mod palette;
+mod search;
 
-pub use palette::Palette;
+pub use palette::{Palette, contrast_ratio, relative_luminance};
+pub use search::{
+    FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
+    SearchResults, build_pattern,
+};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
@@ -23,6 +28,7 @@ use alacritty_terminal::tty;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// What to run in the session. Arguments are passed as a vector, never through a shell (CLAUDE.md §5).
@@ -86,12 +92,17 @@ struct Listener {
     notify: Notify,
     sender: Arc<OnceLock<EventLoopSender>>,
     clipboard: Arc<Mutex<Option<String>>>,
+    /// Set on every output wakeup; tells an active find that its match count may be stale.
+    output: Arc<AtomicBool>,
 }
 
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         match event {
-            Event::Wakeup => (self.notify)(Notice::Damage),
+            Event::Wakeup => {
+                self.output.store(true, Ordering::Relaxed);
+                (self.notify)(Notice::Damage)
+            }
             Event::Title(t) => (self.notify)(Notice::Title(t)),
             Event::ResetTitle => (self.notify)(Notice::Title(String::new())),
             Event::Bell => (self.notify)(Notice::Bell),
@@ -160,6 +171,9 @@ pub struct Session {
     sender: EventLoopSender,
     size: Size,
     clipboard: Arc<Mutex<Option<String>>>,
+    /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
+    find: Mutex<Option<search::Find>>,
+    output_since_find: Arc<AtomicBool>,
     _io: std::thread::JoinHandle<(
         EventLoop<tty::Pty, Listener>,
         alacritty_terminal::event_loop::State,
@@ -180,10 +194,12 @@ impl Session {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
         let clipboard = Arc::new(Mutex::new(None));
+        let output_since_find = Arc::new(AtomicBool::new(false));
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
             clipboard: clipboard.clone(),
+            output: output_since_find.clone(),
         };
 
         let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
@@ -221,6 +237,8 @@ impl Session {
             sender,
             size,
             clipboard,
+            find: Mutex::new(None),
+            output_since_find,
             _io: io,
         })
     }
@@ -254,6 +272,8 @@ impl Session {
         }
         self.size = size;
         self.term.lock().resize(size);
+        // Reflow moves every cell: an active find recounts on its next step.
+        self.output_since_find.store(true, Ordering::Relaxed);
         let _ = self.sender.send(Msg::Resize(size.window_size()));
     }
 
@@ -274,6 +294,11 @@ impl Session {
         let mut t = self.term.lock();
         t.grid_mut().clear_history();
         t.scroll_display(Scroll::Bottom);
+        drop(t);
+        self.output_since_find.store(true, Ordering::Relaxed);
+        if let Some(f) = self.find.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            f.current = None;
+        }
     }
 
     /// Starts a selection at a viewport cell (row 0 = top of the visible screen).
@@ -313,9 +338,20 @@ impl Session {
         self.clipboard.lock().ok().and_then(|mut c| c.take())
     }
 
-    /// Visible screen as styled lines, resolved against `palette`.
+    /// Visible screen as styled lines, resolved against `palette`. While a find is active, its matches near the view are
+    /// painted with `palette.search_match` and the current one with `palette.search_current` (selection wins over both).
     pub fn snapshot(&self, palette: &Palette) -> Snapshot {
         let t = self.term.lock();
+        let mut find_slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
+        let find = find_slot.as_mut().map(|f| {
+            f.refresh_visible(&t);
+            &*f
+        });
+        let (visible, current) = match find {
+            Some(f) => (f.visible.as_slice(), f.current.as_ref()),
+            None => (&[][..], None),
+        };
+        let mut match_idx = 0usize;
         let content = t.renderable_content();
         let cols = t.columns();
         let rows = t.screen_lines();
@@ -356,6 +392,16 @@ impl Session {
             }
             if cell.flags.contains(Flags::HIDDEN) {
                 fg = bg.unwrap_or(palette.background);
+            }
+            if !selected {
+                match search_highlight(visible, current, indexed.point, &mut match_idx) {
+                    Highlight::None => {}
+                    Highlight::Match => bg = Some(palette.search_match),
+                    Highlight::Current => {
+                        bg = Some(palette.search_current);
+                        fg = palette.search_current_text;
+                    }
+                }
             }
             let ch = if cell.c == '\0' { ' ' } else { cell.c };
             let start = line.text.len();
@@ -414,6 +460,40 @@ impl Session {
 
     pub fn app_cursor(&self) -> bool {
         self.term.lock().mode().contains(TermMode::APP_CURSOR)
+    }
+
+    /// Whether the alternate screen (vim, less, htop) is showing. Cheaper than a snapshot.
+    pub fn alt_screen(&self) -> bool {
+        self.term.lock().mode().contains(TermMode::ALT_SCREEN)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Highlight {
+    None,
+    Match,
+    Current,
+}
+
+/// Highlight of the cell at `p`. Cells arrive in grid order, so `idx` only moves forward: O(cells + matches) per frame.
+fn search_highlight(
+    visible: &[alacritty_terminal::term::search::Match],
+    current: Option<&alacritty_terminal::term::search::Match>,
+    p: Point,
+    idx: &mut usize,
+) -> Highlight {
+    while visible.get(*idx).is_some_and(|m| *m.end() < p) {
+        *idx += 1;
+    }
+    match visible.get(*idx) {
+        Some(m) if *m.start() <= p => {
+            if current == Some(m) {
+                Highlight::Current
+            } else {
+                Highlight::Match
+            }
+        }
+        _ => Highlight::None,
     }
 }
 
@@ -574,5 +654,272 @@ mod tests {
         s.selection_start(0, 0, SelectKind::Simple);
         s.selection_update(6, 0);
         assert_eq!(s.selection_text().as_deref(), Some("copy-me"));
+    }
+
+    fn sh(script: &str, size: Size) -> Session {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), format!("{script}; sleep 5")],
+            ..Default::default()
+        };
+        Session::spawn(&cmd, size, |_| {}).expect("spawn")
+    }
+
+    fn texts(s: &Session, r: &SearchResults) -> Vec<String> {
+        r.matches.iter().map(|m| s.match_text(m)).collect()
+    }
+
+    const PLAIN: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: false,
+    };
+    const REGEX: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: true,
+    };
+
+    #[test]
+    fn search_is_case_insensitive_unless_asked() {
+        let s = sh("printf 'Error error ERROR end'", size());
+        assert!(wait_for(&s, "end"));
+        let any = s.search("error", PLAIN).expect("search");
+        assert_eq!(
+            texts(&s, &any),
+            ["ERROR", "error", "Error"],
+            "newest (rightmost) first"
+        );
+        let exact = SearchOptions {
+            case_sensitive: true,
+            ..PLAIN
+        };
+        assert_eq!(
+            texts(&s, &s.search("error", exact).expect("search")),
+            ["error"]
+        );
+        assert_eq!(
+            texts(&s, &s.search("ERROR", exact).expect("search")),
+            ["ERROR"]
+        );
+        // Upper case in the query doesn't silently switch to case-sensitive (no hidden smart-case).
+        assert_eq!(s.search("ERROR", PLAIN).expect("search").matches.len(), 3);
+    }
+
+    #[test]
+    fn search_regex_and_literal_modes() {
+        let s = sh("printf 'id=42 id=7 id=x a.c abc end'", size());
+        assert!(wait_for(&s, "end"));
+        assert_eq!(
+            texts(&s, &s.search(r"id=\d+", REGEX).expect("search")),
+            ["id=7", "id=42"]
+        );
+        assert!(
+            s.search(r"id=\d+", PLAIN)
+                .expect("search")
+                .matches
+                .is_empty(),
+            "literal mode doesn't interpret the regex"
+        );
+        // "." is literal unless regex mode is on.
+        assert_eq!(texts(&s, &s.search("a.c", PLAIN).expect("search")), ["a.c"]);
+        assert_eq!(s.search("a.c", REGEX).expect("search").matches.len(), 2);
+        assert!(matches!(
+            s.search("(", REGEX),
+            Err(SearchError::InvalidRegex(_))
+        ));
+        assert_eq!(s.search("", PLAIN), Err(SearchError::Empty));
+    }
+
+    #[test]
+    fn search_spans_soft_wraps_but_not_newlines() {
+        let narrow = Size { cols: 20, ..size() };
+        // 16 x's then HELLOWORLD: the word wraps after "HELL" at column 20.
+        let s = sh(
+            r"printf 'xxxxxxxxxxxxxxxxHELLOWORLD\nHELLO\nWORLD\nend'",
+            narrow,
+        );
+        assert!(wait_for(&s, "end"));
+        let r = s.search("helloworld", PLAIN).expect("search");
+        assert_eq!(
+            r.matches.len(),
+            1,
+            "the hard newline between HELLO and WORLD isn't crossed"
+        );
+        let m = r.matches[0];
+        assert_eq!((m.start.line, m.start.col), (0, 16));
+        assert_eq!((m.end.line, m.end.col), (1, 5));
+        assert_eq!(s.match_text(&m), "HELLOWORLD");
+    }
+
+    #[test]
+    fn search_reaches_scrollback_and_find_scrolls_to_it() {
+        let s = sh(
+            r"printf 'needle-one\n'; i=0; while [ $i -lt 100 ]; do echo filler $i; i=$((i+1)); done; printf 'needle-two\nend'",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let r = s.search("needle", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 2);
+        assert!(
+            r.matches[1].start.line < 0,
+            "the older match is in scrollback"
+        );
+
+        let status = s.find("needle", PLAIN).expect("find");
+        assert_eq!(
+            (status.current, status.total, status.capped),
+            (Some(1), 2, false)
+        );
+        assert_eq!(
+            s.snapshot(&Palette::default()).display_offset,
+            0,
+            "the newest match is on screen"
+        );
+        let older = s.find_step(true).expect("active");
+        assert_eq!(older.current, Some(2));
+        let snap = s.snapshot(&Palette::default());
+        assert!(snap.display_offset > 0, "scrolled back to the older match");
+        assert!(snap.lines.iter().any(|l| l.text.contains("needle-one")));
+        assert_eq!(
+            s.find_step(true).expect("active").current,
+            Some(1),
+            "wraps around"
+        );
+        assert_eq!(
+            s.find_step(false).expect("active").current,
+            Some(2),
+            "and back"
+        );
+        s.find_clear();
+        assert!(!s.find_active());
+        assert_eq!(s.find_step(true), None);
+    }
+
+    #[test]
+    fn find_highlights_matches_and_emphasises_the_current_one() {
+        let s = sh("printf 'abc xx abc yy abc end'", size());
+        assert!(wait_for(&s, "end"));
+        let p = Palette::default();
+        s.find("abc", PLAIN).expect("find");
+        let snap = s.snapshot(&p);
+        let line = snap
+            .lines
+            .iter()
+            .find(|l| l.text.contains("abc"))
+            .expect("line");
+        let current = line
+            .runs
+            .iter()
+            .filter(|r| r.bg == Some(p.search_current))
+            .count();
+        let others = line
+            .runs
+            .iter()
+            .filter(|r| r.bg == Some(p.search_match))
+            .count();
+        assert_eq!((current, others), (1, 2), "{:?}", line.runs);
+        // The current match is the newest (rightmost) one, drawn in the current-match text colour.
+        let yy = line.text.rfind("yy").expect("yy");
+        let mut byte = 0;
+        for run in &line.runs {
+            if run.bg == Some(p.search_current) {
+                assert_eq!(&line.text[byte..byte + run.len], "abc");
+                assert_eq!(run.fg, p.search_current_text);
+                assert!(byte > yy);
+            }
+            byte += run.len;
+        }
+        s.find_clear();
+        let snap = s.snapshot(&p);
+        let line = snap
+            .lines
+            .iter()
+            .find(|l| l.text.contains("abc"))
+            .expect("line");
+        assert!(
+            line.runs.iter().all(|r| r.bg.is_none()),
+            "highlights end with the find"
+        );
+    }
+
+    #[test]
+    fn match_count_is_capped() {
+        let s = sh(
+            "i=0; while [ $i -lt 1200 ]; do printf 'ab '; i=$((i+1)); done; printf end",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let r = s.search("ab", PLAIN).expect("search");
+        assert!(r.capped);
+        assert_eq!(r.matches.len(), MAX_MATCHES);
+        let st = s.find("ab", PLAIN).expect("find");
+        assert_eq!(
+            (st.current, st.total, st.capped),
+            (Some(1), MAX_MATCHES, true)
+        );
+    }
+
+    #[test]
+    fn find_never_changes_the_grid_size() {
+        let s = sh(
+            "i=0; while [ $i -lt 60 ]; do echo row $i; i=$((i+1)); done; printf end",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let grid = |s: &Session| {
+            let snap = s.snapshot(&Palette::default());
+            (s.size(), snap.cols, snap.rows)
+        };
+        let before = grid(&s);
+        s.find("row", PLAIN).expect("find");
+        for older in [true, true, false, true] {
+            s.find_step(older);
+        }
+        assert_eq!(grid(&s), before, "while the find is active");
+        let _ = s.find("(", REGEX);
+        s.find_clear();
+        assert_eq!(grid(&s), before, "after it ends");
+    }
+
+    /// Timing probe for the bounded-work claim; run with `--run-ignored only`. Numbers are printed, not asserted.
+    #[test]
+    #[ignore = "timing probe"]
+    fn search_timing_full_scrollback() {
+        let wide = Size {
+            cols: 120,
+            rows: 40,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let s = sh(
+            r#"awk 'BEGIN { for (i = 0; i < 12000; i++) printf "%05d lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt\n", i; printf "end" }'"#,
+            wide,
+        );
+        assert!(wait_for(&s, "end"));
+        eprintln!("history lines: {}", s.snapshot(&Palette::default()).history);
+        let t = Instant::now();
+        let r = s.search("no-such-text", PLAIN).expect("search");
+        eprintln!("full scan, 0 matches: {:?}", t.elapsed());
+        assert!(r.matches.is_empty());
+        let t = Instant::now();
+        let r = s.search("02042", PLAIN).expect("search");
+        eprintln!(
+            "full scan, rare match: {:?} ({} found)",
+            t.elapsed(),
+            r.matches.len()
+        );
+        let t = Instant::now();
+        let st = s.find("tempor", PLAIN).expect("find");
+        eprintln!("find, capped at {MAX_MATCHES}: {:?} ({st:?})", t.elapsed());
+        let t = Instant::now();
+        let st = s.find("no-such-text", PLAIN).expect("find");
+        eprintln!("find, 0 matches: {:?} ({st:?})", t.elapsed());
+        s.find("tempor", PLAIN).expect("find");
+        let t = Instant::now();
+        let _ = s.snapshot(&Palette::default());
+        eprintln!("snapshot with highlights: {:?}", t.elapsed());
+        s.find_clear();
+        let t = Instant::now();
+        let _ = s.snapshot(&Palette::default());
+        eprintln!("snapshot without find: {:?}", t.elapsed());
     }
 }

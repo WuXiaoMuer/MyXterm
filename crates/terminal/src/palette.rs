@@ -9,40 +9,143 @@ pub struct Palette {
     pub foreground: u32,
     pub background: u32,
     pub cursor: u32,
+    /// The character under a filled block cursor.
+    pub cursor_text: u32,
     pub selection: u32,
+    /// Background of every scrollback-search match (text keeps its own colour).
+    pub search_match: u32,
+    /// Background and text of the current search match.
+    pub search_current: u32,
+    pub search_current_text: u32,
     /// ANSI 0–15.
     pub ansi: [u32; 16],
 }
 
 impl Default for Palette {
-    /// "MyXterm Night": the terminal is the deepest plane (#101319); colours tuned for ≥ 4.5:1 on it, so even
-    /// "dark" ANSI blue stays readable on network-device output.
     fn default() -> Palette {
+        Palette::dark()
+    }
+}
+
+impl Palette {
+    /// "MyXterm Night", the default. Original values (not derived from any published scheme), tuned on the app's
+    /// TERMINAL plane `#101319`: every ANSI colour except black is ≥ 4.5:1 on the background, bright black (comments,
+    /// dim text) ≥ 3:1; asserted by `tests::*_contrast`. Black is raised just enough to read as a surface.
+    pub fn dark() -> Palette {
         Palette {
-            foreground: 0xE5E9F0,
+            foreground: 0xDCE2EA,
             background: 0x101319,
             cursor: 0x8DAAFF,
-            selection: 0x2A3A55,
+            cursor_text: 0x0B0E13,
+            selection: 0x2C3B52,
+            search_match: 0x4A3D1C,
+            search_current: 0xE8A33D,
+            search_current_text: 0x101319,
             ansi: [
-                0x2B333F, // black (raised so it's visible on the background)
-                0xF07878, // red
-                0x5DD3A1, // green
-                0xF0BC69, // yellow
-                0x7FA2FF, // blue
-                0xD08AF0, // magenta
-                0x66C2D8, // cyan
-                0xC9D1DC, // white
-                0x6B7686, // bright black
-                0xFF9A9A, // bright red
-                0x86E8BE, // bright green
-                0xFFD58F, // bright yellow
-                0xA8C0FF, // bright blue
-                0xE6B0FF, // bright magenta
-                0x94DCEB, // bright cyan
-                0xF5F7FA, // bright white
+                0x232A35, // black
+                0xEF7B72, // red
+                0x7FCB8A, // green
+                0xE3BE6C, // yellow
+                0x6FA8F5, // blue
+                0xC792E0, // magenta
+                0x55C4C8, // cyan
+                0xBAC3CF, // white
+                0x6E7A8C, // bright black
+                0xFF9C91, // bright red
+                0xA2E3AA, // bright green
+                0xF6D58E, // bright yellow
+                0x98C3FF, // bright blue
+                0xDDB3F2, // bright magenta
+                0x86DEE0, // bright cyan
+                0xF3F6FA, // bright white
             ],
         }
     }
+
+    /// "MyXterm Day": light companion of [`Palette::dark`]. On a light background "white" can't be near-white and stay
+    /// readable, so white/bright white are mid and dark greys (≥ 4.5:1), like the other colours.
+    pub fn light() -> Palette {
+        Palette {
+            foreground: 0x1E242D,
+            background: 0xF7F8FA,
+            cursor: 0x2F5FC4,
+            cursor_text: 0xFFFFFF,
+            selection: 0xC9D7EE,
+            search_match: 0xF6E2A6,
+            search_current: 0xF0A43A,
+            search_current_text: 0x1E242D,
+            ansi: [
+                0x1E242D, // black
+                0xB3262E, // red
+                0x1D7A3A, // green
+                0x8A5A00, // yellow
+                0x2457B8, // blue
+                0x8B3CA8, // magenta
+                0x0F6E76, // cyan
+                0x5C6573, // white
+                0x6F7887, // bright black
+                0xD03A40, // bright red
+                0x1C7F3F, // bright green
+                0x9C6600, // bright yellow
+                0x3567CC, // bright blue
+                0x9F4BBD, // bright magenta
+                0x117880, // bright cyan
+                0x3A414C, // bright white
+            ],
+        }
+    }
+
+    /// "MyXterm Night HC": black background; every colour except black, bright black included, is ≥ 7:1.
+    pub fn high_contrast() -> Palette {
+        Palette {
+            foreground: 0xFFFFFF,
+            background: 0x000000,
+            cursor: 0xFFD24A,
+            cursor_text: 0x000000,
+            selection: 0x1F4FA8,
+            search_match: 0x5A4300,
+            search_current: 0xFFD24A,
+            search_current_text: 0x000000,
+            ansi: [
+                0x3A3A3A, // black
+                0xFF8A80, // red
+                0x7CF29A, // green
+                0xFFE066, // yellow
+                0x8CB8FF, // blue
+                0xF0A6FF, // magenta
+                0x6FF0F0, // cyan
+                0xE6E6E6, // white
+                0xB0B0B0, // bright black
+                0xFFB0A8, // bright red
+                0xA8FFBE, // bright green
+                0xFFF0A0, // bright yellow
+                0xB8D4FF, // bright blue
+                0xF8C8FF, // bright magenta
+                0xA8FFFF, // bright cyan
+                0xFFFFFF, // bright white
+            ],
+        }
+    }
+}
+
+/// WCAG 2.x relative luminance of a `0xRRGGBB` colour.
+pub fn relative_luminance(c: u32) -> f64 {
+    let lin = |v: u32| {
+        let s = f64::from(v & 0xff) / 255.0;
+        if s <= 0.04045 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c >> 16) + 0.7152 * lin(c >> 8) + 0.0722 * lin(c)
+}
+
+/// WCAG 2.x contrast ratio, 1.0 ..= 21.0.
+pub fn contrast_ratio(a: u32, b: u32) -> f64 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
+    (hi + 0.05) / (lo + 0.05)
 }
 
 fn rgb(c: Rgb) -> u32 {
@@ -142,5 +245,108 @@ mod tests {
     #[test]
     fn dim_reduces_each_channel() {
         assert_eq!(dim(0x969696), 0x646464);
+    }
+
+    #[test]
+    fn contrast_formula_matches_wcag_reference_values() {
+        assert!((contrast_ratio(0x000000, 0xFFFFFF) - 21.0).abs() < 1e-9);
+        assert!((contrast_ratio(0xFFFFFF, 0xFFFFFF) - 1.0).abs() < 1e-9);
+        // #777777 on white is the textbook "just below AA" grey: 4.48:1.
+        assert!((contrast_ratio(0x777777, 0xFFFFFF) - 4.478).abs() < 0.01);
+    }
+
+    const NAMES: [&str; 16] = [
+        "black",
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "magenta",
+        "cyan",
+        "white",
+        "bright black",
+        "bright red",
+        "bright green",
+        "bright yellow",
+        "bright blue",
+        "bright magenta",
+        "bright cyan",
+        "bright white",
+    ];
+
+    /// `text` = minimum for ANSI 1–7 and 9–15, the foreground and text on selection/search fills;
+    /// `muted` = minimum for bright black; `cursor` = minimum for the cursor block against the background (non-text).
+    fn check(p: &Palette, name: &str, text: f64, muted: f64, cursor: f64) {
+        let mut failures = Vec::new();
+        let mut need = |what: String, a: u32, b: u32, min: f64| {
+            let r = contrast_ratio(a, b);
+            if r < min {
+                failures.push(format!("{what}: #{a:06X} on #{b:06X} = {r:.2} < {min}"));
+            }
+        };
+        for (i, &c) in p.ansi.iter().enumerate().skip(1) {
+            let min = if i == 8 { muted } else { text };
+            need(format!("{name} {}", NAMES[i]), c, p.background, min);
+        }
+        need(
+            format!("{name} foreground"),
+            p.foreground,
+            p.background,
+            text.max(7.0),
+        );
+        need(
+            format!("{name} foreground on selection"),
+            p.foreground,
+            p.selection,
+            text,
+        );
+        need(
+            format!("{name} foreground on match"),
+            p.foreground,
+            p.search_match,
+            text,
+        );
+        need(
+            format!("{name} current match text"),
+            p.search_current_text,
+            p.search_current,
+            text,
+        );
+        need(format!("{name} cursor text"), p.cursor_text, p.cursor, text);
+        need(format!("{name} cursor"), p.cursor, p.background, cursor);
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
+    #[test]
+    fn dark_contrast() {
+        let p = Palette::dark();
+        assert_eq!(p.background, 0x101319, "matches the app's TERMINAL plane");
+        check(&p, "dark", 4.5, 3.0, 3.0);
+    }
+
+    #[test]
+    fn light_contrast() {
+        check(&Palette::light(), "light", 4.5, 3.0, 3.0);
+    }
+
+    #[test]
+    fn high_contrast_contrast() {
+        check(&Palette::high_contrast(), "high contrast", 7.0, 7.0, 7.0);
+    }
+
+    #[test]
+    fn default_is_dark() {
+        assert_eq!(Palette::default(), Palette::dark());
+    }
+
+    #[test]
+    fn ansi_colours_are_distinct() {
+        for p in [Palette::dark(), Palette::light(), Palette::high_contrast()] {
+            for i in 0..16 {
+                for j in (i + 1)..16 {
+                    assert_ne!(p.ansi[i], p.ansi[j], "{} == {}", NAMES[i], NAMES[j]);
+                }
+            }
+        }
     }
 }

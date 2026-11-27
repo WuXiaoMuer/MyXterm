@@ -35,7 +35,8 @@ actions!(
         ZoomReset,
         Minimize,
         ToggleSidebar,
-        ToggleFiles
+        ToggleFiles,
+        Find
     ]
 );
 
@@ -69,6 +70,15 @@ fn bindings(cx: &mut App) {
         KeyBinding::new("cmd-m", Minimize, None),
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-shift-l", ToggleFiles, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-f"
+            } else {
+                "ctrl-shift-f"
+            },
+            Find,
+            None,
+        ),
     ];
     b.extend([
         KeyBinding::new("cmd-1", SelectTab1, None),

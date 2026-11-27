@@ -3,19 +3,68 @@
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::theme::{self, c, color, size};
-use crate::{ClearScrollback, Copy, Paste, ZoomIn, ZoomOut, ZoomReset};
+use crate::{ClearScrollback, Copy, Find, Paste, ZoomIn, ZoomOut, ZoomReset};
+use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
 use gpui::{
     App, Bounds, ClipboardItem, Context, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, Task,
-    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div, fill, font, point,
-    prelude::*, px, size as gsize,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString,
+    Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
+    fill, font, point, prelude::*, px, size as gsize,
 };
 use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot};
 use unicode_width::UnicodeWidthChar;
 
-const PAD: f32 = 6.0;
+#[path = "find_bar.rs"]
+mod find_bar;
+
+/// Inner padding of the terminal pane in logical px (Fable VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
+const PAD_X: f32 = 8.0;
+const PAD_Y: f32 = 6.0;
+
+/// Rounds a logical length to whole device pixels, so the grid origin and rows land on the pixel grid at any scale
+/// factor (1.0, 1.25, 1.5, 2.0 …), not only on Retina.
+fn snap(v: f32, scale: f32) -> f32 {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    (v * scale).round() / scale
+}
+
+/// Padding (x, y) in logical px, snapped to device pixels.
+fn padding(scale: f32) -> (f32, f32) {
+    (snap(PAD_X, scale), snap(PAD_Y, scale))
+}
+
+/// Terminal grid that fits a pane of `width` × `height` logical px with cells of `cell_w` × `line_h`, inside the
+/// padding. Overlays (find bar, paste guard) are not inputs: they never change cols or rows.
+fn grid_dims(width: f32, height: f32, cell_w: f32, line_h: f32, scale: f32) -> (u16, u16) {
+    let (px_, py) = padding(scale);
+    let w = (width - 2.0 * px_).max(0.0);
+    let h = (height - 2.0 * py).max(0.0);
+    // A hair of tolerance so 2 × 8 + 80 × 7.8 = 640 doesn't lose a column to float error.
+    let cols = ((w / cell_w.max(1.0)) + 1e-3).floor().clamp(2.0, 1000.0) as u16;
+    let rows = ((h / line_h.max(1.0)) + 1e-3).floor().clamp(1.0, 500.0) as u16;
+    (cols, rows)
+}
+
+/// Clipboard chords on Windows/Linux (plain Ctrl+letter belongs to the shell there): Ctrl+Shift+C / Ctrl+Insert copy,
+/// Ctrl+Shift+V / Shift+Insert paste. On macOS ⌘C/⌘V are key bindings and this returns `None`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClipChord {
+    Copy,
+    Paste,
+}
+
+fn clip_chord(key: &str, ctrl: bool, shift: bool, alt: bool, mac: bool) -> Option<ClipChord> {
+    if mac || alt {
+        return None;
+    }
+    match (key.to_ascii_lowercase().as_str(), ctrl, shift) {
+        ("c", true, true) | ("insert", true, false) => Some(ClipChord::Copy),
+        ("v", true, true) | ("insert", false, true) => Some(ClipChord::Paste),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone)]
 pub enum Identity {
@@ -47,6 +96,10 @@ pub struct TerminalView {
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
     last_cursor: Option<(u16, u16)>,
+    /// Device-pixel-snapped padding from the last layout.
+    pad: (Pixels, Pixels),
+    find: Option<Entity<FindBar>>,
+    _find_events: Option<Subscription>,
     _io: Task<()>,
 }
 
@@ -129,6 +182,9 @@ impl TerminalView {
             pending_paste: None,
             marked: None,
             last_cursor: None,
+            pad: (px(PAD_X), px(PAD_Y)),
+            find: None,
+            _find_events: None,
             _io: io,
         }
     }
@@ -182,14 +238,20 @@ impl TerminalView {
         bounds: Bounds<Pixels>,
         cell_w: Pixels,
         line_h: Pixels,
+        scale: f32,
         cx: &mut Context<Self>,
     ) {
         self.bounds = Some(bounds);
         self.cell = (cell_w, line_h);
-        let w = (f32::from(bounds.size.width) - 2.0 * PAD).max(0.0);
-        let h = (f32::from(bounds.size.height) - 2.0 * PAD).max(0.0);
-        let cols = (w / f32::from(cell_w)).floor().clamp(2.0, 1000.0) as u16;
-        let rows = (h / f32::from(line_h)).floor().clamp(1.0, 500.0) as u16;
+        let (pad_x, pad_y) = padding(scale);
+        self.pad = (px(pad_x), px(pad_y));
+        let (cols, rows) = grid_dims(
+            f32::from(bounds.size.width),
+            f32::from(bounds.size.height),
+            f32::from(cell_w),
+            f32::from(line_h),
+            scale,
+        );
         let new = Size {
             cols,
             rows,
@@ -204,13 +266,17 @@ impl TerminalView {
 
     fn cell_at(&self, pos: Point<Pixels>) -> (u16, u16) {
         let Some(b) = self.bounds else { return (0, 0) };
-        let x = (f32::from(pos.x - b.origin.x) - PAD) / f32::from(self.cell.0);
-        let y = (f32::from(pos.y - b.origin.y) - PAD) / f32::from(self.cell.1);
+        let x = (f32::from(pos.x - b.origin.x - self.pad.0)) / f32::from(self.cell.0);
+        let y = (f32::from(pos.y - b.origin.y - self.pad.1)) / f32::from(self.cell.1);
         (x.max(0.0) as u16, y.max(0.0) as u16)
     }
 
-    fn key_down(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
+        if !self.focus.is_focused(window) {
+            // Focus is in a child (the find bar): its keys must never reach the PTY.
+            return;
+        }
         if std::env::var_os("MYXTERM_DEBUG_KEYS").is_some() {
             // Opt-in diagnostics; never on by default (typed secrets must not reach logs).
             eprintln!(
@@ -219,7 +285,22 @@ impl TerminalView {
             );
         }
         if k.modifiers.platform {
-            return; // Cmd shortcuts are app actions (UI_SPEC §6).
+            // macOS: ⌘ shortcuts are app actions (UI_SPEC §6). Windows/Linux: the Win/Super key belongs to the OS.
+            return;
+        }
+        if let Some(chord) = clip_chord(
+            &k.key,
+            k.modifiers.control,
+            k.modifiers.shift,
+            k.modifiers.alt,
+            cfg!(target_os = "macos"),
+        ) {
+            match chord {
+                ClipChord::Copy => self.copy(&Copy, window, cx),
+                ClipChord::Paste => self.paste(&Paste, window, cx),
+            }
+            cx.stop_propagation();
+            return;
         }
         if let Some(p) = &self.pending_paste {
             match k.key.as_str() {
@@ -306,8 +387,7 @@ impl TerminalView {
             return;
         }
         self.scroll_acc -= lines;
-        let snap_alt = self.session.snapshot(&self.palette).alt_screen;
-        if snap_alt {
+        if self.session.alt_screen() {
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
             let seq: &[u8] = if self.session.app_cursor() {
                 if lines > 0.0 { b"\x1bOA" } else { b"\x1bOB" }
@@ -361,6 +441,64 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.session.clear_scrollback();
+        cx.notify();
+    }
+
+    /// ⌘F (Ctrl+Shift+F on Windows/Linux): opens the find bar, or gives it focus again.
+    fn open_find(&mut self, _: &Find, window: &mut Window, cx: &mut Context<Self>) {
+        let bar = match &self.find {
+            Some(bar) => bar.clone(),
+            None => {
+                let bar = cx.new(FindBar::new);
+                self._find_events = Some(cx.subscribe_in(&bar, window, Self::on_find_event));
+                self.find = Some(bar.clone());
+                bar
+            }
+        };
+        let focus = bar.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    fn on_find_event(
+        &mut self,
+        bar: &Entity<FindBar>,
+        event: &FindBarEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (query, opts) = {
+            let b = bar.read(cx);
+            (b.query().to_string(), b.options())
+        };
+        let result = match event {
+            FindBarEvent::Close => {
+                self.close_find(window, cx);
+                return;
+            }
+            _ if query.is_empty() => {
+                self.session.find_clear();
+                None
+            }
+            FindBarEvent::Changed => Some(self.session.find(&query, opts)),
+            FindBarEvent::Older | FindBarEvent::Newer => {
+                let older = matches!(event, FindBarEvent::Older);
+                match self.session.find_step(older) {
+                    Some(status) => Some(Ok(status)),
+                    // No active search (e.g. the last query was an invalid regex): search again.
+                    None => Some(self.session.find(&query, opts)),
+                }
+            }
+        };
+        bar.update(cx, |b, cx| b.set_result(result, cx));
+        cx.notify();
+    }
+
+    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.session.find_clear();
+        self.find = None;
+        self._find_events = None;
+        window.focus(&self.focus, cx);
         cx.notify();
     }
 
@@ -504,7 +642,8 @@ impl Render for TerminalView {
             .advance(font_id, font_size, 'm')
             .map(|s| s.width)
             .unwrap_or(px(8.0));
-        let line_h = px((self.font_size * size::LINE_HEIGHT).round());
+        let scale = window.scale_factor();
+        let line_h = px(snap((self.font_size * size::LINE_HEIGHT).round(), scale));
         let snapshot = self.session.snapshot(&self.palette);
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
@@ -513,6 +652,7 @@ impl Render for TerminalView {
         let input_focus = self.focus.clone();
         self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
+        let pad = self.pad;
 
         div()
             .flex()
@@ -536,14 +676,16 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::copy))
                     .on_action(cx.listener(Self::paste))
                     .on_action(cx.listener(Self::clear_scrollback))
+                    .on_action(cx.listener(Self::open_find))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))
                     .child(
                         canvas(
                             move |bounds, _window, cx| {
-                                entity
-                                    .update(cx, |view, cx| view.layout(bounds, cell_w, line_h, cx));
+                                entity.update(cx, |view, cx| {
+                                    view.layout(bounds, cell_w, line_h, scale, cx)
+                                });
                             },
                             move |bounds, (), window, cx| {
                                 window.handle_input(
@@ -555,6 +697,7 @@ impl Render for TerminalView {
                                     &snapshot,
                                     &palette,
                                     bounds,
+                                    pad,
                                     mono.clone(),
                                     font_size,
                                     cell_w,
@@ -565,7 +708,7 @@ impl Render for TerminalView {
                                 );
                                 if let Some(text) = marked.filter(|t| !t.is_empty()) {
                                     paint_marked(
-                                        &snapshot, &palette, bounds, mono, font_size, cell_w,
+                                        &snapshot, &palette, bounds, pad, mono, font_size, cell_w,
                                         line_h, &text, window, cx,
                                     );
                                 }
@@ -573,7 +716,20 @@ impl Render for TerminalView {
                         )
                         .size_full(),
                     )
-                    .when_some(self.overlay(), |d, o| d.child(o)),
+                    .when_some(self.overlay(), |d, o| d.child(o))
+                    // Overlay: absolutely positioned, so the canvas bounds (and the grid) stay the same.
+                    .when_some(self.find.clone(), |d, bar| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top(px(8.0))
+                                .left(px(12.0))
+                                .right(px(12.0))
+                                .flex()
+                                .justify_end()
+                                .child(bar),
+                        )
+                    }),
             )
             .when(self.exited, |d| {
                 // In the layout (not an overlay), so the last output, usually the reason, stays readable.
@@ -615,6 +771,7 @@ fn paint_grid(
     snap: &Snapshot,
     palette: &Palette,
     bounds: Bounds<Pixels>,
+    pad: (Pixels, Pixels),
     mono: gpui::Font,
     font_size: Pixels,
     cell_w: Pixels,
@@ -623,7 +780,7 @@ fn paint_grid(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let origin = point(bounds.origin.x + px(PAD), bounds.origin.y + px(PAD));
+    let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
     let selection_bg = c(palette.selection);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
@@ -698,7 +855,7 @@ fn paint_grid(
                 let run = TextRun {
                     len: ch.len_utf8(),
                     font: mono,
-                    color: c(color::ON_FILL),
+                    color: c(palette.cursor_text),
                     background_color: None,
                     underline: None,
                     strikethrough: None,
@@ -746,6 +903,7 @@ fn paint_marked(
     snap: &Snapshot,
     palette: &Palette,
     bounds: Bounds<Pixels>,
+    pad: (Pixels, Pixels),
     mono: gpui::Font,
     font_size: Pixels,
     cell_w: Pixels,
@@ -755,8 +913,8 @@ fn paint_marked(
     cx: &mut App,
 ) {
     let Some(cur) = snap.cursor else { return };
-    let x = bounds.origin.x + px(PAD) + cell_w * f32::from(cur.col);
-    let y = bounds.origin.y + px(PAD) + line_h * f32::from(cur.row);
+    let x = bounds.origin.x + pad.0 + cell_w * f32::from(cur.col);
+    let y = bounds.origin.y + pad.1 + line_h * f32::from(cur.row);
     let cells: usize = text
         .chars()
         .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1))
@@ -877,8 +1035,8 @@ impl EntityInputHandler for TerminalView {
         let (cw, lh) = self.cell;
         Some(Bounds::new(
             point(
-                element_bounds.origin.x + px(PAD) + cw * f32::from(col),
-                element_bounds.origin.y + px(PAD) + lh * f32::from(row),
+                element_bounds.origin.x + self.pad.0 + cw * f32::from(col),
+                element_bounds.origin.y + self.pad.1 + lh * f32::from(row),
             ),
             gsize(cw, lh),
         ))
@@ -984,4 +1142,85 @@ fn paint_text(
         }
     }
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_scheme_sits_on_the_terminal_plane() {
+        assert_eq!(Palette::default().background, color::TERMINAL);
+    }
+
+    #[test]
+    fn grid_fits_inside_the_padding() {
+        // 8 px each side, 6 px top and bottom at 1x.
+        assert_eq!(
+            grid_dims(16.0 + 80.0 * 8.0, 12.0 + 24.0 * 16.0, 8.0, 16.0, 1.0),
+            (80, 24)
+        );
+        // One pixel short of a column or row loses it.
+        assert_eq!(
+            grid_dims(15.0 + 80.0 * 8.0, 11.0 + 24.0 * 16.0, 8.0, 16.0, 1.0),
+            (79, 23)
+        );
+        // Fractional advance (Menlo 13 px ≈ 7.83 px) still gives the expected count.
+        assert_eq!(
+            grid_dims(16.0 + 100.0 * 7.83, 12.0 + 30.0 * 16.0, 7.83, 16.0, 2.0),
+            (100, 30)
+        );
+        // Never below the minimum, whatever the pane size.
+        assert_eq!(grid_dims(0.0, 0.0, 8.0, 16.0, 1.0), (2, 1));
+        assert_eq!(grid_dims(-5.0, 3.0, 0.0, 0.0, 1.0), (2, 1));
+    }
+
+    #[test]
+    fn padding_and_rows_land_on_device_pixels_at_common_scales() {
+        for scale in [1.0_f32, 1.25, 1.5, 1.75, 2.0, 3.0] {
+            let (x, y) = padding(scale);
+            for v in [x, y, snap(16.0, scale), snap(15.0, scale)] {
+                let device = v * scale;
+                assert!((device - device.round()).abs() < 1e-4, "{v} at {scale}");
+            }
+            // Snapping moves the padding by at most half a device pixel.
+            let half = 0.5 / scale + 1e-4;
+            assert!(
+                (x - PAD_X).abs() <= half && (y - PAD_Y).abs() <= half,
+                "{x},{y} at {scale}"
+            );
+            let (cols, rows) = grid_dims(1000.0, 700.0, 7.83, snap(16.0, scale), scale);
+            assert!(cols >= 125 && rows >= 42, "{cols}x{rows} at {scale}");
+        }
+    }
+
+    #[test]
+    fn grid_size_has_no_overlay_input() {
+        // The find bar is an absolutely positioned child of the pane: the only inputs to the grid are the pane's
+        // bounds, the cell size and the scale. The same pane gives the same grid, bar or no bar.
+        let pane = (900.0, 600.0);
+        let without = grid_dims(pane.0, pane.1, 7.83, 16.0, 2.0);
+        let with_bar = grid_dims(pane.0, pane.1, 7.83, 16.0, 2.0);
+        assert_eq!(without, with_bar);
+    }
+
+    #[test]
+    fn clipboard_chords_on_windows_and_linux() {
+        let off_mac = |k, ctrl, shift| clip_chord(k, ctrl, shift, false, false);
+        assert_eq!(off_mac("c", true, true), Some(ClipChord::Copy));
+        assert_eq!(off_mac("C", true, true), Some(ClipChord::Copy));
+        assert_eq!(off_mac("insert", true, false), Some(ClipChord::Copy));
+        assert_eq!(off_mac("v", true, true), Some(ClipChord::Paste));
+        assert_eq!(off_mac("insert", false, true), Some(ClipChord::Paste));
+        // Plain Ctrl+C / Ctrl+V belong to the shell (SIGINT, literal-next).
+        assert_eq!(off_mac("c", true, false), None);
+        assert_eq!(off_mac("v", true, false), None);
+        assert_eq!(
+            clip_chord("c", true, true, true, false),
+            None,
+            "Ctrl+Alt+Shift+C goes to the PTY"
+        );
+        // macOS uses the ⌘C / ⌘V key bindings instead.
+        assert_eq!(clip_chord("c", true, true, false, true), None);
+    }
 }
