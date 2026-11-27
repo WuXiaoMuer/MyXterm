@@ -9,6 +9,7 @@ mod connect;
 mod credentials_view;
 mod files_panel;
 mod keys;
+mod nettools_view;
 mod palette;
 mod platform;
 mod session_editor;
@@ -62,7 +63,8 @@ actions!(
         OpenCredentials,
         OpenPalette,
         OpenTunnels,
-        SendBreak
+        SendBreak,
+        OpenNetTools
     ]
 );
 
@@ -158,6 +160,7 @@ fn menus(cx: &mut App) {
             MenuItem::action("Command Palette…", OpenPalette),
             MenuItem::action("Credentials", OpenCredentials),
             MenuItem::action("Tunnels", OpenTunnels),
+            MenuItem::action("Network Tools", OpenNetTools),
             MenuItem::action("New Session…", NewSession),
             MenuItem::action("Edit Session…", EditSession),
             MenuItem::action("Duplicate Session", DuplicateSession),

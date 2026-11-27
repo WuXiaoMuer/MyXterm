@@ -1477,10 +1477,19 @@ id = "TOOL-001"
 name = "Network toolbox (ping, traceroute/MTR, DNS, TLS inspect, port test, subnet calc, WoL…)"
 area = "toolbox"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 slice (crates/nettools + Network tools tab): ping and traceroute via the system tools (structured argv, per-OS flags and parsers, unit-tested on macOS/Linux/Windows sample output incl. de/fr/ru Windows locales), TCP port check (<= 64 ports, 16 at a time, open/closed/filtered), A/AAAA lookup via the system resolver, Wake-on-LAN. Missing: MTR, TLS inspect, subnet calc, PTR/dig-style records, run-from-remote-host. Only macOS runs here; Windows/Linux execution not verified by hand"
 mobaxterm = "both"
 source = "M11 T11.1"
+acceptance = '''
+1. No user input ever reaches a shell: targets, ports and MAC addresses are validated first (option-looking, shell-metacharacter and malformed values are rejected before any run starts), and system tools get a structured argv; unit tests cover the rejects. [all]
+2. Every tool runs off the UI thread, is cancellable (Stop/Esc, closing the tab) and has a hard time limit; a stopped or timed-out system tool is killed and reaped, and the run ends with exactly one Finished event. Test: stopping a 100-echo ping ends within 3 s. [all]
+3. Ping and traceroute use each OS's flags (macOS `ping -c N -W ms`, Linux `ping -c N -W s`, Windows `ping -n N -w ms`; traceroute/traceroute6, traceroute or tracepath, tracert) and parse replies, timeouts and the summary; parser tests run on captured macOS, Linux (iputils, BusyBox) and Windows (en, de, fr, ru code page) samples. [all]
+4. Port check: at most 64 ports per run, at most 16 connections in flight (test), and open / closed / filtered against a local listener and a closed loopback port (test); the UI says it is a reachability check, not a scanner. [all]
+5. Wake-on-LAN packet is 6 x 0xFF followed by the MAC 16 times (byte test) and arrives at a local UDP listener (test); MAC formats `:`, `-` and Cisco `.` are accepted. [all]
+6. Nothing runs when the tab opens; idle cost is zero (no timers or animation); results are bounded and copyable as plain text. [all]
+'''
 
 [[feature]]
 id = "TOOL-002"

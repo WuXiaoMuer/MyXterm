@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 exclude = ["prototypes"]
-members = ["xtask", "benchmarks/mxbench", "crates/terminal", "crates/sessions", "crates/files", "crates/vault", "crates/ssh", "crates/tunnels", "crates/serial", "crates/telnet", "apps/desktop"]
+members = ["xtask", "benchmarks/mxbench", "crates/terminal", "crates/sessions", "crates/files", "crates/vault", "crates/ssh", "crates/tunnels", "crates/nettools", "crates/serial", "crates/telnet", "apps/desktop"]
 
 [workspace.package]
 edition = "2024"

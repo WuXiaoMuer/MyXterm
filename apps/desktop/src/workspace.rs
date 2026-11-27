@@ -5,6 +5,7 @@ use crate::assets::icon;
 use crate::connect::{self, SshTarget};
 use crate::credentials_view::CredentialsView;
 use crate::files_panel::FilesPanel;
+use crate::nettools_view::NettoolsView;
 use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
@@ -82,6 +83,7 @@ enum Tab {
     About(Entity<AboutView>),
     Credentials(Entity<CredentialsView>),
     Tunnels(Entity<TunnelsView>),
+    NetTools(Entity<NettoolsView>),
 }
 
 impl Tab {
@@ -97,6 +99,7 @@ impl Tab {
             Tab::About(_) => "About MyXterm".into(),
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
+            Tab::NetTools(_) => "Network tools".into(),
             Tab::Home => "Hosts".into(),
         }
     }
@@ -106,6 +109,7 @@ impl Tab {
             Tab::About(v) => Some(v.clone().into()),
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
+            Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
         }
     }
@@ -116,6 +120,7 @@ impl Tab {
             Tab::About(_) => "info",
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
+            Tab::NetTools(_) => "globe",
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
@@ -847,6 +852,7 @@ impl Workspace {
             Tab::About(_) => window.focus(&self.focus, cx),
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         cx.notify();
@@ -1032,6 +1038,35 @@ impl Workspace {
             return;
         }
         self.tabs.push(Tab::Tunnels(view));
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// Network tools (TOOL-001): one tab; its target is prefilled with the active SSH tab's host, else the selected
+    /// session's host. Opening it never runs anything.
+    fn open_nettools(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let host = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => match t.pane().view.read(cx).identity() {
+                Identity::Ssh(s) => Some(s.host.clone()),
+                Identity::Telnet { host, .. } => Some(host.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+        .or_else(|| {
+            let id = self.selected.as_deref()?;
+            self.entry_by_id(id).map(|e| e.host.clone())
+        })
+        .filter(|h| !h.is_empty());
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::NetTools(_))) {
+            if let Some(Tab::NetTools(v)) = self.tabs.get(i) {
+                v.update(cx, |v, cx| v.suggest(host, cx));
+            }
+            self.activate(i, window, cx);
+            return;
+        }
+        let view = cx.new(|cx| NettoolsView::new(host, cx));
+        self.tabs.push(Tab::NetTools(view));
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
@@ -1962,6 +1997,7 @@ impl Workspace {
             Some(Tab::About(_)) => left = left.child("About"),
             Some(Tab::Credentials(_)) => left = left.child("Credentials"),
             Some(Tab::Tunnels(_)) => left = left.child("Tunnels"),
+            Some(Tab::NetTools(_)) => left = left.child("Network tools"),
             Some(Tab::Home) => {
                 let total =
                     self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
@@ -2091,6 +2127,7 @@ impl Render for Workspace {
                     ws.request_close(all, window, cx);
                 }
             }))
+            .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
             .on_action(cx.listener(|ws, _: &NextTab, window, cx| {
                 let n = ws.tabs.len().max(1);
                 ws.activate((ws.active + 1) % n, window, cx)
