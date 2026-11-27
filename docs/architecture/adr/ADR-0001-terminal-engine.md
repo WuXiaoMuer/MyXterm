@@ -31,3 +31,16 @@ cold tier = logical lines as UTF-8 + run-length style runs in 64 KiB LZ4/zstd-1 
 ## Consequences
 We own roughly 8–15k lines of VT grid code and its correctness: oracle diffing, fuzzing (REG-014) and vttest/esctest coverage are mandatory, not optional.
 Targets for our grid: ≥ 400 MB/s ASCII parse+grid, ≤ 25 MB per 100k lines, zero allocations per byte in steady state.
+
+## Prototype evidence (prototypes/grid-proto, 2026-11-27, same corpora and machine)
+| | `alacritty_terminal` | our grid v1 (naive) | our grid v2 (ASCII width fast path, allocation-free cold encoding, row recycling) | target |
+|---|---|---|---|---|
+| ascii MB/s | 167 | 122 | **254** | 400 (fail < 280) |
+| sgr MB/s | 172 | 91 | **121** | 120 ✅ |
+| unicode MB/s | 96 | 101 | **153** | 100 ✅ |
+| scroll / long lines MB/s | 178 / 178 | 252 / 132 | **266 / 255** | — |
+| scrollback per 100k lines | 281 MiB | 2.62 MiB | **2.63 MiB** (LZ4 cold blocks + 2,000 hot rows) | ≤ 25 MB ✅ (stretch ≤ 10 MB ✅) |
+The memory design beats the budget about 10× and `alacritty_terminal` about 107×. ASCII throughput is limited by per-character `print` calls
+(~4 ns/char vs ~1 ns/char for the bare `vte` parser), not by cold-tier encoding (keeping everything hot is slower: 110 MB/s, because recycling is lost).
+**Required in T5.2:** bulk ASCII path (scan for the next control or non-ASCII byte, insert whole printable runs with one bounds check and one style fill),
+which the bare-parser ceiling (1032 MB/s) leaves room for; cold encoding moves to a background thread anyway (PERFORMANCE_BUDGET rule 4).

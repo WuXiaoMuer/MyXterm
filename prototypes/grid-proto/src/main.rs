@@ -52,19 +52,27 @@ impl Cold {
             }
         }
         varint(&mut self.open, runs.len() as u64);
-        for (style, s, e) in runs {
+        let mut text = [0u8; 4];
+        for &(style, start, end) in &runs {
             self.open.extend_from_slice(&style.to_le_bytes());
-            let mut text = [0u8; 4];
-            let mut buf = Vec::with_capacity((e - s) * 2);
-            for c in &row.cells[s..e] {
+            let cells = &row.cells[start..end];
+            let len: usize = cells
+                .iter()
+                .filter(|c| c.flags & 2 == 0)
+                .map(|c| char::from_u32(c.ch).map_or(1, char::len_utf8))
+                .sum();
+            varint(&mut self.open, len as u64);
+            for c in cells {
                 if c.flags & 2 != 0 {
                     continue;
                 }
-                let ch = char::from_u32(c.ch).unwrap_or(' ');
-                buf.extend_from_slice(ch.encode_utf8(&mut text).as_bytes());
+                if c.ch < 0x80 {
+                    self.open.push(c.ch as u8);
+                } else {
+                    let ch = char::from_u32(c.ch).unwrap_or(' ');
+                    self.open.extend_from_slice(ch.encode_utf8(&mut text).as_bytes());
+                }
             }
-            varint(&mut self.open, buf.len() as u64);
-            self.open.extend_from_slice(&buf);
         }
         self.open.push(row.wrapped as u8);
         self.lines += 1;
@@ -140,18 +148,27 @@ impl Grid {
     }
 
     fn scroll_up(&mut self) {
-        let top = std::mem::take(&mut self.screen[0]);
         self.screen.rotate_left(1);
+        let last = self.lines - 1;
         if self.alt.is_none() {
-            // only the primary screen feeds scrollback
-            if self.hot.len() == self.hot_cap {
-                if let Some(old) = self.hot.pop_front() {
-                    if self.cold.lines < self.history_cap {
-                        self.cold.push(&old);
-                    }
+            // Only the primary screen feeds scrollback. Recycle the row evicted from the hot tier
+            // as the new bottom line, so steady-state scrolling allocates nothing.
+            let mut fresh = Row::default();
+            if self.hot.len() == self.hot_cap
+                && let Some(mut old) = self.hot.pop_front()
+            {
+                if self.cold.lines < self.history_cap {
+                    self.cold.push(&old);
                 }
+                old.cells.clear();
+                old.wrapped = false;
+                fresh = old;
             }
+            let top = std::mem::replace(&mut self.screen[last], fresh);
             self.hot.push_back(top);
+        } else {
+            self.screen[last].cells.clear();
+            self.screen[last].wrapped = false;
         }
     }
 
@@ -165,7 +182,7 @@ impl Grid {
 
     #[inline]
     fn put(&mut self, c: char) {
-        let w = UnicodeWidthChar::width(c).unwrap_or(1).max(1);
+        let w = if (c as u32) < 0x7f { 1 } else { UnicodeWidthChar::width(c).unwrap_or(1).max(1) };
         if self.pending_wrap || self.cx + w > self.cols {
             self.screen[self.cy].wrapped = true;
             self.cx = 0;
@@ -291,7 +308,8 @@ fn main() {
         let data = std::fs::read(path).expect("read corpus");
         let mut runs: Vec<f64> = (0..5)
             .map(|_| {
-                let mut g = Grid::new(120, 40, 2_000, 10_000);
+                let hot = std::env::var("HOT").ok().and_then(|v| v.parse().ok()).unwrap_or(2_000);
+                let mut g = Grid::new(120, 40, hot, 10_000);
                 let mut p = Parser::new();
                 let t = Instant::now();
                 for chunk in data.chunks(64 * 1024) {
