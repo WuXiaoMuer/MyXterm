@@ -196,6 +196,8 @@ pub struct Workspace {
     broadcast_armed: bool,
     /// Tabs waiting for "close anyway?" because they hold live sessions.
     pending_close: Option<Vec<usize>>,
+    /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
+    pending_quit: bool,
     close_focus: FocusHandle,
     menu: Option<ContextMenu>,
     rename: Option<(Vec<String>, Entity<TextInput>)>,
@@ -283,6 +285,7 @@ impl Workspace {
             editor: None,
             broadcast_armed: false,
             pending_close: None,
+            pending_quit: false,
             close_focus: cx.focus_handle(),
             menu: None,
             rename: None,
@@ -524,7 +527,9 @@ impl Workspace {
             let (l, pr) = self.live_panes(i, cx);
             (n + l, p || pr)
         });
-        let what = if tabs.len() == 1 {
+        let what = if self.pending_quit {
+            "MyXterm".to_string()
+        } else if tabs.len() == 1 {
             format!(
                 "\u{201c}{}\u{201d}",
                 self.tabs
@@ -551,6 +556,7 @@ impl Workspace {
                             match ev.keystroke.key.as_str() {
                                 "escape" => {
                                     ws.pending_close = None;
+                                    ws.pending_quit = false;
                                     ws.activate(ws.active, window, cx);
                                 }
                                 "enter" if !prod => {
@@ -606,6 +612,7 @@ impl Workspace {
                                 .child(Self::button("close-cancel", "close", "Cancel", false).on_click(cx.listener(
                                     |ws, _, window, cx| {
                                         ws.pending_close = None;
+                                        ws.pending_quit = false;
                                         ws.activate(ws.active, window, cx);
                                     },
                                 )))
@@ -803,6 +810,10 @@ impl Workspace {
     }
 
     fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.pending_quit) {
+            cx.quit();
+            return;
+        }
         tabs.sort_unstable();
         tabs.dedup();
         for &i in tabs.iter().rev() {
@@ -1871,6 +1882,17 @@ impl Render for Workspace {
             .on_action(
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
+            .on_action(cx.listener(|ws, _: &Quit, window, cx| {
+                // Quit asks first when sessions are live (same guard as closing tabs).
+                let all: Vec<usize> = (0..ws.tabs.len()).collect();
+                let live: usize = all.iter().map(|&i| ws.live_panes(i, cx).0).sum();
+                if live == 0 {
+                    cx.quit();
+                } else {
+                    ws.pending_quit = true;
+                    ws.request_close(all, window, cx);
+                }
+            }))
             .on_action(cx.listener(|ws, _: &NextTab, window, cx| {
                 let n = ws.tabs.len().max(1);
                 ws.activate((ws.active + 1) % n, window, cx)
