@@ -1,0 +1,10 @@
+# gitleaks config: default rules, plus skip paths that are git-ignored by design.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "git-ignored build output and locally generated test-fixture keys (never committed)"
+paths = [
+  '''(^|/)target/''',
+  '''^test-infrastructure/ssh/\.generated/''',
+]
