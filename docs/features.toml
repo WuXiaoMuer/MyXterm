@@ -1410,8 +1410,9 @@ source = "M09 T9.2"
 id = "AUTO-002"
 name = "Run on N hosts (preview, canary, per-host results with diff)"
 area = "automation"
-tier = "P1"
+tier = "P0"
 status = "planned"
+wave = 2
 test_status = "none"
 source = "M09 T9.3; DES-001 R2 §2e"
 
@@ -1419,8 +1420,9 @@ source = "M09 T9.3; DES-001 R2 §2e"
 id = "AUTO-003"
 name = "Live broadcast input with safeguards (ships after AUTO-002)"
 area = "automation"
-tier = "P1"
+tier = "P0"
 status = "partial"
+wave = 2
 test_status = "partial"
 notes = "v0.3 (owner request: MobaXterm MultiExec): per-tab multi-input across split panes (⌘⌥I / Ctrl+Shift+I); typed keys, IME text and confirmed pastes mirror to every pane (each applies its own bracketed-paste mode); amber outline + MULTI-INPUT badge on every pane; a tab with a PROD pane needs a second toggle. Verified on a lab VM with 3 panes."
 acceptance = '''
@@ -2412,8 +2414,9 @@ notes = "MobaXterm Pro Customizer: generate MSI or portable exe, save/import .mx
 id = "VAULT-102"
 name = "External secret providers resolved at connect time (1Password, Bitwarden, KeePassXC CLIs; structured args), never cached to disk"
 area = "vault"
-tier = "P1"
+tier = "P0"
 status = "planned"
+wave = 2
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 
@@ -2625,3 +2628,113 @@ status = "planned"
 test_status = "none"
 source = "ARCH-001 §2"
 wave = 2
+
+# Added 2026-11-27 from docs/research/GAP_ANALYSIS_2026-11-27.md §5 (lead-approved).
+[[feature]]
+id = "TERM-120"
+name = "Tile view: show N tabs/sessions as an auto grid in one tab (2/4 presets like MobaXterm, up to 16), entry point for broadcast"
+area = "terminal"
+tier = "P0"
+status = "planned"
+wave = 2
+test_status = "none"
+mobaxterm = "both"
+source = "MobaXterm docs §1.3 (2/4-terminal split, MultiExec view); Termius Split View up to 16 (termius.com/blog/broadcast-input); owner request 2026-11-27 'split view and multi input'"
+notes = "Builds on TERM-004 PaneTree; each tile keeps its own identity strip; no reconnect when leaving tile view."
+
+[[feature]]
+id = "SESS-112"
+name = "Connection health in the session tree: last connected, last result (ok / auth failed / host-key stop / unreachable), on-demand reachability check"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "MobaXterm ping from session menu (changelog 10.0, 24.1); owner request 'cool ssh/connections manager'"
+notes = "No background polling (CLAUDE.md §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
+
+[[feature]]
+id = "SESS-113"
+name = "Saved searches / smart folders (tag, environment, kind, text, health) in the sidebar and the box"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "iTerm2 taggable searchable profiles (iterm2.com/features.html); owner request 'how connections are organized'"
+
+[[feature]]
+id = "SESS-114"
+name = "Pre/post-connect local tasks per session/folder (e.g. VPN up/down) with structured args and a visible step in the diagnostics timeline"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TS VPN open/close tasks (royalapps.com/ts/win/features); RDM integrated VPN management (devolutions.net/remote-desktop-manager/features/)"
+notes = "Never shell-interpolated; never runs on restore for PROD; policy-lockable (POL-001)."
+
+[[feature]]
+id = "SSH-111"
+name = "Key generation (Ed25519/ECDSA/RSA, passphrase into keychain, OpenSSH + PPK export) and deploy public key to a host (ssh-copy-id equivalent, append-only, fingerprint shown)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "MobaKeyGen (MobaXterm docs §5.1); Termius keygen (termius.com)"
+notes = "Use vetted crates only (no own crypto, CLAUDE.md §5); deploy never rewrites authorized_keys, only appends after a verified host key."
+
+[[feature]]
+id = "SFTP-105"
+name = "Open terminal here: from a Files folder, open a new pane on the bound host in that directory (or cd the bound pane via paste guard)"
+area = "sftp"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "USER_PAIN_POINTS top requests #10 (Submarine #226, #72)"
+notes = "Only on the Files panel's bound host+identity (REG-026); path quoted as data, never interpolated into a shell string unescaped."
+
+[[feature]]
+id = "TERM-118"
+name = "Paste history (bounded, in memory, entries flagged secret by the paste guard excluded, cleared on lock/quit)"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "iTerm2 paste history (iterm2.com/features.html)"
+notes = "Optional encrypted persistence only after a Fable vault review."
+
+[[feature]]
+id = "APP-110"
+name = "App lock: lock the window after inactivity or on demand, unlock via OS authentication; sessions keep running, content hidden"
+area = "app"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "WindTerm lock screen (github.com/kingToolbox/WindTerm)"
+notes = "Shares the unlock path with VAULT-003; never stores an app password of its own."
+
+[[feature]]
+id = "AUTO-106"
+name = "Runbooks: Markdown notes per session/folder with runnable snippet blocks (send via paste guard or Run-on-N, never auto-run)"
+area = "automation"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Warp notebooks (warp.dev/all-features)"
+
+[[feature]]
+id = "VAULT-103"
+name = "Opt-in import of MobaXterm saved passwords with the user's master password, straight into the OS keychain"
+area = "vault"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "USER_PAIN_POINTS top request #3 (migration); MobaXterm master-password store (docs §3.1); CVE-2025-0714 (zero-IV store)"
+notes = "Needs Fable vault gate; MobaXterm store format not verified; nothing decrypted is ever written to disk or logs."

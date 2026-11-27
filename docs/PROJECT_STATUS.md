@@ -24,13 +24,13 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 90 | 65 | 1 | 24 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P1 | 60 | 58 | 0 | 2 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P2 | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| **All** | 180 | 153 | 1 | 26 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P0 | 94 | 68 | 1 | 25 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P1 | 61 | 60 | 0 | 1 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P2 | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| **All** | 190 | 163 | 1 | 26 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 
-Verified per area: ai 0/1 · app 0/20 · appliances 0/1 · automation 0/5 · editor 0/4 · enterprise 0/8 · files 0/15 · incident 0/1 · monitoring 0/1 · protocols 0/12 · release 0/2 · safety 0/4 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/19 · ssh 0/28 · terminal 0/38 · toolbox 0/5 · tunnels 0/3 · update 0/2 · vault 0/5 · workspaces 0/1.
-P0 delivery waves: wave 1: 0/32 verified · wave 2: 0/53 verified · wave 3: 0/5 verified.
+Verified per area: ai 0/1 · app 0/21 · appliances 0/1 · automation 0/6 · editor 0/4 · enterprise 0/8 · files 0/15 · incident 0/1 · monitoring 0/1 · protocols 0/12 · release 0/2 · safety 0/4 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/22 · sftp 0/1 · ssh 0/29 · terminal 0/40 · toolbox 0/5 · tunnels 0/3 · update 0/2 · vault 0/6 · workspaces 0/1.
+P0 delivery waves: wave 1: 0/32 verified · wave 2: 0/57 verified · wave 3: 0/5 verified.
 Verified features applicable per platform: macOS 0 · Windows 0 · Linux 0.
 
 ### Regression requirements (from `docs/bugs.toml`)
