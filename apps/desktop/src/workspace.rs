@@ -464,13 +464,63 @@ impl Workspace {
             Kind::Ssh | Kind::Local => {}
         }
         let target = target_of(entry);
-        self.open_terminal(
-            target.command(),
-            Identity::Ssh(target),
-            Some(entry.id.clone()),
-            window,
-            cx,
-        );
+        self.open_ssh(target, Some(entry.id.clone()), window, cx);
+    }
+
+    /// Opens an SSH tab on the session's engine: the system ssh in a PTY, or the built-in engine with in-pane
+    /// sign-in (SSH-013).
+    fn open_ssh(
+        &mut self,
+        target: SshTarget,
+        session: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !target.is_builtin() {
+            self.open_terminal(target.command(), Identity::Ssh(target), session, window, cx);
+            return;
+        }
+        match self.ssh_pane(target, session, window, cx) {
+            Ok(pane) => {
+                self.tabs.push(Tab::Terminal(TermTab {
+                    panes: vec![pane],
+                    focused: 0,
+                    layout: Layout::Columns,
+                    broadcast: false,
+                    broadcast_prod: false,
+                }));
+                self.activate(self.tabs.len() - 1, window, cx);
+            }
+            Err(e) => {
+                self.banner = Some(format!("Couldn't start the session: {e}"));
+                cx.notify();
+            }
+        }
+    }
+
+    /// A pane for `target` on its engine. Built-in: a new connection with its own broker (a split signs in again;
+    /// sharing one connection across panes is the next step).
+    fn ssh_pane(
+        &mut self,
+        target: SshTarget,
+        session: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> std::io::Result<Pane> {
+        if !target.is_builtin() {
+            return self.new_pane(target.command(), Identity::Ssh(target), session, window, cx);
+        }
+        let entry = session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .cloned();
+        let prod = entry
+            .as_ref()
+            .and_then(|e| e.environment.as_deref())
+            .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
+        let view = crate::ssh_tab::open(&target, entry.as_ref(), prod, cx)
+            .map_err(std::io::Error::other)?;
+        Ok(self.wire_pane(view, session, window, cx))
     }
 
     /// RDP/VNC (SESS-111): hands the session to the system client; no tab opens. The outcome (or the PROD
@@ -586,7 +636,9 @@ impl Workspace {
             &view,
             window,
             |ws, view, ev: &TerminalEvent, window, cx| match ev {
-                TerminalEvent::TitleChanged | TerminalEvent::Exited => cx.notify(),
+                TerminalEvent::TitleChanged | TerminalEvent::Exited | TerminalEvent::Attention => {
+                    cx.notify()
+                }
                 TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
                 TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),
@@ -671,7 +723,7 @@ impl Workspace {
         let identity = src.view.read(cx).identity().clone();
         let session = src.session.clone();
         let made = match &identity {
-            Identity::Ssh(target) => self.new_pane(target.command(), identity, session, window, cx),
+            Identity::Ssh(target) => self.ssh_pane(target.clone(), session, window, cx),
             Identity::Local { .. } => {
                 let cmd = self.local_pane_command(session.as_deref());
                 self.new_pane(cmd, identity, session, window, cx)
@@ -747,6 +799,11 @@ impl Workspace {
         let identity = p.view.read(cx).identity().clone();
         let session = p.session.clone();
         let cmd = match &identity {
+            Identity::Ssh(target) if target.is_builtin() => {
+                let target = target.clone();
+                self.open_ssh(target, session, window, cx);
+                return;
+            }
             Identity::Ssh(target) => target.command(),
             Identity::Local { .. } => self.local_pane_command(session.as_deref()),
             Identity::Mosh { launch, .. } => launch.clone(),
@@ -1037,7 +1094,9 @@ impl Workspace {
         if pane.files.is_some() {
             return;
         }
-        if let Identity::Ssh(target) = pane.view.read(cx).identity().clone() {
+        if let Identity::Ssh(target) = pane.view.read(cx).identity().clone()
+            && !target.is_builtin()
+        {
             pane.files = Some(cx.new(|cx| {
                 let mut panel = FilesPanel::new(&target, cx);
                 panel.set_environment(env, cx);
@@ -1056,6 +1115,7 @@ impl Workspace {
                 .unwrap_or_else(|| div().into_any_element()),
             other => {
                 let local = matches!(other, Some(Tab::Terminal(t)) if matches!(t.pane().view.read(cx).identity(), Identity::Local { .. }));
+                let builtin = matches!(other, Some(Tab::Terminal(t)) if matches!(t.pane().view.read(cx).identity(), Identity::Ssh(s) if s.is_builtin()));
                 div()
                     .size_full()
                     .p_3()
@@ -1063,7 +1123,9 @@ impl Workspace {
                     .text_size(px(size::UI_TEXT))
                     .text_color(c(color::TEXT_SECONDARY))
                     .child(div().text_size(px(size::CAPTION)).font_weight(FontWeight::SEMIBOLD).pb_2().child("FILES"))
-                    .child(if local {
+                    .child(if builtin {
+                        "Files for built-in-engine sessions: next step. Untick \"Built-in SSH engine\" in this session's Advanced SSH settings to browse files over the system ssh.".to_string()
+                    } else if local {
                         format!("Files are shown for SSH sessions. This tab is a local shell: use {} for local files.", crate::platform::file_manager())
                     } else {
                         "Open an SSH session to browse its files.".to_string()
@@ -1301,8 +1363,7 @@ impl Workspace {
                                 }
                             }
                         }
-                        let cmd = target.command();
-                        self.open_terminal(cmd, Identity::Ssh(target), session, window, cx);
+                        self.open_ssh(target, session, window, cx);
                     }
                     Err(e) => q.error = Some(e),
                 }
@@ -1831,6 +1892,8 @@ impl Workspace {
             let exited =
                 matches!(tab, Tab::Terminal(t) if t.panes.iter().all(|p| p.view.read(cx).exited()));
             let home = matches!(tab, Tab::Home);
+            // A sign-in card waits in this tab: badge it; the card never takes focus from the active tab.
+            let waiting = matches!(tab, Tab::Terminal(t) if t.panes.iter().any(|p| p.view.read(cx).needs_attention(cx)));
             let group: gpui::SharedString = format!("tab-{i}").into();
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
@@ -1930,6 +1993,7 @@ impl Workspace {
                             .child(tab.title(cx)),
                     )
                     .when(exited, |d| d.child(dot(color::WARN)))
+                    .when(waiting, |d| d.child(icon("key", 12.0, color::WARN)))
                     .child(close);
             }
             bar = bar.child(t);
@@ -4397,8 +4461,7 @@ impl Workspace {
             }
             PaletteItem::Connect(text) => {
                 if let Ok(target) = connect::parse(&text) {
-                    let cmd = target.command();
-                    self.open_terminal(cmd, Identity::Ssh(target), None, window, cx);
+                    self.open_ssh(target, None, window, cx);
                 }
             }
         }

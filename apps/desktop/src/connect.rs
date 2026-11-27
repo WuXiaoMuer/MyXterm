@@ -497,9 +497,130 @@ pub fn display_command(t: &SshTarget) -> String {
     out
 }
 
+/// The local login name, OpenSSH's default user (`USER`, `USERNAME` on Windows, then `LOGNAME`).
+pub fn local_user() -> Option<String> {
+    ["USER", "USERNAME", "LOGNAME"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .map(|u| u.trim().to_string())
+        .find(|u| valid_user(u))
+}
+
+/// Options of a saved session the built-in engine can't honour yet (refused, never silently dropped).
+pub fn builtin_unsupported(o: &SshOptions) -> Option<String> {
+    let mut v = Vec::new();
+    if o.x11 {
+        v.push("X11 forwarding");
+    }
+    if o.agent_forwarding {
+        v.push("agent forwarding");
+    }
+    if o.remote_command.is_some() {
+        v.push("a remote command");
+    }
+    (!v.is_empty()).then(|| {
+        format!(
+            "the built-in SSH engine doesn't support {} yet: turn {} off or untick \"Built-in SSH engine\"",
+            v.join(", "),
+            if v.len() == 1 { "it" } else { "them" }
+        )
+    })
+}
+
+/// `~/` → the home directory, for key paths typed in the editor.
+fn expand_home(p: &str) -> std::path::PathBuf {
+    match p.strip_prefix("~/").or_else(|| p.strip_prefix("~\\")) {
+        Some(rest) => crate::platform::home_dir()
+            .map(|h| h.join(rest))
+            .unwrap_or_else(|| p.into()),
+        None => p.into(),
+    }
+}
+
+impl SshTarget {
+    pub fn is_builtin(&self) -> bool {
+        self.options.engine == myxterm_sessions::Engine::Builtin
+    }
+
+    /// The built-in engine's view of this target: explicit hops, keys and known_hosts; no `~/.ssh/config`.
+    /// `default_user` stands in for a missing user name (the local login name, like OpenSSH).
+    pub fn builtin(&self, default_user: Option<&str>) -> Result<myxterm_sshterm::Target, String> {
+        if let Some(m) = builtin_unsupported(&self.options) {
+            return Err(m);
+        }
+        let need_user = || {
+            default_user
+                .map(str::to_string)
+                .ok_or("no user name: set Username in the session")
+        };
+        let user = match &self.user {
+            Some(u) => u.clone(),
+            None => need_user()?,
+        };
+        let defaults = myxterm_ssh::default_identity_files();
+        let mut hop = myxterm_sshterm::Hop::new(self.host.clone(), self.port.unwrap_or(22), user);
+        if let Some(i) = &self.identity_file {
+            hop.identity_files.push(expand_home(i));
+        }
+        hop.identity_files.extend(defaults.iter().cloned());
+        let known = myxterm_ssh::default_known_hosts()
+            .ok_or("no home directory, so there is no known_hosts file to verify host keys")?;
+        let mut t = myxterm_sshterm::Target::new(hop, vec![known]);
+        if let Some(j) = &self.jump {
+            for spec in j.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                let (u, h, p) = parse_destination(spec).map_err(|m| format!("jump host: {m}"))?;
+                let u = match u {
+                    Some(u) => u,
+                    None => need_user()?,
+                };
+                let mut jh = myxterm_sshterm::Hop::new(h, p.unwrap_or(22), u);
+                jh.identity_files = defaults.clone();
+                t.jumps.push(jh);
+            }
+        }
+        let secs = |v: Option<u32>| v.map(|s| std::time::Duration::from_secs(u64::from(s)));
+        t.keepalive = secs(self.options.keepalive_secs);
+        t.timeout = secs(self.options.connect_timeout_secs);
+        Ok(t)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builtin_target_maps_hops_keys_and_options() {
+        let mut t =
+            parse("ssh -p 2222 -J ops@bastion:2200,gw -i ~/keys/id_lab root@db.lab").expect("ok");
+        t.options.keepalive_secs = Some(20);
+        t.options.connect_timeout_secs = Some(5);
+        let b = t.builtin(Some("me")).expect("builtin");
+        assert_eq!(b.hop.label(), "root@db.lab:2222");
+        assert_eq!(b.jumps.len(), 2);
+        assert_eq!(b.jumps[0].label(), "ops@bastion:2200");
+        assert_eq!(
+            b.jumps[1].label(),
+            "me@gw",
+            "a jump without a user gets the local user"
+        );
+        let first = &b.hop.identity_files[0];
+        assert!(
+            first.ends_with("keys/id_lab") && !first.starts_with("~"),
+            "{first:?}"
+        );
+        assert_eq!(b.keepalive, Some(std::time::Duration::from_secs(20)));
+        assert_eq!(b.timeout, Some(std::time::Duration::from_secs(5)));
+        assert!(b.known_hosts[0].ends_with("known_hosts"));
+
+        let mut no_user = parse("db.lab").expect("ok");
+        assert_eq!(no_user.builtin(Some("me")).unwrap().hop.user, "me");
+        assert!(no_user.builtin(None).is_err());
+        no_user.options.x11 = true;
+        no_user.options.remote_command = Some("sudo -i".into());
+        let e = no_user.builtin(Some("me")).unwrap_err();
+        assert!(e.contains("X11 forwarding, a remote command"), "{e}");
+    }
 
     #[test]
     fn simple_forms() {

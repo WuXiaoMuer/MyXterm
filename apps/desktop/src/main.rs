@@ -4,6 +4,7 @@
 
 mod about;
 mod assets;
+mod auth_card;
 mod backends;
 mod connect;
 mod credentials_view;
@@ -13,8 +14,10 @@ mod nettools_view;
 mod palette;
 mod platform;
 mod remote_desktop;
+mod secure_input;
 mod session_editor;
 mod shells;
+mod ssh_tab;
 mod terminal_view;
 mod text_input;
 mod theme;
