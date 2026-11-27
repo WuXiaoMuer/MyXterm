@@ -35,17 +35,20 @@ mod known_hosts;
 mod paths;
 
 pub use broker::{
-    Answer, Broker, HopLabel, KbdPrompt, MAX_ATTEMPTS, Prompt, PromptKind, PromptKindTag, Secret,
-    Unverified,
+    Answer, AuthOutcome, Broker, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS, MAX_KBD_PROMPTS,
+    Notice, Prompt, PromptKind, PromptKindTag, Secret, Unverified,
 };
 pub use channel::{
-    ChannelEvent, ChannelReader, ChannelWriter, Exec, ExecOutput, Pty, Shell, shell_quote,
+    ChannelCloseReason, ChannelEvent, ChannelReader, ChannelStream, ChannelWriter, Exec,
+    ExecOutput, Pty, Shell, shell_quote,
 };
-pub use client::{HopInfo, HostKeyStatus};
-pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive};
+pub use client::{HopInfo, Negotiated};
+pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};
 pub use connection::{Connection, SftpStream, connect};
 pub use error::{Error, Result};
 pub use forward::{ForwardHandle, LocalForward};
-pub use known_hosts::{HostKey, HostKeyCheck, KnownHosts, SkippedLine, lookup_name};
+pub use known_hosts::{AddOutcome, HostKey, HostKeyCheck, KnownHosts, SkippedLine, lookup_name};
 pub use paths::{default_identity_files, default_known_hosts, default_ssh_dir};
+/// Re-exported so callers of [`Connection::open_sftp`] need no direct russh-sftp dependency (the one russh-family type in
+/// the API until our own SFTP engine lands).
 pub use russh_sftp::client::SftpSession;

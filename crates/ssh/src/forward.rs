@@ -1,18 +1,26 @@
 //! Local port forwarding (`-L`): a loopback listener whose connections are carried over `direct-tcpip` channels.
+//!
+//! **Interim (SSH_ENGINE_R1 B1):** each forwarded connection is pumped like every channel, so a local client that stops
+//! reading closes *its* forwarded connection once it falls `channel_byte_cap` behind, instead of stalling the transport.
+//! Because a forward's inbound volume is chosen by the far end, that can also cut a legitimate bulk transfer to a slow
+//! local reader. The tunnel manager must not be wired to this until consumer-driven windows land (ADR-0004).
 
+use crate::channel::ChannelStream;
 use crate::client::SshHandle;
 use crate::error::{Error, Result};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use tokio::runtime::Handle as Runtime;
 use tokio::sync::watch;
 use tokio::task::{JoinHandle, JoinSet};
 
 /// What to forward.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalForward {
-    /// Where to listen. Default `127.0.0.1:0` (an ephemeral loopback port).
+    /// Where to listen. Default `127.0.0.1:0` (an ephemeral loopback port). Loopback is shared by every local user on a
+    /// multi-user machine.
     pub bind: SocketAddr,
     /// Destination as seen from the SSH server.
     pub remote_host: String,
@@ -35,7 +43,7 @@ impl LocalForward {
     }
 }
 
-/// A running forward. Dropping it stops the listener and every connection it carries.
+/// A running forward. Dropping it stops the listener and every connection it carries (from any thread).
 pub struct ForwardHandle {
     local_addr: SocketAddr,
     task: JoinHandle<()>,
@@ -47,22 +55,35 @@ impl ForwardHandle {
         self.local_addr
     }
 
+    /// True once the forward has stopped by itself (transport ended or the Connection was dropped).
+    pub fn is_finished(&self) -> bool {
+        self.task.is_finished()
+    }
+
     /// Stops the forward now (same as dropping it).
     pub fn stop(self) {}
 }
 
 impl Drop for ForwardHandle {
     fn drop(&mut self) {
-        // Aborting the listener task drops its JoinSet, which aborts every per-connection task.
+        // Aborting the listener task drops its JoinSet, which aborts every per-connection task. `abort` needs no runtime
+        // context.
         self.task.abort();
     }
 }
 
-pub(crate) async fn start(
-    handle: Arc<SshHandle>,
-    spec: LocalForward,
-    closed: watch::Receiver<bool>,
-) -> Result<ForwardHandle> {
+pub(crate) struct Ctx {
+    pub handle: Arc<SshHandle>,
+    pub spec: LocalForward,
+    pub stop: watch::Receiver<bool>,
+    pub closed: watch::Receiver<Option<String>>,
+    pub open_timeout: Duration,
+    pub byte_cap: usize,
+    pub rt: Runtime,
+}
+
+pub(crate) async fn start(ctx: Ctx) -> Result<ForwardHandle> {
+    let spec = &ctx.spec;
     if !spec.bind.ip().is_loopback() && !spec.allow_non_loopback {
         return Err(Error::Forward(format!(
             "refusing to listen on non-loopback {}; set allow_non_loopback to expose the tunnel",
@@ -78,28 +99,35 @@ pub(crate) async fn start(
     let local_addr = listener
         .local_addr()
         .map_err(|e| Error::Forward(e.to_string()))?;
-    let task = tokio::spawn(run(listener, handle, spec, closed));
+    let rt = ctx.rt.clone();
+    let task = rt.spawn(run(listener, ctx));
     Ok(ForwardHandle { local_addr, task })
 }
 
-async fn run(
-    listener: TcpListener,
-    handle: Arc<SshHandle>,
-    spec: LocalForward,
-    mut closed: watch::Receiver<bool>,
-) {
+async fn run(listener: TcpListener, ctx: Ctx) {
+    let Ctx {
+        handle,
+        spec,
+        mut stop,
+        mut closed,
+        open_timeout,
+        byte_cap,
+        rt,
+    } = ctx;
     let mut conns = JoinSet::new();
     let max = spec.max_connections.max(1);
     loop {
-        if *closed.borrow() || handle.is_closed() {
+        if *stop.borrow() || closed.borrow().is_some() {
             break;
         }
         tokio::select! {
-            changed = closed.changed() => {
+            changed = stop.changed() => {
                 if changed.is_err() {
                     break; // the Connection is gone
                 }
             }
+            // The transport ended by itself: stop listening now, not at the next accept (M8).
+            _ = closed.changed() => {}
             Some(_) = conns.join_next(), if !conns.is_empty() => {}
             accepted = listener.accept() => match accepted {
                 Ok((sock, peer)) => {
@@ -111,15 +139,18 @@ async fn run(
                     let h = handle.clone();
                     let host = spec.remote_host.clone();
                     let port = u32::from(spec.remote_port);
+                    let rt = rt.clone();
                     conns.spawn(async move {
-                        let ch = match h
-                            .channel_open_direct_tcpip(host, port, peer.ip().to_string(), u32::from(peer.port()))
-                            .await
-                        {
-                            Ok(ch) => ch,
-                            Err(_) => return, // dropping `sock` tells the local client it failed
+                        // A silent server must not pin a slot forever (F13).
+                        let opened = tokio::time::timeout(
+                            open_timeout,
+                            h.channel_open_direct_tcpip(host, port, peer.ip().to_string(), u32::from(peer.port())),
+                        )
+                        .await;
+                        let Ok(Ok(ch)) = opened else {
+                            return; // dropping `sock` tells the local client it failed
                         };
-                        let mut remote = ch.into_stream();
+                        let mut remote = ChannelStream::new(ch, byte_cap, &rt);
                         let mut sock = sock;
                         let _ = tokio::io::copy_bidirectional(&mut sock, &mut remote).await;
                     });

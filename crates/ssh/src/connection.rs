@@ -1,46 +1,69 @@
-use crate::broker::{Broker, DynBroker};
-use crate::channel::{self, Exec, ExecOutput, Pty, Shell};
-use crate::client::{self, HopInfo, HostKeyStatus, SshHandle};
+use crate::broker::{Broker, DynBroker, HostKeyStatus};
+use crate::channel::{self, ChannelStream, Exec, ExecOutput, Pty, Shell};
+use crate::client::{self, ClosedTx, HopInfo, SshHandle};
 use crate::config::ConnectConfig;
 use crate::error::{Error, Result};
 use crate::forward::{self, ForwardHandle, LocalForward};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::runtime::Handle as Runtime;
 use tokio::sync::watch;
 
 /// The SFTP subsystem as a byte stream, for an SFTP client of the caller's choice (e.g. `russh_sftp`'s `SftpSession`).
-pub type SftpStream = russh::ChannelStream<russh::client::Msg>;
+/// Pumped like every channel: a stalled SFTP reader closes this channel, never the transport.
+pub type SftpStream = ChannelStream;
+
+/// Each hop's DISCONNECT from `Drop` or `disconnect` gives up after this long.
+const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Connects to `config.target`, through `config.jumps` if any. See the crate docs for the security policy.
+///
+/// Must be called inside a tokio runtime; the connection keeps a handle to it, so dropping the `Connection` (or any channel)
+/// cleans up from any thread, including one without a runtime. Dropping the returned future mid-connect cancels a pending
+/// host-key prompt and closes the sockets.
 pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result<Connection> {
     let broker: Arc<dyn DynBroker> = broker;
-    let hops = client::connect_chain(&config, broker).await?;
+    let rt = Runtime::current();
+    let closed: ClosedTx = Arc::new(watch::channel(None).0);
+    let hops = client::connect_chain(&config, broker, &rt, closed.clone()).await?;
     let mut handles = Vec::with_capacity(hops.len());
     let mut infos = Vec::with_capacity(hops.len());
+    let mut ended = Vec::with_capacity(hops.len());
     for h in hops {
         handles.push(Arc::new(h.handle));
         infos.push(h.info);
+        ended.push(h.ended);
     }
     Ok(Connection {
         handles,
         hops: infos,
-        closed: watch::channel(false).0,
+        ended,
+        stop: watch::channel(false).0,
+        closed,
+        rt,
         request_timeout: config.timeout,
+        byte_cap: config.channel_byte_cap,
     })
 }
 
 /// An authenticated SSH connection (with its jump hops). Every channel shares this one transport, so no second
 /// authentication ever happens for shells, exec, SFTP or forwards.
 ///
-/// Dropping it stops its forwards and disconnects every hop, innermost first; the sockets close when the per-hop session
-/// tasks end. Prefer [`Connection::disconnect`] to wait for that.
+/// Dropping it stops its forwards and disconnects every hop, innermost first, on the runtime it was created in (from any
+/// thread). [`Connection::disconnect`] does the same and waits until every hop's transport has ended.
 pub struct Connection {
     /// Nearest hop first; the target is last.
     handles: Vec<Arc<SshHandle>>,
     hops: Vec<HopInfo>,
-    closed: watch::Sender<bool>,
+    ended: Vec<watch::Receiver<bool>>,
+    /// Set when the Connection is dropped or disconnected: stops forwards.
+    stop: watch::Sender<bool>,
+    /// Set (with a reason) when any hop's transport ends by itself.
+    closed: ClosedTx,
+    rt: Runtime,
     request_timeout: Duration,
+    byte_cap: usize,
 }
 
 impl Connection {
@@ -64,7 +87,18 @@ impl Connection {
 
     /// True once any hop's transport has ended (server closed, keepalive timeout, network loss).
     pub fn is_closed(&self) -> bool {
-        self.handles.iter().any(|h| h.is_closed())
+        self.closed.borrow().is_some()
+    }
+
+    /// Resolves, with a reason, when any hop's transport ends (no polling: M8).
+    pub fn closed(&self) -> impl std::future::Future<Output = String> + Send + 'static {
+        let mut rx = self.closed.subscribe();
+        async move {
+            match rx.wait_for(|v| v.is_some()).await {
+                Ok(v) => v.clone().unwrap_or_default(),
+                Err(_) => "connection dropped".into(),
+            }
+        }
     }
 
     async fn session_channel(&self) -> Result<russh::Channel<russh::client::Msg>> {
@@ -86,7 +120,7 @@ impl Connection {
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "shell", self.request_timeout).await?;
-        let (reader, writer) = channel::halves(ch, pending);
+        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
         Ok(Shell { reader, writer })
     }
 
@@ -99,7 +133,7 @@ impl Connection {
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
-        let (reader, writer) = channel::halves(ch, pending);
+        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
         Ok(Exec { reader, writer })
     }
 
@@ -141,7 +175,7 @@ impl Connection {
                 "the server sent data before the SFTP handshake".into(),
             ));
         }
-        Ok(ch.into_stream())
+        Ok(ChannelStream::new(ch, self.byte_cap, &self.rt))
     }
 
     /// Opens SFTP and runs the protocol handshake with `russh_sftp`, bounded by the connection timeout.
@@ -156,43 +190,55 @@ impl Connection {
         .map_err(|e| Error::SftpUnavailable(e.to_string()))
     }
 
-    /// Starts a local port forward. Loopback-only unless `spec.allow_non_loopback`.
+    /// Starts a local port forward. Loopback-only unless `spec.allow_non_loopback`. It stops when its handle is dropped,
+    /// when the Connection is dropped, or when the transport ends.
     pub async fn forward_local(&self, spec: LocalForward) -> Result<ForwardHandle> {
-        forward::start(self.target().clone(), spec, self.closed.subscribe()).await
+        forward::start(forward::Ctx {
+            handle: self.target().clone(),
+            spec,
+            stop: self.stop.subscribe(),
+            closed: self.closed.subscribe(),
+            open_timeout: self.request_timeout,
+            byte_cap: self.byte_cap,
+            rt: self.rt.clone(),
+        })
+        .await
     }
 
-    /// Disconnects every hop (innermost first) and waits, up to the connection timeout, for the transports to end.
-    pub async fn disconnect(self) {
-        let _ = self.closed.send(true);
-        for h in self.handles.iter().rev() {
-            let _ = h
-                .disconnect(russh::Disconnect::ByApplication, "", "en")
-                .await;
-            let deadline = tokio::time::Instant::now() + self.request_timeout;
-            while !h.is_closed() && tokio::time::Instant::now() < deadline {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
+    /// Disconnects every hop (innermost first) and waits, bounded, until each hop's transport has ended.
+    pub async fn disconnect(mut self) {
+        let _ = self.stop.send(true);
+        let handles: Vec<Arc<SshHandle>> = self.handles.drain(..).rev().collect();
+        let ended: Vec<watch::Receiver<bool>> = self.ended.drain(..).rev().collect();
+        for (h, mut e) in handles.into_iter().zip(ended) {
+            let _ = tokio::time::timeout(
+                DISCONNECT_TIMEOUT,
+                h.disconnect(russh::Disconnect::ByApplication, "", "en"),
+            )
+            .await;
+            drop(h);
+            let _ = tokio::time::timeout(DISCONNECT_TIMEOUT, e.wait_for(|v| *v)).await;
         }
-        // Drop runs next; its disconnects are no-ops on closed transports.
     }
 }
 
 impl Drop for Connection {
     fn drop(&mut self) {
-        let _ = self.closed.send(true);
+        let _ = self.stop.send(true);
+        if self.handles.is_empty() {
+            return; // `disconnect` already ran
+        }
         let handles: Vec<Arc<SshHandle>> = self.handles.drain(..).rev().collect();
-        if handles.iter().all(|h| h.is_closed()) {
-            return;
-        }
-        if let Ok(rt) = tokio::runtime::Handle::try_current() {
-            rt.spawn(async move {
-                for h in handles {
-                    let _ = h
-                        .disconnect(russh::Disconnect::ByApplication, "", "en")
-                        .await;
-                }
-            });
-        }
+        // The captured runtime, not the ambient one: tabs are dropped on the UI thread, where no runtime is current (B4).
+        self.rt.spawn(async move {
+            for h in handles {
+                let _ = tokio::time::timeout(
+                    DISCONNECT_TIMEOUT,
+                    h.disconnect(russh::Disconnect::ByApplication, "", "en"),
+                )
+                .await;
+            }
+        });
     }
 }
 

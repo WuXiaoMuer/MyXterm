@@ -5,14 +5,17 @@
 //! Host certificates are not validated yet, so a host that is covered only by an `@cert-authority` line is **refused**
 //! rather than offered as "unknown": trust-on-first-use there would silently downgrade the administrator's CA policy.
 //!
-//! Malformed lines are skipped and reported, never fatal, and never treated as a match.
+//! A line whose host field parses but whose key does not (an `ssh-dss` key this build can't read, a truncated blob, a broken
+//! `@revoked` line) still pins its host: such a host is never offered as first use, it is refused as
+//! [`HostKeyCheck::Unverifiable`] (SSH_ENGINE_R1 B2). Lines whose host field can't be parsed are skipped and reported.
+//! A UTF-8 byte-order mark at the start of a file is ignored.
 
 use data_encoding::BASE64;
 use hmac::{Hmac, KeyInit, Mac};
 use russh::keys::ssh_key::{Algorithm, HashAlg, PublicKey};
 use sha1::Sha1;
 use std::fmt;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Hard cap on a known_hosts file we read (bounded everything). 10k hosts with three keys each is about 3 MiB.
@@ -55,7 +58,14 @@ impl HostKey {
 
     /// `"<algorithm> <base64>"`.
     pub fn to_openssh(&self) -> String {
-        self.0.to_openssh().unwrap_or_default().trim().to_string()
+        self.openssh_text().unwrap_or_default()
+    }
+
+    fn openssh_text(&self) -> io::Result<String> {
+        self.0
+            .to_openssh()
+            .map(|s| s.trim().to_string())
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))
     }
 }
 
@@ -85,6 +95,24 @@ pub enum HostKeyCheck {
     Revoked(String),
     /// The host is only covered by `@cert-authority`, which this engine cannot validate yet. Always refused.
     CertAuthorityUnsupported(String),
+    /// A recorded entry for this host (plain or `@revoked`) has a key this build cannot read, so the presented key cannot
+    /// be compared with it. Always refused, like Changed: the host is pinned, it is not a first use.
+    Unverifiable {
+        /// Fingerprint of the presented key.
+        got: String,
+        /// 1-based line of the unreadable entry.
+        line: usize,
+        reason: String,
+    },
+}
+
+/// What [`KnownHosts::add`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddOutcome {
+    /// The line was appended.
+    Added,
+    /// The exact key is already recorded for this host; nothing was written.
+    AlreadyKnown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,7 +140,14 @@ struct Entry {
     line: usize,
     marker: Marker,
     hosts: Hosts,
-    key: PublicKey,
+    /// `Err(reason)`: the host field is valid but the key can't be used. The entry still pins its host.
+    key: Result<PublicKey, String>,
+}
+
+impl Entry {
+    fn usable(&self) -> Option<&PublicKey> {
+        self.key.as_ref().ok()
+    }
 }
 
 /// A line that was not used, with the reason (shown in a known-hosts manager; never contains key material).
@@ -254,6 +289,8 @@ impl KnownHosts {
     }
 
     fn extend_from(&mut self, text: &str) {
+        // Notepad writes a BOM; `trim` does not remove U+FEFF, and the first host would then never match.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         for (idx, raw) in text.lines().enumerate() {
             let line = idx + 1;
             let trimmed = raw.trim();
@@ -261,7 +298,15 @@ impl KnownHosts {
                 continue;
             }
             match Self::parse_line(trimmed, line) {
-                Ok(entry) => self.entries.push(entry),
+                Ok(entry) => {
+                    if let Err(reason) = &entry.key {
+                        self.skipped.push(SkippedLine {
+                            line,
+                            reason: format!("{reason} (the host stays pinned)"),
+                        });
+                    }
+                    self.entries.push(entry);
+                }
                 Err(reason) => self.skipped.push(SkippedLine { line, reason }),
             }
         }
@@ -282,9 +327,11 @@ impl KnownHosts {
             Marker::None
         };
         let hosts = parse_hosts(first)?;
-        let alg = fields.next().ok_or("missing key type")?;
-        let b64 = fields.next().ok_or("missing key")?;
-        let key = parse_key(alg, b64)?;
+        let key = match (fields.next(), fields.next()) {
+            (Some(alg), Some(b64)) => parse_key(alg, b64),
+            (Some(_), None) => Err("missing key".to_string()),
+            _ => Err("missing key type".to_string()),
+        };
         Ok(Entry {
             line,
             marker,
@@ -311,9 +358,9 @@ impl KnownHosts {
         &self.skipped
     }
 
-    /// Number of usable entries.
+    /// Number of entries with a usable key.
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.entries.iter().filter(|e| e.usable().is_some()).count()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -331,30 +378,53 @@ impl KnownHosts {
             .filter(|e| e.hosts.matches(&name))
             .collect();
 
+        let same = |e: &&Entry| e.usable().is_some_and(|k| k.key_data() == presented);
         if matching
             .iter()
-            .any(|e| e.marker == Marker::Revoked && e.key.key_data() == presented)
+            .any(|e| e.marker == Marker::Revoked && same(e))
         {
             return HostKeyCheck::Revoked(got);
+        }
+        // An unreadable @revoked line might be revoking exactly this key: fail closed.
+        if let Some(e) = matching
+            .iter()
+            .find(|e| e.marker == Marker::Revoked && e.usable().is_none())
+        {
+            return HostKeyCheck::Unverifiable {
+                got,
+                line: e.line,
+                reason: e.key.clone().err().unwrap_or_default(),
+            };
         }
         let plain: Vec<&&Entry> = matching
             .iter()
             .filter(|e| e.marker == Marker::None)
             .collect();
-        if plain.iter().any(|e| e.key.key_data() == presented) {
+        if plain.iter().any(|e| same(e)) {
             return HostKeyCheck::Known;
         }
         // Any recorded plain key for this host that differs is a change, whatever its algorithm: a MITM must not be able to
         // turn a hard stop into a first-use question by presenting another key type. Callers order host-key algorithms so
         // that a genuine server presents a type we already know (see `known_algorithms`), as OpenSSH does.
-        let same_alg = plain
+        let usable: Vec<(&&&Entry, &PublicKey)> = plain
             .iter()
-            .find(|e| e.key.algorithm().as_str() == key.public().algorithm().as_str());
-        if let Some(e) = same_alg.or(plain.first()) {
+            .filter_map(|e| e.usable().map(|k| (e, k)))
+            .collect();
+        let same_alg = usable
+            .iter()
+            .find(|(_, k)| k.algorithm().as_str() == key.public().algorithm().as_str());
+        if let Some((e, k)) = same_alg.or(usable.first()) {
             return HostKeyCheck::Changed {
-                expected: HostKey::new(e.key.clone()).fingerprint(),
+                expected: HostKey::new((*k).clone()).fingerprint(),
                 got,
                 line: e.line,
+            };
+        }
+        if let Some(e) = plain.iter().find(|e| e.usable().is_none()) {
+            return HostKeyCheck::Unverifiable {
+                got,
+                line: e.line,
+                reason: e.key.clone().err().unwrap_or_default(),
             };
         }
         if matching.iter().any(|e| e.marker == Marker::CertAuthority) {
@@ -368,8 +438,11 @@ impl KnownHosts {
         let name = lookup_name(host, port);
         let mut out: Vec<Algorithm> = Vec::new();
         for e in &self.entries {
-            if e.marker == Marker::None && e.hosts.matches(&name) {
-                let alg = e.key.algorithm();
+            if e.marker == Marker::None
+                && let Some(k) = e.usable()
+                && e.hosts.matches(&name)
+            {
+                let alg = k.algorithm();
                 if !out.contains(&alg) {
                     out.push(alg);
                 }
@@ -378,12 +451,26 @@ impl KnownHosts {
         out
     }
 
-    /// Appends `host:port key` to the known_hosts file at `path`, atomically (write a temporary file in the same directory,
-    /// fsync, rename over the original). Existing content is preserved byte for byte. Creates the file (mode 0600 on Unix)
-    /// and nothing else: the parent directory must exist. With `hashed`, the host is written as `|1|salt|hash`.
+    /// Records `host:port key` in the known_hosts file at `path`, the way OpenSSH does: one appended line (the file is
+    /// opened for append, so a symlinked file is followed and its other lines, owner and ACLs are untouched), then fsync.
+    /// With `hashed`, the host is written as `|1|salt|hash`. Creates the file (mode 0600 on Unix) if missing; the parent
+    /// directory must exist.
     ///
-    /// This is a separate, explicit call on purpose: connecting never writes to known_hosts by itself.
-    pub fn add(path: &Path, host: &str, port: u16, key: &HostKey, hashed: bool) -> io::Result<()> {
+    /// Refuses unless the host is currently **unknown** for this key, re-checked under an exclusive lock on the file: a
+    /// recorded different key (Changed), `@revoked`, `@cert-authority` or an unreadable entry for the host is an error, so
+    /// this can never turn a hard stop into Known. The exact key already recorded is [`AddOutcome::AlreadyKnown`]. Writers
+    /// in this process are serialised, and other MyXterm processes wait on the file lock (OpenSSH itself does not lock).
+    ///
+    /// This is a separate, explicit call on purpose: connecting never writes to known_hosts by itself. Replacing a changed
+    /// key is a different operation and is not offered yet.
+    pub fn add(
+        path: &Path,
+        host: &str,
+        port: u16,
+        key: &HostKey,
+        hashed: bool,
+    ) -> io::Result<AddOutcome> {
+        static IN_PROCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
         validate_host_for_entry(host)?;
         let name = lookup_name(host, port);
         let host_field = if hashed {
@@ -397,18 +484,44 @@ impl KnownHosts {
         } else {
             name
         };
-        let entry = format!("{host_field} {}\n", key.to_openssh());
+        let entry = format!("{host_field} {}\n", key.openssh_text()?);
 
-        let mut content = match read_bounded(path) {
-            Ok(text) => text.into_bytes(),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(e),
-        };
-        if !content.is_empty() && !content.ends_with(b"\n") {
-            content.push(b'\n');
+        let _guard = IN_PROCESS.lock().unwrap_or_else(|p| p.into_inner());
+        let mut opts = std::fs::OpenOptions::new();
+        opts.read(true).append(true).create(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
         }
-        content.extend_from_slice(entry.as_bytes());
-        write_atomically(path, &content)
+        let mut file = opts.open(path)?;
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "known_hosts is not a regular file",
+            ));
+        }
+        file.lock()?;
+        let existing = read_text(&mut file)?;
+        match KnownHosts::parse(&existing).check(host, port, key) {
+            HostKeyCheck::Unknown(_) => {}
+            HostKeyCheck::Known => return Ok(AddOutcome::AlreadyKnown),
+            other => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("refusing to add: the host is not unknown ({other:?})"),
+                ));
+            }
+        }
+        let mut line = String::with_capacity(entry.len() + 1);
+        if !existing.is_empty() && !existing.ends_with('\n') {
+            line.push('\n');
+        }
+        line.push_str(&entry);
+        // One write of one short line, as OpenSSH does; O_APPEND puts it at the current end even if another writer ran.
+        file.write_all(line.as_bytes())?;
+        file.sync_all()?;
+        Ok(AddOutcome::Added)
     }
 }
 
@@ -431,63 +544,32 @@ fn validate_host_for_entry(host: &str) -> io::Result<()> {
 }
 
 fn read_bounded(path: &Path) -> io::Result<String> {
-    let meta = std::fs::metadata(path)?;
-    if meta.len() > MAX_FILE_BYTES {
+    let mut file = std::fs::File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "known_hosts is not a regular file",
+        ));
+    }
+    read_text(&mut file)
+}
+
+/// Reads at most [`MAX_FILE_BYTES`] through the open handle (no second open, no size race).
+fn read_text(file: &mut std::fs::File) -> io::Result<String> {
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_FILE_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "known_hosts file is larger than 32 MiB",
         ));
     }
-    let bytes = std::fs::read(path)?;
-    String::from_utf8(bytes)
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "known_hosts is not UTF-8"))
-}
-
-fn write_atomically(path: &Path, content: &[u8]) -> io::Result<()> {
-    let dir = match path.parent() {
-        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
-        _ => PathBuf::from("."),
-    };
-    let file_name = path
-        .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "path has no file name"))?
-        .to_string_lossy()
-        .into_owned();
-    let mut nonce = [0u8; 8];
-    getrandom::fill(&mut nonce).map_err(|e| io::Error::other(e.to_string()))?;
-    let tmp = dir.join(format!(
-        ".{file_name}.myxterm-{}.tmp",
-        data_encoding::HEXLOWER.encode(&nonce)
-    ));
-
-    let result = (|| {
-        let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        let mut f = opts.open(&tmp)?;
-        f.write_all(content)?;
-        // Keep the existing file's permissions (OpenSSH does not care, users do). Applied after writing, so a read-only
-        // attribute on Windows cannot block the write.
-        if let Ok(meta) = std::fs::metadata(path) {
-            f.set_permissions(meta.permissions())?;
-        }
-        f.sync_all()?;
-        drop(f);
-        std::fs::rename(&tmp, path)?;
-        #[cfg(unix)]
-        if let Ok(d) = std::fs::File::open(&dir) {
-            let _ = d.sync_all();
-        }
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    result
+    String::from_utf8(bytes).map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "known_hosts is not UTF-8 (a UTF-16 file, e.g. from PowerShell redirection, must be re-saved as UTF-8)",
+        )
+    })
 }
 
 #[cfg(test)]
@@ -751,5 +833,166 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    // A syntactically valid DSA public key blob (p, q, g, y as small mpints): this build has no DSA support, so it parses as
+    // "unsupported", which is what an old network device's `ssh-dss` entry looks like to us.
+    fn dss_line(host: &str) -> String {
+        let mut blob = Vec::new();
+        for part in [&b"ssh-dss"[..], &[0x01], &[0x01], &[0x01], &[0x01]] {
+            blob.extend_from_slice(&(part.len() as u32).to_be_bytes());
+            blob.extend_from_slice(part);
+        }
+        format!("{host} ssh-dss {}", BASE64.encode(&blob))
+    }
+
+    #[test]
+    fn unreadable_key_still_pins_its_host() {
+        // `ssh-dss` (old network gear): the key blob is readable even without DSA support, so the host is pinned and a
+        // different key is a hard stop. It must never be a first use.
+        let kh = KnownHosts::parse(&format!("{}\n", dss_line("oldswitch")));
+        assert!(
+            matches!(
+                kh.check("oldswitch", 22, &key(ED_A)),
+                HostKeyCheck::Changed { .. } | HostKeyCheck::Unverifiable { .. }
+            ),
+            "{:?}",
+            kh.check("oldswitch", 22, &key(ED_A))
+        );
+        // An unknown key type and a corrupt blob can't be read at all: still pinned, as Unverifiable.
+        let kh = KnownHosts::parse("oldswitch ssh-future-alg AAAAD3NzaC1mdXR1cmUtYWxn\n");
+        assert_eq!(kh.len(), 0);
+        assert_eq!(kh.skipped_lines().len(), 1);
+        match kh.check("oldswitch", 22, &key(ED_A)) {
+            HostKeyCheck::Unverifiable { line, got, .. } => {
+                assert_eq!(line, 1);
+                assert_eq!(got, key(ED_A).fingerprint());
+            }
+            other => panic!("a pinned host must not be first use: {other:?}"),
+        }
+        // Truncated blob and missing key type pin too.
+        let kh = KnownHosts::parse("h1 ssh-ed25519 AAAA\nh2\n");
+        assert!(matches!(
+            kh.check("h1", 22, &key(ED_A)),
+            HostKeyCheck::Unverifiable { .. }
+        ));
+        assert!(matches!(
+            kh.check("h2", 22, &key(ED_A)),
+            HostKeyCheck::Unverifiable { .. }
+        ));
+        // A usable matching key still wins; other hosts are unaffected.
+        let kh = KnownHosts::parse(&format!("{}\noldswitch {ED_A}\n", dss_line("oldswitch")));
+        assert_eq!(kh.check("oldswitch", 22, &key(ED_A)), HostKeyCheck::Known);
+        assert!(matches!(
+            kh.check("other", 22, &key(ED_A)),
+            HostKeyCheck::Unknown(_)
+        ));
+    }
+
+    #[test]
+    fn broken_revoked_line_fails_closed() {
+        let kh = KnownHosts::parse(&format!(
+            "server1 {ED_A}\n@revoked server1 ssh-ed25519 AAAA\n"
+        ));
+        assert!(matches!(
+            kh.check("server1", 22, &key(ED_A)),
+            HostKeyCheck::Unverifiable { line: 2, .. }
+        ));
+    }
+
+    #[test]
+    fn bom_is_ignored() {
+        let kh = KnownHosts::parse(&format!("\u{feff}server1 {ED_A}\n"));
+        assert_eq!(kh.check("server1", 22, &key(ED_A)), HostKeyCheck::Known);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, format!("\u{feff}server1 {ED_A}\r\n")).unwrap();
+        let kh = KnownHosts::load(std::slice::from_ref(&path)).unwrap();
+        assert_eq!(kh.check("server1", 22, &key(ED_A)), HostKeyCheck::Known);
+    }
+
+    #[test]
+    fn add_refuses_anything_but_unknown() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        assert_eq!(
+            KnownHosts::add(&path, "server1", 22, &key(ED_A), false).unwrap(),
+            AddOutcome::Added
+        );
+        // Same key again: no-op, no duplicate line.
+        assert_eq!(
+            KnownHosts::add(&path, "server1", 22, &key(ED_A), true).unwrap(),
+            AddOutcome::AlreadyKnown
+        );
+        // A different key for a recorded host would turn Changed into Known: refused.
+        assert!(KnownHosts::add(&path, "server1", 22, &key(ED_B), false).is_err());
+        std::fs::write(
+            &path,
+            format!("{}\n@revoked * {ED_B}\n", dss_line("pinned")),
+        )
+        .unwrap();
+        assert!(KnownHosts::add(&path, "pinned", 22, &key(ED_A), false).is_err());
+        assert!(
+            KnownHosts::add(&path, "fresh", 22, &key(ED_B), false).is_err(),
+            "revoked key"
+        );
+        assert_eq!(
+            KnownHosts::add(&path, "fresh", 22, &key(ED_A), false).unwrap(),
+            AddOutcome::Added
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn add_appends_through_a_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("dotfiles_known_hosts");
+        std::fs::write(&real, format!("existing {ED_B}\n")).unwrap();
+        let link = dir.path().join("known_hosts");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        KnownHosts::add(&link, "server1", 22, &key(ED_A), false).unwrap();
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let text = std::fs::read_to_string(&real).unwrap();
+        assert_eq!(text, format!("existing {ED_B}\nserver1 {ED_A}\n"));
+    }
+
+    #[test]
+    fn concurrent_adds_lose_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        let threads: Vec<_> = (0..16)
+            .map(|i| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    KnownHosts::add(&path, &format!("host{i}"), 22, &key(ED_A), i % 2 == 0).unwrap()
+                })
+            })
+            .collect();
+        for t in threads {
+            assert_eq!(t.join().unwrap(), AddOutcome::Added);
+        }
+        let kh = KnownHosts::load(&[path]).unwrap();
+        assert_eq!(kh.len(), 16);
+        for i in 0..16 {
+            assert_eq!(
+                kh.check(&format!("host{i}"), 22, &key(ED_A)),
+                HostKeyCheck::Known
+            );
+        }
+    }
+
+    #[test]
+    fn non_utf8_file_is_an_error_with_advice() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, [0xFFu8, 0xFE, b'h', 0]).unwrap();
+        let e = KnownHosts::load(&[path]).unwrap_err();
+        assert!(e.to_string().contains("UTF-16"));
     }
 }

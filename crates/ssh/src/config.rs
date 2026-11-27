@@ -24,6 +24,14 @@ impl Default for AuthMethods {
     }
 }
 
+/// Per-hop legacy switches (SSH-015 design, SSH_ENGINE_R1 §5). All off by default; each is separate and never enabled
+/// automatically after a failure. What was used is reported in [`crate::HopInfo::legacy_used`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LegacyAlgorithms {
+    /// Allow SHA-1 `ssh-rsa` user-authentication signatures for servers that accept nothing else.
+    pub rsa_sha1_user_sig: bool,
+}
+
 /// One SSH server in the chain (a jump host or the target).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HopConfig {
@@ -34,7 +42,11 @@ pub struct HopConfig {
     /// Private key files, tried in order after the agent. OpenSSH, PEM and PuTTY formats; `<path>-cert.pub` next to a key
     /// is used as its certificate.
     pub identity_files: Vec<PathBuf>,
+    /// If not empty, only agent identities with these SHA256 fingerprints (`SHA256:...`) are offered, in this order
+    /// (OpenSSH's `IdentitiesOnly` idea). Key files are always offered.
+    pub identity_fingerprints: Vec<String>,
     pub methods: AuthMethods,
+    pub legacy: LegacyAlgorithms,
 }
 
 impl HopConfig {
@@ -44,7 +56,9 @@ impl HopConfig {
             port,
             user: user.into(),
             identity_files: Vec::new(),
+            identity_fingerprints: Vec::new(),
             methods: AuthMethods::default(),
+            legacy: LegacyAlgorithms::default(),
         }
     }
 
@@ -71,9 +85,14 @@ impl HopConfig {
         if self.port == 0 {
             return Err("port 0".into());
         }
+        // Printable, no whitespace (SSH_ENGINE_R1 F16: a user like "x target" must not make a jump prompt read like the
+        // target). `@` stays allowed for PAM-gateway composite user names.
         if self.user.is_empty()
             || self.user.len() > 255
-            || self.user.chars().any(|c| c.is_control())
+            || self
+                .user
+                .chars()
+                .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}'))
         {
             return Err("invalid user name".into());
         }
@@ -96,7 +115,7 @@ pub enum AgentSource {
 pub struct Keepalive {
     /// Send a keepalive after this long without traffic from the server.
     pub interval: Duration,
-    /// Close the connection after this many unanswered keepalives.
+    /// Close the connection after this many unanswered keepalives. Must be at least 1 (0 would mean "never give up").
     pub max_missed: usize,
 }
 
@@ -123,10 +142,19 @@ pub struct ConnectConfig {
     /// waiting for the broker (the user typing) does not count.
     pub timeout: Duration,
     pub keepalive: Option<Keepalive>,
-    /// Messages buffered per channel before backpressure reaches the transport.
+    /// Messages russh buffers per channel. Our per-channel pump drains this queue continuously, so it never fills.
     pub channel_buffer: usize,
-    /// At most this many agent identities are offered per hop (servers count each as a failed attempt).
-    pub max_agent_identities: usize,
+    /// Bytes buffered per channel for a consumer that is not reading. When a channel's consumer falls this far behind, that
+    /// **channel** is closed with [`crate::ChannelCloseReason::Overflow`]; the transport and other channels keep running
+    /// (SSH_ENGINE_R1 B1, ADR-0004 "Flow control").
+    pub channel_byte_cap: usize,
+    /// One budget per hop for all public-key offers (agent identities, key files, certificates). Servers count each
+    /// refused offer against `MaxAuthTries` (OpenSSH default 6), so the default leaves room for a password or MFA prompt.
+    pub max_key_offers: usize,
+    /// How long to wait for the agent to answer (connect, list identities). A signature may wait for the user (touch,
+    /// confirm) up to `agent_sign_timeout`; neither counts against `timeout`.
+    pub agent_timeout: Duration,
+    pub agent_sign_timeout: Duration,
 }
 
 impl ConnectConfig {
@@ -139,13 +167,32 @@ impl ConnectConfig {
             timeout: Duration::from_secs(15),
             keepalive: Some(Keepalive::default()),
             channel_buffer: 64,
-            max_agent_identities: 5,
+            channel_byte_cap: 16 * 1024 * 1024,
+            max_key_offers: 5,
+            agent_timeout: Duration::from_secs(5),
+            agent_sign_timeout: Duration::from_secs(120),
         }
     }
 
     pub fn with_jump(mut self, hop: HopConfig) -> ConnectConfig {
         self.jumps.push(hop);
         self
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        for h in self.hops() {
+            h.validate()?;
+        }
+        if self.known_hosts.is_empty() {
+            return Err("no known_hosts file given; host keys can't be verified".into());
+        }
+        if self.keepalive.is_some_and(|k| k.max_missed == 0) {
+            return Err("keepalive.max_missed must be at least 1".into());
+        }
+        if self.channel_byte_cap < 64 * 1024 {
+            return Err("channel_byte_cap must be at least 64 KiB".into());
+        }
+        Ok(())
     }
 
     /// Hops in connection order: jumps first, target last.
@@ -168,5 +215,26 @@ mod tests {
         assert!(HopConfig::new("h", 0, "u").validate().is_err());
         assert!(HopConfig::new("h", 22, "").validate().is_err());
         assert!(HopConfig::new("h", 22, "a\u{7}").validate().is_err());
+        assert!(HopConfig::new("h", 22, "x target").validate().is_err());
+        assert!(HopConfig::new("h", 22, "a\u{202E}b").validate().is_err());
+        assert!(
+            HopConfig::new("h", 22, "user@target@psm")
+                .validate()
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn connect_config_validation() {
+        let mut c = ConnectConfig::new(HopConfig::new("h", 22, "u"), vec!["kh".into()]);
+        assert!(c.validate().is_ok());
+        c.keepalive = Some(Keepalive {
+            max_missed: 0,
+            ..Keepalive::default()
+        });
+        assert!(c.validate().is_err());
+        c.keepalive = None;
+        c.known_hosts.clear();
+        assert!(c.validate().is_err());
     }
 }

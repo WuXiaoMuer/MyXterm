@@ -1,24 +1,26 @@
 //! Connection setup: TCP or jump channel, key exchange with host-key verification, authentication through the broker.
 
 use crate::broker::{
-    Answer, DynBroker, HopLabel, KbdPrompt, MAX_ATTEMPTS, Prompt, PromptKind, PromptKindTag,
-    Unverified,
+    Answer, AuthOutcome, DynBroker, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
+    MAX_KBD_PROMPTS, Notice, Prompt, PromptKind, PromptKindTag, Unverified,
 };
+use crate::channel::ChannelStream;
 use crate::config::{AgentSource, ConnectConfig, HopConfig};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
-use russh::client::{self, AuthResult, KeyboardInteractiveAuthResponse};
+use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
 use russh::keys::agent::client::{AgentClient, AgentStream};
 use russh::keys::ssh_key::{Algorithm, EcdsaCurve, HashAlg, PrivateKey};
 use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::{MethodKind, MethodSet, Preferred};
+use russh::{AgentAuthError, MethodKind, MethodSet, Preferred, Signer};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::runtime::Handle as Runtime;
 use tokio::sync::watch;
 use tokio::time::Instant;
 use zeroize::Zeroizing;
@@ -32,13 +34,13 @@ const MAX_BANNER_BYTES: usize = 8 * 1024;
 
 pub(crate) type SshHandle = client::Handle<ClientHandler>;
 
-/// How a hop's host key was trusted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HostKeyStatus {
-    /// Found in known_hosts.
-    Known,
-    /// Not in known_hosts; the broker accepted it for this connection. Not persisted: call [`KnownHosts::add`].
-    AcceptedFirstUse,
+/// Algorithms negotiated for a hop (for the identity strip and diagnostics).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Negotiated {
+    pub kex: String,
+    pub host_key: String,
+    pub cipher: String,
+    pub mac: String,
 }
 
 /// What is known about one hop after it connected.
@@ -47,34 +49,45 @@ pub struct HopInfo {
     pub label: HopLabel,
     pub host_key: HostKey,
     pub host_key_status: HostKeyStatus,
-    /// Pre-authentication banner, if the server sent one (server-chosen text).
+    /// Pre-authentication banner, if the server sent one (server-chosen text). Also delivered as [`Notice::Banner`].
     pub banner: Option<Unverified>,
+    pub negotiated: Option<Negotiated>,
+    /// The method that completed authentication: `none` (the server required nothing), `publickey`, `password` or
+    /// `keyboard-interactive`.
+    pub authenticated_with: &'static str,
+    /// Legacy algorithms used on this hop because its [`crate::LegacyAlgorithms`] allowed them (never silent).
+    pub legacy_used: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Prompt gate: lets timeouts exclude the time a human spends answering.
+// Prompt gate: lets timeouts exclude the time a human spends answering (broker prompts, agent touch/confirm).
 
 #[derive(Clone)]
 pub(crate) struct PromptGate(Arc<watch::Sender<bool>>);
+
+struct Paused<'a>(&'a watch::Sender<bool>);
+impl Drop for Paused<'_> {
+    fn drop(&mut self) {
+        self.0.send_replace(false);
+    }
+}
 
 impl PromptGate {
     fn new() -> PromptGate {
         PromptGate(Arc::new(watch::channel(false).0))
     }
 
-    async fn ask(&self, broker: &dyn DynBroker, prompt: Prompt) -> Answer {
-        struct Reset<'a>(&'a watch::Sender<bool>);
-        impl Drop for Reset<'_> {
-            fn drop(&mut self) {
-                self.0.send_replace(false);
-            }
-        }
+    fn pause(&self) -> Paused<'_> {
         self.0.send_replace(true);
-        let _reset = Reset(&self.0);
+        Paused(&self.0)
+    }
+
+    async fn ask(&self, broker: &dyn DynBroker, prompt: Prompt) -> Answer {
+        let _paused = self.pause();
         broker.prompt_dyn(prompt).await
     }
 
-    /// Runs `fut` with a timeout that is paused while a broker prompt is open and restarts when it closes.
+    /// Runs `fut` with a timeout that is paused while a prompt is open and restarts when it closes.
     async fn timeout<F: Future>(&self, limit: Duration, fut: F) -> Option<F::Output> {
         let mut rx = self.0.subscribe();
         tokio::pin!(fut);
@@ -96,14 +109,38 @@ impl PromptGate {
     }
 }
 
+/// Set to the reason when any hop's transport ends (M8). First writer wins.
+pub(crate) type ClosedTx = Arc<watch::Sender<Option<String>>>;
+
+fn mark_closed(tx: &ClosedTx, reason: String) {
+    tx.send_if_modified(|v| {
+        if v.is_none() {
+            *v = Some(reason);
+            true
+        } else {
+            false
+        }
+    });
+}
+
+/// Flips to true when the `connect()` future is dropped, so a host-key prompt running inside russh's session task
+/// resolves as Cancel instead of keeping the socket open (B4).
+struct CancelOnDrop(watch::Sender<bool>);
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.send_replace(true);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
-// russh handler: host-key verification.
+// russh handler: host-key verification, banner, negotiated names, closure.
 
 #[derive(Default)]
 struct HopShared {
     host_key: Option<(HostKey, HostKeyStatus)>,
     refusal: Option<Error>,
     banner: Option<Unverified>,
+    negotiated: Option<Negotiated>,
 }
 
 pub(crate) struct ClientHandler {
@@ -112,6 +149,10 @@ pub(crate) struct ClientHandler {
     known: Arc<KnownHosts>,
     gate: PromptGate,
     shared: Arc<Mutex<HopShared>>,
+    cancelled: watch::Receiver<bool>,
+    closed: ClosedTx,
+    /// This hop's session task has ended (set when russh drops the handler).
+    ended: watch::Sender<bool>,
 }
 
 impl ClientHandler {
@@ -119,6 +160,14 @@ impl ClientHandler {
         if let Ok(mut s) = self.shared.lock() {
             s.refusal = Some(e);
         }
+    }
+}
+
+impl Drop for ClientHandler {
+    fn drop(&mut self) {
+        // The handler lives in russh's session task: dropping it means the transport ended.
+        mark_closed(&self.closed, format!("{}: connection closed", self.label));
+        self.ended.send_replace(true);
     }
 }
 
@@ -130,22 +179,53 @@ impl client::Handler for ClientHandler {
         banner: &str,
         _session: &mut client::Session,
     ) -> std::result::Result<(), Self::Error> {
-        let mut text = banner.to_string();
-        if text.len() > MAX_BANNER_BYTES {
-            let mut cut = MAX_BANNER_BYTES;
-            while !text.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            text.truncate(cut);
-        }
+        let text = Unverified::banner(banner, MAX_BANNER_BYTES);
+        self.broker
+            .notice_dyn(&self.label, Notice::Banner(text.clone()));
         if let Ok(mut s) = self.shared.lock() {
-            s.banner = Some(Unverified(
-                text.chars()
-                    .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
-                    .collect(),
-            ));
+            s.banner = Some(text);
         }
         Ok(())
+    }
+
+    async fn kex_done(
+        &mut self,
+        _shared_secret: Option<&[u8]>,
+        names: &russh::Names,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        if let Ok(mut s) = self.shared.lock() {
+            s.negotiated = Some(Negotiated {
+                kex: names.kex.as_ref().to_string(),
+                host_key: names.key.as_str().to_string(),
+                cipher: names.cipher.as_ref().to_string(),
+                mac: names.client_mac.as_ref().to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    async fn disconnected(
+        &mut self,
+        reason: DisconnectReason<Self::Error>,
+    ) -> std::result::Result<(), Self::Error> {
+        match reason {
+            DisconnectReason::ReceivedDisconnect(info) => {
+                mark_closed(
+                    &self.closed,
+                    format!(
+                        "{}: server disconnected: {}",
+                        self.label,
+                        Unverified::line(&info.message).as_str()
+                    ),
+                );
+                Ok(())
+            }
+            DisconnectReason::Error(e) => {
+                mark_closed(&self.closed, format!("{}: {e}", self.label));
+                Err(e)
+            }
+        }
     }
 
     async fn check_server_key(
@@ -182,9 +262,16 @@ impl client::Handler for ClientHandler {
                         fingerprint: fingerprint.clone(),
                     },
                     attempt: 1,
+                    host_key: key.clone(),
+                    host_key_status: None,
                     host_key_first_use: false,
                 };
-                match self.gate.ask(&*self.broker, prompt).await {
+                let mut cancelled = self.cancelled.clone();
+                let answer = tokio::select! {
+                    a = self.gate.ask(&*self.broker, prompt) => a,
+                    _ = cancelled.wait_for(|c| *c) => Answer::Cancel,
+                };
+                match answer {
                     Answer::AcceptHostKey => {
                         if let Ok(mut s) = self.shared.lock() {
                             s.host_key = Some((key, HostKeyStatus::AcceptedFirstUse));
@@ -223,6 +310,15 @@ impl client::Handler for ClientHandler {
                     hop,
                     fingerprint,
                     reason: "known_hosts trusts a @cert-authority for this host, and host certificates are not supported yet",
+                });
+                Ok(false)
+            }
+            HostKeyCheck::Unverifiable { got, line, reason } => {
+                self.refuse(Error::HostKeyUnverifiable {
+                    hop,
+                    got,
+                    line,
+                    reason,
                 });
                 Ok(false)
             }
@@ -270,16 +366,42 @@ pub(crate) fn host_key_preference(known: &[Algorithm]) -> Vec<Algorithm> {
     out
 }
 
+/// russh's safe KEX list plus the NIST ECDH groups (modern, needed by many devices and FIPS hosts: F22), before the
+/// extension pseudo-algorithms.
+fn kex_preference() -> Vec<russh::kex::Name> {
+    let mut kex: Vec<russh::kex::Name> = Preferred::DEFAULT.kex.to_vec();
+    let at = kex
+        .iter()
+        .position(|n| {
+            let s: &str = n.as_ref();
+            s.starts_with("ext-info") || s.starts_with("kex-strict")
+        })
+        .unwrap_or(kex.len());
+    for (i, n) in [
+        russh::kex::ECDH_SHA2_NISTP256,
+        russh::kex::ECDH_SHA2_NISTP384,
+        russh::kex::ECDH_SHA2_NISTP521,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if !kex.contains(&n) {
+            kex.insert(at + i, n);
+        }
+    }
+    kex
+}
+
 fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Config> {
     let preferred = Preferred {
+        kex: Cow::Owned(kex_preference()),
         key: Cow::Owned(host_key_preference(known_algs)),
+        // No compression unless asked for (F22).
+        compression: Cow::Borrowed(&[russh::compression::NONE]),
         ..Preferred::DEFAULT
     };
     Arc::new(client::Config {
-        client_id: russh::SshId::Standard(Cow::Borrowed(concat!(
-            "SSH-2.0-MyXterm_",
-            env!("CARGO_PKG_VERSION")
-        ))),
+        client_id: russh::SshId::Standard(Cow::Borrowed("SSH-2.0-MyXterm")),
         preferred,
         inactivity_timeout: None,
         keepalive_interval: cfg.keepalive.map(|k| k.interval),
@@ -296,21 +418,17 @@ fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Co
 pub(crate) struct ConnectedHop {
     pub handle: SshHandle,
     pub info: HopInfo,
+    pub ended: watch::Receiver<bool>,
 }
 
 pub(crate) async fn connect_chain(
     cfg: &ConnectConfig,
     broker: Arc<dyn DynBroker>,
+    rt: &Runtime,
+    closed: ClosedTx,
 ) -> Result<Vec<ConnectedHop>> {
+    cfg.validate().map_err(Error::Config)?;
     let hops: Vec<&HopConfig> = cfg.hops().collect();
-    for h in &hops {
-        h.validate().map_err(Error::Config)?;
-    }
-    if cfg.known_hosts.is_empty() {
-        return Err(Error::Config(
-            "no known_hosts file given; host keys can't be verified".into(),
-        ));
-    }
     let count = hops.len();
     let labels: Vec<HopLabel> = hops
         .iter()
@@ -323,28 +441,43 @@ pub(crate) async fn connect_chain(
             user: h.user.clone(),
         })
         .collect();
-    let known =
-        Arc::new(
-            KnownHosts::load(&cfg.known_hosts).map_err(|source| Error::KnownHosts {
-                hop: labels[0].clone().into(),
-                source,
-            })?,
-        );
+    // File I/O off the executor (M7): known_hosts may be large or on a network home directory.
+    let paths = cfg.known_hosts.clone();
+    let loaded = tokio::task::spawn_blocking(move || KnownHosts::load(&paths))
+        .await
+        .map_err(|e| std::io::Error::other(e.to_string()))
+        .and_then(|r| r);
+    let known = Arc::new(loaded.map_err(|source| Error::KnownHosts {
+        hop: labels[0].clone().into(),
+        source,
+    })?);
 
+    let (cancel_tx, cancel_rx) = watch::channel(false);
+    let _cancel = CancelOnDrop(cancel_tx);
     let mut done: Vec<ConnectedHop> = Vec::with_capacity(count);
     for (i, hop_cfg) in hops.iter().enumerate() {
-        let label = labels[i].clone();
+        let ctx = HopCtx {
+            cfg,
+            hop_cfg,
+            label: labels[i].clone(),
+            broker: broker.clone(),
+            known: known.clone(),
+            rt,
+            cancelled: cancel_rx.clone(),
+            closed: closed.clone(),
+        };
         let prev = done.last().map(|c| &c.handle);
-        let hop = connect_hop(cfg, hop_cfg, label, prev, broker.clone(), known.clone()).await;
-        match hop {
+        match connect_hop(ctx, prev).await {
             Ok(h) => done.push(h),
             Err(e) => {
                 // Tear down the hops already up, innermost first; their sockets close with their session tasks.
                 for c in done.into_iter().rev() {
-                    let _ = c
-                        .handle
-                        .disconnect(russh::Disconnect::ByApplication, "", "en")
-                        .await;
+                    let _ = tokio::time::timeout(
+                        Duration::from_secs(2),
+                        c.handle
+                            .disconnect(russh::Disconnect::ByApplication, "", "en"),
+                    )
+                    .await;
                 }
                 return Err(e);
             }
@@ -353,22 +486,40 @@ pub(crate) async fn connect_chain(
     Ok(done)
 }
 
-async fn connect_hop(
-    cfg: &ConnectConfig,
-    hop_cfg: &HopConfig,
+struct HopCtx<'a> {
+    cfg: &'a ConnectConfig,
+    hop_cfg: &'a HopConfig,
     label: HopLabel,
-    prev: Option<&SshHandle>,
     broker: Arc<dyn DynBroker>,
     known: Arc<KnownHosts>,
-) -> Result<ConnectedHop> {
+    rt: &'a Runtime,
+    cancelled: watch::Receiver<bool>,
+    closed: ClosedTx,
+}
+
+async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<ConnectedHop> {
+    let HopCtx {
+        cfg,
+        hop_cfg,
+        label,
+        broker,
+        known,
+        rt,
+        cancelled,
+        closed,
+    } = ctx;
     let gate = PromptGate::new();
     let shared = Arc::new(Mutex::new(HopShared::default()));
+    let (ended_tx, ended) = watch::channel(false);
     let handler = ClientHandler {
         label: label.clone(),
         broker: broker.clone(),
         known: known.clone(),
         gate: gate.clone(),
         shared: shared.clone(),
+        cancelled,
+        closed,
+        ended: ended_tx,
     };
     let rcfg = russh_config(cfg, &known.known_algorithms(&hop_cfg.host, hop_cfg.port));
 
@@ -413,11 +564,10 @@ async fn connect_hop(
                 to: format!("{}:{}", hop_cfg.host, hop_cfg.port),
                 reason: e.to_string(),
             })?;
-            gate.timeout(
-                cfg.timeout,
-                client::connect_stream(rcfg, ch.into_stream(), handler),
-            )
-            .await
+            // Pumped, so a slow inner hop can never stall the outer transport (B1).
+            let stream = ChannelStream::new(ch, cfg.channel_byte_cap, rt);
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, stream, handler))
+                .await
         }
     };
 
@@ -433,7 +583,7 @@ async fn connect_hop(
         Some(Err(source)) => {
             return Err(take_refusal().unwrap_or(Error::Protocol {
                 hop: label.into(),
-                source: Box::new(source),
+                message: source.to_string(),
             }));
         }
         Some(Ok(h)) => h,
@@ -445,14 +595,15 @@ async fn connect_hop(
         .and_then(|s| s.host_key.clone())
         .ok_or_else(|| Error::Protocol {
             hop: label.clone().into(),
-            source: Box::new(russh::Error::UnknownKey),
+            message: "host key was not verified".into(),
         })?;
 
     let mut asker = Asker {
         label: label.clone(),
         broker,
         gate: gate.clone(),
-        first_use: host_key_status == HostKeyStatus::AcceptedFirstUse,
+        host_key: host_key.clone(),
+        host_key_status,
         counts: HashMap::new(),
     };
     let auth = gate
@@ -462,12 +613,14 @@ async fn connect_hop(
         )
         .await;
     let fail = |e: Error| async {
-        let _ = handle
-            .disconnect(russh::Disconnect::ByApplication, "", "en")
-            .await;
+        let _ = tokio::time::timeout(
+            Duration::from_secs(2),
+            handle.disconnect(russh::Disconnect::ByApplication, "", "en"),
+        )
+        .await;
         Err(e)
     };
-    match auth {
+    let done = match auth {
         None => {
             return fail(Error::Timeout {
                 hop: label.into(),
@@ -477,17 +630,25 @@ async fn connect_hop(
             .await;
         }
         Some(Err(e)) => return fail(e).await,
-        Some(Ok(())) => {}
-    }
+        Some(Ok(d)) => d,
+    };
 
-    let banner = shared.lock().ok().and_then(|mut s| s.banner.take());
+    let (banner, negotiated) = shared
+        .lock()
+        .ok()
+        .map(|mut s| (s.banner.take(), s.negotiated.take()))
+        .unwrap_or_default();
     Ok(ConnectedHop {
         handle,
+        ended,
         info: HopInfo {
             label,
             host_key,
             host_key_status,
             banner,
+            negotiated,
+            authenticated_with: done.method,
+            legacy_used: done.legacy_used,
         },
     })
 }
@@ -499,7 +660,8 @@ struct Asker {
     label: HopLabel,
     broker: Arc<dyn DynBroker>,
     gate: PromptGate,
-    first_use: bool,
+    host_key: HostKey,
+    host_key_status: HostKeyStatus,
     /// Attempts per (kind, key path): enforces "at most once per kind per connection" unless the broker opted in.
     counts: HashMap<(PromptKindTag, Option<PathBuf>), u32>,
 }
@@ -513,21 +675,24 @@ impl Asker {
         (kind.tag(), path)
     }
 
-    /// Asks the broker. `new_attempt` is false for the 2nd+ keyboard-interactive round of the same attempt.
+    /// Asks the broker. `new_attempt` must be true for the first prompt of every attempt (and only then); later
+    /// keyboard-interactive rounds of the same attempt pass false.
     async fn ask(&mut self, kind: PromptKind, new_attempt: bool) -> Answer {
         let key = Self::ledger_key(&kind);
         let n = self.counts.entry(key).or_insert(0);
-        if new_attempt || *n == 0 {
+        if new_attempt {
             *n += 1;
         }
-        if *n > MAX_ATTEMPTS {
+        if *n == 0 || *n > MAX_ATTEMPTS {
             return Answer::Cancel;
         }
         let prompt = Prompt {
             hop: self.label.clone(),
             kind,
             attempt: *n,
-            host_key_first_use: self.first_use,
+            host_key: self.host_key.clone(),
+            host_key_status: Some(self.host_key_status),
+            host_key_first_use: self.host_key_status == HostKeyStatus::AcceptedFirstUse,
         };
         self.gate.ask(&*self.broker, prompt).await
     }
@@ -541,11 +706,22 @@ impl Asker {
             .unwrap_or(0);
         n < MAX_ATTEMPTS && self.broker.allow_retry_dyn(&self.label, tag, n)
     }
+
+    fn outcome(&self, tag: PromptKindTag, outcome: AuthOutcome) {
+        self.broker.outcome_dyn(&self.label, tag, outcome);
+    }
+
+    fn notice(&self, notice: Notice) {
+        self.broker.notice_dyn(&self.label, notice);
+    }
 }
 
 struct AuthState {
     remaining: MethodSet,
     tried: Vec<String>,
+    /// Public-key offers left on this hop (agent identities, key files and certificates share it: M6).
+    key_offers_left: usize,
+    legacy_used: Vec<String>,
 }
 
 impl AuthState {
@@ -553,8 +729,16 @@ impl AuthState {
         self.remaining.contains(&m)
     }
 
+    fn can_offer_key(&self) -> bool {
+        self.key_offers_left > 0 && self.offers(MethodKind::PublicKey)
+    }
+
+    fn take_key_offer(&mut self) {
+        self.key_offers_left = self.key_offers_left.saturating_sub(1);
+    }
+
     /// Records a failed attempt: the server's updated list of acceptable methods.
-    fn failed(&mut self, remaining: MethodSet, _partial: bool) {
+    fn failed(&mut self, remaining: MethodSet) {
         self.remaining = remaining;
     }
 }
@@ -562,6 +746,22 @@ impl AuthState {
 enum Step {
     Done,
     Continue,
+}
+
+struct AuthDone {
+    method: &'static str,
+    legacy_used: Vec<String>,
+}
+
+fn outcome_of(r: &AuthResult) -> AuthOutcome {
+    match r {
+        AuthResult::Success => AuthOutcome::Accepted,
+        AuthResult::Failure {
+            partial_success: true,
+            ..
+        } => AuthOutcome::PartialSuccess,
+        AuthResult::Failure { .. } => AuthOutcome::Rejected,
+    }
 }
 
 fn method_names(m: &MethodSet) -> String {
@@ -576,7 +776,7 @@ fn method_names(m: &MethodSet) -> String {
 fn protocol(label: &HopLabel) -> impl Fn(russh::Error) -> Error + '_ {
     move |source| Error::Protocol {
         hop: label.clone().into(),
-        source: Box::new(source),
+        message: source.to_string(),
     }
 }
 
@@ -585,7 +785,7 @@ async fn authenticate(
     cfg: &ConnectConfig,
     hop: &HopConfig,
     asker: &mut Asker,
-) -> Result<()> {
+) -> Result<AuthDone> {
     let label = asker.label.clone();
     let user = hop.user.clone();
     let mut st = match handle
@@ -593,28 +793,41 @@ async fn authenticate(
         .await
         .map_err(protocol(&label))?
     {
-        AuthResult::Success => return Ok(()),
+        AuthResult::Success => {
+            return Ok(AuthDone {
+                method: "none",
+                legacy_used: Vec::new(),
+            });
+        }
         AuthResult::Failure {
             remaining_methods, ..
         } => AuthState {
             remaining: remaining_methods,
             tried: Vec::new(),
+            key_offers_left: cfg.max_key_offers,
+            legacy_used: Vec::new(),
         },
+    };
+    let done = |method: &'static str, st: AuthState| {
+        Ok(AuthDone {
+            method,
+            legacy_used: st.legacy_used,
+        })
     };
 
     if hop.methods.agent
-        && st.offers(MethodKind::PublicKey)
-        && let Step::Done = auth_agent(handle, cfg, &user, &mut st).await?
+        && st.can_offer_key()
+        && let Step::Done = auth_agent(handle, cfg, hop, asker, &mut st).await?
     {
-        return Ok(());
+        return done("publickey", st);
     }
     if hop.methods.key_files {
         for path in &hop.identity_files {
-            if !st.offers(MethodKind::PublicKey) {
+            if !st.can_offer_key() {
                 break;
             }
-            if let Step::Done = auth_key_file(handle, &user, path, asker, &mut st).await? {
-                return Ok(());
+            if let Step::Done = auth_key_file(handle, hop, path, asker, &mut st).await? {
+                return done("publickey", st);
             }
         }
     }
@@ -622,13 +835,13 @@ async fn authenticate(
         && st.offers(MethodKind::Password)
         && let Step::Done = auth_password(handle, &user, asker, &mut st).await?
     {
-        return Ok(());
+        return done("password", st);
     }
     if hop.methods.keyboard_interactive
         && st.offers(MethodKind::KeyboardInteractive)
         && let Step::Done = auth_kbd(handle, &user, asker, &mut st).await?
     {
-        return Ok(());
+        return done("keyboard-interactive", st);
     }
     Err(Error::AuthFailed {
         hop: label.into(),
@@ -643,7 +856,8 @@ async fn authenticate(
 
 type DynAgent = AgentClient<Box<dyn AgentStream + Send + Unpin + 'static>>;
 
-async fn agent_client(src: &AgentSource) -> Option<DynAgent> {
+/// Connects to the configured agent. Returns the client and a short name of which agent answered.
+async fn agent_client(src: &AgentSource) -> Option<(DynAgent, &'static str)> {
     match src {
         AgentSource::Disabled => None,
         #[cfg(unix)]
@@ -652,73 +866,170 @@ async fn agent_client(src: &AgentSource) -> Option<DynAgent> {
             AgentClient::connect_uds(path)
                 .await
                 .ok()
-                .map(|a| a.dynamic())
+                .map(|a| (a.dynamic(), "ssh-agent"))
         }
         #[cfg(unix)]
-        AgentSource::Path(p) => AgentClient::connect_uds(p).await.ok().map(|a| a.dynamic()),
+        AgentSource::Path(p) => AgentClient::connect_uds(p)
+            .await
+            .ok()
+            .map(|a| (a.dynamic(), "ssh-agent")),
         #[cfg(windows)]
         AgentSource::Env => {
+            // Several Windows agents (1Password, gpg-agent bridges) publish their pipe in SSH_AUTH_SOCK.
+            if let Some(p) = std::env::var_os("SSH_AUTH_SOCK")
+                && let Ok(a) = AgentClient::connect_named_pipe(p).await
+            {
+                return Some((a.dynamic(), "SSH_AUTH_SOCK pipe"));
+            }
             if let Ok(a) = AgentClient::connect_named_pipe(r"\\.\pipe\openssh-ssh-agent").await {
-                return Some(a.dynamic());
+                return Some((a.dynamic(), "Windows OpenSSH agent"));
             }
             AgentClient::connect_pageant()
                 .await
                 .ok()
-                .map(|a| a.dynamic())
+                .map(|a| (a.dynamic(), "Pageant"))
         }
         #[cfg(windows)]
         AgentSource::Path(p) => AgentClient::connect_named_pipe(p)
             .await
             .ok()
-            .map(|a| a.dynamic()),
+            .map(|a| (a.dynamic(), "agent pipe")),
         #[cfg(not(any(unix, windows)))]
         _ => None,
     }
 }
 
-async fn rsa_hash(handle: &SshHandle, alg: &Algorithm) -> Option<HashAlg> {
+/// How to sign with an RSA key, or why not (M9).
+enum RsaSig {
+    NotRsa,
+    Hash(Option<HashAlg>),
+    Sha1Refused,
+}
+
+async fn rsa_signature(handle: &SshHandle, alg: &Algorithm, hop: &HopConfig) -> RsaSig {
     if !matches!(alg, Algorithm::Rsa { .. }) {
-        return None;
+        return RsaSig::NotRsa;
     }
     match handle.best_supported_rsa_hash().await {
-        Ok(Some(h)) => h,
+        Ok(Some(Some(h))) => RsaSig::Hash(Some(h)),
+        // The server lists only SHA-1 `ssh-rsa`: legacy, never silent.
+        Ok(Some(None)) if hop.legacy.rsa_sha1_user_sig => RsaSig::Hash(None),
+        Ok(Some(None)) => RsaSig::Sha1Refused,
         // No server-sig-algs: assume a modern server rather than fall back to SHA-1.
-        _ => Some(HashAlg::Sha256),
+        _ => RsaSig::Hash(Some(HashAlg::Sha256)),
+    }
+}
+
+/// Wraps the agent so a signature (which may wait for a touch or a confirmation dialog) pauses the auth timeout, is
+/// announced to the broker, and has its own upper bound (M3).
+struct AgentSigner<'a> {
+    agent: &'a mut DynAgent,
+    gate: &'a PromptGate,
+    asker: &'a Asker,
+    limit: Duration,
+}
+
+impl Signer for AgentSigner<'_> {
+    type Error = AgentAuthError;
+
+    #[allow(clippy::manual_async_fn)]
+    fn auth_sign(
+        &mut self,
+        key: &AgentIdentity,
+        hash_alg: Option<HashAlg>,
+        to_sign: Vec<u8>,
+    ) -> impl Future<Output = std::result::Result<Vec<u8>, Self::Error>> + Send {
+        let fingerprint = key.public_key().fingerprint(HashAlg::Sha256).to_string();
+        async move {
+            self.asker.notice(Notice::AgentSigning { fingerprint });
+            let out = {
+                let _paused = self.gate.pause();
+                tokio::time::timeout(self.limit, self.agent.auth_sign(key, hash_alg, to_sign)).await
+            };
+            self.asker.notice(Notice::AgentDone);
+            match out {
+                Ok(r) => r,
+                Err(_) => Err(AgentAuthError::Key(russh::keys::Error::AgentFailure)),
+            }
+        }
     }
 }
 
 async fn auth_agent(
     handle: &mut SshHandle,
     cfg: &ConnectConfig,
-    user: &str,
+    hop: &HopConfig,
+    asker: &Asker,
     st: &mut AuthState,
 ) -> Result<Step> {
-    let Some(mut agent) = agent_client(&cfg.agent).await else {
+    // A hung agent is skipped, not allowed to fail the hop (M3).
+    let Ok(Some((mut agent, which))) =
+        tokio::time::timeout(cfg.agent_timeout, agent_client(&cfg.agent)).await
+    else {
         return Ok(Step::Continue);
     };
-    let Ok(ids) = agent.request_identities().await else {
-        st.tried.push("agent (unavailable)".into());
-        return Ok(Step::Continue);
+    let ids = match tokio::time::timeout(cfg.agent_timeout, agent.request_identities()).await {
+        Ok(Ok(ids)) => ids,
+        _ => {
+            st.tried.push(format!("agent ({which}, not answering)"));
+            return Ok(Step::Continue);
+        }
+    };
+    let fp = |id: &AgentIdentity| id.public_key().fingerprint(HashAlg::Sha256).to_string();
+    // Named keys only, in the order given (M6); otherwise the agent's order.
+    let ids: Vec<AgentIdentity> = if hop.identity_fingerprints.is_empty() {
+        ids
+    } else {
+        let mut picked = Vec::new();
+        for want in &hop.identity_fingerprints {
+            if let Some(id) = ids.iter().find(|id| &fp(id) == want) {
+                picked.push(id.clone());
+            }
+        }
+        picked
     };
     if ids.is_empty() {
         return Ok(Step::Continue);
     }
-    st.tried.push("agent".into());
-    for id in ids.into_iter().take(cfg.max_agent_identities) {
-        if !st.offers(MethodKind::PublicKey) {
+    st.tried.push(format!("agent ({which})"));
+    for id in ids {
+        if !st.can_offer_key() {
             break;
         }
         let alg = id.public_key().algorithm();
-        let hash = rsa_hash(handle, &alg).await;
+        let hash = match rsa_signature(handle, &alg, hop).await {
+            RsaSig::NotRsa => None,
+            RsaSig::Hash(h) => {
+                if h.is_none() {
+                    st.legacy_used
+                        .push(format!("SHA-1 RSA signature (agent key {})", fp(&id)));
+                }
+                h
+            }
+            RsaSig::Sha1Refused => {
+                st.tried.push(format!(
+                    "agent key {}: server accepts only SHA-1 RSA signatures (legacy opt-in needed)",
+                    fp(&id)
+                ));
+                continue;
+            }
+        };
+        st.take_key_offer();
+        let mut signer = AgentSigner {
+            agent: &mut agent,
+            gate: &asker.gate,
+            asker,
+            limit: cfg.agent_sign_timeout,
+        };
         let res = match id {
             AgentIdentity::PublicKey { key, .. } => {
                 handle
-                    .authenticate_publickey_with(user.to_string(), key, hash, &mut agent)
+                    .authenticate_publickey_with(hop.user.clone(), key, hash, &mut signer)
                     .await
             }
             AgentIdentity::Certificate { certificate, .. } => {
                 handle
-                    .authenticate_certificate_with(user.to_string(), certificate, hash, &mut agent)
+                    .authenticate_certificate_with(hop.user.clone(), certificate, hash, &mut signer)
                     .await
             }
         };
@@ -728,13 +1039,20 @@ async fn auth_agent(
                 remaining_methods,
                 partial_success,
             }) => {
-                st.failed(remaining_methods, partial_success);
+                st.failed(remaining_methods);
                 if partial_success {
                     break;
                 }
             }
-            // The agent declined to sign (locked, confirmation refused, key gone): try the next identity.
-            Err(_) => continue,
+            // The agent declined to sign (locked, confirmation refused, key gone, timed out): next identity.
+            Err(AgentAuthError::Key(_)) => continue,
+            // The transport is gone: not the agent's fault, stop here.
+            Err(AgentAuthError::Send(_)) => {
+                return Err(Error::Protocol {
+                    hop: asker.label.clone().into(),
+                    message: "connection lost during public-key authentication".into(),
+                });
+            }
         }
     }
     Ok(Step::Continue)
@@ -762,12 +1080,13 @@ fn display_name(path: &Path) -> String {
 
 async fn auth_key_file(
     handle: &mut SshHandle,
-    user: &str,
+    hop: &HopConfig,
     path: &Path,
     asker: &mut Asker,
     st: &mut AuthState,
 ) -> Result<Step> {
-    let Ok(text) = read_key_file(path) else {
+    let owned = path.to_path_buf();
+    let Ok(Ok(text)) = tokio::task::spawn_blocking(move || read_key_file(&owned)).await else {
         // Missing or unreadable key files are skipped, as OpenSSH does for default identities.
         return Ok(Step::Continue);
     };
@@ -784,6 +1103,11 @@ async fn auth_key_file(
                 };
                 let pass = match asker.ask(kind, true).await {
                     Answer::Secret(s) => s,
+                    Answer::SkipKey => {
+                        st.tried
+                            .push(format!("key {} (skipped)", display_name(path)));
+                        return Ok(Step::Continue);
+                    }
                     _ => {
                         return Err(Error::Cancelled {
                             hop: asker.label.clone().into(),
@@ -791,9 +1115,13 @@ async fn auth_key_file(
                     }
                 };
                 match russh::keys::decode_secret_key(&text, Some(pass.expose())) {
-                    Ok(k) => break k,
+                    Ok(k) => {
+                        asker.outcome(PromptKindTag::KeyPassphrase, AuthOutcome::Accepted);
+                        break k;
+                    }
                     Err(_) => {
                         drop(pass);
+                        asker.outcome(PromptKindTag::KeyPassphrase, AuthOutcome::Rejected);
                         if asker.may_retry(PromptKindTag::KeyPassphrase, Some(path)) {
                             continue;
                         }
@@ -812,14 +1140,32 @@ async fn auth_key_file(
         }
     };
     let key = Arc::new(key);
+    let hash = match rsa_signature(handle, &key.algorithm(), hop).await {
+        RsaSig::NotRsa => None,
+        RsaSig::Hash(h) => {
+            if h.is_none() {
+                st.legacy_used
+                    .push(format!("SHA-1 RSA signature (key {})", display_name(path)));
+            }
+            h
+        }
+        RsaSig::Sha1Refused => {
+            st.tried.push(format!(
+                "key {}: server accepts only SHA-1 RSA signatures (legacy opt-in needed)",
+                display_name(path)
+            ));
+            return Ok(Step::Continue);
+        }
+    };
     st.tried.push(format!("key {}", display_name(path)));
 
     // `<key>-cert.pub` next to the key, as OpenSSH does.
     let mut cert_path = path.as_os_str().to_owned();
     cert_path.push("-cert.pub");
     if let Ok(cert) = russh::keys::load_openssh_certificate(&cert_path) {
+        st.take_key_offer();
         match handle
-            .authenticate_openssh_cert(user.to_string(), key.clone(), cert)
+            .authenticate_openssh_cert(hop.user.clone(), key.clone(), cert)
             .await
             .map_err(protocol(&asker.label))?
         {
@@ -828,26 +1174,25 @@ async fn auth_key_file(
                 remaining_methods,
                 partial_success,
             } => {
-                st.failed(remaining_methods, partial_success);
-                if partial_success || !st.offers(MethodKind::PublicKey) {
+                st.failed(remaining_methods);
+                if partial_success || !st.can_offer_key() {
                     return Ok(Step::Continue);
                 }
             }
         }
     }
 
-    let hash = rsa_hash(handle, &key.algorithm()).await;
+    st.take_key_offer();
     match handle
-        .authenticate_publickey(user.to_string(), PrivateKeyWithHashAlg::new(key, hash))
+        .authenticate_publickey(hop.user.clone(), PrivateKeyWithHashAlg::new(key, hash))
         .await
         .map_err(protocol(&asker.label))?
     {
         AuthResult::Success => Ok(Step::Done),
         AuthResult::Failure {
-            remaining_methods,
-            partial_success,
+            remaining_methods, ..
         } => {
-            st.failed(remaining_methods, partial_success);
+            st.failed(remaining_methods);
             Ok(Step::Continue)
         }
     }
@@ -874,13 +1219,14 @@ async fn auth_password(
             .await
             .map_err(protocol(&asker.label))?;
         drop(secret);
+        asker.outcome(PromptKindTag::Password, outcome_of(&res));
         match res {
             AuthResult::Success => return Ok(Step::Done),
             AuthResult::Failure {
                 remaining_methods,
                 partial_success,
             } => {
-                st.failed(remaining_methods, partial_success);
+                st.failed(remaining_methods);
                 // Never re-send automatically; only a fresh answer, and only if the broker opted in.
                 if partial_success
                     || !st.offers(MethodKind::Password)
@@ -905,7 +1251,9 @@ async fn auth_kbd(
             .authenticate_keyboard_interactive_start(user.to_string(), None)
             .await
             .map_err(protocol(&asker.label))?;
-        let mut first_round = true;
+        // Counted once per attempt, at its first non-empty round, whatever empty rounds come before it (M1).
+        let mut counted = false;
+        let mut asked = false;
         let mut rounds = 0usize;
         let failed = loop {
             rounds += 1;
@@ -917,7 +1265,12 @@ async fn auth_kbd(
                 });
             }
             match resp {
-                KeyboardInteractiveAuthResponse::Success => return Ok(Step::Done),
+                KeyboardInteractiveAuthResponse::Success => {
+                    if asked {
+                        asker.outcome(PromptKindTag::KeyboardInteractive, AuthOutcome::Accepted);
+                    }
+                    return Ok(Step::Done);
+                }
                 KeyboardInteractiveAuthResponse::Failure {
                     remaining_methods,
                     partial_success,
@@ -927,22 +1280,35 @@ async fn auth_kbd(
                     instructions,
                     prompts,
                 } => {
+                    if prompts.len() > MAX_KBD_PROMPTS {
+                        return Err(Error::AuthFailed {
+                            hop: asker.label.clone().into(),
+                            tried: st.tried.join(", "),
+                            remaining: format!(
+                                "the server asked {} questions in one round (limit {MAX_KBD_PROMPTS})",
+                                prompts.len()
+                            ),
+                        });
+                    }
                     let answers: Vec<String> = if prompts.is_empty() {
                         // An empty round needs no user input (OpenSSH answers it silently too).
                         Vec::new()
                     } else {
                         let kind = PromptKind::KeyboardInteractive {
-                            name: Unverified::new(&name),
+                            name: Unverified::line(&name),
                             instructions: Unverified::new(&instructions),
                             prompts: prompts
                                 .iter()
                                 .map(|p| KbdPrompt {
-                                    text: Unverified::new(&p.prompt),
+                                    text: Unverified::line(&p.prompt),
                                     echo: p.echo,
                                 })
                                 .collect(),
                         };
-                        match asker.ask(kind, first_round).await {
+                        let new_attempt = !counted;
+                        counted = true;
+                        asked = true;
+                        match asker.ask(kind, new_attempt).await {
                             Answer::Responses(r) if r.len() == prompts.len() => {
                                 r.iter().map(|s| s.expose().to_string()).collect()
                             }
@@ -953,7 +1319,6 @@ async fn auth_kbd(
                             }
                         }
                     };
-                    first_round = false;
                     resp = handle
                         .authenticate_keyboard_interactive_respond(answers)
                         .await
@@ -962,8 +1327,20 @@ async fn auth_kbd(
             }
         };
         let (remaining, partial) = failed;
-        st.failed(remaining, partial);
-        if partial
+        if asked {
+            asker.outcome(
+                PromptKindTag::KeyboardInteractive,
+                if partial {
+                    AuthOutcome::PartialSuccess
+                } else {
+                    AuthOutcome::Rejected
+                },
+            );
+        }
+        st.failed(remaining);
+        // An attempt that never reached a question is not retried either: the loop must make progress.
+        if !counted
+            || partial
             || !st.offers(MethodKind::KeyboardInteractive)
             || !asker.may_retry(PromptKindTag::KeyboardInteractive, None)
         {
@@ -991,6 +1368,22 @@ mod tests {
         assert_eq!(rsa_known.len(), HOST_KEY_ALGS.len());
     }
 
+    #[test]
+    fn kex_list_adds_nist_ecdh_before_extensions() {
+        let kex = kex_preference();
+        let names: Vec<&str> = kex.iter().map(|n| n.as_ref()).collect();
+        let ecdh = names
+            .iter()
+            .position(|n| *n == "ecdh-sha2-nistp256")
+            .unwrap();
+        let ext = names
+            .iter()
+            .position(|n| n.starts_with("ext-info"))
+            .unwrap();
+        assert!(ecdh < ext, "{names:?}");
+        assert!(!names.iter().any(|n| n.contains("sha1")), "{names:?}");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn timeout_pauses_while_prompting() {
         let gate = PromptGate::new();
@@ -998,9 +1391,9 @@ mod tests {
         // The work takes 10 s, 8 s of which are a "prompt"; the limit is 5 s. It must not time out.
         let work = async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            g2.0.send_replace(true);
+            let p = g2.pause();
             tokio::time::sleep(Duration::from_secs(8)).await;
-            g2.0.send_replace(false);
+            drop(p);
             tokio::time::sleep(Duration::from_secs(1)).await;
             42
         };

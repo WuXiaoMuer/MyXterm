@@ -7,6 +7,15 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Tunnels tab (Shell > Tunnels, palette): saved local / remote / SOCKS forwards through a saved session or user@host; Start/Stop, live state (Up, reconnecting, failed with reason), conflict warnings, Open in browser for web targets, autostart (never for PROD). Tunnels keep running when the tab is closed. Verified against a lab VM: banner read through the forward, no ssh left after Stop.
 - Command palette (⌘⇧P / Ctrl+Shift+P, Shell > Command Palette…): one fuzzy list of every command and every saved or ~/.ssh/config host; typing user@host offers "Connect to …"; ↑↓ ↩ esc. The main menu and the palette share one command list (unit-tested: unique ids, no ⌘ shortcuts off macOS). Quit asks first when sessions are live.
 - Close guard: closing tabs that still hold live sessions asks first ("N live sessions will be disconnected"); PROD needs a click, Enter never confirms there. Tab right-click: Duplicate tab (SSH reuses the connection), Split right, Close, Close other tabs, Close tabs to the right.
+- SSH engine, Fable review R1 fixes (`docs/reviews/ssh/SSH_ENGINE_R1_response.md`):
+  - **Flow control:** per-channel byte-capped pump, so one unread channel closes only itself and never stalls the shell, keepalives or disconnect.
+  - **known_hosts:** unreadable entries still pin their host, and a BOM is stripped. `KnownHosts::add` appends like OpenSSH (follows symlinks, takes a file lock) and only for unknown hosts.
+  - **Cleanup:** works without an ambient runtime, and a cancelled connect closes its socket.
+  - **Broker:** outcome and notice callbacks, verified host key in prompts, `SkipKey`, and the stored-secret release rule.
+  - **Keyboard-interactive:** fixed attempt ledger, sanitised server text, prompt cap.
+  - **Auth:** agent timeouts and touch pause, one public-key offer budget and fingerprint pick, SHA-1 RSA signatures only with a per-hop legacy flag.
+  - **Connection state:** `Connection::closed()`, and negotiated algorithms in `HopInfo`.
+  - **Tests:** 14 in-process regression tests and 1 new Docker fixture test.
 - Command toolbar in the tab bar (MobaXterm's ribbon, compact): Split right, Split down, Change layout, Multi-input (highlighted while on), Find, Files panel, Credentials, each with a tooltip showing its shortcut; and a main menu (☰) listing every command by section with shortcuts. It is the menu on Windows/Linux, where GPUI has no native menu bar.
 - Credentials tab (Shell > Credentials): named logins stored only in the macOS Keychain / Windows Credential Manager / Linux Secret Service; add, change secret, delete (confirm), usage count per credential; secrets typed into masked fields that are cleared right after use and never shown again. Demo mode uses a throw-away memory store.
 - Session editor: "Sign in with" picker (SSH keys / agent or a named credential); the credential's login name is used when Username is empty. Automatic password entry waits for the sign-in broker (DES-005 B4).
