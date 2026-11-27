@@ -19,7 +19,7 @@ installers, metadata) come only from `docs/PROJECT_INFO.md`.
 
 ## 3. Free forever (non-negotiable)
 No payments, editions, premium features, license keys, accounts, mandatory cloud, ads, or mandatory telemetry.
-Every user gets everything, enterprise features included. License: Apache-2.0 (confirm in T0.2).
+Every user gets everything, enterprise features included. License: **Apache-2.0** (owner-confirmed); contributions under DCO sign-off.
 Optional third-party integrations stay optional. Never add a paid dependency to the core.
 
 **Updates**: the app checks for new versions on GitHub/mirror (signed metadata, no tracking, off in offline mode, policy-lockable,

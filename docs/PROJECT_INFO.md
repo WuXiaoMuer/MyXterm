@@ -6,12 +6,12 @@ They are generated into code at build time from this file (or a `project.toml` m
 
 | Field | Value | Notes |
 |---|---|---|
-| Product name | MyXterm | Working name; trademark/confusion check pending (T0.2) |
+| Product name | MyXterm | Name check done: `docs/research/NAME_CHECK.md` (low–moderate confusion risk with the MobaXterm trademark; mitigations adopted; legal check before public launch) |
 | Developer / author | **Pavel Stegnii** | Owner-requested credit in About |
 | Contact email | **p.s.adramelech@gmail.com** | Owner-provided for public display in About and docs. Becomes public when the repo is published. |
 | Website | **https://myxterm.org** | Registered by the owner 2026-11-27 (IONOS SE, expires 2027-11-27: keep auto-renew on). Site/hosting not set up yet. |
 | Repository | https://github.com/adramelech/MyXterm | Private until T13.4 |
-| License | Apache-2.0 (pending owner confirmation) | |
+| License | **Apache-2.0**, confirmed by the owner 2026-11-27 (LICENSE + NOTICE added in T0.2); contributions under DCO | |
 | Copyright line | © 2026 Pavel Stegnii and MyXterm contributors | |
 | In-app statement | **"Free and open source forever. No accounts. No telemetry."**: owner decision 2026-11-27 ("we will be free forever"), overriding Fable's softer wording | DES-002 §9 |
 | Security contact | GitHub private security advisories (+ email above until a dedicated address exists) | SECURITY.md |

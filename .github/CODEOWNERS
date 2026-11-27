@@ -1,0 +1,6 @@
+# Default owner for everything
+*                       @adramelech
+# Security-sensitive areas (always owner review)
+/SECURITY.md            @adramelech
+/.github/workflows/     @adramelech
+/docs/architecture/UPDATE_SYSTEM.md @adramelech

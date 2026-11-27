@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problem?** Don't file it here: use private vulnerability reporting (see SECURITY.md).
+        **Never paste real hostnames, IPs, credentials, keys or customer output.** Use synthetic values.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Connect to a test server (OpenSSH 9.x)…\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version info
+      description: Paste the output of About → "Copy version info" (contains no personal data).
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Terminal, SSH, SFTP / transfers, Tunnels, Serial, Sessions / import, Workspaces, UI / keyboard, Updates, Performance, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description: Redact anything sensitive first.

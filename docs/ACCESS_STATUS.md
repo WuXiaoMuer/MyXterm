@@ -20,6 +20,6 @@ Checked 2026-11-27 (T0.1). No tokens or secrets recorded here, ever.
 | MobaXterm for UX comparison | ⚠ needs Windows. The free **Home Edition** (no payment) is enough for workflow comparisons; check its license terms before *publishing* comparative numbers | T3.4 |
 
 ## Open owner decisions (carried)
-1. Approve/amend PERFORMANCE_BUDGET.md · 2. License (Apache-2.0 recommended) · 3. Screen-reader scope in v1.0 ·
+1. Approve/amend PERFORMANCE_BUDGET.md · 2. ~~License~~ **Apache-2.0 decided** · 3. Screen-reader scope in v1.0 ·
 4. Update checks: ask on first run (adopted) vs default on · 5. Release signing: offline (recommended) vs isolated CI ·
-6. Repo public earlier (free CI) vs stay private until v1.0.
+6. Repo public earlier (free CI) vs stay private until v1.0 · 7. Trademark search/filing for "MyXterm" before public launch (NAME_CHECK.md).
