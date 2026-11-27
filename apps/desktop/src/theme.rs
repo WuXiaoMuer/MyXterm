@@ -46,6 +46,8 @@ pub mod size {
     pub const TERMINAL_FONT_MIN: f32 = 8.0;
     pub const TERMINAL_FONT_MAX: f32 = 32.0;
     pub const LINE_HEIGHT: f32 = 1.2;
+    /// Content width of tool tabs (Credentials, Tunnels, Network tools): one value so the pages line up.
+    pub const TOOL_PAGE: f32 = 880.0;
 }
 
 pub const UI_FONT: &str = ".SystemUIFont";

@@ -951,7 +951,7 @@ impl Render for NettoolsView {
             .child(
                 div()
                     .w_full()
-                    .max_w(px(900.0))
+                    .max_w(px(size::TOOL_PAGE))
                     .px_6()
                     .py_6()
                     .flex()
