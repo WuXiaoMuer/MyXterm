@@ -1,10 +1,14 @@
-# CI on macOS + Windows. Private repo: macOS minutes count ×10 and Windows ×2 (docs/ACCESS_STATUS.md),
-# so this runs only when Rust code changes on main, on PRs labelled `full-ci`, or on demand.
+# CI on macOS + Windows. Private repo: macOS minutes count x10 and Windows x2 (docs/ACCESS_STATUS.md), so this runs
+# only when Rust code changes on main or a ci/** branch, on PRs labelled `full-ci`, or on demand.
+# Minutes trade-off (ACCESS_STATUS decision 13): macOS runs the full gate (clippy, every test, the app bundle). Windows runs
+# clippy for the whole workspace and the tests of every crate except the GPUI app (whose tests are platform-neutral
+# logic, run on Linux and macOS), then builds the app and launch-checks it.
+# Builds use the `fast` profile (no LTO, 16 CGUs); the shipping `release` profile runs only in release.yml.
 name: ci-desktop
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]
     paths: ["**/*.rs", "**/Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
   pull_request:
     types: [labeled, synchronize]
@@ -20,6 +24,12 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Smaller target/ and cache, faster links. Tests keep debug assertions and overflow checks (only debuginfo changes).
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   desktop:
@@ -29,16 +39,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
-            scope: --workspace
-          - os: windows-2025
-            scope: --workspace --exclude myxterm-desktop   # Windows port of the app comes later
+          - os: macos-15 # arm64 (macos-14 is retired: "configuration not supported")
+            test-scope: --workspace
+          - os: windows-latest # x86_64
+            test-scope: --workspace --exclude myxterm-desktop
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Commit id for the About screen
+        run: echo "MYXTERM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      # Caches ~/.cargo registry + git and target/ (dependencies only); the key includes Cargo.lock and the rustc version.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
@@ -46,9 +59,65 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy ${{ matrix.scope }} --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo nextest run ${{ matrix.scope }} --locked
+        run: cargo nextest run ${{ matrix.test-scope }} --locked
       - name: Status page is current
         run: cargo xtask status --check
 
+      # macOS: MyXterm.app via the same xtask developers use.
+      - name: Build MyXterm.app (fast profile)
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --profile fast -p myxterm-desktop --locked
+          cargo xtask bundle-macos --fast
+      - name: Launch smoke check (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          target/fast/MyXterm.app/Contents/MacOS/MyXterm --version
+          ls -l target/fast/MyXterm.app/Contents/MacOS/MyXterm
+      - name: Package (macOS, unsigned)
+        if: runner.os == 'macOS'
+        run: |
+          dir="myxterm-macos-arm64-${MYXTERM_COMMIT}"
+          mkdir "$dir"
+          ditto target/fast/MyXterm.app "$dir/MyXterm.app"
+          cat > "$dir/UNSIGNED.txt" <<EOF
+          MyXterm CI preview build ${MYXTERM_COMMIT} (macOS arm64; fast profile, not a release build).
+          Not signed or notarized (no Developer ID yet), untested beyond a launch smoke check, kept for 7 days.
+          Do not use against production hosts. Gatekeeper blocks it on first open: right-click MyXterm.app > Open,
+          or run: xattr -dr com.apple.quarantine MyXterm.app
+          EOF
+          ditto -c -k --keepParent "$dir" "$dir.zip"
+          echo "PKG=$dir.zip" >> "$GITHUB_ENV"
+
+      # Windows: plain myxterm.exe.
+      - name: Build myxterm.exe (fast profile)
+        if: runner.os == 'Windows'
+        run: cargo build --profile fast -p myxterm-desktop --locked
+      - name: Launch smoke check (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          target/fast/myxterm.exe --version
+          ls -l target/fast/myxterm.exe
+      - name: Package (Windows, unsigned)
+        if: runner.os == 'Windows'
+        run: |
+          dir="myxterm-windows-x86_64-${MYXTERM_COMMIT}"
+          mkdir "$dir"
+          cp target/fast/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir/"
+          cat > "$dir/UNSIGNED.txt" <<EOF
+          MyXterm CI preview build ${MYXTERM_COMMIT} (Windows x86_64; fast profile, not a release build).
+          Not code-signed (no certificate yet), untested beyond a launch smoke check, kept for 7 days.
+          Do not use against production hosts. SmartScreen may warn: More info > Run anyway.
+          EOF
+          7z a -tzip "$dir.zip" "$dir" > /dev/null
+          echo "PKG=$dir.zip" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error

@@ -35,6 +35,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   drag-and-drop upload onto the list or a folder row; transfers strip with progress bars, cancel and a 50-entry history.
   Engine (`crates/files`): `mkdir`, `cancel` (no partial files left), `NotADirectory` / `TransferCancelled` / `OperationFailed` events, disconnect
   detection, browsing served concurrently with a bounded FIFO transfer queue; 6 new engine tests against the local `sftp-server` (no SSH needed).
+- **CI builds the desktop app on Linux, macOS and Windows** (`fast` profile) and uploads unsigned 7-day preview artifacts (Linux binary,
+  zipped `MyXterm.app`, `myxterm.exe`); `myxterm --version` launch smoke check; Linux enables GPUI's Wayland + X11 backends;
+  `release-build.yml` (fat LTO, manual or on tags); `.gitattributes` keeps LF on Windows checkouts.
 - **v0.3 visual pass (Fable DES-004)**: pinned **Hosts** start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
   `user@host › via jump`, open state), folder sections with environment mix, search with flat results, first-run tiles; 28 original SVG icons;
   restyled tab bar (environment strip, type icons, hover close), single-line Sessions tree with outlined plates, keycap hints, demo inventory (`MYXTERM_DEMO=1`).

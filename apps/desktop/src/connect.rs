@@ -492,6 +492,7 @@ mod tests {
         assert_eq!(&c.args[n - 2..], ["--", "tester@127.0.0.1"]);
         assert!(c.args.windows(2).any(|w| w == ["-p", "2201"]));
         assert!(!c.args.iter().any(|a| a.contains("ProxyCommand")));
+        #[cfg(unix)]
         if let Some(dir) = control_dir() {
             assert!(
                 c.args
