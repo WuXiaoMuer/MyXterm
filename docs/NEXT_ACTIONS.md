@@ -2,6 +2,18 @@
 
 Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
 
+## 2026-11-28 (later): merged reconnect bar + SFTP auto-open; redesign parts 1-4 done
+Verified on the lab: Files opens by itself on system-ssh and built-in-engine tabs once SFTP is up, stays away on
+non-SSH tabs; reconnect bar (click, Enter) restarts the same pane. Running: Commander slice 1 agent
+(`feature/files-commander`, Fable FTP_COMMANDER_R1 first slice). Next exact actions:
+1. Merge `feature/files-commander` when it reports; check the Commander on the lab VM (both engines), dark/light.
+2. Follow-up from the merge: after a built-in-engine reconnect, hand the new EngineLink to the pane's Files panel.
+3. FTP/FTPS per FTP_COMMANDER_R1 (RemoteFs extraction first, then crates/ftp with explicit FTPS + explicit-unencrypted
+   FTP; suppaftp spike vs own control channel), then the standalone SFTP session kind.
+4. Session logging (TERM-014), snippets (AUTO-001), Run-on-N (AUTO-002) — start when memory allows (swap was full).
+5. Tunnels inline host-key card. 6. After development: GitHub description, homepage, topics, README with screenshots
+   (making the repo public stays the owner's decision).
+
 ## 2026-11-28: real-server pass + premium redesign (DES-007) on `feature/v0.3-hosts-home`
 Verified in the app against the home lab (key-only): system SSH, built-in SSH (host-key card, fingerprint matches,
 publickey, typing, resize), Files over system SSH, tunnel local forward (RDP handshake through it), RDP launch into
