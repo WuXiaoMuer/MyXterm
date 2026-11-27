@@ -1,0 +1,28 @@
+[package]
+name = "myxterm-vault"
+version = "0.1.0"
+publish = false
+description = "MyXterm secrets: OS keychain store, named credentials metadata, SSH_ASKPASS broker"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+zeroize = "1.9"
+getrandom = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+subtle = "2.6"
+nix = { version = "0.31", default-features = false, features = ["socket", "user", "poll", "fs"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { version = "1.1", default-features = false }
+keyring-core = "1.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "6.0", features = ["crypto-rust"] }
