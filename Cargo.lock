@@ -3364,6 +3364,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "myxterm-files",
+ "myxterm-nettools",
  "myxterm-sessions",
  "myxterm-terminal",
  "myxterm-vault",
@@ -3376,6 +3377,13 @@ name = "myxterm-files"
 version = "0.1.0"
 dependencies = [
  "russh-sftp",
+ "tokio",
+]
+
+[[package]]
+name = "myxterm-nettools"
+version = "0.1.0"
+dependencies = [
  "tokio",
 ]
 

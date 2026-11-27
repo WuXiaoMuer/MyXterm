@@ -16,6 +16,7 @@ myxterm-terminal = { path = "../../crates/terminal" }
 myxterm-sessions = { path = "../../crates/sessions" }
 myxterm-files = { path = "../../crates/files" }
 myxterm-vault = { path = "../../crates/vault" }
+myxterm-nettools = { path = "../../crates/nettools" }
 futures = "0.3"
 unicode-width = "0.2"
 unicode-segmentation = "1"

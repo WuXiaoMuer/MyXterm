@@ -8,6 +8,7 @@ mod connect;
 mod credentials_view;
 mod files_panel;
 mod keys;
+mod nettools_view;
 mod platform;
 mod session_editor;
 mod terminal_view;
@@ -56,7 +57,8 @@ actions!(
         CycleLayout,
         ToggleMultiInput,
         Find,
-        OpenCredentials
+        OpenCredentials,
+        OpenNetTools
     ]
 );
 
@@ -143,6 +145,7 @@ fn menus(cx: &mut App) {
             MenuItem::action("New Tab", NewTab),
             MenuItem::action("Hosts", ShowHosts),
             MenuItem::action("Credentials", OpenCredentials),
+            MenuItem::action("Network Tools", OpenNetTools),
             MenuItem::action("New Session…", NewSession),
             MenuItem::action("Edit Session…", EditSession),
             MenuItem::action("Duplicate Session", DuplicateSession),
