@@ -3630,7 +3630,7 @@ impl Workspace {
                 out.push((sc, PaletteItem::Host(e.id.clone())));
             }
         }
-        out.sort_by(|a, b| b.0.cmp(&a.0));
+        out.sort_by_key(|a| std::cmp::Reverse(a.0));
         out.truncate(50);
         if query.contains('@') && connect::parse(query).is_ok() {
             out.insert(
