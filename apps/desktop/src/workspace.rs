@@ -4786,6 +4786,22 @@ impl Workspace {
         let cmds = crate::palette::commands();
         let mut out: Vec<(i32, PaletteItem)> = Vec::new();
         use crate::palette::fuzzy_score as fz;
+        // Empty query (DES-007 §5.13): hosts that are open or favourite, then the commands in menu order; never the
+        // whole inventory in store order.
+        if query.trim().is_empty() {
+            let hosts = self
+                .store
+                .iter()
+                .flat_map(|s| s.entries())
+                .chain(self.imported.iter());
+            for e in hosts.filter(|e| e.favorite || self.is_open(&e.id)).take(8) {
+                out.push((0, PaletteItem::Host(e.id.clone())));
+            }
+            for i in 0..cmds.len() {
+                out.push((0, PaletteItem::Command(i)));
+            }
+            return out;
+        }
         // Score the most specific field: a command's label (its section only weakly), a host's name first.
         let best = |xs: [Option<i32>; 3]| xs.into_iter().flatten().max();
         for (i, c) in cmds.iter().enumerate() {
@@ -4892,6 +4908,16 @@ impl Workspace {
         let p = self.palette.as_ref()?;
         let query = p.input.read(cx).text();
         let items = self.palette_items(&query);
+        let prod_highlighted = p
+            .selected
+            .and_then(|i| items.get(i))
+            .and_then(|(_, it)| match it {
+                PaletteItem::Host(id) => self.entry_by_id(id),
+                _ => None,
+            })
+            .is_some_and(|e| {
+                env_style(e.environment.as_deref()).is_some_and(|(col, _)| col == color::PROD)
+            });
         let cmds = crate::palette::commands();
         let mut list = div()
             .flex()
@@ -5034,7 +5060,22 @@ impl Workspace {
                                 .text_size(px(size::CAPTION))
                                 .text_color(c(color::TEXT_TERTIARY))
                                 .child(hint(&["↑", "↓"], "choose"))
-                                .child(hint(&["↩"], "run"))
+                                // DES-007 §5.13: say it when Enter would connect to production.
+                                .child(if prod_highlighted {
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .child(keycap("↩"))
+                                        .child(
+                                            div()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(c(color::PROD_TEXT))
+                                                .child("Connect to PROD"),
+                                        )
+                                } else {
+                                    hint(&["↩"], "run")
+                                })
                                 .child(hint(&["esc"], "close")),
                         ),
                 ),
