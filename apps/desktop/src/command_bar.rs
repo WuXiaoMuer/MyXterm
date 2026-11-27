@@ -280,7 +280,7 @@ impl Workspace {
             label_w: &label_w,
             groups: &groups,
             search_text_w: search_w,
-            trailing: ICON_BTN + controls as f32 * CAPTION_BTN,
+            trailing: 2.0 * ICON_BTN + controls as f32 * CAPTION_BTN, // theme + pin
             labels_on,
         });
 
@@ -532,6 +532,21 @@ impl Workspace {
                     ws.refocus_active(window, cx);
                     window.dispatch_action(Box::new(OpenPalette), cx);
                 })),
+        );
+
+        // Theme picker (owner request 2026-11-28: light/dark one click away; overrides DES-006 "Theme not a button").
+        row = row.child(
+            Self::bar_icon_button(
+                "cb-theme",
+                "theme",
+                "Theme: follow system, dark, light, high contrast",
+                cx,
+            )
+            .on_click(cx.listener(|ws, ev: &gpui::ClickEvent, _, cx| {
+                let mut at = menu_anchor(ev);
+                at.x -= px(160.0); // right end of the window: open leftwards
+                ws.open_menu(MenuTarget::Theme, at, cx)
+            })),
         );
 
         // Pin / unpin.

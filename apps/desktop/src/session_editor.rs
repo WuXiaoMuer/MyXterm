@@ -801,14 +801,17 @@ impl SessionEditor {
         let on = self.kind == kind;
         crate::workspace::focusable(div().id(id))
             // Seven types fit one row in the 760 px sheet (Fable UI R2 #5: keep the editor short).
+            // Height = 1 + 6 + icon 18 + 2 + title 16 + 1 + sub 14 + 6 + 1 (fixed line heights): content never
+            // overflows the tile (the icons were clipped at 56 px).
             .w(px(92.0))
-            .h(px(56.0))
+            .h(px(66.0))
             .px_1()
+            .py(px(6.0))
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(2.0))
+            .gap(px(1.0))
             .rounded(px(8.0))
             .cursor_pointer()
             .border_1()
@@ -863,14 +866,17 @@ impl SessionEditor {
             ))
             .child(
                 div()
+                    .mt(px(1.0))
                     .text_size(px(size::UI_TEXT))
+                    .line_height(px(16.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT))
                     .child(text),
             )
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .text_size(px(size::TAG))
+                    .line_height(px(14.0))
                     .text_color(c(color::TEXT_TERTIARY))
                     .whitespace_nowrap()
                     .child(sub),

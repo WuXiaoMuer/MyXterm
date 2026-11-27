@@ -22,6 +22,8 @@ pub struct Profile {
 }
 
 /// Shell paths listed in an `/etc/shells` text: absolute, comments and blank lines skipped, duplicates dropped.
+/// Not compiled on Windows (no `/etc/shells` there), except for its tests.
+#[cfg(any(not(windows), test))]
 pub fn parse_etc_shells(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for line in text.lines() {

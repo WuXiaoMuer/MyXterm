@@ -10,6 +10,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Windows/Linux: the OS title bar (minimize, maximize, close, drag) is back; it was hidden by a macOS-only setting. GNOME Wayland gets drawn window controls and resize edges.
 - Multi-input uses its own colour instead of the staging amber.
 - Small windows: the sidebar narrows (down to 200 px), the Hosts header wraps instead of running off the edge, status-bar shortcut hints hide when they don't fit, and unavailable command-bar buttons are dimmed in every theme.
+- Command palette: nothing is selected until you type or press an arrow, so Enter right after opening it can never connect to a host (the first row could be PROD).
+- Session editor: the type tiles no longer clip their icons (fixed line heights; sub-labels at the 11 px minimum).
+- Command bar: a theme button (follow system, dark, light, high contrast) next to the search.
+- Windows CI: `/etc/shells` parsing is Unix-only; the PTY tap crate pulls in no dependencies on Windows.
 - Windows CI: the Files crate's file-identity check no longer uses a unit value on Windows (clippy `unit_cmp`); behaviour unchanged (no identity check there, exclusive create of a random temp name).
 - Files transfers (Fable review PTY_TAP_AND_FILES_R1): every transfer now uses its own random hidden temporary file and never deletes an existing one, so two tabs downloading the same name can't commit each other's bytes; verification goes through the open file; SHA-256 is on by default. Overwrite replaces only the version the card showed (it asks again if the file changed), new names can't clobber (hard link), a failed replace says where both files are, and replaced files keep their permissions and symlinks.
 - Conflict, delete and new chmod confirmations work from the keyboard (Tab/arrows, Enter/Space, Esc = safe choice); on PROD they show the PROD plate, have no Enter default and need a second press for Overwrite/Delete/chmod. A pending question no longer stalls the rest of the transfer queue.

@@ -58,6 +58,7 @@ icons!(
     "star",
     "status-error",
     "status-ok",
+    "theme",
     "terminal",
     "upload",
 );

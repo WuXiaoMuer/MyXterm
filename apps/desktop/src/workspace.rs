@@ -35,7 +35,9 @@ use command_bar::MENU_IDS;
 
 struct PaletteState {
     input: Entity<TextInput>,
-    selected: usize,
+    /// Nothing is selected until the user types or presses an arrow: with an empty query the first row can be a
+    /// PROD host, and Enter right after opening must never connect anywhere (UI_SPEC §5).
+    selected: Option<usize>,
 }
 
 /// One palette row.
@@ -202,6 +204,8 @@ enum MenuTarget {
     Menus,
     /// The command bar's "»": the buttons from this index on, which didn't fit.
     Overflow(usize),
+    /// The command bar's theme picker (owner request: light/dark one click away).
+    Theme,
     /// A tab's right-click menu.
     Tab(usize),
 }
@@ -4176,6 +4180,42 @@ impl Workspace {
                     );
                 }
             }
+            MenuTarget::Theme => {
+                for cmd in crate::palette::commands()
+                    .into_iter()
+                    .filter(|c| c.id.starts_with("a-theme-"))
+                {
+                    let action = cmd.action;
+                    let checked = self.command_checked(cmd.id);
+                    items = items.child(
+                        Self::menu_item(
+                            cmd.id,
+                            cmd.icon,
+                            {
+                                let l = cmd.label.trim_start_matches("Theme: ");
+                                let mut c = l.chars();
+                                c.next()
+                                    .map(|f| f.to_uppercase().chain(c).collect())
+                                    .unwrap_or_default()
+                            },
+                            false,
+                        )
+                        .child(
+                            div()
+                                .ml_auto()
+                                .w(px(14.0))
+                                .when(checked, |d| d.child(icon("check", 14.0, color::ACCENT))),
+                        )
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.bar_peek = false;
+                            ws.refocus_active(window, cx);
+                            window.dispatch_action(action(), cx);
+                            cx.notify();
+                        })),
+                    );
+                }
+            }
             MenuTarget::Menus => {
                 let at = m.at;
                 for (i, name) in crate::palette::MENUS.iter().enumerate() {
@@ -4573,15 +4613,20 @@ impl Workspace {
                 .max_len(256)
         });
         window.focus(&input.focus_handle(cx), cx);
-        self._subs.push(
-            cx.subscribe(&input, |ws, _, _: &crate::text_input::InputEvent, cx| {
+        self._subs.push(cx.subscribe(
+            &input,
+            |ws, input, _: &crate::text_input::InputEvent, cx| {
+                let typed = !input.read(cx).text().trim().is_empty();
                 if let Some(p) = ws.palette.as_mut() {
-                    p.selected = 0;
+                    p.selected = typed.then_some(0);
                 }
                 cx.notify();
-            }),
-        );
-        self.palette = Some(PaletteState { input, selected: 0 });
+            },
+        ));
+        self.palette = Some(PaletteState {
+            input,
+            selected: None,
+        });
         cx.notify();
     }
 
@@ -4667,18 +4712,22 @@ impl Workspace {
                 self.activate(self.active, window, cx);
             }
             "down" => {
-                if let Some(p) = self.palette.as_mut() {
-                    p.selected = (p.selected + 1).min(n.saturating_sub(1));
+                if let Some(p) = self.palette.as_mut()
+                    && n > 0
+                {
+                    p.selected = Some(p.selected.map_or(0, |i| (i + 1).min(n - 1)));
                 }
             }
             "up" => {
                 if let Some(p) = self.palette.as_mut() {
-                    p.selected = p.selected.saturating_sub(1);
+                    p.selected = p.selected.map(|i| i.saturating_sub(1));
                 }
             }
             "enter" => {
-                let sel = self.palette.as_ref().map_or(0, |p| p.selected);
-                if let Some((_, item)) = self.palette_items(&query).into_iter().nth(sel) {
+                let sel = self.palette.as_ref().and_then(|p| p.selected);
+                if let Some(sel) = sel
+                    && let Some((_, item)) = self.palette_items(&query).into_iter().nth(sel)
+                {
                     self.run_palette_item(item, window, cx);
                 }
             }
@@ -4699,9 +4748,9 @@ impl Workspace {
             .py_1()
             .max_h(px(420.0))
             .overflow_hidden();
-        let first = p.selected.saturating_sub(11);
+        let first = p.selected.unwrap_or(0).saturating_sub(11);
         for (row, (_, item)) in items.iter().enumerate().skip(first).take(12) {
-            let on = row == p.selected;
+            let on = p.selected == Some(row);
             let (icon_name, label, right, env): (&'static str, String, String, Option<String>) =
                 match item {
                     PaletteItem::Command(i) => {
