@@ -880,7 +880,10 @@ impl Workspace {
                             }
                             cx.stop_propagation();
                         }))
-                        .w(px(440.0))
+                        // Width follows the content but never exceeds the window (resize bug: the confirm button ran
+                        // past the box when hint + both buttons didn't fit one row).
+                        .w(px(480.0))
+                        .max_w(gpui::relative(0.92))
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
@@ -911,20 +914,21 @@ impl Workspace {
                         )
                         .child(
                             div()
+                                .text_size(px(size::CAPTION))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(if prod {
+                                    "PROD · tab to Close, then ↩ · esc cancels"
+                                } else {
+                                    "tab to Close, then ↩ · esc cancels"
+                                }),
+                        )
+                        .child(
+                            div()
                                 .flex()
+                                .flex_wrap()
+                                .justify_end()
                                 .items_center()
                                 .gap_3()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .text_size(px(size::CAPTION))
-                                        .text_color(c(color::TEXT_TERTIARY))
-                                        .child(if prod {
-                                            "PROD · tab to Close, then ↩ · esc cancels"
-                                        } else {
-                                            "tab to Close, then ↩ · esc cancels"
-                                        }),
-                                )
                                 .child(Self::button("close-cancel", "close", "Cancel", false)
                                     .when(!self.close_on_confirm, |d| d.border_2().border_color(c(color::ACCENT)))
                                     .on_click(cx.listener(
@@ -2375,6 +2379,7 @@ impl Workspace {
                 div()
                     .on_key_down(cx.listener(Self::quick_key))
                     .w(px(640.0))
+                    .max_w(gpui::relative(0.92))
                     .p_3()
                     .bg(c(color::RAISED))
                     .border_1()
@@ -2584,6 +2589,7 @@ impl Render for Workspace {
                                 d.child(
                                     div()
                                         .w(px(380.0))
+                                        .max_w(gpui::relative(0.45))
                                         .flex_none()
                                         .border_l_1()
                                         .border_color(c(color::SEPARATOR))
@@ -3113,6 +3119,7 @@ impl Workspace {
                 div()
                     .mt_6()
                     .w(px(584.0))
+                    .max_w_full()
                     .flex()
                     .flex_wrap()
                     .gap_4()
@@ -4275,6 +4282,7 @@ impl Workspace {
                             cx.stop_propagation();
                         }))
                         .w(px(380.0))
+                        .max_w(gpui::relative(0.92))
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
@@ -4722,6 +4730,7 @@ impl Workspace {
                         .on_key_down(cx.listener(Self::palette_key))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .w(px(640.0))
+                        .max_w(gpui::relative(0.92))
                         .max_h(px(520.0))
                         .p_2()
                         .bg(c(color::RAISED))

@@ -228,6 +228,22 @@ fn menus(cx: &mut App) {
     ]);
 }
 
+/// Initial window size in logical px. `MYXTERM_WINDOW=WIDTHxHEIGHT` overrides it (used to check narrow-window layouts);
+/// anything unparsable or below the minimum window size falls back to the default.
+fn initial_window_size() -> (f32, f32) {
+    parse_window_size(std::env::var("MYXTERM_WINDOW").ok().as_deref()).unwrap_or((1180.0, 760.0))
+}
+
+fn parse_window_size(v: Option<&str>) -> Option<(f32, f32)> {
+    let (w, h) = v?.trim().split_once(['x', 'X'])?;
+    let (w, h) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
+    (w.is_finite()
+        && h.is_finite()
+        && (480.0..=10_000.0).contains(&w)
+        && (300.0..=10_000.0).contains(&h))
+    .then_some((w, h))
+}
+
 /// Process start, for `MYXTERM_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
 pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
@@ -245,7 +261,8 @@ fn main() {
             text_input::bind_keys(cx);
             menus(cx);
             cx.on_action(|_: &Quit, cx| cx.quit());
-            let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
+            let (w, h) = initial_window_size();
+            let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
@@ -271,5 +288,16 @@ mod tests {
     fn every_shortcut_parses_on_this_platform() {
         assert!(super::key_bindings().len() > 20);
         assert!(super::text_input::key_bindings().len() > 10);
+    }
+
+    #[test]
+    fn window_size_override_is_validated() {
+        use super::parse_window_size as p;
+        assert_eq!(p(Some("820x560")), Some((820.0, 560.0)));
+        assert_eq!(p(Some(" 1280 X 800 ")), Some((1280.0, 800.0)));
+        assert_eq!(p(Some("100x100")), None, "below the minimum window size");
+        assert_eq!(p(Some("NaNx500")), None);
+        assert_eq!(p(Some("wide")), None);
+        assert_eq!(p(None), None);
     }
 }
