@@ -36,6 +36,7 @@ recommended option for each open decision. The owner can reverse any of these at
 | 9 | Palette shortcut / concept method | Ctrl+Shift+K; three configurations of one skeleton | Owner |
 | 10 | Hosts start screen (DES-004) | **Pinned Hosts tab is the start screen**; cards use kind icons, not coloured initials (Fable §1.5); demo inventory (`MYXTERM_DEMO=1`, RFC 5737 addresses) for all screenshots | Claude (autonomy grant) + Fable |
 | 11 | Lab testing scope | Only **key-based** access from the dev Mac. Lab passwords are not used by Claude (no password entry into tools, never stored in the repo or memory). No lab device configuration changes | Claude (autonomy grant) |
+| 12 | cargo-deny vs GPUI (ADR-0002) | Allow exactly the Zed git sources GPUI pins (zed, font-kit, oo7); internal path deps are not wildcards; `unmaintained = "workspace"` (vulnerabilities/unsound/yanked still fail for all crates; transitive unmaintained notices via GPUI reviewed at each re-pin) | Claude (autonomy grant) |
 
 ## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
 - Generate and hold the update-signing root and release keys (needed at T4.4 / first release).

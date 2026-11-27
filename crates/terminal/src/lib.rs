@@ -533,16 +533,19 @@ mod tests {
             let _ = tx.send(n);
         })
         .expect("spawn");
-        let mut saw_damage = false;
+        // The child can exit before its output is read (seen on Linux): the engine then reports
+        // `Exited` first and drains the PTY into a final `Damage`. Wait for both, in either order.
+        let (mut saw_damage, mut saw_exit) = (false, false);
         let deadline = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < deadline {
+        while Instant::now() < deadline && !(saw_damage && saw_exit) {
             match rx.recv_timeout(Duration::from_millis(200)) {
                 Ok(Notice::Damage) => saw_damage = true,
-                Ok(Notice::Exited) => break,
+                Ok(Notice::Exited) => saw_exit = true,
                 _ => {}
             }
         }
         assert!(saw_damage, "got a damage notice");
+        assert!(saw_exit, "got an exit notice");
     }
 
     #[test]
