@@ -133,6 +133,11 @@ pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLoc
 
 fn main() {
     STARTED.get_or_init(std::time::Instant::now);
+    // Prints and exits before any window or GPU work: CI's launch smoke check (the binary loads and links) on every OS.
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("{} {} ({})", about::NAME, about::version(), about::commit());
+        return;
+    }
     application()
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {

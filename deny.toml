@@ -121,6 +121,10 @@ allow-git = [
     # Zed's pinned forks that GPUI itself depends on (font loading; Linux secret service).
     "https://github.com/zed-industries/font-kit",
     "https://github.com/zed-industries/oo7",
+    # Linux display backends (gpui_platform `wayland` + `x11`): the wgpu revision GPUI renders with, and Zed's XIM
+    # (X11 input method) fork. Both pinned by GPUI's own Cargo.toml at the same Zed revision.
+    "https://github.com/gfx-rs/wgpu",
+    "https://github.com/zed-industries/xim-rs",
 ]
 
 [sources.allow-org]
