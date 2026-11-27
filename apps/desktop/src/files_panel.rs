@@ -1103,7 +1103,7 @@ fn keycap(k: &'static str) -> gpui::Div {
 }
 
 /// Tooltip: one line of text plus optional keycaps, on the raised plane.
-struct Tip {
+pub(crate) struct Tip {
     text: SharedString,
     keys: &'static [&'static str],
 }
@@ -1133,7 +1133,7 @@ impl Render for Tip {
     }
 }
 
-fn tip(
+pub(crate) fn tip(
     text: impl Into<SharedString>,
     keys: &'static [&'static str],
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

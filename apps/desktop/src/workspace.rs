@@ -160,6 +160,8 @@ enum MenuTarget {
     Folder(Vec<String>),
     /// The "Import" button's source picker.
     Import,
+    /// The main menu (toolbar ☰): every command, grouped, with its shortcut. The only menu on Windows/Linux.
+    App,
 }
 
 #[derive(Clone, Copy)]
@@ -1371,6 +1373,161 @@ impl Workspace {
                 .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx)))
                 .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
         )
+        .child(div().flex_1().min_w(px(8.0)))
+        .child(self.toolbar(cx))
+    }
+
+    /// The command toolbar at the right of the tab bar (MobaXterm's ribbon, compact): split, layout, multi-input,
+    /// find, files, credentials, and the main menu, which also replaces the native menu bar on Windows/Linux.
+    fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        use crate::platform::keys;
+        let term = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => Some(t),
+            _ => None,
+        };
+        let panes = term.map_or(0, |t| t.panes.len());
+        let broadcast = term.is_some_and(|t| t.broadcast);
+        let btn = |id: &'static str,
+                   icon_name: &'static str,
+                   tip: &'static str,
+                   caps: &'static [&'static str],
+                   enabled: bool,
+                   active: Option<u32>,
+                   action: Box<dyn gpui::Action>,
+                   cx: &mut Context<Self>| {
+            div()
+                .id(id)
+                .size(px(28.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(5.0))
+                .when_some(active, |d, col| {
+                    d.bg(c(if col == color::WARN {
+                        color::HOVER
+                    } else {
+                        color::SELECTED
+                    }))
+                    .border_1()
+                    .border_color(c(col))
+                })
+                .when(enabled, |d| {
+                    d.cursor_pointer()
+                        .hover(|s| s.bg(c(color::HOVER)))
+                        .on_click(cx.listener(move |_, _, window, cx| {
+                            window.dispatch_action(action.boxed_clone(), cx)
+                        }))
+                })
+                .tooltip(crate::files_panel::tip(tip, caps))
+                .child(icon(
+                    icon_name,
+                    16.0,
+                    match (enabled, active) {
+                        (false, _) => color::SEPARATOR_STRONG,
+                        (true, Some(col)) => col,
+                        (true, None) => color::TEXT_SECONDARY,
+                    },
+                ))
+        };
+        let sep = || div().w(px(1.0)).h(px(16.0)).mx_1().bg(c(color::SEPARATOR));
+        let has_term = term.is_some();
+        div()
+            .flex_none()
+            .h_full()
+            .pr_2()
+            .flex()
+            .items_center()
+            .gap(px(2.0))
+            .child(btn(
+                "tb-split-right",
+                "split-right",
+                "Split right",
+                keys(&["⌘", "D"], &["Alt", "⇧", "="]),
+                has_term,
+                None,
+                Box::new(SplitRight),
+                cx,
+            ))
+            .child(btn(
+                "tb-split-down",
+                "split-down",
+                "Split down",
+                keys(&["⌘", "⇧", "D"], &["Alt", "⇧", "-"]),
+                has_term,
+                None,
+                Box::new(SplitDown),
+                cx,
+            ))
+            .child(btn(
+                "tb-layout",
+                "grid",
+                "Change split layout (columns · rows · grid)",
+                &[],
+                panes > 1,
+                None,
+                Box::new(CycleLayout),
+                cx,
+            ))
+            .child(btn(
+                "tb-multi",
+                "multi-input",
+                "Multi-input: type in all panes of this tab",
+                keys(&["⌘", "⌥", "I"], &["Ctrl", "⇧", "I"]),
+                panes > 1,
+                broadcast.then_some(color::WARN),
+                Box::new(ToggleMultiInput),
+                cx,
+            ))
+            .child(sep())
+            .child(btn(
+                "tb-find",
+                "search",
+                "Find in scrollback",
+                keys(&["⌘", "F"], &["Ctrl", "⇧", "F"]),
+                has_term,
+                None,
+                Box::new(Find),
+                cx,
+            ))
+            .child(btn(
+                "tb-files",
+                "panel-right",
+                "Files panel (SFTP)",
+                keys(&["⌘", "⇧", "L"], &["Ctrl", "⇧", "L"]),
+                true,
+                self.files_open.then_some(color::ACCENT),
+                Box::new(ToggleFiles),
+                cx,
+            ))
+            .child(btn(
+                "tb-creds",
+                "key",
+                "Credentials",
+                &[],
+                true,
+                None,
+                Box::new(OpenCredentials),
+                cx,
+            ))
+            .child(sep())
+            .child(
+                div()
+                    .id("tb-menu")
+                    .size(px(28.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(5.0))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .tooltip(crate::files_panel::tip("All commands", &[]))
+                    .on_click(cx.listener(|ws, ev: &gpui::ClickEvent, _, cx| {
+                        let at = ev.position() + gpui::point(px(-300.0), px(16.0));
+                        ws.open_menu(MenuTarget::App, at, cx)
+                    }))
+                    .child(icon("menu", 16.0, color::TEXT_SECONDARY)),
+            )
     }
 
     fn status_bar(&self, cx: &App) -> impl IntoElement {
@@ -2789,6 +2946,200 @@ impl Workspace {
                             )),
                         );
                 }
+            }
+            MenuTarget::App => {
+                use crate::platform::key;
+                let section = |title: &'static str| {
+                    div()
+                        .px_3()
+                        .pt_2()
+                        .pb_1()
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(title)
+                };
+                let item = |id: &'static str,
+                            icon_name: &'static str,
+                            label: &'static str,
+                            shortcut: &'static str,
+                            action: Box<dyn gpui::Action>,
+                            cx: &mut Context<Self>| {
+                    Self::menu_item(id, icon_name, label.into(), false)
+                        .child(
+                            div()
+                                .ml_auto()
+                                .pl_4()
+                                .font_family(theme::MONO_FONT)
+                                .text_size(px(11.0))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(shortcut),
+                        )
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            window.dispatch_action(action.boxed_clone(), cx);
+                            cx.notify();
+                        }))
+                };
+                items = items
+                    .w(px(320.0))
+                    .child(section("SESSIONS"))
+                    .child(item(
+                        "a-new",
+                        "plus",
+                        "New session…",
+                        key("⌘N", "Ctrl+Shift+N"),
+                        Box::new(NewSession),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-connect",
+                        "bolt",
+                        "Quick connect…",
+                        key("⌘K", "Ctrl+Shift+K"),
+                        Box::new(QuickConnect),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-local",
+                        "terminal",
+                        "New local terminal",
+                        key("⌘T", "Ctrl+Shift+T"),
+                        Box::new(NewTab),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-hosts",
+                        "home",
+                        "Hosts",
+                        key("⌘⇧H", "Ctrl+Shift+H"),
+                        Box::new(ShowHosts),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-edit",
+                        "gear",
+                        "Edit selected session…",
+                        key("⌘E", "Ctrl+Shift+E"),
+                        Box::new(EditSession),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-actions",
+                        "list",
+                        "Session actions…",
+                        "⇧F10",
+                        Box::new(SessionActions),
+                        cx,
+                    ))
+                    .child(section("SPLIT VIEW"))
+                    .child(item(
+                        "a-split-r",
+                        "split-right",
+                        "Split right",
+                        key("⌘D", "Alt+Shift+="),
+                        Box::new(SplitRight),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-split-d",
+                        "split-down",
+                        "Split down",
+                        key("⌘⇧D", "Alt+Shift+-"),
+                        Box::new(SplitDown),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-layout",
+                        "grid",
+                        "Change split layout",
+                        "",
+                        Box::new(CycleLayout),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-next",
+                        "chevron-right",
+                        "Next pane",
+                        key("⌘]", "Alt+]"),
+                        Box::new(NextPane),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-multi",
+                        "multi-input",
+                        "Multi-input (all panes)",
+                        key("⌘⌥I", "Ctrl+Shift+I"),
+                        Box::new(ToggleMultiInput),
+                        cx,
+                    ))
+                    .child(section("VIEW"))
+                    .child(item(
+                        "a-find",
+                        "search",
+                        "Find in scrollback",
+                        key("⌘F", "Ctrl+Shift+F"),
+                        Box::new(Find),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-files",
+                        "panel-right",
+                        "Files panel",
+                        key("⌘⇧L", "Ctrl+Shift+L"),
+                        Box::new(ToggleFiles),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-sidebar",
+                        "sidebar",
+                        "Sessions sidebar",
+                        key("⌘B", "Ctrl+Shift+B"),
+                        Box::new(ToggleSidebar),
+                        cx,
+                    ))
+                    .child(section("TOOLS"))
+                    .child(item(
+                        "a-creds",
+                        "key",
+                        "Credentials",
+                        "",
+                        Box::new(OpenCredentials),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-imp-moba",
+                        "import",
+                        "Import MobaXterm sessions…",
+                        "",
+                        Box::new(ImportMobaXterm),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-imp-putty",
+                        "import",
+                        "Import PuTTY sessions…",
+                        "",
+                        Box::new(ImportPutty),
+                        cx,
+                    ))
+                    .child(item(
+                        "a-imp-crt",
+                        "import",
+                        "Import SecureCRT sessions…",
+                        "",
+                        Box::new(ImportSecureCrt),
+                        cx,
+                    ))
+                    .child(section("HELP"))
+                    .child(item(
+                        "a-about",
+                        "info",
+                        "About MyXterm",
+                        "",
+                        Box::new(OpenAbout),
+                        cx,
+                    ));
             }
             MenuTarget::Import => {
                 items = items
