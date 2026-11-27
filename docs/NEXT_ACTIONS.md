@@ -2,6 +2,20 @@
 
 Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
 
+## 2026-11-28 (UI/UX plan: phases A-D)
+Done: phase A (DES-007 leftovers), phase B (Fable R2 `docs/design/fable/PREMIUM_R2.md`: verdict "not premium yet"),
+R2 fixes 1-5, 7, 8 + signature S1 selection line, S2 hop chain, S3 ruled headers, outline/radius debt pass, list view;
+phase C so far: Settings tab (APP-007), toasts (APP-005). Commander agent still running (`feature/files-commander`).
+Next exact actions:
+1. Look at the list view on screen (committed b479629 while the screen was locked).
+2. R2 leftovers: grid/list toggle as a segmented control (D6); both filter fields as real TextInput (#10/#12);
+   empty states at 38 % (D18); About mono block; status bar prose in the UI font (D17); delete files_panel.rs
+   plate/keycap copies (after the Commander merge, same file); S4 band mark = owner identity decision (pending).
+3. Fable round 3 with terminal panes, splits, Files dock, palette, menus, sign-in card (launch with HOME pointing at an
+   empty folder so the shell prompt is neutral).
+4. Phase C rest: first-run screen (imports), density (compact/comfortable). Phase D: screenshot tests in CI,
+   a11y pass, UI_SPEC §19 usability tasks.
+
 ## 2026-11-28 (later): merged reconnect bar + SFTP auto-open; redesign parts 1-4 done
 Verified on the lab: Files opens by itself on system-ssh and built-in-engine tabs once SFTP is up, stays away on
 non-SSH tabs; reconnect bar (click, Enter) restarts the same pane. Running: Commander slice 1 agent
