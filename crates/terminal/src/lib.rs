@@ -115,6 +115,23 @@ struct Listener {
     clipboard: Arc<Mutex<Option<String>>>,
     /// Set on every output wakeup; tells an active find that its match count may be stale.
     output: Arc<AtomicBool>,
+    /// How the child exited (PTY sessions): "exit code 255", "killed by signal 9".
+    exit: Arc<Mutex<Option<String>>>,
+}
+
+/// "exit code N" or "killed by signal N" for a child's exit status.
+fn describe_exit(status: std::process::ExitStatus) -> String {
+    if let Some(code) = status.code() {
+        return format!("exit code {code}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(sig) = status.signal() {
+            return format!("killed by signal {sig}");
+        }
+    }
+    "exited".into()
 }
 
 impl EventListener for Listener {
@@ -127,7 +144,13 @@ impl EventListener for Listener {
             Event::Title(t) => (self.notify)(Notice::Title(t)),
             Event::ResetTitle => (self.notify)(Notice::Title(String::new())),
             Event::Bell => (self.notify)(Notice::Bell),
-            Event::Exit | Event::ChildExit(_) => (self.notify)(Notice::Exited),
+            Event::ChildExit(status) => {
+                if let Ok(mut e) = self.exit.lock() {
+                    *e = Some(describe_exit(status));
+                }
+                (self.notify)(Notice::Exited)
+            }
+            Event::Exit => (self.notify)(Notice::Exited),
             // Replies the terminal must send back to the application (DSR, DA, …).
             Event::PtyWrite(text) => match self.sender.get() {
                 Some(ReplySink::Pty(s)) => {
@@ -230,6 +253,8 @@ pub struct Session {
     output_since_find: Arc<AtomicBool>,
     /// Latest OSC 7 report (TERM-011); stays empty for stream sessions and on Windows.
     cwd: Arc<CwdSlot>,
+    /// The child's exit status, once it exited (PTY sessions).
+    exit: Arc<Mutex<Option<String>>>,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -243,15 +268,29 @@ impl Session {
         size: Size,
         notify: impl Fn(Notice) + Send + Sync + 'static,
     ) -> std::io::Result<Session> {
+        Session::spawn_seeded(cmd, size, &[], notify)
+    }
+
+    /// [`Session::spawn`] with `prelude` drawn into the new terminal before any of the child's output (the earlier
+    /// session's transcript after a reconnect, see [`reconnect_prelude`]). The prelude is parsed locally and never
+    /// sent to the child.
+    pub fn spawn_seeded(
+        cmd: &Command,
+        size: Size,
+        prelude: &[u8],
+        notify: impl Fn(Notice) + Send + Sync + 'static,
+    ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
         let clipboard = Arc::new(Mutex::new(None));
         let output_since_find = Arc::new(AtomicBool::new(false));
+        let exit = Arc::new(Mutex::new(None));
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
             clipboard: clipboard.clone(),
             output: output_since_find.clone(),
+            exit: exit.clone(),
         };
 
         let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
@@ -283,6 +322,8 @@ impl Session {
             ..Config::default()
         };
         let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        // Before the event loop starts: the child's first output lands after the prelude.
+        seed(&term, prelude);
         let cwd = CwdSlot::new();
         #[cfg(unix)]
         let pty = {
@@ -302,6 +343,7 @@ impl Session {
             find: Mutex::new(None),
             output_since_find,
             cwd,
+            exit,
         })
     }
 
@@ -313,21 +355,35 @@ impl Session {
         size: Size,
         notify: impl Fn(Notice) + Send + Sync + 'static,
     ) -> std::io::Result<Session> {
+        Session::spawn_stream_seeded(spec, size, &[], notify)
+    }
+
+    /// [`Session::spawn_stream`] with `prelude` drawn first (see [`Session::spawn_seeded`]).
+    pub fn spawn_stream_seeded(
+        spec: StreamSpec,
+        size: Size,
+        prelude: &[u8],
+        notify: impl Fn(Notice) + Send + Sync + 'static,
+    ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
         let clipboard = Arc::new(Mutex::new(None));
         let output_since_find = Arc::new(AtomicBool::new(false));
+        let exit = Arc::new(Mutex::new(None));
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
             clipboard: clipboard.clone(),
             output: output_since_find.clone(),
+            exit: exit.clone(),
         };
         let config = Config {
             scrolling_history: SCROLLBACK_LINES,
             ..Config::default()
         };
         let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        // Before the stream threads start (they connect first, so the remote's output always comes after it).
+        seed(&term, prelude);
         let (tx, rx) = std::sync::mpsc::sync_channel(INPUT_QUEUE);
         let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
         let handle = stream::start(spec, term.clone(), listener, size, tx, rx)?;
@@ -339,6 +395,7 @@ impl Session {
             find: Mutex::new(None),
             output_since_find,
             cwd: CwdSlot::new(),
+            exit,
         })
     }
 
@@ -374,13 +431,26 @@ impl Session {
         }
     }
 
-    /// Why a stream session ended (connect error, device unplugged, closed by the remote end). `None` while it
-    /// runs, and always for PTY sessions.
+    /// Why the session ended: for a stream, the connect error, device unplugged or closed by the remote end; for a
+    /// PTY, the child's exit status ("exit code 255"). `None` while it runs.
     pub fn exit_reason(&self) -> Option<String> {
         match &self.io {
-            Io::Pty { .. } => None,
+            Io::Pty { .. } => self.exit.lock().ok().and_then(|e| e.clone()),
             Io::Stream(h) => h.exit_reason(),
         }
+    }
+
+    /// Plain text of the scrollback and screen (soft-wrapped lines joined), for carrying into a reconnected
+    /// session ([`reconnect_prelude`]). Colours and attributes are not kept. On the alternate screen (vim, less)
+    /// this is that screen only. Bounded by [`SCROLLBACK_LINES`].
+    pub fn transcript(&self) -> String {
+        let t = self.term.lock();
+        let history = i32::try_from(t.grid().history_size()).unwrap_or(i32::MAX);
+        let bottom = i32::try_from(t.screen_lines()).unwrap_or(1) - 1;
+        t.bounds_to_string(
+            Point::new(Line(-history), Column(0)),
+            Point::new(Line(bottom), t.last_column()),
+        )
     }
 
     /// Bytes of input dropped because a stalled stream let the input queue fill (always 0 for PTY sessions).
@@ -658,6 +728,42 @@ impl Drop for Session {
     }
 }
 
+/// Parses `prelude` into the terminal locally (nothing is written to the child or stream).
+fn seed(term: &FairMutex<Term<Listener>>, prelude: &[u8]) {
+    if prelude.is_empty() {
+        return;
+    }
+    let mut parser: alacritty_terminal::vte::ansi::Processor = Default::default();
+    parser.advance(&mut *term.lock(), prelude);
+}
+
+/// Bytes that redraw an earlier session's `transcript` ([`Session::transcript`]) followed by a dim `marker` line,
+/// for [`Session::spawn_seeded`]. The transcript is reduced to printable text first: every control character except
+/// newline and tab is dropped, so nothing in it can act as an escape sequence or make the terminal answer (no
+/// replies reach the new session). Trailing blank lines are dropped; the marker is sanitised the same way.
+pub fn reconnect_prelude(transcript: &str, marker: &str) -> Vec<u8> {
+    fn clean(s: &str) -> String {
+        s.chars()
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+            .collect()
+    }
+    let text = clean(transcript);
+    let mut lines: Vec<&str> = text.split('\n').map(str::trim_end).collect();
+    while lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    let mut out = String::with_capacity(text.len() + lines.len() + marker.len() + 16);
+    for l in &lines {
+        out.push_str(l);
+        out.push_str("\r\n");
+    }
+    let marker = clean(marker).replace(['\n', '\t'], " ");
+    out.push_str("\x1b[2m");
+    out.push_str(&marker);
+    out.push_str("\x1b[0m\r\n");
+    out.into_bytes()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelectKind {
     Simple,
@@ -872,6 +978,83 @@ mod tests {
         s.selection_start(0, 0, SelectKind::Simple);
         s.selection_update(6, 0);
         assert_eq!(s.selection_text().as_deref(), Some("copy-me"));
+    }
+
+    #[test]
+    fn a_pty_exit_reports_the_exit_code() {
+        let (tx, rx) = mpsc::channel();
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), "exit 3".into()],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), move |n| {
+            let _ = tx.send(n);
+        })
+        .expect("spawn");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline && s.exit_reason().is_none() {
+            let _ = rx.recv_timeout(Duration::from_millis(100));
+        }
+        assert_eq!(s.exit_reason().as_deref(), Some("exit code 3"));
+    }
+
+    #[test]
+    fn prelude_is_printable_text_with_a_dim_marker() {
+        // ESC, BEL and other controls from the transcript can never become sequences in the new session.
+        let p = reconnect_prelude(
+            "ok line\n\x1b]52;c;ZXZpbA==\x07bad\x1b[2J\n\tindented   \n\n\n",
+            "— reconnected 14:03 —\x1b[31m",
+        );
+        let text = String::from_utf8(p).expect("utf-8");
+        assert_eq!(
+            text,
+            "ok line\r\n]52;c;ZXZpbA==bad[2J\r\n\tindented\r\n\x1b[2m— reconnected 14:03 —[31m\x1b[0m\r\n"
+        );
+        assert_eq!(text.matches('\x1b').count(), 2, "only the marker's own SGR");
+        assert_eq!(
+            reconnect_prelude("", "m"),
+            b"\x1b[2mm\x1b[0m\r\n".to_vec(),
+            "an empty transcript is just the marker"
+        );
+    }
+
+    #[test]
+    fn a_seeded_session_shows_the_old_transcript_then_the_new_output() {
+        let old = sh(r"printf 'before-drop one\nbefore-drop two\n'", size());
+        assert!(wait_for(&old, "before-drop two"));
+        let transcript = old.transcript();
+        assert!(
+            transcript.contains("before-drop one\nbefore-drop two"),
+            "{transcript:?}"
+        );
+        let prelude = reconnect_prelude(&transcript, "-- reconnected --");
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), "printf 'after-reconnect'; sleep 5".into()],
+            ..Default::default()
+        };
+        let new = Session::spawn_seeded(&cmd, size(), &prelude, |_| {}).expect("spawn");
+        assert!(wait_for(&new, "after-reconnect"));
+        let lines: Vec<String> = new
+            .snapshot(&Palette::default())
+            .lines
+            .into_iter()
+            .map(|l| l.text.trim_end().to_string())
+            .collect();
+        let at = |needle: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(needle))
+                .unwrap_or_else(|| panic!("{needle} missing: {lines:?}"))
+        };
+        assert!(at("before-drop one") < at("before-drop two"));
+        assert!(at("before-drop two") < at("-- reconnected --"));
+        assert!(at("-- reconnected --") < at("after-reconnect"));
+        // The marker is drawn dim.
+        let p = Palette::default();
+        let marker = &new.snapshot(&p).lines[at("-- reconnected --")];
+        assert_ne!(marker.runs[0].fg, p.foreground, "{:?}", marker.runs);
     }
 
     fn sh(script: &str, size: Size) -> Session {
