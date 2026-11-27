@@ -9,6 +9,8 @@ mod auth_card;
 mod backends;
 mod connect;
 mod credentials_view;
+mod file_conn;
+mod file_list;
 mod files_auto;
 mod files_panel;
 mod keys;

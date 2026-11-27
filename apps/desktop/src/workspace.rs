@@ -4,6 +4,7 @@ use crate::about::{self, AboutView};
 use crate::assets::icon;
 use crate::connect::{self, SshTarget};
 use crate::credentials_view::CredentialsView;
+use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
 use crate::nettools_view::NettoolsView;
 use crate::session_editor::{EditorEvent, SessionEditor};
@@ -53,6 +54,9 @@ struct Pane {
     session: Option<String>,
     /// Files panel bound to this pane's host for its lifetime (created on first use, or by itself: files_auto).
     files: Option<Entity<FilesPanel>>,
+    /// The pane's SFTP connection (engine, queue, conflicts), shared by its Files dock and any Commander tab opened
+    /// from it (FTP_COMMANDER_R1 M2).
+    conn: Option<Entity<FileConn>>,
     /// Built-in-engine panes: the seat of the pane's connection, for Files over the same connection.
     link: Option<myxterm_sshterm::EngineLink>,
     /// The user toggled the Files dock on this pane ("Open Files automatically" mode only).
@@ -752,6 +756,7 @@ impl Workspace {
             view,
             session,
             files: None,
+            conn: None,
             link: None,
             dock: None,
         }
@@ -1298,9 +1303,16 @@ impl Workspace {
         };
         let link = pane.link.clone();
         let cwd = view.read(cx).cwd().cloned();
+        let fc = match &pane.conn {
+            Some(fc) => fc.clone(),
+            None => {
+                let fc = cx.new(|cx| FileConn::new(&target, link, env, cx));
+                pane.conn = Some(fc.clone());
+                fc
+            }
+        };
         let panel = cx.new(|cx| {
-            let mut panel = FilesPanel::new(&target, link, cx);
-            panel.set_environment(env, cx);
+            let mut panel = FilesPanel::new(fc, &target, cx);
             if let Some(wd) = cwd {
                 panel.set_terminal_cwd(wd, cx);
             }
