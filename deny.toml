@@ -1,0 +1,117 @@
+# cargo-deny configuration for MyXterm. DRAFT from task T1.4 (2026-11-27).
+#
+# Run from the repo root: `cargo deny check` (or `cargo deny check licenses`).
+# Background and per-dependency evidence: docs/research/DEPENDENCY_EVALUATION.md.
+#
+# Policy (THIRD_PARTY_LICENSES.md): MyXterm is distributed under Apache-2.0. Code
+# linked into our binaries must carry a permissive license, or MPL-2.0, which is
+# copyleft per file only (if we modify an MPL file we publish that file; using an
+# unmodified crate only requires notices and a pointer to its source).
+# GPL, AGPL and LGPL code is never linked into the binary. It may only ship as a
+# separate external program (for example `mosh-client`), and that is handled
+# outside cargo-deny.
+#
+# cargo-deny has a blind spot: it reads the license in a crate's Cargo.toml, so a
+# `-sys` crate that declares MIT but compiles in vendored C code under another
+# license passes this check. Those crates are banned by name in [bans] below, and
+# every `-sys` crate needs a manual review before it is added.
+
+[graph]
+# Check the dependency graph for every release target, not only the host.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+# Defaults: every vulnerability fails, and so do unmaintained/unsound/yanked
+# notices for crates in the graph. Add an `ignore` entry only together with an
+# ADR or a tracking issue that explains why, and give it a review date.
+ignore = []
+
+[licenses]
+# Anything not in this list is rejected. That includes GPL-2.0/3.0, AGPL-3.0,
+# LGPL-2.0/2.1/3.0, SSPL, BUSL, CC-BY-NC, and every LicenseRef-* (for example
+# Slint's royalty-free and commercial licenses).
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    # Mozilla root certificate list data, used by webpki-roots if we ever depend on it.
+    "CDLA-Permissive-2.0",
+    # File-level copyleft. Expected users: nucleo / nucleo-matcher (fuzzy matching),
+    # serialport (serial console). Rule: never vendor-and-modify an MPL file
+    # without publishing it; credit it in the About screen.
+    "MPL-2.0",
+]
+# Reject a license file that the scanner matches with less than 93 % confidence,
+# instead of trusting a guess.
+confidence-threshold = 0.93
+# Per-crate exceptions for licenses outside the allow-list. Each needs an ADR.
+exceptions = []
+# The list above is a policy, not a description of today's graph (only xtask exists),
+# so allowed-but-unused licenses are fine.
+unused-allowed-license = "allow"
+
+# Our own workspace crates are `publish = false`. They are Apache-2.0 through
+# `workspace.package.license`, and we still check them rather than skipping them.
+[licenses.private]
+ignore = false
+registries = []
+
+[bans]
+multiple-versions = "warn"
+# No `*` version requirements.
+wildcards = "deny"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+allow-workspace = false
+deny = [
+    # Declares MIT, but its `vendored` feature compiles in and statically links
+    # libssh, which is LGPL-2.1. A dynamically linked system libssh needs a
+    # separate ADR (LGPL relinking obligations).
+    { crate = "libssh-rs-sys", reason = "statically links LGPL-2.1 libssh; license metadata says MIT" },
+    { crate = "libssh-rs", reason = "wrapper for libssh-rs-sys (LGPL-2.1 libssh)" },
+    # Qt bindings: Qt is LGPL-3.0/GPL/commercial. Only an ADR can let these in.
+    { crate = "cxx-qt", reason = "Qt is LGPL-3.0/GPL/commercial; needs an ADR" },
+    { crate = "cxx-qt-lib", reason = "Qt is LGPL-3.0/GPL/commercial; needs an ADR" },
+    { crate = "qmetaobject", reason = "Qt is LGPL-3.0/GPL/commercial; needs an ADR" },
+]
+skip = []
+skip-tree = []
+
+[sources]
+# Only crates.io. A git dependency (for example GPUI, which is developed in the Zed
+# monorepo and whose crates.io release is from 2025-10-22) must be added to
+# `allow-git` below, pinned to a revision, by the ADR that accepts it.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[sources.allow-org]
+github = []
+gitlab = []
+bitbucket = []

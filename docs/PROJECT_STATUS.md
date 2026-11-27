@@ -24,25 +24,25 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 72 | 72 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P1 | 15 | 15 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P2 | 15 | 15 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| **All** | 102 | 102 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P0 | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P1 | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P2 | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| **All** | 159 | 159 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
 
-Verified per area: ai 0/1 · app 0/11 · appliances 0/1 · automation 0/3 · editor 0/2 · enterprise 0/4 · files 0/8 · incident 0/1 · monitoring 0/1 · protocols 0/8 · safety 0/2 · search 0/1 · serial 0/1 · servers 0/1 · sessions 0/8 · ssh 0/18 · terminal 0/21 · toolbox 0/2 · tunnels 0/2 · update 0/2 · vault 0/3 · workspaces 0/1.
+Verified per area: ai 0/1 · app 0/20 · appliances 0/1 · automation 0/3 · editor 0/4 · enterprise 0/7 · files 0/12 · incident 0/1 · monitoring 0/1 · protocols 0/11 · safety 0/3 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/17 · ssh 0/25 · terminal 0/33 · toolbox 0/5 · tunnels 0/3 · update 0/2 · vault 0/4 · workspaces 0/1.
 Verified features applicable per platform: macOS 0 · Windows 0 · Linux 0.
 
 ### Regression requirements (from `docs/bugs.toml`)
 
 | Total | Not implemented | Implemented | Passing | Failing | Not testable |
 |---|---|---|---|---|---|
-| 25 | 25 | 0 | 0 | 0 | 0 |
+| 57 | 57 | 0 | 0 | 0 | 0 |
 
 ### Defects (from `docs/bugs.toml`)
 
 | Source | Total | Confirmed | Open | Fixed | Critical/high open |
 |---|---|---|---|---|---|
-| MobaXterm research (MOBA-*) | 0 | 0 | 0 | 0 | 0 |
+| MobaXterm research (MOBA-*) | 140 | 9 | 140 | 0 | 60 |
 | MyXterm (BUG-*) | 0 | 0 | 0 | 0 | 0 |
 <!-- status:end -->
 

@@ -1,17 +1,19 @@
 # Next actions
 
-Last updated: 2026-11-27 after T0.3 (Claude Code session).
+Last updated: 2026-11-27, M00 complete (Claude Code session, autonomy grant active).
 
 ## Done
-- T0.1 environment + Rust toolchain · T0.2 repo, Apache-2.0, project docs, labels, milestones · T0.3 state system (`cargo xtask status`, features.toml, bugs.toml, PROJECT_STATUS.md, ENGINEERING_RULES.md).
+- **M00 Bootstrap**: T0.1 environment + Rust toolchain · T0.2 repo, Apache-2.0, docs, labels, milestones · T0.3 `cargo xtask status`, features/bugs TOML · T0.4 review template, folders, how-to.
 
-## Exact next task
-**T0.4 Fable collaboration protocol** (`prompts/tasks/M00_bootstrap.md`): `docs/reviews/TEMPLATE.md`, folders `docs/reviews/{architecture,design,security,performance,releases}/`,
-how-to-invoke section in `docs/reviews/FABLE_COLLABORATION.md`. Small; then **M00 is complete**.
+## Now: M01 Research (parallel subagents) + T3.0 design research
+| Card | Output | Data fragment (merged by the main session) |
+|---|---|---|
+| T1.1 MobaXterm feature inventory | `docs/research/MOBAXTERM_FEATURE_MATRIX.md` | `docs/research/data/mobaxterm_features.toml` |
+| T1.2 Known bugs & pain points | `docs/research/MOBAXTERM_BUG_DATABASE.md`, `USER_PAIN_POINTS.md` | `docs/research/data/mobaxterm_bugs.toml` |
+| T1.3 Competitive analysis | `docs/research/COMPETITIVE_ANALYSIS.md` | — |
+| T1.4 Dependency & license evaluation | `docs/research/DEPENDENCY_EVALUATION.md`, `PLATFORM_GAPS.md`, `deny.toml` draft | — |
+| T3.0 Design research | `docs/design/DESIGN_RESEARCH.md` + companion docs | — |
+Subagents write fragment files, never `docs/features.toml`/`docs/bugs.toml` directly (avoids concurrent edits); the main session merges them and runs `cargo xtask status`.
 
-## After M00
-M01 research cards T1.1–T1.4 in parallel (subagents), plus design research T3.0 (stack-independent), then T1.5 requirements freeze (Fable gate).
-Start `colima` before T2.4.
-
-## Owner input pending
-See `docs/ACCESS_STATUS.md` → Open owner decisions. Nothing blocks T0.4.
+## Then
+T1.5 requirements freeze (Fable gate) → M02 bake-off (start `colima` before T2.4).

@@ -23,6 +23,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §2; M04 T4.3"
 
 [[feature]]
@@ -32,6 +33,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §9; M03 T3.2"
 
 [[feature]]
@@ -41,6 +43,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §2, §9"
 
 [[feature]]
@@ -50,6 +53,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §3, §6"
 
 [[feature]]
@@ -77,6 +81,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §5; mandate §20"
 
 [[feature]]
@@ -95,6 +100,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §6"
 
 [[feature]]
@@ -113,6 +119,7 @@ area = "app"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "DES-001 R2 §2h; mandate §27"
 
 [[feature]]
@@ -122,6 +129,7 @@ area = "update"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "docs/architecture/UPDATE_SYSTEM.md; M04 T4.4"
 
 [[feature]]
@@ -141,6 +149,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.1"
 
 [[feature]]
@@ -150,6 +159,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.2; PERFORMANCE_BUDGET"
 
 [[feature]]
@@ -159,6 +169,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.3; UI_SPEC §3"
 
 [[feature]]
@@ -168,6 +179,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.3"
 
 [[feature]]
@@ -177,6 +189,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "PERFORMANCE_BUDGET rule 4"
 
 [[feature]]
@@ -186,6 +199,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.4"
 
 [[feature]]
@@ -195,6 +209,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.4"
 
 [[feature]]
@@ -213,6 +228,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §5"
 
 [[feature]]
@@ -222,6 +238,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §16"
 
 [[feature]]
@@ -240,6 +257,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M05 T5.3"
 
 [[feature]]
@@ -259,6 +277,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "DES-001 R2 §2a"
 
 [[feature]]
@@ -268,6 +287,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "DES-001 R2 §2c"
 
 [[feature]]
@@ -277,6 +297,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "DES-001 R2 §2d"
 
 [[feature]]
@@ -304,6 +325,7 @@ area = "terminal"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §9"
 
 # ---------- SSH ----------
@@ -314,6 +336,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.1"
 
 [[feature]]
@@ -323,6 +346,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.1; DES-001 R1 §2.26"
 
 [[feature]]
@@ -332,6 +356,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.2"
 
 [[feature]]
@@ -341,6 +366,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.2"
 
 [[feature]]
@@ -350,6 +376,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.2"
 
 [[feature]]
@@ -359,6 +386,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.2"
 
 [[feature]]
@@ -368,6 +396,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.2; DES-001 R2 §2b"
 
 [[feature]]
@@ -377,6 +406,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.2; UI_SPEC §11"
 
 [[feature]]
@@ -386,6 +416,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.4"
 
 [[feature]]
@@ -395,6 +426,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.4"
 
 [[feature]]
@@ -413,6 +445,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.5"
 
 [[feature]]
@@ -422,6 +455,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §3; REG-008"
 
 [[feature]]
@@ -431,6 +465,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "DES-001 R2 §2b"
 
 [[feature]]
@@ -440,6 +475,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M02 T2.4; M11 T11.6"
 
 [[feature]]
@@ -449,6 +485,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "PERF-001 §7.5"
 
 [[feature]]
@@ -458,6 +495,7 @@ area = "ssh"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.4"
 
 [[feature]]
@@ -467,6 +505,7 @@ area = "ssh"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.2"
 
 [[feature]]
@@ -476,6 +515,7 @@ area = "vault"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.3"
 
 [[feature]]
@@ -485,6 +525,7 @@ area = "vault"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.3; REG-022"
 
 [[feature]]
@@ -494,6 +535,7 @@ area = "vault"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M06 T6.3"
 
 # ---------- Files ----------
@@ -504,6 +546,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.1"
 
 [[feature]]
@@ -513,6 +556,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.1; REG-017"
 
 [[feature]]
@@ -522,6 +566,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.3; UI_SPEC §3"
 
 [[feature]]
@@ -531,6 +576,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.3; mandate §14"
 
 [[feature]]
@@ -540,6 +586,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "mandate §14"
 
 [[feature]]
@@ -549,6 +596,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.4a; REG-010"
 
 [[feature]]
@@ -558,6 +606,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.2"
 
 [[feature]]
@@ -577,6 +626,7 @@ area = "tunnels"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M09 T9.1; REG-012"
 
 [[feature]]
@@ -595,6 +645,7 @@ area = "serial"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M09 T9.1b; DES-001 R2 §1.1"
 
 # ---------- Sessions & workspaces ----------
@@ -605,6 +656,7 @@ area = "sessions"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M07 T7.1"
 
 [[feature]]
@@ -614,6 +666,7 @@ area = "sessions"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M07 T7.1"
 
 [[feature]]
@@ -623,6 +676,7 @@ area = "sessions"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §7"
 
 [[feature]]
@@ -632,6 +686,7 @@ area = "sessions"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §15"
 
 [[feature]]
@@ -651,6 +706,7 @@ area = "sessions"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M07 T7.2"
 
 [[feature]]
@@ -660,6 +716,7 @@ area = "sessions"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M07 T7.2"
 
 [[feature]]
@@ -669,6 +726,7 @@ area = "sessions"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M07 T7.2"
 
 [[feature]]
@@ -678,6 +736,7 @@ area = "workspaces"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M07 T7.3; DES-001 R2 §2g"
 
 [[feature]]
@@ -696,6 +755,7 @@ area = "safety"
 tier = "P0"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "UI_SPEC §5"
 
 # ---------- P1 ----------
@@ -706,6 +766,7 @@ area = "editor"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.4"
 
 [[feature]]
@@ -715,6 +776,7 @@ area = "editor"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M08 T8.4; M11 T11.3"
 
 [[feature]]
@@ -724,6 +786,7 @@ area = "automation"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M09 T9.2"
 
 [[feature]]
@@ -742,6 +805,7 @@ area = "automation"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M09 T9.3"
 
 [[feature]]
@@ -751,6 +815,7 @@ area = "protocols"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.1"
 
 [[feature]]
@@ -760,6 +825,7 @@ area = "protocols"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.2"
 
 [[feature]]
@@ -769,6 +835,7 @@ area = "toolbox"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M11 T11.1"
 
 [[feature]]
@@ -787,6 +854,7 @@ area = "search"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M11 T11.5"
 
 [[feature]]
@@ -805,6 +873,7 @@ area = "enterprise"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "pro"
 source = "UI_SPEC §5; M12 T12.1"
 
 [[feature]]
@@ -814,6 +883,7 @@ area = "terminal"
 tier = "P1"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "DES-001 R2 §1.1"
 
 # ---------- P2 ----------
@@ -824,6 +894,7 @@ area = "protocols"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.3"
 
 [[feature]]
@@ -833,6 +904,7 @@ area = "protocols"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.3"
 
 [[feature]]
@@ -842,6 +914,7 @@ area = "protocols"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.2"
 
 [[feature]]
@@ -851,6 +924,7 @@ area = "protocols"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.4"
 
 [[feature]]
@@ -860,6 +934,7 @@ area = "protocols"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.4"
 
 [[feature]]
@@ -869,6 +944,7 @@ area = "protocols"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M10 T10.5"
 
 [[feature]]
@@ -878,6 +954,7 @@ area = "servers"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M11 T11.4"
 
 [[feature]]
@@ -887,6 +964,7 @@ area = "monitoring"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M11 T11.2"
 
 [[feature]]
@@ -914,6 +992,7 @@ area = "enterprise"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M12 T12.2"
 
 [[feature]]
@@ -923,6 +1002,7 @@ area = "enterprise"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "both"
 source = "M12 T12.3"
 
 [[feature]]
@@ -932,6 +1012,7 @@ area = "enterprise"
 tier = "P2"
 status = "planned"
 test_status = "none"
+mobaxterm = "pro"
 source = "M12 T12.1"
 
 [[feature]]
@@ -942,3 +1023,632 @@ tier = "P2"
 status = "planned"
 test_status = "none"
 source = "M12 T12.4"
+
+# ---------- From the MobaXterm inventory (T1.1, 2026-11-27; docs/research/MOBAXTERM_FEATURE_MATRIX.md) ----------
+
+[[feature]]
+id = "APP-101"
+name = "Portable mode: run from a folder/USB stick without install or admin rights; config and data beside the binary"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/"
+notes = "MobaXterm ships a portable single-exe edition. macOS: relocatable .app with --data-dir; Linux: AppImage/tarball; Windows: zip. Secrets still only in OS keychain (portable vault file opt-in per VAULT-002)."
+
+[[feature]]
+id = "APP-102"
+name = "Native signed installers and packages per OS (MSI/MSIX, DMG/pkg, deb/rpm/AppImage/Flatpak) with locked-down install-dir permissions"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions."
+
+[[feature]]
+id = "APP-103"
+name = "Configurable profile/data location (CLI flag, env var, portable dir), incl. read-only shared config"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_7"
+notes = "Equivalent of MobaXterm -i <ini> (local, UNC or HTTP URL) and persistent-home setting. Remote URL config should be read-only + signed (see SESS-108)."
+
+[[feature]]
+id = "APP-104"
+name = "Automatic versioned config/session-store backups (last N snapshots, verified writes) with one-click restore"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm keeps the last 16 INI versions in a backup zip and verifies writes (changelog 7.1, 9.2, 10.7). Data-integrity priority."
+
+[[feature]]
+id = "APP-105"
+name = "Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle."
+
+[[feature]]
+id = "APP-106"
+name = "Opt-in application debug log with redaction, rotation and policy kill-switch"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm -log switch; Customizer can disable the debug log (26.5). Never log secrets."
+
+[[feature]]
+id = "APP-107"
+name = "System tray / menu-bar presence and global show/hide hotkey; start hidden"
+area = "app"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3; https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm Ctrl+M show/hide, -hideterm. Linux tray support varies by desktop (StatusNotifier); Wayland global hotkeys need portal support."
+
+[[feature]]
+id = "APP-108"
+name = "Offline built-in help and documentation viewer (no network)"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm -doc / Ctrl+Shift+H embedded help; Quick-connect 'Help' (26.0)."
+
+[[feature]]
+id = "APP-109"
+name = "OS file-manager integration: 'Open MyXterm here' and 'Edit/Compare with MyXterm' (Explorer, Finder Services, Nautilus/Dolphin)"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_1; https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm -installshellext, Explorer right-click 'Start MobaXterm here', edit/compare from Explorer (21.4). Opt-in, never installed silently."
+
+[[feature]]
+id = "TERM-101"
+name = "Quake-style drop-down terminal on a global hotkey (optional floating window)"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm popup console Ctrl+Alt+M (10.0, floating mode 25.4). Wayland: needs global-shortcut portal; may be unavailable."
+
+[[feature]]
+id = "TERM-102"
+name = "xterm-compatible emulation baseline: truecolor/256-colour, mouse reporting modes, alt screen toggle, focus events, cursor styles, conformance suite (vttest/esctest)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_5"
+notes = "MobaXterm: PuTTY-based engine, 24-bit colour (8.3), alt-screen toggle (24.0), hollow cursor on blur (26.0). No existing feature row covered emulation conformance itself."
+
+[[feature]]
+id = "TERM-103"
+name = "Per-pane font zoom (Ctrl/Cmd +/-/0, Ctrl+wheel), live cols×rows tooltip while resizing, optional fixed rows×cols geometry"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm changelog 8.0, 8.1, 8.3, 21.2."
+
+[[feature]]
+id = "TERM-104"
+name = "Paste pacing for slow devices: per-line / per-chunk delay and wait-for-echo mode"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_9"
+notes = "MobaXterm 'Paste delay' per session (docs §4.9, changelog 9.2). Critical for serial consoles and network gear."
+
+[[feature]]
+id = "TERM-105"
+name = "Close guards: confirm closing a tab/window with a running process or live remote session; per-session 'prevent close' flag"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+notes = "MobaXterm 'Show confirmation on terminal exit' and telnet 'Prevent MobaXterm from closing' (docs §3.2, §4.2)."
+
+[[feature]]
+id = "TERM-106"
+name = "Save/export scrollback or selection to file (plain, ANSI, HTML) and print"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+notes = "MobaXterm Ctrl+Shift+S save terminal text, Ctrl+Shift+P print (docs §5.3)."
+
+[[feature]]
+id = "TERM-107"
+name = "Auto-detect URLs, file paths and IPs in plain output; Ctrl/Cmd+click opens with scheme confirmation"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_2"
+notes = "MobaXterm Ctrl+click opens files/dirs/URLs (docs §2.2), URLs underlined (11.0), URL detection in auth prompts (26.6). Complements TERM-008 (OSC 8)."
+
+[[feature]]
+id = "TERM-108"
+name = "Live per-pane overrides (font, charset, colours, highlighting, read-only) from the pane context menu without reconnect"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm right-click menu reconfigures the running terminal (8.0); 'Live terminal configuration' (23.3)."
+
+[[feature]]
+id = "TERM-109"
+name = "Bell handling: visual/audible/badge/notification per session, rate-limited, never steals focus"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-configuration-settings/"
+notes = "MobaXterm BellSound/BellFlash INI keys (blog: configuration settings). UI_SPEC §8 lists bell 2.15 in P0 but features.toml had no row."
+
+[[feature]]
+id = "TERM-110"
+name = "Tab-title policy: session name vs remote OSC title, lock title, rate-limit title updates"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_11"
+notes = "MobaXterm 'Lock terminal title' (docs §4.11) and title-flood fix CVE-2021-28847 (21.0). Identity strip stays authoritative regardless of title."
+
+[[feature]]
+id = "TERM-111"
+name = "Auto-detected local shell profiles (WSL distros, Git-Bash, MSYS2, Cygwin, PowerShell 7/5, cmd, zsh/fish/nushell) with default-shell picker"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells."
+
+[[feature]]
+id = "TERM-112"
+name = "Elevated local shell launcher (Windows UAC 'Run as administrator'; sudo-aware on macOS/Linux) with a distinct identity-strip state"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm Tools menu: CMD / PowerShell as admin (8.0, 21.0). Customizer can disable it (24.3)."
+
+[[feature]]
+id = "SAFE-101"
+name = "Paste risk analysis: homoglyphs, zero-width/non-breaking spaces, curl|sh, writes to shell profiles, extraction to /; editable preview"
+area = "safety"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 26.2 'malicious paste' warning (Home and Pro). Extends TERM-009."
+
+[[feature]]
+id = "SSH-101"
+name = "Per-session remote startup command / exec mode with 'keep session open after command' option and safe variable expansion"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+notes = "MobaXterm SSH 'Execute command' + 'Do not exit after command ends' (docs §4.1); %USERNAME% expansion (21.0)."
+
+[[feature]]
+id = "SSH-102"
+name = "SSH compression toggle per session (zlib@openssh.com)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+notes = "MobaXterm SSH 'Compression' (docs §4.1)."
+
+[[feature]]
+id = "SSH-103"
+name = "Locale and environment forwarding (SendEnv LANG/LC_*, custom env vars) per session"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+notes = "MobaXterm 'Adapt locales on remote server' (docs §4.1)."
+
+[[feature]]
+id = "SSH-104"
+name = "Built-in key agent: load selected keys at startup, per-use confirmation prompt, lifetime, forwardable; coexists with OS agents"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm MobAgent (8.2), confirm-before-use (21.5), smart card in agent (26.4). Keys stay locked in OS keychain until use."
+
+[[feature]]
+id = "SSH-105"
+name = "Smart-card / PIV / PKCS#11 and OS certificate-store (CAPI/CNG, macOS CryptoTokenKit) SSH authentication with a token manager (list certs, copy OpenSSH public key)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-use-smartcards/"
+notes = "MobaXterm 26.4 smart-card auth via Microsoft CryptoAPI only; blog says FIDO and PKCS certificates are not supported. We should support PKCS#11 on all OSes plus CAPI/CNG on Windows."
+
+[[feature]]
+id = "SSH-106"
+name = "Per-session algorithm preference ordering (KEX, host-key, cipher, MAC) incl. post-quantum hybrids (mlkem768x25519-sha256, sntrup761x25519) and 'don't advertise known host-key algs'"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred."
+
+[[feature]]
+id = "SSH-107"
+name = "PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1)."
+
+[[feature]]
+id = "SESS-101"
+name = "Local command/script session type (program + args + cwd + env in a tab; open local file/folder with a chosen program)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm 'Custom shell script' bookmarks (docs §5.4) and 'File/Folder' session type (9.0, 20.3). Structured args only, never shell-interpolated."
+
+[[feature]]
+id = "SESS-102"
+name = "Open all sessions of a folder/tag/selection at once (confirmation above N, staggered connect)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+notes = "MobaXterm right-click folder launches many sessions (docs §1.2, 4.0)."
+
+[[feature]]
+id = "SESS-103"
+name = "Launch sessions from OS entry points: desktop shortcut / .desktop file / Dock & taskbar jump list, and portable session files"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+notes = "MobaXterm desktop shortcut per session or group (docs §1.2), save session to a file and double-click to launch (6.x)."
+
+[[feature]]
+id = "SESS-104"
+name = "Session tree shows open/connected state; click jumps to the existing tab(s) instead of opening a duplicate"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 26.1 green dots + jump-to-tab."
+
+[[feature]]
+id = "SESS-105"
+name = "Per-session and per-folder icons (built-in set + custom PNG/SVG import), exported with sessions"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm custom session icons (10.0, 22.0, 26.1; Customizer/shared sessions)."
+
+[[feature]]
+id = "SESS-106"
+name = "Duplicate tab (reusing the authenticated transport where allowed) and clone a saved session"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+notes = "MobaXterm Ctrl+Shift+U duplicate tab (docs §5.3); startup macro kept on duplicate (26.6)."
+
+[[feature]]
+id = "SESS-107"
+name = "Import from mRemoteNG, SuperPuTTY, PuTTY Connection Manager, Devolutions RDM and Exceed (.xs), keeping folder structure"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 7.4 (mRemoteNG), 7.7 (PuttyCM, folder structure), 8.5 (Exceed), 10.4 (SuperPuTTY), 26.0 (RDM). mRemoteNG and RDM matter most; Exceed is P2-level."
+
+[[feature]]
+id = "SESS-108"
+name = "Linked session sources over HTTPS/SFTP (read-only by default, pinned/signed, cached for offline, auto-refresh with change badge)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/configure-shared-sessions/"
+notes = "MobaXterm shared sessions back ends: shared folder, HTTP(S), FTP(S), SSH/SFTP; auto-refresh + green refresh icon (docs §5.5, 23.1). We drop FTP."
+
+[[feature]]
+id = "SESS-109"
+name = "Session field variables (${local_user}, ${session}, ${host}, env) in usernames, commands, log paths and startup folders"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm %UserName%, %ComputerName%, %CurrentDrive% etc. (7.2, 21.0, 26.6 _Username_)."
+
+[[feature]]
+id = "VAULT-101"
+name = "Named reusable credentials referenced by many sessions (one update rotates all), per-user values for shared sessions"
+area = "vault"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html; https://blog.mobatek.net/post/configure-shared-sessions/"
+notes = "MobaXterm shared credentials (8.0), different credentials for same host+login (23.4), per-user credential prompt for shared sessions (blog)."
+
+[[feature]]
+id = "XFER-101"
+name = "In-band ZMODEM/XMODEM/YMODEM transfers (rz/sz) in SSH, telnet and serial terminals"
+area = "files"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm experimental Z-modem (8.6) via lrzsz plugin. Needed for serial-only devices (firmware/config upload)."
+
+[[feature]]
+id = "XFER-102"
+name = "Transfer conflict policy: ask / overwrite / skip / rename / newer-only, apply-to-all, with preview of what will be replaced"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 26.4 overwrite confirmation in SSH browser."
+
+[[feature]]
+id = "XFER-103"
+name = "ASCII/text transfer mode with line-ending conversion (FTP TYPE A; opt-in for SFTP)"
+area = "files"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_6"
+notes = "MobaXterm FTP/SFTP 'ASCII mode' (docs §4.6, §4.7). Off by default; warn on binary."
+
+[[feature]]
+id = "SFTP-101"
+name = "Privileged browsing: sudo-elevated SFTP subsystem (sudo -n sftp-server) with a loud 'elevated' indicator"
+area = "files"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm SSH-browser SUDO mode, SCP only (9.4)."
+
+[[feature]]
+id = "TUN-101"
+name = "Jump-host transport for non-SSH sessions (telnet, RDP, VNC, raw TCP/serial-over-TCP) via ephemeral loopback forwards"
+area = "tunnels"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/ssh-tunnels-and-port-forwarding/"
+notes = "MobaXterm 'Connect through SSH gateway' works for SSH, Telnet, RDP, VNC (docs §4.10, blog SSH tunnels; multi-hop 20.3)."
+
+[[feature]]
+id = "SER-101"
+name = "Serial over named pipe / Unix socket / pty (VM consoles: Hyper-V, VMware, QEMU, virtual COM)"
+area = "serial"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 20.3 named pipe instead of COM port."
+
+[[feature]]
+id = "PROTO-101"
+name = "rlogin/rsh sessions (legacy clear-text; disabled unless enabled; PROD warning; policy-lockable)"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_2"
+notes = "MobaXterm Rsh session type and rlogin (docs §1.2, §5.2)."
+
+[[feature]]
+id = "PROTO-102"
+name = "XDMCP launcher using the system X server (Xephyr/XQuartz/VcXsrv -query/-broadcast), no bundled X server"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_3"
+notes = "MobaXterm XDMCP session (docs §4.3). Clear-text protocol; warn and prefer SSH -X or VNC."
+
+[[feature]]
+id = "PROTO-103"
+name = "Azure Virtual Desktop / Entra ID web-account authentication for RDP"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 24.2 'web account' for RDP (AVD)."
+
+[[feature]]
+id = "SRV-101"
+name = "Embedded ephemeral SFTP server (key-only, loopback by default, LAN opt-in, auto-stop timer)"
+area = "servers"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+notes = "MobaXterm SSH/SFTP server in Services (docs §2.1, 6.1)."
+
+[[feature]]
+id = "TOOL-101"
+name = "LAN host discovery and TCP port scanner (rate-limited, MAC-vendor lookup, policy-disableable)"
+area = "toolbox"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm network scanner + ports scanner (7.0), MAC vendor lookup (26.0); Pro Customizer can disable both."
+
+[[feature]]
+id = "TOOL-102"
+name = "Packet capture launcher (tcpdump/dumpcap/pktmon) to pcapng, local and remote over SSH"
+area = "toolbox"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
+notes = "MobaXterm TCPCapture (docs §2.3, 11.1, 21.0). Requires capture privileges (Npcap on Windows, BPF on macOS)."
+
+[[feature]]
+id = "TOOL-103"
+name = "Local listening ports and connections view with owning process (helps tunnel conflicts)"
+area = "toolbox"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
+notes = "MobaXterm MobaListPorts (docs §2.3); Customizer can disable it (24.3)."
+
+[[feature]]
+id = "EDIT-101"
+name = "Find in files across a local or remote folder (streamed, cancellable, regex)"
+area = "editor"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm MobaFind / MobaTextEditor folder search (25.3)."
+
+[[feature]]
+id = "EDIT-102"
+name = "Folder/tree compare (local⇄remote or remote⇄remote, recursive, ignore rules, copy/delete actions)"
+area = "editor"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_4"
+notes = "MobaXterm MobaFoldersDiff and recursive MobaDiff (docs §2.4, 21.3, 22.0)."
+
+[[feature]]
+id = "API-101"
+name = "CLI launcher: open session/URI/workspace, new tab in running instance, run snippet, exit-when-done"
+area = "enterprise"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-command-lines/"
+notes = "MobaXterm -bookmark, -newtab, -exec, -runmacro, -openfolder, -exitwhendone (docs §5.4, blog command lines); livesession/createsession (26.0)."
+
+[[feature]]
+id = "ENT-101"
+name = "Organisation branding in managed deployments: welcome banner and logo via policy (no rebuild, no paid edition)"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
+notes = "MobaXterm Pro Customizer steps 1 and 4 (banner, logo)."
+
+[[feature]]
+id = "ENT-102"
+name = "Deployment kit: generate a pre-configured installer/portable bundle (MSI, pkg, deb/rpm) with policy, linked sessions and extensions from a saved profile"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
+notes = "MobaXterm Pro Customizer: generate MSI or portable exe, save/import .mxtpro (blog customize, 10.1, 20.4)."

@@ -1,0 +1,1695 @@
+# MobaXterm feature inventory fragment (T1.1), generated 2026-11-27.
+# Reference: MobaXterm 26.6 stable (2026-10-25); preview 26.6_Preview2 (2026-10-08).
+# Human-readable matrix: docs/research/MOBAXTERM_FEATURE_MATRIX.md
+# [[mapping]] = MobaXterm feature covered by an EXISTING features.toml row (merge: set/upgrade `mobaxterm`, append source/note).
+# [[feature]] = NEW rows using the features.toml schema; IDs numbered from 101 per prefix to avoid collisions.
+# Won't-do items are listed only in the Markdown matrix (no ID).
+
+[[mapping]]
+existing_id = "APP-011"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_1"
+note = "No background internet connections without consent"
+
+[[mapping]]
+existing_id = "UPD-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_1"
+note = "Updates only via manual 'Check for updates' menu entry (no automatic check)"
+
+[[mapping]]
+existing_id = "UPD-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Integrity check of bundled CygUtils archive before unpacking (CVE fix) (MobaXterm v26.5)"
+
+[[mapping]]
+existing_id = "SESS-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Home edition capped at 12 saved sessions (Pro unlimited)"
+
+[[mapping]]
+existing_id = "SESS-007"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-restore-settings/"
+note = "Export/import whole configuration as one file (.mobaconf), selectable parts, optional password"
+
+[[mapping]]
+existing_id = "APP-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Reset entire configuration or selected defaults (MobaXterm v21.0)"
+
+[[mapping]]
+existing_id = "APP-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Dark/light UI theme (native controls), tab style options (MobaXterm v12.4, v21.3)"
+
+[[mapping]]
+existing_id = "APP-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Icon themes (Flat / Crystal) and skins (MobaXterm v10.0)"
+
+[[mapping]]
+existing_id = "APP-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_7"
+note = "Interface scaling (-dpi switch, larger UI elements), per-monitor DPI handling"
+
+[[mapping]]
+existing_id = "APP-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_7"
+note = "Compact mode to maximise terminal area"
+
+[[mapping]]
+existing_id = "APP-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+note = "Fullscreen (F11); fullscreen a tab across all monitors (MobaXterm v24.2)"
+
+[[mapping]]
+existing_id = "APP-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "Detach tab to its own window, reattach, 'stay on top', real fullscreen"
+
+[[mapping]]
+existing_id = "SESS-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Home tab with recent sessions and quick search (MobaXterm v8.0)"
+
+[[mapping]]
+existing_id = "WS-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Recover sessions that were open in the previous instance (MobaXterm v9.4)"
+
+[[mapping]]
+existing_id = "APP-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "macOS/Linux use only through Wine/PlayOnMac/CrossOver (Windows-only product) (MobaXterm v20.4, v21.0)"
+
+[[mapping]]
+existing_id = "VAULT-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Store session passwords protected by a master password (Home since v20.0)"
+
+[[mapping]]
+existing_id = "VAULT-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_1"
+note = "Manage stored passwords (view/copy/delete entries) (MobaXterm v10.4)"
+
+[[mapping]]
+existing_id = "VAULT-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Remember master password on this computer; Windows Hello identity confirmation (MobaXterm v20.0, v25.4)"
+
+[[mapping]]
+existing_id = "VAULT-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Throttling after repeated wrong master passwords (MobaXterm v23.4)"
+
+[[mapping]]
+existing_id = "VAULT-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Save SSH key passphrases and proxy passwords in the vault (MobaXterm v8.1, v22.1)"
+
+[[mapping]]
+existing_id = "TERM-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "Tabbed terminal: new/close/cycle/rename tabs"
+
+[[mapping]]
+existing_id = "TERM-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Tab colours per tab or per session; pin tabs; close tabs left/right/inactive; new tab beside current; wheel-scroll tab bar (MobaXterm v11.0, v22.3, v23.4, v24.3, v24.4)"
+
+[[mapping]]
+existing_id = "TERM-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Tab activity dot, modified-title colour, red title on disconnect (MobaXterm v9.0)"
+
+[[mapping]]
+existing_id = "TERM-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "Split modes: 2 terminals (vertical/horizontal) or 4 terminals"
+
+[[mapping]]
+existing_id = "TERM-019"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Unicode 16 character widths; Nerd-font/powerline icon glyphs (MobaXterm v21.0, v25.0)"
+
+[[mapping]]
+existing_id = "TERM-019"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Font choice and size, 3 bundled terminal fonts, ligatures toggle, forced antialiasing (MobaXterm v8.2, v22.1)"
+
+[[mapping]]
+existing_id = "APP-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Colour schemes: customise, import/export themes, Monokai/Monochrome presets; bold-as-font/colour, blinking (MobaXterm v9.1, v22.1)"
+
+[[mapping]]
+existing_id = "TERM-016"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_6"
+note = "Charset per session/global incl. UTF-8 and 'use font encoding' (MobaXterm v21.0)"
+
+[[mapping]]
+existing_id = "TERM-016"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_9"
+note = "Backspace sends ^H or ^?"
+
+[[mapping]]
+existing_id = "TERM-016"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Terminal types (xterm, linux, Byobu, OpenVMS2 with PF1–PF4 keypad), answerback string, CR/LF on newline (MobaXterm v9.0, v22.3, v24.0, v26.4)"
+
+[[mapping]]
+existing_id = "TERM-016"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Expert terminal settings (global and per session) (MobaXterm v24.0)"
+
+[[mapping]]
+existing_id = "TERM-012"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/preview.html"
+note = "Ctrl+Alt acts as AltGr option; IME composition window inside the terminal (MobaXterm v24.0, v26.6)"
+
+[[mapping]]
+existing_id = "TERM-005"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-configuration-settings/"
+note = "Scrollback size per terminal (default 360 000 lines); clear scrollback (MobaXterm v8.4, v24.0)"
+
+[[mapping]]
+existing_id = "APP-009"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Scrollbar toggle; Shift+PgUp/PgDn/Home/End scrolling; configurable scroll modifier"
+
+[[mapping]]
+existing_id = "TERM-006"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+note = "Find in terminal with inline highlight (Ctrl+Shift+F, find next) (MobaXterm v8.2)"
+
+[[mapping]]
+existing_id = "TERM-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_6"
+note = "Selection: configurable double-click delimiters, rectangular (Alt+drag / Ctrl+Alt+click) (MobaXterm v8.0, v24.0)"
+
+[[mapping]]
+existing_id = "TERM-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Auto-copy on select (can be disabled), paste with right-click, Shift+Insert paste (MobaXterm v11.0, v24.0)"
+
+[[mapping]]
+existing_id = "TERM-009"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Warn before pasting multiple lines; bracketed-paste toggle; paste dialog accepts Return (MobaXterm v26.0, v26.3)"
+
+[[mapping]]
+existing_id = "TERM-014"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Log terminal output to a directory (global/per session), raw .log + clean .txt, custom file names with variables (MobaXterm v6.6, v8.0, v21.1)"
+
+[[mapping]]
+existing_id = "TERM-014"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Per-line timestamps in logs (ms precision); start/pause recording from context menu (MobaXterm v10.0, v22.0, v25.4)"
+
+[[mapping]]
+existing_id = "TERM-015"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/features.html"
+note = "Syntax highlighting presets (keywords, shell, Cisco/network, logs, Perl, SQL); URLs underlined (MobaXterm v8.5, v9.2, v24.0)"
+
+[[mapping]]
+existing_id = "HL-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Custom syntax-highlighting definition editor (MobaXterm v9.2)"
+
+[[mapping]]
+existing_id = "SAFE-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Read-only terminal toggle (MobaXterm v21.3)"
+
+[[mapping]]
+existing_id = "TERM-010"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Separation line between commands in the local terminal"
+
+[[mapping]]
+existing_id = "SSH-012"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_11"
+note = "Reconnection message at session end with configurable reconnect/save/exit keys (MobaXterm v22.2, v24.0)"
+
+[[mapping]]
+existing_id = "TERM-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_4"
+note = "Flicker-free main window option"
+
+[[mapping]]
+existing_id = "APP-009"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+note = "Tab navigation (Ctrl+Tab, Ctrl+Alt+Left/Right, Ctrl+Alt+F<n>)"
+
+[[mapping]]
+existing_id = "APP-009"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+note = "Configurable app shortcuts (new terminal, close tab, split modes Ctrl+Alt+1–4, new session, sidebar, find, quick connect, detach, duplicate…) (MobaXterm v8.6, v20.3)"
+
+[[mapping]]
+existing_id = "APP-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+note = "Show/hide sidebar (Ctrl+Shift+B)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_4"
+note = "Ctrl+Alt+End sends Ctrl+Alt+Del to RDP/VNC; Win key and Alt+Tab forwarding (MobaXterm v21.5, v22.1)"
+
+[[mapping]]
+existing_id = "TERM-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Shell session types: Bash, ZSH, Cmd, PowerShell 5/7, WSL distros, external Bash (Git-Bash, MSYS2, Cygwin) (MobaXterm v11.0, v21.0, v22.0, v22.2)"
+
+[[mapping]]
+existing_id = "TERM-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Native WSL integration incl. GUI apps and WSL2 monitoring (MobaXterm v11.0, v20.4)"
+
+[[mapping]]
+existing_id = "TERM-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+note = "Append Windows PATH to the shell environment; run native Windows programs"
+
+[[mapping]]
+existing_id = "TERM-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Docker / kubectl friendliness in local terminal (completion, TERM, DISPLAY) (MobaXterm v20.3)"
+
+[[mapping]]
+existing_id = "SESS-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+note = "Session types: SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL"
+
+[[mapping]]
+existing_id = "SESS-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/features.html"
+note = "Every started session saved to the sidebar tree"
+
+[[mapping]]
+existing_id = "SESS-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+note = "Folder tree: edit, delete, move, drag & drop, F2 rename, collapse all (MobaXterm v10.5, v26.2)"
+
+[[mapping]]
+existing_id = "SESS-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+note = "Launch sessions from web pages (URL protocol handler, -installprotohandler) (MobaXterm v6.2)"
+
+[[mapping]]
+existing_id = "SRCH-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Session comments, searchable from Quick connect (MobaXterm v9.4)"
+
+[[mapping]]
+existing_id = "APP-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Quick connect bar: find saved sessions, completion menu (MobaXterm v7.0, v26.0)"
+
+[[mapping]]
+existing_id = "SESS-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Quick connect accepts live 'ssh user@host' style commands (MobaXterm v26.0)"
+
+[[mapping]]
+existing_id = "SESS-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Copy settings from one session and paste onto a group (MobaXterm v22.0)"
+
+[[mapping]]
+existing_id = "SESS-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "User default presets for new sessions (save/edit) (MobaXterm v22.0)"
+
+[[mapping]]
+existing_id = "SSH-013"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "'Connect as…' right-click option on sessions (MobaXterm v6.x)"
+
+[[mapping]]
+existing_id = "TOOL-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Ping host from session context menu (PingCmd INI) (MobaXterm v10.0, v24.1)"
+
+[[mapping]]
+existing_id = "SESS-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_7"
+note = "Export sessions of a folder to a file / import into a folder (MobaXterm v4.0)"
+
+[[mapping]]
+existing_id = "SESS-006"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Import PuTTY sessions incl. keys conversion, proxy settings and Teleport jump hosts (MobaXterm v6.1, v25.1)"
+
+[[mapping]]
+existing_id = "SESS-008"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Import SecureCRT sessions preserving folders (MobaXterm v6.2, v6.6)"
+
+[[mapping]]
+existing_id = "SESS-007"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-import-csv/"
+note = "Import sessions from a CSV file with column auto-recognition and remapping (MobaXterm v26.0)"
+
+[[mapping]]
+existing_id = "SESS-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Script converting a plain server list to sessions (MobaXterm v8.1)"
+
+[[mapping]]
+existing_id = "SESS-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_5"
+note = "Shared sessions: share a folder as a .mxtsessions file; colleagues mount it in their tree"
+
+[[mapping]]
+existing_id = "SESS-003"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/configure-shared-sessions/"
+note = "Edit shared sessions in place when the folder is writable; advisory 'who can modify' list (MobaXterm v23.1)"
+
+[[mapping]]
+existing_id = "WS-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+note = "Start sessions/folders automatically at startup (MobaXterm v4.0)"
+
+[[mapping]]
+existing_id = "API-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "'livesession' / 'createsession' commands to launch or create sessions from scripts (MobaXterm v26.0)"
+
+[[mapping]]
+existing_id = "SSH-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+note = "SSH session: host, optional username, port; IPv4/IPv6 incl. link-local with adapter (MobaXterm v10.4, v20.4)"
+
+[[mapping]]
+existing_id = "SSH-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_8"
+note = "SSH keepalive; workaround for 'connection reset by peer' on old servers (MobaXterm v7.1, v12.0)"
+
+[[mapping]]
+existing_id = "SSH-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+note = "Private key auth: OpenSSH, PuTTY PPK v2/v3, SSH.com; RSA-SHA2, ECDSA, Ed25519 (MobaXterm v8.0, v21.5)"
+
+[[mapping]]
+existing_id = "SSH-014"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_1"
+note = "MobaKeyGen graphical key generator/converter (PuTTYgen-based) (MobaXterm v8.0)"
+
+[[mapping]]
+existing_id = "SSH-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/preview.html"
+note = "Keyboard-interactive / multi-line PAM prompts auto-detected; URLs in prompts detected (MobaXterm v26.6)"
+
+[[mapping]]
+existing_id = "SSH-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Per-terminal event log with connection debug messages (MobaXterm v8.1)"
+
+[[mapping]]
+existing_id = "SSH-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Pre-auth SSH banner display (can be disabled) (MobaXterm v8.2)"
+
+[[mapping]]
+existing_id = "SSH-016"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "GSSAPI/Kerberos via native Windows SSPI or MIT Kerberos for SSH, browser, gateways, tunnels (MobaXterm v6.1, v9.4)"
+
+[[mapping]]
+existing_id = "SSH-005"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Use external agents: Pageant, Windows OpenSSH agent, PuTTY-based agents, SK-SSH-Agent (MobaXterm v6.6, v25.4, v26.1)"
+
+[[mapping]]
+existing_id = "SSH-017"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Agent auth and agent forwarding toggles per session (MobaXterm v22.2)"
+
+[[mapping]]
+existing_id = "SSH-006"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "OpenSSH certificates: CA-signed user key, separate cert file, host CA public key (MobaXterm v21.1, v25.1)"
+
+[[mapping]]
+existing_id = "SSH-007"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-use-smartcards/"
+note = "FIDO/sk keys only through external SK-SSH-Agent (not natively) (MobaXterm v26.1)"
+
+[[mapping]]
+existing_id = "SSH-015"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Legacy algorithm opt-in (AllowLegacyAlgos INI), 'chokes on full KEXINIT', Cisco Winadj workaround (MobaXterm v8.5, v9.0, v25.4)"
+
+[[mapping]]
+existing_id = "SSH-016"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Choice of SSH engine (new/legacy), later always new (MobaXterm v21.5, v25.1)"
+
+[[mapping]]
+existing_id = "SSH-008"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Host-key checking: validate at first connection, fingerprint shown on change, several trusted keys per host (MobaXterm v10.4, v22.1, v24.0)"
+
+[[mapping]]
+existing_id = "SSH-009"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_10"
+note = "SSH gateway (jump host); multiple chained jump hosts; one transport shared by gateways/tunnels to same host (MobaXterm v4.4, v12.0, v20.3)"
+
+[[mapping]]
+existing_id = "SSH-010"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_3"
+note = "Proxies: SOCKS4/5, HTTP, telnet proxy; netcat/socat proxy command; 'Local' proxy command; saved proxy passwords (MobaXterm v6.6, v22.1, v25.1)"
+
+[[mapping]]
+existing_id = "SSH-018"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+note = "X11 forwarding toggle per SSH session"
+
+[[mapping]]
+existing_id = "SSH-018"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+note = "Remote environment: start a full remote desktop (GNOME, KDE, LXDE, XFCE, MATE, i3…) over SSH (MobaXterm v6.1, v9.1, v9.2)"
+
+[[mapping]]
+existing_id = "PROTO-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_8"
+note = "Mosh session: host, SSH key, SSH port"
+
+[[mapping]]
+existing_id = "PROTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_2"
+note = "Telnet session: host, optional username, port"
+
+[[mapping]]
+existing_id = "PROTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Telnet options: send ^M on Return, force passive negotiation, keepalive (MobaXterm v23.3)"
+
+[[mapping]]
+existing_id = "SER-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+note = "Serial session: COM port, speeds up to 230400 or custom, auto-detected ports (MobaXterm v4.0, v7.4, v10.0, v11.1)"
+
+[[mapping]]
+existing_id = "SER-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Choose the COM port when the session starts (random USB adapter numbers) (MobaXterm v9.0)"
+
+[[mapping]]
+existing_id = "AUTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Startup macro for SSH, Telnet, Rsh, Mosh, Serial and Shell sessions (MobaXterm v9.0)"
+
+[[mapping]]
+existing_id = "SFTP-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/features.html"
+note = "Graphical SSH browser opens automatically in sidebar on SSH login"
+
+[[mapping]]
+existing_id = "SFTP-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+note = "SSH-browser protocol: none / SFTP / SCP enhanced / SCP legacy (MobaXterm v8.4)"
+
+[[mapping]]
+existing_id = "SSH-013"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "SCP mode reuses the terminal connection (multiplexing); multiplexed for smart-card sessions (MobaXterm v8.4, v26.4)"
+
+[[mapping]]
+existing_id = "SFTP-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+note = "Follow SSH path (browser follows terminal cwd), default on, also when hidden or after macros (MobaXterm v25.2, v26.0, v26.6)"
+
+[[mapping]]
+existing_id = "SFTP-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Choose SSH-browser location to show sessions and browser together (MobaXterm v26.4)"
+
+[[mapping]]
+existing_id = "XFER-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/features.html"
+note = "Drag & drop upload/download; paste files with Ctrl+V; multi-block transfers (MobaXterm v22.3, v24.4)"
+
+[[mapping]]
+existing_id = "SFTP-001"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-configuration-settings/"
+note = "SFTP throughput tuning (pipeline length, block sizes, SSH window) (MobaXterm v7.0, v24.4)"
+
+[[mapping]]
+existing_id = "XFER-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Preserve file dates during transfers (MobaXterm v10.6)"
+
+[[mapping]]
+existing_id = "SFTP-006"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_6"
+note = "Double-click remote file to edit; saved back automatically; modified-file confirmation (MobaXterm v23.6)"
+
+[[mapping]]
+existing_id = "SFTP-006"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_1"
+note = "Default external text editor setting"
+
+[[mapping]]
+existing_id = "SFTP-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Graphical permissions (chmod) editor for SSH/SFTP/SCP (MobaXterm v9.2)"
+
+[[mapping]]
+existing_id = "SFTP-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Remember browsed folders per session; address-bar jump; keyboard navigation; F5 refresh; mouse back button (MobaXterm v8.2, v9.0, v22.0, v23.2)"
+
+[[mapping]]
+existing_id = "SFTP-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Open an SFTP session with the same parameters from an SSH session (MobaXterm v26.4)"
+
+[[mapping]]
+existing_id = "SFTP-005"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_7"
+note = "Standalone SFTP session (dual pane local/remote), private key, drag into local subfolder (MobaXterm v26.5)"
+
+[[mapping]]
+existing_id = "PROTO-006"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_6"
+note = "FTP session: passive mode, FTPS, encrypted data channel, TLS 1.3, symlink detection, proxy (MobaXterm v21.3, v22.0)"
+
+[[mapping]]
+existing_id = "PROTO-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "AWS S3 session: browse buckets, SigV4, region auto-detection (MobaXterm v10.4, v20.6, v24.0)"
+
+[[mapping]]
+existing_id = "EDIT-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Compare remote text files from SSH/SFTP/FTP/S3 browsers with MobaDiff (MobaXterm v21.3)"
+
+[[mapping]]
+existing_id = "SFTP-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_4"
+note = "Picture viewer for images"
+
+[[mapping]]
+existing_id = "EDIT-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_4"
+note = "MobaTextEditor: syntax highlighting, encodings detect/convert, .gz files, dark mode, print, HTML export (MobaXterm v10.0, v20.3, v21.0, v21.3, v25.3)"
+
+[[mapping]]
+existing_id = "EDIT-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Editor productivity: autocomplete, move/copy line blocks, toggle comments, indent guides, same-word highlight, colour picker, recent files (MobaXterm v25.3)"
+
+[[mapping]]
+existing_id = "EDIT-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Status-bar indicator when the file is edited on a remote server (MobaXterm v25.3)"
+
+[[mapping]]
+existing_id = "EDIT-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_4"
+note = "MobaDiff text compare: syntax, char-level, ignore timestamps, undo/redo, swap sides (MobaXterm v21.3, v23.2, v26.1)"
+
+[[mapping]]
+existing_id = "MON-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Remote monitoring bar under SSH terminal (CPU, RAM, network, disks, uptime, users), on by default (MobaXterm v10.6, v25.2)"
+
+[[mapping]]
+existing_id = "MON-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Choose monitored items; thresholds turn values orange/red; copy/save server info; NFS mounts; active connections (MobaXterm v11.0, v20.4, v21.0, v22.2)"
+
+[[mapping]]
+existing_id = "PROTO-005"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/features.html"
+note = "Embedded Xorg-based X server (multiwindow, windowed, fullscreen; DWM tabs, FVWM2/TWM)"
+
+[[mapping]]
+existing_id = "PROTO-005"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_3"
+note = "X server options: autostart at launch, OpenGL HW/SW/none, Composite, RandR, DirectDraw, Xorg version, DPI, monitor, display offset, keyboard (MobaXterm v8.0, v12.0, v26.0)"
+
+[[mapping]]
+existing_id = "PROTO-005"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_3"
+note = "X11 clipboard integration modes (disabled / enabled / no copy-on-select)"
+
+[[mapping]]
+existing_id = "PROTO-005"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
+note = "Auto DISPLAY setup, X status icon listing listening displays, -noX (MobaXterm v21.0)"
+
+[[mapping]]
+existing_id = "SSH-018"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_3"
+note = "X11 remote access control (restricted/full), force localhost, magic-cookie auth (MobaXterm v20.4, v24.2)"
+
+[[mapping]]
+existing_id = "SSH-018"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/how-to-keep-X11-display-after-su-or-sudo/"
+note = "Tip: keep X11 forwarding after su/sudo via xauth"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_4"
+note = "RDP session: host, port, user, console/admin, keyboard forwarding, enhanced graphics, 64-bit engine (MobaXterm v26.6)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_4"
+note = "RDP redirection: drives (selectable), printers, ports, clipboard, smart cards, microphone, audio, WebAuthn/Windows Hello (MobaXterm v8.3, v20.4, v23.0, v25.2, v26.5)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "RDP security: CredSSP/NLA, Restricted Admin, Remote Credential Guard, PublicMode, authentication level, native/smart-card auth (MobaXterm v9.1, v23.0, v24.2, v26.6)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "RD Gateway with separate login and smart-card auth; redirection server name (MobaXterm v24.2, v25.2)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "RDP display: multi-monitor, autoscale/DPI adaptation, zoom, colour depth, bandwidth auto-detect (MobaXterm v20.4, v23.0, v24.2)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "RDP auto-reconnect and inline 'Reconnect' button (tunnel reconnected too) (MobaXterm v21.3, v24.2, v25.2)"
+
+[[mapping]]
+existing_id = "PROTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Expert RDP settings window (MobaXterm v24.2)"
+
+[[mapping]]
+existing_id = "PROTO-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_5"
+note = "VNC session with new engine: scaling, clipboard, keyboard shortcuts, Ctrl+wheel, IPv6 (MobaXterm v10.5, v24.3, v26.5)"
+
+[[mapping]]
+existing_id = "PROTO-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "VNC auth: Plain, SSL/TLS, X509, Unix login, Tight, SASL, UltraVNC, MsLogon2; encodings Tight/Hextile/RRE/TRLE (MobaXterm v22.3, v26.5)"
+
+[[mapping]]
+existing_id = "PROTO-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "VNC over SSL tunnel or SOCKS4/5/HTTP proxy; passwords keyed by host:port (MobaXterm v22.3)"
+
+[[mapping]]
+existing_id = "PROTO-008"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Browser session (IE / IE7–11 emulation, Firefox/Chrome engines, Edge WebView2 with proxy) (MobaXterm v7.1, v9.0, v20.3, v23.0)"
+
+[[mapping]]
+existing_id = "AUTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/features.html"
+note = "Record terminal keystrokes as a macro and replay on other servers (MobaXterm v6.0)"
+
+[[mapping]]
+existing_id = "AUTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Macro wait-for-pattern conditions, variables ($MobaDisplay, $MobaIP), keystroke delay, include other macros (MobaXterm v9.0, v20.0, v25.4)"
+
+[[mapping]]
+existing_id = "AUTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Macro editor (typed text), duplicate, folders with drag & drop, empty macro, import/export (MobaXterm v6.6, v9.0, v24.3, v25.1)"
+
+[[mapping]]
+existing_id = "APP-004"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Quick macro picker in terminal (Ctrl+Space / Alt+Space) (MobaXterm v20.3, v26.2)"
+
+[[mapping]]
+existing_id = "AUTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Macros encrypted with master password (recorded keystrokes may include secrets) (MobaXterm v20.3, v24.3)"
+
+[[mapping]]
+existing_id = "AUTO-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Home edition limited to 4 macros (Pro unlimited)"
+
+[[mapping]]
+existing_id = "AUTO-003"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_3"
+note = "MultiExec: type into all terminals at once; choose terminals; sync scrolling; enable/disable all; single paste confirmation (MobaXterm v8.2, v21.5, v24.2)"
+
+[[mapping]]
+existing_id = "TUN-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_5"
+note = "Graphical tunnel builder: local, remote, dynamic (SOCKS) forwards, named tunnels, key auth (MobaXterm v6.5, v6.6)"
+
+[[mapping]]
+existing_id = "TUN-001"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/ssh-tunnels-and-port-forwarding/"
+note = "Tunnel autostart and auto-reconnect after network failure (MobaXterm v7.4, v7.5)"
+
+[[mapping]]
+existing_id = "TUN-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Tunnel SSH via SOCKS/HTTP proxy, Pageant keys, IPv6, UNC key paths, ECDSA/Ed25519 (MobaXterm v7.1, v8.2, v10.4, v12.0, v21.2)"
+
+[[mapping]]
+existing_id = "TUN-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Duplicate tunnel; drag to reorder tunnels (MobaXterm v26.0, v26.2)"
+
+[[mapping]]
+existing_id = "TUN-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Home edition limited to 2 SSH tunnels (Pro unlimited)"
+
+[[mapping]]
+existing_id = "SRV-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "Services panel to start/stop light daemons from the toolbar"
+
+[[mapping]]
+existing_id = "SRV-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "TFTP server (buffer size; path-traversal fix CVE-2017-6805) (MobaXterm v6.0, v10.2, v23.4)"
+
+[[mapping]]
+existing_id = "SRV-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "HTTP server with directory browsing (MobaXterm v6.0)"
+
+[[mapping]]
+existing_id = "SRV-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+note = "FTP server (root-escape fix) (MobaXterm v6.0, v10.4)"
+
+[[mapping]]
+existing_id = "TOOL-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Iperf server (MobaXterm v9.4)"
+
+[[mapping]]
+existing_id = "SRV-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Clear-text service start warning; per-connection confirmation for telnet/FTP services (MobaXterm v10.5)"
+
+[[mapping]]
+existing_id = "SRV-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Home edition: TFTP, NFS and Cron stop after 360 s (Pro unlimited)"
+
+[[mapping]]
+existing_id = "TOOL-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Wake-on-LAN magic packet (MobaXterm v21.2)"
+
+[[mapping]]
+existing_id = "TOOL-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
+note = "Command-line net tools: httping, iperf, curl, wget, rsync, dig/host/nslookup, nc"
+
+[[mapping]]
+existing_id = "PLUG-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/plugins.html"
+note = "Plugins (.mxt3 zip of binaries) placed beside the executable; 43 official plugins (Git, Python, Perl, Emacs, X3270…)"
+
+[[mapping]]
+existing_id = "PLUG-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "createplugin command to build own plugins (MobaXterm v23.3)"
+
+[[mapping]]
+existing_id = "PLUG-001"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/plugins.html"
+note = "X3270 IBM 3270 terminal emulator (plugin)"
+
+[[mapping]]
+existing_id = "APP-007"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+note = "-config, -shortcuts, -doc open settings / shortcut editor / help"
+
+[[mapping]]
+existing_id = "EDIT-002"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+note = "-edit, -compfiles, -compfolders, -picview start embedded tools"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Remove games, screensaver and unwanted tools"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/secure-mobaxterm-for-your-company/"
+note = "Security settings: disable servers, packet capture, network/port scanners, list-ports, admin prompt, WoL, MobApt, monitoring, tunnels, tools, macros (MobaXterm v6.6, v9.4, v22.2, v23.0, v23.3, v24.3)"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/secure-mobaxterm-for-your-company/"
+note = "Disable protocols/session types (telnet, rlogin, rsh, FTP, XDMCP, VNC, SSH, serial, browser, shell, WSL, S3, SFTP, Mosh, local terminals) (MobaXterm v4.0, v10.6, v23.5, v26.5)"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Password policy: disable saving, force master password, minimum complexity, disallow 'remember' (MobaXterm v4.0, v9.4, v23.1, v23.2)"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Force log files for every terminal session (MobaXterm v21.5)"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "X11 policies: disable server/autostart/remote access, force local access control (MobaXterm v12.2, v20.4, v24.1, v24.4)"
+
+[[mapping]]
+existing_id = "POL-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Default security presets; disable settings changes; disable RDP reconnect (MobaXterm v4.0, v22.2)"
+
+[[mapping]]
+existing_id = "SESS-003"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
+note = "Pre-defined sessions embedded in the build (no passwords), shared sessions path, custom icons (MobaXterm v25.3, v26.1)"
+
+[[mapping]]
+existing_id = "ENT-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+note = "Default presets for new sessions, default editor, home/root paths (relative/absolute), 64-bit terminal choice (MobaXterm v7.2, v22.0, v23.0, v25.4)"
+
+[[mapping]]
+existing_id = "PLUG-001"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
+note = "Embed plugins (incl. 64-bit) in the generated package (MobaXterm v21.0, v23.0)"
+
+[[mapping]]
+existing_id = "SESS-001"
+mobaxterm = "pro"
+source = "https://mobaxterm.mobatek.net/download.html"
+note = "Unlimited sessions, tunnels, macros and daemon run time; company deployment rights"
+
+[[feature]]
+id = "APP-101"
+name = "Portable mode: run from a folder/USB stick without install or admin rights; config and data beside the binary"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/"
+notes = "MobaXterm ships a portable single-exe edition. macOS: relocatable .app with --data-dir; Linux: AppImage/tarball; Windows: zip. Secrets still only in OS keychain (portable vault file opt-in per VAULT-002)."
+
+[[feature]]
+id = "APP-102"
+name = "Native signed installers and packages per OS (MSI/MSIX, DMG/pkg, deb/rpm/AppImage/Flatpak) with locked-down install-dir permissions"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download.html"
+notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions."
+
+[[feature]]
+id = "APP-103"
+name = "Configurable profile/data location (CLI flag, env var, portable dir), incl. read-only shared config"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#6_7"
+notes = "Equivalent of MobaXterm -i <ini> (local, UNC or HTTP URL) and persistent-home setting. Remote URL config should be read-only + signed (see SESS-108)."
+
+[[feature]]
+id = "APP-104"
+name = "Automatic versioned config/session-store backups (last N snapshots, verified writes) with one-click restore"
+area = "app"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm keeps the last 16 INI versions in a backup zip and verifies writes (changelog 7.1, 9.2, 10.7). Data-integrity priority."
+
+[[feature]]
+id = "APP-105"
+name = "Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle."
+
+[[feature]]
+id = "APP-106"
+name = "Opt-in application debug log with redaction, rotation and policy kill-switch"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm -log switch; Customizer can disable the debug log (26.5). Never log secrets."
+
+[[feature]]
+id = "APP-107"
+name = "System tray / menu-bar presence and global show/hide hotkey; start hidden"
+area = "app"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3; https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm Ctrl+M show/hide, -hideterm. Linux tray support varies by desktop (StatusNotifier); Wayland global hotkeys need portal support."
+
+[[feature]]
+id = "APP-108"
+name = "Offline built-in help and documentation viewer (no network)"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm -doc / Ctrl+Shift+H embedded help; Quick-connect 'Help' (26.0)."
+
+[[feature]]
+id = "APP-109"
+name = "OS file-manager integration: 'Open MyXterm here' and 'Edit/Compare with MyXterm' (Explorer, Finder Services, Nautilus/Dolphin)"
+area = "app"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_1; https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm -installshellext, Explorer right-click 'Start MobaXterm here', edit/compare from Explorer (21.4). Opt-in, never installed silently."
+
+[[feature]]
+id = "TERM-101"
+name = "Quake-style drop-down terminal on a global hotkey (optional floating window)"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm popup console Ctrl+Alt+M (10.0, floating mode 25.4). Wayland: needs global-shortcut portal; may be unavailable."
+
+[[feature]]
+id = "TERM-102"
+name = "xterm-compatible emulation baseline: truecolor/256-colour, mouse reporting modes, alt screen toggle, focus events, cursor styles, conformance suite (vttest/esctest)"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_5"
+notes = "MobaXterm: PuTTY-based engine, 24-bit colour (8.3), alt-screen toggle (24.0), hollow cursor on blur (26.0). No existing feature row covered emulation conformance itself."
+
+[[feature]]
+id = "TERM-103"
+name = "Per-pane font zoom (Ctrl/Cmd +/-/0, Ctrl+wheel), live cols×rows tooltip while resizing, optional fixed rows×cols geometry"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm changelog 8.0, 8.1, 8.3, 21.2."
+
+[[feature]]
+id = "TERM-104"
+name = "Paste pacing for slow devices: per-line / per-chunk delay and wait-for-echo mode"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_9"
+notes = "MobaXterm 'Paste delay' per session (docs §4.9, changelog 9.2). Critical for serial consoles and network gear."
+
+[[feature]]
+id = "TERM-105"
+name = "Close guards: confirm closing a tab/window with a running process or live remote session; per-session 'prevent close' flag"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
+notes = "MobaXterm 'Show confirmation on terminal exit' and telnet 'Prevent MobaXterm from closing' (docs §3.2, §4.2)."
+
+[[feature]]
+id = "TERM-106"
+name = "Save/export scrollback or selection to file (plain, ANSI, HTML) and print"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+notes = "MobaXterm Ctrl+Shift+S save terminal text, Ctrl+Shift+P print (docs §5.3)."
+
+[[feature]]
+id = "TERM-107"
+name = "Auto-detect URLs, file paths and IPs in plain output; Ctrl/Cmd+click opens with scheme confirmation"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_2"
+notes = "MobaXterm Ctrl+click opens files/dirs/URLs (docs §2.2), URLs underlined (11.0), URL detection in auth prompts (26.6). Complements TERM-008 (OSC 8)."
+
+[[feature]]
+id = "TERM-108"
+name = "Live per-pane overrides (font, charset, colours, highlighting, read-only) from the pane context menu without reconnect"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm right-click menu reconfigures the running terminal (8.0); 'Live terminal configuration' (23.3)."
+
+[[feature]]
+id = "TERM-109"
+name = "Bell handling: visual/audible/badge/notification per session, rate-limited, never steals focus"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-configuration-settings/"
+notes = "MobaXterm BellSound/BellFlash INI keys (blog: configuration settings). UI_SPEC §8 lists bell 2.15 in P0 but features.toml had no row."
+
+[[feature]]
+id = "TERM-110"
+name = "Tab-title policy: session name vs remote OSC title, lock title, rate-limit title updates"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_11"
+notes = "MobaXterm 'Lock terminal title' (docs §4.11) and title-flood fix CVE-2021-28847 (21.0). Identity strip stays authoritative regardless of title."
+
+[[feature]]
+id = "TERM-111"
+name = "Auto-detected local shell profiles (WSL distros, Git-Bash, MSYS2, Cygwin, PowerShell 7/5, cmd, zsh/fish/nushell) with default-shell picker"
+area = "terminal"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells."
+
+[[feature]]
+id = "TERM-112"
+name = "Elevated local shell launcher (Windows UAC 'Run as administrator'; sudo-aware on macOS/Linux) with a distinct identity-strip state"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm Tools menu: CMD / PowerShell as admin (8.0, 21.0). Customizer can disable it (24.3)."
+
+[[feature]]
+id = "SAFE-101"
+name = "Paste risk analysis: homoglyphs, zero-width/non-breaking spaces, curl|sh, writes to shell profiles, extraction to /; editable preview"
+area = "safety"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 26.2 'malicious paste' warning (Home and Pro). Extends TERM-009."
+
+[[feature]]
+id = "SSH-101"
+name = "Per-session remote startup command / exec mode with 'keep session open after command' option and safe variable expansion"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+notes = "MobaXterm SSH 'Execute command' + 'Do not exit after command ends' (docs §4.1); %USERNAME% expansion (21.0)."
+
+[[feature]]
+id = "SSH-102"
+name = "SSH compression toggle per session (zlib@openssh.com)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+notes = "MobaXterm SSH 'Compression' (docs §4.1)."
+
+[[feature]]
+id = "SSH-103"
+name = "Locale and environment forwarding (SendEnv LANG/LC_*, custom env vars) per session"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
+notes = "MobaXterm 'Adapt locales on remote server' (docs §4.1)."
+
+[[feature]]
+id = "SSH-104"
+name = "Built-in key agent: load selected keys at startup, per-use confirmation prompt, lifetime, forwardable; coexists with OS agents"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm MobAgent (8.2), confirm-before-use (21.5), smart card in agent (26.4). Keys stay locked in OS keychain until use."
+
+[[feature]]
+id = "SSH-105"
+name = "Smart-card / PIV / PKCS#11 and OS certificate-store (CAPI/CNG, macOS CryptoTokenKit) SSH authentication with a token manager (list certs, copy OpenSSH public key)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-use-smartcards/"
+notes = "MobaXterm 26.4 smart-card auth via Microsoft CryptoAPI only; blog says FIDO and PKCS certificates are not supported. We should support PKCS#11 on all OSes plus CAPI/CNG on Windows."
+
+[[feature]]
+id = "SSH-106"
+name = "Per-session algorithm preference ordering (KEX, host-key, cipher, MAC) incl. post-quantum hybrids (mlkem768x25519-sha256, sntrup761x25519) and 'don't advertise known host-key algs'"
+area = "ssh"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred."
+
+[[feature]]
+id = "SSH-107"
+name = "PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1)."
+
+[[feature]]
+id = "SESS-101"
+name = "Local command/script session type (program + args + cwd + env in a tab; open local file/folder with a chosen program)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
+notes = "MobaXterm 'Custom shell script' bookmarks (docs §5.4) and 'File/Folder' session type (9.0, 20.3). Structured args only, never shell-interpolated."
+
+[[feature]]
+id = "SESS-102"
+name = "Open all sessions of a folder/tag/selection at once (confirmation above N, staggered connect)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+notes = "MobaXterm right-click folder launches many sessions (docs §1.2, 4.0)."
+
+[[feature]]
+id = "SESS-103"
+name = "Launch sessions from OS entry points: desktop shortcut / .desktop file / Dock & taskbar jump list, and portable session files"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+notes = "MobaXterm desktop shortcut per session or group (docs §1.2), save session to a file and double-click to launch (6.x)."
+
+[[feature]]
+id = "SESS-104"
+name = "Session tree shows open/connected state; click jumps to the existing tab(s) instead of opening a duplicate"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 26.1 green dots + jump-to-tab."
+
+[[feature]]
+id = "SESS-105"
+name = "Per-session and per-folder icons (built-in set + custom PNG/SVG import), exported with sessions"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm custom session icons (10.0, 22.0, 26.1; Customizer/shared sessions)."
+
+[[feature]]
+id = "SESS-106"
+name = "Duplicate tab (reusing the authenticated transport where allowed) and clone a saved session"
+area = "sessions"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
+notes = "MobaXterm Ctrl+Shift+U duplicate tab (docs §5.3); startup macro kept on duplicate (26.6)."
+
+[[feature]]
+id = "SESS-107"
+name = "Import from mRemoteNG, SuperPuTTY, PuTTY Connection Manager, Devolutions RDM and Exceed (.xs), keeping folder structure"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 7.4 (mRemoteNG), 7.7 (PuttyCM, folder structure), 8.5 (Exceed), 10.4 (SuperPuTTY), 26.0 (RDM). mRemoteNG and RDM matter most; Exceed is P2-level."
+
+[[feature]]
+id = "SESS-108"
+name = "Linked session sources over HTTPS/SFTP (read-only by default, pinned/signed, cached for offline, auto-refresh with change badge)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/configure-shared-sessions/"
+notes = "MobaXterm shared sessions back ends: shared folder, HTTP(S), FTP(S), SSH/SFTP; auto-refresh + green refresh icon (docs §5.5, 23.1). We drop FTP."
+
+[[feature]]
+id = "SESS-109"
+name = "Session field variables (${local_user}, ${session}, ${host}, env) in usernames, commands, log paths and startup folders"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm %UserName%, %ComputerName%, %CurrentDrive% etc. (7.2, 21.0, 26.6 _Username_)."
+
+[[feature]]
+id = "VAULT-101"
+name = "Named reusable credentials referenced by many sessions (one update rotates all), per-user values for shared sessions"
+area = "vault"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html; https://blog.mobatek.net/post/configure-shared-sessions/"
+notes = "MobaXterm shared credentials (8.0), different credentials for same host+login (23.4), per-user credential prompt for shared sessions (blog)."
+
+[[feature]]
+id = "XFER-101"
+name = "In-band ZMODEM/XMODEM/YMODEM transfers (rz/sz) in SSH, telnet and serial terminals"
+area = "files"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm experimental Z-modem (8.6) via lrzsz plugin. Needed for serial-only devices (firmware/config upload)."
+
+[[feature]]
+id = "XFER-102"
+name = "Transfer conflict policy: ask / overwrite / skip / rename / newer-only, apply-to-all, with preview of what will be replaced"
+area = "files"
+tier = "P0"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 26.4 overwrite confirmation in SSH browser."
+
+[[feature]]
+id = "XFER-103"
+name = "ASCII/text transfer mode with line-ending conversion (FTP TYPE A; opt-in for SFTP)"
+area = "files"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_6"
+notes = "MobaXterm FTP/SFTP 'ASCII mode' (docs §4.6, §4.7). Off by default; warn on binary."
+
+[[feature]]
+id = "SFTP-101"
+name = "Privileged browsing: sudo-elevated SFTP subsystem (sudo -n sftp-server) with a loud 'elevated' indicator"
+area = "files"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm SSH-browser SUDO mode, SCP only (9.4)."
+
+[[feature]]
+id = "TUN-101"
+name = "Jump-host transport for non-SSH sessions (telnet, RDP, VNC, raw TCP/serial-over-TCP) via ephemeral loopback forwards"
+area = "tunnels"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/ssh-tunnels-and-port-forwarding/"
+notes = "MobaXterm 'Connect through SSH gateway' works for SSH, Telnet, RDP, VNC (docs §4.10, blog SSH tunnels; multi-hop 20.3)."
+
+[[feature]]
+id = "SER-101"
+name = "Serial over named pipe / Unix socket / pty (VM consoles: Hyper-V, VMware, QEMU, virtual COM)"
+area = "serial"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 20.3 named pipe instead of COM port."
+
+[[feature]]
+id = "PROTO-101"
+name = "rlogin/rsh sessions (legacy clear-text; disabled unless enabled; PROD warning; policy-lockable)"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#5_2"
+notes = "MobaXterm Rsh session type and rlogin (docs §1.2, §5.2)."
+
+[[feature]]
+id = "PROTO-102"
+name = "XDMCP launcher using the system X server (Xephyr/XQuartz/VcXsrv -query/-broadcast), no bundled X server"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#4_3"
+notes = "MobaXterm XDMCP session (docs §4.3). Clear-text protocol; warn and prefer SSH -X or VNC."
+
+[[feature]]
+id = "PROTO-103"
+name = "Azure Virtual Desktop / Entra ID web-account authentication for RDP"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm 24.2 'web account' for RDP (AVD)."
+
+[[feature]]
+id = "SRV-101"
+name = "Embedded ephemeral SFTP server (key-only, loopback by default, LAN opt-in, auto-stop timer)"
+area = "servers"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_1"
+notes = "MobaXterm SSH/SFTP server in Services (docs §2.1, 6.1)."
+
+[[feature]]
+id = "TOOL-101"
+name = "LAN host discovery and TCP port scanner (rate-limited, MAC-vendor lookup, policy-disableable)"
+area = "toolbox"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm network scanner + ports scanner (7.0), MAC vendor lookup (26.0); Pro Customizer can disable both."
+
+[[feature]]
+id = "TOOL-102"
+name = "Packet capture launcher (tcpdump/dumpcap/pktmon) to pcapng, local and remote over SSH"
+area = "toolbox"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
+notes = "MobaXterm TCPCapture (docs §2.3, 11.1, 21.0). Requires capture privileges (Npcap on Windows, BPF on macOS)."
+
+[[feature]]
+id = "TOOL-103"
+name = "Local listening ports and connections view with owning process (helps tunnel conflicts)"
+area = "toolbox"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
+notes = "MobaXterm MobaListPorts (docs §2.3); Customizer can disable it (24.3)."
+
+[[feature]]
+id = "EDIT-101"
+name = "Find in files across a local or remote folder (streamed, cancellable, regex)"
+area = "editor"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/download-home-edition.html"
+notes = "MobaXterm MobaFind / MobaTextEditor folder search (25.3)."
+
+[[feature]]
+id = "EDIT-102"
+name = "Folder/tree compare (local⇄remote or remote⇄remote, recursive, ignore rules, copy/delete actions)"
+area = "editor"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://mobaxterm.mobatek.net/documentation.html#2_4"
+notes = "MobaXterm MobaFoldersDiff and recursive MobaDiff (docs §2.4, 21.3, 22.0)."
+
+[[feature]]
+id = "API-101"
+name = "CLI launcher: open session/URI/workspace, new tab in running instance, run snippet, exit-when-done"
+area = "enterprise"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "https://blog.mobatek.net/post/mobaxterm-command-lines/"
+notes = "MobaXterm -bookmark, -newtab, -exec, -runmacro, -openfolder, -exitwhendone (docs §5.4, blog command lines); livesession/createsession (26.0)."
+
+[[feature]]
+id = "ENT-101"
+name = "Organisation branding in managed deployments: welcome banner and logo via policy (no rebuild, no paid edition)"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
+notes = "MobaXterm Pro Customizer steps 1 and 4 (banner, logo)."
+
+[[feature]]
+id = "ENT-102"
+name = "Deployment kit: generate a pre-configured installer/portable bundle (MSI, pkg, deb/rpm) with policy, linked sessions and extensions from a saved profile"
+area = "enterprise"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "pro"
+source = "https://blog.mobatek.net/post/customize-mobaxterm-for-professional-use/"
+notes = "MobaXterm Pro Customizer: generate MSI or portable exe, save/import .mxtpro (blog customize, 10.1, 20.4)."
