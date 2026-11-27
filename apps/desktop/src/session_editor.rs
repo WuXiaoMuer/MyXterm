@@ -10,9 +10,9 @@ use crate::theme::{self, c, color, size};
 use crate::workspace::{Workspace, band, env_plate, keycap};
 use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    KeyDownEvent, Subscription, Window, div, prelude::*, px,
+    KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use myxterm_sessions::{Entry, Kind};
+use myxterm_sessions::{Entry, Flow, Kind, Parity, SerialOptions};
 
 pub enum EditorEvent {
     /// The validated entry (id empty for a new session) and whether to connect right away.
@@ -27,7 +27,21 @@ pub enum EditorEvent {
 enum Page {
     Advanced,
     Network,
+    /// Serial sessions: BREAK length and vendor presets.
+    Serial,
     Bookmark,
+}
+
+/// Serial ports found by the last scan: `None` while scanning.
+type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
+
+fn kind_name(k: Kind) -> &'static str {
+    match k {
+        Kind::Ssh => "SSH",
+        Kind::Local => "Local shell",
+        Kind::Serial => "Serial",
+        Kind::Telnet => "Telnet",
+    }
 }
 
 const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), Some("lab")];
@@ -49,6 +63,16 @@ pub struct SessionEditor {
     folder: Entity<TextInput>,
     notes: Entity<TextInput>,
     workdir: Entity<TextInput>,
+    serial_port: Entity<TextInput>,
+    baud: Entity<TextInput>,
+    break_ms: Entity<TextInput>,
+    telnet_port: Entity<TextInput>,
+    data_bits: u8,
+    parity: Parity,
+    stop_bits: u8,
+    flow: Flow,
+    ports: PortScan,
+    _scan: Option<Task<()>>,
     compression: bool,
     x11: bool,
     agent: bool,
@@ -144,6 +168,18 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
             new.environment.as_deref(),
         );
     }
+    diff(
+        "serial port",
+        Some(&old.serial.port),
+        Some(&new.serial.port),
+    );
+    if old.kind != new.kind {
+        out.push(format!(
+            "type: {} → {}",
+            kind_name(old.kind),
+            kind_name(new.kind)
+        ));
+    }
     if new.ssh.agent_forwarding && !old.ssh.agent_forwarding {
         out.push("agent forwarding: off → on".into());
     }
@@ -224,21 +260,67 @@ impl SessionEditor {
         );
         let notes = field("optional", opt(&e.notes), false, 1024, cx);
         let workdir = field("home folder", opt(&e.working_dir), true, 1024, cx);
+        let serial_port = field(
+            if cfg!(windows) {
+                "COM3"
+            } else if cfg!(target_os = "macos") {
+                "/dev/cu.usbserial-…"
+            } else {
+                "/dev/ttyUSB0"
+            },
+            &e.serial.port,
+            true,
+            256,
+            cx,
+        );
+        let baud = field(
+            "custom",
+            &if myxterm_serial::BAUD_PRESETS.contains(&e.serial.baud) {
+                String::new()
+            } else {
+                e.serial.baud.to_string()
+            },
+            true,
+            7,
+            cx,
+        );
+        let break_ms = field("250", &num(e.serial.break_ms), true, 4, cx);
+        let telnet_port = field(
+            "23",
+            &if e.kind == Kind::Telnet {
+                num(e.port)
+            } else {
+                String::new()
+            },
+            true,
+            5,
+            cx,
+        );
         let focus = cx.focus_handle();
-        let first = if base.kind == Kind::Local {
-            &workdir
-        } else {
-            &host
+        let first = match base.kind {
+            Kind::Local => &workdir,
+            Kind::Serial => &serial_port,
+            Kind::Ssh | Kind::Telnet => &host,
         };
         window.focus(&first.focus_handle(cx), cx);
-        SessionEditor {
+        let mut editor = SessionEditor {
             is_new,
             kind: base.kind,
-            page: if base.kind == Kind::Local {
-                Page::Bookmark
-            } else {
-                Page::Advanced
+            page: match base.kind {
+                Kind::Ssh => Page::Advanced,
+                Kind::Serial => Page::Serial,
+                Kind::Local | Kind::Telnet => Page::Bookmark,
             },
+            serial_port,
+            baud,
+            break_ms,
+            telnet_port,
+            data_bits: base.serial.data_bits,
+            parity: base.serial.parity,
+            stop_bits: base.serial.stop_bits,
+            flow: base.serial.flow,
+            ports: None,
+            _scan: None,
             compression: base.ssh.compression,
             x11: base.ssh.x11,
             agent: base.ssh.agent_forwarding,
@@ -265,7 +347,32 @@ impl SessionEditor {
             copied: false,
             focus,
             _subs: subs,
+        };
+        if editor.kind == Kind::Serial {
+            editor.scan_ports(cx);
         }
+        editor
+    }
+
+    /// Lists serial ports off the UI thread (SER-001: on demand, never polled).
+    fn scan_ports(&mut self, cx: &mut Context<Self>) {
+        self.ports = None;
+        self._scan = Some(cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_spawn(async { myxterm_serial::list_ports() })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.ports = Some(found);
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    /// The baud rate: the custom field if filled, else the selected chip (kept in `base`).
+    fn baud_value(&self, cx: &App) -> Result<u32, String> {
+        Ok(parse_num::<u32>("baud rate", &self.text(&self.baud, cx))?
+            .unwrap_or(self.base.serial.baud))
     }
 
     /// Treat the loaded entry as a template for a new session (e.g. copying a read-only `~/.ssh/config` host).
@@ -304,6 +411,61 @@ impl SessionEditor {
                 }
                 e.name = none_if_empty(self.text(&self.name, cx))
                     .unwrap_or_else(|| "Local shell".into());
+            }
+            Kind::Serial => {
+                e.host = String::new();
+                e.user = None;
+                e.port = None;
+                let port = self.text(&self.serial_port, cx).trim().to_string();
+                if port.is_empty() {
+                    return Err("serial port: pick a port or type its path".into());
+                }
+                if port.chars().any(char::is_control) {
+                    return Err("serial port can't contain control characters".into());
+                }
+                let break_ms = parse_num::<u32>("BREAK length", &self.text(&self.break_ms, cx))?;
+                if let Some(ms) = break_ms
+                    && !(1..=5000).contains(&ms)
+                {
+                    return Err("BREAK length must be 1–5000 ms".into());
+                }
+                e.serial = SerialOptions {
+                    port,
+                    baud: self.baud_value(cx)?,
+                    data_bits: self.data_bits,
+                    parity: self.parity,
+                    stop_bits: self.stop_bits,
+                    flow: self.flow,
+                    break_ms,
+                };
+                crate::backends::line_settings(&e.serial).validate()?;
+                let short = e
+                    .serial
+                    .port
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or("serial")
+                    .to_string();
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("{short} console"));
+            }
+            Kind::Telnet => {
+                let host = self.text(&self.host, cx).trim().to_string();
+                if host.is_empty() {
+                    return Err("telnet host is required".into());
+                }
+                if host.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                    return Err("host can't contain spaces or control characters".into());
+                }
+                e.host = host;
+                e.user = None;
+                e.port = parse_num::<u16>("port", &self.text(&self.telnet_port, cx))?
+                    .filter(|p| *p != myxterm_sessions::TELNET_PORT);
+                if e.port == Some(0) {
+                    return Err("port must be 1–65535".into());
+                }
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("telnet {}", e.host));
             }
             Kind::Ssh => {
                 e.host = self.text(&self.host, cx).trim().to_string();
@@ -478,6 +640,8 @@ impl SessionEditor {
                 "Local shell",
                 crate::platform::local_label(),
             ),
+            Kind::Serial => ("kind-serial", "plug", "Serial", "console port"),
+            Kind::Telnet => ("kind-telnet", "globe", "Telnet", "unencrypted"),
         };
         let on = self.kind == kind;
         div()
@@ -501,11 +665,26 @@ impl SessionEditor {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.kind = kind;
                 this.error = None;
-                if kind == Kind::Local {
-                    this.page = Page::Bookmark;
-                    window.focus(&this.workdir.focus_handle(cx), cx);
-                } else {
-                    window.focus(&this.host.focus_handle(cx), cx);
+                match kind {
+                    Kind::Local => {
+                        this.page = Page::Bookmark;
+                        window.focus(&this.workdir.focus_handle(cx), cx);
+                    }
+                    Kind::Serial => {
+                        this.page = Page::Serial;
+                        window.focus(&this.serial_port.focus_handle(cx), cx);
+                        this.scan_ports(cx);
+                    }
+                    Kind::Telnet => {
+                        this.page = Page::Bookmark;
+                        window.focus(&this.host.focus_handle(cx), cx);
+                    }
+                    Kind::Ssh => {
+                        if matches!(this.page, Page::Serial | Page::Bookmark) {
+                            this.page = Page::Advanced;
+                        }
+                        window.focus(&this.host.focus_handle(cx), cx);
+                    }
                 }
                 cx.notify();
             }))
@@ -643,6 +822,59 @@ impl SessionEditor {
                         .child("SOCKS / HTTP proxies and port forwarding come with the SSH engine (M06)."),
                 )
                 .into_any_element(),
+            Page::Serial => {
+                let mut presets = div().flex().flex_wrap().gap_2();
+                for (i, p) in myxterm_serial::PRESETS.iter().enumerate() {
+                    let settings = p.settings;
+                    let on = crate::backends::line_settings(&SerialOptions {
+                        baud: self.base.serial.baud,
+                        data_bits: self.data_bits,
+                        parity: self.parity,
+                        stop_bits: self.stop_bits,
+                        flow: self.flow,
+                        ..SerialOptions::default()
+                    }) == settings
+                        && self.text(&self.baud, cx).trim().is_empty();
+                    presets = presets.child(
+                        Self::chip(
+                            SharedString::from(format!("preset-{i}")),
+                            format!("{} · {}", p.name, settings.summary()),
+                            on,
+                            cx,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let o = crate::backends::from_line_settings(String::new(), &settings);
+                            this.base.serial.baud = o.baud;
+                            this.data_bits = o.data_bits;
+                            this.parity = o.parity;
+                            this.stop_bits = o.stop_bits;
+                            this.flow = o.flow;
+                            this.baud.update(cx, |b, cx| b.set_text("", cx));
+                            this.error = None;
+                            cx.notify();
+                        })),
+                    );
+                }
+                body.child(Self::row("Presets", presets, None))
+                    .child(Self::row(
+                        "BREAK length (ms)",
+                        div().w(px(96.0)).child(self.break_ms.clone()),
+                        Some("Send BREAK in the tab; 250 ms default"),
+                    ))
+                    .child(
+                        div()
+                            .pl(px(162.0))
+                            .pt_1()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(if cfg!(target_os = "linux") {
+                                "Vendor values follow each vendor's console documentation. On Linux, serial devices need the dialout group (uucp on Arch)."
+                            } else {
+                                "Vendor values follow each vendor's console documentation."
+                            }),
+                    )
+                    .into_any_element()
+            }
             Page::Bookmark => {
                 let mut chips = div().flex().flex_wrap().gap_1().pt_1();
                 for f in self.folders.iter().take(12) {
@@ -790,6 +1022,202 @@ impl SessionEditor {
             )
     }
 
+    /// A small toggle chip (serial line settings, ports, presets).
+    fn chip(
+        id: SharedString,
+        label: String,
+        on: bool,
+        _cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .h(px(24.0))
+            .px_2()
+            .flex()
+            .items_center()
+            .flex_none()
+            .rounded(px(5.0))
+            .cursor_pointer()
+            .border_1()
+            .border_color(c(if on {
+                color::ACCENT
+            } else {
+                color::SEPARATOR_STRONG
+            }))
+            .when(on, |d| d.bg(c(color::SELECTED)))
+            .hover(|s| s.bg(c(color::HOVER)))
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(color::TEXT))
+            .child(label)
+    }
+
+    /// A labelled group of chips, one per value, that sets a field when clicked.
+    fn chip_group<T: Copy + PartialEq + 'static>(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        values: &[(T, &'static str)],
+        current: T,
+        set: fn(&mut Self, T),
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut row = div().flex().gap_1();
+        for (i, (v, text)) in values.iter().enumerate() {
+            let v = *v;
+            row = row.child(
+                Self::chip(
+                    SharedString::from(format!("{id}-{i}")),
+                    text.to_string(),
+                    v == current,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    set(this, v);
+                    this.error = None;
+                    this.confirm = None;
+                    cx.notify();
+                })),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label(label))
+            .child(row)
+    }
+
+    fn serial_basic(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let current = self.text(&self.serial_port, cx);
+        let mut found = div().flex().flex_wrap().gap_1();
+        let status: Option<(String, u32)> = match &self.ports {
+            None => Some(("Looking for serial ports…".into(), color::TEXT_TERTIARY)),
+            Some(Err(e)) => Some((format!("Couldn't list ports: {e}"), color::WARN)),
+            Some(Ok(ports)) if ports.is_empty() => Some((
+                "No serial ports found. Plug in the console cable, then Refresh.".into(),
+                color::TEXT_TERTIARY,
+            )),
+            Some(Ok(ports)) => {
+                for (i, p) in ports.iter().take(16).enumerate() {
+                    let path = p.path.clone();
+                    let short = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
+                    found = found.child(
+                        Self::chip(
+                            SharedString::from(format!("port-{i}")),
+                            format!("{short} · {}", p.friendly()),
+                            current.trim() == path,
+                            cx,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let path = path.clone();
+                            this.serial_port.update(cx, |t, cx| t.set_text(&path, cx));
+                            this.error = None;
+                            cx.notify();
+                        })),
+                    );
+                }
+                None
+            }
+        };
+        let custom = !self.text(&self.baud, cx).trim().is_empty();
+        let mut bauds = div().flex().gap_1().items_center();
+        for b in myxterm_serial::BAUD_PRESETS {
+            bauds = bauds.child(
+                Self::chip(
+                    SharedString::from(format!("baud-{b}")),
+                    b.to_string(),
+                    !custom && self.base.serial.baud == b,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.base.serial.baud = b;
+                    this.baud.update(cx, |t, cx| t.set_text("", cx));
+                    this.error = None;
+                    cx.notify();
+                })),
+            );
+        }
+        bauds = bauds.child(div().w(px(84.0)).child(self.baud.clone()));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Self::field("Serial port *", &self.serial_port)),
+                    )
+                    .child(
+                        Workspace::button("ports-refresh", "refresh", "Refresh", false)
+                            .h(px(28.0))
+                            .on_click(cx.listener(|this, _, _, cx| this.scan_ports(cx))),
+                    ),
+            )
+            .child(found)
+            .children(status.map(|(t, col)| div().text_size(px(11.0)).text_color(c(col)).child(t)))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(Self::label("Speed (baud)"))
+                    .child(bauds),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_x_5()
+                    .gap_y_2()
+                    .child(self.chip_group(
+                        "db",
+                        "Data bits",
+                        &[(5u8, "5"), (6, "6"), (7, "7"), (8, "8")],
+                        self.data_bits,
+                        |t, v| t.data_bits = v,
+                        cx,
+                    ))
+                    .child(self.chip_group(
+                        "par",
+                        "Parity",
+                        &[
+                            (Parity::None, "None"),
+                            (Parity::Odd, "Odd"),
+                            (Parity::Even, "Even"),
+                        ],
+                        self.parity,
+                        |t, v| t.parity = v,
+                        cx,
+                    ))
+                    .child(self.chip_group(
+                        "sb",
+                        "Stop bits",
+                        &[(1u8, "1"), (2, "2")],
+                        self.stop_bits,
+                        |t, v| t.stop_bits = v,
+                        cx,
+                    ))
+                    .child(self.chip_group(
+                        "flow",
+                        "Flow control",
+                        &[
+                            (Flow::None, "None"),
+                            (Flow::RtsCts, "RTS/CTS"),
+                            (Flow::XonXoff, "XON/XOFF"),
+                        ],
+                        self.flow,
+                        |t, v| t.flow = v,
+                        cx,
+                    )),
+            )
+    }
+
     fn preview(&self, cx: &App) -> Option<String> {
         match self.build(cx) {
             Ok(e) if e.kind == Kind::Ssh => connect::from_entry(&e)
@@ -858,6 +1286,40 @@ impl Render for SessionEditor {
                                 .child(crate::platform::local_shell().0),
                         ),
                 ),
+            Kind::Serial => self.serial_basic(cx),
+            Kind::Telnet => div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .flex()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Self::field("Remote host *", &self.host)),
+                        )
+                        .child(
+                            div()
+                                .w(px(76.0))
+                                .flex_none()
+                                .child(Self::field("Port", &self.telnet_port)),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_size(px(11.0))
+                        .text_color(c(color::WARN))
+                        .child(icon("lock", 12.0, color::WARN))
+                        .child(
+                            "Telnet is unencrypted: everything you type, passwords included, crosses the network in clear text. Use SSH where the device supports it.",
+                        ),
+                ),
         };
         let picker = (self.kind == Kind::Ssh).then(|| self.credential_picker(cx));
         let basic = div()
@@ -891,6 +1353,9 @@ impl Render for SessionEditor {
             tabs = tabs
                 .child(self.page_tab(Page::Advanced, "Advanced SSH", cx))
                 .child(self.page_tab(Page::Network, "Network", cx));
+        }
+        if self.kind == Kind::Serial {
+            tabs = tabs.child(self.page_tab(Page::Serial, "Serial settings", cx));
         }
         tabs = tabs.child(self.page_tab(Page::Bookmark, "Bookmark", cx));
 
@@ -1041,6 +1506,8 @@ impl Render for SessionEditor {
                             .flex()
                             .gap_2()
                             .child(self.type_tile(Kind::Ssh, cx))
+                            .child(self.type_tile(Kind::Telnet, cx))
+                            .child(self.type_tile(Kind::Serial, cx))
                             .child(self.type_tile(Kind::Local, cx)),
                     )
                     // Basic settings
@@ -1181,5 +1648,23 @@ mod tests {
             risky_changes(&old, &new, false).is_empty(),
             "non-PROD sessions edit freely"
         );
+    }
+
+    #[test]
+    fn prod_serial_port_and_type_changes_need_confirmation() {
+        let mut old = myxterm_sessions::entry("core console", "", None, None);
+        old.kind = Kind::Serial;
+        old.serial.port = "/dev/cu.usbserial-1".into();
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.serial.port = "/dev/cu.usbserial-2".into();
+        let r = risky_changes(&old, &new, false);
+        assert_eq!(
+            r,
+            ["serial port: /dev/cu.usbserial-1 → /dev/cu.usbserial-2"]
+        );
+        new.serial.port = old.serial.port.clone();
+        new.kind = Kind::Telnet;
+        assert_eq!(risky_changes(&old, &new, false), ["type: Serial → Telnet"]);
     }
 }
