@@ -17,6 +17,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod local;
 mod tree;
 
 use russh_sftp::client::SftpSession;
