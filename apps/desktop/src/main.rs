@@ -4,6 +4,7 @@
 
 mod about;
 mod assets;
+mod backends;
 mod connect;
 mod credentials_view;
 mod files_panel;
@@ -56,7 +57,8 @@ actions!(
         CycleLayout,
         ToggleMultiInput,
         Find,
-        OpenCredentials
+        OpenCredentials,
+        SendBreak
     ]
 );
 
@@ -107,6 +109,12 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
+        // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
+        KeyBinding::new(
+            k("cmd-alt-b", "ctrl-shift-alt-b"),
+            SendBreak,
+            Some("Terminal"),
+        ),
     ];
     if platform::IS_MAC {
         b.push(KeyBinding::new("cmd-m", Minimize, None));

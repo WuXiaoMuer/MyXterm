@@ -15,7 +15,7 @@ use gpui::{
     MouseDownEvent, Subscription, Window, div, prelude::*, px,
 };
 use myxterm_sessions::{Entry, Kind, Store, ssh_config};
-use myxterm_terminal::Command;
+use myxterm_terminal::{Command, StreamSpec};
 
 const SIDEBAR_W: f32 = 260.0;
 const ROW_H: f32 = 28.0;
@@ -103,6 +103,8 @@ impl Tab {
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
                 Identity::Ssh(_) => "server",
+                Identity::Serial { .. } => "plug",
+                Identity::Telnet { .. } => "globe",
             },
         }
     }
@@ -346,6 +348,37 @@ impl Workspace {
             );
             return;
         }
+        match entry.kind {
+            Kind::Serial => {
+                if entry.serial.port.trim().is_empty() {
+                    self.banner = Some(format!(
+                        "\"{}\" has no serial port. Edit the session and pick one.",
+                        entry.name
+                    ));
+                    cx.notify();
+                    return;
+                }
+                let identity = Identity::Serial {
+                    port: myxterm_serial::preferred_path(entry.serial.port.trim()),
+                    settings: entry.serial.summary(),
+                    break_len: crate::backends::break_duration(&entry.serial),
+                };
+                let spec = crate::backends::serial_spec(&entry.serial);
+                self.open_stream(spec, identity, Some(entry.id.clone()), window, cx);
+                return;
+            }
+            Kind::Telnet => {
+                let port = entry.port.unwrap_or(myxterm_sessions::TELNET_PORT);
+                let spec = crate::backends::telnet_spec(&entry.host, port, (100, 30));
+                let identity = Identity::Telnet {
+                    host: entry.host.trim().to_string(),
+                    port,
+                };
+                self.open_stream(spec, identity, Some(entry.id.clone()), window, cx);
+                return;
+            }
+            Kind::Ssh | Kind::Local => {}
+        }
         let target = target_of(entry);
         self.open_terminal(
             target.command(),
@@ -354,6 +387,34 @@ impl Workspace {
             window,
             cx,
         );
+    }
+
+    /// Opens a serial or telnet tab (SER-001, PROTO-001). The tab appears at once; connecting happens off the UI
+    /// thread and its outcome is shown in the terminal.
+    fn open_stream(
+        &mut self,
+        spec: StreamSpec,
+        identity: Identity,
+        session: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match TerminalView::open_stream(spec, identity, cx) {
+            Ok(view) => {
+                let pane = self.wire_pane(view, session, window, cx);
+                self.tabs.push(Tab::Terminal(TermTab {
+                    panes: vec![pane],
+                    focused: 0,
+                    layout: Layout::Columns,
+                    broadcast: false,
+                }));
+                self.activate(self.tabs.len() - 1, window, cx);
+            }
+            Err(e) => {
+                self.banner = Some(format!("Couldn't start the session: {e}"));
+                cx.notify();
+            }
+        }
     }
 
     fn open_terminal(
@@ -391,6 +452,17 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> std::io::Result<Pane> {
         let view = TerminalView::open(cmd, identity, cx)?;
+        Ok(self.wire_pane(view, session, window, cx))
+    }
+
+    /// Wires a terminal view's events (title, exit, close, multi-input) to the workspace.
+    fn wire_pane(
+        &mut self,
+        view: Entity<TerminalView>,
+        session: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Pane {
         let sub = cx.subscribe_in(
             &view,
             window,
@@ -402,11 +474,11 @@ impl Workspace {
             },
         );
         self._subs.push(sub);
-        Ok(Pane {
+        Pane {
             view,
             session,
             files: None,
-        })
+        }
     }
 
     /// Multi-input: applies `f` to every other pane in the tab that holds `from`, if that tab is broadcasting.
@@ -444,11 +516,24 @@ impl Workspace {
         let src = t.pane();
         let identity = src.view.read(cx).identity().clone();
         let session = src.session.clone();
-        let cmd = match &identity {
-            Identity::Ssh(target) => target.command(),
-            Identity::Local { .. } => local_command(None),
+        let made = match &identity {
+            Identity::Ssh(target) => self.new_pane(target.command(), identity, session, window, cx),
+            Identity::Local { .. } => {
+                self.new_pane(local_command(None), identity, session, window, cx)
+            }
+            // A serial port can only be opened once.
+            Identity::Serial { port, .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::ResourceBusy,
+                format!("{port} is already open in this tab; a serial port can't be shared"),
+            )),
+            // Another telnet connection to the same host.
+            Identity::Telnet { host, port } => {
+                let spec = crate::backends::telnet_spec(host, *port, (100, 30));
+                TerminalView::open_stream(spec, identity, cx)
+                    .map(|view| self.wire_pane(view, session, window, cx))
+            }
         };
-        match self.new_pane(cmd, identity, session, window, cx) {
+        match made {
             Ok(pane) => {
                 let focus = pane.view.focus_handle(cx);
                 if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
@@ -1214,7 +1299,13 @@ impl Workspace {
                 }),
             )
             .child(icon(
-                if id == "local" { "terminal" } else { "server" },
+                match self.entry_by_id(&id).map(|e| e.kind) {
+                    _ if id == "local" => "terminal",
+                    Some(Kind::Local) => "terminal",
+                    Some(Kind::Serial) => "plug",
+                    Some(Kind::Telnet) => "globe",
+                    _ => "server",
+                },
                 16.0,
                 color::TEXT_SECONDARY,
             ))
@@ -1398,6 +1489,35 @@ impl Workspace {
                         left = left
                             .child(div().text_color(c(color::TEXT_SECONDARY)).child(t.label()))
                             .child("SSH");
+                    }
+                    Identity::Serial { port, settings, .. } => {
+                        if let Some(env) = self.tab_env(tab) {
+                            left = left.child(env_plate(&env, true));
+                        }
+                        left = left
+                            .child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(port.clone()),
+                            )
+                            .child(settings.clone())
+                            .child("SERIAL");
+                    }
+                    Identity::Telnet { host, port } => {
+                        if let Some(env) = self.tab_env(tab) {
+                            left = left.child(env_plate(&env, true));
+                        }
+                        left = left
+                            .child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(format!("{host}:{port}")),
+                            )
+                            .child(
+                                div()
+                                    .text_color(c(color::WARN))
+                                    .child("TELNET · unencrypted"),
+                            );
                     }
                 }
                 left = left.child(format!("{cols}×{rows}")).child("UTF-8");

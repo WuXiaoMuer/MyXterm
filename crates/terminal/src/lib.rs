@@ -1,6 +1,7 @@
 //! MyXterm terminal sessions.
 //!
-//! A [`Session`] owns one child process on a PTY plus the VT engine that interprets its output. The UI never touches the
+//! A [`Session`] owns one child process on a PTY ([`Session::spawn`]) or one byte stream such as a serial port or a
+//! telnet socket ([`Session::spawn_stream`]), plus the VT engine that interprets its output. The UI never touches the
 //! engine directly: it sends input/resize/scroll/selection requests and reads a [`Snapshot`] of the visible screen.
 //! That boundary lets the interim engine (`alacritty_terminal`, ADR-0002) be replaced by our compact grid (ADR-0001)
 //! without touching the UI.
@@ -9,12 +10,14 @@
 
 mod palette;
 mod search;
+mod stream;
 
 pub use palette::{Palette, contrast_ratio, relative_luminance};
 pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
     SearchResults, build_pattern,
 };
+pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Stream, StreamControl, StreamSpec};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
@@ -30,6 +33,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 /// What to run in the session. Arguments are passed as a vector, never through a shell (CLAUDE.md §5).
 #[derive(Debug, Clone, Default)]
@@ -81,16 +85,23 @@ pub enum Notice {
     Damage,
     Title(String),
     Bell,
-    /// The child exited (or the PTY closed).
+    /// The child exited (or the PTY closed); for a stream backend, the stream ended or failed to open
+    /// ([`Session::exit_reason`] says why).
     Exited,
 }
 
 type Notify = Arc<dyn Fn(Notice) + Send + Sync>;
 
+/// Where the terminal's own replies (DSR, DA, …) go: the PTY event loop or a stream backend's input queue.
+enum ReplySink {
+    Pty(EventLoopSender),
+    Stream(std::sync::mpsc::SyncSender<stream::Out>),
+}
+
 #[derive(Clone)]
 struct Listener {
     notify: Notify,
-    sender: Arc<OnceLock<EventLoopSender>>,
+    sender: Arc<OnceLock<ReplySink>>,
     clipboard: Arc<Mutex<Option<String>>>,
     /// Set on every output wakeup; tells an active find that its match count may be stale.
     output: Arc<AtomicBool>,
@@ -108,11 +119,15 @@ impl EventListener for Listener {
             Event::Bell => (self.notify)(Notice::Bell),
             Event::Exit | Event::ChildExit(_) => (self.notify)(Notice::Exited),
             // Replies the terminal must send back to the application (DSR, DA, …).
-            Event::PtyWrite(text) => {
-                if let Some(s) = self.sender.get() {
+            Event::PtyWrite(text) => match self.sender.get() {
+                Some(ReplySink::Pty(s)) => {
                     let _ = s.send(Msg::Input(Cow::Owned(text.into_bytes())));
                 }
-            }
+                Some(ReplySink::Stream(s)) => {
+                    let _ = s.try_send(stream::Out::Bytes(Cow::Owned(text.into_bytes())));
+                }
+                None => {}
+            },
             // OSC 52 clipboard *writes* from remote programs are held for the UI to confirm; they're never applied silently.
             Event::ClipboardStore(_, text) => {
                 if let Ok(mut c) = self.clipboard.lock() {
@@ -166,18 +181,26 @@ pub struct Snapshot {
     pub alt_screen: bool,
 }
 
+/// The session's I/O: alacritty's PTY event loop, or a stream backend's reader/writer threads.
+enum Io {
+    Pty {
+        sender: EventLoopSender,
+        _io: std::thread::JoinHandle<(
+            EventLoop<tty::Pty, Listener>,
+            alacritty_terminal::event_loop::State,
+        )>,
+    },
+    Stream(stream::Handle),
+}
+
 pub struct Session {
     term: Arc<FairMutex<Term<Listener>>>,
-    sender: EventLoopSender,
+    io: Io,
     size: Size,
     clipboard: Arc<Mutex<Option<String>>>,
     /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
     find: Mutex<Option<search::Find>>,
     output_since_find: Arc<AtomicBool>,
-    _io: std::thread::JoinHandle<(
-        EventLoop<tty::Pty, Listener>,
-        alacritty_terminal::event_loop::State,
-    )>,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -230,22 +253,96 @@ impl Session {
         let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
-        let _ = sender_cell.set(sender.clone());
+        let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
         let io = event_loop.spawn();
         Ok(Session {
             term,
-            sender,
+            io: Io::Pty { sender, _io: io },
             size,
             clipboard,
             find: Mutex::new(None),
             output_since_find,
-            _io: io,
         })
     }
 
-    /// Writes user input (keystrokes, paste) to the child.
+    /// Starts a session on a byte stream (serial port, telnet, …). `spec.connect` runs on the session's own I/O
+    /// thread, so this returns at once and never blocks the caller; until the stream is open, input is queued
+    /// (bounded). A failed connect shows the error in the terminal and reports [`Notice::Exited`].
+    pub fn spawn_stream(
+        spec: StreamSpec,
+        size: Size,
+        notify: impl Fn(Notice) + Send + Sync + 'static,
+    ) -> std::io::Result<Session> {
+        let notify: Notify = Arc::new(notify);
+        let sender_cell = Arc::new(OnceLock::new());
+        let clipboard = Arc::new(Mutex::new(None));
+        let output_since_find = Arc::new(AtomicBool::new(false));
+        let listener = Listener {
+            notify,
+            sender: sender_cell.clone(),
+            clipboard: clipboard.clone(),
+            output: output_since_find.clone(),
+        };
+        let config = Config {
+            scrolling_history: SCROLLBACK_LINES,
+            ..Config::default()
+        };
+        let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        let (tx, rx) = std::sync::mpsc::sync_channel(INPUT_QUEUE);
+        let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
+        let handle = stream::start(spec, term.clone(), listener, size, tx, rx)?;
+        Ok(Session {
+            term,
+            io: Io::Stream(handle),
+            size,
+            clipboard,
+            find: Mutex::new(None),
+            output_since_find,
+        })
+    }
+
+    /// Writes user input (keystrokes, paste) to the child or stream.
     pub fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) {
-        let _ = self.sender.send(Msg::Input(bytes.into()));
+        match &self.io {
+            Io::Pty { sender, .. } => {
+                let _ = sender.send(Msg::Input(bytes.into()));
+            }
+            Io::Stream(h) => h.write(bytes.into()),
+        }
+    }
+
+    /// Whether this session runs on a byte stream rather than a PTY.
+    pub fn is_stream(&self) -> bool {
+        matches!(self.io, Io::Stream(_))
+    }
+
+    /// Sends a serial BREAK of `duration` after any input already queued. Returns at once; fails on PTY sessions,
+    /// on transports without BREAK (reported when the writer runs it) and when the session is closed.
+    pub fn send_break(&self, duration: Duration) -> std::io::Result<()> {
+        match &self.io {
+            Io::Pty { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "BREAK is only available on serial sessions",
+            )),
+            Io::Stream(h) => h.send_break(duration),
+        }
+    }
+
+    /// Why a stream session ended (connect error, device unplugged, closed by the remote end). `None` while it
+    /// runs, and always for PTY sessions.
+    pub fn exit_reason(&self) -> Option<String> {
+        match &self.io {
+            Io::Pty { .. } => None,
+            Io::Stream(h) => h.exit_reason(),
+        }
+    }
+
+    /// Bytes of input dropped because a stalled stream let the input queue fill (always 0 for PTY sessions).
+    pub fn dropped_input(&self) -> u64 {
+        match &self.io {
+            Io::Pty { .. } => 0,
+            Io::Stream(h) => h.dropped(),
+        }
     }
 
     /// Pastes text, honouring bracketed-paste mode; the paste guard (TERM-009) runs in the UI before this.
@@ -274,7 +371,12 @@ impl Session {
         self.term.lock().resize(size);
         // Reflow moves every cell: an active find recounts on its next step.
         self.output_since_find.store(true, Ordering::Relaxed);
-        let _ = self.sender.send(Msg::Resize(size.window_size()));
+        match &self.io {
+            Io::Pty { sender, .. } => {
+                let _ = sender.send(Msg::Resize(size.window_size()));
+            }
+            Io::Stream(h) => h.resize(size),
+        }
     }
 
     pub fn size(&self) -> Size {
@@ -499,8 +601,14 @@ fn search_highlight(
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // Ends the I/O thread; dropping the PTY hangs up the child (no orphans, REG-024).
-        let _ = self.sender.send(Msg::Shutdown);
+        match &self.io {
+            // Ends the I/O thread; dropping the PTY hangs up the child (no orphans, REG-024).
+            Io::Pty { sender, .. } => {
+                let _ = sender.send(Msg::Shutdown);
+            }
+            // Ends both stream threads; the backend's `close` unblocks a pending read.
+            Io::Stream(h) => h.shutdown(),
+        }
     }
 }
 

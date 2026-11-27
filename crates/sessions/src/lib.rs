@@ -33,6 +33,10 @@ pub enum Kind {
     Ssh,
     /// Local shell on this machine (`host` unused).
     Local,
+    /// Serial console (`serial` holds the port and line settings; `host` unused).
+    Serial,
+    /// Telnet (cleartext): `host`, and `port` (default 23).
+    Telnet,
 }
 
 impl Kind {
@@ -43,6 +47,118 @@ impl Kind {
 
 fn is_false(b: &bool) -> bool {
     !*b
+}
+
+/// Default telnet port.
+pub const TELNET_PORT: u16 = 23;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Parity {
+    #[default]
+    None,
+    Odd,
+    Even,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Flow {
+    #[default]
+    None,
+    /// Hardware flow control.
+    RtsCts,
+    /// Software flow control.
+    XonXoff,
+}
+
+fn default_baud() -> u32 {
+    9600
+}
+fn is_default_baud(b: &u32) -> bool {
+    *b == 9600
+}
+fn default_data_bits() -> u8 {
+    8
+}
+fn is_default_data_bits(b: &u8) -> bool {
+    *b == 8
+}
+fn default_stop_bits() -> u8 {
+    1
+}
+fn is_default_stop_bits(b: &u8) -> bool {
+    *b == 1
+}
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
+/// Serial port and line settings (SER-001). Defaults are 9600 8N1 without flow control; only what differs is
+/// written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SerialOptions {
+    /// `/dev/cu.usbserial-1410`, `/dev/ttyUSB0`, `COM3`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub port: String,
+    #[serde(default = "default_baud", skip_serializing_if = "is_default_baud")]
+    pub baud: u32,
+    #[serde(
+        default = "default_data_bits",
+        skip_serializing_if = "is_default_data_bits"
+    )]
+    pub data_bits: u8,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub parity: Parity,
+    #[serde(
+        default = "default_stop_bits",
+        skip_serializing_if = "is_default_stop_bits"
+    )]
+    pub stop_bits: u8,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub flow: Flow,
+    /// BREAK length in milliseconds; `None` = 250 ms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub break_ms: Option<u32>,
+}
+
+impl Default for SerialOptions {
+    fn default() -> Self {
+        SerialOptions {
+            port: String::new(),
+            baud: default_baud(),
+            data_bits: default_data_bits(),
+            parity: Parity::None,
+            stop_bits: default_stop_bits(),
+            flow: Flow::None,
+            break_ms: None,
+        }
+    }
+}
+
+impl SerialOptions {
+    pub fn is_default(&self) -> bool {
+        *self == SerialOptions::default()
+    }
+
+    /// "9600 8N1", with the flow control when it isn't none: "115200 8N1 RTS/CTS".
+    pub fn summary(&self) -> String {
+        let p = match self.parity {
+            Parity::None => 'N',
+            Parity::Odd => 'O',
+            Parity::Even => 'E',
+        };
+        let flow = match self.flow {
+            Flow::None => "",
+            Flow::RtsCts => " RTS/CTS",
+            Flow::XonXoff => " XON/XOFF",
+        };
+        format!(
+            "{} {}{p}{}{flow}",
+            self.baud, self.data_bits, self.stop_bits
+        )
+    }
 }
 
 /// "Advanced SSH settings" of the session editor. Every option maps to one structured `ssh -o` argument;
@@ -106,6 +222,9 @@ pub struct Entry {
     pub credential: Option<String>,
     #[serde(default, skip_serializing_if = "SshOptions::is_default")]
     pub ssh: SshOptions,
+    /// Serial sessions: port and line settings.
+    #[serde(default, skip_serializing_if = "SerialOptions::is_default")]
+    pub serial: SerialOptions,
     /// Local shell sessions: start directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub working_dir: Option<String>,
@@ -116,13 +235,27 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// `user@host:port` for display.
+    /// `user@host:port` for display; "COM3 · 9600 8N1" for serial, "telnet host:23" for telnet.
     pub fn label(&self) -> String {
-        if self.kind == Kind::Local {
-            return match &self.working_dir {
-                Some(d) => format!("local · {d}"),
-                None => "local shell".into(),
-            };
+        match self.kind {
+            Kind::Local => {
+                return match &self.working_dir {
+                    Some(d) => format!("local · {d}"),
+                    None => "local shell".into(),
+                };
+            }
+            Kind::Serial => {
+                let port = if self.serial.port.is_empty() {
+                    "(no port)"
+                } else {
+                    &self.serial.port
+                };
+                return format!("{port} · {}", self.serial.summary());
+            }
+            Kind::Telnet => {
+                return format!("telnet {}:{}", self.host, self.port.unwrap_or(TELNET_PORT));
+            }
+            Kind::Ssh => {}
         }
         let mut s = String::new();
         if let Some(u) = &self.user {
@@ -143,9 +276,10 @@ impl Entry {
             return true;
         }
         let hay = format!(
-            "{} {} {} {} {}",
+            "{} {} {} {} {} {}",
             self.name,
             self.host,
+            self.serial.port,
             self.user.as_deref().unwrap_or(""),
             self.folder.join("/"),
             self.environment.as_deref().unwrap_or("")
@@ -520,6 +654,78 @@ mod tests {
         let s = Store::load(&p).expect("load");
         assert_eq!(s.entries()[0].kind, Kind::Ssh);
         assert!(s.entries()[0].ssh.is_default());
+    }
+
+    #[test]
+    fn serial_and_telnet_round_trip_and_stay_clean() {
+        let p = tmp("serial-telnet");
+        let mut s = Store::load(&p).expect("load");
+        let mut ser = entry("core-sw console", "", None, None);
+        ser.kind = Kind::Serial;
+        ser.serial.port = "/dev/cu.usbserial-1410".into();
+        let ser_id = s.add(ser).expect("add");
+        let mut fast = entry("lab-router console", "", None, None);
+        fast.kind = Kind::Serial;
+        fast.serial = SerialOptions {
+            port: "COM3".into(),
+            baud: 115_200,
+            data_bits: 7,
+            parity: Parity::Even,
+            stop_bits: 2,
+            flow: Flow::RtsCts,
+            break_ms: Some(500),
+        };
+        let fast_id = s.add(fast.clone()).expect("add");
+        let mut tel = entry("term-server", "ts1.lab.example", None, None);
+        tel.kind = Kind::Telnet;
+        let tel_id = s.add(tel).expect("add");
+
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("kind = \"serial\""));
+        assert!(text.contains("kind = \"telnet\""));
+        assert!(text.contains("port = \"/dev/cu.usbserial-1410\""));
+        // Defaults (9600 8N1, no flow) are not written for the first serial session.
+        let first = &text[text.find("core-sw console").expect("first")
+            ..text.find("lab-router").expect("second")];
+        assert!(
+            !first.contains("baud") && !first.contains("parity"),
+            "{first}"
+        );
+        assert!(text.contains("baud = 115200") && text.contains("flow = \"rts_cts\""));
+        assert!(text.contains("parity = \"even\""));
+
+        let r = Store::load(&p).expect("reload");
+        let ser = r.get(&ser_id).expect("serial");
+        assert_eq!(ser.kind, Kind::Serial);
+        assert!(ser.serial.port.ends_with("usbserial-1410"));
+        assert_eq!(ser.label(), "/dev/cu.usbserial-1410 · 9600 8N1");
+        let fast2 = r.get(&fast_id).expect("fast");
+        assert_eq!(fast2.serial, fast.serial);
+        assert_eq!(fast2.label(), "COM3 · 115200 7E2 RTS/CTS");
+        let tel = r.get(&tel_id).expect("telnet");
+        assert_eq!(tel.kind, Kind::Telnet);
+        assert_eq!(tel.port, None);
+        assert_eq!(tel.label(), "telnet ts1.lab.example:23");
+        let mut tel2 = tel.clone();
+        tel2.port = Some(2001);
+        assert_eq!(tel2.label(), "telnet ts1.lab.example:2001");
+        assert!(r.get(&ser_id).expect("s").matches("usbserial"));
+    }
+
+    #[test]
+    fn a_partial_serial_table_fills_in_defaults() {
+        let p = tmp("serial-partial");
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"\"\nkind = \"serial\"\n[session.serial]\nport = \"COM7\"\nbaud = 19200\n",
+        )
+        .expect("write");
+        let s = Store::load(&p).expect("load");
+        let e = &s.entries()[0];
+        assert_eq!(e.serial.baud, 19200);
+        assert_eq!((e.serial.data_bits, e.serial.stop_bits), (8, 1));
+        assert_eq!(e.label(), "COM7 · 19200 8N1");
     }
 
     #[test]

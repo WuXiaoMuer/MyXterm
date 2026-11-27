@@ -3,7 +3,7 @@
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::theme::{self, c, color, size};
-use crate::{ClearScrollback, Copy, Find, Paste, ZoomIn, ZoomOut, ZoomReset};
+use crate::{ClearScrollback, Copy, Find, Paste, SendBreak, ZoomIn, ZoomOut, ZoomReset};
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
 use gpui::{
@@ -13,7 +13,7 @@ use gpui::{
     Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, font, point, prelude::*, px, size as gsize,
 };
-use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot};
+use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec};
 use unicode_width::UnicodeWidthChar;
 
 #[path = "find_bar.rs"]
@@ -68,8 +68,40 @@ fn clip_chord(key: &str, ctrl: bool, shift: bool, alt: bool, mac: bool) -> Optio
 
 #[derive(Debug, Clone)]
 pub enum Identity {
-    Local { shell: String },
+    Local {
+        shell: String,
+    },
     Ssh(SshTarget),
+    /// A serial console: the port, its line settings ("9600 8N1") and the BREAK length.
+    Serial {
+        port: String,
+        settings: String,
+        break_len: std::time::Duration,
+    },
+    /// Telnet. Always cleartext ([`myxterm_telnet::CLEARTEXT`]); the strip says so in the warning colour.
+    Telnet {
+        host: String,
+        port: u16,
+    },
+}
+
+impl Identity {
+    /// The tab title before the remote sets one.
+    pub fn default_title(&self) -> String {
+        match self {
+            Identity::Local { shell } => shell.clone(),
+            Identity::Ssh(t) => t.label(),
+            Identity::Serial { port, .. } => {
+                port.rsplit(['/', '\\']).next().unwrap_or(port).to_string()
+            }
+            Identity::Telnet { host, port } => format!("telnet {host}:{port}"),
+        }
+    }
+
+    /// Serial or telnet: a byte stream, not a PTY.
+    pub fn is_stream(&self) -> bool {
+        matches!(self, Identity::Serial { .. } | Identity::Telnet { .. })
+    }
 }
 
 pub enum TerminalEvent {
@@ -96,6 +128,8 @@ pub struct TerminalView {
     selecting: bool,
     option_as_meta: bool,
     pending_paste: Option<PendingPaste>,
+    /// Result of the last Send BREAK on a serial tab, shown in the identity strip.
+    break_note: Option<(String, bool)>,
     /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
@@ -150,6 +184,26 @@ impl TerminalView {
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
     }
 
+    /// Starts a serial or telnet session and creates the view. Connecting runs on the session's I/O thread: the tab
+    /// opens at once and shows "Connecting…", then the device output or the error.
+    pub fn open_stream(
+        spec: StreamSpec,
+        identity: Identity,
+        cx: &mut App,
+    ) -> std::io::Result<Entity<TerminalView>> {
+        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let initial = Size {
+            cols: 100,
+            rows: 30,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let session = Session::spawn_stream(spec, initial, move |n| {
+            let _ = tx.unbounded_send(n);
+        })?;
+        Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
+    }
+
     fn from_parts(
         session: Session,
         mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
@@ -168,10 +222,7 @@ impl TerminalView {
                 }
             }
         });
-        let title = match &identity {
-            Identity::Local { shell } => shell.clone(),
-            Identity::Ssh(t) => t.label(),
-        };
+        let title = identity.default_title();
         TerminalView {
             session,
             focus: cx.focus_handle(),
@@ -186,6 +237,7 @@ impl TerminalView {
             selecting: false,
             option_as_meta: false,
             pending_paste: None,
+            break_note: None,
             marked: None,
             last_cursor: None,
             broadcast: false,
@@ -258,10 +310,7 @@ impl TerminalView {
                 Notice::Damage | Notice::Bell => {}
                 Notice::Title(t) => {
                     self.title = if t.trim().is_empty() {
-                        match &self.identity {
-                            Identity::Local { shell } => shell.clone(),
-                            Identity::Ssh(s) => s.label(),
-                        }
+                        self.identity.default_title()
                     } else {
                         t
                     };
@@ -451,6 +500,22 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// Send BREAK (serial tabs): holds the line in BREAK for the session's length, after any queued input. Runs on
+    /// the session's writer thread, so the UI never waits for it.
+    fn send_break(&mut self, _: &SendBreak, _window: &mut Window, cx: &mut Context<Self>) {
+        let Identity::Serial { break_len, .. } = &self.identity else {
+            return;
+        };
+        if self.exited {
+            return;
+        }
+        self.break_note = Some(match self.session.send_break(*break_len) {
+            Ok(()) => (format!("BREAK sent ({} ms)", break_len.as_millis()), false),
+            Err(e) => (format!("BREAK failed: {e}"), true),
+        });
+        cx.notify();
+    }
+
     fn copy(&mut self, _: &Copy, _window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = self.session.selection_text() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -557,7 +622,8 @@ impl TerminalView {
         cx.notify();
     }
 
-    fn identity_strip(&self) -> impl IntoElement {
+    fn identity_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut warn_text: Option<&'static str> = None;
         let (tag, tag_bg, text, band) = match &self.identity {
             Identity::Local { shell } => (
                 "LOCAL",
@@ -578,12 +644,42 @@ impl TerminalView {
                     color::SEPARATOR_STRONG,
                 )
             }
+            Identity::Serial { port, settings, .. } => (
+                "SERIAL",
+                color::ACCENT,
+                format!("{port}  {settings}"),
+                color::SEPARATOR_STRONG,
+            ),
+            Identity::Telnet { host, port } => {
+                const { assert!(myxterm_telnet::CLEARTEXT) };
+                warn_text = Some("unencrypted");
+                (
+                    "TELNET",
+                    color::WARN,
+                    if *port == myxterm_sessions::TELNET_PORT {
+                        host.clone()
+                    } else {
+                        format!("{host}:{port}")
+                    },
+                    color::WARN,
+                )
+            }
         };
         let state = if self.exited {
-            Some(("EXITED", color::WARN))
+            Some((
+                if self.identity.is_stream() {
+                    "DISCONNECTED"
+                } else {
+                    "EXITED"
+                },
+                color::WARN,
+            ))
         } else {
             None
         };
+        let reason = self.exited.then(|| self.session.exit_reason()).flatten();
+        let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
+        let note = self.break_note.clone().filter(|_| !self.exited);
         div()
             .flex()
             .flex_col()
@@ -613,6 +709,14 @@ impl TerminalView {
                             .text_color(c(color::TEXT))
                             .child(text),
                     )
+                    .when_some(warn_text, |d, w| {
+                        d.child("·").child(
+                            div()
+                                .text_color(c(color::WARN))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(w),
+                        )
+                    })
                     .when_some(state, |d, (label, col)| {
                         d.child(
                             div()
@@ -622,6 +726,58 @@ impl TerminalView {
                                 .font_weight(FontWeight::BOLD)
                                 .text_size(px(11.0))
                                 .child(label),
+                        )
+                    })
+                    .when_some(reason, |d, r| {
+                        d.child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child(r),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .when_some(note, |d, (n, err)| {
+                        d.child(
+                            div()
+                                .text_color(c(if err {
+                                    color::ERROR
+                                } else {
+                                    color::TEXT_TERTIARY
+                                }))
+                                .child(n),
+                        )
+                    })
+                    .when(serial_live, |d| {
+                        d.child(
+                            div()
+                                .id("send-break")
+                                .h(px(18.0))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .rounded(px(4.0))
+                                .cursor_pointer()
+                                .border_1()
+                                .border_color(c(color::SEPARATOR_STRONG))
+                                .hover(|s| s.bg(c(color::HOVER)))
+                                .text_size(px(11.0))
+                                .text_color(c(color::TEXT))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_break(&SendBreak, window, cx);
+                                    window.focus(&this.focus, cx);
+                                }))
+                                .child(crate::assets::icon("bolt", 11.0, color::TEXT_SECONDARY))
+                                .child("Send BREAK")
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
+                                ),
                         )
                     }),
             )
@@ -704,7 +860,7 @@ impl Render for TerminalView {
             .flex()
             .flex_col()
             .size_full()
-            .child(self.identity_strip())
+            .child(self.identity_strip(cx))
             .child(
                 div()
                     .id("terminal")
@@ -723,6 +879,7 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::paste))
                     .on_action(cx.listener(Self::clear_scrollback))
                     .on_action(cx.listener(Self::open_find))
+                    .on_action(cx.listener(Self::send_break))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))

@@ -1153,10 +1153,11 @@ id = "SER-001"
 name = "Serial console: discovery, hot-plug, line settings, BREAK, vendor presets"
 area = "serial"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M09 T9.1b; DES-001 R2 §1.1"
+notes = "2026-11-27: crates/serial (serialport 4.10, no libudev) + stream-backed terminal Session; on-demand discovery (no hot-plug watcher yet), line settings, BREAK (default 250 ms), Cisco/Juniper/Arista/FortiGate presets with doc URLs, busy/permission/not-found errors, unplug -> DISCONNECTED; unix reader waits in poll(2) with no timeout (idle ~0 wakeups, not measured), Windows wakes every 500 ms. Tested on a pty pair (I/O, close, unplug, BREAK returns); line-setting read-back, BREAK reception, reconnect offer, logging and real USB hardware NOT verified; Windows/Linux runtime not verified."
 acceptance = '''
 1. Device discovery lists USB-serial and COM devices; hot-plug updates the list without polling; unplugging mid-session puts the tab in a clear disconnected state without hanging, and replug (incl. COM renumbering) offers reconnect (REG-047). [all; USB hot-plug manual where CI has no device]
 2. Baud, data bits, stop bits, parity and flow control are applied (verified by read-back on a socat/virtual pair) and BREAK is received by the other end. [Linux CI via socat; macOS and Windows on virtual pairs, manual if a driver install is needed]
@@ -1437,12 +1438,19 @@ id = "PROTO-001"
 name = "Telnet sessions"
 area = "protocols"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.1"
 wave = 2
-notes = "ARCH-001 (2026-11-27): promoted to P0 (network-engineer persona: console servers, lab gear)"
+notes = "ARCH-001 (2026-11-27): promoted to P0 (network-engineer persona: console servers, lab gear). 2026-11-27: crates/telnet: TCP connect with timeout, RFC 854 IAC parsing/escaping, RFC 1143-style option state (SGA, ECHO, TTYPE=xterm-256color, NAWS on connect and resize, BINARY when offered; others refused once), CR NUL, bounded SB/reply buffers; random-input and round-trip tests + loopback server test. UI: Telnet tile, TELNET · unencrypted identity strip. Not done: passive-mode toggle in the UI, PROD clear-text warning gate, interop with real devices (not verified)."
+acceptance = '''
+1. Option negotiation answers SGA, ECHO, TTYPE (xterm-256color), NAWS (on agreement and on every grid resize) and BINARY when offered, and refuses every other option once; a random/fuzzed negotiation stream never panics, never loops and keeps reply buffers bounded (REG-025). [all]
+2. IAC (0xFF) is escaped in both directions, the display stream never contains protocol bytes, and Return is sent as CR NUL outside BINARY mode (^M mode). [all]
+3. Every telnet tab shows a non-hideable "unencrypted" label in the identity strip; connecting a PROD session over telnet shows a clear-text warning first. [all]
+4. A passive-negotiation option (server speaks first) for devices that choke on unsolicited negotiation. [all]
+(Acceptance drafted 2026-11-27 from GAP_ANALYSIS WP-F; lead to confirm.)
+'''
 
 [[feature]]
 id = "PROTO-002"
