@@ -70,7 +70,7 @@ enum Row {
     Group(&'static str, usize),
     Folder(String, usize),
     Local,
-    Session(Entry, usize),
+    Session(Box<Entry>, usize),
 }
 
 pub struct Workspace {
@@ -424,14 +424,14 @@ impl Workspace {
                     }
                 }
                 last_folder = e.folder.clone();
-                rows.push(Row::Session(e.clone(), e.folder.len()));
+                rows.push(Row::Session(Box::new(e.clone()), e.folder.len()));
             }
         }
         let imported: Vec<&Entry> = self.imported.iter().filter(|e| e.matches(f)).collect();
         if !imported.is_empty() {
             rows.push(Row::Group("~/.ssh/config", imported.len()));
             for e in imported {
-                rows.push(Row::Session(e.clone(), 0));
+                rows.push(Row::Session(Box::new(e.clone()), 0));
             }
         }
         rows
