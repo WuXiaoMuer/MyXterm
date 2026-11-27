@@ -1,0 +1,428 @@
+//! Test-only helpers: an in-process russh SSH server (on its own thread and runtime, so client task counts are not mixed
+//! with server tasks) and a scripted broker that records every prompt.
+//!
+//! Keys are derived at run time from fixed seeds; no key material is stored in the repository.
+
+#![allow(dead_code)]
+
+use bytes::Bytes;
+use myxterm_ssh::{Answer, Broker, HopLabel, HostKey, Prompt, PromptKind, PromptKindTag, Secret};
+use russh::keys::ssh_key::private::Ed25519Keypair;
+use russh::keys::ssh_key::{LineEnding, PrivateKey, PublicKey};
+use russh::server::{self, Auth, Msg, Session};
+use russh::{Channel, ChannelId, MethodKind, MethodSet};
+use std::borrow::Cow;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+pub fn ed25519(seed: u8) -> PrivateKey {
+    PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))
+}
+
+pub fn host_key_of(key: &PrivateKey) -> HostKey {
+    HostKey::from_openssh(&key.public_key().to_openssh().unwrap()).unwrap()
+}
+
+/// Writes `key` as an unencrypted OpenSSH private key file.
+pub fn write_key(dir: &Path, name: &str, key: &PrivateKey) -> PathBuf {
+    let path = dir.join(name);
+    std::fs::write(&path, key.to_openssh(LineEnding::LF).unwrap().as_bytes()).unwrap();
+    path
+}
+
+#[derive(Clone, Default)]
+pub struct ServerOpts {
+    pub methods: Vec<MethodKind>,
+    pub password: Option<String>,
+    pub accepted_key: Option<PublicKey>,
+    /// One prompt per keyboard-interactive round: (prompt text, expected answer).
+    pub kbd_rounds: Vec<(String, String)>,
+    pub banner: Option<String>,
+}
+
+pub type Log = Arc<Mutex<Vec<String>>>;
+
+pub struct TestServer {
+    pub addr: SocketAddr,
+    pub host_key: HostKey,
+    pub log: Log,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl TestServer {
+    pub fn start(host_seed: u8, opts: ServerOpts) -> TestServer {
+        let key = ed25519(host_seed);
+        let host_key = host_key_of(&key);
+        let log: Log = Arc::default();
+        let (addr_tx, addr_rx) = std::sync::mpsc::channel();
+        let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
+        let log2 = log.clone();
+        let thread = std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                addr_tx.send(listener.local_addr().unwrap()).unwrap();
+                let config = Arc::new(server::Config {
+                    methods: MethodSet::from(&opts.methods[..]),
+                    auth_rejection_time: Duration::from_millis(1),
+                    auth_rejection_time_initial: Some(Duration::ZERO),
+                    keys: vec![key],
+                    ..Default::default()
+                });
+                let mut stop_rx = stop_rx;
+                loop {
+                    tokio::select! {
+                        _ = &mut stop_rx => break,
+                        acc = listener.accept() => {
+                            let Ok((sock, _)) = acc else { continue };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, sessions: Default::default() };
+                            let config = config.clone();
+                            tokio::spawn(async move {
+                                if let Ok(session) = server::run_stream(config, sock, handler).await {
+                                    let _ = session.await;
+                                }
+                            });
+                        }
+                    }
+                }
+            });
+            rt.shutdown_timeout(Duration::from_secs(1));
+        });
+        let addr = addr_rx.recv().unwrap();
+        TestServer {
+            addr,
+            host_key,
+            log,
+            stop: Some(stop_tx),
+            thread: Some(thread),
+        }
+    }
+
+    pub fn port(&self) -> u16 {
+        self.addr.port()
+    }
+
+    pub fn events(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+
+    pub fn count(&self, prefix: &str) -> usize {
+        self.events()
+            .iter()
+            .filter(|e| e.starts_with(prefix))
+            .count()
+    }
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        if let Some(s) = self.stop.take() {
+            let _ = s.send(());
+        }
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+struct Handler {
+    opts: ServerOpts,
+    log: Log,
+    kbd_round: usize,
+    /// Only session channels echo; direct-tcpip channels carry raw bytes.
+    sessions: std::collections::HashSet<ChannelId>,
+}
+
+impl Handler {
+    fn log(&self, s: impl Into<String>) {
+        self.log.lock().unwrap().push(s.into());
+    }
+    fn reject(&self) -> Auth {
+        Auth::Reject {
+            proceed_with_methods: Some(MethodSet::from(&self.opts.methods[..])),
+            partial_success: false,
+        }
+    }
+    fn kbd_prompt(&self) -> Auth {
+        let (text, _) = &self.opts.kbd_rounds[self.kbd_round];
+        Auth::Partial {
+            name: Cow::Borrowed("test-kbd"),
+            instructions: Cow::Borrowed("answer the server"),
+            prompts: Cow::Owned(vec![(Cow::Owned(text.clone()), false)]),
+        }
+    }
+}
+
+impl server::Handler for Handler {
+    type Error = russh::Error;
+
+    async fn authentication_banner(&mut self) -> Result<Option<String>, Self::Error> {
+        Ok(self.opts.banner.clone())
+    }
+
+    async fn auth_none(&mut self, _user: &str) -> Result<Auth, Self::Error> {
+        self.log("auth:none");
+        Ok(self.reject())
+    }
+
+    async fn auth_password(&mut self, user: &str, password: &str) -> Result<Auth, Self::Error> {
+        let ok = self.opts.password.as_deref() == Some(password);
+        self.log(format!(
+            "auth:password:{user}:{}",
+            if ok { "ok" } else { "bad" }
+        ));
+        Ok(if ok { Auth::Accept } else { self.reject() })
+    }
+
+    async fn auth_publickey_offered(
+        &mut self,
+        _user: &str,
+        offer: server::PublicKeyOffer<'_>,
+    ) -> Result<Auth, Self::Error> {
+        let ok = self
+            .opts
+            .accepted_key
+            .as_ref()
+            .is_some_and(|k| k.key_data() == offer.public_key.key_data());
+        Ok(if ok { Auth::Accept } else { self.reject() })
+    }
+
+    async fn auth_publickey(
+        &mut self,
+        user: &str,
+        key: server::VerifiedPublicKey<'_>,
+    ) -> Result<Auth, Self::Error> {
+        let ok = self
+            .opts
+            .accepted_key
+            .as_ref()
+            .is_some_and(|k| k.key_data() == key.public_key.key_data());
+        self.log(format!(
+            "auth:publickey:{user}:{}",
+            if ok { "ok" } else { "bad" }
+        ));
+        Ok(if ok { Auth::Accept } else { self.reject() })
+    }
+
+    async fn auth_keyboard_interactive<'a>(
+        &'a mut self,
+        _user: &str,
+        _submethods: &str,
+        response: Option<server::Response<'a>>,
+    ) -> Result<Auth, Self::Error> {
+        match response {
+            None => {
+                self.kbd_round = 0;
+                self.log("kbd:start");
+                Ok(self.kbd_prompt())
+            }
+            Some(mut r) => {
+                let answer = r.next().map(|b| String::from_utf8_lossy(&b).into_owned());
+                let expected = &self.opts.kbd_rounds[self.kbd_round].1;
+                if answer.as_deref() != Some(expected.as_str()) {
+                    self.log(format!("kbd:round{}:bad", self.kbd_round));
+                    return Ok(self.reject());
+                }
+                self.log(format!("kbd:round{}:ok", self.kbd_round));
+                self.kbd_round += 1;
+                if self.kbd_round == self.opts.kbd_rounds.len() {
+                    Ok(Auth::Accept)
+                } else {
+                    Ok(self.kbd_prompt())
+                }
+            }
+        }
+    }
+
+    async fn channel_open_session(
+        &mut self,
+        channel: Channel<Msg>,
+        reply: server::ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log("channel:session");
+        self.sessions.insert(channel.id());
+        reply.accept().await;
+        Ok(())
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        host: &str,
+        port: u32,
+        _orig: &str,
+        _orig_port: u32,
+        reply: server::ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("direct-tcpip:{host}:{port}"));
+        let target = format!("{host}:{port}");
+        match tokio::net::TcpStream::connect(target).await {
+            Ok(mut tcp) => {
+                reply.accept().await;
+                tokio::spawn(async move {
+                    let mut stream = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut tcp, &mut stream).await;
+                });
+            }
+            Err(_) => {
+                reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
+            }
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn pty_request(
+        &mut self,
+        channel: ChannelId,
+        term: &str,
+        cols: u32,
+        rows: u32,
+        _pw: u32,
+        _ph: u32,
+        _modes: &[(russh::Pty, u32)],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("pty:{term}:{cols}x{rows}"));
+        session.channel_success(channel)?;
+        Ok(())
+    }
+
+    async fn shell_request(
+        &mut self,
+        channel: ChannelId,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log("shell");
+        session.channel_success(channel)?;
+        Ok(())
+    }
+
+    async fn window_change_request(
+        &mut self,
+        _channel: ChannelId,
+        cols: u32,
+        rows: u32,
+        _pw: u32,
+        _ph: u32,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("resize:{cols}x{rows}"));
+        Ok(())
+    }
+
+    async fn exec_request(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        let cmd = String::from_utf8_lossy(data).into_owned();
+        self.log(format!("exec:{cmd}"));
+        session.channel_success(channel)?;
+        session.data(channel, Bytes::from(format!("ran: {cmd}\n")))?;
+        session.extended_data(channel, 1, Bytes::from_static(b"err\n"))?;
+        session.exit_status_request(channel, 7)?;
+        session.eof(channel)?;
+        session.close(channel)?;
+        Ok(())
+    }
+
+    async fn subsystem_request(
+        &mut self,
+        channel: ChannelId,
+        name: &str,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("subsystem:{name}"));
+        session.channel_failure(channel)?;
+        Ok(())
+    }
+
+    async fn data(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        // Echo, like a terminal with echo on.
+        if !self.sessions.contains(&channel) {
+            return Ok(());
+        }
+        session.data(channel, Bytes::copy_from_slice(data))?;
+        Ok(())
+    }
+}
+
+/// A broker that answers from a script and records every prompt it was shown.
+pub struct ScriptBroker {
+    pub prompts: Mutex<Vec<Prompt>>,
+    answers: Mutex<Vec<(PromptKindTag, Answer)>>,
+    pub retry: bool,
+}
+
+impl ScriptBroker {
+    pub fn new(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
+        Arc::new(ScriptBroker {
+            prompts: Mutex::default(),
+            answers: Mutex::new(answers),
+            retry: false,
+        })
+    }
+
+    pub fn with_retry(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
+        Arc::new(ScriptBroker {
+            prompts: Mutex::default(),
+            answers: Mutex::new(answers),
+            retry: true,
+        })
+    }
+
+    pub fn seen(&self) -> Vec<Prompt> {
+        self.prompts.lock().unwrap().clone()
+    }
+
+    pub fn kinds(&self) -> Vec<(usize, PromptKindTag)> {
+        self.seen()
+            .iter()
+            .map(|p| (p.hop.index, p.kind.tag()))
+            .collect()
+    }
+}
+
+impl Broker for ScriptBroker {
+    async fn prompt(&self, prompt: Prompt) -> Answer {
+        let tag = prompt.kind.tag();
+        self.prompts.lock().unwrap().push(prompt);
+        let mut answers = self.answers.lock().unwrap();
+        match answers.iter().position(|(t, _)| *t == tag) {
+            Some(i) => answers.remove(i).1,
+            None => Answer::Cancel,
+        }
+    }
+
+    fn allow_retry(&self, _hop: &HopLabel, _kind: PromptKindTag, _failed: u32) -> bool {
+        self.retry
+    }
+}
+
+pub fn password(s: &str) -> (PromptKindTag, Answer) {
+    (PromptKindTag::Password, Answer::Secret(Secret::new(s)))
+}
+
+pub fn accept_host() -> (PromptKindTag, Answer) {
+    (PromptKindTag::HostKey, Answer::AcceptHostKey)
+}
+
+pub fn is_host_key_prompt(p: &Prompt) -> bool {
+    matches!(p.kind, PromptKind::HostKey { .. })
+}

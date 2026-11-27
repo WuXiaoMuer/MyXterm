@@ -1,0 +1,684 @@
+//! Engine tests against an in-process russh server: host-key policy, broker call order and limits, auth order, jump
+//! chains, channels, forwards and cleanup. They run everywhere (no Docker, no network beyond loopback).
+
+mod support;
+
+use myxterm_ssh::{
+    AgentSource, Answer, AuthMethods, ChannelEvent, ConnectConfig, Error, HopConfig, HostKeyStatus,
+    KnownHosts, LocalForward, PromptKind, PromptKindTag, Pty, Secret, connect,
+};
+use russh::MethodKind;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use support::*;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+const USER: &str = "tester";
+
+fn cfg(server: &TestServer, known_hosts: &Path) -> ConnectConfig {
+    let mut c = ConnectConfig::new(
+        HopConfig::new("127.0.0.1", server.port(), USER),
+        vec![known_hosts.to_path_buf()],
+    );
+    // Never touch the developer's real agent from tests.
+    c.agent = AgentSource::Disabled;
+    c.timeout = Duration::from_secs(5);
+    c
+}
+
+fn trust(known_hosts: &Path, server: &TestServer) {
+    KnownHosts::add(
+        known_hosts,
+        "127.0.0.1",
+        server.port(),
+        &server.host_key,
+        false,
+    )
+    .unwrap();
+}
+
+fn password_server(pw: &str) -> TestServer {
+    TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some(pw.into()),
+            ..Default::default()
+        },
+    )
+}
+
+fn tmp() -> (tempfile::TempDir, PathBuf) {
+    let d = tempfile::tempdir().unwrap();
+    let kh = d.path().join("known_hosts");
+    (d, kh)
+}
+
+#[tokio::test]
+async fn unknown_host_key_is_asked_first_and_not_persisted() {
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let conn = connect(cfg(&server, &kh), broker.clone()).await.unwrap();
+
+    let seen = broker.seen();
+    assert_eq!(seen.len(), 2);
+    match &seen[0].kind {
+        PromptKind::HostKey {
+            fingerprint,
+            algorithm,
+        } => {
+            assert_eq!(fingerprint, &server.host_key.fingerprint());
+            assert_eq!(algorithm, "ssh-ed25519");
+        }
+        other => panic!("host key must be asked first, got {other:?}"),
+    }
+    assert_eq!(seen[1].kind, PromptKind::Password);
+    assert!(
+        seen[1].host_key_first_use,
+        "vault must learn this was a first use"
+    );
+    assert!(seen[1].hop.is_target());
+    assert_eq!(seen[1].hop.port, server.port());
+
+    // Accepting connects once; nothing was written.
+    assert!(!kh.exists());
+    let new: Vec<_> = conn.new_host_keys().collect();
+    assert_eq!(new.len(), 1);
+    assert_eq!(new[0].host_key, server.host_key);
+
+    // Persisting is a separate explicit call; afterwards no host-key prompt.
+    KnownHosts::add(
+        &kh,
+        &new[0].label.host,
+        new[0].label.port,
+        &new[0].host_key,
+        true,
+    )
+    .unwrap();
+    drop(conn);
+    let broker2 = ScriptBroker::new(vec![password("pw1")]);
+    let conn2 = connect(cfg(&server, &kh), broker2.clone()).await.unwrap();
+    assert_eq!(broker2.kinds(), vec![(0, PromptKindTag::Password)]);
+    assert!(!broker2.seen()[0].host_key_first_use);
+    assert_eq!(conn2.hops()[0].host_key_status, HostKeyStatus::Known);
+}
+
+#[tokio::test]
+async fn rejecting_unknown_host_key_sends_nothing() {
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    let broker = ScriptBroker::new(vec![(PromptKindTag::HostKey, Answer::Cancel)]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Cancelled { .. }), "{err}");
+    assert_eq!(broker.kinds(), vec![(0, PromptKindTag::HostKey)]);
+    assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+}
+
+#[tokio::test]
+async fn changed_host_key_is_refused_before_any_prompt_or_auth() {
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    let other = host_key_of(&ed25519(99));
+    KnownHosts::add(&kh, "127.0.0.1", server.port(), &other, false).unwrap();
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    match &err {
+        Error::HostKeyChanged {
+            expected, got, hop, ..
+        } => {
+            assert_eq!(expected, &other.fingerprint());
+            assert_eq!(got, &server.host_key.fingerprint());
+            assert!(hop.is_target());
+        }
+        e => panic!("expected HostKeyChanged, got {e}"),
+    }
+    assert_eq!(err.category(), "host-key");
+    assert!(
+        broker.seen().is_empty(),
+        "no prompt at all on a changed key"
+    );
+    assert_eq!(server.count("auth:"), 0, "no auth request on a changed key");
+}
+
+#[tokio::test]
+async fn revoked_and_cert_authority_hosts_are_refused() {
+    let server = password_server("pw1");
+    for line in [
+        format!("@revoked * {}", server.host_key.to_openssh()),
+        format!(
+            "@cert-authority [127.0.0.1]:{} {}",
+            server.port(),
+            host_key_of(&ed25519(50)).to_openssh()
+        ),
+    ] {
+        let (_d, kh) = tmp();
+        std::fs::write(&kh, format!("{line}\n")).unwrap();
+        let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+        let err = connect(cfg(&server, &kh), broker.clone())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                Error::HostKeyRevoked { .. } | Error::HostKeyUnsupported { .. }
+            ),
+            "{err}"
+        );
+        assert!(broker.seen().is_empty());
+    }
+    assert_eq!(server.count("auth:"), 0);
+}
+
+#[tokio::test]
+async fn wrong_password_is_never_retried_by_default() {
+    let server = password_server("right");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let broker = ScriptBroker::new(vec![password("wrong"), password("right")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::AuthFailed { .. }), "{err}");
+    assert_eq!(broker.kinds(), vec![(0, PromptKindTag::Password)]);
+    assert_eq!(server.count("auth:password"), 1, "{:?}", server.events());
+}
+
+#[tokio::test]
+async fn retry_only_when_broker_opts_in_and_bounded() {
+    let server = password_server("right");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let broker = ScriptBroker::with_retry(vec![password("wrong"), password("right")]);
+    connect(cfg(&server, &kh), broker.clone()).await.unwrap();
+    let attempts: Vec<u32> = broker.seen().iter().map(|p| p.attempt).collect();
+    assert_eq!(attempts, vec![1, 2]);
+    assert_eq!(server.count("auth:password"), 2);
+
+    // Even an always-retry broker gets at most MAX_ATTEMPTS prompts.
+    let broker = ScriptBroker::with_retry(vec![
+        password("a"),
+        password("b"),
+        password("c"),
+        password("d"),
+    ]);
+    let _ = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(broker.seen().len(), myxterm_ssh::MAX_ATTEMPTS as usize);
+}
+
+#[tokio::test]
+async fn cancel_at_password_aborts_with_nothing_sent() {
+    let server = password_server("pw");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let broker = ScriptBroker::new(vec![]); // answers Cancel
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Cancelled { .. }), "{err}");
+    assert_eq!(server.count("auth:password"), 0);
+}
+
+#[tokio::test]
+async fn keyboard_interactive_rounds_are_unverified_and_one_attempt() {
+    let server = TestServer::start(
+        2,
+        ServerOpts {
+            methods: vec![MethodKind::KeyboardInteractive],
+            kbd_rounds: vec![
+                ("Verification code: ".into(), "123456".into()),
+                ("Password: ".into(), "kbd-pw".into()),
+            ],
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let r = |s: &str| {
+        (
+            PromptKindTag::KeyboardInteractive,
+            Answer::Responses(vec![Secret::new(s)]),
+        )
+    };
+    let broker = ScriptBroker::new(vec![r("123456"), r("kbd-pw")]);
+    connect(cfg(&server, &kh), broker.clone()).await.unwrap();
+    let seen = broker.seen();
+    assert_eq!(seen.len(), 2);
+    for (p, expected) in seen.iter().zip(["Verification code: ", "Password: "]) {
+        match &p.kind {
+            PromptKind::KeyboardInteractive { prompts, name, .. } => {
+                assert_eq!(prompts.len(), 1);
+                assert_eq!(prompts[0].text.as_str(), expected);
+                assert!(!prompts[0].echo);
+                assert_eq!(name.as_str(), "test-kbd");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(p.attempt, 1, "rounds of one attempt are not retries");
+    }
+}
+
+#[tokio::test]
+async fn auth_order_key_file_before_password_and_only_offered_methods() {
+    let client_key = ed25519(10);
+    let server = TestServer::start(
+        3,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey, MethodKind::Password],
+            password: Some("pw".into()),
+            accepted_key: Some(client_key.public_key().clone()),
+            ..Default::default()
+        },
+    );
+    let (d, kh) = tmp();
+    trust(&kh, &server);
+    let key_path = write_key(d.path(), "id_test", &client_key);
+    let mut c = cfg(&server, &kh);
+    c.target = c
+        .target
+        .with_identity_file(d.path().join("missing_key"))
+        .with_identity_file(&key_path);
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    connect(c, broker.clone()).await.unwrap();
+    assert!(
+        broker.seen().is_empty(),
+        "key auth succeeded; password never asked"
+    );
+    assert_eq!(server.count("auth:publickey:tester:ok"), 1);
+    assert_eq!(server.count("auth:password"), 0);
+
+    // A password-only server is never offered the key, and a disabled method is never asked.
+    let pw_server = password_server("pw");
+    trust(&kh, &pw_server);
+    let mut c = cfg(&pw_server, &kh);
+    c.target = c
+        .target
+        .with_identity_file(&key_path)
+        .with_methods(AuthMethods {
+            password: false,
+            ..AuthMethods::default()
+        });
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    let err = connect(c, broker.clone()).await.unwrap_err();
+    assert!(matches!(err, Error::AuthFailed { .. }), "{err}");
+    assert!(broker.seen().is_empty());
+    assert_eq!(pw_server.count("auth:publickey"), 0);
+}
+
+#[tokio::test]
+async fn encrypted_key_passphrase_comes_from_broker_once() {
+    // Uses the system ssh-keygen to make an encrypted key (no key material in the repo). Skips if unavailable.
+    let (d, kh) = tmp();
+    let key_path = d.path().join("id_enc");
+    let ok = std::process::Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "correct horse", "-C", "", "-f"])
+        .arg(&key_path)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !ok {
+        eprintln!("SKIP: ssh-keygen not available");
+        return;
+    }
+    let pubkey = russh::keys::load_public_key(key_path.with_extension("pub")).unwrap();
+    let server = TestServer::start(
+        4,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey],
+            accepted_key: Some(pubkey.clone()),
+            ..Default::default()
+        },
+    );
+    trust(&kh, &server);
+    let pass = |s: &str| (PromptKindTag::KeyPassphrase, Answer::Secret(Secret::new(s)));
+
+    let mut c = cfg(&server, &kh);
+    c.target = c.target.with_identity_file(&key_path);
+    let broker = ScriptBroker::new(vec![pass("correct horse")]);
+    connect(c.clone(), broker.clone()).await.unwrap();
+    let seen = broker.seen();
+    assert_eq!(seen.len(), 1);
+    match &seen[0].kind {
+        PromptKind::KeyPassphrase { path, fingerprint } => {
+            assert_eq!(path, &key_path);
+            assert_eq!(
+                fingerprint.as_deref(),
+                Some(
+                    pubkey
+                        .fingerprint(russh::keys::HashAlg::Sha256)
+                        .to_string()
+                        .as_str()
+                )
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+
+    let broker = ScriptBroker::new(vec![pass("wrong"), pass("correct horse")]);
+    let err = connect(c, broker.clone()).await.unwrap_err();
+    assert!(matches!(err, Error::WrongPassphrase { .. }), "{err}");
+    assert_eq!(
+        broker.seen().len(),
+        1,
+        "wrong passphrase not retried without opt-in"
+    );
+}
+
+#[tokio::test]
+async fn jump_chain_verifies_and_labels_every_hop() {
+    let target_key = ed25519(20);
+    let target = TestServer::start(
+        5,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey, MethodKind::Password],
+            password: Some("target-pw".into()),
+            accepted_key: Some(target_key.public_key().clone()),
+            ..Default::default()
+        },
+    );
+    let jump = TestServer::start(
+        6,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("jump-pw".into()),
+            ..Default::default()
+        },
+    );
+    let (d, kh) = tmp();
+    // Only the jump host is known; the target's key is unknown and must be asked for, labelled as the target.
+    trust(&kh, &jump);
+    let key_path = write_key(d.path(), "id_target", &target_key);
+    let mut c = ConnectConfig::new(
+        HopConfig::new("127.0.0.1", target.port(), "inner").with_identity_file(&key_path),
+        vec![kh.clone()],
+    )
+    .with_jump(HopConfig::new("127.0.0.1", jump.port(), "outer"));
+    c.agent = AgentSource::Disabled;
+    c.timeout = Duration::from_secs(5);
+
+    let broker = ScriptBroker::new(vec![password("jump-pw"), accept_host()]);
+    let conn = connect(c.clone(), broker.clone()).await.unwrap();
+    assert_eq!(
+        broker.kinds(),
+        vec![(0, PromptKindTag::Password), (1, PromptKindTag::HostKey)]
+    );
+    let seen = broker.seen();
+    assert!(!seen[0].hop.is_target());
+    assert_eq!(seen[0].hop.user, "outer");
+    assert!(seen[1].hop.is_target());
+    assert_eq!(conn.hops().len(), 2);
+    assert_eq!(conn.hops()[0].host_key_status, HostKeyStatus::Known);
+    assert_eq!(conn.hops()[1].host_key, target.host_key);
+    // The jump host carried the hop; the target never saw the jump password.
+    assert_eq!(
+        jump.count(&format!("direct-tcpip:127.0.0.1:{}", target.port())),
+        1
+    );
+    assert_eq!(target.count("auth:password"), 0);
+    assert_eq!(jump.count("auth:password:outer:ok"), 1);
+
+    let out = conn.exec_output(&["hostname"], 1 << 16).await.unwrap();
+    assert_eq!(out.stdout, b"ran: hostname\n");
+    assert_eq!(target.count("exec:hostname"), 1);
+    assert_eq!(jump.count("exec:"), 0);
+    drop(conn);
+
+    // A changed target key behind a good jump host: refused, labelled with the target hop.
+    let (_d2, kh2) = tmp();
+    trust(&kh2, &jump);
+    KnownHosts::add(
+        &kh2,
+        "127.0.0.1",
+        target.port(),
+        &host_key_of(&ed25519(77)),
+        false,
+    )
+    .unwrap();
+    c.known_hosts = vec![kh2];
+    let broker = ScriptBroker::new(vec![password("jump-pw"), accept_host()]);
+    match connect(c, broker.clone()).await.unwrap_err() {
+        Error::HostKeyChanged { hop, .. } => assert_eq!(hop.index, 1),
+        e => panic!("{e}"),
+    }
+    assert_eq!(broker.kinds(), vec![(0, PromptKindTag::Password)]);
+}
+
+async fn key_server(seed: u8) -> (TestServer, ConnectConfig, tempfile::TempDir) {
+    let client_key = ed25519(seed + 100);
+    let server = TestServer::start(
+        seed,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey],
+            accepted_key: Some(client_key.public_key().clone()),
+            banner: Some("Authorized use only\n".into()),
+            ..Default::default()
+        },
+    );
+    let (d, kh) = tmp();
+    trust(&kh, &server);
+    let key_path = write_key(d.path(), "id", &client_key);
+    let mut c = cfg(&server, &kh);
+    c.target = c.target.with_identity_file(key_path);
+    (server, c, d)
+}
+
+#[tokio::test]
+async fn shell_echo_resize_exec_and_missing_sftp() {
+    let (server, c, _d) = key_server(7).await;
+    let conn = connect(c, ScriptBroker::new(vec![])).await.unwrap();
+    assert_eq!(
+        conn.hops()[0].banner.as_ref().map(|b| b.as_str()),
+        Some("Authorized use only\n")
+    );
+
+    let mut shell = conn
+        .open_shell(Pty::new("xterm-256color", 120, 40))
+        .await
+        .unwrap();
+    shell.write(b"hello\n").await.unwrap();
+    let mut got = Vec::new();
+    while got.len() < 6 {
+        match tokio::time::timeout(Duration::from_secs(5), shell.recv())
+            .await
+            .unwrap()
+        {
+            Some(ChannelEvent::Data(d)) => got.extend_from_slice(&d),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(got, b"hello\n");
+    shell.resize(100, 30).await.unwrap();
+    // Resize is fire-and-forget; give the server a moment.
+    for _ in 0..50 {
+        if server.count("resize:100x30") == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(server.count("pty:xterm-256color:120x40"), 1);
+    assert_eq!(server.count("resize:100x30"), 1);
+
+    let out = conn
+        .exec_output(&["printf", "%s", "a b; $(id)"], 1 << 16)
+        .await
+        .unwrap();
+    assert_eq!(out.stdout, b"ran: printf %s 'a b; $(id)'\n".to_vec());
+    assert_eq!(out.stderr, b"err\n");
+    assert_eq!(out.exit_status, Some(7));
+    assert!(!out.truncated);
+    let small = conn.exec_output(&["x"], 4).await.unwrap();
+    assert!(small.truncated);
+
+    let t = std::time::Instant::now();
+    let err = match conn.open_sftp().await {
+        Ok(_) => panic!("SFTP unexpectedly opened"),
+        Err(e) => e,
+    };
+    assert!(matches!(err, Error::SftpUnavailable(_)), "{err}");
+    assert!(
+        t.elapsed() < Duration::from_secs(2),
+        "no hang on a missing subsystem"
+    );
+    // The shell still works after the SFTP failure (REG-017).
+    shell.write(b"x").await.unwrap();
+    assert!(matches!(
+        tokio::time::timeout(Duration::from_secs(5), shell.recv())
+            .await
+            .unwrap(),
+        Some(ChannelEvent::Data(_))
+    ));
+}
+
+async fn echo_server() -> (std::net::SocketAddr, tokio::task::JoinHandle<()>) {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        while let Ok((mut s, _)) = l.accept().await {
+            tokio::spawn(async move {
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    (addr, task)
+}
+
+#[tokio::test]
+async fn local_forward_is_loopback_and_stops_on_drop() {
+    let (_server, c, _d) = key_server(8).await;
+    let (echo, echo_task) = echo_server().await;
+    let conn = connect(c, ScriptBroker::new(vec![])).await.unwrap();
+
+    let mut bad = LocalForward::new("127.0.0.1", echo.port());
+    bad.bind = "0.0.0.0:0".parse().unwrap();
+    assert!(matches!(
+        conn.forward_local(bad).await,
+        Err(Error::Forward(_))
+    ));
+
+    let fwd = conn
+        .forward_local(LocalForward::new("127.0.0.1", echo.port()))
+        .await
+        .unwrap();
+    let addr = fwd.local_addr();
+    assert!(addr.ip().is_loopback());
+    for msg in [&b"ping"[..], b"second connection"] {
+        let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+        s.write_all(msg).await.unwrap();
+        let mut buf = vec![0u8; msg.len()];
+        tokio::time::timeout(Duration::from_secs(5), s.read_exact(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(buf, msg);
+    }
+    drop(fwd);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        tokio::net::TcpStream::connect(addr).await.is_err(),
+        "listener closed when the handle was dropped"
+    );
+    echo_task.abort();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dropping_connection_leaves_no_tasks_or_listeners() {
+    let (server, c, _d) = key_server(9).await;
+    let (echo, echo_task) = echo_server().await;
+    let metrics = tokio::runtime::Handle::current().metrics();
+    let baseline = metrics.num_alive_tasks();
+
+    let conn = connect(c, ScriptBroker::new(vec![])).await.unwrap();
+    let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
+    let fwd = conn
+        .forward_local(LocalForward::new("127.0.0.1", echo.port()))
+        .await
+        .unwrap();
+    let addr = fwd.local_addr();
+    let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+    s.write_all(b"x").await.unwrap();
+    let mut b = [0u8; 1];
+    s.read_exact(&mut b).await.unwrap();
+    assert!(metrics.num_alive_tasks() > baseline);
+
+    // Drop the connection while the shell, the forward and a forwarded TCP connection are all alive.
+    drop(conn);
+    let mut alive = usize::MAX;
+    for _ in 0..250 {
+        alive = metrics.num_alive_tasks();
+        if alive <= baseline {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        alive <= baseline,
+        "leaked tasks: {alive} alive, baseline {baseline}"
+    );
+    // The shell sees its channel end; the forwarded socket is closed; the listener is gone.
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if shell.recv().await.is_none() {
+                    break;
+                }
+            }
+        })
+        .await,
+        Ok(())
+    );
+    let n = tokio::time::timeout(Duration::from_secs(5), s.read(&mut b))
+        .await
+        .unwrap();
+    assert!(matches!(n, Ok(0) | Err(_)));
+    drop(fwd);
+    assert!(tokio::net::TcpStream::connect(addr).await.is_err());
+    drop(server);
+    echo_task.abort();
+}
+
+#[tokio::test]
+async fn explicit_disconnect_closes_transport() {
+    let (_server, c, _d) = key_server(11).await;
+    let conn = connect(c, ScriptBroker::new(vec![])).await.unwrap();
+    let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
+    conn.disconnect().await;
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while shell.recv().await.is_some() {}
+        })
+        .await,
+        Ok(())
+    );
+}
+
+#[tokio::test]
+async fn tcp_connect_failure_is_a_network_error() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    let (_d, kh) = tmp();
+    let mut c = ConnectConfig::new(HopConfig::new("127.0.0.1", port, USER), vec![kh]);
+    c.agent = AgentSource::Disabled;
+    let err = connect(c, ScriptBroker::new(vec![])).await.unwrap_err();
+    assert_eq!(err.category(), "network", "{err}");
+}
+
+#[tokio::test]
+async fn config_without_known_hosts_is_rejected() {
+    let c = ConnectConfig::new(HopConfig::new("127.0.0.1", 22, USER), vec![]);
+    assert!(matches!(
+        connect(c, ScriptBroker::new(vec![])).await,
+        Err(Error::Config(_))
+    ));
+}
