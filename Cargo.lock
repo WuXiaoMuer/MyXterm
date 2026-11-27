@@ -3612,6 +3612,8 @@ dependencies = [
  "myxterm-terminal",
  "myxterm-tunnels",
  "myxterm-vault",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
  "unicode-segmentation",
  "unicode-width",
 ]

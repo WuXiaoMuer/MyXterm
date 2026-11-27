@@ -214,6 +214,31 @@ pub fn commands() -> Vec<Cmd> {
             OpenNetTools
         ),
         c!(
+            "a-theme-system",
+            "VIEW",
+            "eye",
+            "Theme: follow system",
+            "",
+            ThemeSystem
+        ),
+        c!("a-theme-dark", "VIEW", "eye", "Theme: dark", "", ThemeDark),
+        c!(
+            "a-theme-light",
+            "VIEW",
+            "eye",
+            "Theme: light",
+            "",
+            ThemeLight
+        ),
+        c!(
+            "a-theme-hc",
+            "VIEW",
+            "eye",
+            "Theme: high contrast",
+            "",
+            ThemeHighContrast
+        ),
+        c!(
             "a-imp-moba",
             "TOOLS",
             "import",

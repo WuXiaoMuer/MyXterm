@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod about;
+mod app_settings;
 mod assets;
 mod backends;
 mod connect;
@@ -68,7 +69,11 @@ actions!(
         SendBreak,
         OpenNetTools,
         FocusNextControl,
-        FocusPrevControl
+        FocusPrevControl,
+        ThemeSystem,
+        ThemeDark,
+        ThemeLight,
+        ThemeHighContrast
     ]
 );
 
@@ -208,6 +213,11 @@ fn menus(cx: &mut App) {
             MenuItem::separator(),
             MenuItem::action("Toggle Sessions Sidebar", ToggleSidebar),
             MenuItem::action("Toggle Files Panel", ToggleFiles),
+            MenuItem::separator(),
+            MenuItem::action("Theme: Follow System", ThemeSystem),
+            MenuItem::action("Theme: Dark", ThemeDark),
+            MenuItem::action("Theme: Light", ThemeLight),
+            MenuItem::action("Theme: High Contrast", ThemeHighContrast),
         ]),
         Menu::new("Window").items([
             MenuItem::action("Minimize", Minimize),

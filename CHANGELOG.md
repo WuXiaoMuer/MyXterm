@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Themes (Fable UI R2 #2): Dark, Light, High contrast and Follow system (View menu, palette); the choice is saved in settings.toml; the terminal scheme switches with it (Night / Day / High contrast). Colour constants are roles mapped per theme in one place, with a test that every theme meets 4.5:1 text (7:1 in high contrast) and 3:1 control borders on every plane. Control borders and the LOCAL band were raised to >= 3:1 in dark too.
 - Hosts list view: Cards / List switch on the Hosts tab; the list is virtualized (name, address, folder, environment, open dot, band) and is the default above 200 hosts.
 - Type floor (UI_SPEC §9, Fable UI R2 #4): `size::CAPTION` 12 px for hints and captions, `size::TAG` 11 px (12 px on Windows) for tags and keycaps; no 10 px text left in the workspace, Tunnels and Network tools (Credentials, Files, editor follow after their open work merges).
 - Tunnels: the SSH server is chosen with a search over saved sessions (environment shown) or an explicit user@host; nothing is preselected, so a tunnel never silently rides a PROD host (Fable UI R2 #3).

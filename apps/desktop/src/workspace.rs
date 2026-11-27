@@ -233,6 +233,7 @@ pub struct Workspace {
     palette: Option<PaletteState>,
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
+    theme_choice: crate::app_settings::ThemeChoice,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -264,6 +265,22 @@ fn local_command(dir: Option<std::path::PathBuf>) -> Command {
         working_directory: dir.or_else(crate::platform::home_dir),
         ..Default::default()
     }
+}
+
+/// Sets the process-wide theme from a choice (System reads the window's current OS appearance).
+fn apply_theme(choice: crate::app_settings::ThemeChoice, window: &Window) {
+    use crate::app_settings::ThemeChoice;
+    use crate::theme::Theme;
+    let t = match choice {
+        ThemeChoice::Dark => Theme::Dark,
+        ThemeChoice::Light => Theme::Light,
+        ThemeChoice::HighContrast => Theme::HighContrast,
+        ThemeChoice::System => match window.appearance() {
+            gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight => Theme::Light,
+            _ => Theme::Dark,
+        },
+    };
+    crate::theme::set_theme(t);
 }
 
 fn shell_name() -> String {
@@ -341,6 +358,7 @@ impl Workspace {
             desktops: None,
             palette: None,
             home_list: None,
+            theme_choice: crate::app_settings::load().theme,
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -360,6 +378,15 @@ impl Workspace {
             selected: None,
             _subs: Vec::new(),
         };
+        apply_theme(ws.theme_choice, window);
+        // "Follow system": re-apply when the OS switches between light and dark.
+        let appearance = window.observe_window_appearance(|window, _cx| {
+            if crate::app_settings::load().theme == crate::app_settings::ThemeChoice::System {
+                apply_theme(crate::app_settings::ThemeChoice::System, window);
+                window.refresh();
+            }
+        });
+        ws._subs.push(appearance);
         ws.tabs.push(Tab::Home);
         ws.activate(0, window, cx);
         ws
@@ -998,6 +1025,23 @@ impl Workspace {
     }
 
     /// Gives keyboard focus back to the active tab's focused pane (or the tab's own view) without other side effects.
+    /// Applies a theme choice now, remembers it, and (for System) follows the OS appearance.
+    fn set_theme_choice(
+        &mut self,
+        choice: crate::app_settings::ThemeChoice,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.theme_choice = choice;
+        apply_theme(choice, window);
+        let s = crate::app_settings::Settings { theme: choice };
+        if let Err(e) = crate::app_settings::save(&s) {
+            self.banner = Some(format!("Couldn't save the theme choice: {e}"));
+        }
+        window.refresh();
+        cx.notify();
+    }
+
     fn refocus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.tabs.get(self.active) {
             Some(Tab::Terminal(t)) => window.focus(&t.pane().view.focus_handle(cx), cx),
@@ -2412,6 +2456,18 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
             .on_action(cx.listener(|_, _: &FocusNextControl, window, cx| window.focus_next(cx)))
+            .on_action(cx.listener(|ws, _: &ThemeSystem, window, cx| {
+                ws.set_theme_choice(crate::app_settings::ThemeChoice::System, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ThemeDark, window, cx| {
+                ws.set_theme_choice(crate::app_settings::ThemeChoice::Dark, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ThemeLight, window, cx| {
+                ws.set_theme_choice(crate::app_settings::ThemeChoice::Light, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ThemeHighContrast, window, cx| {
+                ws.set_theme_choice(crate::app_settings::ThemeChoice::HighContrast, window, cx)
+            }))
             .on_action(cx.listener(|_, _: &FocusPrevControl, window, cx| window.focus_prev(cx)))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {

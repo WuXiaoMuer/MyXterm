@@ -126,6 +126,7 @@ pub struct TerminalView {
     session: Session,
     focus: FocusHandle,
     palette: Palette,
+    palette_theme: crate::theme::Theme,
     identity: Identity,
     title: String,
     exited: bool,
@@ -236,7 +237,8 @@ impl TerminalView {
         TerminalView {
             session,
             focus: cx.focus_handle(),
-            palette: Palette::default(),
+            palette: crate::theme::terminal_palette(),
+            palette_theme: crate::theme::theme(),
             identity,
             title,
             exited: false,
@@ -865,6 +867,11 @@ impl TerminalView {
 
 impl Render for TerminalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Follow the app theme (cheap: compares a byte; rebuilds the palette only after a switch).
+        if self.palette_theme != crate::theme::theme() {
+            self.palette_theme = crate::theme::theme();
+            self.palette = crate::theme::terminal_palette();
+        }
         let mono = font(theme::MONO_FONT);
         let font_size = px(self.font_size);
         let font_id = window.text_system().resolve_font(&mono);
