@@ -387,7 +387,14 @@ pub fn launch(
             )
         }
         Relaunch::Engine { target } => {
-            let (target, spec, requests) = crate::ssh_tab::prepare(&target, entry, size)?;
+            // A fresh connection seat: the pane's Files panel stays bound to the ended one until it is reopened
+            // (follow-up: hand the new seat to the panel so Files follows a reconnect).
+            let (target, spec, requests) = crate::ssh_tab::prepare(
+                &target,
+                entry,
+                size,
+                myxterm_sshterm::EngineLink::default(),
+            )?;
             (
                 Launch::Engine {
                     spec,

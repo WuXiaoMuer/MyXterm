@@ -16,7 +16,8 @@ use gpui::{
     UniformListScrollHandle, Window, canvas, div, prelude::*, px, relative, uniform_list,
 };
 use myxterm_files::{
-    ConflictChoice, Event, FileEntry, Files, Op, Remote, Verified, join_remote, parent_remote,
+    Channels, ConflictChoice, Event, FileEntry, Files, Op, Remote, Verified, join_remote,
+    parent_remote,
 };
 use myxterm_terminal::{WorkingDir, same_host};
 use std::cell::Cell;
@@ -115,6 +116,8 @@ enum Conn {
     Waiting,
     Ready,
     Unavailable(String),
+    /// The server has no SFTP (switch, router, firewall): a calm state, not an error.
+    NoSftp(String),
     /// Files can't run for this tab on this platform/setup at all (no reconnect offered).
     Unsupported(String),
 }
@@ -332,8 +335,19 @@ fn tail_cols(s: &str, cols: usize) -> &str {
     &s[start..]
 }
 
+/// How the panel reaches its bound host: always through the terminal's own connection.
+#[derive(Clone)]
+enum Source {
+    /// The system ssh tab's control master.
+    System(Remote),
+    /// New channels on the built-in engine tab's connection (SSH-013).
+    Engine(std::sync::Arc<dyn Channels>),
+}
+
 pub struct FilesPanel {
-    remote: Option<Remote>,
+    source: Option<Source>,
+    /// SFTP was up at least once (a later loss keeps the dock open to show it: files_auto).
+    ever_ready: bool,
     client: Option<Files>,
     label: String,
     environment: Option<String>,
@@ -536,6 +550,8 @@ struct Chmod {
 pub enum FilesEvent {
     /// Open a new pane on the bound host in this folder (SFTP-105). The path is data: it is quoted, never interpreted.
     OpenTerminalHere(String),
+    /// [`FilesPanel::sftp`] changed (the dock follows it: files_auto).
+    SftpChanged,
 }
 
 impl gpui::EventEmitter<FilesEvent> for FilesPanel {}
@@ -582,9 +598,21 @@ fn parse_octal(s: &str) -> Option<u32> {
 }
 
 impl FilesPanel {
-    pub fn new(target: &SshTarget, cx: &mut Context<Self>) -> FilesPanel {
+    /// A panel bound to `target`. Built-in-engine tabs pass their pane's `link` (SFTP opens on that connection);
+    /// system ssh tabs pass `None` and share the control master.
+    pub fn new(
+        target: &SshTarget,
+        link: Option<myxterm_sshterm::EngineLink>,
+        cx: &mut Context<Self>,
+    ) -> FilesPanel {
+        let source = if target.is_builtin() {
+            link.map(|l| Source::Engine(std::sync::Arc::new(l)))
+        } else {
+            target.files_remote().map(Source::System)
+        };
         let mut panel = FilesPanel {
-            remote: target.files_remote(),
+            source,
+            ever_ready: false,
             client: None,
             label: target.label(),
             environment: None,
@@ -656,10 +684,10 @@ impl FilesPanel {
         }
         self.conflicts.clear();
         self.client = None;
-        let Some(remote) = self.remote.clone() else {
-            // Windows OpenSSH has no ControlMaster, so there is no connection to share yet (built-in engine: M06).
+        let Some(source) = self.source.clone() else {
+            // Windows OpenSSH has no ControlMaster, so a system ssh tab has no connection to share.
             self.conn = Conn::Unsupported(if cfg!(windows) {
-                "Files need the built-in SSH engine on Windows (coming in M06). The terminal works as usual.".into()
+                "On Windows, Files share the connection of built-in-engine tabs: tick \"Built-in SSH engine\" in this session's Advanced SSH settings. The terminal works as usual.".into()
             } else {
                 "There's no private control-socket directory, so Files can't share the terminal's sign-in. The terminal works as usual."
                     .into()
@@ -667,20 +695,44 @@ impl FilesPanel {
             return;
         };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
-        let client = Files::start(remote, move |e| {
+        let notify = move |e| {
             let _ = tx.unbounded_send(e);
-        });
+        };
+        let client = match source {
+            Source::System(remote) => Files::start(remote, notify),
+            Source::Engine(channels) => Files::start_on(channels, self.label.clone(), notify),
+        };
         client.set_checksum(self.checksum);
         self.client = Some(client);
         self.conn = Conn::Starting;
         self.loading = false;
         self._task = cx.spawn(async move |this, cx| {
             while let Some(e) = rx.next().await {
-                if this.update(cx, |p, cx| p.handle(e, cx)).is_err() {
+                let r = this.update(cx, |p, cx| {
+                    let before = p.sftp();
+                    p.handle(e, cx);
+                    if p.sftp() != before {
+                        cx.emit(FilesEvent::SftpChanged);
+                    }
+                });
+                if r.is_err() {
                     break;
                 }
             }
         });
+    }
+
+    /// This panel's SFTP for the dock rule (files_auto). Once SFTP was up, any later state counts as `Lost`, so a
+    /// disconnect or a Reconnect never makes the dock vanish under the user.
+    pub fn sftp(&self) -> crate::files_auto::Sftp {
+        use crate::files_auto::Sftp;
+        match &self.conn {
+            Conn::Ready => Sftp::Up,
+            _ if self.ever_ready => Sftp::Lost,
+            Conn::Starting | Conn::Waiting => Sftp::Pending,
+            Conn::NoSftp(_) => Sftp::Missing,
+            Conn::Unavailable(_) | Conn::Unsupported(_) => Sftp::Failed,
+        }
     }
 
     fn handle(&mut self, e: Event, cx: &mut Context<Self>) {
@@ -688,6 +740,7 @@ impl FilesPanel {
             Event::Waiting => self.conn = Conn::Waiting,
             Event::Ready { home } => {
                 self.conn = Conn::Ready;
+                self.ever_ready = true;
                 self.home = home.clone();
                 let start = match term_folder(self.term_cwd.as_ref(), &self.bound_hosts) {
                     TermFolder::Here(p) if self.follow => p.to_string(),
@@ -769,8 +822,12 @@ impl FilesPanel {
             }
             // Stale responses after fast navigation are ignored (REG-004).
             Event::Listing { .. } | Event::Error { .. } | Event::NotADirectory { .. } => {}
-            Event::Unavailable { reason } => {
-                self.conn = Conn::Unavailable(reason);
+            Event::Unavailable { .. } | Event::NoSftp { .. } => {
+                self.conn = match e {
+                    Event::NoSftp { reason } => Conn::NoSftp(reason),
+                    Event::Unavailable { reason } => Conn::Unavailable(reason),
+                    _ => unreachable!("matched above"),
+                };
                 self.loading = false;
                 self.path_field = None;
                 self.new_folder = None;
@@ -3087,7 +3144,7 @@ impl FilesPanel {
             )
             .into_any_element(),
             Conn::Unavailable(reason) => {
-                let can_retry = self.remote.is_some();
+                let can_retry = self.source.is_some();
                 Self::state_message(
                     "disconnected",
                     color::TEXT_TERTIARY,
@@ -3114,6 +3171,29 @@ impl FilesPanel {
                 })
                 .into_any_element()
             }
+            Conn::NoSftp(_) => Self::state_message(
+                "info",
+                color::TEXT_TERTIARY,
+                "This device has no SFTP".into(),
+                vec![
+                    (
+                        "It doesn't offer file transfer, as usual for switches, routers and firewalls.".into(),
+                        false,
+                    ),
+                    ("The terminal works as usual.".into(), false),
+                ],
+            )
+            .child(
+                div().pt(px(8.0)).child(
+                    text_button("files-retry", "Try again", false)
+                        .tooltip(tip("Asks the server for SFTP again on the same connection", &[]))
+                        .on_click(cx.listener(|p, _, _, cx| {
+                            p.connect(cx);
+                            cx.notify();
+                        })),
+                ),
+            )
+            .into_any_element(),
             Conn::Unsupported(reason) => Self::state_message(
                 "info",
                 color::TEXT_TERTIARY,

@@ -91,7 +91,7 @@ impl Connection {
     }
 
     /// Resolves, with a reason, when any hop's transport ends (no polling: M8).
-    pub fn closed(&self) -> impl std::future::Future<Output = String> + Send + 'static {
+    pub fn closed(&self) -> impl std::future::Future<Output = String> + Send + use<> {
         let mut rx = self.closed.subscribe();
         async move {
             match rx.wait_for(|v| v.is_some()).await {

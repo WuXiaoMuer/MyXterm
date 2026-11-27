@@ -49,6 +49,11 @@ pub struct ServerOpts {
     pub banner: Option<String>,
     /// Advertise only `ssh-ed25519` and SHA-1 `ssh-rsa` in server-sig-algs (M9).
     pub sha1_rsa_only: bool,
+    /// Serve the `sftp` subsystem with this local `sftp-server` binary (default: the subsystem is refused, like a
+    /// switch or router).
+    pub sftp_server: Option<PathBuf>,
+    /// Run exec requests with the local `/bin/sh -c` (stdin and exit status forwarded) instead of the canned reply.
+    pub exec_shell: bool,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -57,6 +62,8 @@ pub struct TestServer {
     pub addr: SocketAddr,
     pub host_key: HostKey,
     pub log: Log,
+    /// Process ids of the `sftp-server` children serving SFTP channels (a test can kill one to fail that channel).
+    pub sftp_pids: Arc<Mutex<Vec<u32>>>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -69,6 +76,8 @@ impl TestServer {
         let (addr_tx, addr_rx) = std::sync::mpsc::channel();
         let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
         let log2 = log.clone();
+        let sftp_pids: Arc<Mutex<Vec<u32>>> = Arc::default();
+        let pids2 = sftp_pids.clone();
         let thread = std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -99,7 +108,7 @@ impl TestServer {
                         _ = &mut stop_rx => break,
                         acc = listener.accept() => {
                             let Ok((sock, _)) = acc else { continue };
-                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default() };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone() };
                             let config = config.clone();
                             let log3 = log2.clone();
                             tokio::spawn(async move {
@@ -119,6 +128,7 @@ impl TestServer {
             addr,
             host_key,
             log,
+            sftp_pids,
             stop: Some(stop_tx),
             thread: Some(thread),
         }
@@ -158,6 +168,9 @@ struct Handler {
     kbd_empty_pending: bool,
     /// Only session channels echo; direct-tcpip channels carry raw bytes.
     sessions: std::collections::HashSet<ChannelId>,
+    /// Session channels kept for a later subsystem or exec request (only with `sftp_server` / `exec_shell`).
+    channels: std::collections::HashMap<ChannelId, Channel<Msg>>,
+    pids: Arc<Mutex<Vec<u32>>>,
 }
 
 impl Handler {
@@ -287,6 +300,9 @@ impl server::Handler for Handler {
     ) -> Result<(), Self::Error> {
         self.log("channel:session");
         self.sessions.insert(channel.id());
+        if self.opts.sftp_server.is_some() || self.opts.exec_shell {
+            self.channels.insert(channel.id(), channel);
+        }
         reply.accept().await;
         Ok(())
     }
@@ -341,6 +357,8 @@ impl server::Handler for Handler {
         session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log("shell");
+        // Echoed by `data` below; a kept Channel would only queue a copy nobody reads.
+        self.channels.remove(&channel);
         session.channel_success(channel)?;
         Ok(())
     }
@@ -366,6 +384,14 @@ impl server::Handler for Handler {
     ) -> Result<(), Self::Error> {
         let cmd = String::from_utf8_lossy(data).into_owned();
         self.log(format!("exec:{cmd}"));
+        if self.opts.exec_shell
+            && let Some(ch) = self.channels.remove(&channel)
+        {
+            self.sessions.remove(&channel);
+            session.channel_success(channel)?;
+            tokio::spawn(run_shell(ch, session.handle(), cmd));
+            return Ok(());
+        }
         session.channel_success(channel)?;
         if cmd == "flood" {
             // 128 MiB in 32 KiB chunks, paced only by the client's window.
@@ -395,6 +421,43 @@ impl server::Handler for Handler {
         session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log(format!("subsystem:{name}"));
+        if name == "sftp"
+            && let Some(server) = self.opts.sftp_server.clone()
+            && let Some(ch) = self.channels.remove(&channel)
+        {
+            self.sessions.remove(&channel);
+            let child = tokio::process::Command::new(server)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .kill_on_drop(true)
+                .spawn();
+            if let Ok(mut child) = child {
+                if let Some(pid) = child.id() {
+                    self.pids.lock().unwrap().push(pid);
+                }
+                session.channel_success(channel)?;
+                let handle = session.handle();
+                tokio::spawn(async move {
+                    let (mut out, mut inp) =
+                        (child.stdout.take().unwrap(), child.stdin.take().unwrap());
+                    let (mut rd, mut wr) = tokio::io::split(ch.into_stream());
+                    let up = tokio::io::copy(&mut rd, &mut inp);
+                    let down = async {
+                        let _ = tokio::io::copy(&mut out, &mut wr).await;
+                        // sftp-server ended (or was killed): close the channel like sshd does.
+                        drop(wr);
+                        let _ = handle.close(channel).await;
+                    };
+                    tokio::select! {
+                        _ = up => {}
+                        () = down => {}
+                    }
+                    let _ = child.kill().await;
+                });
+                return Ok(());
+            }
+        }
         session.channel_failure(channel)?;
         Ok(())
     }
@@ -412,6 +475,69 @@ impl server::Handler for Handler {
         session.data(channel, Bytes::copy_from_slice(data))?;
         Ok(())
     }
+}
+
+/// `exec_shell`: runs the exec command with the local `/bin/sh -c`, client data → stdin (EOF closes it), stdout →
+/// channel data, then the exit status, EOF and close.
+async fn run_shell(mut ch: Channel<Msg>, handle: server::Handle, cmd: String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let id = ch.id();
+    let child = tokio::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(&cmd)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn();
+    let Ok(mut child) = child else {
+        let _ = handle.exit_status_request(id, 127).await;
+        let _ = handle.close(id).await;
+        return;
+    };
+    let mut stdin = child.stdin.take();
+    let mut stdout = child.stdout.take().unwrap();
+    let feed = async {
+        while let Some(msg) = ch.wait().await {
+            match msg {
+                russh::ChannelMsg::Data { data } => {
+                    if let Some(i) = stdin.as_mut() {
+                        let _ = i.write_all(&data).await;
+                    }
+                }
+                russh::ChannelMsg::Eof => break,
+                _ => {}
+            }
+        }
+        stdin = None; // EOF for the command
+    };
+    let pump = async {
+        let mut buf = vec![0u8; 16 * 1024];
+        loop {
+            match stdout.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if handle
+                        .data(id, Bytes::copy_from_slice(&buf[..n]))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+    };
+    tokio::join!(feed, pump);
+    let code = child
+        .wait()
+        .await
+        .ok()
+        .and_then(|s| s.code())
+        .unwrap_or(255);
+    let _ = handle.exit_status_request(id, code as u32).await;
+    let _ = handle.eof(id).await;
+    let _ = handle.close(id).await;
 }
 
 /// A broker that answers from a script and records every prompt it was shown.

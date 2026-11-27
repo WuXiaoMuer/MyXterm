@@ -186,6 +186,14 @@ pub fn commands() -> Vec<Cmd> {
             ToggleFiles
         ),
         c!(
+            "a-files-auto",
+            "View",
+            "panel-right",
+            "Open Files automatically",
+            "",
+            ToggleFilesAuto
+        ),
+        c!(
             "a-bar-pin",
             "View",
             "pin",

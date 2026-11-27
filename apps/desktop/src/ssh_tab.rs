@@ -5,7 +5,7 @@ use crate::connect::{self, SshTarget};
 use crate::terminal_view::{Identity, TerminalView};
 use gpui::{App, Entity};
 use myxterm_sessions::Entry;
-use myxterm_sshterm::{CredentialPlan, NoteLevel, UiBroker, Vault};
+use myxterm_sshterm::{CredentialPlan, EngineLink, NoteLevel, UiBroker, Vault};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
@@ -75,26 +75,31 @@ fn plan_for(entry: &Entry) -> Option<CredentialPlan> {
 }
 
 /// Opens a built-in-engine SSH tab to `target`. `entry` is the saved session (for its credential), `prod` its
-/// environment. Connecting runs on the session's own thread; this returns at once.
+/// environment. Connecting runs on the session's own thread; this returns at once. The link is the pane's seat for
+/// its connection: the Files panel opens SFTP on it once the shell is up (no second sign-in).
 pub fn open(
     target: &SshTarget,
     entry: Option<&Entry>,
     prod: bool,
     cx: &mut App,
-) -> Result<Entity<TerminalView>, String> {
-    let (target, spec, requests) = prepare(target, entry, (100, 30))?;
-    TerminalView::open_engine(spec, Identity::Ssh(target), requests, prod, cx)
-        .map_err(|e| e.to_string())
+) -> Result<(Entity<TerminalView>, EngineLink), String> {
+    let link = EngineLink::default();
+    let (target, spec, requests) = prepare(target, entry, (100, 30), link.clone())?;
+    let view = TerminalView::open_engine(spec, Identity::Ssh(target), requests, prod, cx)
+        .map_err(|e| e.to_string())?;
+    Ok((view, link))
 }
 
 /// A new built-in-engine connection to `target`, not yet started: the target with the credential's user name
 /// filled in, the stream to run and the queue of its broker's sign-in requests. Used for a new tab and for a
 /// reconnect (SSH-012), which therefore always gets a fresh broker: the sign-in runs again in the pane and a stored
-/// credential is released under the usual rules. Nothing from an earlier connection is reused.
+/// credential is released under the usual rules. Nothing from an earlier connection is reused. `link` is the seat
+/// the connection fills once the shell is up (the Files panel opens SFTP on it).
 pub fn prepare(
     target: &SshTarget,
     entry: Option<&Entry>,
     size: (u16, u16),
+    link: EngineLink,
 ) -> Result<
     (
         SshTarget,
@@ -118,6 +123,6 @@ pub fn prepare(
             "Compression is set for this session; the built-in SSH engine doesn't use it.",
         );
     }
-    let spec = myxterm_sshterm::stream_spec(&t, broker, size);
+    let spec = myxterm_sshterm::stream_spec_linked(&t, broker, size, link);
     Ok((target, spec, requests))
 }

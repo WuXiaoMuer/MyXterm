@@ -23,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 pub mod broker;
+pub mod files;
 pub mod shell;
 pub mod target;
 
@@ -30,7 +31,8 @@ pub use broker::{
     Ask, Card, Connected, CredentialPlan, Failure, HardStop, HopSummary, Note, NoteLevel, Reply,
     Request, Step, UiBroker, Vault,
 };
-pub use shell::stream_spec;
+pub use files::EngineLink;
+pub use shell::{stream_spec, stream_spec_linked};
 pub use target::{Hop, Target};
 
 use std::sync::OnceLock;
