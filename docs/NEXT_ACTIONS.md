@@ -1,6 +1,23 @@
 # Next actions
 
-Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
+Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
+
+## 2026-11-28: real-server pass + premium redesign (DES-007) on `feature/v0.3-hosts-home`
+Verified in the app against the home lab (key-only): system SSH, built-in SSH (host-key card, fingerprint matches,
+publickey, typing, resize), Files over system SSH, tunnel local forward (RDP handshake through it), RDP launch into
+Windows App up to the credential prompt, telnet to a switch (login prompt). Not done: VNC (no target), serial, mosh.
+Redesign commits 1-3 + palette landed (see CHANGELOG). Running agents: reconnect bar (SSH-012), SFTP over the
+built-in engine + Files auto-open when SFTP works.
+Next exact actions:
+1. Merge `feature/ssh-012-reconnect` and `feature/sftp-builtin-auto` when they report; gate; check in the app.
+2. Redesign part 4 (after the merges, same files): identity strip (tinted LOCAL plate, focus line instead of the
+   box), status bar, no Files dock on local tabs, editor checkboxes/chips/env segmented, empty states with the action,
+   UI_SPEC §9/§17 amendments, retake screenshots.
+3. Fonts: JetBrains Mono bundling needs the owner's OK to download it (OFL-1.1); else the per-OS fallback chain.
+4. Tunnels: inline host-key card (unknown key → fingerprint + Trust/Save; changed key → hard stop), never "go elsewhere".
+5. FTP/FTPS back end (PROTO-006) and a two-panel local ↔ remote file commander tab for SFTP/FTP (owner request).
+6. Gap list top items (docs/research/GAP_ANALYSIS_2026-11-28.md): session logging (TERM-014), snippets (AUTO-001),
+   Run-on-N (AUTO-002, before any public release of multi-input), startup command (SSH-101).
 
 ## 2026-11-27 (late): command bar (DES-006) + merges on `feature/v0.3-hosts-home`
 Merged: VAULT-102 R1 fixes, built-in-engine SSH tabs with in-pane sign-in + SecureInput, Files R1 fixes + `crates/pty-tap`.
