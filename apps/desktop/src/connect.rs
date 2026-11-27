@@ -103,6 +103,37 @@ impl SshTarget {
         }
     }
 
+    /// The terminal command for "Open terminal here" (SFTP-105): the same connection options (so it reuses the
+    /// control master: no second sign-in), a TTY, and a remote command that `cd`s into `dir` (quoted as data, never
+    /// interpolated) and starts the login shell. A saved session's own remote command is left out for this pane.
+    pub fn command_in_dir(&self, dir: &str) -> Option<Command> {
+        let remote = myxterm_files::cd_and_shell(dir)?;
+        let mut cmd = self.command();
+        let mut args = Vec::with_capacity(cmd.args.len() + 2);
+        let mut it = cmd.args.drain(..).peekable();
+        while let Some(a) = it.next() {
+            if a == "-o"
+                && it.peek().is_some_and(|v| {
+                    v.starts_with("RemoteCommand=") || v.starts_with("RequestTTY=")
+                })
+            {
+                it.next();
+                continue;
+            }
+            if a == "--" {
+                args.push("-t".to_string());
+                args.push(a);
+                args.extend(it.by_ref());
+                break;
+            }
+            args.push(a);
+        }
+        drop(it);
+        args.push(remote);
+        cmd.args = args;
+        Some(cmd)
+    }
+
     /// How the Files panel reaches this host through the terminal's connection; `None` without a safe control dir.
     pub fn files_remote(&self) -> Option<myxterm_files::Remote> {
         control_dir()?;
@@ -504,5 +535,31 @@ mod tests {
                 0o700
             );
         }
+    }
+
+    #[test]
+    fn terminal_here_reuses_the_connection_and_quotes_the_folder() {
+        let mut t = parse("ssh -p 2201 tester@127.0.0.1").expect("ok");
+        t.options.remote_command = Some("tmux attach".into());
+        let base = t.command();
+        let c = t.command_in_dir("/srv/it's here").expect("cmd");
+        let n = c.args.len();
+        assert_eq!(
+            &c.args[n - 4..],
+            [
+                "-t",
+                "--",
+                "tester@127.0.0.1",
+                r#"cd '/srv/it'\''s here' && exec "$SHELL" -l"#
+            ]
+        );
+        assert!(c.args.windows(2).any(|w| w == ["-p", "2201"]));
+        assert!(!c.args.iter().any(|a| a.starts_with("RemoteCommand=")));
+        // Same ControlPath as the terminal: the new pane rides the existing master.
+        assert_eq!(
+            c.args.iter().find(|a| a.starts_with("ControlPath=")),
+            base.args.iter().find(|a| a.starts_with("ControlPath="))
+        );
+        assert!(t.command_in_dir("/a\0b").is_none());
     }
 }

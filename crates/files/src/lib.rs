@@ -48,6 +48,9 @@ pub enum Event {
     Waiting,
     /// SFTP is up; `home` is the remote start directory.
     Ready { home: String },
+    /// What `hostname` prints on the bound host (validated host-name characters only), for matching the terminal's
+    /// OSC 7 reports (SFTP-003). Not sent when the server can't run commands.
+    RemoteHost { name: String },
     /// A listing for request `generation` (stale generations are ignored by the UI: REG-004).
     Listing {
         generation: u64,
@@ -108,7 +111,31 @@ pub enum Event {
     },
     /// A file operation (new folder, …) failed. The current listing stays valid; a fresh one follows.
     OperationFailed { message: String },
+    /// Answer to [`Files::count`]: entries a delete would remove (the selected ones and everything below them),
+    /// stopped at [`MAX_DELETE_ENTRIES`] (`truncated`).
+    Counted {
+        generation: u64,
+        items: u64,
+        truncated: bool,
+    },
 }
+
+/// A file operation in one folder (SFTP-004). Names are single names in that folder, never paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    /// Refused when `to` already exists: a rename never replaces anything.
+    Rename { from: String, to: String },
+    /// Files and symlinks are removed (a link, never its target). Folders only with `recursive`, which removes
+    /// at most [`MAX_DELETE_ENTRIES`] entries and refuses (deleting nothing more) beyond that.
+    Delete { names: Vec<String>, recursive: bool },
+    /// Permission bits (`mode & 0o7777`).
+    Chmod { name: String, mode: u32 },
+}
+
+/// Most entries one recursive delete removes; bigger trees are refused with a message.
+pub const MAX_DELETE_ENTRIES: u64 = 10_000;
+/// Deepest folder level a recursive delete or count descends to.
+const MAX_DELETE_DEPTH: usize = 64;
 
 /// What to do when a transfer's target already exists (XFER-102). The default is [`ConflictPolicy::Ask`]: nothing is
 /// ever overwritten silently.
@@ -206,6 +233,18 @@ enum Request {
     MakeDir {
         dir: String,
         name: String,
+        generation: u64,
+    },
+    /// Rename, delete, chmod (SFTP-004): one operation in `dir`, then a fresh listing of `dir`.
+    Op {
+        dir: String,
+        op: Op,
+        generation: u64,
+    },
+    /// Count what deleting `names` would remove (for the confirmation).
+    Count {
+        dir: String,
+        names: Vec<String>,
         generation: u64,
     },
     Transfer(TransferRequest),
@@ -489,6 +528,25 @@ impl Files {
         });
     }
 
+    /// Runs a file operation in `dir`, then sends a fresh `Listing` of `dir` for `generation`; a failure is reported
+    /// as `OperationFailed` first.
+    pub fn operate(&self, dir: impl Into<String>, op: Op, generation: u64) {
+        let _ = self.tx.send(Request::Op {
+            dir: dir.into(),
+            op,
+            generation,
+        });
+    }
+
+    /// Counts what deleting `names` in `dir` would remove; answered by `Event::Counted` for `generation`.
+    pub fn count(&self, dir: impl Into<String>, names: Vec<String>, generation: u64) {
+        let _ = self.tx.send(Request::Count {
+            dir: dir.into(),
+            names,
+            generation,
+        });
+    }
+
     fn next_id(&self, batch: u64) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.control.register(id, batch);
@@ -709,6 +767,7 @@ async fn worker(
     // the same task, so browsing never waits behind a large download.
     let (queue_tx, mut queue_rx) = mpsc::channel::<TransferRequest>(MAX_QUEUED_TRANSFERS);
     let ended = std::cell::Cell::new(false);
+    let (stop_host, host_stopped) = tokio::sync::oneshot::channel::<()>();
     let requests = async {
         loop {
             let req = tokio::select! {
@@ -740,6 +799,28 @@ async fn worker(
                     }
                     notify(list_event(&sftp, &dir, generation).await);
                 }
+                Request::Op {
+                    dir,
+                    op,
+                    generation,
+                } => {
+                    if let Err(message) = run_op(&sftp, &dir, &op).await {
+                        notify(Event::OperationFailed { message });
+                    }
+                    notify(list_event(&sftp, &dir, generation).await);
+                }
+                Request::Count {
+                    dir,
+                    names,
+                    generation,
+                } => {
+                    let (items, truncated) = count_tree(&sftp, &dir, &names).await;
+                    notify(Event::Counted {
+                        generation,
+                        items,
+                        truncated,
+                    });
+                }
                 Request::Transfer(t) => {
                     if let Err(e) = queue_tx.try_send(t) {
                         let t = match e {
@@ -764,6 +845,7 @@ async fn worker(
         }
         // Nobody can answer a conflict question any more.
         control.drop_questions();
+        drop(stop_host);
         drop(queue_tx);
     };
     let ctx = Ctx {
@@ -807,9 +889,76 @@ async fn worker(
             });
         }
     };
-    tokio::join!(requests, transfers);
+    // Asked once, alongside browsing; abandoned when the handle goes away or the connection ends.
+    let host = async {
+        tokio::select! {
+            name = remote_hostname(&transport) => {
+                if let Some(name) = name {
+                    notify(Event::RemoteHost { name });
+                }
+            }
+            _ = host_stopped => {}
+        }
+    };
+    tokio::join!(requests, transfers, host);
     let _ = sftp.close().await;
     let _ = child.kill().await;
+}
+
+/// Runs `hostname` on the bound host through the terminal's connection (a constant command: nothing is quoted or
+/// interpolated). `None` if it can't run there (SFTP-only accounts) or prints anything that isn't a host name.
+async fn remote_hostname(transport: &Transport) -> Option<String> {
+    let mut cmd = match transport {
+        Transport::Ssh(remote) => {
+            let mut c = ssh(remote, &["-T"]);
+            c.arg("hostname");
+            c
+        }
+        #[cfg(test)]
+        Transport::Local(_) => {
+            let mut c = tokio::process::Command::new("/bin/sh");
+            c.args(["-c", "hostname"]).kill_on_drop(true);
+            c
+        }
+    };
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    let mut child = cmd.spawn().ok()?;
+    let stdout = child.stdout.take()?;
+    let mut out = Vec::with_capacity(64);
+    let read = async {
+        let _ = stdout.take(512).read_to_end(&mut out).await;
+        let _ = child.wait().await;
+    };
+    tokio::time::timeout(Duration::from_secs(10), read)
+        .await
+        .ok()?;
+    parse_hostname(&out)
+}
+
+fn parse_hostname(out: &[u8]) -> Option<String> {
+    let line = std::str::from_utf8(out).ok()?.lines().next()?.trim();
+    (!line.is_empty()
+        && line.len() <= 253
+        && line
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')))
+    .then(|| line.to_ascii_lowercase())
+}
+
+/// Quotes one argument for a POSIX shell: always single-quoted, `'` becomes `'\''`. `None` for NUL (can't be passed).
+/// Non-POSIX login shells (fish with backslashes, csh with `!`) may read some names differently.
+pub fn posix_quote(arg: &str) -> Option<String> {
+    if arg.contains('\0') {
+        return None;
+    }
+    Some(format!("'{}'", arg.replace('\'', r"'\''")))
+}
+
+/// The remote command for "Open terminal here" (SFTP-105): change to `dir` (quoted as data), then the login shell.
+pub fn cd_and_shell(dir: &str) -> Option<String> {
+    Some(format!("cd {} && exec \"$SHELL\" -l", posix_quote(dir)?))
 }
 
 /// Remote paths are POSIX; names from the server are untrusted (no '/', no "." / "..").
@@ -904,6 +1053,120 @@ async fn list(sftp: &SftpSession, path: &str) -> Result<(String, Vec<FileEntry>)
         .collect();
     sort_entries(&mut entries);
     Ok((path, entries))
+}
+
+async fn run_op(sftp: &SftpSession, dir: &str, op: &Op) -> Result<(), String> {
+    let path = |name: &str| {
+        join_remote(dir, name)
+            .ok_or_else(|| format!("“{name}” isn't a valid name (no “/”, “.” or “..”)"))
+    };
+    match op {
+        Op::Rename { from, to } => {
+            let (src, dst) = (path(from)?, path(to.trim())?);
+            if src == dst {
+                return Ok(());
+            }
+            if sftp.symlink_metadata(dst.as_str()).await.is_ok() {
+                return Err(format!("{dst} already exists; nothing was renamed"));
+            }
+            sftp.rename(src.as_str(), dst.as_str())
+                .await
+                .map_err(|e| format!("couldn't rename {src}: {e}"))
+        }
+        Op::Chmod { name, mode } => {
+            let p = path(name)?;
+            let mut attrs = russh_sftp::client::fs::Metadata::empty();
+            attrs.permissions = Some(mode & 0o7777);
+            sftp.set_metadata(p.as_str(), attrs)
+                .await
+                .map_err(|e| format!("couldn't change permissions of {p}: {e}"))
+        }
+        Op::Delete { names, recursive } => {
+            let targets: Vec<String> = names.iter().map(|n| path(n)).collect::<Result<_, _>>()?;
+            if *recursive {
+                let (count, truncated) = count_tree(sftp, dir, names).await;
+                if truncated {
+                    return Err(format!(
+                        "more than {MAX_DELETE_ENTRIES} items ({count}+); nothing was deleted. Delete it from the terminal instead."
+                    ));
+                }
+            }
+            for t in targets {
+                remove_tree(sftp, &t, *recursive, 0).await?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Removes `path`: a file or symlink directly (never following the link); a folder only when `recursive`
+/// (depth-first, bounded depth), else only if empty.
+async fn remove_tree(
+    sftp: &SftpSession,
+    path: &str,
+    recursive: bool,
+    depth: usize,
+) -> Result<(), String> {
+    let m = sftp
+        .symlink_metadata(path)
+        .await
+        .map_err(|e| format!("{path}: {e}"))?;
+    if !m.is_dir() {
+        return sftp
+            .remove_file(path)
+            .await
+            .map_err(|e| format!("couldn't delete {path}: {e}"));
+    }
+    if recursive {
+        if depth >= MAX_DELETE_DEPTH {
+            return Err(format!("{path} is nested too deeply; stopped"));
+        }
+        let entries: Vec<String> = sftp
+            .read_dir(path)
+            .await
+            .map_err(|e| format!("{path}: {e}"))?
+            .map(|e| e.file_name().to_string())
+            .collect();
+        for name in entries {
+            if let Some(child) = join_remote(path, &name) {
+                Box::pin(remove_tree(sftp, &child, true, depth + 1)).await?;
+            }
+        }
+    }
+    sftp.remove_dir(path)
+        .await
+        .map_err(|e| format!("couldn't delete folder {path}: {e} (is it empty?)"))
+}
+
+/// Entries under (and including) `names` in `dir`, counted without following symlinks; stops at
+/// [`MAX_DELETE_ENTRIES`] + 1 (`truncated`).
+async fn count_tree(sftp: &SftpSession, dir: &str, names: &[String]) -> (u64, bool) {
+    let mut count = 0u64;
+    let mut stack: Vec<(String, usize)> = names
+        .iter()
+        .filter_map(|n| join_remote(dir, n))
+        .map(|p| (p, 0))
+        .collect();
+    while let Some((path, depth)) = stack.pop() {
+        count += 1;
+        if count > MAX_DELETE_ENTRIES {
+            return (count - 1, true);
+        }
+        let Ok(m) = sftp.symlink_metadata(path.as_str()).await else {
+            continue;
+        };
+        if m.is_dir()
+            && depth < MAX_DELETE_DEPTH
+            && let Ok(rd) = sftp.read_dir(path.as_str()).await
+        {
+            for e in rd {
+                if let Some(child) = join_remote(&path, &e.file_name()) {
+                    stack.push((child, depth + 1));
+                }
+            }
+        }
+    }
+    (count, false)
 }
 
 async fn make_dir(sftp: &SftpSession, dir: &str, name: &str) -> Result<(), String> {
@@ -1764,7 +2027,7 @@ mod tests {
                     .rx
                     .recv_timeout(Duration::from_secs(20))
                     .expect("event in time");
-                if !matches!(e, Event::TransferProgress { .. }) {
+                if !matches!(e, Event::TransferProgress { .. } | Event::RemoteHost { .. }) {
                     return e;
                 }
             }
@@ -2119,6 +2382,171 @@ mod tests {
         for bad in ['\'', '\\', '!', '\n'] {
             assert!(!HASH_SCRIPT.contains(bad), "{bad:?} would need quoting");
         }
+    }
+
+    #[test]
+    fn remote_hostname_is_reported_and_validated() {
+        assert_eq!(
+            parse_hostname(b"Web01.example.com\n").as_deref(),
+            Some("web01.example.com")
+        );
+        assert_eq!(parse_hostname(b"box\nsecond line"), Some("box".into()));
+        assert_eq!(
+            parse_hostname(b"\x00\x00\x00\x05\x02"),
+            None,
+            "sftp-server noise"
+        );
+        assert_eq!(parse_hostname(b"evil host"), None);
+        assert_eq!(parse_hostname(b""), None);
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _files = Files::spawn(
+            Transport::Local(server),
+            "host".into(),
+            Options::default(),
+            move |e| {
+                let _ = tx.send(e);
+            },
+        );
+        let deadline = std::time::Instant::now() + Duration::from_secs(15);
+        let mut name = None;
+        while name.is_none() && std::time::Instant::now() < deadline {
+            if let Ok(Event::RemoteHost { name: n }) = rx.recv_timeout(Duration::from_millis(200)) {
+                name = Some(n);
+            }
+        }
+        let local = std::process::Command::new("hostname")
+            .output()
+            .ok()
+            .and_then(|o| parse_hostname(&o.stdout));
+        assert_eq!(name, local, "the bound host's own name");
+    }
+
+    // ---- SFTP-004: rename, delete, chmod ----
+
+    #[test]
+    fn rename_never_replaces_and_rejects_paths() {
+        let Some(h) = Harness::start("op-rename") else {
+            return;
+        };
+        std::fs::write(h.dir.join("remote/a.txt"), b"a").expect("write");
+        std::fs::write(h.dir.join("remote/b.txt"), b"b").expect("write");
+        let rename = |from: &str, to: &str| Op::Rename {
+            from: from.into(),
+            to: to.into(),
+        };
+        h.files.operate(h.remote(), rename("a.txt", "b.txt"), 1);
+        assert!(matches!(h.next(), Event::OperationFailed { .. }));
+        assert!(matches!(h.next(), Event::Listing { generation: 1, .. }));
+        assert_eq!(h.remote_file("b.txt"), b"b", "existing target untouched");
+        h.files.operate(h.remote(), rename("a.txt", "../escape"), 2);
+        assert!(matches!(h.next(), Event::OperationFailed { .. }));
+        h.next();
+        h.files.operate(h.remote(), rename("a.txt", "c d.txt"), 3);
+        let Event::Listing { entries, .. } = h.next() else {
+            panic!("listing")
+        };
+        assert!(entries.iter().any(|e| e.name == "c d.txt"));
+        assert!(!h.dir.join("escape").exists());
+    }
+
+    #[test]
+    fn delete_counts_first_removes_links_not_targets_and_needs_recursive_for_folders() {
+        let Some(h) = Harness::start("op-delete") else {
+            return;
+        };
+        let tree = h.dir.join("remote/tree");
+        std::fs::create_dir_all(tree.join("sub/deeper")).expect("mkdir");
+        std::fs::write(tree.join("f1"), b"1").expect("write");
+        std::fs::write(tree.join("sub/f2"), b"2").expect("write");
+        let outside = h.dir.join("outside");
+        std::fs::create_dir_all(&outside).expect("mkdir");
+        std::fs::write(outside.join("keep"), b"keep").expect("write");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, tree.join("link")).expect("symlink");
+
+        h.files.count(h.remote(), vec!["tree".into()], 5);
+        match h.next() {
+            Event::Counted {
+                generation,
+                items,
+                truncated,
+            } => {
+                let expected = if cfg!(unix) { 6 } else { 5 };
+                assert_eq!((generation, items, truncated), (5, expected, false));
+            }
+            other => panic!("expected Counted, got {other:?}"),
+        }
+
+        let delete = |recursive| Op::Delete {
+            names: vec!["tree".into()],
+            recursive,
+        };
+        h.files.operate(h.remote(), delete(false), 6);
+        assert!(
+            matches!(h.next(), Event::OperationFailed { .. }),
+            "not empty"
+        );
+        h.next();
+        assert!(tree.exists());
+        h.files.operate(h.remote(), delete(true), 7);
+        assert!(matches!(h.next(), Event::Listing { generation: 7, .. }));
+        assert!(!tree.exists());
+        assert_eq!(
+            std::fs::read(outside.join("keep")).expect("read"),
+            b"keep",
+            "link target kept"
+        );
+    }
+
+    #[test]
+    fn chmod_sets_only_permission_bits() {
+        let Some(h) = Harness::start("op-chmod") else {
+            return;
+        };
+        let f = h.dir.join("remote/run.sh");
+        std::fs::write(&f, b"#!/bin/sh").expect("write");
+        h.files.operate(
+            h.remote(),
+            Op::Chmod {
+                name: "run.sh".into(),
+                mode: 0o100755,
+            },
+            1,
+        );
+        let Event::Listing { entries, .. } = h.next() else {
+            panic!("listing")
+        };
+        let e = entries.iter().find(|e| e.name == "run.sh").expect("entry");
+        assert_eq!(e.permissions.map(|p| p & 0o7777), Some(0o755));
+    }
+
+    #[test]
+    fn open_terminal_here_quotes_the_path_as_data() {
+        assert_eq!(posix_quote("/srv/a b").as_deref(), Some("'/srv/a b'"));
+        assert_eq!(posix_quote("it's").as_deref(), Some(r"'it'\''s'"));
+        assert_eq!(posix_quote("a\0b"), None);
+        // Every hostile name survives a real POSIX shell as one literal argument.
+        #[cfg(unix)]
+        for dir in [
+            "/tmp/$(touch pwned)",
+            "/tmp/`id`; rm -rf x",
+            "/tmp/it's \"q\"",
+            "/tmp/a\nb",
+        ] {
+            let script = format!("printf %s {}", posix_quote(dir).expect("quote"));
+            let out = std::process::Command::new("/bin/sh")
+                .args(["-c", &script])
+                .output()
+                .expect("sh");
+            assert_eq!(String::from_utf8_lossy(&out.stdout), dir);
+        }
+        assert_eq!(
+            cd_and_shell("/var/log").as_deref(),
+            Some("cd '/var/log' && exec \"$SHELL\" -l")
+        );
     }
 
     #[test]
