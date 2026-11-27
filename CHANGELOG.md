@@ -43,6 +43,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - **Default terminal scheme "MyXterm Night"** on the `#101319` terminal plane, plus light and high-contrast variants (`Palette::dark/light/high_contrast`),
   with a WCAG contrast test (ANSI ≥ 4.5:1, bright black ≥ 3:1, high contrast ≥ 7:1). Terminal padding 8 px × 6 px, snapped to device pixels at any scale.
 - Windows/Linux: Ctrl+Shift+C / Ctrl+Insert copy and Ctrl+Shift+V / Shift+Insert paste in the terminal (plain Ctrl+letter stays with the shell).
+- **Native SSH engine** `crates/ssh` (`myxterm-ssh`, russh 0.65.4, ADR-0004; not wired into the app yet): `connect(config, broker)` with
+  known_hosts verification for every hop (plain, hashed, `[host]:port`, wildcards; changed / `@revoked` / `@cert-authority`-only refused before
+  any credential; unknown asks the broker; separate atomic `KnownHosts::add`), transport-neutral auth broker (agent → key files → password →
+  keyboard-interactive, each asked once per hop, never auto-retried), ProxyJump chains, PTY shell with resize, exec with quoted argv, SFTP
+  with a no-hang missing-subsystem error, loopback-only local forwards that stop on drop, keepalive, drop disconnects every hop.
+  Tests: 22 unit + 17 in-process server tests; 9 Docker-fixture interop tests (`MYXTERM_SSH_FIXTURES=1`) incl. OpenSSH known_hosts interop
+  both ways; opt-in lab test (`MYXTERM_LAB_SSH`).
 - **v0.2 workstation layout**: Sessions sidebar (Local, Saved with nested folders and environment tags, read-only `~/.ssh/config` import), filter box with keyboard navigation,
   double-click/Enter to connect, open-state dots, ⌘B toggle, ⌘Enter in quick connect saves; `crates/sessions` (TOML store + ssh_config import, 6 tests).
 - Terminal: text input through the macOS input system (correct for all layouts, dead keys, dictation; IME pre-edit drawn at the cursor), wide-character (CJK/emoji) rendering,

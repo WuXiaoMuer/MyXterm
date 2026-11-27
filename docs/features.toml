@@ -615,10 +615,11 @@ id = "SSH-001"
 name = "Transport state machine with cancellation, timeouts, keepalive, IPv4/IPv6"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.1"
+notes = "crates/ssh (ADR-0004), engine only: TCP/jump-open/KEX/auth timeouts (broker wait excluded), configurable keepalive (russh), drop = disconnect all hops + stop forwards, no-leaked-task test. Not yet: explicit state machine + property tests, IPv6/happy-eyeballs fixtures, dead-peer keepalive fixture, UI wiring."
 acceptance = '''
 1. Property tests over the transition table (Created ... Closed | Failed): every event in every state yields a defined state, and every path ends in Closed or Failed with no leaked socket or task. [all]
 2. Cancelling in Resolving, Connecting, VerifyingHost and Authenticating closes the socket (OS socket listing) and sends no credential (REG-028, REG-057). [all]
@@ -652,10 +653,11 @@ id = "SSH-003"
 name = "Password, keyboard-interactive, MFA/OTP authentication"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
+notes = "crates/ssh engine: password and keyboard-interactive answered only by the broker, server text marked Unverified, once per hop, never auto-retried, Cancel sends nothing; TOTP+password kbdint fixture passes. Not yet: in-pane cards, zeroize/log-scan tests, UI wiring."
 acceptance = '''
 1. Fixtures for password, keyboard-interactive with 2 prompts and PAM OTP authenticate; every prompt renders in-pane and masked in every window state (REG-029). [all]
 2. Terminal, SFTP and a tunnel on the same connection produce exactly one prompt per credential (REG-008). [all]
@@ -671,10 +673,11 @@ id = "SSH-004"
 name = "Public-key auth: OpenSSH/PEM/PuTTY keys, encrypted keys"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
+notes = "crates/ssh engine: OpenSSH ed25519 key files and encrypted keys (passphrase via broker, once, wrong = specific error) tested; <key>-cert.pub used if present (untested); RSA uses rsa-sha2. Not yet tested: ECDSA, RSA, PEM, PuTTY, fuzz corpus. No publickey query before the passphrase prompt (russh lacks it)."
 acceptance = '''
 1. Ed25519, ECDSA P-256/384/521 and RSA keys in OpenSSH, PEM (PKCS#1, PKCS#8) and PuTTY ppk v2/v3 formats authenticate to the fixture. [all]
 2. Encrypted keys prompt for the passphrase in-pane once per connection; a wrong passphrase gives a specific error and retry; cancel sends nothing (REG-028). [all]
@@ -689,10 +692,11 @@ id = "SSH-005"
 name = "SSH agent support (ssh-agent, Pageant, Windows pipe, 1Password/Secretive)"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
+notes = "crates/ssh engine: SSH_AUTH_SOCK / explicit socket tested against the fixtures with a private ssh-agent; Disabled source never connects. Windows OpenSSH agent pipe and Pageant paths are cfg-gated and only CI-compiled, not verified. 1Password/Secretive not verified."
 acceptance = '''
 1. Authentication through ssh-agent (Unix socket) [macOS, Linux], Pageant and the Windows OpenSSH agent pipe [Windows], and 1Password / Secretive agent sockets [macOS; 1Password also Windows, Linux] — recorded as "not verified" where CI cannot install the agent.
 2. A disabled agent or Pageant bridge receives zero connections (socket monitor); disabling takes effect for new and reconnected sessions (REG-030). [all]
@@ -742,10 +746,11 @@ id = "SSH-008"
 name = "Host-key store (known_hosts compatible), first-use card, changed-key hard stop"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2; UI_SPEC §11"
+notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read; @cert-authority refused (unsupported); Changed = hard stop with both fingerprints before any credential; Unknown asks the broker; KnownHosts::add is separate and atomic. OpenSSH interop both ways verified on the fixtures (plain + hashed). Not yet: first-use/changed-key UI cards, pinning."
 acceptance = '''
 1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyXterm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
 2. Unknown host: the first-use card shows the SHA256 fingerprint in monospace; accepting costs exactly +1 deliberate key; on PROD the card has no default button (UI_SPEC §5, §11). [all]
@@ -760,10 +765,11 @@ id = "SSH-009"
 name = "Jump hosts (ProxyJump chains)"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.4"
+notes = "crates/ssh engine: ProxyJump chain via direct-tcpip; each hop verified against known_hosts and prompted on its own, labelled with the hop; 2-hop bastion fixture + in-process chain pass. Not yet: 3-hop fixture, identity-strip chain, diagnostics timeline."
 acceptance = '''
 1. A 3-hop ProxyJump fixture connects; each hop's host key is verified against the store (REG-027) and per-hop credentials are used (REG-054). [all]
 2. The identity strip shows the full hop chain in order in the terminal font. [all]
@@ -831,10 +837,11 @@ id = "SSH-013"
 name = "Auth broker: one prompt per credential per connection, shared transport"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §3; REG-008"
+notes = "crates/ssh: transport-neutral Broker trait (prompt per hop with kind, attempt, first-use flag; opt-in retry capped at 3); one transport for shell/exec/SFTP/forwards. Not yet: UI cards, vault adapter, focus rules (REG-043), app wiring."
 acceptance = '''
 1. Shell, SFTP and two tunnels on one connection: the fixture server sees one TCP connection and one authentication; exactly one prompt per credential (REG-008) (ambiguity: "when transport reuse is supported"; servers that refuse extra channels fall back to a new connection, which may prompt). [all]
 2. steps: "Open Files for current pane" = 1 step with 0 extra auth prompts. [all]
