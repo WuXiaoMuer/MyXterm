@@ -86,8 +86,78 @@ pub enum Event {
     },
     /// Cancelled by the user; any partial file was removed.
     TransferCancelled { id: u64, name: String },
+    /// The target already exists and the policy is Ask: the transfer waits (browsing goes on) until
+    /// [`Files::resolve`] or [`Files::cancel`]. Nothing has been written yet (XFER-102).
+    Conflict {
+        id: u64,
+        name: String,
+        /// Upload (the existing file is on the server) or download (it is local).
+        upload: bool,
+        /// The full path that would be replaced (remote POSIX path or local path).
+        target: String,
+        local_size: u64,
+        local_mtime: Option<u32>,
+        remote_size: u64,
+        remote_mtime: Option<u32>,
+    },
+    /// The target existed and the policy (or the user) chose not to replace it; nothing was written.
+    TransferSkipped {
+        id: u64,
+        name: String,
+        reason: String,
+    },
     /// A file operation (new folder, …) failed. The current listing stays valid; a fresh one follows.
     OperationFailed { message: String },
+}
+
+/// What to do when a transfer's target already exists (XFER-102). The default is [`ConflictPolicy::Ask`]: nothing is
+/// ever overwritten silently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ConflictPolicy {
+    #[default]
+    Ask,
+    Overwrite,
+    Skip,
+    /// Keep both: the new file gets the first free `name (1).ext`.
+    Rename,
+    /// Replace only when the source is strictly newer (mtime); otherwise skip. Unknown dates skip.
+    NewerOnly,
+}
+
+/// An answer to [`Event::Conflict`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConflictChoice {
+    Overwrite,
+    Skip,
+    Rename,
+    NewerOnly,
+}
+
+impl From<ConflictChoice> for ConflictPolicy {
+    fn from(c: ConflictChoice) -> ConflictPolicy {
+        match c {
+            ConflictChoice::Overwrite => ConflictPolicy::Overwrite,
+            ConflictChoice::Skip => ConflictPolicy::Skip,
+            ConflictChoice::Rename => ConflictPolicy::Rename,
+            ConflictChoice::NewerOnly => ConflictPolicy::NewerOnly,
+        }
+    }
+}
+
+impl ConflictPolicy {
+    fn to_u8(self) -> u8 {
+        self as u8
+    }
+
+    fn from_u8(v: u8) -> ConflictPolicy {
+        match v {
+            1 => ConflictPolicy::Overwrite,
+            2 => ConflictPolicy::Skip,
+            3 => ConflictPolicy::Rename,
+            4 => ConflictPolicy::NewerOnly,
+            _ => ConflictPolicy::Ask,
+        }
+    }
 }
 
 /// What was checked before a transfer was reported as done (XFER-002).
@@ -175,28 +245,64 @@ impl TransferRequest {
     }
 }
 
-/// Shared between the UI handle and the worker: transfers that are queued or running, and whether the user cancelled
-/// them. Entries are removed when a transfer ends, so this is bounded by the transfer queue.
+/// One queued or running transfer.
+#[derive(Debug, Clone, Copy)]
+struct Entry {
+    cancelled: bool,
+    batch: u64,
+}
+
+/// Transfers started together ("apply to all in this batch").
+#[derive(Debug, Default)]
+struct Batch {
+    remaining: usize,
+    choice: Option<ConflictChoice>,
+}
+
+type Answer = tokio::sync::oneshot::Sender<(ConflictChoice, bool)>;
+
+/// Shared between the UI handle and the worker: transfers that are queued or running, whether the user cancelled
+/// them, their batches and pending conflict questions. Entries are removed when a transfer ends, so all of it is
+/// bounded by the transfer queue.
 #[derive(Default)]
 struct Control {
-    transfers: Mutex<HashMap<u64, bool>>,
+    transfers: Mutex<HashMap<u64, Entry>>,
+    batches: Mutex<HashMap<u64, Batch>>,
+    /// A transfer waiting for [`Files::resolve`]. Dropping the sender (cancel, close) wakes it as cancelled.
+    questions: Mutex<HashMap<u64, Answer>>,
     closed: AtomicBool,
+    /// The SSH connection ended: no question can be answered any more.
+    ended: AtomicBool,
     /// Verify transfers with SHA-256 on both sides (off: size + mtime only).
     checksum: AtomicBool,
+    /// [`ConflictPolicy`] as `u8`.
+    policy: std::sync::atomic::AtomicU8,
 }
 
 impl Control {
-    fn register(&self, id: u64) {
+    fn register(&self, id: u64, batch: u64) {
         if let Ok(mut t) = self.transfers.lock() {
-            t.insert(id, false);
+            t.insert(
+                id,
+                Entry {
+                    cancelled: false,
+                    batch,
+                },
+            );
+        }
+        if let Ok(mut b) = self.batches.lock() {
+            b.entry(batch).or_default().remaining += 1;
         }
     }
 
     fn cancel(&self, id: u64) {
         if let Ok(mut t) = self.transfers.lock()
-            && let Some(flag) = t.get_mut(&id)
+            && let Some(e) = t.get_mut(&id)
         {
-            *flag = true;
+            e.cancelled = true;
+        }
+        if let Ok(mut q) = self.questions.lock() {
+            q.remove(&id);
         }
     }
 
@@ -206,13 +312,65 @@ impl Control {
             || self
                 .transfers
                 .lock()
-                .map(|t| t.get(&id).copied().unwrap_or(false))
+                .map(|t| t.get(&id).is_some_and(|e| e.cancelled))
                 .unwrap_or(true)
     }
 
     fn finish(&self, id: u64) {
-        if let Ok(mut t) = self.transfers.lock() {
-            t.remove(&id);
+        let batch = self
+            .transfers
+            .lock()
+            .ok()
+            .and_then(|mut t| t.remove(&id))
+            .map(|e| e.batch);
+        if let Some(batch) = batch
+            && let Ok(mut b) = self.batches.lock()
+            && let Some(entry) = b.get_mut(&batch)
+        {
+            entry.remaining = entry.remaining.saturating_sub(1);
+            if entry.remaining == 0 {
+                b.remove(&batch);
+            }
+        }
+        if let Ok(mut q) = self.questions.lock() {
+            q.remove(&id);
+        }
+    }
+
+    fn finish_question(&self, id: u64) {
+        if let Ok(mut q) = self.questions.lock() {
+            q.remove(&id);
+        }
+    }
+
+    fn batch_of(&self, id: u64) -> Option<u64> {
+        self.transfers.lock().ok()?.get(&id).map(|e| e.batch)
+    }
+
+    /// The batch's "apply to all" answer, else the handle's policy.
+    fn policy_for(&self, id: u64) -> ConflictPolicy {
+        let sticky = self
+            .batch_of(id)
+            .and_then(|batch| self.batches.lock().ok()?.get(&batch).and_then(|b| b.choice));
+        sticky.map_or_else(
+            || ConflictPolicy::from_u8(self.policy.load(Ordering::Relaxed)),
+            ConflictPolicy::from,
+        )
+    }
+
+    fn remember(&self, id: u64, choice: ConflictChoice) {
+        if let Some(batch) = self.batch_of(id)
+            && let Ok(mut b) = self.batches.lock()
+            && let Some(entry) = b.get_mut(&batch)
+        {
+            entry.choice = Some(choice);
+        }
+    }
+
+    /// Wakes every waiting question as cancelled (connection gone, handle dropped).
+    fn drop_questions(&self) {
+        if let Ok(mut q) = self.questions.lock() {
+            q.clear();
         }
     }
 }
@@ -257,6 +415,8 @@ pub const MAX_QUEUED_TRANSFERS: usize = 1000;
 #[derive(Debug)]
 enum Stop {
     Cancelled,
+    /// The target existed and was kept; nothing was written.
+    Skipped(String),
     Failed(String),
 }
 
@@ -329,36 +489,82 @@ impl Files {
         });
     }
 
-    fn next_id(&self) -> u64 {
+    fn next_id(&self, batch: u64) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        self.control.register(id);
+        self.control.register(id, batch);
         id
+    }
+
+    fn next_batch(&self) -> u64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed)
     }
 
     pub fn download(&self, remote: impl Into<String>, local_dir: PathBuf) -> u64 {
-        let id = self.next_id();
-        let _ = self.tx.send(Request::Transfer(TransferRequest::Download {
-            id,
-            remote: remote.into(),
-            local_dir,
-        }));
-        id
+        self.download_batch(vec![remote.into()], local_dir)[0]
+    }
+
+    /// Downloads several remote files into `local_dir` as one batch (one "apply to all" scope). Returns their ids.
+    pub fn download_batch(&self, remotes: Vec<String>, local_dir: PathBuf) -> Vec<u64> {
+        let batch = self.next_batch();
+        remotes
+            .into_iter()
+            .map(|remote| {
+                let id = self.next_id(batch);
+                let _ = self.tx.send(Request::Transfer(TransferRequest::Download {
+                    id,
+                    remote,
+                    local_dir: local_dir.clone(),
+                }));
+                id
+            })
+            .collect()
     }
 
     pub fn upload(&self, local: PathBuf, remote_dir: impl Into<String>) -> u64 {
-        let id = self.next_id();
-        let _ = self.tx.send(Request::Transfer(TransferRequest::Upload {
-            id,
-            local,
-            remote_dir: remote_dir.into(),
-        }));
-        id
+        self.upload_batch(vec![local], remote_dir)[0]
     }
 
-    /// Cancels a queued or running transfer: it ends with `TransferCancelled` and leaves no partial file. A transfer
-    /// that already finished is unaffected.
+    /// Uploads several local files into `remote_dir` as one batch (one "apply to all" scope). Returns their ids.
+    pub fn upload_batch(&self, locals: Vec<PathBuf>, remote_dir: impl Into<String>) -> Vec<u64> {
+        let remote_dir = remote_dir.into();
+        let batch = self.next_batch();
+        locals
+            .into_iter()
+            .map(|local| {
+                let id = self.next_id(batch);
+                let _ = self.tx.send(Request::Transfer(TransferRequest::Upload {
+                    id,
+                    local,
+                    remote_dir: remote_dir.clone(),
+                }));
+                id
+            })
+            .collect()
+    }
+
+    /// Cancels a queued or running transfer (or one waiting on a conflict): it ends with `TransferCancelled` and
+    /// leaves no partial file. A transfer that already finished is unaffected.
     pub fn cancel(&self, id: u64) {
         self.control.cancel(id);
+    }
+
+    /// Answers [`Event::Conflict`] for `id`. `apply_all` = use the same answer for the rest of its batch without
+    /// asking. Unknown or already answered ids are ignored.
+    pub fn resolve(&self, id: u64, choice: ConflictChoice, apply_all: bool) {
+        let waiting = self
+            .control
+            .questions
+            .lock()
+            .ok()
+            .and_then(|mut q| q.remove(&id));
+        if let Some(tx) = waiting {
+            let _ = tx.send((choice, apply_all));
+        }
+    }
+
+    /// The policy for conflicts not covered by an "apply to all" answer (default: Ask).
+    pub fn set_conflict_policy(&self, policy: ConflictPolicy) {
+        self.control.policy.store(policy.to_u8(), Ordering::Relaxed);
     }
 
     /// Also verify transfers by SHA-256 on both sides (the remote side runs `sha256sum`/`shasum -a 256` through the
@@ -377,6 +583,7 @@ impl Files {
 impl Drop for Files {
     fn drop(&mut self) {
         self.control.closed.store(true, Ordering::Relaxed);
+        self.control.drop_questions();
     }
 }
 
@@ -513,6 +720,7 @@ async fn worker(
                         Err(e) => format!("the SSH connection ended ({e})"),
                     };
                     ended.set(true);
+                    control.ended.store(true, Ordering::Relaxed);
                     notify(Event::Unavailable { reason });
                     break;
                 }
@@ -554,6 +762,8 @@ async fn worker(
                 }
             }
         }
+        // Nobody can answer a conflict question any more.
+        control.drop_questions();
         drop(queue_tx);
     };
     let ctx = Ctx {
@@ -592,6 +802,7 @@ async fn worker(
                     commit: done.commit,
                 },
                 Err(Stop::Cancelled) => Event::TransferCancelled { id, name },
+                Err(Stop::Skipped(reason)) => Event::TransferSkipped { id, name, reason },
                 Err(Stop::Failed(message)) => Event::TransferFailed { id, name, message },
             });
         }
@@ -1056,6 +1267,90 @@ async fn create_remote_part(
     Err(format!("couldn't create {part}"))
 }
 
+/// What happens to an existing target.
+#[derive(Debug, PartialEq, Eq)]
+enum Resolved {
+    Overwrite,
+    Rename,
+    Skip(String),
+}
+
+/// The two sides of a conflict: (size, mtime) of the file being sent and of the one already there.
+struct Sides {
+    source: (u64, Option<u32>),
+    existing: (u64, Option<u32>),
+}
+
+/// Applies the conflict policy to an existing target; with Ask, emits [`Event::Conflict`] and waits for
+/// [`Files::resolve`] (cancel or a lost connection end the wait as cancelled).
+async fn decide(
+    ctx: &Ctx<'_>,
+    id: u64,
+    name: &str,
+    upload: bool,
+    target: &str,
+    sides: Sides,
+) -> Result<Resolved, Stop> {
+    let mut policy = ctx.control.policy_for(id);
+    if policy == ConflictPolicy::Ask {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        if let Ok(mut q) = ctx.control.questions.lock() {
+            q.insert(id, tx);
+        }
+        if ctx.control.stopped(id) || ctx.control.ended.load(Ordering::Relaxed) {
+            ctx.control.finish_question(id);
+            return Err(Stop::Cancelled);
+        }
+        let ((local_size, local_mtime), (remote_size, remote_mtime)) = if upload {
+            (sides.source, sides.existing)
+        } else {
+            (sides.existing, sides.source)
+        };
+        (ctx.notify)(Event::Conflict {
+            id,
+            name: name.to_string(),
+            upload,
+            target: target.to_string(),
+            local_size,
+            local_mtime,
+            remote_size,
+            remote_mtime,
+        });
+        let Ok((choice, apply_all)) = rx.await else {
+            return Err(Stop::Cancelled);
+        };
+        if ctx.control.stopped(id) {
+            return Err(Stop::Cancelled);
+        }
+        if apply_all {
+            ctx.control.remember(id, choice);
+        }
+        policy = choice.into();
+    }
+    Ok(match policy {
+        ConflictPolicy::Overwrite => Resolved::Overwrite,
+        ConflictPolicy::Rename => Resolved::Rename,
+        ConflictPolicy::Skip | ConflictPolicy::Ask => Resolved::Skip("it already exists".into()),
+        ConflictPolicy::NewerOnly => match (sides.source.1, sides.existing.1) {
+            (Some(new), Some(old)) if new > old => Resolved::Overwrite,
+            (Some(_), Some(_)) => Resolved::Skip("the existing file is as new or newer".into()),
+            _ => Resolved::Skip("the dates can't be compared, so nothing was replaced".into()),
+        },
+    })
+}
+
+/// The first free `name (N).ext` in a remote folder.
+async fn unique_remote(sftp: &SftpSession, dir: &str, name: &str) -> Result<String, String> {
+    for i in 1..1000 {
+        let candidate =
+            join_remote(dir, &numbered(name, i)).ok_or_else(|| "invalid file name".to_string())?;
+        if sftp.symlink_metadata(candidate.as_str()).await.is_err() {
+            return Ok(candidate);
+        }
+    }
+    Err(format!("no free name for {name} in {dir}"))
+}
+
 /// Moves a finished local temporary file into place. `replace` = the user chose to overwrite `final_path`: an atomic
 /// rename. Otherwise a hard link onto the free name, which fails rather than clobber a file that appeared meanwhile
 /// (with a checked rename for file systems without hard links). The folder entry is synced afterwards (Unix).
@@ -1159,8 +1454,27 @@ async fn download(
         return Err("folders can't be downloaded yet; open it and download its files".into());
     }
     let total = meta.size.unwrap_or(0);
-    let final_path = unique_local(local_dir, &local);
-    let replace = false;
+    let mut final_path = local_dir.join(&local);
+    let mut replace = false;
+    if let Ok(existing) = tokio::fs::symlink_metadata(&final_path).await {
+        if existing.is_dir() {
+            return Err(format!(
+                "a folder named {local} is already in {}",
+                local_dir.display()
+            )
+            .into());
+        }
+        let sides = Sides {
+            source: (total, meta.mtime),
+            existing: (existing.len(), mtime_secs(&existing)),
+        };
+        let shown = final_path.display().to_string();
+        match decide(ctx, id, name, false, &shown, sides).await? {
+            Resolved::Overwrite => replace = true,
+            Resolved::Rename => final_path = unique_local(local_dir, &local),
+            Resolved::Skip(why) => return Err(Stop::Skipped(why)),
+        }
+    }
     let part = final_path.with_file_name(format!(
         "{}{PART_SUFFIX}",
         final_path
@@ -1235,17 +1549,28 @@ async fn upload(
 ) -> Result<Done, Stop> {
     use sha2::Digest;
     let sftp = ctx.sftp;
-    let target = join_remote(remote_dir, name).ok_or("invalid file name")?;
+    let mut target = join_remote(remote_dir, name).ok_or("invalid file name")?;
     let meta = tokio::fs::metadata(local)
         .await
         .map_err(|e| e.to_string())?;
     if meta.is_dir() {
         return Err("folders can't be uploaded yet; drop the files inside it".into());
     }
-    if sftp.symlink_metadata(target.as_str()).await.is_ok() {
-        return Err(format!("{target} already exists on the server; not overwritten").into());
+    let mut replace = false;
+    if let Ok(existing) = sftp.symlink_metadata(target.as_str()).await {
+        if existing.is_dir() {
+            return Err(format!("a folder named {name} is already in {remote_dir}").into());
+        }
+        let sides = Sides {
+            source: (meta.len(), mtime_secs(&meta)),
+            existing: (existing.size.unwrap_or(0), existing.mtime),
+        };
+        match decide(ctx, id, name, true, &target, sides).await? {
+            Resolved::Overwrite => replace = true,
+            Resolved::Rename => target = unique_remote(sftp, remote_dir, name).await?,
+            Resolved::Skip(why) => return Err(Stop::Skipped(why)),
+        }
     }
-    let replace = false;
     let part = format!("{target}{PART_SUFFIX}");
     let total = meta.len();
     let mut src = tokio::fs::File::open(local)
@@ -1364,14 +1689,18 @@ mod tests {
     #[test]
     fn cancel_only_affects_known_transfers() {
         let c = Control::default();
-        c.register(1);
+        c.register(1, 100);
         assert!(!c.stopped(1));
         c.cancel(1);
         assert!(c.stopped(1));
         c.finish(1);
         c.cancel(1); // already finished: no entry is created, so the map stays bounded
         assert!(c.transfers.lock().expect("lock").is_empty());
-        c.register(2);
+        assert!(
+            c.batches.lock().expect("lock").is_empty(),
+            "a finished batch is forgotten"
+        );
+        c.register(2, 100);
         c.closed.store(true, Ordering::Relaxed);
         assert!(c.stopped(2), "dropping the handle stops running transfers");
     }
@@ -1809,5 +2138,205 @@ mod tests {
         assert_eq!(numbered("report.txt", 2), "report (2).txt");
         assert_eq!(numbered(".bashrc", 1), ".bashrc (1)");
         assert_eq!(numbered("archive", 3), "archive (3)");
+    }
+
+    // ---- XFER-102: conflict policy ----
+
+    fn set_mtime(path: &Path, secs: u64) {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|f| f.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(secs)))
+            .expect("mtime");
+    }
+
+    impl Harness {
+        /// A local source file and an existing remote file with the same name.
+        fn clash(&self, name: &str, mine: &[u8], theirs: &[u8]) -> PathBuf {
+            let src = self.dir.join(name);
+            std::fs::write(&src, mine).expect("write");
+            std::fs::write(self.dir.join("remote").join(name), theirs).expect("write");
+            src
+        }
+
+        fn remote_file(&self, name: &str) -> Vec<u8> {
+            std::fs::read(self.dir.join("remote").join(name)).unwrap_or_default()
+        }
+
+        fn conflict(&self) -> (u64, String, u64, u64) {
+            match self.next() {
+                Event::Conflict {
+                    id,
+                    target,
+                    local_size,
+                    remote_size,
+                    ..
+                } => (id, target, local_size, remote_size),
+                other => panic!("expected Conflict, got {other:?}"),
+            }
+        }
+
+        fn skipped(&self) -> u64 {
+            match self.next() {
+                Event::TransferSkipped { id, .. } => id,
+                other => panic!("expected TransferSkipped, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn upload_conflicts_ask_by_default_and_each_answer_lands_right() {
+        let Some(h) = Harness::start("conflict-up") else {
+            return;
+        };
+        let src = h.clash("c.txt", b"mine!", b"old");
+
+        // Ask is the default; while the question waits, browsing still answers.
+        let id = h.files.upload(src.clone(), h.remote());
+        let (cid, target, local_size, remote_size) = h.conflict();
+        assert_eq!((cid, local_size, remote_size), (id, 5, 3));
+        assert_eq!(target, format!("{}/c.txt", h.remote()));
+        h.files.list(h.remote(), 21);
+        assert!(matches!(h.next(), Event::Listing { generation: 21, .. }));
+        h.files.resolve(id, ConflictChoice::Skip, false);
+        assert_eq!(h.skipped(), id);
+        assert_eq!(
+            h.remote_file("c.txt"),
+            b"old",
+            "skip keeps the server's file"
+        );
+
+        // Rename keeps both.
+        let id = h.files.upload(src.clone(), h.remote());
+        h.conflict();
+        h.files.resolve(id, ConflictChoice::Rename, false);
+        let (at, _, commit) = h.done();
+        assert_eq!(at, format!("{}/c (1).txt", h.remote()));
+        assert_eq!(commit, Commit::Rename);
+        assert_eq!(h.remote_file("c (1).txt"), b"mine!");
+        assert_eq!(h.remote_file("c.txt"), b"old");
+
+        // Overwrite replaces atomically with posix-rename.
+        let id = h.files.upload(src.clone(), h.remote());
+        h.conflict();
+        h.files.resolve(id, ConflictChoice::Overwrite, false);
+        let (_, _, commit) = h.done();
+        assert_eq!(commit, Commit::PosixRename);
+        assert_eq!(h.remote_file("c.txt"), b"mine!");
+
+        // Newer only: the server's copy is newer → skipped; older → replaced.
+        std::fs::write(&src, b"v2").expect("write");
+        set_mtime(&src, 1_700_000_000);
+        set_mtime(&h.dir.join("remote/c.txt"), 1_800_000_000);
+        let id = h.files.upload(src.clone(), h.remote());
+        h.conflict();
+        h.files.resolve(id, ConflictChoice::NewerOnly, false);
+        assert_eq!(h.skipped(), id);
+        assert_eq!(h.remote_file("c.txt"), b"mine!");
+        set_mtime(&h.dir.join("remote/c.txt"), 1_600_000_000);
+        let id = h.files.upload(src, h.remote());
+        h.conflict();
+        h.files.resolve(id, ConflictChoice::NewerOnly, false);
+        h.done();
+        assert_eq!(h.remote_file("c.txt"), b"v2");
+        assert!(h.leftovers().is_empty(), "left behind: {:?}", h.leftovers());
+    }
+
+    #[test]
+    fn download_conflicts_use_the_same_policy() {
+        let Some(h) = Harness::start("conflict-down") else {
+            return;
+        };
+        std::fs::write(h.dir.join("remote/d.txt"), b"server").expect("write");
+        std::fs::write(h.local().join("d.txt"), b"local!").expect("write");
+        let id = h.files.download(format!("{}/d.txt", h.remote()), h.local());
+        let (_, target, local_size, remote_size) = h.conflict();
+        assert_eq!(target, h.local().join("d.txt").display().to_string());
+        assert_eq!((local_size, remote_size), (6, 6));
+        h.files.resolve(id, ConflictChoice::Rename, false);
+        let (at, ..) = h.done();
+        assert_eq!(PathBuf::from(&at), h.local().join("d (1).txt"));
+        assert_eq!(
+            std::fs::read(h.local().join("d.txt")).expect("read"),
+            b"local!"
+        );
+
+        h.files.set_conflict_policy(ConflictPolicy::Overwrite);
+        h.files.download(format!("{}/d.txt", h.remote()), h.local());
+        h.done();
+        assert_eq!(
+            std::fs::read(h.local().join("d.txt")).expect("read"),
+            b"server"
+        );
+        assert!(h.leftovers().is_empty());
+    }
+
+    #[test]
+    fn apply_to_all_covers_the_rest_of_the_batch_only() {
+        let Some(h) = Harness::start("conflict-all") else {
+            return;
+        };
+        let srcs: Vec<PathBuf> = ["a", "b", "c"]
+            .iter()
+            .map(|n| h.clash(n, b"new", b"old"))
+            .collect();
+        let ids = h.files.upload_batch(srcs.clone(), h.remote());
+        let (first, ..) = h.conflict();
+        assert_eq!(first, ids[0]);
+        h.files.resolve(first, ConflictChoice::Skip, true);
+        // One question for the whole batch.
+        let skipped: Vec<u64> = (0..3).map(|_| h.skipped()).collect();
+        assert_eq!(skipped, ids);
+        // A new batch asks again.
+        let ids = h.files.upload_batch(srcs, h.remote());
+        let (again, ..) = h.conflict();
+        assert_eq!(again, ids[0]);
+        h.files.resolve(again, ConflictChoice::Overwrite, false);
+        h.done();
+        let (next, ..) = h.conflict();
+        assert_eq!(next, ids[1], "without apply-to-all the next one asks");
+        h.files.cancel(ids[2]);
+        h.files.resolve(next, ConflictChoice::Overwrite, true);
+        h.done();
+        assert!(matches!(h.next(), Event::TransferCancelled { .. }));
+        assert_eq!(
+            (h.remote_file("a"), h.remote_file("b"), h.remote_file("c")),
+            (b"new".to_vec(), b"new".to_vec(), b"old".to_vec())
+        );
+    }
+
+    #[test]
+    fn cancelling_a_question_or_dropping_the_handle_writes_nothing() {
+        let Some(h) = Harness::start("conflict-cancel") else {
+            return;
+        };
+        let src = h.clash("q.txt", b"new", b"old");
+        let id = h.files.upload(src.clone(), h.remote());
+        h.conflict();
+        h.files.cancel(id);
+        assert!(matches!(h.next(), Event::TransferCancelled { .. }));
+        // An answer after the cancel is ignored.
+        h.files.resolve(id, ConflictChoice::Overwrite, false);
+        assert_eq!(h.remote_file("q.txt"), b"old");
+        assert!(h.leftovers().is_empty());
+    }
+
+    #[test]
+    fn replacing_without_posix_rename_uses_the_fallback_and_reports_it() {
+        let Some(h) = Harness::with(
+            "conflict-fallback",
+            Options {
+                posix_rename: false,
+            },
+        ) else {
+            return;
+        };
+        let src = h.clash("r.txt", b"replacement", b"original");
+        h.files.set_conflict_policy(ConflictPolicy::Overwrite);
+        h.files.upload(src, h.remote());
+        let (_, _, commit) = h.done();
+        assert_eq!(commit, Commit::ReplaceFallback);
+        assert_eq!(h.remote_file("r.txt"), b"replacement");
+        assert!(h.leftovers().is_empty(), "left behind: {:?}", h.leftovers());
     }
 }

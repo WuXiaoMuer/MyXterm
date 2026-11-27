@@ -15,7 +15,9 @@ use gpui::{
     MouseButton, MouseDownEvent, PathPromptOptions, ScrollStrategy, SharedString, Task,
     UniformListScrollHandle, Window, canvas, div, prelude::*, px, relative, uniform_list,
 };
-use myxterm_files::{Event, FileEntry, Files, Remote, Verified, join_remote, parent_remote};
+use myxterm_files::{
+    ConflictChoice, Event, FileEntry, Files, Remote, Verified, join_remote, parent_remote,
+};
 use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::VecDeque;
@@ -146,6 +148,19 @@ struct Transfer {
     remote_dir: String,
     done: u64,
     total: u64,
+    /// Transfers started together share a batch ("apply to all").
+    batch: u64,
+}
+
+/// A transfer waiting for the user's answer: its target already exists (XFER-102).
+#[derive(Debug, Clone, PartialEq)]
+struct ConflictCard {
+    id: u64,
+    name: String,
+    upload: bool,
+    target: String,
+    local: (u64, Option<u32>),
+    remote: (u64, Option<u32>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -153,6 +168,8 @@ enum Outcome {
     /// Where it landed, and what was verified ("SHA-256 verified", "size verified").
     Done(String, String),
     Failed(String),
+    /// The target existed and was kept.
+    Skipped(String),
     Cancelled,
 }
 
@@ -343,6 +360,13 @@ pub struct FilesPanel {
     new_folder: Option<Field>,
     active: Vec<Transfer>,
     history: VecDeque<Finished>,
+    /// Questions about existing targets, oldest first (the engine asks one at a time; bounded by `active`).
+    conflicts: Vec<ConflictCard>,
+    /// "Apply to all in this batch" on the shown conflict card.
+    apply_all: bool,
+    /// Verify transfers by SHA-256 too (off: size + mtime).
+    checksum: bool,
+    next_batch: u64,
     width: Rc<Cell<f32>>,
     _task: Task<()>,
 }
@@ -379,6 +403,10 @@ impl FilesPanel {
             new_folder: None,
             active: Vec::new(),
             history: VecDeque::new(),
+            conflicts: Vec::new(),
+            apply_all: false,
+            checksum: false,
+            next_batch: 0,
             width: Rc::new(Cell::new(DEFAULT_W)),
             _task: Task::ready(()),
         };
@@ -400,6 +428,7 @@ impl FilesPanel {
         for t in std::mem::take(&mut self.active) {
             self.finish(&t, Outcome::Failed("the connection ended".into()));
         }
+        self.conflicts.clear();
         self.client = None;
         let Some(remote) = self.remote.clone() else {
             // Windows OpenSSH has no ControlMaster, so there is no connection to share yet (built-in engine: M06).
@@ -412,9 +441,11 @@ impl FilesPanel {
             return;
         };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
-        self.client = Some(Files::start(remote, move |e| {
+        let client = Files::start(remote, move |e| {
             let _ = tx.unbounded_send(e);
-        }));
+        });
+        client.set_checksum(self.checksum);
+        self.client = Some(client);
         self.conn = Conn::Starting;
         self.loading = false;
         self._task = cx.spawn(async move |this, cx| {
@@ -513,6 +544,36 @@ impl FilesPanel {
                 self.end_transfer(id, Outcome::Failed(message))
             }
             Event::TransferCancelled { id, .. } => self.end_transfer(id, Outcome::Cancelled),
+            Event::TransferSkipped { id, reason, .. } => {
+                self.end_transfer(id, Outcome::Skipped(reason))
+            }
+            Event::Conflict {
+                id,
+                name,
+                upload,
+                target,
+                local_size,
+                local_mtime,
+                remote_size,
+                remote_mtime,
+            } => {
+                // Only for transfers this panel started (bounded by `active`).
+                if self.active.iter().any(|t| t.id == id)
+                    && !self.conflicts.iter().any(|c| c.id == id)
+                {
+                    if self.conflicts.is_empty() {
+                        self.apply_all = false;
+                    }
+                    self.conflicts.push(ConflictCard {
+                        id,
+                        name,
+                        upload,
+                        target,
+                        local: (local_size, local_mtime),
+                        remote: (remote_size, remote_mtime),
+                    });
+                }
+            }
             Event::OperationFailed { message } => self.notice = Some(message),
         }
         cx.notify();
@@ -523,6 +584,7 @@ impl FilesPanel {
             return;
         };
         let t = self.active.remove(pos);
+        self.conflicts.retain(|c| c.id != id);
         let refresh = t.upload
             && matches!(outcome, Outcome::Done(..))
             && t.remote_dir == self.path
@@ -658,6 +720,7 @@ impl FilesPanel {
     fn start_download(&mut self, remote: String, name: String, size: u64) {
         let Some(client) = &self.client else { return };
         let id = client.download(remote, downloads_dir());
+        self.next_batch += 1;
         self.active.push(Transfer {
             id,
             name,
@@ -665,20 +728,28 @@ impl FilesPanel {
             remote_dir: String::new(),
             done: 0,
             total: size,
+            batch: self.next_batch,
         });
     }
 
     fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String) {
-        if self.conn != Conn::Ready || remote_dir.is_empty() {
+        if self.conn != Conn::Ready || remote_dir.is_empty() || paths.is_empty() {
             return;
         }
         let Some(client) = &self.client else { return };
-        for local in paths {
-            let name = local
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let id = client.upload(local, remote_dir.clone());
+        let names: Vec<String> = paths
+            .iter()
+            .map(|local| {
+                local
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        // One drop or one dialog = one batch: "apply to all" covers exactly these files.
+        let ids = client.upload_batch(paths, remote_dir.clone());
+        self.next_batch += 1;
+        for (id, name) in ids.into_iter().zip(names) {
             self.active.push(Transfer {
                 id,
                 name,
@@ -686,7 +757,35 @@ impl FilesPanel {
                 remote_dir: remote_dir.clone(),
                 done: 0,
                 total: 0,
+                batch: self.next_batch,
             });
+        }
+    }
+
+    /// Answers the conflict card for `id`.
+    fn resolve_conflict(&mut self, id: u64, choice: ConflictChoice) {
+        if let Some(client) = &self.client {
+            client.resolve(id, choice, self.apply_all);
+        }
+        self.conflicts.retain(|c| c.id != id);
+        self.apply_all = false;
+    }
+
+    /// Other transfers of `id`'s batch still waiting or running (what "apply to all" would cover).
+    fn batch_rest(&self, id: u64) -> usize {
+        let Some(batch) = self.active.iter().find(|t| t.id == id).map(|t| t.batch) else {
+            return 0;
+        };
+        self.active
+            .iter()
+            .filter(|t| t.batch == batch && t.id != id)
+            .count()
+    }
+
+    fn toggle_checksum(&mut self) {
+        self.checksum = !self.checksum;
+        if let Some(client) = &self.client {
+            client.set_checksum(self.checksum);
         }
     }
 
@@ -933,6 +1032,37 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 /// Relative when under 7 days (`now`, `12 min`, `3 h`, `5 d`), else the date (`2026-11-20`, UTC). Computed when the
 /// row is drawn, never ticking.
+/// Text of a conflict card: what is where, so the user sees exactly what would be replaced.
+struct ConflictLines {
+    headline: String,
+    existing: String,
+    incoming: String,
+}
+
+fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> ConflictLines {
+    let side = |label: &str, (size, mtime): (u64, Option<u32>)| {
+        let when = if mtime.is_some() {
+            modified_label(mtime, now)
+        } else {
+            "date unknown".into()
+        };
+        format!("{label}: {} · {when}", human_size(size))
+    };
+    if card.upload {
+        ConflictLines {
+            headline: format!("“{}” already exists on {host}", card.name),
+            existing: side("On the server", card.remote),
+            incoming: side("Uploading", card.local),
+        }
+    } else {
+        ConflictLines {
+            headline: format!("“{}” is already in this folder on your computer", card.name),
+            existing: side("On this computer", card.local),
+            incoming: side("Downloading", card.remote),
+        }
+    }
+}
+
 fn modified_label(mtime: Option<u32>, now: u64) -> String {
     let Some(t) = mtime.map(u64::from) else {
         return String::new();
@@ -1329,6 +1459,21 @@ impl FilesPanel {
                     }),
             )
             .child(div().flex_1())
+            .child(
+                tool_button("files-checksum", "check", true, self.checksum)
+                    .tooltip(tip(
+                        if self.checksum {
+                            "Transfers are verified with SHA-256 (click for size + date only)"
+                        } else {
+                            "Also verify transfers with SHA-256 (needs a shell on the server)"
+                        },
+                        &[],
+                    ))
+                    .on_click(cx.listener(|p, _, _, cx| {
+                        p.toggle_checksum();
+                        cx.notify();
+                    })),
+            )
             .child(
                 tool_button(
                     "files-hidden",
@@ -2035,11 +2180,165 @@ impl FilesPanel {
             .child(div().font_family(theme::MONO_FONT).child(right))
     }
 
+    /// The inline question for the oldest conflict: what exists where (size and date on both sides), the four answers
+    /// and "apply to all" for the rest of the batch. Nothing is replaced until a button is pressed.
+    fn conflict_card(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+        let card = self.conflicts.first()?;
+        let id = card.id;
+        let rest = self.batch_rest(id);
+        let lines = conflict_lines(card, &self.label, now_secs());
+        let renamed = myxterm_files::numbered(&card.name, 1);
+        let answer = |bid: &'static str, label: &'static str, choice, primary, hint: String| {
+            text_button(bid, label, primary)
+                .tooltip(tip(hint, &[]))
+                .on_click(cx.listener(move |p, _, _, cx| {
+                    p.resolve_conflict(id, choice);
+                    cx.notify();
+                }))
+        };
+        let mut d = div()
+            .id("conflict-card")
+            .mx(px(6.0))
+            .my(px(4.0))
+            .px(px(8.0))
+            .py(px(6.0))
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .rounded(px(4.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::WARN).opacity(0.6))
+            .text_size(px(size::UI_SECONDARY))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(icon("status-error", 14.0, color::WARN))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(c(color::TEXT))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(lines.headline),
+                    ),
+            )
+            .child(
+                div()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font_family(theme::MONO_FONT)
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(card.target.clone()),
+            )
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(lines.existing),
+            )
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(lines.incoming),
+            )
+            .child(
+                div()
+                    .pt(px(2.0))
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.0))
+                    .child(answer(
+                        "conflict-skip",
+                        "Skip",
+                        ConflictChoice::Skip,
+                        true,
+                        "Keep the existing file; nothing is written".into(),
+                    ))
+                    .child(answer(
+                        "conflict-rename",
+                        "Rename",
+                        ConflictChoice::Rename,
+                        false,
+                        format!(
+                            "Keep both: save the new one as “{renamed}” (or the next free name)"
+                        ),
+                    ))
+                    .child(answer(
+                        "conflict-newer",
+                        "Newer only",
+                        ConflictChoice::NewerOnly,
+                        false,
+                        "Replace only if the new file is newer; otherwise skip".into(),
+                    ))
+                    .child(answer(
+                        "conflict-overwrite",
+                        "Overwrite",
+                        ConflictChoice::Overwrite,
+                        false,
+                        format!("Replace {}", card.target),
+                    )),
+            );
+        if rest > 0 {
+            let on = self.apply_all;
+            d = d.child(
+                div()
+                    .id("conflict-apply-all")
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .cursor_pointer()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .on_click(cx.listener(|p, _, _, cx| {
+                        p.apply_all = !p.apply_all;
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .size(px(12.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(2.0))
+                            .border_1()
+                            .border_color(c(if on {
+                                color::ACCENT
+                            } else {
+                                color::SEPARATOR_STRONG
+                            }))
+                            .when(on, |d| d.bg(c(color::ACCENT)))
+                            .when(on, |d| d.child(icon("check", 10.0, color::ON_FILL))),
+                    )
+                    .child(format!(
+                        "Apply to the other {rest} in this batch (asks again for a new batch)"
+                    )),
+            );
+        }
+        if self.conflicts.len() > 1 {
+            d = d.child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(format!("{} more waiting", self.conflicts.len() - 1)),
+            );
+        }
+        Some(d)
+    }
+
     fn transfers(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if self.active.is_empty() && self.history.is_empty() {
             return None;
         }
         let mut list = div().flex().flex_col();
+        if let Some(card) = self.conflict_card(cx) {
+            list = list.child(card);
+        }
         for t in &self.active {
             let id = t.id;
             let frac = if t.total > 0 {
@@ -2127,6 +2426,7 @@ impl FilesPanel {
             let (icon_name, icon_col, detail) = match &f.outcome {
                 Outcome::Done(at, check) => ("status-ok", color::OK, format!("{check} · {at}")),
                 Outcome::Failed(m) => ("status-error", color::ERROR, m.clone()),
+                Outcome::Skipped(why) => ("info", color::TEXT_TERTIARY, format!("skipped: {why}")),
                 Outcome::Cancelled => ("close", color::TEXT_TERTIARY, "cancelled".to_string()),
             };
             let reveal = match &f.outcome {
@@ -2511,5 +2811,47 @@ mod tests {
         assert_eq!(shown, "…es/not/fit▏");
         assert_eq!(shown.width(), 12);
         assert_eq!(tail_cols("abcdef", 3), "def");
+    }
+
+    #[test]
+    fn conflict_cards_name_both_sides_and_the_host() {
+        let now = 1_800_000_000u64;
+        let card = ConflictCard {
+            id: 1,
+            name: "app.conf".into(),
+            upload: true,
+            target: "/etc/app.conf".into(),
+            local: (2048, Some((now - 120) as u32)),
+            remote: (10, None),
+        };
+        let l = conflict_lines(&card, "root@web01", now);
+        assert_eq!(l.headline, "“app.conf” already exists on root@web01");
+        assert!(
+            l.existing.starts_with("On the server: 10 B"),
+            "{}",
+            l.existing
+        );
+        assert!(l.existing.ends_with("date unknown"), "{}", l.existing);
+        assert!(
+            l.incoming.starts_with("Uploading: 2.0 KB"),
+            "{}",
+            l.incoming
+        );
+        let down = ConflictCard {
+            upload: false,
+            ..card
+        };
+        let l = conflict_lines(&down, "root@web01", now);
+        assert!(l.headline.contains("on your computer"));
+        assert!(
+            l.existing.starts_with("On this computer: 2.0 KB"),
+            "{}",
+            l.existing
+        );
+        assert!(
+            l.incoming.starts_with("Downloading: 10 B"),
+            "{}",
+            l.incoming
+        );
     }
 }
