@@ -1768,8 +1768,12 @@ pub fn is_temp_name(name: &str) -> bool {
 /// Identity of an open local file, to check that a path still names the file this transfer wrote (B1).
 #[cfg(unix)]
 type FileId = (u64, u64);
+/// Windows: stable `std` exposes no file identity (`file_index` is unstable, and creation times survive "file
+/// tunneling" when a name is recreated), so there is no identity check there; the exclusive create of a random temp
+/// name is the protection. This type always compares equal and says so, instead of a unit value.
 #[cfg(not(unix))]
-type FileId = ();
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FileId;
 
 #[cfg(unix)]
 fn file_id(m: &std::fs::Metadata) -> FileId {
@@ -1777,7 +1781,9 @@ fn file_id(m: &std::fs::Metadata) -> FileId {
     (m.dev(), m.ino())
 }
 #[cfg(not(unix))]
-fn file_id(_: &std::fs::Metadata) -> FileId {}
+fn file_id(_: &std::fs::Metadata) -> FileId {
+    FileId
+}
 
 /// True when `path` (not following links) is still the file with identity `id`.
 async fn still_ours(path: &Path, id: FileId) -> bool {

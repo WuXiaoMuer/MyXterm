@@ -46,6 +46,10 @@ Fable's review: `docs/design/fable/MENUBAR_R1.md`. This file records what was bu
 ## Verification
 - Unit tests: fit order and monotonicity, labels-off, minimum width, button ids ↔ command table, menu shape, settings
   defaults and round trip, contrast for BROADCAST in all three themes. Gate green.
-- Looked at in the running app on macOS (dark, demo mode) at 1180 px and partially at 820 px. **Not verified:** light
-  and high-contrast on screen, 560 px, keyboard walk through the menus, Windows and Linux at runtime (CI builds only),
-  GNOME Wayland client-side decorations.
+- Looked at in the running app on macOS (demo mode): dark, light and high contrast at 1180 px; unpinned (no space taken,
+  ☰ overlay appears without moving content, outside click dismisses); 560 px (icons only, search as icon, no clipping);
+  two split panes with multi-input on (bar fill + count, pink strip, outlines, badges). Fixes from that pass: disabled
+  bar buttons are dimmed (HC tertiary is near white), the sidebar narrows to 200 px in small windows, the Hosts header
+  wraps instead of running off, status-bar hints hide when they wouldn't fit.
+- **Not verified:** keyboard walk through the in-window menus (Windows/Linux only), Windows and Linux at runtime (CI
+  builds only), GNOME Wayland client-side decorations.

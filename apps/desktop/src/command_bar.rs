@@ -427,6 +427,8 @@ impl Workspace {
                     .gap(px(LABEL_GAP))
                     .rounded(px(5.0))
                     .text_color(c(fg))
+                    // Disabled must read as disabled in every theme (HC tertiary is near white).
+                    .when(!enabled, |d| d.opacity(0.45))
                     .when(multi_on, |d| {
                         d.bg(c(color::BROADCAST)).font_weight(FontWeight::SEMIBOLD)
                     })

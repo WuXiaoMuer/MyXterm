@@ -20,6 +20,11 @@ use myxterm_sessions::{Entry, Kind, Store, ssh_config};
 use myxterm_terminal::{Command, StreamSpec};
 
 const SIDEBAR_W: f32 = 260.0;
+
+/// Sidebar width: 260 px, narrower in small windows (never below 200) so the content keeps room.
+fn sidebar_w(window: &Window) -> f32 {
+    (f32::from(window.viewport_size().width) * 0.3).clamp(200.0, SIDEBAR_W)
+}
 const ROW_H: f32 = 28.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
@@ -1815,7 +1820,7 @@ impl Workspace {
         }
         let has_filter = !self.filter.is_empty();
         div()
-            .w(px(SIDEBAR_W))
+            .w(px(sidebar_w(window)))
             .h_full()
             .flex_none()
             .flex()
@@ -2195,7 +2200,7 @@ impl Workspace {
         .child(self.tab_bar_tail(window, cx))
     }
 
-    fn status_bar(&self, cx: &App) -> impl IntoElement {
+    fn status_bar(&self, window: &Window, cx: &App) -> impl IntoElement {
         let mut left = div()
             .flex()
             .items_center()
@@ -2289,24 +2294,43 @@ impl Workspace {
             .text_size(px(size::UI_SECONDARY))
             .text_color(c(color::TEXT_TERTIARY))
             .child(left)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_4()
-                    .child(hint(
-                        crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
-                        "Connect",
-                    ))
-                    .child(hint(
-                        crate::platform::keys(&["⌘", "B"], &["Ctrl", "⇧", "B"]),
-                        "Sessions",
-                    ))
-                    .child(hint(
-                        crate::platform::keys(&["⌘", "⇧", "L"], &["Ctrl", "⇧", "L"]),
-                        "Files",
-                    )),
-            )
+            .when(self.main_width(window) >= 760.0, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap_4()
+                        .child(hint(
+                            crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]),
+                            "Connect",
+                        ))
+                        .child(hint(
+                            crate::platform::keys(&["⌘", "B"], &["Ctrl", "⇧", "B"]),
+                            "Sessions",
+                        ))
+                        .child(hint(
+                            crate::platform::keys(&["⌘", "⇧", "L"], &["Ctrl", "⇧", "L"]),
+                            "Files",
+                        )),
+                )
+            })
+    }
+
+    /// Width of the main column (window minus the sidebar and the Files dock).
+    fn main_width(&self, window: &Window) -> f32 {
+        let vw = f32::from(window.viewport_size().width);
+        let side = if self.sidebar_open {
+            sidebar_w(window)
+        } else {
+            0.0
+        };
+        let files = if self.files_open {
+            (vw * 0.45).min(380.0)
+        } else {
+            0.0
+        };
+        vw - side - files
     }
 
     fn quick_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
@@ -2506,10 +2530,10 @@ impl Render for Workspace {
                     cx.notify();
                 }
             }))
-            .on_action(cx.listener(|ws, _: &SessionActions, _, cx| {
+            .on_action(cx.listener(|ws, _: &SessionActions, window, cx| {
                 // Keyboard / menu-bar route to the same menu a right-click opens (shown beside the sidebar).
                 if let Some(id) = ws.selected.clone().filter(|id| id != "local") {
-                    let at = gpui::point(px(SIDEBAR_W - 24.0), px(120.0));
+                    let at = gpui::point(px(sidebar_w(window) - 24.0), px(ws.bar_height() + 120.0));
                     ws.open_menu(MenuTarget::Session(id), at, cx)
                 }
             }))
@@ -2559,7 +2583,7 @@ impl Render for Workspace {
                                         )
                                     }),
                             )
-                            .child(self.status_bar(cx)),
+                            .child(self.status_bar(window, cx)),
                     ),
             )
             .children(peek)
@@ -3376,13 +3400,16 @@ impl Workspace {
             .bg(c(color::TERMINAL))
             .child(
                 div()
-                    .h(px(56.0))
+                    .min_h(px(56.0))
                     .mt_2()
+                    .py_2()
                     .px_6()
                     .flex_none()
                     .flex()
+                    .flex_wrap()
                     .items_center()
-                    .gap_4()
+                    .gap_x_4()
+                    .gap_y_2()
                     .child(
                         div()
                             .flex()
@@ -3416,7 +3443,7 @@ impl Workspace {
                                 }),
                             )
                             .flex_1()
-                            .min_w(px(240.0))
+                            .min_w(px(180.0))
                             .max_w(px(560.0))
                             .h(px(32.0))
                             .px_3()
