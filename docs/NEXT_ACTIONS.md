@@ -2,6 +2,20 @@
 
 Last updated: 2026-11-27 (Claude Code session, autonomy grant active).
 
+## 2026-11-27 (late): command bar (DES-006) + merges on `feature/v0.3-hosts-home`
+Merged: VAULT-102 R1 fixes, built-in-engine SSH tabs with in-pane sign-in + SecureInput, Files R1 fixes + `crates/pty-tap`.
+Built: command bar (34 px, pinned by default, pin/unpin, labels toggle), menus from one table, OS title bar on Windows/X11,
+drawn controls for client-side decorations, window close goes through the live-session guard.
+Next exact actions:
+1. Read CI for `9cbd004` (Windows + macOS in ci-desktop, Linux in ci). The last Windows failure was a vault clippy lint in
+   code since rewritten; fix anything new on a `fix/` commit.
+2. Visual pass in the app (needs computer-use approval): bar in light + HC, 560 px window (menus fold into ☰, »), keyboard
+   walk through menu titles and menus, unpinned ☰ overlay, the new sign-in cards and the Files confirmation cards.
+3. Windows title bar and GNOME Wayland drawn controls: verify on real builds (CI artifact / VM) — currently "not verified".
+4. Fable follow-ups: Alt+1…9 / Alt+[ ] / Ctrl+Alt+K taken from terminals on Windows/Linux (UI_SPEC §6); Alt-tap setting;
+   F10 outside terminals; enabled/checked fields in `palette::Cmd`.
+5. Files panel for built-in-engine sessions: SFTP over the engine's `Connection::open_sftp_stream()`.
+
 ## 2026-11-27: Files parity (work package H) on `feature/files-integrity-osc7`
 Done (engine-tested, not visually verified): XFER-002 temp + rename + verify, XFER-102 conflict card, TERM-011 OSC 7 tap,
 SFTP-003 follow terminal folder, SFTP-004 rename/delete/chmod/copy path, SFTP-105 open terminal here.
