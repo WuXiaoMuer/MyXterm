@@ -3635,6 +3635,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-pty-tap"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "polling",
+]
+
+[[package]]
 name = "myxterm-serial"
 version = "0.1.0"
 dependencies = [
@@ -3678,7 +3686,7 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "memchr",
- "polling",
+ "myxterm-pty-tap",
 ]
 
 [[package]]

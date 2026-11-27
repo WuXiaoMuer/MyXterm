@@ -1,17 +1,24 @@
 //! OSC 7 working-directory reports (TERM-011): `ESC ] 7 ; file://host/path` ended by BEL or ST.
 //!
 //! The remote side is untrusted (REG-014, REG-016): the payload is length-capped, percent-decoded strictly, must be
-//! UTF-8, absolute, free of control characters and of `..` segments; the host is a plain host name. Anything else is
-//! ignored. Shells don't send OSC 7 by themselves; the snippet users can add is in `docs/user/OSC7.md`.
+//! UTF-8, absolute, free of control and invisible format characters and of `..` segments; the host is a plain host
+//! name. Anything else is ignored. Shells don't send OSC 7 by themselves; the snippet users can add is in
+//! `docs/user/OSC7.md`. The host in a report is only a claim: anything printed into the terminal (`cat`, a log line)
+//! can contain a report, so a consumer must match it against the bound host exactly ([`same_host`]) and treat a
+//! follow as a convenience, never as authentication.
 //!
 //! The scanner sits on the PTY read path, so it never allocates per byte: in the ground state it only looks for ESC,
-//! and a capture buffer of at most [`MAX_OSC7_LEN`] bytes is reused.
+//! and a capture buffer of at most [`MAX_OSC7_LEN`] bytes is reused. [`Osc7Watcher`] adds what the PTY thread needs
+//! under hostile output (Fable R1 M6): repeats are dropped before parsing, parsing reuses buffers, and reports are
+//! coalesced into a latest-only [`CwdSlot`] with at most one pending wake-up, so a flood can't grow a queue.
+
+use std::sync::{Arc, Mutex};
 
 /// Longest OSC 7 payload accepted (bytes after `7;`). Longer reports are dropped whole.
 pub const MAX_OSC7_LEN: usize = 4096;
 
 /// A directory reported by the shell running in the terminal.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WorkingDir {
     /// The host the shell says it runs on, lower-cased; empty when the URL had none (`file:///path`).
     pub host: String,
@@ -21,56 +28,85 @@ pub struct WorkingDir {
 
 /// Parses an OSC 7 payload (the bytes after `7;`). `None` for anything malformed.
 pub fn parse_osc7(payload: &[u8]) -> Option<WorkingDir> {
+    let mut out = WorkingDir::default();
+    let mut scratch = Vec::new();
+    parse_osc7_into(payload, &mut out, &mut scratch).then_some(out)
+}
+
+/// Invisible Unicode format characters (bidi overrides and isolates, zero-width, soft hyphen, BOM): they pass
+/// `char::is_control` but can make a displayed path lie about itself (Fable R1 M5).
+fn is_format_char(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}')
+}
+
+/// [`parse_osc7`] into caller-owned buffers: no allocation once `out` and `scratch` have grown to the report's size.
+/// Returns false (with `out` in an unspecified state) for anything malformed.
+pub fn parse_osc7_into(payload: &[u8], out: &mut WorkingDir, scratch: &mut Vec<u8>) -> bool {
     if payload.len() > MAX_OSC7_LEN {
-        return None;
+        return false;
     }
-    let text = std::str::from_utf8(payload).ok()?;
-    let scheme = text.get(..7)?;
-    if !scheme.eq_ignore_ascii_case("file://") {
-        return None;
+    let Ok(text) = std::str::from_utf8(payload) else {
+        return false;
+    };
+    if !text
+        .get(..7)
+        .is_some_and(|s| s.eq_ignore_ascii_case("file://"))
+    {
+        return false;
     }
     let rest = &text[7..];
-    let slash = rest.find('/')?;
+    let Some(slash) = rest.find('/') else {
+        return false;
+    };
     let (host, encoded) = rest.split_at(slash);
-    if !host
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-        || host.len() > 253
+    if host.len() > 253
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
     {
-        return None;
+        return false;
     }
-    let decoded = String::from_utf8(percent_decode(encoded.as_bytes())?).ok()?;
-    if decoded.chars().any(|c| c.is_control()) {
-        return None;
+    if !percent_decode_into(encoded.as_bytes(), scratch) {
+        return false;
     }
-    let mut path = String::with_capacity(decoded.len());
+    let Ok(decoded) = std::str::from_utf8(scratch) else {
+        return false;
+    };
+    if decoded.chars().any(|c| c.is_control() || is_format_char(c)) {
+        return false;
+    }
+    out.path.clear();
     for segment in decoded.split('/') {
         match segment {
             "" | "." => {}
-            ".." => return None,
+            ".." => return false,
             s => {
-                path.push('/');
-                path.push_str(s);
+                out.path.push('/');
+                out.path.push_str(s);
             }
         }
     }
-    if path.is_empty() {
-        path.push('/');
+    if out.path.is_empty() {
+        out.path.push('/');
     }
-    Some(WorkingDir {
-        host: host.to_ascii_lowercase(),
-        path,
-    })
+    out.host.clear();
+    out.host
+        .extend(host.chars().map(|c| c.to_ascii_lowercase()));
+    true
 }
 
-/// Strict `%XX` decoding; a bad escape rejects the whole path.
-fn percent_decode(s: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(s.len());
+/// Strict `%XX` decoding into `out` (cleared first); a bad escape rejects the whole path. `%2F` decodes to `/`, which
+/// then separates segments like a literal slash (so `%2e%2e` traversal is still refused).
+fn percent_decode_into(s: &[u8], out: &mut Vec<u8>) -> bool {
+    out.clear();
     let mut i = 0;
     while i < s.len() {
         if s[i] == b'%' {
-            let hi = (*s.get(i + 1)? as char).to_digit(16)?;
-            let lo = (*s.get(i + 2)? as char).to_digit(16)?;
+            let digit = |j: usize| s.get(j).and_then(|&b| (b as char).to_digit(16));
+            let (Some(hi), Some(lo)) = (digit(i + 1), digit(i + 2)) else {
+                return false;
+            };
             out.push((hi * 16 + lo) as u8);
             i += 3;
         } else {
@@ -78,23 +114,110 @@ fn percent_decode(s: &[u8]) -> Option<Vec<u8>> {
             i += 1;
         }
     }
-    Some(out)
+    true
 }
 
-/// Whether an OSC 7 host names the machine a session is bound to: equal ignoring case, or the same first label when
-/// one side is a short name (`web01` vs `web01.example.com`). An empty host never matches: it can't be told apart
-/// from a nested shell on another machine.
+/// Whether an OSC 7 host names the machine a session is bound to: an exact, case-insensitive match with one of
+/// `bound` (the session's own host, or what `hostname` printed on it). No short-name or prefix rules: `web01` does not
+/// match `web01.prod.example`, and `10` does not match `10.0.0.5` (Fable R1 M5). An empty host never matches.
 pub fn same_host(reported: &str, bound: &[&str]) -> bool {
-    if reported.is_empty() {
-        return false;
+    !reported.is_empty()
+        && bound
+            .iter()
+            .any(|b| !b.is_empty() && b.eq_ignore_ascii_case(reported))
+}
+
+/// The latest OSC 7 report of one terminal, shared between the PTY thread (writer) and the UI (reader). Holds one
+/// value, never a queue: a flood of reports costs one slot and at most one pending wake-up.
+#[derive(Debug, Default)]
+pub struct CwdSlot {
+    inner: Mutex<SlotInner>,
+}
+
+#[derive(Debug, Default)]
+struct SlotInner {
+    value: WorkingDir,
+    have: bool,
+    /// A wake-up was sent and the UI hasn't taken the value yet.
+    pending: bool,
+}
+
+impl CwdSlot {
+    pub fn new() -> Arc<CwdSlot> {
+        Arc::new(CwdSlot::default())
     }
-    let reported = reported.to_ascii_lowercase();
-    let short = |h: &str| h.split('.').next().unwrap_or(h).to_string();
-    bound.iter().filter(|b| !b.is_empty()).any(|b| {
-        let b = b.to_ascii_lowercase();
-        b == reported
-            || ((!b.contains('.') || !reported.contains('.')) && short(&b) == short(&reported))
-    })
+
+    /// Stores `wd` (reusing the slot's buffers). True when the reader should be woken (nothing was pending).
+    fn store(&self, wd: &WorkingDir) -> bool {
+        let Ok(mut s) = self.inner.lock() else {
+            return false;
+        };
+        s.value.host.clone_from(&wd.host);
+        s.value.path.clone_from(&wd.path);
+        s.have = true;
+        !std::mem::replace(&mut s.pending, true)
+    }
+
+    /// The latest report if it arrived since the last `take` (UI side; allocates the copy here, not on the PTY thread).
+    pub fn take(&self) -> Option<WorkingDir> {
+        let mut s = self.inner.lock().ok()?;
+        if !std::mem::replace(&mut s.pending, false) {
+            return None;
+        }
+        Some(s.value.clone())
+    }
+
+    /// The latest report, if any.
+    pub fn latest(&self) -> Option<WorkingDir> {
+        let s = self.inner.lock().ok()?;
+        s.have.then(|| s.value.clone())
+    }
+}
+
+/// Watches PTY output for OSC 7 and publishes valid reports to a [`CwdSlot`]. Steady state allocates nothing: a report
+/// equal to the previous raw payload is dropped before parsing, and parsing reuses its buffers.
+pub struct Osc7Watcher {
+    scanner: Osc7Scanner,
+    last: Vec<u8>,
+    parsed: WorkingDir,
+    scratch: Vec<u8>,
+    slot: Arc<CwdSlot>,
+    wake: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Osc7Watcher {
+    /// `wake` runs on the PTY thread when a new report is waiting in `slot` (at most once until the slot is taken).
+    pub fn new(slot: Arc<CwdSlot>, wake: Arc<dyn Fn() + Send + Sync>) -> Osc7Watcher {
+        Osc7Watcher {
+            scanner: Osc7Scanner::new(),
+            last: Vec::new(),
+            parsed: WorkingDir::default(),
+            scratch: Vec::new(),
+            slot,
+            wake,
+        }
+    }
+
+    pub fn observe(&mut self, bytes: &[u8]) {
+        let Osc7Watcher {
+            scanner,
+            last,
+            parsed,
+            scratch,
+            slot,
+            wake,
+        } = self;
+        scanner.feed_raw(bytes, |payload| {
+            if payload == last.as_slice() {
+                return;
+            }
+            last.clear();
+            last.extend_from_slice(payload);
+            if parse_osc7_into(payload, parsed, scratch) && slot.store(parsed) {
+                wake();
+            }
+        });
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,8 +258,18 @@ impl Osc7Scanner {
         }
     }
 
-    /// Feeds bytes; calls `found` for each complete, valid report.
+    /// Feeds bytes; calls `found` for each complete, valid report (allocates per report: tests and tools; the PTY
+    /// thread uses [`Osc7Watcher`]).
     pub fn feed(&mut self, bytes: &[u8], mut found: impl FnMut(WorkingDir)) {
+        self.feed_raw(bytes, |payload| {
+            if let Some(wd) = parse_osc7(payload) {
+                found(wd);
+            }
+        });
+    }
+
+    /// Feeds bytes; calls `found` with the raw payload (after `7;`) of each terminated report, unvalidated.
+    pub fn feed_raw(&mut self, bytes: &[u8], mut found: impl FnMut(&[u8])) {
         let mut i = 0;
         while i < bytes.len() {
             if self.state == State::Ground {
@@ -210,10 +343,8 @@ impl Osc7Scanner {
         }
     }
 
-    fn emit(&mut self, found: &mut impl FnMut(WorkingDir)) {
-        if let Some(wd) = parse_osc7(&self.buf) {
-            found(wd);
-        }
+    fn emit(&mut self, found: &mut impl FnMut(&[u8])) {
+        found(&self.buf);
         self.buf.clear();
     }
 }
@@ -334,18 +465,65 @@ mod tests {
     }
 
     #[test]
-    fn host_matching_is_strict_but_accepts_short_names() {
+    fn host_matching_is_exact() {
         assert!(same_host("web01", &["web01"]));
-        assert!(same_host("WEB01", &["web01.example.com"]));
-        assert!(same_host("web01.example.com", &["web01"]));
         assert!(same_host(
-            "web01.example.com",
+            "WEB01.example.com",
             &["10.0.0.5", "web01.example.com"]
         ));
+        // Fable R1 M5: no short-name or first-octet rules.
+        assert!(
+            !same_host("web01", &["web01.prod.example"]),
+            "nested short name"
+        );
+        assert!(!same_host("web01.prod.example", &["web01"]));
+        assert!(!same_host("10", &["10.0.0.5"]), "first octet");
+        assert!(!same_host("10.0.0", &["10.0.0.5"]));
+        assert!(same_host("10.0.0.5", &["10.0.0.5"]));
         assert!(!same_host("web02", &["web01"]));
-        assert!(!same_host("web01.other.net", &["web01.example.com"]));
         assert!(!same_host("", &["web01"]), "no host can't be trusted");
         assert!(!same_host("web01", &[""]));
+    }
+
+    #[test]
+    fn invisible_format_characters_are_refused() {
+        for bad in ['\u{202E}', '\u{2066}', '\u{200B}', '\u{FEFF}', '\u{00AD}'] {
+            let raw = format!("file://h/tmp/a{bad}b");
+            assert_eq!(parse_osc7(raw.as_bytes()), None, "{bad:?}");
+        }
+        assert_eq!(parse_osc7(b"file://h/tmp/a%E2%80%AEb"), None, "encoded RLO");
+    }
+
+    #[test]
+    fn watcher_coalesces_a_flood_into_one_slot_and_one_wake() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let slot = CwdSlot::new();
+        let wakes = Arc::new(AtomicUsize::new(0));
+        let w2 = wakes.clone();
+        let mut w = Osc7Watcher::new(
+            slot.clone(),
+            Arc::new(move || {
+                w2.fetch_add(1, Ordering::Relaxed);
+            }),
+        );
+        let a = b"\x1b]7;file://h/a\x07";
+        let b = b"\x1b]7;file://h/b\x07";
+        for _ in 0..10_000 {
+            w.observe(a);
+            w.observe(b);
+        }
+        assert_eq!(wakes.load(Ordering::Relaxed), 1, "one wake until taken");
+        assert_eq!(
+            slot.take().map(|d| d.path),
+            Some("/b".into()),
+            "latest wins"
+        );
+        assert_eq!(slot.take(), None);
+        w.observe(b);
+        assert_eq!(wakes.load(Ordering::Relaxed), 1, "a repeat is dropped");
+        w.observe(a);
+        assert_eq!(wakes.load(Ordering::Relaxed), 2);
+        assert_eq!(slot.latest().map(|d| d.path), Some("/a".into()));
     }
 
     /// Throughput probe for the PTY hot path (CLAUDE.md §4: measure first). Run with

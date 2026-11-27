@@ -327,8 +327,11 @@ impl TerminalView {
             match n {
                 Notice::Damage | Notice::Bell => {}
                 // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
-                Notice::Cwd(wd) => {
-                    if self.cwd.as_ref() != Some(&wd) {
+                // Coalesced on the PTY side: one notice per batch of reports; take the latest.
+                Notice::Cwd => {
+                    if let Some(wd) = self.session.take_cwd()
+                        && self.cwd.as_ref() != Some(&wd)
+                    {
                         self.cwd = Some(wd);
                         cx.emit(TerminalEvent::CwdChanged);
                     }

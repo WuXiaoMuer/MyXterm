@@ -372,6 +372,8 @@ pub struct FilesPanel {
     next_batch: u64,
     /// Names of the bound host: the session's host and what `hostname` prints there (OSC 7 matching, SFTP-003).
     bound_hosts: Vec<String>,
+    /// The host as the session names it (alias, name or IP).
+    target_host: String,
     /// Follow the terminal's folder (OSC 7) while the terminal is on the bound host. Off by default.
     follow: bool,
     /// The pane's last OSC 7 report.
@@ -419,6 +421,16 @@ enum TermFolder<'a> {
     Here(&'a str),
     /// The shell says it's on another host (nested ssh, su to a container …): never followed.
     Elsewhere(&'a str),
+}
+
+/// What OSC 7 reports are matched against once the server said its own name: that name, plus the address the user
+/// connected to if it is an IP literal (a typed alias is dropped: it may be a short name a nested host also has).
+fn bound_after_hostname(target_host: &str, hostname: String) -> Vec<String> {
+    let mut v = vec![hostname];
+    if target_host.parse::<std::net::IpAddr>().is_ok() && !v.contains(&target_host.to_string()) {
+        v.push(target_host.to_string());
+    }
+    v
 }
 
 fn term_folder<'a>(cwd: Option<&'a WorkingDir>, bound: &[String]) -> TermFolder<'a> {
@@ -479,6 +491,7 @@ impl FilesPanel {
             checksum: false,
             next_batch: 0,
             bound_hosts: vec![target.host.clone()],
+            target_host: target.host.clone(),
             follow: false,
             term_cwd: None,
             rename: None,
@@ -548,9 +561,7 @@ impl FilesPanel {
                 self.navigate(start, Pending::Browse);
             }
             Event::RemoteHost { name } => {
-                if !self.bound_hosts.contains(&name) {
-                    self.bound_hosts.push(name);
-                }
+                self.bound_hosts = bound_after_hostname(&self.target_host, name);
                 // A report that didn't match the session's host name may match the server's own name.
                 if self.follow {
                     self.go_to_terminal_folder();
@@ -1692,7 +1703,7 @@ impl FilesPanel {
             .border_b_1()
             .border_color(c(color::SEPARATOR))
             .tooltip(tip(
-                "Bound to this tab's SSH connection; it never follows a nested ssh",
+                "Bound to this tab's SSH connection. It follows only folder reports that name this host exactly; a nested host with the same name can't be told apart",
                 &[],
             ))
             .when_some(self.environment.as_deref(), |d, env| d.child(band(env)))
@@ -3507,7 +3518,7 @@ mod tests {
             term_folder(Some(&here), &bound),
             TermFolder::Elsewhere("web01")
         );
-        let bound = vec!["10.0.0.5".to_string(), "web01.example.com".to_string()];
+        let bound = vec!["10.0.0.5".to_string(), "web01".to_string()];
         assert_eq!(
             term_folder(Some(&here), &bound),
             TermFolder::Here("/var/log")
@@ -3522,6 +3533,33 @@ mod tests {
         assert_eq!(
             term_folder(Some(&anonymous), &bound),
             TermFolder::Elsewhere("")
+        );
+    }
+
+    #[test]
+    fn the_servers_own_hostname_replaces_a_typed_alias() {
+        // Fable R1 M5: after `hostname` answers, an alias like "web01" no longer matches a nested web01.dev shell.
+        assert_eq!(
+            bound_after_hostname("web01", "web01.prod.example".into()),
+            vec!["web01.prod.example".to_string()]
+        );
+        // An IP the user connected to stays valid next to the server's name.
+        assert_eq!(
+            bound_after_hostname("10.0.0.5", "web01".into()),
+            vec!["web01".to_string(), "10.0.0.5".to_string()]
+        );
+        assert_eq!(
+            bound_after_hostname("::1", "box".into()),
+            vec!["box".to_string(), "::1".to_string()]
+        );
+        let bound = bound_after_hostname("10.0.0.5", "web01".into());
+        let short = WorkingDir {
+            host: "10".into(),
+            path: "/x".into(),
+        };
+        assert_eq!(
+            term_folder(Some(&short), &bound),
+            TermFolder::Elsewhere("10")
         );
     }
 
