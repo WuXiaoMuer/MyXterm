@@ -55,6 +55,9 @@ pub struct SessionEditor {
     favorite: bool,
     env: Option<String>,
     folders: Vec<String>,
+    /// Named credentials (id, label) for the picker; `credential` is the chosen id.
+    credentials: Vec<(String, String)>,
+    credential: Option<String>,
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
     confirm: Option<Vec<String>>,
@@ -153,6 +156,7 @@ impl SessionEditor {
         entry: Option<&Entry>,
         folder: Vec<String>,
         folders: Vec<Vec<String>>,
+        credentials: Vec<(String, String)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SessionEditor {
@@ -241,6 +245,8 @@ impl SessionEditor {
             favorite: base.favorite,
             env: base.environment.clone(),
             folders: folders.into_iter().map(|f| f.join("/")).collect(),
+            credential: base.credential.clone(),
+            credentials,
             base,
             host,
             user,
@@ -277,6 +283,7 @@ impl SessionEditor {
         let mut e = self.base.clone();
         e.kind = self.kind;
         e.environment = self.env.clone();
+        e.credential = self.credential.clone();
         e.favorite = self.favorite;
         e.notes = none_if_empty(self.text(&self.notes, cx));
         e.folder = self
@@ -714,6 +721,75 @@ impl SessionEditor {
         envs
     }
 
+    /// "Sign in with": SSH keys/agent (default) or a named credential from the Credentials tab.
+    fn credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
+            let key = gpui::SharedString::from(format!("cred-{}", id.as_deref().unwrap_or("-")));
+            div()
+                .id(key)
+                .h(px(26.0))
+                .px_2()
+                .flex()
+                .items_center()
+                .gap_1()
+                .rounded(px(5.0))
+                .cursor_pointer()
+                .border_1()
+                .border_color(c(if on {
+                    color::ACCENT
+                } else {
+                    color::SEPARATOR_STRONG
+                }))
+                .when(on, |d| d.bg(c(color::SELECTED)))
+                .hover(|s| s.bg(c(color::HOVER)))
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::TEXT))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.credential = id.clone();
+                    this.confirm = None;
+                    cx.notify();
+                }))
+                .child(icon(
+                    if on { "check" } else { "key" },
+                    12.0,
+                    color::TEXT_SECONDARY,
+                ))
+                .child(label)
+        };
+        let mut row = div().flex().flex_wrap().gap_2().child(chip(
+            None,
+            "SSH keys / agent".into(),
+            self.credential.is_none(),
+            cx,
+        ));
+        for (id, label) in self.credentials.iter().take(12) {
+            let on = self.credential.as_deref() == Some(id.as_str());
+            row = row.child(chip(Some(id.clone()), label.clone(), on, cx));
+        }
+        let missing = self
+            .credential
+            .as_ref()
+            .is_some_and(|id| !self.credentials.iter().any(|(i, _)| i == id));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label("Sign in with"))
+            .child(row)
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
+                    .child(if missing {
+                        "This session's credential no longer exists. Pick another or use keys."
+                    } else if self.credentials.is_empty() {
+                        "Add named logins in Shell > Credentials. Secrets stay in the system store."
+                    } else {
+                        "The credential's login name is used when Username is empty. Its password is entered for you once the sign-in broker ships; until then ssh asks in the terminal."
+                    }),
+            )
+    }
+
     fn preview(&self, cx: &App) -> Option<String> {
         match self.build(cx) {
             Ok(e) if e.kind == Kind::Ssh => connect::from_entry(&e)
@@ -783,26 +859,33 @@ impl Render for SessionEditor {
                         ),
                 ),
         };
-        let basic = div().flex().flex_col().gap_3().child(basic).child(
-            div()
-                .flex()
-                .gap_3()
-                .items_end()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Self::field("Session name", &self.name)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .child(Self::label("Environment"))
-                        .child(self.env_chips(cx)),
-                ),
-        );
+        let picker = (self.kind == Kind::Ssh).then(|| self.credential_picker(cx));
+        let basic = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(basic)
+            .children(picker)
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Self::field("Session name", &self.name)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .child(Self::label("Environment"))
+                            .child(self.env_chips(cx)),
+                    ),
+            );
         let mut tabs = div().flex().border_b_1().border_color(c(color::SEPARATOR));
         if self.kind == Kind::Ssh {
             tabs = tabs

@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Credentials tab (Shell > Credentials): named logins stored only in the macOS Keychain / Windows Credential Manager / Linux Secret Service; add, change secret, delete (confirm), usage count per credential; secrets typed into masked fields that are cleared right after use and never shown again. Demo mode uses a throw-away memory store.
+- Session editor: "Sign in with" picker (SSH keys / agent or a named credential); the credential's login name is used when Username is empty. Automatic password entry waits for the sign-in broker (DES-005 B4).
 - Split view: Split Right (⌘D) / Split Down (⌘⇧D), Alt+Shift+= / Alt+Shift+- on Windows/Linux; up to 9 panes per tab in columns, rows or grid (Change Split Layout); next/previous pane (⌘] / ⌘[), click to focus, ⌘W closes the focused pane. SSH splits reuse the tab's connection: no second login.
 - Multi-input (MobaXterm's MultiExec): type once into every pane of a tab (⌘⌥I / Ctrl+Shift+I); amber outline and MULTI-INPUT badge on each pane; PROD tabs need a second toggle.
 - Favorites: Add to / Remove from favorites in the session menu; a FAVORITES group at the top of the sidebar and the Hosts tab.

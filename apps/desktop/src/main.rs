@@ -5,6 +5,7 @@
 mod about;
 mod assets;
 mod connect;
+mod credentials_view;
 mod files_panel;
 mod keys;
 mod platform;
@@ -54,7 +55,8 @@ actions!(
         PrevPane,
         CycleLayout,
         ToggleMultiInput,
-        Find
+        Find,
+        OpenCredentials
     ]
 );
 
@@ -140,6 +142,7 @@ fn menus(cx: &mut App) {
         Menu::new("Shell").items([
             MenuItem::action("New Tab", NewTab),
             MenuItem::action("Hosts", ShowHosts),
+            MenuItem::action("Credentials", OpenCredentials),
             MenuItem::action("New Session…", NewSession),
             MenuItem::action("Edit Session…", EditSession),
             MenuItem::action("Duplicate Session", DuplicateSession),

@@ -2951,6 +2951,7 @@ dependencies = [
  "myxterm-files",
  "myxterm-sessions",
  "myxterm-terminal",
+ "myxterm-vault",
  "unicode-segmentation",
  "unicode-width",
 ]

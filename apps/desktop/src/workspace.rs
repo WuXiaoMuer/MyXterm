@@ -3,6 +3,7 @@
 use crate::about::{self, AboutView};
 use crate::assets::icon;
 use crate::connect::{self, SshTarget};
+use crate::credentials_view::CredentialsView;
 use crate::files_panel::FilesPanel;
 use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
@@ -66,6 +67,7 @@ enum Tab {
     Home,
     Terminal(TermTab),
     About(Entity<AboutView>),
+    Credentials(Entity<CredentialsView>),
 }
 
 impl Tab {
@@ -79,6 +81,7 @@ impl Tab {
                 }
             }
             Tab::About(_) => "About MyXterm".into(),
+            Tab::Credentials(_) => "Credentials".into(),
             Tab::Home => "Hosts".into(),
         }
     }
@@ -86,6 +89,7 @@ impl Tab {
     fn view(&self) -> Option<AnyView> {
         match self {
             Tab::About(v) => Some(v.clone().into()),
+            Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
         }
     }
@@ -94,6 +98,7 @@ impl Tab {
         match self {
             Tab::Home => "home",
             Tab::About(_) => "info",
+            Tab::Credentials(_) => "key",
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
                 Identity::Local { .. } => "terminal",
@@ -218,6 +223,18 @@ fn shell_name() -> String {
 }
 
 fn target_of(e: &Entry) -> SshTarget {
+    if e.user.is_none()
+        && let Some(id) = &e.credential
+        && let Some(user) = crate::credentials_view::open_store()
+            .ok()
+            .and_then(|s| s.details(id).ok())
+            .and_then(|c| c.username)
+    {
+        // The credential's login name (read from the keychain record, the authoritative copy).
+        let mut e = e.clone();
+        e.user = Some(user);
+        return target_of(&e);
+    }
     // Saved entries are validated when edited; an entry that still fails (hand-edited file) falls back to the plain
     // destination and its error is shown by the editor.
     connect::from_entry(e).unwrap_or_else(|_| SshTarget {
@@ -563,6 +580,7 @@ impl Workspace {
         match &self.tabs[i] {
             Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
+            Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         cx.notify();
@@ -626,6 +644,36 @@ impl Workspace {
         }
         let next = self.active.min(self.tabs.len() - 1);
         self.activate(next, window, cx);
+    }
+
+    /// credential id → number of saved sessions using it (shown in the Credentials tab).
+    fn credential_usage(&self) -> std::collections::HashMap<String, usize> {
+        let mut m = std::collections::HashMap::new();
+        for e in self.store.iter().flat_map(|s| s.entries()) {
+            if let Some(id) = &e.credential {
+                *m.entry(id.clone()).or_insert(0) += 1;
+            }
+        }
+        m
+    }
+
+    fn open_credentials(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let usage = self.credential_usage();
+        if let Some(i) = self
+            .tabs
+            .iter()
+            .position(|t| matches!(t, Tab::Credentials(_)))
+        {
+            if let Some(Tab::Credentials(v)) = self.tabs.get(i) {
+                v.update(cx, |v, cx| v.set_usage(usage, cx));
+            }
+            self.activate(i, window, cx);
+            return;
+        }
+        let view = cx.new(|cx| CredentialsView::new(usage, cx));
+        self.tabs.push(Tab::Credentials(view));
+        self.activate(self.tabs.len() - 1, window, cx);
     }
 
     fn open_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1355,6 +1403,7 @@ impl Workspace {
                 left = left.child(format!("{cols}×{rows}")).child("UTF-8");
             }
             Some(Tab::About(_)) => left = left.child("About"),
+            Some(Tab::Credentials(_)) => left = left.child("Credentials"),
             Some(Tab::Home) => {
                 let total =
                     self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
@@ -1468,6 +1517,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
             .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
+            .on_action(
+                cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
+            )
             .on_action(cx.listener(|ws, _: &NextTab, window, cx| {
                 let n = ws.tabs.len().max(1);
                 ws.activate((ws.active + 1) % n, window, cx)
@@ -2450,7 +2502,8 @@ impl Workspace {
             });
         let folders = self.store.as_ref().map(|s| s.folders()).unwrap_or_default();
         let editor = cx.new(|cx| {
-            let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, window, cx);
+            let creds = crate::credentials_view::labels();
+            let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }
