@@ -350,6 +350,8 @@ impl Workspace {
 
     /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
     fn ensure_files(&mut self, cx: &mut Context<Self>) {
+        // The environment is looked up before the tab is borrowed mutably.
+        let env = self.tabs.get(self.active).and_then(|t| self.tab_env(t));
         let Some(Tab::Terminal { view, files, .. }) = self.tabs.get_mut(self.active) else {
             return;
         };
@@ -357,7 +359,11 @@ impl Workspace {
             return;
         }
         if let Identity::Ssh(target) = view.read(cx).identity().clone() {
-            *files = Some(cx.new(|cx| FilesPanel::new(&target, cx)));
+            *files = Some(cx.new(|cx| {
+                let mut panel = FilesPanel::new(&target, cx);
+                panel.set_environment(env, cx);
+                panel
+            }));
         }
     }
 

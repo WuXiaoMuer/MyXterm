@@ -11,17 +11,23 @@ macro_rules! icons {
 }
 
 icons!(
+    "arrow-down",
     "arrow-up",
     "bolt",
     "check",
     "chevron-down",
     "chevron-right",
+    "chevron-up",
     "clock",
     "close",
     "copy",
+    "disconnected",
     "download",
+    "eye",
+    "eye-off",
     "file",
     "folder",
+    "folder-plus",
     "gear",
     "globe",
     "grid",
@@ -40,6 +46,8 @@ icons!(
     "server",
     "sidebar",
     "star",
+    "status-error",
+    "status-ok",
     "terminal",
     "upload",
 );
