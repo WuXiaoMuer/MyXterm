@@ -8,6 +8,8 @@
 
 pub mod demo;
 pub mod mobaxterm;
+pub mod putty;
+pub mod securecrt;
 pub mod ssh_config;
 
 use serde::{Deserialize, Serialize};
