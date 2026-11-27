@@ -488,7 +488,7 @@ impl FilesPanel {
             history: VecDeque::new(),
             conflicts: Vec::new(),
             apply_all: false,
-            checksum: false,
+            checksum: true, // B1: SHA-256 by default; "size verified" where the server can't run it
             next_batch: 0,
             bound_hosts: vec![target.host.clone()],
             target_host: target.host.clone(),
