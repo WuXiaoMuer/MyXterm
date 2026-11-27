@@ -223,6 +223,9 @@ pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLoc
 
 fn main() {
     STARTED.get_or_init(std::time::Instant::now);
+    // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
+    // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).
+    myxterm_vault::external::capture_launch_session();
     // Prints and exits before any window or GPU work: CI's launch smoke check (the binary loads and links) on every OS.
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("{} {} ({})", about::NAME, about::version(), about::commit());

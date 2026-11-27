@@ -31,10 +31,13 @@ mod secret_service;
 #[cfg(windows)]
 mod wincred;
 
-pub use credentials::{Credential, CredentialStore, IndexEntry, Kind, Release, host_matches};
+pub use credentials::{
+    Credential, CredentialStore, IndexEntry, Kind, PendingRelease, Release, host_matches,
+};
 pub use external::{
-    BitwardenField, Cancel, CliProvider, ExternalRef, FetchContext, Provider, ProviderKind,
-    Providers, TestReport, Version,
+    BitwardenField, Cancel, CliProvider, CliText, ExecIdentity, ExternalRef, FetchContext,
+    FetchHandle, FetchOptions, FetchQueue, Problem, Provider, ProviderKind, Providers, TestHandle,
+    TestReport, TrustProblem, Untrusted, Version,
 };
 #[cfg(target_os = "macos")]
 pub use keychain::KeychainStore;
@@ -149,11 +152,22 @@ pub enum Error {
     Unsupported,
     /// An external password manager's CLI isn't installed (message says how to install it).
     NotInstalled(String),
-    /// The external password manager is locked or not signed in (message says how to unlock it; MyXterm never takes
-    /// its master password).
-    Locked(String),
-    /// The external password manager's CLI failed. The text is sanitized CLI output, never secret bytes.
-    Provider(String),
+    /// The executable for an external password manager may not run: not confirmed yet, changed since it was
+    /// confirmed, gone, or unsafe (owner/permissions). Nothing was run.
+    Untrusted(Box<external::Untrusted>),
+    /// The external password manager is locked or not signed in. `Display` is MyXterm's own hint; the CLI's text,
+    /// if any, is only in `cli_text` (MyXterm never takes the provider's master password).
+    Locked {
+        provider: external::ProviderKind,
+        cli_text: external::CliText,
+    },
+    /// The external password manager's CLI failed. `Display` is MyXterm's own message; the CLI's stderr is kept
+    /// apart in `cli_text` (sanitized, withheld if it contained a secret).
+    Provider {
+        provider: external::ProviderKind,
+        problem: external::Problem,
+        cli_text: external::CliText,
+    },
     /// The external password manager didn't answer in time; its process was killed.
     Timeout(String),
     /// The fetch was cancelled (by the user or because the connection went away).
@@ -190,8 +204,11 @@ impl std::fmt::Display for Error {
                 "no OS keychain backend on this platform yet (VAULT-001); MyXterm never writes secrets to a file",
             ),
             Error::NotInstalled(m) => f.write_str(m),
-            Error::Locked(m) => f.write_str(m),
-            Error::Provider(m) => f.write_str(m),
+            Error::Untrusted(u) => write!(f, "{u}"),
+            Error::Locked { provider, .. } => f.write_str(&external::locked_message(*provider)),
+            Error::Provider {
+                provider, problem, ..
+            } => f.write_str(&external::provider_message(*provider, *problem)),
             Error::Timeout(m) => f.write_str(m),
             Error::Cancelled => f.write_str("cancelled; nothing was sent"),
         }
@@ -199,6 +216,16 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+impl Error {
+    /// What a provider CLI printed, for a separate, labelled block in the UI. Never part of `Display`; never log it.
+    pub fn cli_text(&self) -> Option<String> {
+        match self {
+            Error::Locked { cli_text, .. } | Error::Provider { cli_text, .. } => cli_text.display(),
+            _ => None,
+        }
+    }
+}
 
 pub type Result<T> = std::result::Result<T, Error>;
 

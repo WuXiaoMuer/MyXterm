@@ -463,6 +463,7 @@ fn clear_control_socket(ssh: &Path, cp: &Path, destination: &str) {
             format!("ControlPath={}", cp.to_string_lossy().replace('%', "%%")),
         ])
         .args(["-O", "exit", "--", destination])
+        .env_remove("BW_SESSION")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -699,7 +700,9 @@ fn spawn_ssh(ctx: &Ctx) -> std::io::Result<Child> {
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         // Never pop up a GUI askpass (OpenSSH 8.4+); BatchMode already refuses terminal prompts.
-        .env("SSH_ASKPASS_REQUIRE", "never");
+        .env("SSH_ASKPASS_REQUIRE", "never")
+        // Never inherit a Bitwarden session key from MyXterm's launch environment (VAULT-102 F10).
+        .env_remove("BW_SESSION");
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

@@ -272,6 +272,8 @@ async fn run_process(
 ) -> Result<ProcEnd, Outcome> {
     let mut cmd = tokio::process::Command::new(&inv.program);
     cmd.args(&inv.args)
+        // Never inherit a Bitwarden session key from MyXterm's launch environment (VAULT-102 F10).
+        .env_remove("BW_SESSION")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

@@ -20,9 +20,10 @@ use gpui::{
 };
 use myxterm_vault::credentials::{Credential, CredentialStore, Kind};
 use myxterm_vault::external::{
-    self, BitwardenField, Cancel, ExternalRef, FetchContext, ProviderKind,
+    self, BitwardenField, Cancel, ExecIdentity, ExternalRef, FetchOptions, OwnedUnlockPrompt,
+    ProviderKind, TrustProblem,
 };
-use myxterm_vault::{Secret, SecretStore};
+use myxterm_vault::{Error as VaultError, Secret, SecretStore};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -50,8 +51,53 @@ struct ExternalFields {
 
 enum TestState {
     Idle,
+    /// The program that would run, shown for confirmation before its first run (or again after it changed).
+    Confirm {
+        found: Box<ExecIdentity>,
+        previous: Option<Box<ExecIdentity>>,
+    },
     Running,
-    Done(Result<String, String>),
+    Done(Result<String, TestError>),
+}
+
+/// A failed Test: MyXterm's own message, the program involved, and what the CLI printed (kept apart, F15).
+struct TestError {
+    message: String,
+    program: Option<String>,
+    cli_text: Option<String>,
+}
+
+impl TestError {
+    fn plain(message: impl Into<String>) -> TestError {
+        TestError {
+            message: message.into(),
+            program: None,
+            cli_text: None,
+        }
+    }
+
+    fn from_vault(e: &VaultError, program: Option<&ExecIdentity>) -> TestError {
+        TestError {
+            message: e.to_string(),
+            program: program.map(|i| i.executed.display().to_string()),
+            cli_text: e.cli_text(),
+        }
+    }
+}
+
+/// What a confirmed program receives, for the confirmation card.
+fn receives(kind: ProviderKind) -> &'static str {
+    match kind {
+        ProviderKind::OnePassword => {
+            "It will be able to read your 1Password vaults through the 1Password app's authorization."
+        }
+        ProviderKind::Bitwarden => {
+            "It will receive your Bitwarden session key (BW_SESSION), which unlocks your whole vault."
+        }
+        ProviderKind::KeePassXc => {
+            "It will receive the master password of the database you test with."
+        }
+    }
 }
 
 struct Form {
@@ -67,6 +113,8 @@ struct Form {
     source: Option<ProviderKind>,
     ext: ExternalFields,
     test: TestState,
+    /// Show the separate "what the CLI printed" block of a failed Test.
+    show_cli: bool,
     test_cancel: Option<Cancel>,
     _test: Option<Task<()>>,
     error: Option<String>,
@@ -121,18 +169,22 @@ fn dirs_home() -> Option<PathBuf> {
 
 /// One line about how each provider unlocks, shown under the source chips.
 fn provider_note(kind: ProviderKind) -> String {
-    match kind {
+    if !external::SUPPORTED {
+        return "Password managers as credential sources are not available on Windows yet: MyXterm can't yet stop a CLI together with the helpers it starts there.".into();
+    }
+    let note: String = match kind {
         ProviderKind::OnePassword => "Read with the 1Password CLI (op) when a session connects. Turn on Settings > Developer > Integrate with 1Password CLI; the 1Password app asks for Touch ID / Windows Hello. MyXterm never sees your 1Password password.".into(),
         ProviderKind::Bitwarden => format!(
             "Read with the Bitwarden CLI (bw). Run `bw unlock` in a terminal and start MyXterm from that shell; MyXterm never asks for your master password. {}",
-            if std::env::var_os("BW_SESSION").is_some_and(|v| !v.is_empty()) {
-                "An unlocked session (BW_SESSION) is present."
+            if external::launch_session_present() {
+                "An unlocked session (BW_SESSION) was present when MyXterm started; only bw receives it."
             } else {
-                "No BW_SESSION in MyXterm's environment, so Bitwarden counts as locked."
+                "No BW_SESSION when MyXterm started, so Bitwarden counts as locked."
             }
         ),
-        ProviderKind::KeePassXc => "Read with keepassxc-cli. The database password is asked each time it's needed, goes straight to keepassxc-cli and is never stored.".into(),
-    }
+        ProviderKind::KeePassXc => "Read with keepassxc-cli. The database password is asked each time it's needed, goes straight to keepassxc-cli and is never stored. Databases that need a key file or hardware key aren't supported yet.".into(),
+    };
+    format!("{note} Allowed hosts are required for password managers.")
 }
 
 fn kdbx_placeholder() -> &'static str {
@@ -276,6 +328,7 @@ impl CredentialsView {
             source: None,
             ext: Self::external_fields(cx),
             test: TestState::Idle,
+            show_cli: false,
             test_cancel: None,
             _test: None,
             error: None,
@@ -308,6 +361,7 @@ impl CredentialsView {
             source: None,
             ext: Self::external_fields(cx),
             test: TestState::Idle,
+            show_cli: false,
             test_cancel: None,
             _test: None,
             error: None,
@@ -376,7 +430,9 @@ impl CredentialsView {
         cx.notify();
     }
 
-    /// Test: is the CLI installed, and does fetching work? Runs off the UI thread; reports only the length.
+    /// Test: is the program the confirmed one, is it installed, does fetching work? Nothing runs before the user
+    /// has confirmed the program (path and owner). The run is queued on the provider's worker thread; the result
+    /// says only that a value was received (DES-005 §8.1: never the value or its length).
     fn run_test(&mut self, cx: &mut Context<Self>) {
         let Some(form) = self.form.as_mut() else {
             return;
@@ -387,47 +443,127 @@ impl CredentialsView {
         if matches!(form.test, TestState::Running) {
             return;
         }
+        form.show_cli = false;
+        if !external::SUPPORTED {
+            form.test = TestState::Done(Err(TestError::plain(
+                "Password managers are not available on Windows yet.",
+            )));
+            cx.notify();
+            return;
+        }
         let r = match form.external_ref(cx) {
             Ok(Some(r)) => r,
             Ok(None) => return,
             Err(e) => {
-                form.test = TestState::Done(Err(e));
+                form.test = TestState::Done(Err(TestError::plain(e)));
                 cx.notify();
                 return;
             }
         };
+        if r.kind() == ProviderKind::KeePassXc && form.ext.kp_password.read(cx).text().is_empty() {
+            form.test = TestState::Done(Err(TestError::plain(
+                "Enter the database password to test.",
+            )));
+            cx.notify();
+            return;
+        }
+        match store.provider_status(r.kind()) {
+            Ok(_) => self.start_test(r, cx),
+            Err(VaultError::Untrusted(u))
+                if matches!(
+                    u.problem,
+                    TrustProblem::NotConfirmed | TrustProblem::Changed
+                ) && u.found.is_some() =>
+            {
+                let u = *u;
+                form.test = TestState::Confirm {
+                    found: Box::new(u.found.expect("checked")),
+                    previous: u.confirmed.map(Box::new),
+                };
+                cx.notify();
+            }
+            Err(e) => {
+                let shown = match &e {
+                    VaultError::Untrusted(u) => u.found.clone().or(u.confirmed.clone()),
+                    _ => None,
+                };
+                form.test = TestState::Done(Err(TestError::from_vault(&e, shown.as_ref())));
+                cx.notify();
+            }
+        }
+    }
+
+    /// The user confirmed the program on the card: remember it (OS keychain) and run the Test.
+    fn confirm_and_test(&mut self, cx: &mut Context<Self>) {
+        let Some(form) = self.form.as_mut() else {
+            return;
+        };
+        let Ok(store) = self.store.as_ref() else {
+            return;
+        };
+        let TestState::Confirm { found, .. } = &form.test else {
+            return;
+        };
+        let found = (**found).clone();
+        if let Err(e) = store.confirm_provider(&found) {
+            form.test = TestState::Done(Err(TestError::from_vault(&e, Some(&found))));
+            cx.notify();
+            return;
+        }
+        match form.external_ref(cx) {
+            Ok(Some(r)) => self.start_test(r, cx),
+            Ok(None) => {}
+            Err(e) => {
+                if let Some(f) = self.form.as_mut() {
+                    f.test = TestState::Done(Err(TestError::plain(e)));
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    fn start_test(&mut self, r: ExternalRef, cx: &mut Context<Self>) {
+        let Some(form) = self.form.as_mut() else {
+            return;
+        };
+        let Ok(store) = self.store.as_ref() else {
+            return;
+        };
+        let program = store.providers().get(r.kind()).confirmed();
         // The KeePassXC password is taken out of the field now: one use, then wiped.
         let pw = form.ext.kp_password.update(cx, |t, cx| t.take_text(cx));
-        let pw = (r.kind() == ProviderKind::KeePassXc && !pw.is_empty()).then(|| Secret::from(pw));
-        let providers = store.providers().clone();
+        let unlock: Option<OwnedUnlockPrompt> = (r.kind() == ProviderKind::KeePassXc
+            && !pw.is_empty())
+        .then(|| {
+            let once = std::sync::Mutex::new(Some(Secret::from(pw)));
+            Box::new(move |_: ProviderKind, _: &str| once.lock().ok()?.take()) as OwnedUnlockPrompt
+        });
         let cancel = Cancel::new();
-        form.test_cancel = Some(cancel.clone());
+        let handle = store.fetch_queue().test(
+            r,
+            FetchOptions {
+                timeout: external::DEFAULT_TIMEOUT,
+                cancel: cancel.clone(),
+                unlock,
+            },
+        );
+        form.test_cancel = Some(cancel);
         form.test = TestState::Running;
+        // The worker thread wakes this task when done: no UI-thread or shared-pool blocking.
         form._test = Some(cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_spawn(async move {
-                    let pw = std::sync::Mutex::new(pw);
-                    let unlock =
-                        |_: ProviderKind, _: &str| -> Option<Secret> { pw.lock().ok()?.take() };
-                    let ctx = FetchContext {
-                        timeout: external::DEFAULT_TIMEOUT,
-                        cancel: Some(&cancel),
-                        unlock: Some(&unlock),
-                    };
-                    external::test_source(providers.get(r.kind()), &r, &ctx)
-                        .map(|rep| {
-                            format!(
-                                "OK, secret received ({} character{}). {} {} at {}",
-                                rep.chars,
-                                if rep.chars == 1 { "" } else { "s" },
-                                rep.version.provider.cli_name(),
-                                rep.version.version,
-                                rep.version.path.display()
-                            )
-                        })
-                        .map_err(|e| e.to_string())
+            let result = handle
+                .result()
+                .await
+                .map(|rep| {
+                    format!(
+                        "OK, a secret was received. {} {} at {} (owner {}).",
+                        rep.version.identity.provider.cli_name(),
+                        rep.version.version,
+                        rep.version.identity.executed.display(),
+                        rep.version.identity.owner_label()
+                    )
                 })
-                .await;
+                .map_err(|e| TestError::from_vault(&e, program.as_ref()));
             let _ = this.update(cx, |this, cx| {
                 if let Some(f) = this.form.as_mut() {
                     f.test = TestState::Done(result);
@@ -436,6 +572,19 @@ impl CredentialsView {
                 cx.notify();
             });
         }));
+        cx.notify();
+    }
+
+    fn cancel_test(&mut self, cx: &mut Context<Self>) {
+        if let Some(f) = self.form.as_mut() {
+            if let Some(c) = f.test_cancel.take() {
+                c.cancel();
+            }
+            f._test = None;
+            f.test = TestState::Done(Err(TestError::plain(
+                "Test cancelled. If the password manager still shows a prompt, dismiss it: the request was abandoned.",
+            )));
+        }
         cx.notify();
     }
 
@@ -538,6 +687,196 @@ impl CredentialsView {
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// The Test row: button, status, the confirmation card and the separate CLI text.
+    fn test_view(&self, form: &Form, k: ProviderKind, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let caption = |text: String, col: u32| {
+            div()
+                .text_size(px(size::CAPTION))
+                .text_color(c(col))
+                .child(text)
+        };
+        let running = matches!(form.test, TestState::Running);
+        let mut col = div().flex().flex_col().gap_2();
+        let mut line = div().flex().items_center().gap_3();
+        line = if running {
+            line.child(
+                Workspace::button("cred-test-cancel", "close", "Cancel test", false)
+                    .h(px(28.0))
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel_test(cx))),
+            )
+        } else if !matches!(form.test, TestState::Confirm { .. }) {
+            line.child(
+                Workspace::button("cred-test", "bolt", "Test", false)
+                    .h(px(28.0))
+                    .on_click(cx.listener(|this, _, _, cx| this.run_test(cx))),
+            )
+        } else {
+            line
+        };
+        let (status_color, status): (u32, String) = match &form.test {
+            TestState::Idle => (
+                color::TEXT_TERTIARY,
+                "Shows which program will run, then fetches the secret once. The value is never shown.".into(),
+            ),
+            TestState::Confirm { .. } => (color::WARN, format!("Confirm the {} program first.", k.name())),
+            TestState::Running => (
+                color::TEXT_SECONDARY,
+                format!("Testing\u{2026} {} may ask you to confirm.", k.name()),
+            ),
+            TestState::Done(Ok(m)) => (color::OK, m.clone()),
+            TestState::Done(Err(e)) => (color::ERROR, e.message.clone()),
+        };
+        line = line.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(caption(status, status_color)),
+        );
+        col = col.child(line);
+        match &form.test {
+            TestState::Confirm { found, previous } => {
+                let kv = |key: &'static str, value: String| {
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(
+                            div()
+                                .w(px(80.0))
+                                .flex_none()
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(key),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .font_family(crate::theme::MONO_FONT)
+                                .text_color(c(color::TEXT))
+                                .child(value),
+                        )
+                };
+                let headline = if previous.is_some() {
+                    format!(
+                        "This {} program changed since you confirmed it. Run it?",
+                        k.name()
+                    )
+                } else {
+                    format!("Run this program for {}?", k.name())
+                };
+                let mut card = div()
+                    .p_3()
+                    .rounded(px(6.0))
+                    .border_1()
+                    .border_color(c(color::WARN))
+                    .bg(c(color::SURFACE))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .text_size(px(size::UI_SECONDARY))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(color::TEXT))
+                            .child(headline),
+                    )
+                    .child(kv("Program", found.canonical.display().to_string()))
+                    .when(found.found_at != found.canonical, |d| {
+                        d.child(kv(
+                            "Found at",
+                            format!(
+                                "{} ({})",
+                                found.found_at.display(),
+                                if found.standard_dir {
+                                    "standard install folder"
+                                } else {
+                                    "on PATH"
+                                }
+                            ),
+                        ))
+                    })
+                    .child(kv("Owner", found.owner_label()));
+                if let Some(prev) = previous {
+                    card = card.child(kv(
+                        "Was",
+                        format!("{} ({} bytes)", prev.canonical.display(), prev.size),
+                    ));
+                }
+                card = card
+                    .child(caption(
+                        format!(
+                            "{} Only confirm a program you installed yourself. MyXterm remembers this choice in the {} and asks again if the file changes.",
+                            receives(k),
+                            store_name()
+                        ),
+                        color::TEXT_SECONDARY,
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .pt_1()
+                            .child(
+                                Workspace::button("cred-trust", "check", "Trust and test", true)
+                                    .h(px(28.0))
+                                    .on_click(cx.listener(|this, _, _, cx| this.confirm_and_test(cx))),
+                            )
+                            .child(
+                                Workspace::button("cred-trust-cancel", "close", "Don't run it", false)
+                                    .h(px(28.0))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if let Some(f) = this.form.as_mut() {
+                                            f.test = TestState::Idle;
+                                        }
+                                        cx.notify();
+                                    })),
+                            ),
+                    );
+                col = col.child(card);
+            }
+            TestState::Done(Err(e)) => {
+                if let Some(p) = &e.program {
+                    col = col.child(caption(format!("Program: {p}"), color::TEXT_TERTIARY));
+                }
+                if let Some(t) = &e.cli_text {
+                    let open = form.show_cli;
+                    col = col.child(
+                        div()
+                            .id("cred-cli-text")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(f) = this.form.as_mut() {
+                                    f.show_cli = !f.show_cli;
+                                }
+                                cx.notify();
+                            }))
+                            .child(caption(
+                                if open {
+                                    "\u{25be} What the CLI printed (untrusted text, not from MyXterm)".into()
+                                } else {
+                                    "\u{25b8} What the CLI printed".into()
+                                },
+                                color::TEXT_TERTIARY,
+                            )),
+                    );
+                    if open {
+                        col = col.child(
+                            div()
+                                .p_2()
+                                .rounded(px(4.0))
+                                .bg(c(color::SURFACE))
+                                .font_family(crate::theme::MONO_FONT)
+                                .text_size(px(size::CAPTION))
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child(t.clone()),
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+        col.into_any_element()
     }
 
     fn form_view(&self, form: &Form, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -716,43 +1055,7 @@ impl CredentialsView {
                             form.ext.kp_password.clone().into_any_element(),
                         )),
                 };
-                let (status_color, status): (u32, String) = match &form.test {
-                    TestState::Idle => (
-                        color::TEXT_TERTIARY,
-                        "Checks the CLI is installed and fetches the secret once. The value is never shown."
-                            .into(),
-                    ),
-                    TestState::Running => (
-                        color::TEXT_SECONDARY,
-                        format!("Testing\u{2026} {} may ask you to confirm.", k.name()),
-                    ),
-                    TestState::Done(Ok(m)) => (color::OK, m.clone()),
-                    TestState::Done(Err(e)) => (color::ERROR, e.clone()),
-                };
-                d = d.child(row(
-                    "",
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .child(
-                            Workspace::button("cred-test", "bolt", "Test", false)
-                                .h(px(28.0))
-                                .when(matches!(form.test, TestState::Running), |d| {
-                                    d.opacity(0.5).cursor_default()
-                                })
-                                .on_click(cx.listener(|this, _, _, cx| this.run_test(cx))),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_size(px(size::CAPTION))
-                                .text_color(c(status_color))
-                                .child(status),
-                        )
-                        .into_any_element(),
-                ));
+                d = d.child(row("", self.test_view(form, k, cx)));
             }
         }
         if adding {

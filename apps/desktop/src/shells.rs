@@ -301,6 +301,7 @@ fn wsl_distros(wsl: &Path) -> Vec<String> {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let out = std::process::Command::new(wsl)
         .args(["-l", "-q"])
+        .env_remove("BW_SESSION")
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .creation_flags(CREATE_NO_WINDOW)
