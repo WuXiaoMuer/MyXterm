@@ -8,6 +8,7 @@ mod connect;
 mod credentials_view;
 mod files_panel;
 mod keys;
+mod palette;
 mod platform;
 mod session_editor;
 mod terminal_view;
@@ -56,7 +57,8 @@ actions!(
         CycleLayout,
         ToggleMultiInput,
         Find,
-        OpenCredentials
+        OpenCredentials,
+        OpenPalette
     ]
 );
 
@@ -107,6 +109,7 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
+        KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
     ];
     if platform::IS_MAC {
         b.push(KeyBinding::new("cmd-m", Minimize, None));
@@ -142,6 +145,7 @@ fn menus(cx: &mut App) {
         Menu::new("Shell").items([
             MenuItem::action("New Tab", NewTab),
             MenuItem::action("Hosts", ShowHosts),
+            MenuItem::action("Command Palette…", OpenPalette),
             MenuItem::action("Credentials", OpenCredentials),
             MenuItem::action("New Session…", NewSession),
             MenuItem::action("Edit Session…", EditSession),

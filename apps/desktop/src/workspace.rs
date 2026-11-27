@@ -22,6 +22,18 @@ const ROW_H: f32 = 28.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
+struct PaletteState {
+    input: Entity<TextInput>,
+    selected: usize,
+}
+
+/// One palette row.
+enum PaletteItem {
+    Command(usize),
+    Host(String),
+    Connect(String),
+}
+
 /// One terminal in a tab. A tab holds one or more panes (split view).
 struct Pane {
     view: Entity<TerminalView>,
@@ -198,6 +210,8 @@ pub struct Workspace {
     pending_close: Option<Vec<usize>>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
     pending_quit: bool,
+    /// Command palette (⌘⇧P / Ctrl+Shift+P): commands and hosts in one fuzzy list.
+    palette: Option<PaletteState>,
     close_focus: FocusHandle,
     menu: Option<ContextMenu>,
     rename: Option<(Vec<String>, Entity<TextInput>)>,
@@ -286,6 +300,7 @@ impl Workspace {
             broadcast_armed: false,
             pending_close: None,
             pending_quit: false,
+            palette: None,
             close_focus: cx.focus_handle(),
             menu: None,
             rename: None,
@@ -1882,6 +1897,7 @@ impl Render for Workspace {
             .on_action(
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
+            .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {
                 // Quit asks first when sessions are live (same guard as closing tabs).
                 let all: Vec<usize> = (0..ws.tabs.len()).collect();
@@ -2008,6 +2024,7 @@ impl Render for Workspace {
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.rename_box(cx), |d, r| d.child(r))
             .when_some(self.close_box(cx), |d, b| d.child(b))
+            .when_some(self.palette_box(cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
     }
 }
@@ -3232,198 +3249,48 @@ impl Workspace {
                     });
             }
             MenuTarget::App => {
-                use crate::platform::key;
-                let section = |title: &'static str| {
-                    div()
-                        .px_3()
-                        .pt_2()
-                        .pb_1()
-                        .text_size(px(10.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(c(color::TEXT_TERTIARY))
-                        .child(title)
-                };
-                let item = |id: &'static str,
-                            icon_name: &'static str,
-                            label: &'static str,
-                            shortcut: &'static str,
-                            action: Box<dyn gpui::Action>,
-                            cx: &mut Context<Self>| {
-                    Self::menu_item(id, icon_name, label.into(), false)
-                        .child(
+                items = items.w(px(320.0));
+                let mut list = div()
+                    .id("app-menu")
+                    .max_h(px(600.0))
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col();
+                let mut last = "";
+                for cmd in crate::palette::commands() {
+                    if cmd.section != last {
+                        last = cmd.section;
+                        list = list.child(
                             div()
-                                .ml_auto()
-                                .pl_4()
-                                .font_family(theme::MONO_FONT)
-                                .text_size(px(11.0))
+                                .px_3()
+                                .pt_2()
+                                .pb_1()
+                                .text_size(px(10.0))
+                                .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT_TERTIARY))
-                                .child(shortcut),
-                        )
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            ws.menu = None;
-                            window.dispatch_action(action.boxed_clone(), cx);
-                            cx.notify();
-                        }))
-                };
-                items = items
-                    .w(px(320.0))
-                    .child(section("SESSIONS"))
-                    .child(item(
-                        "a-new",
-                        "plus",
-                        "New session…",
-                        key("⌘N", "Ctrl+Shift+N"),
-                        Box::new(NewSession),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-connect",
-                        "bolt",
-                        "Quick connect…",
-                        key("⌘K", "Ctrl+Shift+K"),
-                        Box::new(QuickConnect),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-local",
-                        "terminal",
-                        "New local terminal",
-                        key("⌘T", "Ctrl+Shift+T"),
-                        Box::new(NewTab),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-hosts",
-                        "home",
-                        "Hosts",
-                        key("⌘⇧H", "Ctrl+Shift+H"),
-                        Box::new(ShowHosts),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-edit",
-                        "gear",
-                        "Edit selected session…",
-                        key("⌘E", "Ctrl+Shift+E"),
-                        Box::new(EditSession),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-actions",
-                        "list",
-                        "Session actions…",
-                        "⇧F10",
-                        Box::new(SessionActions),
-                        cx,
-                    ))
-                    .child(section("SPLIT VIEW"))
-                    .child(item(
-                        "a-split-r",
-                        "split-right",
-                        "Split right",
-                        key("⌘D", "Alt+Shift+="),
-                        Box::new(SplitRight),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-split-d",
-                        "split-down",
-                        "Split down",
-                        key("⌘⇧D", "Alt+Shift+-"),
-                        Box::new(SplitDown),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-layout",
-                        "grid",
-                        "Change split layout",
-                        "",
-                        Box::new(CycleLayout),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-next",
-                        "chevron-right",
-                        "Next pane",
-                        key("⌘]", "Alt+]"),
-                        Box::new(NextPane),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-multi",
-                        "multi-input",
-                        "Multi-input (all panes)",
-                        key("⌘⌥I", "Ctrl+Shift+I"),
-                        Box::new(ToggleMultiInput),
-                        cx,
-                    ))
-                    .child(section("VIEW"))
-                    .child(item(
-                        "a-find",
-                        "search",
-                        "Find in scrollback",
-                        key("⌘F", "Ctrl+Shift+F"),
-                        Box::new(Find),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-files",
-                        "panel-right",
-                        "Files panel",
-                        key("⌘⇧L", "Ctrl+Shift+L"),
-                        Box::new(ToggleFiles),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-sidebar",
-                        "sidebar",
-                        "Sessions sidebar",
-                        key("⌘B", "Ctrl+Shift+B"),
-                        Box::new(ToggleSidebar),
-                        cx,
-                    ))
-                    .child(section("TOOLS"))
-                    .child(item(
-                        "a-creds",
-                        "key",
-                        "Credentials",
-                        "",
-                        Box::new(OpenCredentials),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-imp-moba",
-                        "import",
-                        "Import MobaXterm sessions…",
-                        "",
-                        Box::new(ImportMobaXterm),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-imp-putty",
-                        "import",
-                        "Import PuTTY sessions…",
-                        "",
-                        Box::new(ImportPutty),
-                        cx,
-                    ))
-                    .child(item(
-                        "a-imp-crt",
-                        "import",
-                        "Import SecureCRT sessions…",
-                        "",
-                        Box::new(ImportSecureCrt),
-                        cx,
-                    ))
-                    .child(section("HELP"))
-                    .child(item(
-                        "a-about",
-                        "info",
-                        "About MyXterm",
-                        "",
-                        Box::new(OpenAbout),
-                        cx,
-                    ));
+                                .child(cmd.section),
+                        );
+                    }
+                    let action = cmd.action;
+                    list = list.child(
+                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
+                            .child(
+                                div()
+                                    .ml_auto()
+                                    .pl_4()
+                                    .font_family(theme::MONO_FONT)
+                                    .text_size(px(11.0))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(cmd.shortcut),
+                            )
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                window.dispatch_action(action(), cx);
+                                cx.notify();
+                            })),
+                    );
+                }
+                items = items.child(list);
             }
             MenuTarget::Import => {
                 items = items
@@ -3704,5 +3571,289 @@ impl Workspace {
             grid = grid.child(row);
         }
         grid.into_any_element()
+    }
+}
+
+impl Workspace {
+    fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let input = cx.new(|cx| {
+            TextInput::new("Type a command or a host…  (user@host connects)", "", cx)
+                .first_line_paste()
+                .max_len(256)
+        });
+        window.focus(&input.focus_handle(cx), cx);
+        self._subs.push(
+            cx.subscribe(&input, |ws, _, _: &crate::text_input::InputEvent, cx| {
+                if let Some(p) = ws.palette.as_mut() {
+                    p.selected = 0;
+                }
+                cx.notify();
+            }),
+        );
+        self.palette = Some(PaletteState { input, selected: 0 });
+        cx.notify();
+    }
+
+    /// Ranked palette rows for the current query (commands, then hosts on ties; at most 50).
+    fn palette_items(&self, query: &str) -> Vec<(i32, PaletteItem)> {
+        let cmds = crate::palette::commands();
+        let mut out: Vec<(i32, PaletteItem)> = Vec::new();
+        use crate::palette::fuzzy_score as fz;
+        // Score the most specific field: a command's label (its section only weakly), a host's name first.
+        let best = |xs: [Option<i32>; 3]| xs.into_iter().flatten().max();
+        for (i, c) in cmds.iter().enumerate() {
+            if let Some(sc) = best([
+                fz(query, c.label),
+                fz(query, c.section).map(|s| s - 6),
+                None,
+            ]) {
+                out.push((sc, PaletteItem::Command(i)));
+            }
+        }
+        let hosts = self
+            .store
+            .iter()
+            .flat_map(|s| s.entries())
+            .chain(self.imported.iter());
+        for e in hosts {
+            let rest = format!(
+                "{} {}",
+                e.folder.join(" "),
+                e.environment.as_deref().unwrap_or("")
+            );
+            if let Some(sc) = best([
+                fz(query, &e.name).map(|s| s + 2),
+                fz(query, &e.label()),
+                fz(query, &rest).map(|s| s - 3),
+            ]) {
+                out.push((sc, PaletteItem::Host(e.id.clone())));
+            }
+        }
+        out.sort_by(|a, b| b.0.cmp(&a.0));
+        out.truncate(50);
+        if query.contains('@') && connect::parse(query).is_ok() {
+            out.insert(
+                0,
+                (i32::MAX, PaletteItem::Connect(query.trim().to_string())),
+            );
+        }
+        out
+    }
+
+    fn run_palette_item(&mut self, item: PaletteItem, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        self.activate(self.active, window, cx);
+        match item {
+            PaletteItem::Command(i) => {
+                if let Some(c) = crate::palette::commands().get(i) {
+                    window.dispatch_action((c.action)(), cx);
+                }
+            }
+            PaletteItem::Host(id) => {
+                if let Some(e) = self.entry_by_id(&id).cloned() {
+                    self.selected = Some(id);
+                    self.open_entry(&e, false, window, cx);
+                }
+            }
+            PaletteItem::Connect(text) => {
+                if let Ok(target) = connect::parse(&text) {
+                    let cmd = target.command();
+                    self.open_terminal(cmd, Identity::Ssh(target), None, window, cx);
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn palette_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(p) = self.palette.as_ref() else {
+            return;
+        };
+        let query = p.input.read(cx).text();
+        let n = self.palette_items(&query).len();
+        match ev.keystroke.key.as_str() {
+            "escape" => {
+                self.palette = None;
+                self.activate(self.active, window, cx);
+            }
+            "down" => {
+                if let Some(p) = self.palette.as_mut() {
+                    p.selected = (p.selected + 1).min(n.saturating_sub(1));
+                }
+            }
+            "up" => {
+                if let Some(p) = self.palette.as_mut() {
+                    p.selected = p.selected.saturating_sub(1);
+                }
+            }
+            "enter" => {
+                let sel = self.palette.as_ref().map_or(0, |p| p.selected);
+                if let Some((_, item)) = self.palette_items(&query).into_iter().nth(sel) {
+                    self.run_palette_item(item, window, cx);
+                }
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn palette_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let p = self.palette.as_ref()?;
+        let query = p.input.read(cx).text();
+        let items = self.palette_items(&query);
+        let cmds = crate::palette::commands();
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .py_1()
+            .max_h(px(420.0))
+            .overflow_hidden();
+        let first = p.selected.saturating_sub(11);
+        for (row, (_, item)) in items.iter().enumerate().skip(first).take(12) {
+            let on = row == p.selected;
+            let (icon_name, label, right, env): (&'static str, String, String, Option<String>) =
+                match item {
+                    PaletteItem::Command(i) => {
+                        let c = &cmds[*i];
+                        (c.icon, c.label.to_string(), c.shortcut.to_string(), None)
+                    }
+                    PaletteItem::Host(id) => match self.entry_by_id(id) {
+                        Some(e) => (
+                            if e.kind == Kind::Local {
+                                "terminal"
+                            } else {
+                                "server"
+                            },
+                            e.name.clone(),
+                            e.label(),
+                            e.environment.clone(),
+                        ),
+                        None => continue,
+                    },
+                    PaletteItem::Connect(t) => {
+                        ("bolt", format!("Connect to {t}"), "↩".into(), None)
+                    }
+                };
+            list = list.child(
+                div()
+                    .id(("pal", row))
+                    .h(px(32.0))
+                    .mx_1()
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(px(5.0))
+                    .cursor_pointer()
+                    .when(on, |d| d.bg(c(color::SELECTED)))
+                    .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                    .on_click(cx.listener(move |ws, _, window, cx| {
+                        let q = ws
+                            .palette
+                            .as_ref()
+                            .map(|p| p.input.read(cx).text())
+                            .unwrap_or_default();
+                        if let Some((_, item)) = ws.palette_items(&q).into_iter().nth(row) {
+                            ws.run_palette_item(item, window, cx);
+                        }
+                    }))
+                    .child(icon(
+                        icon_name,
+                        16.0,
+                        if on {
+                            color::ACCENT
+                        } else {
+                            color::TEXT_SECONDARY
+                        },
+                    ))
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(px(260.0))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_color(c(color::TEXT))
+                            .child(label),
+                    )
+                    .children(env.as_deref().map(|e| env_plate(e, false)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .flex()
+                            .justify_end()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(11.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(right),
+                    ),
+            );
+        }
+        if items.is_empty() {
+            list = list.child(
+                div()
+                    .px_3()
+                    .py_2()
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child("Nothing matches. Type user@host to connect."),
+            );
+        }
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .justify_center()
+                .pt(px(size::TAB_BAR + 24.0))
+                .bg(gpui::Hsla {
+                    a: 0.35,
+                    ..c(color::TERMINAL)
+                })
+                .occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|ws, _: &MouseDownEvent, window, cx| {
+                        ws.palette = None;
+                        ws.activate(ws.active, window, cx);
+                    }),
+                )
+                .child(
+                    div()
+                        .on_key_down(cx.listener(Self::palette_key))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .w(px(640.0))
+                        .max_h(px(520.0))
+                        .p_2()
+                        .bg(c(color::RAISED))
+                        .border_1()
+                        .border_color(c(color::SEPARATOR_STRONG))
+                        .rounded(px(8.0))
+                        .shadow_lg()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .text_size(px(size::UI_TEXT))
+                        .child(p.input.clone())
+                        .child(list)
+                        .child(
+                            div()
+                                .px_2()
+                                .pt_1()
+                                .flex()
+                                .gap_3()
+                                .text_size(px(11.0))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(hint(&["↑", "↓"], "choose"))
+                                .child(hint(&["↩"], "run"))
+                                .child(hint(&["esc"], "close")),
+                        ),
+                ),
+        )
     }
 }
