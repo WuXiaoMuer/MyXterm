@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyXterm roadmap | MyXterm docs</title>
+  <meta name="description" content="MyXterm milestones and the v1.0 scope. Nothing is released yet; dates are not promised.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://myxterm.org/docs/roadmap">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="MyXterm roadmap | MyXterm docs">
+  <meta property="og:description" content="MyXterm milestones and the v1.0 scope. Nothing is released yet; dates are not promised.">
+  <meta property="og:url" content="https://myxterm.org/docs/roadmap">
+  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyXterm roadmap | MyXterm docs">
+  <meta name="twitter:description" content="MyXterm milestones and the v1.0 scope. Nothing is released yet; dates are not promised.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="../index.html">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="../index.html">Overview</a></li>
+        <li><a href="../download.html">Download</a></li>
+        <li><a href="../docs/index.html" aria-current="true">Docs</a></li>
+        <li><a href="../mobaxterm-alternative.html">vs MobaXterm</a></li>
+        <li><a href="../faq.html">FAQ</a></li>
+        <li><a href="../news.html">News</a></li>
+        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="index.html">Docs</a> / Roadmap</p>
+      <article class="doc">
+      <h1>Roadmap</h1>
+      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/ROADMAP.md">ROADMAP.md</a>, rendered at commit <code>da005fb</code>.</p>
+      <p>Tiers come from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">UI_SPEC</a> §8. <strong>Nothing is released yet; dates are not promised. Every tier is free.</strong></p>
+
+      <h2 id="milestones">Milestones</h2>
+      <div class="table-wrap" role="region" aria-label="Milestones" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Milestone</th><th scope="col">Content</th><th scope="col">Tier</th></tr></thead>
+          <tbody>
+            <tr><td>M00 Bootstrap</td><td>environment, repo, legal, state tracking, review protocol</td><td>&mdash;</td></tr>
+            <tr><td>M01 Research</td><td>MobaXterm feature inventory, bug database, competitors, dependency and license audit, requirements freeze</td><td>&mdash;</td></tr>
+            <tr><td>M02 Bake-off</td><td>benchmark harness; native vs webview prototypes; SSH stack spike; stack decision (ADRs)</td><td>&mdash;</td></tr>
+            <tr><td>M03 Design</td><td>design research, three concept configurations, tokens, component gallery, visual regression, usability gate</td><td>&mdash;</td></tr>
+            <tr><td>M04 Foundation</td><td>workspace, CI on 3 OSes, app shell, settings, About screen, update checker &middot; UI localisation (P2)</td><td>P0 (localisation P2)</td></tr>
+            <tr><td>M05 Terminal</td><td>PTY, GPU renderer, tabs/splits, terminal features, identity strip, logging, highlighting</td><td>P0</td></tr>
+            <tr><td>M06 SSH</td><td>transport state machine, auth, host keys, vault, jump hosts, reconnect &middot; jump-host failover (P2)</td><td>P0 (failover P2)</td></tr>
+            <tr><td>M07 Sessions</td><td>10k-session store, linked TOML folders, importers (MobaXterm hero flow), workspaces &middot; templates + bulk add, custom fields, connect with options, recently deleted, external tools (P1) &middot; RDCMan/iTerm2/.rdp imports (P2)</td><td>P0 (extras P1/P2)</td></tr>
+            <tr><td>M08 Files</td><td>SFTP engine, transfer engine, Files panel, external-editor safe save</td><td>P0 (built-in editor P1)</td></tr>
+            <tr><td>M09 Tunnels/Serial</td><td>tunnel manager, serial console &rarr; <strong>v1.0 release candidate</strong></td><td>P0 (snippets, Run-on-N, broadcast, login scripts P1)</td></tr>
+            <tr><td>M10 Protocols</td><td>Telnet, mosh (P1) &middot; RDP/VNC, X11, FTP/FTPS/S3 (P2)</td><td>P1/P2</td></tr>
+            <tr><td>M11 Toolbox/Ops</td><td>network toolbox, log viewer, unified search, appliance profiles (P1) &middot; monitoring, servers, incident workspace, mDNS service browser (P2)</td><td>P1/P2</td></tr>
+            <tr><td>M12 Enterprise</td><td>policy file, automation CLI, plugins, optional local AI</td><td>P1/P2</td></tr>
+            <tr><td>M13 Hardening/Release</td><td>security audit, perf/soak, packaging, update installer, design audit, public release</td><td>each tier</td></tr>
+            <tr><td>M14 Maintenance</td><td>triage, dependency hygiene, release train</td><td>ongoing</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="v1">v1.0 (P0) in one line</h2>
+      <p>Fast GPU terminal &middot; local shells &middot; SSH with jump hosts/agent/MFA &middot; host-identity safety &middot; SFTP with verified transfers &middot; tunnels &middot; serial &middot; 10k sessions + import from MobaXterm/PuTTY/OpenSSH &middot; workspaces &middot; logging &middot; highlighting &middot; command palette &middot; signed update checks &middot; macOS, Windows, Linux.</p>
+      <p>Where each item stands: <a href="features.html">features and status</a>. What landed recently: <a href="../news.html">development log</a>.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="../faq.html">FAQ</a></p></nav>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
+      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build and run MyXterm from source | MyXterm docs</title>
+  <meta name="description" content="How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://myxterm.org/docs/getting-started">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="Build and run MyXterm from source | MyXterm docs">
+  <meta property="og:description" content="How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.">
+  <meta property="og:url" content="https://myxterm.org/docs/getting-started">
+  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Build and run MyXterm from source | MyXterm docs">
+  <meta name="twitter:description" content="How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="../index.html">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="../index.html">Overview</a></li>
+        <li><a href="../download.html">Download</a></li>
+        <li><a href="../docs/index.html" aria-current="true">Docs</a></li>
+        <li><a href="../mobaxterm-alternative.html">vs MobaXterm</a></li>
+        <li><a href="../faq.html">FAQ</a></li>
+        <li><a href="../news.html">News</a></li>
+        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="index.html">Docs</a> / Getting started</p>
+      <article class="doc">
+      <h1>Getting started: build from source</h1>
+      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> and the README, rendered at commit <code>da005fb</code>.</p>
+      <p class="callout" role="note">There is no signed release yet, so building from source is the way to run MyXterm. Windows and Linux builds compile in CI but have not been tested by hand yet.</p>
+
+      <h2 id="quick">Quick start</h2>
+<pre><code>git clone https://github.com/adramelech/MyXterm.git
+cd MyXterm
+cargo run --release -p myxterm-desktop</code></pre>
+
+      <h2 id="toolchain">Toolchain</h2>
+      <p>Rust <strong>1.100</strong> (pinned in <code>rust-toolchain.toml</code>; <code>rustup</code> installs it on first build). The workspace builds the app (<code>apps/desktop</code>, binary <code>myxterm</code>) and its crates (<code>crates/*</code>).</p>
+      <div class="table-wrap" role="region" aria-label="Platform requirements" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">OS</th><th scope="col">Also needed</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            <tr><td>macOS (Apple Silicon, Intel)</td><td>Xcode command-line tools (<code>xcode-select --install</code>)</td><td>daily use on Apple Silicon (macOS 26); Intel and older macOS not checked</td></tr>
+            <tr><td>Linux (x64, ARM64)</td><td><code>pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev</code>; a Wayland or X11 session; <code>mold</code> optional</td><td>builds in CI; not checked by hand yet</td></tr>
+            <tr><td>Windows 10/11 (x64)</td><td>Visual Studio 2022 Build Tools, <q>Desktop development with C++</q></td><td>builds in CI; not checked by hand yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="run">Run</h2>
+<pre><code>cargo run --release -p myxterm-desktop          # your own sessions (stored in the platform data dir)
+MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothing is saved</code></pre>
+      <p>Useful environment variables:</p>
+      <ul>
+        <li><code>MYXTERM_DEMO=1</code>: demo inventory with RFC 5737 addresses. Use it for every screenshot.</li>
+        <li><code>MYXTERM_WINDOW=1280x800</code>: initial window size (screenshots, small-screen checks).</li>
+      </ul>
+      <p>Data lives in <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) and <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Secrets are only ever in the OS keychain.</p>
+
+      <h2 id="profiles">Profiles</h2>
+      <ul>
+        <li><code>--profile fast</code>: optimized with debug info. This is the everyday development build.</li>
+        <li><code>--release</code>: fat LTO, <code>codegen-units = 1</code>, <code>panic = "unwind"</code>. Slow to build; used for benchmarks and releases.</li>
+      </ul>
+
+      <h2 id="gate">The gate (run before every commit)</h2>
+<pre><code>./scripts/gate.sh</code></pre>
+      <p>It runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, <code>cargo nextest run</code> for the workspace, <code>cargo deny check</code> (licences, advisories, sources) and <code>gitleaks</code> (secrets). CI runs the same checks on Linux, macOS and Windows (<code>.github/workflows/</code>).</p>
+      <p>On a machine with little memory, limit parallel jobs: <code>CARGO_BUILD_JOBS=2 ./scripts/gate.sh</code>.</p>
+
+      <h2 id="lab">Optional lab tests</h2>
+      <p>Some integration tests (for example <code>crates/files/tests/lab.rs</code>) run only when you point them at your own test host through an environment variable such as <code>MYXTERM_LAB_SFTP</code>. They are skipped by default. Never commit real host names or addresses.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="../faq.html">FAQ</a></p></nav>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
+      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+    </div>
+  </footer>
+</body>
+</html>
