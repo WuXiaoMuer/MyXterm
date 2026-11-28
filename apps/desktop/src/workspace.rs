@@ -1417,8 +1417,17 @@ impl Workspace {
         else {
             return; // the tab closed meanwhile
         };
-        // The environment is looked up before the tab is borrowed mutably.
-        let env = self.tab_env(&self.tabs[ti], cx);
+        // The environment of *this pane's* session, looked up before the tab is borrowed mutably. Never the tab's
+        // (the most severe across its panes): in a LAB + PROD split, Files opened from the LAB pane must not say PROD,
+        // nor the PROD pane's say LAB (APP_REVIEW_R1 #1).
+        let env = match &self.tabs[ti] {
+            Tab::Terminal(t) => t
+                .panes
+                .iter()
+                .find(|p| &p.view == view)
+                .and_then(|p| self.session_env(p.session.as_deref())),
+            _ => None,
+        };
         let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
             return;
         };
@@ -5908,6 +5917,25 @@ mod tests {
         assert_eq!(
             most_severe_env(envs(&[Some("production")]).into_iter()).as_deref(),
             Some("production")
+        );
+    }
+
+    #[test]
+    fn files_take_the_environment_of_their_own_pane_not_the_tab() {
+        // APP_REVIEW_R1 #1: the tab's environment is the most severe across its panes, which is right for the tab bar
+        // and wrong for one pane's Files connection.
+        let src = code(include_str!("workspace.rs"));
+        let start = src
+            .find("fn ensure_files_for(")
+            .expect("ensure_files_for exists");
+        let body = &src[start..start + src[start..].find("\n    }\n").expect("end of fn")];
+        assert!(
+            !body.contains("tab_env("),
+            "Files must not use the tab's aggregate environment"
+        );
+        assert!(
+            body.contains("session_env(p.session"),
+            "Files use the matching pane's own session"
         );
     }
 
