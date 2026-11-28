@@ -663,6 +663,19 @@ impl Workspace {
 
     /// The tab bar's right end: ☰ (shows the bar) while unpinned, and the drawn window controls when the bar that
     /// would hold them is unpinned.
+    /// The least width [`Self::tab_bar_tail`] takes (its 8 px minimum, the ☰ button while unpinned, drawn window
+    /// controls), so the tab bar knows how many tabs fit (APP_REVIEW_R1 #6).
+    pub(super) fn tab_bar_tail_w(&self, window: &Window) -> f32 {
+        let mut w = 8.0 + 4.0; // min width + right padding
+        if !self.bar_pinned {
+            w += ICON_BTN;
+            if Self::csd(window) {
+                w += self.caption_count(window) as f32 * CAPTION_BTN;
+            }
+        }
+        w
+    }
+
     pub(super) fn tab_bar_tail(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let unpinned = !self.bar_pinned;
         div()
@@ -907,27 +920,6 @@ mod tests {
     }
 
     #[test]
-    fn files_button_names_the_focused_ssh_target() {
-        let (on, tip) = files_button(Some(("admin@192.0.2.1", false)), false, "⌘⇧L");
-        assert!(on);
-        assert_eq!(tip, "Files for admin@192.0.2.1  ⌘⇧L");
-        let (on, tip) = files_button(Some(("admin@fw via bastion", true)), true, "⌘⇧L");
-        assert!(on);
-        assert_eq!(tip, "Files for admin@fw via bastion (PROD)  ⌘⇧L");
-    }
-
-    #[test]
-    fn files_button_is_greyed_without_an_ssh_pane_unless_the_panel_is_open() {
-        let (on, tip) = files_button(None, false, "⌘⇧L");
-        assert!(!on);
-        assert_eq!(tip, "Select an SSH pane to open its files");
-        // An open panel can always be closed.
-        let (on, tip) = files_button(None, true, "⌘⇧L");
-        assert!(on);
-        assert!(tip.starts_with("Hide the Files panel. Select an SSH pane"));
-    }
-
-    #[test]
     fn wide_windows_show_everything() {
         let f = run(2400.0, Some(300.0), true);
         assert_eq!(
@@ -975,6 +967,15 @@ mod tests {
     }
 
     #[test]
+    fn at_the_minimum_window_width_something_always_fits() {
+        // 480 px is the minimum window width; the bar must still offer the menus (☰) and the palette.
+        let f = run(480.0, Some(300.0), true);
+        assert!(f.menus_folded);
+        let f = run(480.0, None, true);
+        assert!(!f.search_text);
+    }
+
+    #[test]
     fn search_field_names_its_scope_and_fits_text_and_shortcut() {
         assert_eq!(SEARCH_LABEL, "Search tabs, hosts or commands");
         assert_eq!(search_field_w(10.0), SEARCH_W);
@@ -984,12 +985,24 @@ mod tests {
     }
 
     #[test]
-    fn at_the_minimum_window_width_something_always_fits() {
-        // 480 px is the minimum window width; the bar must still offer the menus (☰) and the palette.
-        let f = run(480.0, Some(300.0), true);
-        assert!(f.menus_folded);
-        let f = run(480.0, None, true);
-        assert!(!f.search_text);
+    fn files_button_names_the_focused_ssh_target() {
+        let (on, tip) = files_button(Some(("admin@192.0.2.1", false)), false, "⌘⇧L");
+        assert!(on);
+        assert_eq!(tip, "Files for admin@192.0.2.1  ⌘⇧L");
+        let (on, tip) = files_button(Some(("admin@fw via bastion", true)), true, "⌘⇧L");
+        assert!(on);
+        assert_eq!(tip, "Files for admin@fw via bastion (PROD)  ⌘⇧L");
+    }
+
+    #[test]
+    fn files_button_is_greyed_without_an_ssh_pane_unless_the_panel_is_open() {
+        let (on, tip) = files_button(None, false, "⌘⇧L");
+        assert!(!on);
+        assert_eq!(tip, "Select an SSH pane to open its files");
+        // An open panel can always be closed.
+        let (on, tip) = files_button(None, true, "⌘⇧L");
+        assert!(on);
+        assert!(tip.starts_with("Hide the Files panel. Select an SSH pane"));
     }
 
     #[test]

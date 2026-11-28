@@ -49,6 +49,8 @@ struct PaletteState {
     /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
     /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
+    /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
+    tabs_only: bool,
 }
 
 // One palette row (shared with the pure ranking in `palette.rs`, where it is tested).
@@ -2332,7 +2334,40 @@ impl Workspace {
             .border_b_1()
             .border_color(c(color::SEPARATOR))
             .when(!self.sidebar_open, |d| d.pl(px(self.top_inset().max(4.0))));
-        for (i, tab) in self.tabs.iter().enumerate() {
+        // APP_REVIEW_R1 #6: when the tabs don't fit at their minimum width, draw the ones that do (always the active
+        // tab and Hosts) and a trailing "N open" button that lists them all.
+        let order: Vec<usize> = {
+            use crate::tab_overflow as ov;
+            let side = if self.sidebar_open {
+                sidebar_w(window)
+            } else {
+                0.0
+            };
+            let avail = f32::from(window.viewport_size().width) - side;
+            let lead = if self.sidebar_open {
+                4.0
+            } else {
+                self.top_inset().max(4.0)
+            };
+            let home = self.tabs.iter().position(|t| matches!(t, Tab::Home));
+            let fixed = lead
+                + home.map_or(0.0, |_| ov::HOME_W + ov::TAB_GAP)
+                + ov::NEW_TAB_W
+                + self.tab_bar_tail_w(window);
+            ov::plan(n_tabs, home, self.active, avail, fixed)
+                .unwrap_or_else(|| (0..n_tabs).collect())
+        };
+        let open_tabs = self.tabs.iter().filter(|t| !matches!(t, Tab::Home)).count();
+        let shown_tabs = order
+            .iter()
+            .filter(|i| !matches!(self.tabs.get(**i), Some(Tab::Home)))
+            .count();
+        let overflow = shown_tabs < open_tabs;
+        for (k, &i) in order.iter().enumerate() {
+            let Some(tab) = self.tabs.get(i) else {
+                continue;
+            };
+            let next = order.get(k + 1).copied();
             let active = i == self.active;
             let exited =
                 matches!(tab, Tab::Terminal(t) if t.panes.iter().all(|p| p.view.read(cx).exited()));
@@ -2463,8 +2498,8 @@ impl Workspace {
             bar = bar.child(t);
             // The 4 px gap after this tab; between two tabs it carries the divider, which hides while either tab is
             // active or hovered (each level of the slot hides on one neighbour's hover).
-            let next_active = i + 1 == self.active;
-            let divider = i + 1 < n_tabs && !active && !next_active;
+            let next_active = next == Some(self.active);
+            let divider = next.is_some() && !active && !next_active;
             bar = bar.child(
                 div()
                     .w(px(4.0))
@@ -2478,9 +2513,40 @@ impl Workspace {
                                 .w(px(1.0))
                                 .h_full()
                                 .bg(c(color::SEPARATOR))
-                                .group_hover(format!("tab-{}", i + 1), |s| s.opacity(0.0)),
+                                .group_hover(format!("tab-{}", next.unwrap_or(i + 1)), |s| {
+                                    s.opacity(0.0)
+                                }),
                         )
                     }),
+            );
+        }
+        if overflow {
+            let listing = self.palette.as_ref().is_some_and(|p| p.tabs_only);
+            bar = bar.child(
+                focusable(div().id("tab-overflow"))
+                    .flex_none()
+                    .h(px(28.0))
+                    .px(px(8.0))
+                    .mr(px(4.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .when(listing, |d| d.bg(c(color::SELECTED)))
+                    .when(!listing, |d| {
+                        d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                    })
+                    .tooltip(crate::files_panel::tip(
+                        crate::tab_overflow::tooltip(open_tabs, shown_tabs),
+                        &[],
+                    ))
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_tab_list(window, cx)))
+                    .child(crate::tab_overflow::label(open_tabs))
+                    .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY)),
             );
         }
         bar.child(
@@ -2783,6 +2849,7 @@ impl Render for Workspace {
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
+            .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
             .on_action(cx.listener(|ws, _: &FocusNextControl, window, cx| {
                 ws.tab_nav = true;
                 window.focus_next(cx)
@@ -5374,6 +5441,37 @@ impl Workspace {
         self.open_palette_with(PALETTE_PLACEHOLDER, "", window, cx)
     }
 
+    /// The open-tab list (APP_REVIEW_R1 #6): the palette restricted to open tabs, every one of them in tab-bar
+    /// order, the current tab selected. Enter or a click switches to the tab; Esc closes it.
+    fn open_tab_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette_with("Filter open tabs", "", window, cx);
+        let current = self
+            .tab_list_rows(cx)
+            .iter()
+            .position(|t| t.index == self.active);
+        if let Some(p) = self.palette.as_mut() {
+            p.tabs_only = true;
+            p.selected = current.or(Some(0)).filter(|_| self.tabs.len() > 1);
+        }
+        cx.notify();
+    }
+
+    /// Every open tab but Hosts, for the open-tab list (the current one included).
+    fn tab_list_rows(&self, cx: &App) -> Vec<crate::palette::TabRow> {
+        self.tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !matches!(t, Tab::Home))
+            .map(|(i, t)| crate::palette::TabRow {
+                index: i,
+                title: self.tab_title(t, cx),
+                host: self.tab_host(t, cx),
+                env: self.tab_env(t, cx),
+                recency: 0,
+            })
+            .collect()
+    }
+
     /// Opens the one box (UI_SPEC §3.2, §6: ⌘K / Ctrl+Shift+K) with a placeholder and optional starting text.
     fn open_palette_with(
         &mut self,
@@ -5403,12 +5501,19 @@ impl Workspace {
             },
         ));
         let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
-        self.palette = Some(PaletteState { input, selected });
+        self.palette = Some(PaletteState {
+            input,
+            selected,
+            tabs_only: false,
+        });
         cx.notify();
     }
 
     /// Ranked palette rows for `query` and the number that matched (see `palette::items`).
     fn palette_items(&self, query: &str, cx: &App) -> (Vec<PaletteItem>, usize) {
+        if self.palette.as_ref().is_some_and(|p| p.tabs_only) {
+            return crate::palette::tab_inventory(query, &self.tab_list_rows(cx));
+        }
         let tabs = self.palette_tabs(cx);
         let hosts: Vec<&Entry> = self
             .store
@@ -5539,7 +5644,8 @@ impl Workspace {
             .max_h(px(440.0))
             .overflow_hidden();
         // A typed destination that doesn't parse says why, where the connect row would be.
-        if crate::palette::looks_like_connect(&query)
+        if !p.tabs_only
+            && crate::palette::looks_like_connect(&query)
             && let Err(e) = connect::parse(&query)
         {
             list = list.child(
@@ -5708,7 +5814,11 @@ impl Workspace {
                     .px(px(14.0))
                     .py_2()
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child("Nothing matches. Type user@host to connect."),
+                    .child(if p.tabs_only {
+                        "No open tab matches."
+                    } else {
+                        "Nothing matches. Type user@host to connect."
+                    }),
             );
         }
         // R3 P3/P8: hints say only what the keys do now, capitalised like the status bar.
