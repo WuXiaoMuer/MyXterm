@@ -299,3 +299,12 @@ When a page's content changes, update its "Last updated" date (and `dateModified
   image files: Apple and Linux (Tux) are the `apple.svg` and `linux.svg` paths from the `simple-icons` npm package
   16.37.0 (CC0). Simple Icons no longer ships a Microsoft/Windows mark, so Windows uses a generic window glyph drawn
   for this site, not the Microsoft logo. Every footer carries the Apple/Microsoft/Linus Torvalds trademark line.
+
+## Analytics
+Google Analytics 4 (measurement ID `G-H48F0XMTFN`, property "myxterm.org") is optional for visitors:
+`assets/analytics.js` shows a consent banner and loads Google's script only after "Accept". The choice is stored in
+localStorage (`myxterm-analytics`), Global Privacy Control counts as "Decline", "Decline" removes the `_ga*` cookies,
+and Google signals and ad personalisation are off. Every page includes `/assets/analytics.js` (news posts get it
+from the template in `scripts/website/news.py`). The CSP in `_headers` allows only `www.googletagmanager.com` for
+scripts and `*.google-analytics.com`, `*.analytics.google.com` for beacons. If the wording on `/privacy` and in the
+footers changes, keep it true to what the script does.

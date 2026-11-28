@@ -416,6 +416,7 @@ def render_post(post, published, all_slugs, chrome):
   <meta name="twitter:description" content="{s}">
   <meta name="twitter:image" content="{BASE}{img_rel}">
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
 {script}  <script type="application/ld+json">{json_ld(article)}</script>
   <script type="application/ld+json">{json_ld(crumbs)}</script>
 </head>

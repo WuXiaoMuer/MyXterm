@@ -708,3 +708,11 @@ table.stack.stack-4 thead th:first-child { width: 14%; }
 table.stack.stack-4 thead th:nth-child(2) { width: 30%; }
 table.stack.stack-4 thead th:nth-child(3) { width: 20%; }
 table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
+/* Analytics consent banner (assets/analytics.js). Fixed at the bottom; never covers the header. */
+.consent { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: 16px; max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 20px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.consent p { margin: 0; flex: 1 1 320px; font-size: .9375rem; line-height: 1.5; }
+.consent-actions { display: flex; gap: 10px; flex: 0 0 auto; }
+.consent .btn { min-height: 40px; padding: 7px 16px; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link, var(--accent)); text-decoration: underline; cursor: pointer; }
+@media (forced-colors: active) { .consent { border: 2px solid CanvasText; } .linkish { color: LinkText; } }
+@media (max-width: 600px) { .consent { left: 8px; right: 8px; bottom: 8px; } .consent-actions { width: 100%; } .consent .btn { flex: 1 1 0; } }
