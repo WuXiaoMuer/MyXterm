@@ -159,8 +159,13 @@ fn clean_cert(c: &mut myxterm_tlstrust::CertInfo) {
 /// Escapes and caps every string the helper sends before the UI sees it (the helper relays server text).
 fn sanitize(ev: Event) -> Event {
     match ev {
-        Event::Failed { kind, message } => Event::Failed {
+        Event::Failed {
             kind,
+            phase,
+            message,
+        } => Event::Failed {
+            kind,
+            phase,
             message: clean(&message),
         },
         Event::Closed { reason } => Event::Closed {
@@ -816,6 +821,7 @@ mod tests {
     fn helper_text_is_escaped_and_capped_before_the_ui() {
         let ev = sanitize(Event::Failed {
             kind: crate::FailKind::Protocol,
+            phase: crate::FailPhase::Session,
             message: format!("evil\u{202e}txt\n{}", "a".repeat(5000)),
         });
         match ev {

@@ -33,8 +33,9 @@ use gpui::{
     UTF16Selection, Window, canvas, div, point, prelude::*, px, size as gsize,
 };
 use myxterm_rdp::client::{Flush, Outbox};
+use myxterm_rdp::host_security::{HostSecurity, TlsGate};
 use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, SecretText, Security, Stage};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, NlaPolicy, SecretText, Stage};
 use myxterm_rdp::{Client, Rect, Update};
 use myxterm_sessions::{Entry, RDP_PORT};
 use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
@@ -122,6 +123,26 @@ fn pins_path() -> Option<std::path::PathBuf> {
         return None;
     }
     myxterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
+}
+
+/// The per-host record of NLA / accepted TLS, next to the pins (RDP_TLS_GFX_R1 A-1). None in demo mode.
+fn host_security_path() -> Option<std::path::PathBuf> {
+    if std::env::var_os("MYXTERM_DEMO").is_some() {
+        return None;
+    }
+    myxterm_sessions::data_dir().map(|d| d.join("rdp_security.txt"))
+}
+
+fn host_security() -> Option<HostSecurity> {
+    HostSecurity::open(&host_security_path()?).ok()
+}
+
+/// The session's "Require NLA" setting as the engine's policy.
+pub(crate) fn nla_policy(e: &Entry) -> NlaPolicy {
+    match e.desktop.nla {
+        myxterm_sessions::RdpNla::Require => NlaPolicy::Require,
+        myxterm_sessions::RdpNla::Prefer => NlaPolicy::Prefer,
+    }
 }
 
 fn stored_pin(host: &str, port: u16) -> Option<[u8; 32]> {
@@ -344,13 +365,16 @@ impl PasswordGate {
         self.generation == generation && self.nonce == Some(nonce) && !self.rejected
     }
 
-    /// One helper update: `Some((source, nonce))` exactly when the password must be read and sent now.
-    pub(crate) fn on(&mut self, u: &Update) -> Option<(Source, u64)> {
+    /// One helper update: `Some((source, nonce, nla))` exactly when the password may be read now (for NLA, or, after
+    /// the TLS consent, for the Client Info PDU).
+    pub(crate) fn on(&mut self, u: &Update) -> Option<(Source, u64, bool)> {
         match u {
-            Update::Event(Event::NeedPassword { nonce }) if !self.supplied && !self.rejected => {
+            Update::Event(Event::NeedPassword { nonce, nla })
+                if !self.supplied && !self.rejected =>
+            {
                 self.supplied = true;
                 self.nonce = Some(*nonce);
-                Some((self.source, *nonce))
+                Some((self.source, *nonce, *nla))
             }
             Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::Authentication,
@@ -395,6 +419,14 @@ pub(crate) fn settle<R>(
 enum Phase {
     /// Before connecting: credentials, Connect, Open in system client.
     Card,
+    /// The server selected TLS without NLA and this host isn't accepted for that yet (RDP_TLS_GFX_R1 A-1/A-2): the
+    /// helper waits with the verified certificate; nothing secret has been read.
+    TlsConsent {
+        source: Source,
+        nonce: u64,
+        /// This host signed in with NLA before (or has a remembered credential): stronger words.
+        downgrade: bool,
+    },
     Connecting(Stage),
     /// First use: the certificate isn't trusted by the OS. No default button.
     Trust(Box<CertInfo>),
@@ -424,7 +456,13 @@ pub struct RdpView {
     prod: bool,
     /// PROD: when the first Connect press armed; a second within [`PROD_ARM`] connects (UI_SPEC §5).
     armed: Option<std::time::Instant>,
-    tls_only: bool,
+    /// The session's "Require NLA" setting.
+    policy: NlaPolicy,
+    /// The session's "legacy bitmap graphics" setting, and a one-time "Reconnect with legacy graphics".
+    legacy_graphics: bool,
+    legacy_once: bool,
+    /// The ended card offers "Reconnect with legacy graphics".
+    ended_legacy_offer: bool,
     user: gpui::Entity<TextInput>,
     password: gpui::Entity<SecureInput>,
     /// The session's saved credential (label, its user name), used instead of the typed password when ticked.
@@ -555,7 +593,10 @@ impl RdpView {
             port,
             prod,
             armed: None,
-            tls_only: entry.desktop.tls_without_nla,
+            policy: nla_policy(entry),
+            legacy_graphics: entry.desktop.legacy_graphics,
+            legacy_once: false,
+            ended_legacy_offer: false,
             user,
             password,
             use_credential: credential.is_some(),
@@ -789,19 +830,18 @@ impl RdpView {
             return;
         };
         let typed_user = self.user.read(cx).text().trim().to_string();
-        let security = if self.tls_only {
-            Security::TlsOnly
-        } else {
-            Security::Nla
-        };
+        let policy = self.policy;
         // Nothing secret is read here: the typed password stays in its field and the keychain is not touched
-        // until the helper reports a verified certificate (`Event::NeedPassword`, see `supply_password`).
-        let use_credential = security == Security::Nla && self.use_credential;
+        // until the helper reports a verified certificate (`Event::NeedPassword`, see `password_requested`).
+        let use_credential = self.use_credential && self.credential.is_some();
         let user = match (&self.credential, use_credential) {
             (Some((_, _, Some(cred_user))), true) if typed_user.is_empty() => cred_user.clone(),
             _ => typed_user,
         };
-        if security == Security::Nla {
+        // NLA required: credentials are needed up front. Otherwise the server may pick TLS and show its own
+        // sign-in screen, so an empty card is fine (an NLA server is answered with a card, see
+        // `password_requested`).
+        if policy == NlaPolicy::Require {
             let have_secret = if use_credential {
                 self.credential.is_some()
             } else {
@@ -823,7 +863,8 @@ impl RdpView {
         let (width, height) = self.pane_size();
         self.requested = (width, height);
         let pin = stored_pin(&self.host, self.port);
-        self.sequence = Some(myxterm_rdp::Sequence::new(security, pin));
+        self.sequence = Some(myxterm_rdp::Sequence::new(policy, pin));
+        let legacy_graphics = self.legacy_graphics || std::mem::take(&mut self.legacy_once);
         let request = ConnectRequest {
             address_host: self.host.clone(),
             address_port: self.port,
@@ -831,12 +872,11 @@ impl RdpView {
             width,
             height,
             scale: 100,
-            security,
+            policy,
             pin,
             username,
             domain,
-            // Never from the app: a TLS-only session signs in on the remote logon screen (RDP_EMBED_R1 Q3.2).
-            send_password_without_nla: false,
+            legacy_graphics,
         };
         let wake = self.wake.clone();
         match Client::spawn(
@@ -882,12 +922,96 @@ impl RdpView {
         }
     }
 
+    /// "Remember this password" is stored only after an NLA success; on the TLS path it is dropped with a notice.
     fn can_remember(&self) -> bool {
-        self.saved && !self.tls_only && !(self.use_credential && self.credential.is_some())
+        self.saved && !(self.use_credential && self.credential.is_some())
+    }
+
+    /// The helper verified the certificate and asks for the password (`nla`: for CredSSP, else for the Client Info
+    /// PDU). NLA: read it now and send it. TLS without NLA: only for a host the user accepted that for; otherwise
+    /// ask first (consent or downgrade card), nothing read until then.
+    fn password_requested(
+        &mut self,
+        source: Source,
+        nonce: u64,
+        nla: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if nla {
+            let nothing_typed = source == Source::Typed && self.password.read(cx).is_empty();
+            if nothing_typed || self.connect_user.is_empty() {
+                return self.vault_failed(
+                    "This server signs in with Network Level Authentication (NLA): type the user name and \
+                     password, then connect. Nothing was sent."
+                        .into(),
+                    cx,
+                );
+            }
+            return self.supply_password(source, nonce, true, cx);
+        }
+        // The Sequence refused `nla: false` already if the session requires NLA.
+        let seen = host_security()
+            .map(|h| h.get(&self.host, self.port))
+            .unwrap_or(myxterm_rdp::host_security::Seen::None);
+        match myxterm_rdp::host_security::tls_gate(seen, self.credential.is_some()) {
+            TlsGate::Proceed => self.supply_tls(source, nonce, cx),
+            gate => {
+                self.phase = Phase::TlsConsent {
+                    source,
+                    nonce,
+                    downgrade: gate == TlsGate::Downgrade,
+                };
+                cx.notify();
+            }
+        }
+    }
+
+    /// TLS without NLA, accepted for this host: the password (typed or saved) or, with none, an empty answer (the
+    /// server's own sign-in screen).
+    fn supply_tls(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
+        if self.remember && self.can_remember() {
+            self.notice = Some((
+                "Not remembered: without NLA MyXterm can't tell whether the password was right."
+                    .into(),
+                false,
+            ));
+        }
+        if source == Source::Typed && self.password.read(cx).is_empty() {
+            return self.send_password(nonce, Zeroizing::new(String::new()), cx);
+        }
+        self.supply_password(source, nonce, false, cx);
+    }
+
+    /// The consent / downgrade card's answer. `send`: sign in with the password (else the server's screen).
+    fn accept_tls(&mut self, send: bool, cx: &mut Context<Self>) {
+        let Phase::TlsConsent { source, nonce, .. } = self.phase else {
+            return;
+        };
+        if let Some(path) = host_security_path() {
+            let saved =
+                HostSecurity::open(&path).and_then(|mut h| h.accept_tls(&self.host, self.port));
+            if let Err(e) = saved {
+                self.notice = Some((format!("Couldn't save the choice for this host: {e}"), true));
+            }
+        }
+        self.phase = Phase::Connecting(Stage::Negotiating);
+        if send {
+            self.supply_tls(source, nonce, cx);
+        } else {
+            self.send_password(nonce, Zeroizing::new(String::new()), cx);
+        }
+        cx.notify();
     }
 
     /// The helper verified the certificate and asks for the password: read it now (and only now) and send it.
-    fn supply_password(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
+    /// `remember`: a typed password may be held for "Remember this password" (NLA only).
+    fn supply_password(
+        &mut self,
+        source: Source,
+        nonce: u64,
+        remember: bool,
+        cx: &mut Context<Self>,
+    ) {
         match source {
             Source::Typed => {
                 let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
@@ -903,7 +1027,7 @@ impl RdpView {
                         cx,
                     );
                 }
-                if self.can_remember() && self.remember && !password.is_empty() {
+                if remember && self.can_remember() && self.remember && !password.is_empty() {
                     // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
                     self.pending_remember = Some(PendingRemember {
                         username: self.connect_user.clone(),
@@ -1086,13 +1210,24 @@ impl RdpView {
                 self.vault_failed(format!("{e}. The connection was closed."), cx);
                 return;
             }
-            if let Some((source, nonce)) = self.gate.on(&u) {
-                self.supply_password(source, nonce, cx);
+            if let Some((source, nonce, nla)) = self.gate.on(&u) {
+                self.password_requested(source, nonce, nla, cx);
             }
             self.settle_remember(&u, cx);
             match u {
                 Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
                 Update::Event(Event::Connected { width, height, nla }) => {
+                    // An NLA sign-in completed: a later fall to TLS on this host is a downgrade (A-1).
+                    if nla
+                        && let Some(path) = host_security_path()
+                        && let Err(e) = HostSecurity::open(&path)
+                            .and_then(|mut h| h.record_nla(&self.host, self.port))
+                    {
+                        self.notice = Some((
+                            format!("Couldn't record that this host uses NLA: {e}"),
+                            true,
+                        ));
+                    }
                     self.phase = Phase::Connected;
                     self.remote = (width, height);
                     self.nla = nla;
@@ -1109,10 +1244,22 @@ impl RdpView {
                 Update::Event(Event::CertChanged { pinned, presented }) => {
                     self.phase = Phase::Changed { pinned, presented }
                 }
-                Update::Event(Event::Failed { kind, message }) => {
-                    let mut text = myxterm_rdp::fail_text(kind, &message);
-                    let mut summary =
-                        myxterm_rdp::friendly_failure(kind, &message).map(str::to_string);
+                Update::Event(Event::Failed {
+                    kind,
+                    phase,
+                    message,
+                }) => {
+                    let card = myxterm_rdp::failure_card(
+                        kind,
+                        phase,
+                        &message,
+                        myxterm_rdp::CardContext {
+                            policy: self.policy,
+                            legacy_graphics: self.legacy_graphics,
+                        },
+                    );
+                    let mut text = card.details;
+                    let mut summary = Some(card.summary);
                     // A rejected stored secret is never sent again by itself: it is marked rejected (the vault
                     // refuses to release it until it is updated in Credentials) and the card asks for a password.
                     if self.gate.rejected()
@@ -1132,7 +1279,8 @@ impl RdpView {
                         }
                     }
                     self.details_open = false;
-                    self.ended_system_first = myxterm_rdp::prefers_system_client(kind);
+                    self.ended_system_first = card.system_client_first;
+                    self.ended_legacy_offer = card.offer_legacy_graphics;
                     self.phase = Phase::Ended {
                         text,
                         error: true,
@@ -1417,10 +1565,12 @@ impl RdpView {
         } else {
             format!("{}@{}", user.trim(), self.address())
         };
-        let (sec_text, sec_col, sec_warn) = match (&self.phase, self.tls_only) {
+        // Connected: what the connection did (cross-checked by the Sequence), for the whole life of the tab.
+        let (sec_text, sec_col, sec_warn) = match (&self.phase, self.policy) {
             (Phase::Connected, _) if self.nla => ("NLA", color::OK, false),
-            (_, true) => ("TLS only · no NLA", color::WARN, true),
-            _ => ("NLA required", color::TEXT_TERTIARY, false),
+            (Phase::Connected, _) => ("TLS · no NLA", color::WARN, true),
+            (_, NlaPolicy::Require) => ("NLA required", color::TEXT_TERTIARY, false),
+            (_, NlaPolicy::Prefer) => ("NLA preferred", color::TEXT_TERTIARY, false),
         };
         let connected = matches!(self.phase, Phase::Connected);
         let kb = if !connected {
@@ -1608,13 +1758,7 @@ impl RdpView {
 
     fn sign_in_card(&self, cx: &mut Context<Self>) -> gpui::Div {
         let mut body = div().flex().flex_col().gap_2();
-        if self.tls_only {
-            body = body.child(Self::note(
-                "TLS without Network Level Authentication (insecure, chosen for this session). The server's own \
-                 logon screen asks for the password; MyXterm sends none.",
-                color::WARN,
-            ));
-        } else {
+        {
             body = body.child(self.user.clone());
             match &self.credential {
                 Some((_, label, _)) => {
@@ -1652,13 +1796,25 @@ impl RdpView {
             } else {
                 "It is not stored."
             };
-            body = body.child(Self::note(
-                format!(
+            let how = match self.policy {
+                NlaPolicy::Require => {
                     "The password goes only to this computer, inside Network Level Authentication, after its \
-                     certificate is verified. {stored}"
-                ),
-                color::TEXT_TERTIARY,
-            ));
+                     certificate is verified."
+                }
+                NlaPolicy::Prefer => {
+                    "The password goes only to this computer after its certificate is verified, inside Network \
+                     Level Authentication when the server offers it; a server without NLA gets it only after you \
+                     agree for this host. Leave it empty to sign in on the server's own screen (servers without \
+                     NLA)."
+                }
+            };
+            if self.legacy_once {
+                body = body.child(Self::note(
+                    "The next connection uses legacy bitmap graphics (this time only).",
+                    color::TEXT_SECONDARY,
+                ));
+            }
+            body = body.child(Self::note(format!("{how} {stored}"), color::TEXT_TERTIARY));
             if self.prod {
                 body = body.child(Self::note(
                     format!(
@@ -1796,6 +1952,100 @@ impl RdpView {
         self.card_frame("Untrusted certificate".into(), body)
     }
 
+    /// TLS without NLA, first time for this host or after NLA was seen (RDP_TLS_GFX_R1 A-1/A-2). No default button.
+    fn tls_consent_card(
+        &self,
+        source: Source,
+        downgrade: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let has_secret = source == Source::Credential || !self.password.read(cx).is_empty();
+        let mut body = div().flex().flex_col().gap_2();
+        if downgrade {
+            body = body
+                .child(Self::note(
+                    format!(
+                        "{} signed in with Network Level Authentication (NLA) before, and now asks for a sign-in \
+                         without it (it selected TLS only). Nothing was sent.",
+                        self.address()
+                    ),
+                    color::ERROR,
+                ))
+                .child(Self::note(
+                    "If nothing was changed on that server on purpose, something on the network may be \
+                     interfering: cancel. Continue only if you know the server was reconfigured.",
+                    color::WARN,
+                ));
+        } else {
+            body = body
+                .child(Self::note(
+                    format!(
+                        "{} signs in without Network Level Authentication (NLA): it selected TLS only (xrdp, for \
+                         example, works this way). Its certificate was verified. Nothing was sent.",
+                        self.address()
+                    ),
+                    color::TEXT_SECONDARY,
+                ))
+                .child(Self::note(
+                    "Without NLA the password is protected only by that certificate: whoever holds it receives \
+                     the password. MyXterm asks once for this host and port.",
+                    color::WARN,
+                ));
+        }
+        if self.prod {
+            body = body.child(Self::note(
+                format!("PROD: {} is a production host.", self.address()),
+                color::PROD_TEXT,
+            ));
+        }
+        let go = if downgrade {
+            "Continue without NLA anyway"
+        } else {
+            "Continue without NLA"
+        };
+        let mut buttons = div().flex().flex_wrap().gap_2();
+        if has_secret {
+            buttons = buttons
+                .child(
+                    crate::workspace::Workspace::button(
+                        "rdp-tls-send",
+                        "",
+                        if downgrade {
+                            "Continue anyway: sign in with the password"
+                        } else {
+                            "Sign in without NLA with the password"
+                        },
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.accept_tls(true, cx))),
+                )
+                .child(
+                    crate::workspace::Workspace::button(
+                        "rdp-tls-screen",
+                        "",
+                        "Use the server's sign-in screen",
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.accept_tls(false, cx))),
+                );
+        } else {
+            buttons = buttons.child(
+                crate::workspace::Workspace::button("rdp-tls-screen", "", go, false)
+                    .on_click(cx.listener(|this, _, _, cx| this.accept_tls(false, cx))),
+            );
+        }
+        buttons = buttons.child(
+            crate::workspace::Workspace::button("rdp-tls-cancel", "", "Cancel", false)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+        );
+        let title = if downgrade {
+            "This server used NLA before"
+        } else {
+            "No Network Level Authentication"
+        };
+        self.card_frame(title.into(), body.child(buttons))
+    }
+
     fn changed_card(
         &self,
         pinned: &[u8; 32],
@@ -1914,21 +2164,39 @@ impl RdpView {
             cx.notify();
         }));
         let system = self.system_client_button_styled(system_first, cx);
-        let body = body.child(if system_first {
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_2()
-                .child(system)
-                .child(reconnect)
-        } else {
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_2()
-                .child(reconnect)
-                .child(system)
+        let legacy = self.ended_legacy_offer.then(|| {
+            crate::workspace::Workspace::button(
+                "rdp-reconnect-legacy",
+                "refresh",
+                "Reconnect with legacy graphics",
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                // An explicit, one-time choice; the session setting stays as it is.
+                this.legacy_once = true;
+                this.phase = Phase::Card;
+                this.card_error = None;
+                cx.notify();
+            }))
         });
+        let body = body.child(
+            if system_first {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(system)
+                    .child(reconnect)
+            } else {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(reconnect)
+                    .child(system)
+            }
+            .children(legacy),
+        );
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
     }
 }
@@ -2021,6 +2289,9 @@ impl Render for RdpView {
             Phase::Card => Some(self.sign_in_card(cx)),
             Phase::Connecting(s) => Some(self.connecting_card(*s, cx)),
             Phase::Trust(info) => Some(self.trust_card(info, cx)),
+            Phase::TlsConsent {
+                source, downgrade, ..
+            } => Some(self.tls_consent_card(*source, *downgrade, cx)),
             Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
             Phase::Ended {
                 text,
@@ -2299,6 +2570,7 @@ mod tests {
                 Update::Event(Event::Stage(Stage::Authenticating)),
                 Update::Event(Event::Failed {
                     kind: myxterm_rdp::FailKind::Authentication,
+                    phase: myxterm_rdp::FailPhase::CredSsp,
                     message: "logon failure".into(),
                 }),
                 // A late success must not store a password that was already wiped.
@@ -2430,6 +2702,7 @@ mod tests {
             }),
             Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::NlaNotOffered,
+                phase: myxterm_rdp::FailPhase::X224,
                 message: String::new(),
             }),
             Update::Exited(None),
@@ -2442,15 +2715,18 @@ mod tests {
             // Only the helper's request after the certificate is verified releases it, once.
             let mut gate = PasswordGate::new(source);
             assert_eq!(gate.on(&Update::Event(Event::Stage(Stage::Tls))), None);
-            assert_eq!(
-                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
-                Some((source, 9))
-            );
-            assert_eq!(
-                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
-                None,
-                "once per connection"
-            );
+            for nla in [true, false] {
+                let mut gate = PasswordGate::new(source);
+                assert_eq!(
+                    gate.on(&Update::Event(Event::NeedPassword { nonce: 9, nla })),
+                    Some((source, 9, nla))
+                );
+                assert_eq!(
+                    gate.on(&Update::Event(Event::NeedPassword { nonce: 9, nla })),
+                    None,
+                    "once per connection"
+                );
+            }
         }
     }
 
@@ -2458,12 +2734,16 @@ mod tests {
     fn a_rejected_credential_is_never_retried_automatically() {
         let mut gate = PasswordGate::new(Source::Credential);
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword { nonce: 1 })),
-            Some((Source::Credential, 1))
+            gate.on(&Update::Event(Event::NeedPassword {
+                nonce: 1,
+                nla: true
+            })),
+            Some((Source::Credential, 1, true))
         );
         assert_eq!(
             gate.on(&Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::Authentication,
+                phase: myxterm_rdp::FailPhase::CredSsp,
                 message: "logon failure".into(),
             })),
             None
@@ -2471,7 +2751,10 @@ mod tests {
         assert!(gate.rejected());
         // A helper that asks again on the same connection gets nothing: no second keychain read, no resend.
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword { nonce: 2 })),
+            gate.on(&Update::Event(Event::NeedPassword {
+                nonce: 2,
+                nla: true
+            })),
             None
         );
         // A keychain read still running for it is no longer current: it is dropped, not sent.
@@ -2480,10 +2763,14 @@ mod tests {
         let mut gate = PasswordGate::new(Source::Typed);
         gate.on(&Update::Event(Event::Failed {
             kind: myxterm_rdp::FailKind::Authentication,
+            phase: myxterm_rdp::FailPhase::CredSsp,
             message: String::new(),
         }));
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword { nonce: 3 })),
+            gate.on(&Update::Event(Event::NeedPassword {
+                nonce: 3,
+                nla: true
+            })),
             None
         );
     }
@@ -2492,8 +2779,11 @@ mod tests {
     fn a_stale_keychain_read_is_never_sent_to_a_new_attempt() {
         // Attempt 1 asks; its keychain read is slow.
         let mut first = PasswordGate::new(Source::Credential);
-        let (_, nonce) = first
-            .on(&Update::Event(Event::NeedPassword { nonce: 77 }))
+        let (_, nonce, _) = first
+            .on(&Update::Event(Event::NeedPassword {
+                nonce: 77,
+                nla: true,
+            }))
             .unwrap();
         let generation = first.generation();
         assert!(first.is_current(generation, nonce));
@@ -2504,7 +2794,10 @@ mod tests {
             "attempt 1's read must not reach attempt 2"
         );
         // Even once attempt 2's helper asks (another nonce), the old read doesn't match.
-        second.on(&Update::Event(Event::NeedPassword { nonce: 78 }));
+        second.on(&Update::Event(Event::NeedPassword {
+            nonce: 78,
+            nla: false,
+        }));
         assert!(!second.is_current(generation, nonce));
         assert!(!second.is_current(second.generation(), nonce));
         assert!(second.is_current(second.generation(), 78));

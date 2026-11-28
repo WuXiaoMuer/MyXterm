@@ -1,52 +1,70 @@
-//! MyXterm RDP sessions, app side (PROTO-003 first slice, RDP_EMBED_R1).
+//! MyXterm RDP sessions, app side (PROTO-003, RDP_EMBED_R1, RDP_TLS_GFX_R1).
 //!
 //! The protocol engine (IronRDP) does **not** run in the app: each session is a `myxterm-rdp-engine` helper process
 //! (`engines/rdp-engine`, RDP_EMBED_R1 B1). That is also forced by the dependency graph: IronRDP's sspi/picky pin
 //! pre-release `rsa`/`pkcs1` versions that cannot share one lockfile with russh. This crate is what the app links:
 //!
 //! - [`proto`]: the versioned, length-capped pipe protocol (the helper links it too).
+//! - [`negotiation`]: what the X.224 request offers and which server selections are acceptable (helper and tests).
+//! - [`host_security`]: the app's per-host record of NLA / accepted TLS, so a fall to TLS is never silent.
 //! - [`Client`]: spawns and supervises one helper; frames land in a bounded [`Framebuffer`] with damage.
 //! - [`input`]: GPUI key names and mouse positions → RDP scancodes, Unicode events and absolute pointer moves.
 //! - Pin decisions use `myxterm-tlstrust`, shared with FTPS (B2): the helper runs the TLS handshake with MyXterm's
-//!   own verifier, so a changed certificate on a pinned host is a hard stop before CredSSP sends anything.
+//!   own verifier, so a changed certificate on a pinned host is a hard stop before anything secret is sent.
 //!
-//! Security invariants this slice keeps: Standard RDP Security is never offered; NLA is required unless the session
-//! explicitly chooses TLS-only, and then no password is sent unless the caller explicitly asks for it
-//! ([`proto::ConnectRequest::send_password_without_nla`]); the helper asks for the password only after the
-//! certificate is verified and the app checks the order of everything the helper says ([`Sequence`]); no clipboard,
-//! drive, audio or printer channel is registered in the helper. Smart-card sign-in code is in the helper's build
-//! (IronRDP's connector enables `sspi`'s `scard` feature) but unreachable: it only runs with smart-card credentials,
-//! which the helper never creates.
+//! Security invariants: Standard RDP Security is never offered or accepted; a session either requires NLA or
+//! offers NLA and TLS (the server picks, NLA when it can); the helper asks for the password only after the
+//! certificate is verified, on both paths, and on the TLS path the app releases it only after the user accepted TLS
+//! without NLA for that host ([`host_security`]); the app checks the order of everything the helper says
+//! ([`Sequence`]); no clipboard, drive, audio or printer channel is registered in the helper. Smart-card sign-in
+//! code is in the helper's build (IronRDP's connector enables `sspi`'s `scard` feature) but unreachable: it only
+//! runs with smart-card credentials, which the helper never creates.
 
 #![forbid(unsafe_code)]
 
 pub mod client;
 pub mod framebuffer;
+pub mod host_security;
 pub mod input;
+pub mod negotiation;
 pub mod proto;
 pub mod sequence;
 
 pub use client::{Client, ENGINE_NAME, Update, engine_path};
 pub use framebuffer::{Damage, Framebuffer, Rect};
-pub use proto::{ConnectRequest, Event, FailKind, Security, Stage};
+pub use proto::{ConnectRequest, Event, FailKind, FailPhase, NlaPolicy, Stage};
 pub use sequence::Sequence;
 
 /// Scope of RDP pins in the shared pin file (`myxterm_tlstrust::pins`).
 pub const PIN_SCOPE: &str = "rdp";
 
-/// The plain-language line a card shows above the raw error, when the failure has a well-known cause. NTSTATUS
-/// codes from CredSSP: logon failure, wrong password, no such user all mean "wrong user name or password" to the
-/// user (the server doesn't say which, on purpose). A server that needs the graphics pipeline gets the way out.
-pub fn friendly_failure(kind: FailKind, detail: &str) -> Option<&'static str> {
-    if kind == FailKind::GraphicsPipelineRequired {
-        return Some(
-            "This server requires the RDP graphics pipeline (GFX), which MyXterm's RDP tab doesn't support yet. \
-             Open it in the system client instead.",
-        );
-    }
-    if kind != FailKind::Authentication {
-        return None;
-    }
+/// The session settings a failure card words its advice from: the app's own state, never the helper's text
+/// (RDP_TLS_GFX_R1 Q7.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CardContext {
+    pub policy: NlaPolicy,
+    pub legacy_graphics: bool,
+}
+
+/// What an error card shows: a plain headline that names the phase and what happened, the next step, and the raw
+/// text from the helper (under "Details", never the headline).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailureCard {
+    pub summary: String,
+    pub details: String,
+    /// "Open in system client" is the first button (the tab can't do what this server needs).
+    pub system_client_first: bool,
+    /// The card offers "Reconnect with legacy graphics" (an explicit action, never automatic).
+    pub offer_legacy_graphics: bool,
+}
+
+/// The setting names the cards point at (the session editor uses the same words).
+pub const REQUIRE_NLA_SETTING: &str = "In a tab: require Network Level Authentication (NLA)";
+pub const LEGACY_GRAPHICS_SETTING: &str = "In a tab: legacy bitmap graphics (no GFX)";
+
+/// NTSTATUS codes from CredSSP: logon failure, wrong password, no such user all mean "wrong user name or password"
+/// to the user (the server doesn't say which, on purpose).
+fn wrong_credentials(detail: &str) -> bool {
     let d = detail.to_ascii_lowercase();
     const WRONG_CREDENTIALS: &[&str] = &[
         "status_logon_failure",
@@ -56,39 +74,108 @@ pub fn friendly_failure(kind: FailKind, detail: &str) -> Option<&'static str> {
         "status_no_such_user",
         "0xc0000064",
     ];
-    WRONG_CREDENTIALS
-        .iter()
-        .any(|code| d.contains(code))
-        .then_some("Wrong user name or password. Check the keyboard layout and Caps Lock.")
+    WRONG_CREDENTIALS.iter().any(|code| d.contains(code))
 }
 
-/// Whether the ended card's first button is "Open in system client" (the tab can't do what this server needs).
-pub fn prefers_system_client(kind: FailKind) -> bool {
-    kind == FailKind::GraphicsPipelineRequired
-}
-
-/// The error text a card shows for a typed failure.
-pub fn fail_text(kind: FailKind, detail: &str) -> String {
-    let head = match kind {
-        FailKind::Network => "Couldn't reach the computer",
-        FailKind::NlaNotOffered => {
-            "The server doesn't offer Network Level Authentication (NLA), which this session requires. \
-             No password was sent"
-        }
+/// The card for a typed failure from the helper.
+pub fn failure_card(
+    kind: FailKind,
+    phase: FailPhase,
+    detail: &str,
+    ctx: CardContext,
+) -> FailureCard {
+    let require = ctx.policy == NlaPolicy::Require;
+    let interference = "A Windows server normally supports NLA: if this one should, don't change the setting, \
+                        because something on the network may be interfering.";
+    let (what, next): (String, String) = match kind {
+        FailKind::Network => (
+            "couldn't reach the computer".into(),
+            "Check the address, the port and that the computer is on and reachable.".into(),
+        ),
+        FailKind::NlaNotOffered => (
+            "the server selected TLS without NLA (PROTOCOL_SSL), but this session requires NLA. No password was \
+             sent"
+                .into(),
+            format!(
+                "{interference} If this server really has no NLA (xrdp, for example), untick \u{201c}{REQUIRE_NLA_SETTING}\u{201d} in the session's settings."
+            ),
+        ),
         FailKind::StandardSecurityOnly => {
-            "The server only offers Standard RDP Security, which MyXterm refuses (no real server \
-             authentication). No password was sent"
+            let base = "the server selected Standard RDP Security (PROTOCOL_RDP), which MyXterm refuses: it \
+                        doesn't authenticate the server and would expose the password. No password was sent";
+            let next = if require {
+                format!(
+                    "This session requires NLA, so it offered only NLA, and a server without NLA (xrdp, for \
+                     example) then falls back to Standard RDP Security. {interference} If this server has no NLA, \
+                     untick \u{201c}{REQUIRE_NLA_SETTING}\u{201d} so MyXterm also offers TLS."
+                )
+            } else {
+                "On the server, allow TLS: for xrdp set security_layer=tls or negotiate in xrdp.ini; on Windows \
+                 set the RDP security layer to SSL (TLS) or Negotiate."
+                    .into()
+            };
+            (base.into(), next)
         }
-        FailKind::Authentication => "Sign-in failed",
-        FailKind::Tls => "The secure connection failed",
-        FailKind::Protocol => "The server sent something MyXterm can't use",
-        FailKind::Engine => "The RDP engine failed",
-        FailKind::GraphicsPipelineRequired => "The server ended the connection during setup",
+        FailKind::UnsupportedSecurity => (
+            "the server selected a security protocol MyXterm didn't offer or can't use (named under Details). No \
+             password was sent"
+                .into(),
+            "Open it in the system client, or check the server's security settings.".into(),
+        ),
+        FailKind::Authentication if wrong_credentials(detail) => (
+            "wrong user name or password".into(),
+            "Check the keyboard layout and Caps Lock, then reconnect.".into(),
+        ),
+        FailKind::Authentication => (
+            "the server refused the sign-in".into(),
+            "Details say why (a locked or expired account, or no permission to sign in remotely).".into(),
+        ),
+        FailKind::Tls => (
+            "the secure connection failed".into(),
+            "Details say why. Reconnect; if it keeps failing, the server's TLS settings may not fit MyXterm's (TLS \
+             1.2 or newer)."
+                .into(),
+        ),
+        FailKind::Protocol => (
+            "the server sent something MyXterm can't use".into(),
+            "Open it in the system client. Details show what went wrong.".into(),
+        ),
+        FailKind::Engine => (
+            "the RDP engine failed".into(),
+            "Reconnect. Details show what went wrong.".into(),
+        ),
+        FailKind::GraphicsPipelineRequired => (
+            "the server ended the connection: it requires the RDP graphics pipeline (GFX), which is turned off \
+             for this session"
+                .into(),
+            format!(
+                "Untick \u{201c}{LEGACY_GRAPHICS_SETTING}\u{201d} in the session's settings, or open it in the system client."
+            ),
+        ),
+        FailKind::GraphicsPipeline => (
+            "the server's graphics broke a rule MyXterm enforces (named under Details)".into(),
+            "Reconnect with legacy graphics (Windows servers support it), or open it in the system client.".into(),
+        ),
+        FailKind::MemoryLimit => (
+            "the RDP engine reached its memory limit and ended the session".into(),
+            "Use a smaller window, reconnect with legacy graphics, or open it in the system client.".into(),
+        ),
     };
-    if detail.is_empty() {
-        format!("{head}.")
+    let offer_legacy_graphics =
+        !ctx.legacy_graphics && matches!(kind, FailKind::GraphicsPipeline | FailKind::MemoryLimit);
+    let details = if detail.is_empty() {
+        format!("{}: {what}.", phase.label())
     } else {
-        format!("{head}: {detail}")
+        format!("{}: {detail}", phase.label())
+    };
+    FailureCard {
+        summary: format!("{}: {what}. {next}", phase.label()),
+        details,
+        system_client_first: matches!(
+            kind,
+            FailKind::GraphicsPipelineRequired | FailKind::UnsupportedSecurity
+        ),
+        offer_legacy_graphics,
     }
 }
 
@@ -96,30 +183,40 @@ pub fn fail_text(kind: FailKind, detail: &str) -> String {
 mod tests {
     use super::*;
 
-    const WRONG: &str = "Wrong user name or password. Check the keyboard layout and Caps Lock.";
+    const PREFER: CardContext = CardContext {
+        policy: NlaPolicy::Prefer,
+        legacy_graphics: false,
+    };
+    const REQUIRE: CardContext = CardContext {
+        policy: NlaPolicy::Require,
+        legacy_graphics: false,
+    };
 
     #[test]
     fn wrong_credentials_get_a_plain_line() {
-        // The owner's failure, as the engine reports it.
         let detail = "[CredSSP] server error: STATUS_LOGON_FAILURE [0xc000006d]";
-        assert_eq!(
-            friendly_failure(FailKind::Authentication, detail),
-            Some(WRONG)
+        let c = failure_card(
+            FailKind::Authentication,
+            FailPhase::CredSsp,
+            detail,
+            REQUIRE,
         );
         assert_eq!(
-            fail_text(FailKind::Authentication, detail),
-            format!("Sign-in failed: {detail}")
+            c.summary,
+            "NLA sign-in (CredSSP): wrong user name or password. Check the keyboard layout and Caps Lock, then \
+             reconnect."
         );
-        // The code alone, other spellings and the sibling statuses.
+        assert_eq!(c.details, format!("NLA sign-in (CredSSP): {detail}"));
         for d in [
             "error 0xC000006D",
             "status_logon_failure",
             "STATUS_WRONG_PASSWORD [0xc000006a]",
             "STATUS_NO_SUCH_USER",
         ] {
-            assert_eq!(
-                friendly_failure(FailKind::Authentication, d),
-                Some(WRONG),
+            assert!(
+                failure_card(FailKind::Authentication, FailPhase::CredSsp, d, REQUIRE)
+                    .summary
+                    .contains("wrong user name or password"),
                 "{d}"
             );
         }
@@ -134,36 +231,100 @@ mod tests {
             "access denied",
             "",
         ] {
-            assert_eq!(friendly_failure(FailKind::Authentication, d), None, "{d}");
+            let c = failure_card(FailKind::Authentication, FailPhase::CredSsp, d, REQUIRE);
+            assert!(!c.summary.contains("wrong user name"), "{d}");
+            assert!(!c.system_client_first);
         }
-        assert!(!prefers_system_client(FailKind::Authentication));
         // The same words under another kind (a network error quoting a code) are not a sign-in verdict.
-        assert_eq!(
-            friendly_failure(FailKind::Network, "STATUS_LOGON_FAILURE"),
-            None
+        let c = failure_card(
+            FailKind::Network,
+            FailPhase::Connect,
+            "STATUS_LOGON_FAILURE",
+            REQUIRE,
         );
+        assert!(!c.summary.contains("wrong user name"));
+    }
+
+    /// Every card names its phase first, then what happened, then the next step, and never shows the raw
+    /// text as the headline.
+    #[test]
+    fn every_card_names_the_phase_and_a_next_step() {
+        let raw = "decode_send_data_indication: received disconnect provider ultimatum";
+        for kind in [
+            FailKind::Network,
+            FailKind::NlaNotOffered,
+            FailKind::StandardSecurityOnly,
+            FailKind::Authentication,
+            FailKind::Tls,
+            FailKind::Protocol,
+            FailKind::Engine,
+            FailKind::GraphicsPipelineRequired,
+            FailKind::UnsupportedSecurity,
+            FailKind::GraphicsPipeline,
+            FailKind::MemoryLimit,
+        ] {
+            for phase in [FailPhase::X224, FailPhase::Gfx] {
+                let c = failure_card(kind, phase, raw, PREFER);
+                assert!(c.summary.starts_with(phase.label()), "{kind:?}");
+                assert!(
+                    !c.summary.contains(raw),
+                    "{kind:?}: raw text in the headline"
+                );
+                assert!(c.details.contains(raw));
+                // Headline: "<phase>: <what>. <next step>." at least two sentences.
+                assert!(
+                    c.summary.matches(". ").count() >= 1,
+                    "{kind:?}: {}",
+                    c.summary
+                );
+            }
+        }
     }
 
     #[test]
-    fn a_server_that_needs_the_graphics_pipeline_is_sent_to_the_system_client() {
-        let detail =
-            "[decode error] decode_send_data_indication: received disconnect provider ultimatum";
-        let kind = FailKind::GraphicsPipelineRequired;
-        assert_eq!(
-            friendly_failure(kind, detail),
-            Some(
-                "This server requires the RDP graphics pipeline (GFX), which MyXterm's RDP tab doesn't support \
-                 yet. Open it in the system client instead."
-            )
+    fn the_lab_failures_name_what_the_server_selected_and_the_setting() {
+        // xrdp, session requiring NLA: xrdp falls back to Standard RDP Security.
+        let c = failure_card(FailKind::StandardSecurityOnly, FailPhase::X224, "", REQUIRE);
+        assert!(c.summary.starts_with("Security negotiation (X.224): "));
+        assert!(c.summary.contains("PROTOCOL_RDP"));
+        assert!(c.summary.contains(REQUIRE_NLA_SETTING));
+        assert!(
+            c.summary
+                .contains("something on the network may be interfering")
         );
-        assert!(prefers_system_client(kind));
-        // The raw error stays available (shown under Details).
-        assert_eq!(
-            fail_text(kind, detail),
-            format!("The server ended the connection during setup: {detail}")
+        // The same server when the session already offers TLS: advice is for the server, not the setting.
+        let c = failure_card(FailKind::StandardSecurityOnly, FailPhase::X224, "", PREFER);
+        assert!(!c.summary.contains(REQUIRE_NLA_SETTING));
+        assert!(c.summary.contains("security_layer"));
+        // NLA required, the server selected TLS.
+        let c = failure_card(FailKind::NlaNotOffered, FailPhase::X224, "", REQUIRE);
+        assert!(c.summary.contains("PROTOCOL_SSL"));
+        assert!(c.summary.contains(REQUIRE_NLA_SETTING));
+        assert!(c.summary.contains("interfering"));
+    }
+
+    #[test]
+    fn graphics_failures_offer_legacy_graphics_or_the_system_client() {
+        let c = failure_card(FailKind::GraphicsPipeline, FailPhase::Gfx, "x", PREFER);
+        assert!(c.offer_legacy_graphics);
+        assert!(c.summary.starts_with("Graphics pipeline (GFX): "));
+        // Already legacy: no such offer; a server that needs GFX sends you to the setting / system client.
+        let legacy = CardContext {
+            legacy_graphics: true,
+            ..PREFER
+        };
+        let c = failure_card(FailKind::GraphicsPipeline, FailPhase::Gfx, "x", legacy);
+        assert!(!c.offer_legacy_graphics);
+        let c = failure_card(
+            FailKind::GraphicsPipelineRequired,
+            FailPhase::Capabilities,
+            "ultimatum",
+            legacy,
         );
-        // The same ultimatum text under another kind is not this verdict.
-        assert_eq!(friendly_failure(FailKind::Protocol, detail), None);
-        assert!(!prefers_system_client(FailKind::Protocol));
+        assert!(c.system_client_first);
+        assert!(c.summary.contains(LEGACY_GRAPHICS_SETTING));
+        assert!(
+            !failure_card(FailKind::Protocol, FailPhase::Session, "", PREFER).system_client_first
+        );
     }
 }
