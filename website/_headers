@@ -1,6 +1,7 @@
 # Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
 # The site loads nothing from other origins. The only cross-origin request is the Releases API call
-# made by assets/releases.js (/download, /releases) to api.github.com.
+# made by assets/releases.js (/download, /download-windows, /download-macos, /download-linux, /releases) to
+# api.github.com.
 # JSON-LD blocks (<script type="application/ld+json">) are data, not executed, so script-src stays 'self'.
 
 /*

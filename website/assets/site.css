@@ -682,8 +682,16 @@ main > .wrap > h1 { margin-top: 48px; }
 .post-nav a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 600; }
 /* Per-system download buttons (home page). os.js promotes the visitor's own system to primary. */
 .os-downloads { gap: 12px; }
-.btn-os { flex-direction: column; align-items: flex-start; gap: 2px; min-width: 13.5rem; padding: 10px 18px; font-weight: 650; text-align: left; }
-.btn-os .os-formats { font-size: .8125rem; font-weight: 500; opacity: .85; }
+.btn-os { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-width: 13.5rem; padding: 10px 18px 10px 14px; font-weight: 650; text-align: left; }
+.btn-os .os-label { display: flex; flex-direction: column; gap: 2px; }
+/* Platform marks: monochrome, always the surrounding text colour (so the primary button's icon follows its text,
+   and forced-colors mode maps it with the text). */
+.os-icon { flex: 0 0 auto; width: 22px; height: 22px; fill: currentColor; }
+.platform h2 .os-icon { width: 20px; height: 20px; }
+.os-h1 { display: flex; align-items: flex-start; gap: .4em; }
+.os-h1 .os-icon-lg { width: .85em; height: .85em; margin-top: .12em; }.btn-os .os-formats { font-size: .8125rem; font-weight: 500; opacity: .85; }
 .os-more { margin: 0 0 16px; font-size: .9375rem; }
 .download-band .os-downloads { margin-bottom: 12px; }
 @media (max-width: 700px) { .os-downloads { flex-direction: column; align-items: stretch; } .btn-os { min-width: 0; } }
+/* Per-system download pages (/download-windows, /download-macos, /download-linux): one card, full width. */
+.platforms.platforms-one { grid-template-columns: minmax(0, 1fr); max-width: 52rem; }

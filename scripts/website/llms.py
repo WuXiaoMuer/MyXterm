@@ -32,6 +32,9 @@ INDEX = [
     ("Product", [
         ("index.html", "Overview"),
         ("download.html", "Download and build"),
+        ("download-windows.html", "MyXterm for Windows"),
+        ("download-macos.html", "MyXterm for macOS"),
+        ("download-linux.html", "MyXterm for Linux"),
         ("faq.html", "FAQ"),
         ("mobaxterm-alternative.html", "Comparison with MobaXterm"),
         ("ssh-client-mac-linux.html", "SSH and SFTP client for macOS and Linux"),
@@ -52,7 +55,8 @@ INDEX = [
 ]
 # Pages whose main content goes into llms-full.txt, in this order.
 FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.html", "mobaxterm-alternative.html",
-              "download.html", "docs/getting-started.html"]
+              "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
+              "docs/getting-started.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}
 SKIP_IDS = {"release-status", "platforms", "release-list"}
