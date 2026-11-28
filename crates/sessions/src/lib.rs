@@ -451,6 +451,15 @@ pub struct Store {
     folders: Vec<Vec<String>>,
     /// The file was written by a newer MyXterm: shown, never overwritten.
     read_only: bool,
+    /// Changes on every mutation (process-wide unique), so views can cache what they derive from the store.
+    revision: u64,
+}
+
+/// A process-wide unique revision: a reloaded store never reuses the number of the one it replaces.
+fn next_revision() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static REVISION: AtomicU64 = AtomicU64::new(1);
+    REVISION.fetch_add(1, Ordering::Relaxed)
 }
 
 /// One undoable change to the store. Every operation writes the file once (SESSION_TREE_R1 §1.6, F5).
@@ -474,6 +483,11 @@ pub enum Op {
     Ungroup(Vec<String>),
     /// Delete the folder, its sub-folders and every session inside.
     DeleteFolder(Vec<String>),
+    /// Delete sessions by id (the tree's Delete key; undoable like every operation here).
+    DeleteSessions(Vec<String>),
+    /// Several operations as one: one write and one undo (a multi-selection move). If any part is refused,
+    /// nothing changes.
+    Batch(Vec<Op>),
 }
 
 /// The state before an operation; [`Store::undo`] restores it exactly.
@@ -580,6 +594,7 @@ impl Store {
             entries: file.sessions,
             folders,
             read_only: file.version > FILE_VERSION,
+            revision: next_revision(),
         })
     }
 
@@ -590,6 +605,11 @@ impl Store {
 
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    /// Changes whenever the store changes (or is reloaded); equal revisions mean equal content.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn path(&self) -> &Path {
@@ -605,6 +625,7 @@ impl Store {
         entry.origin = Origin::Saved;
         let id = entry.id.clone();
         self.entries.push(entry);
+        self.revision = next_revision();
         self.save()?;
         Ok(id)
     }
@@ -630,6 +651,7 @@ impl Store {
             added += 1;
         }
         if added > 0 {
+            self.revision = next_revision();
             self.save()?;
         }
         Ok((added, dup))
@@ -651,6 +673,7 @@ impl Store {
             origin: Origin::Saved,
             ..entry
         };
+        self.revision = next_revision();
         self.save()?;
         Ok(true)
     }
@@ -666,25 +689,24 @@ impl Store {
 
     /// Distinct folder paths (every prefix included), sorted, for folder pickers and the tree.
     pub fn folders(&self) -> Vec<Vec<String>> {
-        let mut out: Vec<Vec<String>> = Vec::new();
-        for f in &self.folders {
+        // A set, not `Vec::contains`: 10,000 sessions in 800 folders must not cost 10⁷ comparisons (R1 F3).
+        let mut out: std::collections::BTreeSet<&[String]> = std::collections::BTreeSet::new();
+        let paths = self
+            .folders
+            .iter()
+            .map(Vec::as_slice)
+            .chain(self.entries.iter().map(|e| e.folder.as_slice()));
+        for f in paths {
             for n in 1..=f.len() {
-                let p = f[..n].to_vec();
-                if !out.contains(&p) {
-                    out.push(p);
+                if !out.insert(&f[..n]) {
+                    // Every shorter prefix of a known path is known too.
+                    if out.contains(f) {
+                        break;
+                    }
                 }
             }
         }
-        for e in &self.entries {
-            for n in 1..=e.folder.len() {
-                let p = e.folder[..n].to_vec();
-                if !out.contains(&p) {
-                    out.push(p);
-                }
-            }
-        }
-        out.sort();
-        out
+        out.into_iter().map(<[String]>::to_vec).collect()
     }
 
     /// Renames the folder at `path` (last component) for every session inside it, sub-folders included.
@@ -727,12 +749,37 @@ impl Store {
         if self.read_only {
             return Err(Error::ReadOnly(self.path.clone()));
         }
-        let invalid = |s: &str| Err(Error::Invalid(s.to_string()));
         let undo = Undo {
             entries: self.entries.clone(),
             folders: self.folders.clone(),
         };
-        let changed = match op {
+        let changed = match self.apply_in_memory(op) {
+            Ok(changed) => changed,
+            Err(e) => {
+                // A refused part of a batch may follow parts already applied in memory.
+                self.entries = undo.entries;
+                self.folders = undo.folders;
+                return Err(e);
+            }
+        };
+        if !changed {
+            return Ok(None);
+        }
+        self.folders.sort();
+        self.folders.dedup();
+        self.revision = next_revision();
+        if let Err(e) = self.save() {
+            self.entries = undo.entries;
+            self.folders = undo.folders;
+            return Err(e);
+        }
+        Ok(Some(undo))
+    }
+
+    /// The change itself, without saving: `Ok(false)` = nothing to do.
+    fn apply_in_memory(&mut self, op: Op) -> Result<bool, Error> {
+        let invalid = |s: &str| Err(Error::Invalid(s.to_string()));
+        Ok(match op {
             Op::CreateFolder(path) => {
                 let Some((name, parent)) = path.split_last() else {
                     return invalid("Choose where the folder goes.");
@@ -758,7 +805,7 @@ impl Store {
                 }
                 let name = validate_folder_name(&name).map_err(Error::Invalid)?;
                 if path.last() == Some(&name) {
-                    return Ok(None);
+                    return Ok(false);
                 }
                 let mut target = path[..path.len() - 1].to_vec();
                 target.push(name.clone());
@@ -804,7 +851,7 @@ impl Store {
                     return invalid("The target folder no longer exists.");
                 }
                 if path[..path.len() - 1] == parent[..] {
-                    return Ok(None); // dropped on its own parent: no write (R1 §2.2)
+                    return Ok(false); // dropped on its own parent: no write (R1 §2.2)
                 }
                 let mut target = parent.clone();
                 target.push(path[path.len() - 1].clone());
@@ -833,6 +880,29 @@ impl Store {
                     return invalid("That folder no longer exists.");
                 }
                 let at = path.len() - 1;
+                // A sub-folder that would land next to a same-named sibling is refused, never merged (R1 §1.5).
+                let parent = &path[..at];
+                let children: std::collections::BTreeSet<&String> = self
+                    .folders
+                    .iter()
+                    .chain(self.entries.iter().map(|e| &e.folder))
+                    .filter(|p| p.len() > path.len() && p.starts_with(&path))
+                    .map(|p| &p[path.len()])
+                    .collect();
+                for child in children {
+                    let mut target = parent.to_vec();
+                    target.push(child.clone());
+                    if self.folder_exists(&target) {
+                        let at_name = if parent.is_empty() {
+                            "The top level".to_string()
+                        } else {
+                            parent.join(" / ")
+                        };
+                        return Err(Error::Invalid(format!(
+                            "{at_name} already has a folder named \"{child}\"; rename one of them first."
+                        )));
+                    }
+                }
                 for e in &mut self.entries {
                     if e.folder.starts_with(&path) {
                         e.folder.remove(at);
@@ -854,18 +924,19 @@ impl Store {
                 self.folders.retain(|f| !f.starts_with(&path));
                 true
             }
-        };
-        if !changed {
-            return Ok(None);
-        }
-        self.folders.sort();
-        self.folders.dedup();
-        if let Err(e) = self.save() {
-            self.entries = undo.entries;
-            self.folders = undo.folders;
-            return Err(e);
-        }
-        Ok(Some(undo))
+            Op::DeleteSessions(ids) => {
+                let before = self.entries.len();
+                self.entries.retain(|e| !ids.contains(&e.id));
+                self.entries.len() != before
+            }
+            Op::Batch(ops) => {
+                let mut changed = false;
+                for op in ops {
+                    changed |= self.apply_in_memory(op)?;
+                }
+                changed
+            }
+        })
     }
 
     /// Restores the state before an operation, in one write.
@@ -877,6 +948,7 @@ impl Store {
             std::mem::replace(&mut self.entries, undo.entries),
             std::mem::replace(&mut self.folders, undo.folders),
         );
+        self.revision = next_revision();
         if let Err(e) = self.save() {
             (self.entries, self.folders) = redo;
             return Err(e);
@@ -901,6 +973,7 @@ impl Store {
         self.entries.retain(|e| e.id != id);
         let removed = self.entries.len() != before;
         if removed {
+            self.revision = next_revision();
             self.save()?;
         }
         Ok(removed)
@@ -1134,6 +1207,105 @@ mod tests {
             "undo is saved byte for byte"
         );
         assert_eq!(reloaded.folders(), original_folders);
+    }
+
+    #[test]
+    fn a_batch_is_one_write_one_undo_and_all_or_nothing() {
+        let mut s = store_with(
+            "folders-batch",
+            &[
+                ("a", &["A"], None),
+                ("b", &["B", "Fw"], None),
+                ("c", &[], None),
+            ],
+        );
+        s.apply(Op::CreateFolder(path(&["T"]))).expect("create");
+        let original: Vec<Entry> = s.entries().to_vec();
+        let pre_file = std::fs::read_to_string(s.path()).expect("read");
+        let rev = s.revision();
+        let undo = s
+            .apply(Op::Batch(vec![
+                Op::Move {
+                    ids: vec![original[0].id.clone(), original[2].id.clone()],
+                    folder: path(&["T"]),
+                },
+                Op::MoveFolder {
+                    path: path(&["B", "Fw"]),
+                    parent: path(&["T"]),
+                },
+            ]))
+            .expect("batch")
+            .expect("changed");
+        assert_ne!(s.revision(), rev, "a change moves the revision");
+        assert_eq!(
+            s.get(&original[1].id).expect("b").folder,
+            path(&["T", "Fw"])
+        );
+        let bak = std::fs::read_to_string(s.path().with_extension("toml.bak")).expect("bak");
+        assert_eq!(bak, pre_file, "one write for the whole batch");
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+        // A refused part leaves everything as it was, in memory and on disk.
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        let r = s.apply(Op::Batch(vec![
+            Op::Move {
+                ids: vec![original[0].id.clone()],
+                folder: path(&["T"]),
+            },
+            Op::MoveFolder {
+                path: path(&["B"]),
+                parent: path(&["B", "Fw"]),
+            },
+        ]));
+        assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
+        assert_eq!(s.entries(), &original[..]);
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
+        // Deleting sessions is undoable too.
+        let undo = s
+            .apply(Op::DeleteSessions(vec![original[2].id.clone()]))
+            .expect("delete")
+            .expect("changed");
+        assert_eq!(s.entries().len(), 2);
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+    }
+
+    #[test]
+    fn ungroup_refuses_to_merge_a_sub_folder_into_a_same_named_sibling() {
+        let mut s = store_with(
+            "folders-ungroup-clash",
+            &[("a", &["DC", "Fw"], None), ("b", &["Fw"], None)],
+        );
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        let r = s.apply(Op::Ungroup(path(&["DC"])));
+        assert!(
+            matches!(&r, Err(Error::Invalid(m)) if m.contains("Fw")),
+            "{r:?}"
+        );
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
+    }
+
+    #[test]
+    fn folders_lists_every_prefix_once_in_order() {
+        let mut s = store_with(
+            "folders-union",
+            &[
+                ("a", &["B", "x"], None),
+                ("b", &["A"], None),
+                ("c", &["B"], None),
+            ],
+        );
+        s.apply(Op::CreateFolder(path(&["B", "x", "y"])))
+            .expect("create");
+        assert_eq!(
+            s.folders(),
+            vec![
+                path(&["A"]),
+                path(&["B"]),
+                path(&["B", "x"]),
+                path(&["B", "x", "y"])
+            ]
+        );
     }
 
     #[test]

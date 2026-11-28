@@ -77,6 +77,17 @@ icons!(
     "terminal",
     "upload",
     "warning",
+    // Connection-type glyphs: their own family, 16 × 16 grid, stroke 1.5 (Fable SESSION_TREE_R1 §3).
+    "kind-ftp",
+    "kind-local",
+    "kind-mosh",
+    "kind-other",
+    "kind-rdp",
+    "kind-serial",
+    "kind-sftp",
+    "kind-ssh",
+    "kind-telnet",
+    "kind-vnc",
 );
 
 pub struct Assets;

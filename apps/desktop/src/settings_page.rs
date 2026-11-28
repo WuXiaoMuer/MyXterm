@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 15] = [
+pub(crate) const SETTINGS: [SettingDef; 16] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -170,6 +170,21 @@ pub(crate) const SETTINGS: [SettingDef; 15] = [
         synonyms: &["history", "recent", "last used"],
         needs: Needs::Now,
     },
+    SettingDef {
+        id: "lock_arrangement",
+        section: "Hosts",
+        label: "Lock the session tree",
+        help: "No dragging, cut and paste, renaming or deleting in the Sessions sidebar. For shared consoles.",
+        synonyms: &[
+            "arrangement",
+            "drag",
+            "drop",
+            "freeze",
+            "folders",
+            "read only",
+        ],
+        needs: Needs::Now,
+    },
 ];
 
 /// Sections in page order.
@@ -288,6 +303,7 @@ impl Workspace {
             "log_timestamps" => self.log_settings.timestamps != d.logging.timestamps,
             "log_rotate" => self.log_settings.rotate_mb != d.logging.rotate_mb,
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
+            "lock_arrangement" => self.tree.locked != d.lock_arrangement,
             _ => false,
         }
     }
@@ -327,6 +343,12 @@ impl Workspace {
             "log_timestamps" => self.log_settings.timestamps = d.logging.timestamps,
             "log_rotate" => self.log_settings.rotate_mb = d.logging.rotate_mb,
             "log_lock_input" => self.log_settings.lock_input = d.logging.lock_input,
+            "lock_arrangement" => {
+                if self.tree.locked != d.lock_arrangement {
+                    self.toggle_tree_lock(cx);
+                }
+                return;
+            }
             _ => return,
         }
         self.save_settings();
@@ -491,6 +513,15 @@ impl Workspace {
                         ws.save_settings();
                         cx.notify();
                     },
+                )
+                .into_any_element(),
+            "lock_arrangement" => self
+                .switch(
+                    "set-tree-lock",
+                    self.tree.locked,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| ws.toggle_tree_lock(cx),
                 )
                 .into_any_element(),
             "recent" => div()
@@ -844,7 +875,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 15] = [
+const SETTING_RESET_IDS: [&str; 16] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -860,6 +891,7 @@ const SETTING_RESET_IDS: [&str; 15] = [
     "reset-highlight",
     "reset-files",
     "reset-recent",
+    "reset-tree-lock",
 ];
 
 #[cfg(test)]
