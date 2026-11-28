@@ -32,6 +32,7 @@ off; "More info → Run anyway" / "Open Anyway" is acceptable for preview builds
 ## Owner steps
 
 ### 1. SignPath Foundation (Windows, free)
+**Status: application submitted 2026-11-28** (download URL left empty: the download page may only claim SignPath signing once approved).
 1. Go to SignPath's open-source programme page (signpath.org) and apply for the project.
 2. Paste the application text from the section below; repository `https://github.com/adramelech/MyXterm`.
 3. When approved, SignPath gives an organisation ID, a project slug and a CI user API token. Add them as GitHub

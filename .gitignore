@@ -21,3 +21,4 @@ benchmarks/tmp/
 
 # Agent worktrees (local only)
 .claude/worktrees/
+packaging/winget/out/
