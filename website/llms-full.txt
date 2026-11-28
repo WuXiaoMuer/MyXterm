@@ -12,7 +12,7 @@ MyXterm is a free, open-source SSH client and connection manager: saved hosts, t
 
 [View on GitHub](https://github.com/adramelech/MyXterm) · [Build from source](https://myxterm.org/download#build)
 
-PRE-ALPHA Unsigned preview builds for some platforms, or build from source. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested.
+PRE-ALPHA Unsigned preview builds for some platforms, or build from source. Developed and run on macOS (Apple silicon); a Windows preview started on a clean Windows Server 2022; Linux builds in CI, not tested by hand.
 
 Inside the app
 
@@ -141,7 +141,7 @@ MyXterm is pre-alpha. There is no signed release; unsigned preview builds are av
 - **For**: Network, security and systems engineers (NOC, SOC, SRE, sysadmins)
 - **Price**: 0. Free for everyone, no paid edition, no license keys, no account
 - **License**: [Apache-2.0](https://github.com/adramelech/MyXterm/blob/main/LICENSE)
-- **Platforms**: macOS, Windows, Linux. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested
+- **Platforms**: macOS, Windows, Linux. Developed and run on macOS (Apple silicon); a Windows preview started on a clean Windows Server 2022; Linux builds in CI, not tested by hand
 - **Status**: Pre-alpha. No signed release. Unsigned preview builds for some platforms, or build from source.
 - **Language**: Rust; the UI uses GPUI, the GPU UI framework of the Zed editor
 - **First commit**: 2026-11-27
