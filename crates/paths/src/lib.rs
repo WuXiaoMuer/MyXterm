@@ -1,4 +1,4 @@
-//! Where MyXterm keeps its files (APP-101, ADR-0009): the **one** place that knows the per-user profile directories
+//! Where MyXterm keeps its files (APP-101, ADR-0010): the **one** place that knows the per-user profile directories
 //! and portable mode. Every other crate asks this one; `crates/paths/tests/only_resolver.rs` fails the build when
 //! code elsewhere reads `APPDATA`, `XDG_CONFIG_HOME`, `HOME` and friends directly.
 //!

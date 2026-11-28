@@ -616,7 +616,7 @@ impl SshTarget {
             hop.identity_files.push(expand_home(i));
         }
         hop.identity_files.extend(defaults.iter().cloned());
-        // Portable mode: MyXterm's own data/ssh/known_hosts only, never the host computer's (APP-101, ADR-0009).
+        // Portable mode: MyXterm's own data/ssh/known_hosts only, never the host computer's (APP-101, ADR-0010).
         let known = match myxterm_paths::known_hosts_override() {
             Some(own) => {
                 if let Some(dir) = own.parent()
