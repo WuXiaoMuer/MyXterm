@@ -35,6 +35,7 @@ pub fn version_info() -> String {
 fn macos_version() -> String {
     std::process::Command::new("sw_vers")
         .arg("-productVersion")
+        .env_remove("BW_SESSION")
         .output()
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
@@ -51,22 +52,29 @@ impl AboutView {
     }
 }
 
-fn row(label: &'static str, value: impl IntoElement) -> impl IntoElement {
+/// One row of the details card: label column, value, hairline below (DES-007 page conventions).
+fn row(label: &'static str, value: impl IntoElement, last: bool) -> impl IntoElement {
     div()
+        .min_h(px(40.0))
+        .px_4()
+        .py_2()
         .flex()
-        .gap_3()
+        .items_center()
+        .gap_4()
+        .when(!last, |d| d.border_b_1().border_color(c(color::SEPARATOR)))
         .child(
             div()
                 .w(px(120.0))
+                .flex_none()
                 .text_color(c(color::TEXT_TERTIARY))
                 .child(label),
         )
-        .child(value)
+        .child(div().flex_1().min_w_0().child(value))
 }
 
 fn link(id: &'static str, text: &'static str, url: &'static str) -> impl IntoElement {
-    div()
-        .id(id)
+    crate::workspace::focusable(div().id(id))
+        .rounded(px(size::R_SM))
         .text_color(c(color::ACCENT))
         .cursor_pointer()
         .hover(|s| s.underline())
@@ -76,49 +84,163 @@ fn link(id: &'static str, text: &'static str, url: &'static str) -> impl IntoEle
 
 impl Render for AboutView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use crate::workspace::{ButtonKind, Workspace};
         div()
+            .id("about-page")
             .size_full()
-            .bg(c(color::SURFACE))
-            .p_8()
+            .overflow_y_scroll()
+            .bg(c(color::TERMINAL))
             .flex()
-            .flex_col()
-            .gap_3()
+            .justify_center()
             .text_size(px(size::UI_TEXT))
             .text_color(c(color::TEXT))
-            .child(div().text_size(px(22.0)).font_weight(FontWeight::SEMIBOLD).child(NAME))
-            .child(div().text_color(c(color::TEXT_SECONDARY)).child("Remote infrastructure workstation for macOS, Windows and Linux"))
-            .child(div().h(px(8.0)))
-            .child(row("Version", div().font_family(crate::theme::MONO_FONT).child(format!("{} ({})", version(), commit()))))
-            .child(row("Updates", div().text_color(c(color::TEXT_SECONDARY)).child("Update checks arrive with the first public release (opt-in, signed, no tracking)")))
-            .child(row("Developed by", div().child(DEVELOPER)))
-            .child(row("Contact", link("about-mail", EMAIL, "mailto:p.s.adramelech@gmail.com")))
-            .child(row("Website", link("about-web", WEBSITE, WEBSITE)))
-            .child(row("Source code", link("about-repo", REPOSITORY, REPOSITORY)))
-            .child(row("License", div().child(LICENSE)))
-            .child(div().h(px(8.0)))
-            .child(div().text_color(c(color::OK)).child(STATEMENT))
-            .child(div().text_color(c(color::TEXT_TERTIARY)).child(
-                "Report a bug: GitHub issues · Report a security issue: see SECURITY.md (private advisories). Third-party licences: THIRD_PARTY_LICENSES.md",
-            ))
-            .child(div().h(px(8.0)))
             .child(
                 div()
-                    .id("copy-version")
-                    .w(px(220.0))
-                    .px_3()
-                    .py_1()
-                    .border_1()
-                    .border_color(c(color::CONTROL_BORDER))
-                    .rounded(px(4.0))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(color::HOVER)))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(version_info()));
-                        this.copied = true;
-                        cx.notify();
-                    }))
-                    .child(if self.copied { "Copied ✓" } else { "Copy version info" }),
+                    .w(px(600.0))
+                    .max_w_full()
+                    .px_6()
+                    .pt(px(48.0))
+                    .pb_8()
+                    .flex()
+                    .flex_col()
+                    .gap_5()
+                    // Header: mark, name, tagline, version tag.
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_4()
+                            .child(
+                                div()
+                                    .size(px(56.0))
+                                    .flex_none()
+                                    .rounded(px(size::R_XL))
+                                    .bg(c(color::ACCENT_FILL))
+                                    .shadow(crate::theme::elevation(2))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .font_family(crate::theme::MONO_FONT)
+                                    .text_size(px(22.0))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(c(color::ON_ACCENT))
+                                    .child(">_"),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .text_size(px(24.0))
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .child(NAME),
+                                            )
+                                            .child(crate::workspace::plate(
+                                                format!("v{}", version()),
+                                                color::ACCENT,
+                                                false,
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_color(c(color::TEXT_SECONDARY))
+                                            .child("Remote infrastructure workstation for macOS, Windows and Linux"),
+                                    ),
+                            ),
+                    )
+                    // The promise.
+                    .child(
+                        div()
+                            .px_4()
+                            .py_3()
+                            .rounded(px(size::R_LG))
+                            .bg(crate::theme::tint(color::OK))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .text_color(c(color::OK))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(crate::assets::icon("check", 16.0, color::OK))
+                            .child(STATEMENT),
+                    )
+                    // Details card.
+                    .child(
+                        div()
+                            .rounded(px(size::R_LG))
+                            .bg(c(color::SURFACE))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .shadow(crate::theme::elevation(1))
+                            .flex()
+                            .flex_col()
+                            .child(row(
+                                "Version",
+                                div()
+                                    .font_family(crate::theme::MONO_FONT)
+                                    .child(format!("{} ({})", version(), commit())),
+                                false,
+                            ))
+                            .child(row(
+                                "Updates",
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child("Arrive with the first public release: opt-in, signed, no tracking"),
+                                false,
+                            ))
+                            .child(row("Developed by", div().font_weight(FontWeight::MEDIUM).child(DEVELOPER), false))
+                            .child(row("Contact", link("about-mail", EMAIL, "mailto:p.s.adramelech@gmail.com"), false))
+                            .child(row("Website", link("about-web", WEBSITE, WEBSITE), false))
+                            .child(row("Source code", link("about-repo", REPOSITORY, REPOSITORY), false))
+                            .child(row("License", div().child(LICENSE), true)),
+                    )
+                    // Actions.
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                Workspace::button_kind(
+                                    "copy-version",
+                                    if self.copied { "check" } else { "copy" },
+                                    if self.copied { "Copied" } else { "Copy version info" },
+                                    ButtonKind::Secondary,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(version_info()));
+                                    this.copied = true;
+                                    cx.notify();
+                                })),
+                            )
+                            .child(
+                                Workspace::button_kind("about-issues", "status-error", "Report an issue", ButtonKind::Ghost)
+                                    .on_click(|_, _, cx| cx.open_url("https://github.com/adramelech/MyXterm/issues")),
+                            ),
+                    )
+                    // What "Copy version info" copied, shown once it has (R2 #17): a plain mono paragraph, no third
+                    // container treatment, and no repeat of the table above until it is asked for.
+                    .when(self.copied, |d| {
+                        d.child(
+                            div()
+                                .font_family(crate::theme::MONO_FONT)
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(version_info()),
+                        )
+                    })
+                    .child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child("Security issues: SECURITY.md (private advisories). Third-party licences: THIRD_PARTY_LICENSES.md (JetBrains Mono, OFL-1.1)."),
+                    ),
             )
-            .child(div().font_family(crate::theme::MONO_FONT).text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT_TERTIARY)).child(version_info()))
     }
 }

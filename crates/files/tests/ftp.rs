@@ -1,0 +1,483 @@
+//! The engine over FTP (PROTO-006, FTP_COMMANDER_R1 §3 Q1 and acceptance tests 11, 18, 20, 21 in their engine
+//! part): the same integrity layer as SFTP, degraded honestly. Against the in-process mock server only (loopback,
+//! plain FTP, no external host, no Docker); real servers are not verified here.
+
+mod ftp_mock;
+
+use ftp_mock::{Mock, Opts};
+use myxterm_files::{
+    Commit, ConflictChoice, Event, Files, FolderSummary, FtpSource, Verified, is_temp_name,
+};
+use myxterm_ftp::{Config, Credentials, Password, Security};
+use sha2::Digest;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
+
+struct Harness {
+    files: Files,
+    rx: mpsc::Receiver<Event>,
+    mock: Mock,
+    dir: PathBuf,
+}
+
+impl Harness {
+    fn start(tag: &str, opts: Opts) -> Harness {
+        let mock = Mock::spawn(opts);
+        let dir = std::env::temp_dir().join(format!("mx-ftp-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("local")).expect("mkdir");
+        let dir = dir.canonicalize().expect("canonical");
+        let mut config = Config::new("127.0.0.1", Security::Unencrypted);
+        config.port = mock.addr.port();
+        config.reply_timeout = Duration::from_secs(5);
+        config.data_timeout = Duration::from_secs(5);
+        let source = FtpSource {
+            config,
+            credentials: Credentials::User {
+                user: "tester".into(),
+                password: Password::from_slice(b"pw-for-tests"),
+                account: None,
+            },
+        };
+        let (tx, rx) = mpsc::channel();
+        let files = Files::start_ftp(source, "tester@mock", move |e| {
+            let _ = tx.send(e);
+        });
+        let h = Harness {
+            files,
+            rx,
+            mock,
+            dir,
+        };
+        match h.next() {
+            Event::Ready { home } => assert_eq!(home, "/"),
+            other => panic!("expected Ready, got {other:?}"),
+        }
+        h
+    }
+
+    /// The next event that isn't progress.
+    fn next(&self) -> Event {
+        loop {
+            let e = self
+                .rx
+                .recv_timeout(Duration::from_secs(20))
+                .expect("event in time");
+            if !matches!(
+                e,
+                Event::TransferProgress { .. } | Event::FolderProgress { .. }
+            ) {
+                return e;
+            }
+        }
+    }
+
+    fn done(&self) -> (String, Verified, Commit) {
+        match self.next() {
+            Event::TransferDone {
+                local_or_remote,
+                verified,
+                commit,
+                ..
+            } => (local_or_remote, verified, commit),
+            other => panic!("expected TransferDone, got {other:?}"),
+        }
+    }
+
+    fn local_file(&self, name: &str, data: &[u8]) -> PathBuf {
+        let p = self.dir.join(name);
+        std::fs::write(&p, data).expect("write");
+        p
+    }
+
+    fn local(&self) -> PathBuf {
+        self.dir.join("local")
+    }
+
+    /// Temporary or set-aside names left on the server.
+    fn leftovers(&self) -> Vec<String> {
+        self.mock
+            .file_names()
+            .into_iter()
+            .filter(|p| is_temp_name(p.rsplit('/').next().unwrap_or("")))
+            .collect()
+    }
+
+    fn sent(&self, verb: &str) -> Vec<String> {
+        self.mock
+            .log()
+            .into_iter()
+            .filter(|l| l.starts_with(verb))
+            .collect()
+    }
+}
+
+impl Drop for Harness {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn sha256_hex(data: &[u8]) -> String {
+    sha2::Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn data(n: usize) -> Vec<u8> {
+    (0..n).map(|i| (i % 251) as u8).collect()
+}
+
+#[test]
+fn upload_and_download_round_trip_verified_by_sha256_where_the_server_has_hash() {
+    let h = Harness::start("sha", Opts::with_hash());
+    for (name, bytes) in [
+        ("empty", Vec::new()),
+        ("one", vec![7u8]),
+        ("big.bin", data(700_000)),
+    ] {
+        let src = h.local_file(name, &bytes);
+        h.files.upload(src, "/");
+        let (at, verified, commit) = h.done();
+        assert_eq!(at, format!("/{name}"));
+        assert_eq!(
+            verified,
+            Verified::ByName {
+                sha256: Some(sha256_hex(&bytes)),
+                checksum_unavailable: None
+            },
+            "an FTP upload is checked by name: {name}"
+        );
+        assert_eq!(verified.label(), "SHA-256 verified (checked by name)");
+        assert_eq!(
+            commit,
+            Commit::Rename,
+            "probe then RNTO: checked just before, not guaranteed"
+        );
+        assert_eq!(h.mock.file(at.as_bytes()).expect("on the server"), bytes);
+
+        h.files.download(format!("/{name}"), h.local());
+        let (at, verified, commit) = h.done();
+        assert_eq!(commit, Commit::Local);
+        assert_eq!(verified, Verified::Sha256(sha256_hex(&bytes)));
+        assert_eq!(std::fs::read(at).expect("downloaded"), bytes);
+    }
+    assert!(h.leftovers().is_empty(), "{:?}", h.leftovers());
+    // The temporary name was 128 random bits, probed, then renamed; MFMT kept the time.
+    let stor = h.sent("STOR");
+    assert!(
+        stor.iter()
+            .all(|l| is_temp_name(l.rsplit('/').next().unwrap())),
+        "{stor:?}"
+    );
+    assert!(!h.sent("MFMT").is_empty());
+    assert!(h.sent("XMD5").is_empty() && h.sent("XCRC").is_empty());
+
+    h.files.list("/", 4);
+    match h.next() {
+        Event::Listing {
+            generation: 4,
+            entries,
+            ..
+        } => assert!(
+            entries
+                .iter()
+                .any(|e| e.name == "big.bin" && e.size == 700_000)
+        ),
+        other => panic!("expected a listing, got {other:?}"),
+    }
+}
+
+#[test]
+fn without_a_checksum_command_it_is_size_verified_and_says_why() {
+    let h = Harness::start("size", Opts::default());
+    let bytes = data(70_000);
+    h.files.upload(h.local_file("s.bin", &bytes), "/");
+    let (_, verified, _) = h.done();
+    match &verified {
+        Verified::ByName {
+            sha256: None,
+            checksum_unavailable: Some(why),
+        } => assert!(why.contains("SHA-256"), "{why}"),
+        other => panic!("expected size verified by name, got {other:?}"),
+    }
+    assert_eq!(verified.label(), "size verified (checked by name)");
+    h.files.download("/s.bin", h.local());
+    let (at, verified, _) = h.done();
+    assert!(
+        matches!(
+            verified,
+            Verified::Size {
+                checksum_unavailable: Some(_)
+            }
+        ),
+        "{verified:?}"
+    );
+    assert_eq!(std::fs::read(at).expect("read"), bytes);
+    assert!(h.sent("HASH").is_empty() && h.sent("XSHA256").is_empty());
+}
+
+#[test]
+fn an_existing_name_is_a_conflict_and_each_answer_lands_right() {
+    let h = Harness::start("conflict", Opts::default());
+    h.mock.add_file(b"/c.txt", b"old");
+    let src = h.local_file("c.txt", b"mine!");
+    let id = h.files.upload(src.clone(), "/");
+    match h.next() {
+        Event::Conflict {
+            id: cid,
+            target,
+            local_size,
+            remote_size,
+            ..
+        } => assert_eq!(
+            (cid, target.as_str(), local_size, remote_size),
+            (id, "/c.txt", 5, 3)
+        ),
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+    assert!(
+        h.sent("STOR").is_empty(),
+        "nothing is written before the answer"
+    );
+    h.files.resolve(id, ConflictChoice::Skip, false);
+    assert!(matches!(h.next(), Event::TransferSkipped { .. }));
+    assert_eq!(h.mock.file(b"/c.txt").unwrap(), b"old");
+
+    let id = h.files.upload(src.clone(), "/");
+    assert!(matches!(h.next(), Event::Conflict { .. }));
+    h.files.resolve(id, ConflictChoice::Rename, false);
+    let (at, _, commit) = h.done();
+    assert_eq!((at.as_str(), commit), ("/c (1).txt", Commit::Rename));
+    assert_eq!(h.mock.file(b"/c.txt").unwrap(), b"old");
+
+    // Overwrite: one RNTO over the old file (this server allows it), not claimed atomic.
+    let id = h.files.upload(src, "/");
+    assert!(matches!(h.next(), Event::Conflict { .. }));
+    h.files.resolve(id, ConflictChoice::Overwrite, false);
+    let (_, _, commit) = h.done();
+    assert_eq!(commit, Commit::RenameOver);
+    assert_eq!(h.mock.file(b"/c.txt").unwrap(), b"mine!");
+    assert!(h.leftovers().is_empty(), "{:?}", h.leftovers());
+}
+
+#[test]
+fn a_server_that_wont_rename_over_a_file_gets_the_old_one_put_aside() {
+    let h = Harness::start(
+        "aside",
+        Opts {
+            rnto_overwrites: false,
+            ..Opts::default()
+        },
+    );
+    h.mock.add_file(b"/r.txt", b"original");
+    h.files
+        .set_conflict_policy(myxterm_files::ConflictPolicy::Overwrite);
+    h.files.upload(h.local_file("r.txt", b"replacement"), "/");
+    let (_, _, commit) = h.done();
+    assert_eq!(commit, Commit::ReplaceFallback);
+    assert_eq!(h.mock.file(b"/r.txt").unwrap(), b"replacement");
+    assert!(h.leftovers().is_empty(), "{:?}", h.leftovers());
+}
+
+/// R1 acceptance 20 (engine part): a file that appears at the target while the upload runs (this server's RNTO
+/// would overwrite it silently) is caught by the probe before the rename and asked about again.
+#[test]
+fn a_target_that_appears_during_the_upload_is_not_overwritten() {
+    let h = Harness::start(
+        "appear",
+        Opts {
+            plant_on_temp_stor: Some((b"/late.txt".to_vec(), b"someone else's".to_vec())),
+            ..Opts::default()
+        },
+    );
+    let id = h.files.upload(h.local_file("late.txt", b"mine"), "/");
+    match h.next() {
+        Event::Conflict {
+            id: cid, target, ..
+        } => assert_eq!((cid, target.as_str()), (id, "/late.txt")),
+        other => panic!("expected the question again, got {other:?}"),
+    }
+    h.files.resolve(id, ConflictChoice::Skip, false);
+    assert!(matches!(h.next(), Event::TransferSkipped { .. }));
+    assert_eq!(h.mock.file(b"/late.txt").unwrap(), b"someone else's");
+    assert!(
+        h.sent("RNTO").is_empty(),
+        "the upload was never renamed over it"
+    );
+    assert!(h.leftovers().is_empty(), "{:?}", h.leftovers());
+}
+
+/// R1 B1 / acceptance 11: CR, LF and NUL in a name are refused locally; no command line carries them.
+#[cfg(unix)]
+#[test]
+fn names_with_line_breaks_are_refused_before_anything_is_sent() {
+    let h = Harness::start("crlf", Opts::default());
+    let before = h.mock.raw_log().len();
+    let evil = h.local_file("evil\r\nDELE keep.txt", b"x");
+    h.mock.add_file(b"/keep.txt", b"precious");
+    h.files.upload(evil, "/");
+    match h.next() {
+        Event::TransferFailed { message, .. } => {
+            assert!(message.contains("line break"), "{message}")
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    h.files.operate(
+        "/",
+        myxterm_files::Op::Rename {
+            from: "keep.txt".into(),
+            to: "a\nDELE keep.txt".into(),
+        },
+        1,
+    );
+    assert!(matches!(h.next(), Event::OperationFailed { .. }));
+    assert!(matches!(h.next(), Event::Listing { generation: 1, .. }));
+    let sent = &h.mock.raw_log()[before..];
+    assert!(
+        sent.iter()
+            .all(|l| !l.contains(&b'\r') && !l.contains(&b'\n')),
+        "{sent:?}"
+    );
+    assert!(
+        sent.iter()
+            .all(|l| !l.starts_with(b"DELE") && !l.starts_with(b"STOR")),
+        "{:?}",
+        h.mock.log()
+    );
+    assert_eq!(h.mock.file(b"/keep.txt").unwrap(), b"precious");
+}
+
+/// R1 B6 / acceptance 21 (engine part): a server without RNFR/RNTO gets a typed "needs an explicit in-place write"
+/// result and nothing is written; the in-place write runs only when asked for, and says what it was.
+#[test]
+fn without_rename_an_upload_needs_an_explicit_in_place_write() {
+    let h = Harness::start(
+        "direct",
+        Opts {
+            rename: false,
+            ..Opts::with_hash()
+        },
+    );
+    let fw = h.local_file("fw.bin", &data(300_000));
+    let id = h.files.upload(fw.clone(), "/");
+    match h.next() {
+        Event::NeedsDirectWrite {
+            id: nid,
+            target,
+            reason,
+            ..
+        } => {
+            assert_eq!((nid, target.as_str()), (id, "/fw.bin"));
+            assert!(reason.contains("rename"), "{reason}");
+        }
+        other => panic!("expected NeedsDirectWrite, got {other:?}"),
+    }
+    assert!(h.sent("STOR").is_empty(), "nothing was written");
+    assert!(h.mock.file_names().is_empty());
+
+    // The user chose it: straight onto the final name, verified by name, reported as Direct.
+    h.files.upload_direct(fw.clone(), "/");
+    let (at, verified, commit) = h.done();
+    assert_eq!((at.as_str(), commit), ("/fw.bin", Commit::Direct));
+    assert_eq!(
+        verified,
+        Verified::ByName {
+            sha256: Some(sha256_hex(&data(300_000))),
+            checksum_unavailable: None
+        }
+    );
+    assert_eq!(h.sent("STOR"), ["STOR /fw.bin"]);
+
+    // An existing file is still a question first.
+    let id = h.files.upload_direct(fw, "/");
+    assert!(matches!(h.next(), Event::Conflict { .. }));
+    h.files.resolve(id, ConflictChoice::Skip, false);
+    assert!(matches!(h.next(), Event::TransferSkipped { .. }));
+    assert_eq!(h.sent("STOR").len(), 1);
+}
+
+/// Cancel mid-upload: the short temporary file is removed by name, nothing reaches the final name, and the same
+/// login keeps working (the upload is ended cleanly, not by dropping the connection).
+#[test]
+fn cancelling_an_upload_leaves_nothing_and_the_connection_keeps_working() {
+    // The server reads slowly, so the cancel always lands mid-upload (a fast CI runner finished 128 MiB over
+    // loopback before the first progress event).
+    let h = Harness::start(
+        "cancel",
+        Opts {
+            slow_stor: Some(Duration::from_millis(5)),
+            ..Opts::default()
+        },
+    );
+    let big = h.dir.join("big.bin");
+    std::fs::File::create(&big)
+        .and_then(|f| f.set_len(128 << 20))
+        .expect("sparse file");
+    let id = h.files.upload(big, "/");
+    loop {
+        match h.rx.recv_timeout(Duration::from_secs(20)).expect("event") {
+            Event::TransferProgress { id: p, .. } if p == id => break,
+            Event::TransferDone { .. } => panic!("finished before it could be cancelled"),
+            _ => {}
+        }
+    }
+    h.files.cancel(id);
+    assert!(matches!(h.next(), Event::TransferCancelled { .. }));
+    assert!(h.mock.file(b"/big.bin").is_none());
+    assert!(h.leftovers().is_empty(), "{:?}", h.leftovers());
+    let logins = h.sent("USER").len();
+    h.files.list("/", 9);
+    assert!(matches!(h.next(), Event::Listing { generation: 9, .. }));
+    assert_eq!(h.sent("USER").len(), logins, "no second login was needed");
+}
+
+#[test]
+fn folders_copy_both_ways_over_ftp() {
+    let h = Harness::start("tree", Opts::default());
+    let src = h.dir.join("site");
+    std::fs::create_dir_all(src.join("empty")).expect("mkdir");
+    std::fs::create_dir_all(src.join("css")).expect("mkdir");
+    std::fs::write(src.join("index.html"), b"<p>hi</p>").expect("write");
+    std::fs::write(src.join("css/a.css"), b"p{}").expect("write");
+    h.files.upload(src, "/");
+    let s: FolderSummary = match h.next() {
+        Event::FolderDone { at, summary, .. } => {
+            assert_eq!(at, "/site");
+            summary
+        }
+        other => panic!("expected FolderDone, got {other:?}"),
+    };
+    assert!(s.complete(), "{s:?}");
+    assert_eq!((s.files, s.folders), (2, 3), "{s:?}");
+    assert!(h.mock.is_dir(b"/site/empty"));
+    assert_eq!(h.mock.file(b"/site/css/a.css").unwrap(), b"p{}");
+
+    h.files.download_batch(vec!["/site".into()], h.local());
+    let s = match h.next() {
+        Event::FolderDone { summary, .. } => summary,
+        other => panic!("expected FolderDone, got {other:?}"),
+    };
+    assert!(s.complete(), "{s:?}");
+    let l = h.local().join("site");
+    assert_eq!(std::fs::read(l.join("css/a.css")).unwrap(), b"p{}");
+    assert!(l.join("empty").is_dir());
+    assert!(no_temp_files(&h.dir) && h.leftovers().is_empty());
+}
+
+fn no_temp_files(dir: &Path) -> bool {
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            if is_temp_name(&e.file_name().to_string_lossy()) {
+                return false;
+            }
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                stack.push(e.path());
+            }
+        }
+    }
+    true
+}

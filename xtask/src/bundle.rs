@@ -1,4 +1,6 @@
-//! `cargo xtask bundle-macos`: builds the release binary and wraps it in `target/release/MyXterm.app`.
+//! `cargo xtask bundle-macos [--fast]`: builds the binary and wraps it in `target/<profile>/MyXterm.app`.
+//! `release` = shipping build (fat LTO, 1 CGU, ~75 s after any change); `fast` = everyday build (no LTO, 16 CGUs,
+//! incremental, ~2 s after a one-file change).
 //! Identity values mirror docs/PROJECT_INFO.md. Unsigned until a Developer ID exists (owner gate).
 
 use std::path::Path;
@@ -6,7 +8,7 @@ use std::process::Command;
 
 const BUNDLE_ID: &str = "org.myxterm.MyXterm";
 
-pub fn macos(root: &Path) -> Result<String, String> {
+pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     let version = workspace_version(root)?;
     let commit = Command::new("git")
         .args(["rev-parse", "--short", "HEAD"])
@@ -16,15 +18,16 @@ pub fn macos(root: &Path) -> Result<String, String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_else(|| "unknown".into());
     let status = Command::new("cargo")
-        .args(["build", "--release", "-p", "myxterm-desktop"])
+        .args(["build", "--profile", profile, "-p", "myxterm-desktop"])
         .env("MYXTERM_COMMIT", &commit)
         .current_dir(root)
         .status()
         .map_err(|e| format!("cargo: {e}"))?;
     if !status.success() {
-        return Err("release build failed".into());
+        return Err(format!("{profile} build failed"));
     }
-    let app = root.join("target/release/MyXterm.app");
+    let out = root.join("target").join(profile);
+    let app = out.join("MyXterm.app");
     let macos = app.join("Contents/MacOS");
     let resources = app.join("Contents/Resources");
     if app.exists() {
@@ -32,7 +35,7 @@ pub fn macos(root: &Path) -> Result<String, String> {
     }
     std::fs::create_dir_all(&macos).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&resources).map_err(|e| e.to_string())?;
-    std::fs::copy(root.join("target/release/myxterm"), macos.join("MyXterm"))
+    std::fs::copy(out.join("myxterm"), macos.join("MyXterm"))
         .map_err(|e| format!("copy binary: {e}"))?;
     for doc in ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"] {
         let _ = std::fs::copy(root.join(doc), resources.join(doc));
@@ -43,7 +46,7 @@ pub fn macos(root: &Path) -> Result<String, String> {
     )
     .map_err(|e| e.to_string())?;
     Ok(format!(
-        "built {} ({version}, {commit}); unsigned",
+        "built {} ({version}, {commit}, {profile}); unsigned",
         app.display()
     ))
 }

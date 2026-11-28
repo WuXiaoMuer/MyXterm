@@ -6,7 +6,10 @@
 
 #![forbid(unsafe_code)]
 
+pub mod demo;
 pub mod mobaxterm;
+pub mod putty;
+pub mod securecrt;
 pub mod ssh_config;
 
 use serde::{Deserialize, Serialize};
@@ -21,7 +24,258 @@ pub enum Origin {
     SshConfig,
 }
 
+/// Session type (the icon row of the session editor). Only types that really work are listed; new ones are
+/// added together with their transport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    #[default]
+    Ssh,
+    /// Local shell on this machine (`host` unused).
+    Local,
+    /// Serial console (`serial` holds the port and line settings; `host` unused).
+    Serial,
+    /// Telnet (cleartext): `host`, and `port` (default 23).
+    Telnet,
+    /// Remote Desktop, opened in the system client (SESS-111): `host`, `user`, `port` (default 3389), `desktop`.
+    Rdp,
+    /// VNC, opened in the system viewer (SESS-111): `host`, `port` (default 5900), `desktop`.
+    Vnc,
+    /// Mosh through the external `mosh` client (PROTO-002): `host`, `user`, `port` (the SSH port, default 22).
+    Mosh,
+}
+
+impl Kind {
+    pub fn is_default(&self) -> bool {
+        *self == Kind::Ssh
+    }
+
+    /// Display name ("SSH", "RDP" …).
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Ssh => "SSH",
+            Kind::Local => "Local shell",
+            Kind::Serial => "Serial",
+            Kind::Telnet => "Telnet",
+            Kind::Rdp => "RDP",
+            Kind::Vnc => "VNC",
+            Kind::Mosh => "Mosh",
+        }
+    }
+
+    /// RDP or VNC: opened in an external client, never in a terminal tab.
+    pub fn is_remote_desktop(self) -> bool {
+        matches!(self, Kind::Rdp | Kind::Vnc)
+    }
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// Default telnet port.
+pub const TELNET_PORT: u16 = 23;
+/// Default Remote Desktop port.
+pub const RDP_PORT: u16 = 3389;
+/// Default VNC port (display :0).
+pub const VNC_PORT: u16 = 5900;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Parity {
+    #[default]
+    None,
+    Odd,
+    Even,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Flow {
+    #[default]
+    None,
+    /// Hardware flow control.
+    RtsCts,
+    /// Software flow control.
+    XonXoff,
+}
+
+fn default_baud() -> u32 {
+    9600
+}
+fn is_default_baud(b: &u32) -> bool {
+    *b == 9600
+}
+fn default_data_bits() -> u8 {
+    8
+}
+fn is_default_data_bits(b: &u8) -> bool {
+    *b == 8
+}
+fn default_stop_bits() -> u8 {
+    1
+}
+fn is_default_stop_bits(b: &u8) -> bool {
+    *b == 1
+}
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
+/// Serial port and line settings (SER-001). Defaults are 9600 8N1 without flow control; only what differs is
+/// written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SerialOptions {
+    /// `/dev/cu.usbserial-1410`, `/dev/ttyUSB0`, `COM3`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub port: String,
+    #[serde(default = "default_baud", skip_serializing_if = "is_default_baud")]
+    pub baud: u32,
+    #[serde(
+        default = "default_data_bits",
+        skip_serializing_if = "is_default_data_bits"
+    )]
+    pub data_bits: u8,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub parity: Parity,
+    #[serde(
+        default = "default_stop_bits",
+        skip_serializing_if = "is_default_stop_bits"
+    )]
+    pub stop_bits: u8,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub flow: Flow,
+    /// BREAK length in milliseconds; `None` = 250 ms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub break_ms: Option<u32>,
+}
+
+impl Default for SerialOptions {
+    fn default() -> Self {
+        SerialOptions {
+            port: String::new(),
+            baud: default_baud(),
+            data_bits: default_data_bits(),
+            parity: Parity::None,
+            stop_bits: default_stop_bits(),
+            flow: Flow::None,
+            break_ms: None,
+        }
+    }
+}
+
+impl SerialOptions {
+    pub fn is_default(&self) -> bool {
+        *self == SerialOptions::default()
+    }
+
+    /// "9600 8N1", with the flow control when it isn't none: "115200 8N1 RTS/CTS".
+    pub fn summary(&self) -> String {
+        let p = match self.parity {
+            Parity::None => 'N',
+            Parity::Odd => 'O',
+            Parity::Even => 'E',
+        };
+        let flow = match self.flow {
+            Flow::None => "",
+            Flow::RtsCts => " RTS/CTS",
+            Flow::XonXoff => " XON/XOFF",
+        };
+        format!(
+            "{} {}{p}{}{flow}",
+            self.baud, self.data_bits, self.stop_bits
+        )
+    }
+}
+
+/// "Advanced SSH settings" of the session editor. Every option maps to one structured `ssh -o` argument;
+/// nothing is passed through a shell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SshOptions {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub compression: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub x11: bool,
+    /// Agent forwarding (`ForwardAgent`): off by default, shown with a warning in the editor.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub agent_forwarding: bool,
+    /// `ServerAliveInterval` in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keepalive_secs: Option<u32>,
+    /// Command run on the remote instead of the login shell (`RemoteCommand`), e.g. `sudo -i`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_command: Option<String>,
+    /// `ConnectTimeout` in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connect_timeout_secs: Option<u32>,
+    /// Which SSH implementation opens the terminal. Written only when it differs from this platform's default.
+    #[serde(default, skip_serializing_if = "Engine::is_platform_default")]
+    pub engine: Engine,
+}
+
+/// The SSH implementation behind a session's terminal (ADR-0004).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Engine {
+    /// The system OpenSSH client in a PTY (reads `~/.ssh/config`; ControlMaster shares the connection with Files).
+    System,
+    /// MyXterm's built-in engine (russh): in-pane sign-in cards and stored passwords.
+    Builtin,
+}
+
+impl Engine {
+    /// System OpenSSH on macOS and Linux; the built-in engine on Windows, whose OpenSSH has no ControlMaster.
+    pub const fn platform_default() -> Engine {
+        if cfg!(windows) {
+            Engine::Builtin
+        } else {
+            Engine::System
+        }
+    }
+
+    pub fn is_platform_default(&self) -> bool {
+        *self == Engine::platform_default()
+    }
+}
+
+impl Default for Engine {
+    fn default() -> Engine {
+        Engine::platform_default()
+    }
+}
+
+impl SshOptions {
+    pub fn is_default(&self) -> bool {
+        *self == SshOptions::default()
+    }
+}
+
+/// RDP / VNC settings (SESS-111). The client asks for the password itself: MyXterm never writes one to a file or a
+/// command line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct DesktopOptions {
+    /// Id of a saved SSH session whose connection carries a local forward to `host:port`; the client then connects
+    /// to `127.0.0.1:<local port>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tunnel_via: Option<String>,
+    /// RDP: full screen instead of a window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fullscreen: bool,
+    /// FreeRDP clients only: accept the server certificate on first use (`/cert:tofu`). Off unless ticked.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cert_tofu: bool,
+}
+
+impl DesktopOptions {
+    pub fn is_default(&self) -> bool {
+        *self == DesktopOptions::default()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     /// Stable id (kept across renames and moves).
@@ -45,14 +299,96 @@ pub struct Entry {
     pub environment: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Kind::is_default")]
+    pub kind: Kind,
+    /// Id of a named credential (username + secret held in the OS keychain), shared by many sessions.
+    /// The secret itself is never in this file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
+    #[serde(default, skip_serializing_if = "SshOptions::is_default")]
+    pub ssh: SshOptions,
+    /// Serial sessions: port and line settings.
+    #[serde(default, skip_serializing_if = "SerialOptions::is_default")]
+    pub serial: SerialOptions,
+    /// Local shell sessions: start directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working_dir: Option<String>,
+    /// Local shell sessions: absolute path of the shell (TERM-111); `None` = the platform default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<String>,
+    /// Local shell sessions on Windows: a WSL distribution, opened as `wsl.exe -d <name>`; wins over `shell`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wsl_distro: Option<String>,
+    /// RDP / VNC sessions.
+    #[serde(default, skip_serializing_if = "DesktopOptions::is_default")]
+    pub desktop: DesktopOptions,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub favorite: bool,
     #[serde(skip)]
     pub origin: Origin,
 }
 
 impl Entry {
-    /// `user@host:port` for display.
+    /// `user@host:port` for display; "COM3 · 9600 8N1" for serial, "telnet host:23" for telnet.
     pub fn label(&self) -> String {
+        match self.kind {
+            Kind::Local => {
+                let shell = match (&self.wsl_distro, &self.shell) {
+                    (Some(d), _) => Some(format!("WSL {d}")),
+                    (None, Some(s)) => Some(
+                        s.rsplit(['/', '\\'])
+                            .next()
+                            .unwrap_or(s)
+                            .trim_end_matches(".exe")
+                            .to_string(),
+                    ),
+                    (None, None) => None,
+                };
+                return match (shell, &self.working_dir) {
+                    (Some(s), Some(d)) => format!("{s} · {d}"),
+                    (Some(s), None) => s,
+                    (None, Some(d)) => format!("local · {d}"),
+                    (None, None) => "local shell".into(),
+                };
+            }
+            Kind::Rdp | Kind::Vnc => {
+                let (scheme, default) = if self.kind == Kind::Rdp {
+                    ("rdp", RDP_PORT)
+                } else {
+                    ("vnc", VNC_PORT)
+                };
+                let user = match (&self.user, self.kind) {
+                    (Some(u), Kind::Rdp) => format!("{u}@"),
+                    _ => String::new(),
+                };
+                let via = if self.desktop.tunnel_via.is_some() {
+                    " · via SSH"
+                } else {
+                    ""
+                };
+                return format!(
+                    "{scheme} {user}{}:{}{via}",
+                    self.host,
+                    self.port.unwrap_or(default)
+                );
+            }
+            Kind::Serial => {
+                let port = if self.serial.port.is_empty() {
+                    "(no port)"
+                } else {
+                    &self.serial.port
+                };
+                return format!("{port} · {}", self.serial.summary());
+            }
+            Kind::Telnet => {
+                return format!("telnet {}:{}", self.host, self.port.unwrap_or(TELNET_PORT));
+            }
+            Kind::Ssh | Kind::Mosh => {}
+        }
         let mut s = String::new();
+        if self.kind == Kind::Mosh {
+            s.push_str("mosh ");
+        }
         if let Some(u) = &self.user {
             s.push_str(u);
             s.push('@');
@@ -71,9 +407,10 @@ impl Entry {
             return true;
         }
         let hay = format!(
-            "{} {} {} {} {}",
+            "{} {} {} {} {} {}",
             self.name,
             self.host,
+            self.serial.port,
             self.user.as_deref().unwrap_or(""),
             self.folder.join("/"),
             self.environment.as_deref().unwrap_or("")
@@ -88,21 +425,107 @@ impl Entry {
 struct File {
     #[serde(default)]
     version: u32,
+    /// Explicit folders (empty ones included); every folder implied by a session path exists as well
+    /// (Fable SESSION_TREE_R1 §1.1). Absent in version-1 files.
+    #[serde(default, rename = "folder", skip_serializing_if = "Vec::is_empty")]
+    folders: Vec<FolderRecord>,
     #[serde(default, rename = "session")]
     sessions: Vec<Entry>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FolderRecord {
+    path: Vec<String>,
+}
+
+/// The newest file format this build writes. A file with a higher version opens read-only.
+pub const FILE_VERSION: u32 = 2;
 
 /// The saved-session store.
 #[derive(Debug)]
 pub struct Store {
     path: PathBuf,
     entries: Vec<Entry>,
+    /// Explicit folder paths (sorted, unique); see [`Store::folders`] for the union with implied ones.
+    folders: Vec<Vec<String>>,
+    /// The file was written by a newer MyXterm: shown, never overwritten.
+    read_only: bool,
+    /// Changes on every mutation (process-wide unique), so views can cache what they derive from the store.
+    revision: u64,
+}
+
+/// A process-wide unique revision: a reloaded store never reuses the number of the one it replaces.
+fn next_revision() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static REVISION: AtomicU64 = AtomicU64::new(1);
+    REVISION.fetch_add(1, Ordering::Relaxed)
+}
+
+/// One undoable change to the store. Every operation writes the file once (SESSION_TREE_R1 §1.6, F5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    /// A new, possibly empty, folder. Its parent must exist (or be the root).
+    CreateFolder(Vec<String>),
+    /// Rename the last component of a folder; refused if a sibling already has that name.
+    RenameFolder { path: Vec<String>, name: String },
+    /// Move sessions into a folder (root = empty path).
+    Move {
+        ids: Vec<String>,
+        folder: Vec<String>,
+    },
+    /// Move a folder (with everything inside) under `parent`; refused into itself or its own descendants.
+    MoveFolder {
+        path: Vec<String>,
+        parent: Vec<String>,
+    },
+    /// Remove the folder only: its sessions and sub-folders move up one level.
+    Ungroup(Vec<String>),
+    /// Delete the folder, its sub-folders and every session inside.
+    DeleteFolder(Vec<String>),
+    /// Delete sessions by id (the tree's Delete key; undoable like every operation here).
+    DeleteSessions(Vec<String>),
+    /// Several operations as one: one write and one undo (a multi-selection move). If any part is refused,
+    /// nothing changes.
+    Batch(Vec<Op>),
+}
+
+/// The state before an operation; [`Store::undo`] restores it exactly.
+#[derive(Debug, Clone)]
+pub struct Undo {
+    entries: Vec<Entry>,
+    folders: Vec<Vec<String>>,
+}
+
+/// Why a folder name is refused, in words for the inline editor.
+pub fn validate_folder_name(name: &str) -> Result<String, String> {
+    let n = name.trim();
+    if n.is_empty() {
+        return Err("A folder needs a name.".into());
+    }
+    if n.chars().count() > 64 {
+        return Err("Folder names are at most 64 characters.".into());
+    }
+    if n.contains('/') || n.contains('\\') {
+        return Err("Folder names can't contain / or \\.".into());
+    }
+    if n == "." || n == ".." {
+        return Err("Choose another name.".into());
+    }
+    if n.chars().any(char::is_control) {
+        return Err("Folder names can't contain control characters.".into());
+    }
+    Ok(n.to_string())
 }
 
 #[derive(Debug)]
 pub enum Error {
     Io(PathBuf, std::io::Error),
     Parse(PathBuf, String),
+    /// The operation was refused (name clash, bad name, impossible move); nothing was written.
+    Invalid(String),
+    /// The file was written by a newer MyXterm and is never overwritten by this build.
+    ReadOnly(PathBuf),
 }
 
 impl std::fmt::Display for Error {
@@ -110,6 +533,12 @@ impl std::fmt::Display for Error {
         match self {
             Error::Io(p, e) => write!(f, "{}: {e}", p.display()),
             Error::Parse(p, e) => write!(f, "{}: {e}", p.display()),
+            Error::Invalid(why) => f.write_str(why),
+            Error::ReadOnly(p) => write!(
+                f,
+                "{} was saved by a newer MyXterm; it is shown read-only and not changed",
+                p.display()
+            ),
         }
     }
 }
@@ -146,20 +575,41 @@ impl Store {
     /// Loads `path`; a missing file is an empty store. A damaged file is an error (never silently overwritten, REG-013).
     pub fn load(path: impl Into<PathBuf>) -> Result<Store, Error> {
         let path = path.into();
-        let entries = match std::fs::read_to_string(&path) {
-            Ok(text) => {
-                toml::from_str::<File>(&text)
-                    .map_err(|e| Error::Parse(path.clone(), e.to_string()))?
-                    .sessions
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        let file = match std::fs::read_to_string(&path) {
+            Ok(text) => toml::from_str::<File>(&text)
+                .map_err(|e| Error::Parse(path.clone(), e.to_string()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => File::default(),
             Err(e) => return Err(Error::Io(path, e)),
         };
-        Ok(Store { path, entries })
+        let mut folders: Vec<Vec<String>> = file
+            .folders
+            .into_iter()
+            .map(|f| f.path)
+            .filter(|p| !p.is_empty())
+            .collect();
+        folders.sort();
+        folders.dedup();
+        Ok(Store {
+            path,
+            entries: file.sessions,
+            folders,
+            read_only: file.version > FILE_VERSION,
+            revision: next_revision(),
+        })
+    }
+
+    /// Whether the file came from a newer MyXterm (every change is refused with [`Error::ReadOnly`]).
+    pub fn read_only(&self) -> bool {
+        self.read_only
     }
 
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    /// Changes whenever the store changes (or is reloaded); equal revisions mean equal content.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn path(&self) -> &Path {
@@ -168,19 +618,362 @@ impl Store {
 
     /// Adds a session (a fresh id is assigned) and saves. Returns the id.
     pub fn add(&mut self, mut entry: Entry) -> Result<String, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         entry.id = new_id();
         entry.origin = Origin::Saved;
         let id = entry.id.clone();
         self.entries.push(entry);
+        self.revision = next_revision();
         self.save()?;
         Ok(id)
     }
 
+    /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
+    /// Returns (added, already_present).
+    pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let mut added = 0;
+        let mut dup = 0;
+        for mut e in entries {
+            if e.id.is_empty() {
+                e.id = new_id();
+            }
+            if self.entries.iter().any(|x| x.id == e.id) {
+                dup += 1;
+                continue;
+            }
+            e.origin = Origin::Saved;
+            self.entries.push(e);
+            added += 1;
+        }
+        if added > 0 {
+            self.revision = next_revision();
+            self.save()?;
+        }
+        Ok((added, dup))
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.id == id)
+    }
+
+    /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown.
+    pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
+            return Ok(false);
+        };
+        *slot = Entry {
+            origin: Origin::Saved,
+            ..entry
+        };
+        self.revision = next_revision();
+        self.save()?;
+        Ok(true)
+    }
+
+    /// Copies a session as "<name> (copy)" next to the original. Returns the new id.
+    pub fn duplicate(&mut self, id: &str) -> Result<Option<String>, Error> {
+        let Some(mut e) = self.get(id).cloned() else {
+            return Ok(None);
+        };
+        e.name = format!("{} (copy)", e.name);
+        self.add(e).map(Some)
+    }
+
+    /// Distinct folder paths (every prefix included), sorted, for folder pickers and the tree.
+    pub fn folders(&self) -> Vec<Vec<String>> {
+        // A set, not `Vec::contains`: 10,000 sessions in 800 folders must not cost 10⁷ comparisons (R1 F3).
+        let mut out: std::collections::BTreeSet<&[String]> = std::collections::BTreeSet::new();
+        let paths = self
+            .folders
+            .iter()
+            .map(Vec::as_slice)
+            .chain(self.entries.iter().map(|e| e.folder.as_slice()));
+        for f in paths {
+            for n in 1..=f.len() {
+                if !out.insert(&f[..n]) {
+                    // Every shorter prefix of a known path is known too.
+                    if out.contains(f) {
+                        break;
+                    }
+                }
+            }
+        }
+        out.into_iter().map(<[String]>::to_vec).collect()
+    }
+
+    /// Renames the folder at `path` (last component) for every session inside it, sub-folders included.
+    /// Returns how many sessions moved.
+    /// Refuses to rename onto an existing sibling (it would silently merge two folders, SESSION_TREE_R1 F6).
+    pub fn rename_folder(&mut self, path: &[String], new_name: &str) -> Result<usize, Error> {
+        let n = self.in_folder(path).len();
+        match self.apply(Op::RenameFolder {
+            path: path.to_vec(),
+            name: new_name.to_string(),
+        }) {
+            Ok(Some(_)) => Ok(n),
+            Ok(None) => Ok(0),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Moves sessions into `folder` (drag and drop, "Move to…"). Only `folder` changes on each entry.
+    pub fn move_to(&mut self, ids: &[String], folder: &[String]) -> Result<usize, Error> {
+        let n = self
+            .entries
+            .iter()
+            .filter(|e| ids.contains(&e.id) && e.folder != folder)
+            .count();
+        self.apply(Op::Move {
+            ids: ids.to_vec(),
+            folder: folder.to_vec(),
+        })?;
+        Ok(n)
+    }
+
+    fn folder_exists(&self, path: &[String]) -> bool {
+        path.is_empty()
+            || self.folders.iter().any(|f| f.starts_with(path))
+            || self.entries.iter().any(|e| e.folder.starts_with(path))
+    }
+
+    /// Applies one operation and saves once. `Ok(None)`: nothing to do (no write). `Ok(Some(undo))`: done.
+    pub fn apply(&mut self, op: Op) -> Result<Option<Undo>, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let undo = Undo {
+            entries: self.entries.clone(),
+            folders: self.folders.clone(),
+        };
+        let changed = match self.apply_in_memory(op) {
+            Ok(changed) => changed,
+            Err(e) => {
+                // A refused part of a batch may follow parts already applied in memory.
+                self.entries = undo.entries;
+                self.folders = undo.folders;
+                return Err(e);
+            }
+        };
+        if !changed {
+            return Ok(None);
+        }
+        self.folders.sort();
+        self.folders.dedup();
+        self.revision = next_revision();
+        if let Err(e) = self.save() {
+            self.entries = undo.entries;
+            self.folders = undo.folders;
+            return Err(e);
+        }
+        Ok(Some(undo))
+    }
+
+    /// The change itself, without saving: `Ok(false)` = nothing to do.
+    fn apply_in_memory(&mut self, op: Op) -> Result<bool, Error> {
+        let invalid = |s: &str| Err(Error::Invalid(s.to_string()));
+        Ok(match op {
+            Op::CreateFolder(path) => {
+                let Some((name, parent)) = path.split_last() else {
+                    return invalid("Choose where the folder goes.");
+                };
+                let name = validate_folder_name(name).map_err(Error::Invalid)?;
+                if !self.folder_exists(parent) {
+                    return invalid("The parent folder no longer exists.");
+                }
+                let mut full = parent.to_vec();
+                full.push(name);
+                if self.folder_exists(&full) {
+                    return Err(Error::Invalid(format!(
+                        "A folder named \"{}\" already exists here.",
+                        full.last().map(String::as_str).unwrap_or_default()
+                    )));
+                }
+                self.folders.push(full);
+                true
+            }
+            Op::RenameFolder { path, name } => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                let name = validate_folder_name(&name).map_err(Error::Invalid)?;
+                if path.last() == Some(&name) {
+                    return Ok(false);
+                }
+                let mut target = path[..path.len() - 1].to_vec();
+                target.push(name.clone());
+                if self.folder_exists(&target) {
+                    return Err(Error::Invalid(format!(
+                        "A folder named \"{name}\" already exists here; rename it first or move the sessions instead."
+                    )));
+                }
+                let at = path.len() - 1;
+                for e in &mut self.entries {
+                    if e.folder.starts_with(&path) {
+                        e.folder[at] = name.clone();
+                    }
+                }
+                for f in &mut self.folders {
+                    if f.starts_with(&path) {
+                        f[at] = name.clone();
+                    }
+                }
+                true
+            }
+            Op::Move { ids, folder } => {
+                if !self.folder_exists(&folder) {
+                    return invalid("The target folder no longer exists.");
+                }
+                let mut n = 0;
+                for e in &mut self.entries {
+                    if ids.contains(&e.id) && e.folder != folder {
+                        e.folder = folder.clone();
+                        n += 1;
+                    }
+                }
+                n > 0
+            }
+            Op::MoveFolder { path, parent } => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                if parent.starts_with(&path) {
+                    return invalid("A folder can't move into itself.");
+                }
+                if !self.folder_exists(&parent) {
+                    return invalid("The target folder no longer exists.");
+                }
+                if path[..path.len() - 1] == parent[..] {
+                    return Ok(false); // dropped on its own parent: no write (R1 §2.2)
+                }
+                let mut target = parent.clone();
+                target.push(path[path.len() - 1].clone());
+                if self.folder_exists(&target) {
+                    return Err(Error::Invalid(format!(
+                        "A folder named \"{}\" already exists there.",
+                        target.last().map(String::as_str).unwrap_or_default()
+                    )));
+                }
+                let rebase = |p: &mut Vec<String>| {
+                    if p.starts_with(&path) {
+                        let rest = p[path.len()..].to_vec();
+                        *p = target.iter().cloned().chain(rest).collect();
+                    }
+                };
+                self.entries.iter_mut().for_each(|e| rebase(&mut e.folder));
+                self.folders.iter_mut().for_each(rebase);
+                // Keep the moved folder even if it has no sessions.
+                if !self.folders.contains(&target) {
+                    self.folders.push(target.clone());
+                }
+                true
+            }
+            Op::Ungroup(path) => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                let at = path.len() - 1;
+                // A sub-folder that would land next to a same-named sibling is refused, never merged (R1 §1.5).
+                let parent = &path[..at];
+                let children: std::collections::BTreeSet<&String> = self
+                    .folders
+                    .iter()
+                    .chain(self.entries.iter().map(|e| &e.folder))
+                    .filter(|p| p.len() > path.len() && p.starts_with(&path))
+                    .map(|p| &p[path.len()])
+                    .collect();
+                for child in children {
+                    let mut target = parent.to_vec();
+                    target.push(child.clone());
+                    if self.folder_exists(&target) {
+                        let at_name = if parent.is_empty() {
+                            "The top level".to_string()
+                        } else {
+                            parent.join(" / ")
+                        };
+                        return Err(Error::Invalid(format!(
+                            "{at_name} already has a folder named \"{child}\"; rename one of them first."
+                        )));
+                    }
+                }
+                for e in &mut self.entries {
+                    if e.folder.starts_with(&path) {
+                        e.folder.remove(at);
+                    }
+                }
+                self.folders.retain(|f| f != &path);
+                for f in &mut self.folders {
+                    if f.starts_with(&path) {
+                        f.remove(at);
+                    }
+                }
+                true
+            }
+            Op::DeleteFolder(path) => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                self.entries.retain(|e| !e.folder.starts_with(&path));
+                self.folders.retain(|f| !f.starts_with(&path));
+                true
+            }
+            Op::DeleteSessions(ids) => {
+                let before = self.entries.len();
+                self.entries.retain(|e| !ids.contains(&e.id));
+                self.entries.len() != before
+            }
+            Op::Batch(ops) => {
+                let mut changed = false;
+                for op in ops {
+                    changed |= self.apply_in_memory(op)?;
+                }
+                changed
+            }
+        })
+    }
+
+    /// Restores the state before an operation, in one write.
+    pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let redo = (
+            std::mem::replace(&mut self.entries, undo.entries),
+            std::mem::replace(&mut self.folders, undo.folders),
+        );
+        self.revision = next_revision();
+        if let Err(e) = self.save() {
+            (self.entries, self.folders) = redo;
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    /// Ids of every session in `path` and its sub-folders (for "Open all" and folder delete confirmation).
+    pub fn in_folder(&self, path: &[String]) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter(|e| e.folder.starts_with(path))
+            .map(|e| e.id.clone())
+            .collect()
+    }
+
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         let before = self.entries.len();
         self.entries.retain(|e| e.id != id);
         let removed = self.entries.len() != before;
         if removed {
+            self.revision = next_revision();
             self.save()?;
         }
         Ok(removed)
@@ -188,12 +981,25 @@ impl Store {
 
     /// Atomic write: temp file in the same directory, then rename; the previous file is kept as `.bak`.
     pub fn save(&self) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         let io = |e| Error::Io(self.path.clone(), e);
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
         }
+        // Version 1 unless explicit folders exist, so files without them stay readable by older builds.
         let file = File {
-            version: 1,
+            version: if self.folders.is_empty() {
+                1
+            } else {
+                FILE_VERSION
+            },
+            folders: self
+                .folders
+                .iter()
+                .map(|p| FolderRecord { path: p.clone() })
+                .collect(),
             sessions: self.entries.clone(),
         };
         let text = toml::to_string_pretty(&file)
@@ -211,23 +1017,317 @@ impl Store {
 /// A new saved-session entry (id assigned by [`Store::add`]).
 pub fn entry(name: &str, host: &str, user: Option<&str>, port: Option<u16>) -> Entry {
     Entry {
-        id: String::new(),
         name: name.to_string(),
-        folder: Vec::new(),
         host: host.to_string(),
         user: user.map(str::to_string),
         port,
-        jump: None,
-        identity_file: None,
-        environment: None,
-        notes: None,
-        origin: Origin::Saved,
+        ..Entry::default()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn path(p: &[&str]) -> Vec<String> {
+        p.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn store_with(name: &str, sessions: &[(&str, &[&str], Option<&str>)]) -> Store {
+        let mut s = Store::load(tmp(name)).expect("load");
+        for (n, folder, env) in sessions {
+            let mut e = entry(n, "192.0.2.1", Some("ops"), None);
+            e.folder = path(folder);
+            e.environment = env.map(str::to_string);
+            s.add(e).expect("add");
+        }
+        s
+    }
+
+    #[test]
+    fn empty_folders_round_trip_and_v1_files_stay_v1() {
+        let mut s = store_with("folders-rt", &[("a", &["DC"], None)]);
+        let text = std::fs::read_to_string(s.path()).expect("read");
+        assert!(
+            text.contains("version = 1") && !text.contains("[[folder]]"),
+            "{text}"
+        );
+        s.apply(Op::CreateFolder(path(&["Empty"]))).expect("create");
+        s.apply(Op::CreateFolder(path(&["DC", "Racks"])))
+            .expect("nested");
+        let again = Store::load(s.path()).expect("reload");
+        assert!(again.folders().contains(&path(&["Empty"])));
+        assert!(again.folders().contains(&path(&["DC", "Racks"])));
+        assert!(!again.read_only());
+        let text = std::fs::read_to_string(s.path()).expect("read");
+        assert!(
+            text.contains("version = 2") && text.contains("[[folder]]"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn bad_and_clashing_folder_names_are_refused_without_writing() {
+        let mut s = store_with("folders-bad", &[("a", &["DC"], None)]);
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        for bad in ["", "  ", "a/b", "..", "x\u{7}"] {
+            assert!(
+                matches!(
+                    s.apply(Op::CreateFolder(path(&[bad]))),
+                    Err(Error::Invalid(_))
+                ),
+                "{bad:?}"
+            );
+        }
+        assert!(matches!(
+            s.apply(Op::CreateFolder(path(&["DC"]))),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            s.apply(Op::CreateFolder(path(&["Nope", "Child"]))),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
+    }
+
+    #[test]
+    fn rename_never_merges_into_a_sibling() {
+        let mut s = store_with("folders-merge", &[("a", &["A"], None), ("b", &["B"], None)]);
+        let r = s.apply(Op::RenameFolder {
+            path: path(&["A"]),
+            name: "B".into(),
+        });
+        assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
+        assert_eq!(s.rename_folder(&path(&["A"]), "C").expect("rename"), 1);
+        assert!(s.folders().contains(&path(&["C"])) && !s.folders().contains(&path(&["A"])));
+    }
+
+    #[test]
+    fn a_move_changes_only_the_folder_and_writes_once() {
+        let mut s = store_with(
+            "folders-move",
+            &[("a", &["A"], Some("prod")), ("b", &["A"], None)],
+        );
+        s.apply(Op::CreateFolder(path(&["B"]))).expect("create");
+        let ids: Vec<String> = s.entries().iter().map(|e| e.id.clone()).collect();
+        let before: Vec<Entry> = s.entries().to_vec();
+        let pre_file = std::fs::read_to_string(s.path()).expect("read");
+        s.apply(Op::Move {
+            ids: ids.clone(),
+            folder: path(&["B"]),
+        })
+        .expect("move");
+        for (old, new) in before.iter().zip(s.entries()) {
+            assert_eq!(new.folder, path(&["B"]));
+            assert_eq!(
+                Entry {
+                    folder: old.folder.clone(),
+                    ..new.clone()
+                },
+                *old,
+                "only `folder` may change"
+            );
+        }
+        // One write per operation: the backup holds exactly the state before this move (SESSION_TREE_R1 F5).
+        let bak = std::fs::read_to_string(s.path().with_extension("toml.bak")).expect("bak");
+        assert_eq!(bak, pre_file);
+    }
+
+    #[test]
+    fn folders_move_ungroup_delete_and_undo_restores_everything() {
+        let mut s = store_with(
+            "folders-ops",
+            &[
+                ("a", &["DC", "Fw"], Some("prod")),
+                ("b", &["DC"], None),
+                ("c", &["Lab"], None),
+            ],
+        );
+        s.apply(Op::CreateFolder(path(&["DC", "Fw", "Empty"])))
+            .expect("create");
+        // Into itself or a descendant: refused.
+        assert!(matches!(
+            s.apply(Op::MoveFolder {
+                path: path(&["DC"]),
+                parent: path(&["DC", "Fw"])
+            }),
+            Err(Error::Invalid(_))
+        ));
+        // Onto its own parent: nothing written.
+        assert!(
+            s.apply(Op::MoveFolder {
+                path: path(&["DC", "Fw"]),
+                parent: path(&["DC"])
+            })
+            .expect("noop")
+            .is_none()
+        );
+        let original: Vec<Entry> = s.entries().to_vec();
+        let original_folders = s.folders();
+        let undo = s
+            .apply(Op::MoveFolder {
+                path: path(&["DC", "Fw"]),
+                parent: path(&["Lab"]),
+            })
+            .expect("move")
+            .expect("changed");
+        assert!(s.folders().contains(&path(&["Lab", "Fw", "Empty"])));
+        assert_eq!(
+            s.get(&original[0].id).expect("a").folder,
+            path(&["Lab", "Fw"])
+        );
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+        assert_eq!(s.folders(), original_folders);
+
+        let undo = s
+            .apply(Op::Ungroup(path(&["DC"])))
+            .expect("ungroup")
+            .expect("changed");
+        assert_eq!(s.get(&original[0].id).expect("a").folder, path(&["Fw"]));
+        assert_eq!(
+            s.get(&original[1].id).expect("b").folder,
+            Vec::<String>::new()
+        );
+        assert!(s.folders().contains(&path(&["Fw", "Empty"])));
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+
+        let undo = s
+            .apply(Op::DeleteFolder(path(&["DC"])))
+            .expect("delete")
+            .expect("changed");
+        assert_eq!(s.entries().len(), 1);
+        assert!(!s.folders().iter().any(|f| f.starts_with(&path(&["DC"]))));
+        s.undo(undo).expect("undo");
+        let reloaded = Store::load(s.path()).expect("reload");
+        assert_eq!(
+            reloaded.entries(),
+            &original[..],
+            "undo is saved byte for byte"
+        );
+        assert_eq!(reloaded.folders(), original_folders);
+    }
+
+    #[test]
+    fn a_batch_is_one_write_one_undo_and_all_or_nothing() {
+        let mut s = store_with(
+            "folders-batch",
+            &[
+                ("a", &["A"], None),
+                ("b", &["B", "Fw"], None),
+                ("c", &[], None),
+            ],
+        );
+        s.apply(Op::CreateFolder(path(&["T"]))).expect("create");
+        let original: Vec<Entry> = s.entries().to_vec();
+        let pre_file = std::fs::read_to_string(s.path()).expect("read");
+        let rev = s.revision();
+        let undo = s
+            .apply(Op::Batch(vec![
+                Op::Move {
+                    ids: vec![original[0].id.clone(), original[2].id.clone()],
+                    folder: path(&["T"]),
+                },
+                Op::MoveFolder {
+                    path: path(&["B", "Fw"]),
+                    parent: path(&["T"]),
+                },
+            ]))
+            .expect("batch")
+            .expect("changed");
+        assert_ne!(s.revision(), rev, "a change moves the revision");
+        assert_eq!(
+            s.get(&original[1].id).expect("b").folder,
+            path(&["T", "Fw"])
+        );
+        let bak = std::fs::read_to_string(s.path().with_extension("toml.bak")).expect("bak");
+        assert_eq!(bak, pre_file, "one write for the whole batch");
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+        // A refused part leaves everything as it was, in memory and on disk.
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        let r = s.apply(Op::Batch(vec![
+            Op::Move {
+                ids: vec![original[0].id.clone()],
+                folder: path(&["T"]),
+            },
+            Op::MoveFolder {
+                path: path(&["B"]),
+                parent: path(&["B", "Fw"]),
+            },
+        ]));
+        assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
+        assert_eq!(s.entries(), &original[..]);
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
+        // Deleting sessions is undoable too.
+        let undo = s
+            .apply(Op::DeleteSessions(vec![original[2].id.clone()]))
+            .expect("delete")
+            .expect("changed");
+        assert_eq!(s.entries().len(), 2);
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+    }
+
+    #[test]
+    fn ungroup_refuses_to_merge_a_sub_folder_into_a_same_named_sibling() {
+        let mut s = store_with(
+            "folders-ungroup-clash",
+            &[("a", &["DC", "Fw"], None), ("b", &["Fw"], None)],
+        );
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        let r = s.apply(Op::Ungroup(path(&["DC"])));
+        assert!(
+            matches!(&r, Err(Error::Invalid(m)) if m.contains("Fw")),
+            "{r:?}"
+        );
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
+    }
+
+    #[test]
+    fn folders_lists_every_prefix_once_in_order() {
+        let mut s = store_with(
+            "folders-union",
+            &[
+                ("a", &["B", "x"], None),
+                ("b", &["A"], None),
+                ("c", &["B"], None),
+            ],
+        );
+        s.apply(Op::CreateFolder(path(&["B", "x", "y"])))
+            .expect("create");
+        assert_eq!(
+            s.folders(),
+            vec![
+                path(&["A"]),
+                path(&["B"]),
+                path(&["B", "x"]),
+                path(&["B", "x", "y"])
+            ]
+        );
+    }
+
+    #[test]
+    fn a_newer_file_opens_read_only_and_is_never_written() {
+        let p = tmp("folders-newer");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        let text = "version = 99\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n";
+        std::fs::write(&p, text).expect("write");
+        let mut s = Store::load(&p).expect("load");
+        assert!(s.read_only());
+        assert_eq!(s.entries().len(), 1);
+        assert!(matches!(s.save(), Err(Error::ReadOnly(_))));
+        assert!(matches!(
+            s.apply(Op::CreateFolder(path(&["X"]))),
+            Err(Error::ReadOnly(_))
+        ));
+        assert!(matches!(
+            s.add(entry("y", "h", None, None)),
+            Err(Error::ReadOnly(_))
+        ));
+        assert_eq!(std::fs::read_to_string(&p).expect("read"), text);
+    }
 
     fn tmp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -236,6 +1336,41 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("sessions.toml")
+    }
+
+    #[test]
+    fn ssh_engine_defaults_per_platform_and_is_written_only_when_chosen() {
+        assert_eq!(SshOptions::default().engine, Engine::platform_default());
+        assert_eq!(
+            Engine::platform_default(),
+            if cfg!(windows) {
+                Engine::Builtin
+            } else {
+                Engine::System
+            }
+        );
+        // Old files have no `engine`: they get this platform's default.
+        let o: SshOptions = toml::from_str("compression = true").expect("parse");
+        assert_eq!(o.engine, Engine::platform_default());
+        assert!(
+            !toml::to_string(&SshOptions::default())
+                .unwrap()
+                .contains("engine")
+        );
+        let other = if cfg!(windows) {
+            Engine::System
+        } else {
+            Engine::Builtin
+        };
+        let o = SshOptions {
+            engine: other,
+            ..SshOptions::default()
+        };
+        let text = toml::to_string(&o).unwrap();
+        assert!(!o.is_default());
+        let back: SshOptions = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.engine, other);
+        assert!(toml::from_str::<SshOptions>("engine = \"putty\"").is_err());
     }
 
     #[test]
@@ -280,6 +1415,199 @@ mod tests {
         assert!(s.remove(&a).expect("remove"));
         assert_eq!(Store::load(&p).expect("reload").entries().len(), 1);
         assert!(p.with_extension("toml.bak").exists());
+    }
+
+    #[test]
+    fn import_keeps_ids_and_is_idempotent() {
+        let p = tmp("import");
+        let mut s = Store::load(&p).expect("load");
+        let mut a = entry("a", "host-a", None, None);
+        a.id = "moba:1".into();
+        let mut b = entry("b", "host-b", None, None);
+        b.id = "moba:2".into();
+        assert_eq!(
+            s.import(vec![a.clone(), b.clone()]).expect("import"),
+            (2, 0)
+        );
+        assert_eq!(s.import(vec![a, b]).expect("re-import"), (0, 2));
+        assert_eq!(Store::load(&p).expect("reload").entries().len(), 2);
+    }
+
+    #[test]
+    fn update_duplicate_and_folder_ops() {
+        let p = tmp("folders");
+        let mut s = Store::load(&p).expect("load");
+        let mut a = entry("a", "host-a", None, None);
+        a.folder = vec!["DC".into(), "FW".into()];
+        let a = s.add(a).expect("add");
+        let mut b = entry("b", "host-b", None, None);
+        b.folder = vec!["DC".into()];
+        let b = s.add(b).expect("add");
+        assert_eq!(
+            s.folders(),
+            vec![vec!["DC".to_string()], vec!["DC".into(), "FW".into()]]
+        );
+
+        let mut e = s.get(&a).cloned().expect("get");
+        e.ssh.compression = true;
+        e.credential = Some("cred-1".into());
+        assert!(s.update(e).expect("update"));
+        let c = s.duplicate(&a).expect("dup").expect("id");
+        assert_eq!(s.get(&c).expect("copy").name, "a (copy)");
+        assert!(s.get(&c).expect("copy").ssh.compression);
+
+        assert_eq!(s.rename_folder(&["DC".into()], "East").expect("rename"), 3);
+        assert_eq!(s.in_folder(&["East".into(), "FW".into()]).len(), 2);
+        assert_eq!(s.move_to(std::slice::from_ref(&b), &[]).expect("move"), 1);
+
+        let r = Store::load(&p).expect("reload");
+        assert!(r.get(&b).expect("b").folder.is_empty());
+        assert_eq!(r.get(&a).expect("a").credential.as_deref(), Some("cred-1"));
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("compression = true"));
+        assert!(!text.contains("x11"), "defaults are not written");
+        assert!(!text.contains("kind"), "ssh is the default kind");
+    }
+
+    #[test]
+    fn v1_files_without_new_fields_still_load() {
+        let p = tmp("v1");
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n",
+        )
+        .expect("write");
+        let s = Store::load(&p).expect("load");
+        assert_eq!(s.entries()[0].kind, Kind::Ssh);
+        assert!(s.entries()[0].ssh.is_default());
+    }
+
+    #[test]
+    fn serial_and_telnet_round_trip_and_stay_clean() {
+        let p = tmp("serial-telnet");
+        let mut s = Store::load(&p).expect("load");
+        let mut ser = entry("core-sw console", "", None, None);
+        ser.kind = Kind::Serial;
+        ser.serial.port = "/dev/cu.usbserial-1410".into();
+        let ser_id = s.add(ser).expect("add");
+        let mut fast = entry("lab-router console", "", None, None);
+        fast.kind = Kind::Serial;
+        fast.serial = SerialOptions {
+            port: "COM3".into(),
+            baud: 115_200,
+            data_bits: 7,
+            parity: Parity::Even,
+            stop_bits: 2,
+            flow: Flow::RtsCts,
+            break_ms: Some(500),
+        };
+        let fast_id = s.add(fast.clone()).expect("add");
+        let mut tel = entry("term-server", "ts1.lab.example", None, None);
+        tel.kind = Kind::Telnet;
+        let tel_id = s.add(tel).expect("add");
+
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("kind = \"serial\""));
+        assert!(text.contains("kind = \"telnet\""));
+        assert!(text.contains("port = \"/dev/cu.usbserial-1410\""));
+        // Defaults (9600 8N1, no flow) are not written for the first serial session.
+        let first = &text[text.find("core-sw console").expect("first")
+            ..text.find("lab-router").expect("second")];
+        assert!(
+            !first.contains("baud") && !first.contains("parity"),
+            "{first}"
+        );
+        assert!(text.contains("baud = 115200") && text.contains("flow = \"rts_cts\""));
+        assert!(text.contains("parity = \"even\""));
+
+        let r = Store::load(&p).expect("reload");
+        let ser = r.get(&ser_id).expect("serial");
+        assert_eq!(ser.kind, Kind::Serial);
+        assert!(ser.serial.port.ends_with("usbserial-1410"));
+        assert_eq!(ser.label(), "/dev/cu.usbserial-1410 · 9600 8N1");
+        let fast2 = r.get(&fast_id).expect("fast");
+        assert_eq!(fast2.serial, fast.serial);
+        assert_eq!(fast2.label(), "COM3 · 115200 7E2 RTS/CTS");
+        let tel = r.get(&tel_id).expect("telnet");
+        assert_eq!(tel.kind, Kind::Telnet);
+        assert_eq!(tel.port, None);
+        assert_eq!(tel.label(), "telnet ts1.lab.example:23");
+        let mut tel2 = tel.clone();
+        tel2.port = Some(2001);
+        assert_eq!(tel2.label(), "telnet ts1.lab.example:2001");
+        assert!(r.get(&ser_id).expect("s").matches("usbserial"));
+    }
+
+    #[test]
+    fn desktop_mosh_and_shell_fields_round_trip_and_stay_clean() {
+        let p = tmp("desktop-mosh-shell");
+        let mut s = Store::load(&p).expect("load");
+        let mut rdp = entry("jump-win", "win01.lab.example", Some("ops"), None);
+        rdp.kind = Kind::Rdp;
+        rdp.desktop.tunnel_via = Some("s-bastion".into());
+        rdp.desktop.fullscreen = true;
+        let rdp_id = s.add(rdp).expect("add");
+        let mut vnc = entry("kvm", "192.0.2.30", None, Some(5901));
+        vnc.kind = Kind::Vnc;
+        let vnc_id = s.add(vnc).expect("add");
+        let mut mosh = entry("roam", "dev.example", Some("me"), Some(2222));
+        mosh.kind = Kind::Mosh;
+        let mosh_id = s.add(mosh).expect("add");
+        let mut fish = entry("fish", "", None, None);
+        fish.kind = Kind::Local;
+        fish.shell = Some("/opt/homebrew/bin/fish".into());
+        let fish_id = s.add(fish).expect("add");
+        let mut wsl = entry("ubuntu", "", None, None);
+        wsl.kind = Kind::Local;
+        wsl.wsl_distro = Some("Ubuntu-24.04".into());
+        wsl.working_dir = Some("~/src".into());
+        let wsl_id = s.add(wsl).expect("add");
+
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("kind = \"rdp\"") && text.contains("kind = \"vnc\""));
+        assert!(text.contains("kind = \"mosh\""));
+        assert!(text.contains("tunnel_via = \"s-bastion\""));
+        assert!(!text.contains("cert_tofu"), "defaults are not written");
+        assert!(
+            !text
+                .lines()
+                .any(|l| l.to_lowercase().starts_with("password")),
+            "{text}"
+        );
+
+        let r = Store::load(&p).expect("reload");
+        let rdp = r.get(&rdp_id).expect("rdp");
+        assert_eq!(rdp.kind, Kind::Rdp);
+        assert!(rdp.desktop.fullscreen && !rdp.desktop.cert_tofu);
+        assert_eq!(rdp.label(), "rdp ops@win01.lab.example:3389 · via SSH");
+        assert_eq!(r.get(&vnc_id).expect("vnc").label(), "vnc 192.0.2.30:5901");
+        assert_eq!(
+            r.get(&mosh_id).expect("mosh").label(),
+            "mosh me@dev.example:2222"
+        );
+        assert_eq!(r.get(&fish_id).expect("fish").label(), "fish");
+        assert_eq!(
+            r.get(&wsl_id).expect("wsl").label(),
+            "WSL Ubuntu-24.04 · ~/src"
+        );
+        assert!(Kind::Rdp.is_remote_desktop() && !Kind::Mosh.is_remote_desktop());
+    }
+
+    #[test]
+    fn a_partial_serial_table_fills_in_defaults() {
+        let p = tmp("serial-partial");
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"\"\nkind = \"serial\"\n[session.serial]\nport = \"COM7\"\nbaud = 19200\n",
+        )
+        .expect("write");
+        let s = Store::load(&p).expect("load");
+        let e = &s.entries()[0];
+        assert_eq!(e.serial.baud, 19200);
+        assert_eq!((e.serial.data_bits, e.serial.stop_bits), (8, 1));
+        assert_eq!(e.label(), "COM7 · 19200 8N1");
     }
 
     #[test]

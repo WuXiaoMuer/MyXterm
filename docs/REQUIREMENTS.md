@@ -1,7 +1,7 @@
 # MyXterm requirements (T1.5 freeze)
 
 Status: **FROZEN 2026-11-27** after Fable review ARCH-001 (`docs/reviews/architecture/FABLE_ARCH-001_R1.md`); all its recommendations adopted (§6).
-Machine-readable truth: `docs/features.toml` (180 features, each P0 row with acceptance criteria and a delivery wave) and `docs/bugs.toml` (59 regression requirements, 140 MobaXterm defects).
+Machine-readable truth: `docs/features.toml` (200 features, each P0 row with acceptance criteria and a delivery wave) and `docs/bugs.toml` (59 regression requirements, 140 MobaXterm defects).
 Counts and progress: `docs/PROJECT_STATUS.md` (generated). This document explains scope and decisions; it doesn't duplicate the rows.
 
 ## 1. Product scope

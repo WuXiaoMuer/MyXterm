@@ -1,0 +1,251 @@
+use crate::broker::{Broker, DynBroker, HostKeyStatus};
+use crate::channel::{self, ChannelStream, Exec, ExecOutput, Pty, Shell};
+use crate::client::{self, ClosedTx, HopInfo, SshHandle};
+use crate::config::ConnectConfig;
+use crate::error::{Error, Result};
+use crate::forward::{self, ForwardHandle, LocalForward};
+use std::collections::VecDeque;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::runtime::Handle as Runtime;
+use tokio::sync::watch;
+
+/// The SFTP subsystem as a byte stream, for an SFTP client of the caller's choice (e.g. `russh_sftp`'s `SftpSession`).
+/// Pumped like every channel: a stalled SFTP reader closes this channel, never the transport.
+pub type SftpStream = ChannelStream;
+
+/// Each hop's DISCONNECT from `Drop` or `disconnect` gives up after this long.
+const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Connects to `config.target`, through `config.jumps` if any. See the crate docs for the security policy.
+///
+/// Must be called inside a tokio runtime; the connection keeps a handle to it, so dropping the `Connection` (or any channel)
+/// cleans up from any thread, including one without a runtime. Dropping the returned future mid-connect cancels a pending
+/// host-key prompt and closes the sockets.
+pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result<Connection> {
+    let broker: Arc<dyn DynBroker> = broker;
+    let rt = Runtime::current();
+    let closed: ClosedTx = Arc::new(watch::channel(None).0);
+    let hops = client::connect_chain(&config, broker, &rt, closed.clone()).await?;
+    let mut handles = Vec::with_capacity(hops.len());
+    let mut infos = Vec::with_capacity(hops.len());
+    let mut ended = Vec::with_capacity(hops.len());
+    for h in hops {
+        handles.push(Arc::new(h.handle));
+        infos.push(h.info);
+        ended.push(h.ended);
+    }
+    Ok(Connection {
+        handles,
+        hops: infos,
+        ended,
+        stop: watch::channel(false).0,
+        closed,
+        rt,
+        request_timeout: config.timeout,
+        byte_cap: config.channel_byte_cap,
+    })
+}
+
+/// An authenticated SSH connection (with its jump hops). Every channel shares this one transport, so no second
+/// authentication ever happens for shells, exec, SFTP or forwards.
+///
+/// Dropping it stops its forwards and disconnects every hop, innermost first, on the runtime it was created in (from any
+/// thread). [`Connection::disconnect`] does the same and waits until every hop's transport has ended.
+pub struct Connection {
+    /// Nearest hop first; the target is last.
+    handles: Vec<Arc<SshHandle>>,
+    hops: Vec<HopInfo>,
+    ended: Vec<watch::Receiver<bool>>,
+    /// Set when the Connection is dropped or disconnected: stops forwards.
+    stop: watch::Sender<bool>,
+    /// Set (with a reason) when any hop's transport ends by itself.
+    closed: ClosedTx,
+    rt: Runtime,
+    request_timeout: Duration,
+    byte_cap: usize,
+}
+
+impl Connection {
+    fn target(&self) -> &Arc<SshHandle> {
+        // `connect` never builds a Connection without at least the target.
+        &self.handles[self.handles.len() - 1]
+    }
+
+    /// Every hop, nearest first, with its verified host key.
+    pub fn hops(&self) -> &[HopInfo] {
+        &self.hops
+    }
+
+    /// Hops whose unknown host key the broker accepted on this connection. Persist them with
+    /// [`crate::KnownHosts::add`] if the user chose to.
+    pub fn new_host_keys(&self) -> impl Iterator<Item = &HopInfo> {
+        self.hops
+            .iter()
+            .filter(|h| h.host_key_status == HostKeyStatus::AcceptedFirstUse)
+    }
+
+    /// True once any hop's transport has ended (server closed, keepalive timeout, network loss).
+    pub fn is_closed(&self) -> bool {
+        self.closed.borrow().is_some()
+    }
+
+    /// Resolves, with a reason, when any hop's transport ends (no polling: M8).
+    pub fn closed(&self) -> impl std::future::Future<Output = String> + Send + use<> {
+        let mut rx = self.closed.subscribe();
+        async move {
+            match rx.wait_for(|v| v.is_some()).await {
+                Ok(v) => v.clone().unwrap_or_default(),
+                Err(_) => "connection dropped".into(),
+            }
+        }
+    }
+
+    async fn session_channel(&self) -> Result<russh::Channel<russh::client::Msg>> {
+        tokio::time::timeout(self.request_timeout, self.target().channel_open_session())
+            .await
+            .map_err(|_| Error::Channel("session channel open timed out".into()))?
+            .map_err(|e| Error::Channel(e.to_string()))
+    }
+
+    /// Opens an interactive shell on a PTY.
+    pub async fn open_shell(&self, pty: Pty) -> Result<Shell> {
+        let mut ch = self.session_channel().await?;
+        let mut pending = VecDeque::new();
+        ch.request_pty(true, &pty.term, pty.cols, pty.rows, 0, 0, &[])
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "pty", self.request_timeout).await?;
+        ch.request_shell(true)
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "shell", self.request_timeout).await?;
+        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        Ok(Shell { reader, writer })
+    }
+
+    /// Runs a command given as argv (quoted for a POSIX remote shell, see [`crate::shell_quote`]). No PTY.
+    pub async fn exec<S: AsRef<str>>(&self, argv: &[S]) -> Result<Exec> {
+        let command = channel::shell_quote(argv)?;
+        let mut ch = self.session_channel().await?;
+        let mut pending = VecDeque::new();
+        ch.exec(true, command)
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
+        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        Ok(Exec { reader, writer })
+    }
+
+    /// Runs argv and collects stdout/stderr up to `max_bytes` in total (then closes the channel and sets `truncated`).
+    pub async fn exec_output<S: AsRef<str>>(
+        &self,
+        argv: &[S],
+        max_bytes: usize,
+    ) -> Result<ExecOutput> {
+        let exec = self.exec(argv).await?;
+        Ok(channel::collect(exec, max_bytes).await)
+    }
+
+    /// Opens the `sftp` subsystem and returns its byte stream. A server without SFTP fails here (no hang).
+    pub async fn open_sftp_stream(&self) -> Result<SftpStream> {
+        let mut ch = self.session_channel().await?;
+        ch.request_subsystem(true, "sftp")
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        let mut pending = VecDeque::new();
+        match channel::wait_reply(
+            &mut ch,
+            &mut pending,
+            "sftp subsystem",
+            self.request_timeout,
+        )
+        .await
+        {
+            Ok(()) => {}
+            Err(Error::RequestRefused(_)) => {
+                return Err(Error::SftpUnavailable(
+                    "the server has no SFTP subsystem".into(),
+                ));
+            }
+            Err(e) => return Err(Error::SftpUnavailable(e.to_string())),
+        }
+        if !pending.is_empty() {
+            return Err(Error::SftpUnavailable(
+                "the server sent data before the SFTP handshake".into(),
+            ));
+        }
+        Ok(ChannelStream::new(ch, self.byte_cap, &self.rt))
+    }
+
+    /// Opens SFTP and runs the protocol handshake with `russh_sftp`, bounded by the connection timeout.
+    pub async fn open_sftp(&self) -> Result<russh_sftp::client::SftpSession> {
+        let stream = self.open_sftp_stream().await?;
+        tokio::time::timeout(
+            self.request_timeout,
+            russh_sftp::client::SftpSession::new(stream),
+        )
+        .await
+        .map_err(|_| Error::SftpUnavailable("no SFTP handshake reply".into()))?
+        .map_err(|e| Error::SftpUnavailable(e.to_string()))
+    }
+
+    /// Starts a local port forward. Loopback-only unless `spec.allow_non_loopback`. It stops when its handle is dropped,
+    /// when the Connection is dropped, or when the transport ends.
+    pub async fn forward_local(&self, spec: LocalForward) -> Result<ForwardHandle> {
+        forward::start(forward::Ctx {
+            handle: self.target().clone(),
+            spec,
+            stop: self.stop.subscribe(),
+            closed: self.closed.subscribe(),
+            open_timeout: self.request_timeout,
+            byte_cap: self.byte_cap,
+            rt: self.rt.clone(),
+        })
+        .await
+    }
+
+    /// Disconnects every hop (innermost first) and waits, bounded, until each hop's transport has ended.
+    pub async fn disconnect(mut self) {
+        let _ = self.stop.send(true);
+        let handles: Vec<Arc<SshHandle>> = self.handles.drain(..).rev().collect();
+        let ended: Vec<watch::Receiver<bool>> = self.ended.drain(..).rev().collect();
+        for (h, mut e) in handles.into_iter().zip(ended) {
+            let _ = tokio::time::timeout(
+                DISCONNECT_TIMEOUT,
+                h.disconnect(russh::Disconnect::ByApplication, "", "en"),
+            )
+            .await;
+            drop(h);
+            let _ = tokio::time::timeout(DISCONNECT_TIMEOUT, e.wait_for(|v| *v)).await;
+        }
+    }
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        let _ = self.stop.send(true);
+        if self.handles.is_empty() {
+            return; // `disconnect` already ran
+        }
+        let handles: Vec<Arc<SshHandle>> = self.handles.drain(..).rev().collect();
+        // The captured runtime, not the ambient one: tabs are dropped on the UI thread, where no runtime is current (B4).
+        self.rt.spawn(async move {
+            for h in handles {
+                let _ = tokio::time::timeout(
+                    DISCONNECT_TIMEOUT,
+                    h.disconnect(russh::Disconnect::ByApplication, "", "en"),
+                )
+                .await;
+            }
+        });
+    }
+}
+
+impl std::fmt::Debug for Connection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Connection")
+            .field("hops", &self.hops)
+            .finish_non_exhaustive()
+    }
+}

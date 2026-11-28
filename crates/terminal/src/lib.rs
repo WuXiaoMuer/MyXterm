@@ -1,15 +1,31 @@
 //! MyXterm terminal sessions.
 //!
-//! A [`Session`] owns one child process on a PTY plus the VT engine that interprets its output. The UI never touches the
+//! A [`Session`] owns one child process on a PTY ([`Session::spawn`]) or one byte stream such as a serial port or a
+//! telnet socket ([`Session::spawn_stream`]), plus the VT engine that interprets its output. The UI never touches the
 //! engine directly: it sends input/resize/scroll/selection requests and reads a [`Snapshot`] of the visible screen.
 //! That boundary lets the interim engine (`alacritty_terminal`, ADR-0002) be replaced by our compact grid (ADR-0001)
 //! without touching the UI.
 
+// The PTY tap's one unsafe forwarding lives in its own crate (`myxterm-pty-tap`), so this crate forbids unsafe.
 #![forbid(unsafe_code)]
 
+mod osc7;
 mod palette;
+mod search;
+mod stream;
+mod tee;
 
-pub use palette::Palette;
+pub use osc7::{
+    CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
+    same_host,
+};
+pub use palette::{Palette, contrast_ratio, relative_luminance};
+pub use search::{
+    FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
+    SearchResults, build_pattern,
+};
+pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Stream, StreamControl, StreamSpec};
+pub use tee::{InputLock, OutputSink};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
@@ -23,7 +39,9 @@ use alacritty_terminal::tty;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 /// What to run in the session. Arguments are passed as a vector, never through a shell (CLAUDE.md §5).
 #[derive(Debug, Clone, Default)]
@@ -74,34 +92,80 @@ pub enum Notice {
     /// New output arrived; the UI should redraw (coalesce these).
     Damage,
     Title(String),
+    /// The shell reported a new working directory with OSC 7; read it with [`Session::take_cwd`] (validated: see
+    /// [`parse_osc7`]). Reports are coalesced: at most one of these is pending until it is taken. The host is what the
+    /// shell claims; whoever acts on it must check it against the bound host ([`same_host`]). PTY sessions on Unix only.
+    Cwd,
     Bell,
-    /// The child exited (or the PTY closed).
+    /// The child exited (or the PTY closed); for a stream backend, the stream ended or failed to open
+    /// ([`Session::exit_reason`] says why).
     Exited,
 }
 
 type Notify = Arc<dyn Fn(Notice) + Send + Sync>;
 
+/// Where the terminal's own replies (DSR, DA, …) go: the PTY event loop or a stream backend's input queue.
+enum ReplySink {
+    Pty(EventLoopSender),
+    Stream(std::sync::mpsc::SyncSender<stream::Out>),
+}
+
 #[derive(Clone)]
 struct Listener {
     notify: Notify,
-    sender: Arc<OnceLock<EventLoopSender>>,
+    sender: Arc<OnceLock<ReplySink>>,
     clipboard: Arc<Mutex<Option<String>>>,
+    /// Set on every output wakeup; tells an active find that its match count may be stale.
+    output: Arc<AtomicBool>,
+    /// How the child exited (PTY sessions): "exit code 255", "killed by signal 9".
+    exit: Arc<Mutex<Option<String>>>,
+    /// While set, the terminal's own replies are dropped too ([`Session::input_lock`]).
+    input_lock: InputLock,
+}
+
+/// "exit code N" or "killed by signal N" for a child's exit status.
+fn describe_exit(status: std::process::ExitStatus) -> String {
+    if let Some(code) = status.code() {
+        return format!("exit code {code}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(sig) = status.signal() {
+            return format!("killed by signal {sig}");
+        }
+    }
+    "exited".into()
 }
 
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         match event {
-            Event::Wakeup => (self.notify)(Notice::Damage),
+            Event::Wakeup => {
+                self.output.store(true, Ordering::Relaxed);
+                (self.notify)(Notice::Damage)
+            }
             Event::Title(t) => (self.notify)(Notice::Title(t)),
             Event::ResetTitle => (self.notify)(Notice::Title(String::new())),
             Event::Bell => (self.notify)(Notice::Bell),
-            Event::Exit | Event::ChildExit(_) => (self.notify)(Notice::Exited),
+            Event::ChildExit(status) => {
+                if let Ok(mut e) = self.exit.lock() {
+                    *e = Some(describe_exit(status));
+                }
+                (self.notify)(Notice::Exited)
+            }
+            Event::Exit => (self.notify)(Notice::Exited),
             // Replies the terminal must send back to the application (DSR, DA, …).
-            Event::PtyWrite(text) => {
-                if let Some(s) = self.sender.get() {
+            Event::PtyWrite(_) if tee::locked(&self.input_lock) => {}
+            Event::PtyWrite(text) => match self.sender.get() {
+                Some(ReplySink::Pty(s)) => {
                     let _ = s.send(Msg::Input(Cow::Owned(text.into_bytes())));
                 }
-            }
+                Some(ReplySink::Stream(s)) => {
+                    let _ = s.try_send(stream::Out::Bytes(Cow::Owned(text.into_bytes())));
+                }
+                None => {}
+            },
             // OSC 52 clipboard *writes* from remote programs are held for the UI to confirm; they're never applied silently.
             Event::ClipboardStore(_, text) => {
                 if let Ok(mut c) = self.clipboard.lock() {
@@ -155,15 +219,55 @@ pub struct Snapshot {
     pub alt_screen: bool,
 }
 
+/// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging).
+#[cfg(unix)]
+struct PtyObserver {
+    osc7: Osc7Watcher,
+    tee: tee::TeeReader,
+}
+
+#[cfg(unix)]
+impl myxterm_pty_tap::Observer for PtyObserver {
+    fn observe(&mut self, bytes: &[u8]) {
+        self.tee.observe(bytes);
+        self.osc7.observe(bytes);
+    }
+}
+
+/// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports and the output tee see every chunk
+/// (`myxterm-pty-tap`).
+#[cfg(unix)]
+type LoopPty = myxterm_pty_tap::TapPty<PtyObserver>;
+#[cfg(not(unix))]
+type LoopPty = tty::Pty;
+
+/// The session's I/O: alacritty's PTY event loop, or a stream backend's reader/writer threads.
+enum Io {
+    Pty {
+        sender: EventLoopSender,
+        _io: std::thread::JoinHandle<(
+            EventLoop<LoopPty, Listener>,
+            alacritty_terminal::event_loop::State,
+        )>,
+    },
+    Stream(stream::Handle),
+}
+
 pub struct Session {
     term: Arc<FairMutex<Term<Listener>>>,
-    sender: EventLoopSender,
+    io: Io,
     size: Size,
     clipboard: Arc<Mutex<Option<String>>>,
-    _io: std::thread::JoinHandle<(
-        EventLoop<tty::Pty, Listener>,
-        alacritty_terminal::event_loop::State,
-    )>,
+    /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
+    find: Mutex<Option<search::Find>>,
+    output_since_find: Arc<AtomicBool>,
+    /// Latest OSC 7 report (TERM-011); stays empty for stream sessions and on Windows.
+    cwd: Arc<CwdSlot>,
+    /// The child's exit status, once it exited (PTY sessions).
+    exit: Arc<Mutex<Option<String>>>,
+    /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
+    tee: Option<Arc<tee::Tee>>,
+    input_lock: InputLock,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -177,13 +281,31 @@ impl Session {
         size: Size,
         notify: impl Fn(Notice) + Send + Sync + 'static,
     ) -> std::io::Result<Session> {
+        Session::spawn_seeded(cmd, size, &[], notify)
+    }
+
+    /// [`Session::spawn`] with `prelude` drawn into the new terminal before any of the child's output (the earlier
+    /// session's transcript after a reconnect, see [`reconnect_prelude`]). The prelude is parsed locally and never
+    /// sent to the child.
+    pub fn spawn_seeded(
+        cmd: &Command,
+        size: Size,
+        prelude: &[u8],
+        notify: impl Fn(Notice) + Send + Sync + 'static,
+    ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
         let clipboard = Arc::new(Mutex::new(None));
+        let output_since_find = Arc::new(AtomicBool::new(false));
+        let exit = Arc::new(Mutex::new(None));
+        let input_lock = InputLock::default();
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
             clipboard: clipboard.clone(),
+            output: output_since_find.clone(),
+            exit: exit.clone(),
+            input_lock: input_lock.clone(),
         };
 
         let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
@@ -195,6 +317,9 @@ impl Session {
             .or_insert_with(|| "MyXterm".into());
         env.entry("TERM_PROGRAM_VERSION".into())
             .or_insert_with(|| env!("CARGO_PKG_VERSION").into());
+        // A Bitwarden session key in MyXterm's launch environment is never inherited by shells or ssh (VAULT-102
+        // F10; the PTY layer can only override, so it is blanked). Same list as myxterm_vault::external::CHILD_ENV_BLANK.
+        env.insert("BW_SESSION".into(), String::new());
         let options = tty::Options {
             shell: cmd
                 .program
@@ -212,22 +337,192 @@ impl Session {
             ..Config::default()
         };
         let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        // Before the event loop starts: the child's first output lands after the prelude.
+        seed(&term, prelude);
+        let cwd = CwdSlot::new();
+        #[cfg(unix)]
+        let tee = Arc::new(tee::Tee::default());
+        #[cfg(unix)]
+        let pty = {
+            let notify = listener.notify.clone();
+            let watcher = Osc7Watcher::new(cwd.clone(), Arc::new(move || notify(Notice::Cwd)));
+            let observer = PtyObserver {
+                osc7: watcher,
+                tee: tee::TeeReader::new(tee.clone()),
+            };
+            myxterm_pty_tap::TapPty::new(pty, observer)?
+        };
+        // Windows: the ConPTY reader can't be wrapped (see myxterm-pty-tap), so its output can't be observed yet.
+        #[cfg(unix)]
+        let tee = Some(tee);
+        #[cfg(not(unix))]
+        let tee = None;
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
-        let _ = sender_cell.set(sender.clone());
+        let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
         let io = event_loop.spawn();
         Ok(Session {
             term,
-            sender,
+            io: Io::Pty { sender, _io: io },
             size,
             clipboard,
-            _io: io,
+            find: Mutex::new(None),
+            output_since_find,
+            cwd,
+            exit,
+            tee,
+            input_lock,
         })
     }
 
-    /// Writes user input (keystrokes, paste) to the child.
+    /// Starts a session on a byte stream (serial port, telnet, …). `spec.connect` runs on the session's own I/O
+    /// thread, so this returns at once and never blocks the caller; until the stream is open, input is queued
+    /// (bounded). A failed connect shows the error in the terminal and reports [`Notice::Exited`].
+    pub fn spawn_stream(
+        spec: StreamSpec,
+        size: Size,
+        notify: impl Fn(Notice) + Send + Sync + 'static,
+    ) -> std::io::Result<Session> {
+        Session::spawn_stream_seeded(spec, size, &[], notify)
+    }
+
+    /// [`Session::spawn_stream`] with `prelude` drawn first (see [`Session::spawn_seeded`]).
+    pub fn spawn_stream_seeded(
+        spec: StreamSpec,
+        size: Size,
+        prelude: &[u8],
+        notify: impl Fn(Notice) + Send + Sync + 'static,
+    ) -> std::io::Result<Session> {
+        let notify: Notify = Arc::new(notify);
+        let sender_cell = Arc::new(OnceLock::new());
+        let clipboard = Arc::new(Mutex::new(None));
+        let output_since_find = Arc::new(AtomicBool::new(false));
+        let exit = Arc::new(Mutex::new(None));
+        let input_lock = InputLock::default();
+        let listener = Listener {
+            notify,
+            sender: sender_cell.clone(),
+            clipboard: clipboard.clone(),
+            output: output_since_find.clone(),
+            exit: exit.clone(),
+            input_lock: input_lock.clone(),
+        };
+        let config = Config {
+            scrolling_history: SCROLLBACK_LINES,
+            ..Config::default()
+        };
+        let term = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        // Before the stream threads start (they connect first, so the remote's output always comes after it).
+        seed(&term, prelude);
+        let (tx, rx) = std::sync::mpsc::sync_channel(INPUT_QUEUE);
+        let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
+        let tee = Arc::new(tee::Tee::default());
+        let reader_tee = tee::TeeReader::new(tee.clone());
+        let handle = stream::start(spec, term.clone(), listener, size, tx, rx, reader_tee)?;
+        Ok(Session {
+            term,
+            io: Io::Stream(handle),
+            size,
+            clipboard,
+            find: Mutex::new(None),
+            output_since_find,
+            cwd: CwdSlot::new(),
+            exit,
+            tee: Some(tee),
+            input_lock,
+        })
+    }
+
+    /// Writes user input (keystrokes, paste) to the child or stream. Dropped while the input lock is set.
     pub fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) {
-        let _ = self.sender.send(Msg::Input(bytes.into()));
+        if tee::locked(&self.input_lock) {
+            return;
+        }
+        match &self.io {
+            Io::Pty { sender, .. } => {
+                let _ = sender.send(Msg::Input(bytes.into()));
+            }
+            Io::Stream(h) => h.write(bytes.into()),
+        }
+    }
+
+    /// Installs (or with `None` removes) the observer of received output (session logging, TERM-014). It sees each
+    /// chunk the VT parser gets from the next chunk on; locally drawn status lines are not passed on. Never waits
+    /// for the I/O thread. `Unsupported` where output can't be observed yet (local shells on Windows).
+    pub fn set_output_sink(&self, sink: Option<OutputSink>) -> std::io::Result<()> {
+        match &self.tee {
+            Some(t) => {
+                t.set(sink);
+                Ok(())
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "output of local shells can't be logged on this platform yet",
+            )),
+        }
+    }
+
+    /// Whether [`Session::set_output_sink`] works for this session.
+    pub fn can_observe_output(&self) -> bool {
+        self.tee.is_some()
+    }
+
+    /// The session's input lock: while set, nothing reaches the child or stream (typed input, pastes and the
+    /// terminal's own replies alike).
+    pub fn input_lock(&self) -> InputLock {
+        self.input_lock.clone()
+    }
+
+    /// The OSC 7 report that arrived since the last call, if any (after a [`Notice::Cwd`]).
+    pub fn take_cwd(&self) -> Option<WorkingDir> {
+        self.cwd.take()
+    }
+
+    /// Whether this session runs on a byte stream rather than a PTY.
+    pub fn is_stream(&self) -> bool {
+        matches!(self.io, Io::Stream(_))
+    }
+
+    /// Sends a serial BREAK of `duration` after any input already queued. Returns at once; fails on PTY sessions,
+    /// on transports without BREAK (reported when the writer runs it) and when the session is closed.
+    pub fn send_break(&self, duration: Duration) -> std::io::Result<()> {
+        match &self.io {
+            Io::Pty { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "BREAK is only available on serial sessions",
+            )),
+            Io::Stream(h) => h.send_break(duration),
+        }
+    }
+
+    /// Why the session ended: for a stream, the connect error, device unplugged or closed by the remote end; for a
+    /// PTY, the child's exit status ("exit code 255"). `None` while it runs.
+    pub fn exit_reason(&self) -> Option<String> {
+        match &self.io {
+            Io::Pty { .. } => self.exit.lock().ok().and_then(|e| e.clone()),
+            Io::Stream(h) => h.exit_reason(),
+        }
+    }
+
+    /// Plain text of the scrollback and screen (soft-wrapped lines joined), for carrying into a reconnected
+    /// session ([`reconnect_prelude`]). Colours and attributes are not kept. On the alternate screen (vim, less)
+    /// this is that screen only. Bounded by [`SCROLLBACK_LINES`].
+    pub fn transcript(&self) -> String {
+        let t = self.term.lock();
+        let history = i32::try_from(t.grid().history_size()).unwrap_or(i32::MAX);
+        let bottom = i32::try_from(t.screen_lines()).unwrap_or(1) - 1;
+        t.bounds_to_string(
+            Point::new(Line(-history), Column(0)),
+            Point::new(Line(bottom), t.last_column()),
+        )
+    }
+
+    /// Bytes of input dropped because a stalled stream let the input queue fill (always 0 for PTY sessions).
+    pub fn dropped_input(&self) -> u64 {
+        match &self.io {
+            Io::Pty { .. } => 0,
+            Io::Stream(h) => h.dropped(),
+        }
     }
 
     /// Pastes text, honouring bracketed-paste mode; the paste guard (TERM-009) runs in the UI before this.
@@ -254,7 +549,14 @@ impl Session {
         }
         self.size = size;
         self.term.lock().resize(size);
-        let _ = self.sender.send(Msg::Resize(size.window_size()));
+        // Reflow moves every cell: an active find recounts on its next step.
+        self.output_since_find.store(true, Ordering::Relaxed);
+        match &self.io {
+            Io::Pty { sender, .. } => {
+                let _ = sender.send(Msg::Resize(size.window_size()));
+            }
+            Io::Stream(h) => h.resize(size),
+        }
     }
 
     pub fn size(&self) -> Size {
@@ -274,6 +576,11 @@ impl Session {
         let mut t = self.term.lock();
         t.grid_mut().clear_history();
         t.scroll_display(Scroll::Bottom);
+        drop(t);
+        self.output_since_find.store(true, Ordering::Relaxed);
+        if let Some(f) = self.find.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            f.current = None;
+        }
     }
 
     /// Starts a selection at a viewport cell (row 0 = top of the visible screen).
@@ -313,9 +620,20 @@ impl Session {
         self.clipboard.lock().ok().and_then(|mut c| c.take())
     }
 
-    /// Visible screen as styled lines, resolved against `palette`.
+    /// Visible screen as styled lines, resolved against `palette`. While a find is active, its matches near the view are
+    /// painted with `palette.search_match` and the current one with `palette.search_current` (selection wins over both).
     pub fn snapshot(&self, palette: &Palette) -> Snapshot {
         let t = self.term.lock();
+        let mut find_slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
+        let find = find_slot.as_mut().map(|f| {
+            f.refresh_visible(&t);
+            &*f
+        });
+        let (visible, current) = match find {
+            Some(f) => (f.visible.as_slice(), f.current.as_ref()),
+            None => (&[][..], None),
+        };
+        let mut match_idx = 0usize;
         let content = t.renderable_content();
         let cols = t.columns();
         let rows = t.screen_lines();
@@ -356,6 +674,16 @@ impl Session {
             }
             if cell.flags.contains(Flags::HIDDEN) {
                 fg = bg.unwrap_or(palette.background);
+            }
+            if !selected {
+                match search_highlight(visible, current, indexed.point, &mut match_idx) {
+                    Highlight::None => {}
+                    Highlight::Match => bg = Some(palette.search_match),
+                    Highlight::Current => {
+                        bg = Some(palette.search_current);
+                        fg = palette.search_current_text;
+                    }
+                }
             }
             let ch = if cell.c == '\0' { ' ' } else { cell.c };
             let start = line.text.len();
@@ -415,13 +743,89 @@ impl Session {
     pub fn app_cursor(&self) -> bool {
         self.term.lock().mode().contains(TermMode::APP_CURSOR)
     }
+
+    /// Whether the alternate screen (vim, less, htop) is showing. Cheaper than a snapshot.
+    pub fn alt_screen(&self) -> bool {
+        self.term.lock().mode().contains(TermMode::ALT_SCREEN)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Highlight {
+    None,
+    Match,
+    Current,
+}
+
+/// Highlight of the cell at `p`. Cells arrive in grid order, so `idx` only moves forward: O(cells + matches) per frame.
+fn search_highlight(
+    visible: &[alacritty_terminal::term::search::Match],
+    current: Option<&alacritty_terminal::term::search::Match>,
+    p: Point,
+    idx: &mut usize,
+) -> Highlight {
+    while visible.get(*idx).is_some_and(|m| *m.end() < p) {
+        *idx += 1;
+    }
+    match visible.get(*idx) {
+        Some(m) if *m.start() <= p => {
+            if current == Some(m) {
+                Highlight::Current
+            } else {
+                Highlight::Match
+            }
+        }
+        _ => Highlight::None,
+    }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // Ends the I/O thread; dropping the PTY hangs up the child (no orphans, REG-024).
-        let _ = self.sender.send(Msg::Shutdown);
+        match &self.io {
+            // Ends the I/O thread; dropping the PTY hangs up the child (no orphans, REG-024).
+            Io::Pty { sender, .. } => {
+                let _ = sender.send(Msg::Shutdown);
+            }
+            // Ends both stream threads; the backend's `close` unblocks a pending read.
+            Io::Stream(h) => h.shutdown(),
+        }
     }
+}
+
+/// Parses `prelude` into the terminal locally (nothing is written to the child or stream).
+fn seed(term: &FairMutex<Term<Listener>>, prelude: &[u8]) {
+    if prelude.is_empty() {
+        return;
+    }
+    let mut parser: alacritty_terminal::vte::ansi::Processor = Default::default();
+    parser.advance(&mut *term.lock(), prelude);
+}
+
+/// Bytes that redraw an earlier session's `transcript` ([`Session::transcript`]) followed by a dim `marker` line,
+/// for [`Session::spawn_seeded`]. The transcript is reduced to printable text first: every control character except
+/// newline and tab is dropped, so nothing in it can act as an escape sequence or make the terminal answer (no
+/// replies reach the new session). Trailing blank lines are dropped; the marker is sanitised the same way.
+pub fn reconnect_prelude(transcript: &str, marker: &str) -> Vec<u8> {
+    fn clean(s: &str) -> String {
+        s.chars()
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+            .collect()
+    }
+    let text = clean(transcript);
+    let mut lines: Vec<&str> = text.split('\n').map(str::trim_end).collect();
+    while lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    let mut out = String::with_capacity(text.len() + lines.len() + marker.len() + 16);
+    for l in &lines {
+        out.push_str(l);
+        out.push_str("\r\n");
+    }
+    let marker = clean(marker).replace(['\n', '\t'], " ");
+    out.push_str("\x1b[2m");
+    out.push_str(&marker);
+    out.push_str("\x1b[0m\r\n");
+    out.into_bytes()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -487,6 +891,22 @@ mod tests {
         assert!(wait_for(&s, "hello-myxterm"));
     }
 
+    /// VAULT-102 F10: a Bitwarden session key never reaches a shell, even if something put it in the env list.
+    #[test]
+    fn shells_never_get_a_bitwarden_session_key() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "printf 'bw=[%s]' \"$BW_SESSION\"; sleep 2".into(),
+            ],
+            env: vec![("BW_SESSION".into(), "leaked-session-key".into())],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "bw=[]"));
+    }
+
     #[test]
     fn input_reaches_the_child_and_echo_comes_back() {
         let cmd = Command {
@@ -533,16 +953,118 @@ mod tests {
             let _ = tx.send(n);
         })
         .expect("spawn");
-        let mut saw_damage = false;
+        // The child can exit before its output is read (seen on Linux): the engine then reports
+        // `Exited` first and drains the PTY into a final `Damage`. Wait for both, in either order.
+        let (mut saw_damage, mut saw_exit) = (false, false);
         let deadline = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < deadline {
+        while Instant::now() < deadline && !(saw_damage && saw_exit) {
             match rx.recv_timeout(Duration::from_millis(200)) {
                 Ok(Notice::Damage) => saw_damage = true,
-                Ok(Notice::Exited) => break,
+                Ok(Notice::Exited) => saw_exit = true,
                 _ => {}
             }
         }
         assert!(saw_damage, "got a damage notice");
+        assert!(saw_exit, "got an exit notice");
+    }
+
+    #[test]
+    fn osc7_from_the_shell_becomes_a_cwd_notice_and_output_is_unchanged() {
+        let (tx, rx) = mpsc::channel();
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                // A bogus report first (traversal), then a real one split across two writes, then visible text.
+                "printf '\\033]7;file://h/a/../b\\007'; printf '\\033]7;file://Box1/tmp/my%%20'; \
+                 sleep 0.1; printf 'dir\\033\\\\after-osc7'; sleep 2"
+                    .into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), move |n| {
+            let _ = tx.send(n);
+        })
+        .expect("spawn");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut cwds = Vec::new();
+        while Instant::now() < deadline && cwds.is_empty() {
+            if let Ok(Notice::Cwd) = rx.recv_timeout(Duration::from_millis(200))
+                && let Some(wd) = s.take_cwd()
+            {
+                cwds.push(wd);
+            }
+        }
+        assert_eq!(
+            cwds,
+            vec![WorkingDir {
+                host: "box1".into(),
+                path: "/tmp/my dir".into()
+            }]
+        );
+        assert!(
+            wait_for(&s, "after-osc7"),
+            "the VT parser still sees the bytes"
+        );
+        let snap = s.snapshot(&Palette::default());
+        assert!(
+            !snap.lines.iter().any(|l| l.text.contains("file://")),
+            "OSC 7 is not printed"
+        );
+    }
+
+    /// TERM-014 / REG-029: a password typed at a prompt that turned echo off never reaches the output tee (which is
+    /// all session logging sees); the prompt and what follows do.
+    #[test]
+    fn a_no_echo_password_never_reaches_the_output_tee() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "stty -echo; printf 'Password: '; read pw; stty echo; printf '\\ngot %s chars\\n' \"${#pw}\"; sleep 2"
+                    .into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let s2 = seen.clone();
+        s.set_output_sink(Some(Box::new(move |b: &[u8]| {
+            s2.lock().expect("seen").extend_from_slice(b)
+        })))
+        .expect("PTY output can be observed on Unix");
+        assert!(wait_for(&s, "Password:"));
+        s.write(b"hunter2-s3cret\r".to_vec());
+        assert!(wait_for(&s, "got 14 chars"));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline
+            && !String::from_utf8_lossy(&seen.lock().expect("seen")).contains("chars")
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let logged = String::from_utf8_lossy(&seen.lock().expect("seen")).into_owned();
+        assert!(logged.contains("got 14 chars"), "{logged:?}");
+        assert!(!logged.contains("hunter2"), "secret in the tee: {logged:?}");
+        assert!(!s.transcript().contains("hunter2"));
+    }
+
+    /// TERM-014 "lock input on failure": while the lock is set, typed bytes and pastes never reach the PTY.
+    #[test]
+    fn the_input_lock_keeps_every_byte_from_the_pty() {
+        let cmd = Command {
+            program: Some("/bin/cat".into()),
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        let lock = s.input_lock();
+        lock.store(true, Ordering::Release);
+        s.write(b"locked-typing\r".to_vec());
+        s.paste("locked-paste\n");
+        std::thread::sleep(Duration::from_millis(300));
+        lock.store(false, Ordering::Release);
+        s.write(b"unlocked\r".to_vec());
+        assert!(wait_for(&s, "unlocked"));
+        assert!(!s.transcript().contains("locked-"), "{}", s.transcript());
     }
 
     #[test]
@@ -574,5 +1096,349 @@ mod tests {
         s.selection_start(0, 0, SelectKind::Simple);
         s.selection_update(6, 0);
         assert_eq!(s.selection_text().as_deref(), Some("copy-me"));
+    }
+
+    #[test]
+    fn a_pty_exit_reports_the_exit_code() {
+        let (tx, rx) = mpsc::channel();
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), "exit 3".into()],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), move |n| {
+            let _ = tx.send(n);
+        })
+        .expect("spawn");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline && s.exit_reason().is_none() {
+            let _ = rx.recv_timeout(Duration::from_millis(100));
+        }
+        assert_eq!(s.exit_reason().as_deref(), Some("exit code 3"));
+    }
+
+    #[test]
+    fn prelude_is_printable_text_with_a_dim_marker() {
+        // ESC, BEL and other controls from the transcript can never become sequences in the new session.
+        let p = reconnect_prelude(
+            "ok line\n\x1b]52;c;ZXZpbA==\x07bad\x1b[2J\n\tindented   \n\n\n",
+            "— reconnected 14:03 —\x1b[31m",
+        );
+        let text = String::from_utf8(p).expect("utf-8");
+        assert_eq!(
+            text,
+            "ok line\r\n]52;c;ZXZpbA==bad[2J\r\n\tindented\r\n\x1b[2m— reconnected 14:03 —[31m\x1b[0m\r\n"
+        );
+        assert_eq!(text.matches('\x1b').count(), 2, "only the marker's own SGR");
+        assert_eq!(
+            reconnect_prelude("", "m"),
+            b"\x1b[2mm\x1b[0m\r\n".to_vec(),
+            "an empty transcript is just the marker"
+        );
+    }
+
+    #[test]
+    fn a_seeded_session_shows_the_old_transcript_then_the_new_output() {
+        let old = sh(r"printf 'before-drop one\nbefore-drop two\n'", size());
+        assert!(wait_for(&old, "before-drop two"));
+        let transcript = old.transcript();
+        assert!(
+            transcript.contains("before-drop one\nbefore-drop two"),
+            "{transcript:?}"
+        );
+        let prelude = reconnect_prelude(&transcript, "-- reconnected --");
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), "printf 'after-reconnect'; sleep 5".into()],
+            ..Default::default()
+        };
+        let new = Session::spawn_seeded(&cmd, size(), &prelude, |_| {}).expect("spawn");
+        assert!(wait_for(&new, "after-reconnect"));
+        let lines: Vec<String> = new
+            .snapshot(&Palette::default())
+            .lines
+            .into_iter()
+            .map(|l| l.text.trim_end().to_string())
+            .collect();
+        let at = |needle: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(needle))
+                .unwrap_or_else(|| panic!("{needle} missing: {lines:?}"))
+        };
+        assert!(at("before-drop one") < at("before-drop two"));
+        assert!(at("before-drop two") < at("-- reconnected --"));
+        assert!(at("-- reconnected --") < at("after-reconnect"));
+        // The marker is drawn dim.
+        let p = Palette::default();
+        let marker = &new.snapshot(&p).lines[at("-- reconnected --")];
+        assert_ne!(marker.runs[0].fg, p.foreground, "{:?}", marker.runs);
+    }
+
+    fn sh(script: &str, size: Size) -> Session {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), format!("{script}; sleep 5")],
+            ..Default::default()
+        };
+        Session::spawn(&cmd, size, |_| {}).expect("spawn")
+    }
+
+    fn texts(s: &Session, r: &SearchResults) -> Vec<String> {
+        r.matches.iter().map(|m| s.match_text(m)).collect()
+    }
+
+    const PLAIN: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: false,
+    };
+    const REGEX: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: true,
+    };
+
+    #[test]
+    fn search_is_case_insensitive_unless_asked() {
+        let s = sh("printf 'Error error ERROR end'", size());
+        assert!(wait_for(&s, "end"));
+        let any = s.search("error", PLAIN).expect("search");
+        assert_eq!(
+            texts(&s, &any),
+            ["ERROR", "error", "Error"],
+            "newest (rightmost) first"
+        );
+        let exact = SearchOptions {
+            case_sensitive: true,
+            ..PLAIN
+        };
+        assert_eq!(
+            texts(&s, &s.search("error", exact).expect("search")),
+            ["error"]
+        );
+        assert_eq!(
+            texts(&s, &s.search("ERROR", exact).expect("search")),
+            ["ERROR"]
+        );
+        // Upper case in the query doesn't silently switch to case-sensitive (no hidden smart-case).
+        assert_eq!(s.search("ERROR", PLAIN).expect("search").matches.len(), 3);
+    }
+
+    #[test]
+    fn search_regex_and_literal_modes() {
+        let s = sh("printf 'id=42 id=7 id=x a.c abc end'", size());
+        assert!(wait_for(&s, "end"));
+        assert_eq!(
+            texts(&s, &s.search(r"id=\d+", REGEX).expect("search")),
+            ["id=7", "id=42"]
+        );
+        assert!(
+            s.search(r"id=\d+", PLAIN)
+                .expect("search")
+                .matches
+                .is_empty(),
+            "literal mode doesn't interpret the regex"
+        );
+        // "." is literal unless regex mode is on.
+        assert_eq!(texts(&s, &s.search("a.c", PLAIN).expect("search")), ["a.c"]);
+        assert_eq!(s.search("a.c", REGEX).expect("search").matches.len(), 2);
+        assert!(matches!(
+            s.search("(", REGEX),
+            Err(SearchError::InvalidRegex(_))
+        ));
+        assert_eq!(s.search("", PLAIN), Err(SearchError::Empty));
+    }
+
+    #[test]
+    fn search_spans_soft_wraps_but_not_newlines() {
+        let narrow = Size { cols: 20, ..size() };
+        // 16 x's then HELLOWORLD: the word wraps after "HELL" at column 20.
+        let s = sh(
+            r"printf 'xxxxxxxxxxxxxxxxHELLOWORLD\nHELLO\nWORLD\nend'",
+            narrow,
+        );
+        assert!(wait_for(&s, "end"));
+        let r = s.search("helloworld", PLAIN).expect("search");
+        assert_eq!(
+            r.matches.len(),
+            1,
+            "the hard newline between HELLO and WORLD isn't crossed"
+        );
+        let m = r.matches[0];
+        assert_eq!((m.start.line, m.start.col), (0, 16));
+        assert_eq!((m.end.line, m.end.col), (1, 5));
+        assert_eq!(s.match_text(&m), "HELLOWORLD");
+    }
+
+    #[test]
+    fn search_reaches_scrollback_and_find_scrolls_to_it() {
+        let s = sh(
+            r"printf 'needle-one\n'; i=0; while [ $i -lt 100 ]; do echo filler $i; i=$((i+1)); done; printf 'needle-two\nend'",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let r = s.search("needle", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 2);
+        assert!(
+            r.matches[1].start.line < 0,
+            "the older match is in scrollback"
+        );
+
+        let status = s.find("needle", PLAIN).expect("find");
+        assert_eq!(
+            (status.current, status.total, status.capped),
+            (Some(1), 2, false)
+        );
+        assert_eq!(
+            s.snapshot(&Palette::default()).display_offset,
+            0,
+            "the newest match is on screen"
+        );
+        let older = s.find_step(true).expect("active");
+        assert_eq!(older.current, Some(2));
+        let snap = s.snapshot(&Palette::default());
+        assert!(snap.display_offset > 0, "scrolled back to the older match");
+        assert!(snap.lines.iter().any(|l| l.text.contains("needle-one")));
+        assert_eq!(
+            s.find_step(true).expect("active").current,
+            Some(1),
+            "wraps around"
+        );
+        assert_eq!(
+            s.find_step(false).expect("active").current,
+            Some(2),
+            "and back"
+        );
+        s.find_clear();
+        assert!(!s.find_active());
+        assert_eq!(s.find_step(true), None);
+    }
+
+    #[test]
+    fn find_highlights_matches_and_emphasises_the_current_one() {
+        let s = sh("printf 'abc xx abc yy abc end'", size());
+        assert!(wait_for(&s, "end"));
+        let p = Palette::default();
+        s.find("abc", PLAIN).expect("find");
+        let snap = s.snapshot(&p);
+        let line = snap
+            .lines
+            .iter()
+            .find(|l| l.text.contains("abc"))
+            .expect("line");
+        let current = line
+            .runs
+            .iter()
+            .filter(|r| r.bg == Some(p.search_current))
+            .count();
+        let others = line
+            .runs
+            .iter()
+            .filter(|r| r.bg == Some(p.search_match))
+            .count();
+        assert_eq!((current, others), (1, 2), "{:?}", line.runs);
+        // The current match is the newest (rightmost) one, drawn in the current-match text colour.
+        let yy = line.text.rfind("yy").expect("yy");
+        let mut byte = 0;
+        for run in &line.runs {
+            if run.bg == Some(p.search_current) {
+                assert_eq!(&line.text[byte..byte + run.len], "abc");
+                assert_eq!(run.fg, p.search_current_text);
+                assert!(byte > yy);
+            }
+            byte += run.len;
+        }
+        s.find_clear();
+        let snap = s.snapshot(&p);
+        let line = snap
+            .lines
+            .iter()
+            .find(|l| l.text.contains("abc"))
+            .expect("line");
+        assert!(
+            line.runs.iter().all(|r| r.bg.is_none()),
+            "highlights end with the find"
+        );
+    }
+
+    #[test]
+    fn match_count_is_capped() {
+        let s = sh(
+            "i=0; while [ $i -lt 1200 ]; do printf 'ab '; i=$((i+1)); done; printf end",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let r = s.search("ab", PLAIN).expect("search");
+        assert!(r.capped);
+        assert_eq!(r.matches.len(), MAX_MATCHES);
+        let st = s.find("ab", PLAIN).expect("find");
+        assert_eq!(
+            (st.current, st.total, st.capped),
+            (Some(1), MAX_MATCHES, true)
+        );
+    }
+
+    #[test]
+    fn find_never_changes_the_grid_size() {
+        let s = sh(
+            "i=0; while [ $i -lt 60 ]; do echo row $i; i=$((i+1)); done; printf end",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let grid = |s: &Session| {
+            let snap = s.snapshot(&Palette::default());
+            (s.size(), snap.cols, snap.rows)
+        };
+        let before = grid(&s);
+        s.find("row", PLAIN).expect("find");
+        for older in [true, true, false, true] {
+            s.find_step(older);
+        }
+        assert_eq!(grid(&s), before, "while the find is active");
+        let _ = s.find("(", REGEX);
+        s.find_clear();
+        assert_eq!(grid(&s), before, "after it ends");
+    }
+
+    /// Timing probe for the bounded-work claim; run with `--run-ignored only`. Numbers are printed, not asserted.
+    #[test]
+    #[ignore = "timing probe"]
+    fn search_timing_full_scrollback() {
+        let wide = Size {
+            cols: 120,
+            rows: 40,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let s = sh(
+            r#"awk 'BEGIN { for (i = 0; i < 12000; i++) printf "%05d lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt\n", i; printf "end" }'"#,
+            wide,
+        );
+        assert!(wait_for(&s, "end"));
+        eprintln!("history lines: {}", s.snapshot(&Palette::default()).history);
+        let t = Instant::now();
+        let r = s.search("no-such-text", PLAIN).expect("search");
+        eprintln!("full scan, 0 matches: {:?}", t.elapsed());
+        assert!(r.matches.is_empty());
+        let t = Instant::now();
+        let r = s.search("02042", PLAIN).expect("search");
+        eprintln!(
+            "full scan, rare match: {:?} ({} found)",
+            t.elapsed(),
+            r.matches.len()
+        );
+        let t = Instant::now();
+        let st = s.find("tempor", PLAIN).expect("find");
+        eprintln!("find, capped at {MAX_MATCHES}: {:?} ({st:?})", t.elapsed());
+        let t = Instant::now();
+        let st = s.find("no-such-text", PLAIN).expect("find");
+        eprintln!("find, 0 matches: {:?} ({st:?})", t.elapsed());
+        s.find("tempor", PLAIN).expect("find");
+        let t = Instant::now();
+        let _ = s.snapshot(&Palette::default());
+        eprintln!("snapshot with highlights: {:?}", t.elapsed());
+        s.find_clear();
+        let t = Instant::now();
+        let _ = s.snapshot(&Palette::default());
+        eprintln!("snapshot without find: {:?}", t.elapsed());
     }
 }

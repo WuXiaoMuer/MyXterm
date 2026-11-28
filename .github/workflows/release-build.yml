@@ -1,0 +1,101 @@
+# Shipping builds (`release` profile: fat LTO, 1 CGU) of the desktop app on Linux, macOS and Windows.
+# Manual or on a version tag only: a cold fat-LTO build is slow and macOS minutes count x10 while the repo is private.
+# Output is UNSIGNED (no Developer ID / Authenticode certificate yet: owner gate). This workflow publishes nothing;
+# a GitHub Release with signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
+name: release-build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-x86_64
+          - os: macos-15
+            label: macos-arm64
+          - os: windows-latest
+            label: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: GPUI Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            pkg-config \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
+            libfontconfig-dev libfreetype-dev
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Version and commit
+        run: |
+          echo "MYXTERM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "PKG_DIR=myxterm-${{ matrix.label }}-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      # Separate cache from CI (different profile); registry + git still help.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v0-release
+      - name: Build (release profile)
+        if: runner.os != 'macOS'
+        run: cargo build --release -p myxterm-desktop --locked
+      - name: Build MyXterm.app (release profile)
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --release -p myxterm-desktop --locked
+          cargo xtask bundle-macos
+      - name: Launch smoke check and package (unsigned)
+        run: |
+          mkdir "$PKG_DIR"
+          note="MyXterm ${MYXTERM_COMMIT} (${{ matrix.label }}, release profile). UNSIGNED: not code-signed or notarized yet."
+          case "$RUNNER_OS" in
+            macOS)
+              target/release/MyXterm.app/Contents/MacOS/MyXterm --version
+              ditto target/release/MyXterm.app "$PKG_DIR/MyXterm.app"
+              echo "$note Gatekeeper: right-click MyXterm.app > Open." > "$PKG_DIR/UNSIGNED.txt"
+              ditto -c -k --keepParent "$PKG_DIR" "$PKG_DIR.zip"
+              echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
+            Windows)
+              target/release/myxterm.exe --version
+              cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md "$PKG_DIR/"
+              echo "$note SmartScreen: More info > Run anyway." > "$PKG_DIR/UNSIGNED.txt"
+              7z a -tzip "$PKG_DIR.zip" "$PKG_DIR" > /dev/null
+              echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
+            Linux)
+              target/release/myxterm --version
+              cp target/release/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md "$PKG_DIR/"
+              echo "$note Needs libxkbcommon(-x11), libxcb, fontconfig, freetype, Wayland or X11, a Vulkan driver." > "$PKG_DIR/UNSIGNED.txt"
+              tar -czf "$PKG_DIR.tar.gz" "$PKG_DIR"
+              echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;
+          esac
+          ls -l "$PKG_DIR"
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error

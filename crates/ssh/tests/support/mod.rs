@@ -1,0 +1,638 @@
+//! Test-only helpers: an in-process russh SSH server (on its own thread and runtime, so client task counts are not mixed
+//! with server tasks) and a scripted broker that records every prompt.
+//!
+//! Keys are derived at run time from fixed seeds; no key material is stored in the repository.
+
+#![allow(dead_code)]
+
+use bytes::Bytes;
+use myxterm_ssh::{
+    Answer, AuthOutcome, Broker, HopLabel, HostKey, Notice, Prompt, PromptKind, PromptKindTag,
+    Secret,
+};
+use russh::keys::ssh_key::private::Ed25519Keypair;
+use russh::keys::ssh_key::{LineEnding, PrivateKey, PublicKey};
+use russh::server::{self, Auth, Msg, Session};
+use russh::{Channel, ChannelId, MethodKind, MethodSet};
+use std::borrow::Cow;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+pub fn ed25519(seed: u8) -> PrivateKey {
+    PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))
+}
+
+pub fn host_key_of(key: &PrivateKey) -> HostKey {
+    HostKey::from_openssh(&key.public_key().to_openssh().unwrap()).unwrap()
+}
+
+/// Writes `key` as an unencrypted OpenSSH private key file.
+pub fn write_key(dir: &Path, name: &str, key: &PrivateKey) -> PathBuf {
+    let path = dir.join(name);
+    std::fs::write(&path, key.to_openssh(LineEnding::LF).unwrap().as_bytes()).unwrap();
+    path
+}
+
+#[derive(Clone, Default)]
+pub struct ServerOpts {
+    pub methods: Vec<MethodKind>,
+    pub password: Option<String>,
+    pub accepted_key: Option<PublicKey>,
+    /// One prompt per keyboard-interactive round: (prompt text, expected answer).
+    pub kbd_rounds: Vec<(String, String)>,
+    /// Start every keyboard-interactive attempt with an empty info request (M1).
+    pub kbd_empty_first: bool,
+    /// Ask this many questions in every keyboard-interactive round (default 1).
+    pub kbd_prompts_per_round: usize,
+    pub banner: Option<String>,
+    /// Advertise only `ssh-ed25519` and SHA-1 `ssh-rsa` in server-sig-algs (M9).
+    pub sha1_rsa_only: bool,
+    /// Serve the `sftp` subsystem with this local `sftp-server` binary (default: the subsystem is refused, like a
+    /// switch or router).
+    pub sftp_server: Option<PathBuf>,
+    /// Run exec requests with the local `/bin/sh -c` (stdin and exit status forwarded) instead of the canned reply.
+    pub exec_shell: bool,
+}
+
+pub type Log = Arc<Mutex<Vec<String>>>;
+
+pub struct TestServer {
+    pub addr: SocketAddr,
+    pub host_key: HostKey,
+    pub log: Log,
+    /// Process ids of the `sftp-server` children serving SFTP channels (a test can kill one to fail that channel).
+    pub sftp_pids: Arc<Mutex<Vec<u32>>>,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl TestServer {
+    pub fn start(host_seed: u8, opts: ServerOpts) -> TestServer {
+        let key = ed25519(host_seed);
+        let host_key = host_key_of(&key);
+        let log: Log = Arc::default();
+        let (addr_tx, addr_rx) = std::sync::mpsc::channel();
+        let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
+        let log2 = log.clone();
+        let sftp_pids: Arc<Mutex<Vec<u32>>> = Arc::default();
+        let pids2 = sftp_pids.clone();
+        let thread = std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                addr_tx.send(listener.local_addr().unwrap()).unwrap();
+                let mut config = server::Config {
+                    methods: MethodSet::from(&opts.methods[..]),
+                    auth_rejection_time: Duration::from_millis(1),
+                    auth_rejection_time_initial: Some(Duration::ZERO),
+                    max_auth_attempts: 20,
+                    keys: vec![key],
+                    ..Default::default()
+                };
+                if opts.sha1_rsa_only {
+                    config.preferred.key = Cow::Owned(vec![
+                        russh::keys::Algorithm::Ed25519,
+                        russh::keys::Algorithm::Rsa { hash: None },
+                    ]);
+                }
+                let config = Arc::new(config);
+                let mut stop_rx = stop_rx;
+                loop {
+                    tokio::select! {
+                        _ = &mut stop_rx => break,
+                        acc = listener.accept() => {
+                            let Ok((sock, _)) = acc else { continue };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone() };
+                            let config = config.clone();
+                            let log3 = log2.clone();
+                            tokio::spawn(async move {
+                                if let Ok(session) = server::run_stream(config, sock, handler).await {
+                                    let _ = session.await;
+                                }
+                                log3.lock().unwrap().push("session:end".into());
+                            });
+                        }
+                    }
+                }
+            });
+            rt.shutdown_timeout(Duration::from_secs(1));
+        });
+        let addr = addr_rx.recv().unwrap();
+        TestServer {
+            addr,
+            host_key,
+            log,
+            sftp_pids,
+            stop: Some(stop_tx),
+            thread: Some(thread),
+        }
+    }
+
+    pub fn port(&self) -> u16 {
+        self.addr.port()
+    }
+
+    pub fn events(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+
+    pub fn count(&self, prefix: &str) -> usize {
+        self.events()
+            .iter()
+            .filter(|e| e.starts_with(prefix))
+            .count()
+    }
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        if let Some(s) = self.stop.take() {
+            let _ = s.send(());
+        }
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+struct Handler {
+    opts: ServerOpts,
+    log: Log,
+    kbd_round: usize,
+    kbd_empty_pending: bool,
+    /// Only session channels echo; direct-tcpip channels carry raw bytes.
+    sessions: std::collections::HashSet<ChannelId>,
+    /// Session channels kept for a later subsystem or exec request (only with `sftp_server` / `exec_shell`).
+    channels: std::collections::HashMap<ChannelId, Channel<Msg>>,
+    pids: Arc<Mutex<Vec<u32>>>,
+}
+
+impl Handler {
+    fn log(&self, s: impl Into<String>) {
+        self.log.lock().unwrap().push(s.into());
+    }
+    fn reject(&self) -> Auth {
+        Auth::Reject {
+            proceed_with_methods: Some(MethodSet::from(&self.opts.methods[..])),
+            partial_success: false,
+        }
+    }
+    fn kbd_prompt(&self) -> Auth {
+        let (text, _) = &self.opts.kbd_rounds[self.kbd_round];
+        let n = self.opts.kbd_prompts_per_round.max(1);
+        Auth::Partial {
+            name: Cow::Borrowed("test-kbd"),
+            instructions: Cow::Borrowed("answer the server"),
+            prompts: Cow::Owned(vec![(Cow::Owned(text.clone()), false); n]),
+        }
+    }
+}
+
+impl server::Handler for Handler {
+    type Error = russh::Error;
+
+    async fn authentication_banner(&mut self) -> Result<Option<String>, Self::Error> {
+        Ok(self.opts.banner.clone())
+    }
+
+    async fn auth_none(&mut self, _user: &str) -> Result<Auth, Self::Error> {
+        self.log("auth:none");
+        Ok(self.reject())
+    }
+
+    async fn auth_password(&mut self, user: &str, password: &str) -> Result<Auth, Self::Error> {
+        let ok = self.opts.password.as_deref() == Some(password);
+        self.log(format!(
+            "auth:password:{user}:{}",
+            if ok { "ok" } else { "bad" }
+        ));
+        Ok(if ok { Auth::Accept } else { self.reject() })
+    }
+
+    async fn auth_publickey_offered(
+        &mut self,
+        _user: &str,
+        offer: server::PublicKeyOffer<'_>,
+    ) -> Result<Auth, Self::Error> {
+        let ok = self
+            .opts
+            .accepted_key
+            .as_ref()
+            .is_some_and(|k| k.key_data() == offer.public_key.key_data());
+        self.log(format!(
+            "auth:offer:{}:{}",
+            offer.algorithm,
+            if ok { "ok" } else { "bad" }
+        ));
+        Ok(if ok { Auth::Accept } else { self.reject() })
+    }
+
+    async fn auth_publickey(
+        &mut self,
+        user: &str,
+        key: server::VerifiedPublicKey<'_>,
+    ) -> Result<Auth, Self::Error> {
+        let ok = self
+            .opts
+            .accepted_key
+            .as_ref()
+            .is_some_and(|k| k.key_data() == key.public_key.key_data());
+        self.log(format!(
+            "auth:publickey:{user}:{}",
+            if ok { "ok" } else { "bad" }
+        ));
+        Ok(if ok { Auth::Accept } else { self.reject() })
+    }
+
+    async fn auth_keyboard_interactive<'a>(
+        &'a mut self,
+        _user: &str,
+        _submethods: &str,
+        response: Option<server::Response<'a>>,
+    ) -> Result<Auth, Self::Error> {
+        match response {
+            None => {
+                self.kbd_round = 0;
+                self.log("kbd:start");
+                if self.opts.kbd_empty_first {
+                    self.kbd_empty_pending = true;
+                    return Ok(Auth::Partial {
+                        name: Cow::Borrowed(""),
+                        instructions: Cow::Borrowed(""),
+                        prompts: Cow::Owned(vec![]),
+                    });
+                }
+                Ok(self.kbd_prompt())
+            }
+            Some(_) if self.kbd_empty_pending => {
+                self.kbd_empty_pending = false;
+                Ok(self.kbd_prompt())
+            }
+            Some(mut r) => {
+                let answer = r.next().map(|b| String::from_utf8_lossy(&b).into_owned());
+                let expected = &self.opts.kbd_rounds[self.kbd_round].1;
+                if answer.as_deref() != Some(expected.as_str()) {
+                    self.log(format!("kbd:round{}:bad", self.kbd_round));
+                    return Ok(self.reject());
+                }
+                self.log(format!("kbd:round{}:ok", self.kbd_round));
+                self.kbd_round += 1;
+                if self.kbd_round == self.opts.kbd_rounds.len() {
+                    Ok(Auth::Accept)
+                } else {
+                    Ok(self.kbd_prompt())
+                }
+            }
+        }
+    }
+
+    async fn channel_open_session(
+        &mut self,
+        channel: Channel<Msg>,
+        reply: server::ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log("channel:session");
+        self.sessions.insert(channel.id());
+        if self.opts.sftp_server.is_some() || self.opts.exec_shell {
+            self.channels.insert(channel.id(), channel);
+        }
+        reply.accept().await;
+        Ok(())
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        host: &str,
+        port: u32,
+        _orig: &str,
+        _orig_port: u32,
+        reply: server::ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("direct-tcpip:{host}:{port}"));
+        let target = format!("{host}:{port}");
+        match tokio::net::TcpStream::connect(target).await {
+            Ok(mut tcp) => {
+                reply.accept().await;
+                tokio::spawn(async move {
+                    let mut stream = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut tcp, &mut stream).await;
+                });
+            }
+            Err(_) => {
+                reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
+            }
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn pty_request(
+        &mut self,
+        channel: ChannelId,
+        term: &str,
+        cols: u32,
+        rows: u32,
+        _pw: u32,
+        _ph: u32,
+        _modes: &[(russh::Pty, u32)],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("pty:{term}:{cols}x{rows}"));
+        session.channel_success(channel)?;
+        Ok(())
+    }
+
+    async fn shell_request(
+        &mut self,
+        channel: ChannelId,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log("shell");
+        // Echoed by `data` below; a kept Channel would only queue a copy nobody reads.
+        self.channels.remove(&channel);
+        session.channel_success(channel)?;
+        Ok(())
+    }
+
+    async fn window_change_request(
+        &mut self,
+        _channel: ChannelId,
+        cols: u32,
+        rows: u32,
+        _pw: u32,
+        _ph: u32,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("resize:{cols}x{rows}"));
+        Ok(())
+    }
+
+    async fn exec_request(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        let cmd = String::from_utf8_lossy(data).into_owned();
+        self.log(format!("exec:{cmd}"));
+        if self.opts.exec_shell
+            && let Some(ch) = self.channels.remove(&channel)
+        {
+            self.sessions.remove(&channel);
+            session.channel_success(channel)?;
+            tokio::spawn(run_shell(ch, session.handle(), cmd));
+            return Ok(());
+        }
+        session.channel_success(channel)?;
+        if cmd == "flood" {
+            // 128 MiB in 32 KiB chunks, paced only by the client's window.
+            let handle = session.handle();
+            tokio::spawn(async move {
+                let chunk = Bytes::from(vec![b'x'; 32 * 1024]);
+                for _ in 0..4096 {
+                    if handle.data(channel, chunk.clone()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            return Ok(());
+        }
+        session.data(channel, Bytes::from(format!("ran: {cmd}\n")))?;
+        session.extended_data(channel, 1, Bytes::from_static(b"err\n"))?;
+        session.exit_status_request(channel, 7)?;
+        session.eof(channel)?;
+        session.close(channel)?;
+        Ok(())
+    }
+
+    async fn subsystem_request(
+        &mut self,
+        channel: ChannelId,
+        name: &str,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("subsystem:{name}"));
+        if name == "sftp"
+            && let Some(server) = self.opts.sftp_server.clone()
+            && let Some(ch) = self.channels.remove(&channel)
+        {
+            self.sessions.remove(&channel);
+            let child = tokio::process::Command::new(server)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .kill_on_drop(true)
+                .spawn();
+            if let Ok(mut child) = child {
+                if let Some(pid) = child.id() {
+                    self.pids.lock().unwrap().push(pid);
+                }
+                session.channel_success(channel)?;
+                let handle = session.handle();
+                tokio::spawn(async move {
+                    let (mut out, mut inp) =
+                        (child.stdout.take().unwrap(), child.stdin.take().unwrap());
+                    let (mut rd, mut wr) = tokio::io::split(ch.into_stream());
+                    let up = tokio::io::copy(&mut rd, &mut inp);
+                    let down = async {
+                        let _ = tokio::io::copy(&mut out, &mut wr).await;
+                        // sftp-server ended (or was killed): close the channel like sshd does.
+                        drop(wr);
+                        let _ = handle.close(channel).await;
+                    };
+                    tokio::select! {
+                        _ = up => {}
+                        () = down => {}
+                    }
+                    let _ = child.kill().await;
+                });
+                return Ok(());
+            }
+        }
+        session.channel_failure(channel)?;
+        Ok(())
+    }
+
+    async fn data(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        // Echo, like a terminal with echo on.
+        if !self.sessions.contains(&channel) {
+            return Ok(());
+        }
+        session.data(channel, Bytes::copy_from_slice(data))?;
+        Ok(())
+    }
+}
+
+/// `exec_shell`: runs the exec command with the local `/bin/sh -c`, client data → stdin (EOF closes it), stdout →
+/// channel data, then the exit status, EOF and close.
+async fn run_shell(mut ch: Channel<Msg>, handle: server::Handle, cmd: String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let id = ch.id();
+    let child = tokio::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(&cmd)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn();
+    let Ok(mut child) = child else {
+        let _ = handle.exit_status_request(id, 127).await;
+        let _ = handle.close(id).await;
+        return;
+    };
+    let mut stdin = child.stdin.take();
+    let mut stdout = child.stdout.take().unwrap();
+    let feed = async {
+        while let Some(msg) = ch.wait().await {
+            match msg {
+                russh::ChannelMsg::Data { data } => {
+                    if let Some(i) = stdin.as_mut() {
+                        let _ = i.write_all(&data).await;
+                    }
+                }
+                russh::ChannelMsg::Eof => break,
+                _ => {}
+            }
+        }
+        stdin = None; // EOF for the command
+    };
+    let pump = async {
+        let mut buf = vec![0u8; 16 * 1024];
+        loop {
+            match stdout.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if handle
+                        .data(id, Bytes::copy_from_slice(&buf[..n]))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+    };
+    tokio::join!(feed, pump);
+    let code = child
+        .wait()
+        .await
+        .ok()
+        .and_then(|s| s.code())
+        .unwrap_or(255);
+    let _ = handle.exit_status_request(id, code as u32).await;
+    let _ = handle.eof(id).await;
+    let _ = handle.close(id).await;
+}
+
+/// A broker that answers from a script and records every prompt it was shown.
+pub struct ScriptBroker {
+    pub prompts: Mutex<Vec<Prompt>>,
+    answers: Mutex<Vec<(PromptKindTag, Answer)>>,
+    pub retry: bool,
+    pub outcomes: Mutex<Vec<(usize, PromptKindTag, AuthOutcome)>>,
+    pub notices: Mutex<Vec<(usize, Notice)>>,
+    /// Never answer host-key prompts (to test a dropped connect).
+    pub hang_on_host_key: bool,
+}
+
+impl ScriptBroker {
+    fn build(answers: Vec<(PromptKindTag, Answer)>, retry: bool, hang: bool) -> Arc<ScriptBroker> {
+        Arc::new(ScriptBroker {
+            prompts: Mutex::default(),
+            answers: Mutex::new(answers),
+            retry,
+            outcomes: Mutex::default(),
+            notices: Mutex::default(),
+            hang_on_host_key: hang,
+        })
+    }
+
+    pub fn new(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
+        Self::build(answers, false, false)
+    }
+
+    pub fn with_retry(answers: Vec<(PromptKindTag, Answer)>) -> Arc<ScriptBroker> {
+        Self::build(answers, true, false)
+    }
+
+    pub fn hanging() -> Arc<ScriptBroker> {
+        Self::build(vec![], false, true)
+    }
+
+    pub fn seen(&self) -> Vec<Prompt> {
+        self.prompts.lock().unwrap().clone()
+    }
+
+    pub fn kinds(&self) -> Vec<(usize, PromptKindTag)> {
+        self.seen()
+            .iter()
+            .map(|p| (p.hop.index, p.kind.tag()))
+            .collect()
+    }
+
+    pub fn outcomes(&self) -> Vec<(usize, PromptKindTag, AuthOutcome)> {
+        self.outcomes.lock().unwrap().clone()
+    }
+
+    pub fn notices(&self) -> Vec<(usize, Notice)> {
+        self.notices.lock().unwrap().clone()
+    }
+}
+
+impl Broker for ScriptBroker {
+    async fn prompt(&self, prompt: Prompt) -> Answer {
+        let tag = prompt.kind.tag();
+        self.prompts.lock().unwrap().push(prompt);
+        if self.hang_on_host_key && tag == PromptKindTag::HostKey {
+            std::future::pending::<()>().await;
+        }
+        let mut answers = self.answers.lock().unwrap();
+        match answers.iter().position(|(t, _)| *t == tag) {
+            Some(i) => answers.remove(i).1,
+            None => Answer::Cancel,
+        }
+    }
+
+    fn allow_retry(&self, _hop: &HopLabel, _kind: PromptKindTag, _failed: u32) -> bool {
+        self.retry
+    }
+
+    fn outcome(&self, hop: &HopLabel, kind: PromptKindTag, outcome: AuthOutcome) {
+        self.outcomes
+            .lock()
+            .unwrap()
+            .push((hop.index, kind, outcome));
+    }
+
+    fn notice(&self, hop: &HopLabel, notice: Notice) {
+        self.notices.lock().unwrap().push((hop.index, notice));
+    }
+}
+
+pub fn password(s: &str) -> (PromptKindTag, Answer) {
+    (PromptKindTag::Password, Answer::Secret(Secret::new(s)))
+}
+
+pub fn accept_host() -> (PromptKindTag, Answer) {
+    (PromptKindTag::HostKey, Answer::AcceptHostKey)
+}
+
+pub fn is_host_key_prompt(p: &Prompt) -> bool {
+    matches!(p.kind, PromptKind::HostKey { .. })
+}

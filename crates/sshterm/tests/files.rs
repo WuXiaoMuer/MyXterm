@@ -1,0 +1,344 @@
+//! The Files engine over a built-in-engine tab's own connection (SFTP-001 on SSH-013), against the in-process russh
+//! server of crates/ssh with a real local `sftp-server` behind its `sftp` subsystem and `/bin/sh` behind exec:
+//! one sign-in for terminal and Files, verified transfers, a refused subsystem that stays quiet, and SFTP failures
+//! that never touch the shell.
+
+#[path = "../../ssh/tests/support/mod.rs"]
+mod support;
+
+use myxterm_files::{Event, Files, Verified};
+use myxterm_ssh::{AgentSource, Answer, PromptKind, Secret};
+use myxterm_sshterm::{Ask, EngineLink, Hop, Reply, Request, Target, UiBroker};
+use myxterm_terminal::{Palette, Session, Size};
+use russh::MethodKind;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
+use support::{ServerOpts, TestServer};
+use tokio::sync::mpsc;
+
+const PW: &str = "files-over-the-engine";
+
+const SIZE: Size = Size {
+    cols: 100,
+    rows: 30,
+    cell_width: 8,
+    cell_height: 16,
+};
+
+fn sftp_server() -> Option<PathBuf> {
+    [
+        "/usr/libexec/sftp-server",
+        "/usr/lib/openssh/sftp-server",
+        "/usr/lib/ssh/sftp-server",
+        "/usr/libexec/openssh/sftp-server",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .find(|p| p.exists())
+}
+
+fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !f() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn server(sftp: Option<PathBuf>) -> TestServer {
+    TestServer::start(
+        3,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some(PW.into()),
+            sftp_server: sftp,
+            exec_shell: true,
+            ..Default::default()
+        },
+    )
+}
+
+fn known_hosts(dir: &Path, server: &TestServer) -> PathBuf {
+    let p = dir.join("known_hosts");
+    std::fs::write(
+        &p,
+        format!(
+            "[127.0.0.1]:{} {}\n",
+            server.port(),
+            server.host_key.to_openssh()
+        ),
+    )
+    .unwrap();
+    p
+}
+
+/// A pane that types the password into the one card it is shown.
+fn pane(mut rx: mpsc::Receiver<Request>) {
+    std::thread::spawn(move || {
+        while let Some(r) = rx.blocking_recv() {
+            if let Request::Card(card) = r {
+                let reply = match &card.ask {
+                    Ask::Ssh(p) if p.kind == PromptKind::Password => {
+                        Reply::Answer(Answer::Secret(Secret::new(PW)))
+                    }
+                    _ => Reply::Answer(Answer::Cancel),
+                };
+                card.answer(reply);
+            }
+        }
+    });
+}
+
+fn text(s: &Session) -> String {
+    s.snapshot(&Palette::default())
+        .lines
+        .iter()
+        .map(|l| l.text.trim_end().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// A built-in-engine tab (Session on the engine stream) and its link.
+struct Tab {
+    session: Session,
+    link: EngineLink,
+    _dir: tempfile::TempDir,
+}
+
+fn open_tab(server: &TestServer) -> Tab {
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = Target::new(
+        Hop::new("127.0.0.1", server.port(), "alice"),
+        vec![known_hosts(dir.path(), server)],
+    );
+    t.agent = AgentSource::Disabled;
+    t.timeout = Some(Duration::from_secs(10));
+    let (broker, rx) = UiBroker::new(&t, None, None);
+    pane(rx);
+    let link = EngineLink::default();
+    let spec = myxterm_sshterm::stream_spec_linked(&t, broker, (100, 30), link.clone());
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+    Tab {
+        session,
+        link,
+        _dir: dir,
+    }
+}
+
+fn files_on(link: &EngineLink) -> (Files, Receiver<Event>) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let files = Files::start_on(Arc::new(link.clone()), "alice@127.0.0.1", move |e| {
+        let _ = tx.send(e);
+    });
+    (files, rx)
+}
+
+/// The next event that isn't progress, Waiting or the host name.
+fn next(rx: &Receiver<Event>) -> Event {
+    loop {
+        let e = rx
+            .recv_timeout(Duration::from_secs(20))
+            .expect("event in time");
+        if !matches!(
+            e,
+            Event::TransferProgress { .. } | Event::RemoteHost { .. } | Event::Waiting
+        ) {
+            return e;
+        }
+    }
+}
+
+fn shell_echoes(tab: &Tab, word: &str) {
+    tab.session.write(format!("{word}\r").into_bytes());
+    wait_for(word, || text(&tab.session).contains(word));
+}
+
+fn sha256(data: &[u8]) -> String {
+    // Computed by the local tools, independently of the engine's own hashing.
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("x");
+    std::fs::write(&p, data).unwrap();
+    let out = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg("sha256sum -- \"$0\" 2>/dev/null || shasum -a 256 -- \"$0\"")
+        .arg(&p)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout)[..64].to_string()
+}
+
+#[test]
+fn files_share_the_tabs_sign_in_and_transfers_are_verified() {
+    let Some(sftp) = sftp_server() else {
+        eprintln!("no sftp-server on this machine; skipped");
+        return;
+    };
+    let server = server(Some(sftp));
+    // Files is started before the shell is up: it waits for the tab, never signs in itself.
+    let tab = open_tab(&server);
+    let (files, rx) = files_on(&tab.link);
+    let home = match next(&rx) {
+        Event::Ready { home } => home,
+        other => panic!("expected Ready, got {other:?}"),
+    };
+    assert!(home.starts_with('/'), "{home}");
+    assert!(tab.link.is_up());
+    assert_eq!(
+        server.count("auth:password:alice:ok"),
+        1,
+        "{:?}",
+        server.events()
+    );
+    assert_eq!(server.count("shell"), 1);
+    assert_eq!(server.count("subsystem:sftp"), 1);
+
+    let work = tempfile::tempdir().unwrap();
+    let remote_dir = work.path().join("remote");
+    let local_dir = work.path().join("local");
+    std::fs::create_dir_all(&remote_dir).unwrap();
+    std::fs::create_dir_all(&local_dir).unwrap();
+    let remote = remote_dir.canonicalize().unwrap().display().to_string();
+
+    files.list(remote.clone(), 1);
+    match next(&rx) {
+        Event::Listing {
+            generation: 1,
+            entries,
+            ..
+        } => assert!(entries.is_empty()),
+        other => panic!("expected the listing, got {other:?}"),
+    }
+
+    let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    let src = work.path().join("payload.bin");
+    std::fs::write(&src, &data).unwrap();
+    files.upload(src, remote.clone());
+    match next(&rx) {
+        Event::TransferDone {
+            local_or_remote,
+            bytes,
+            verified,
+            ..
+        } => {
+            assert_eq!(bytes, data.len() as u64);
+            assert_eq!(std::fs::read(&local_or_remote).unwrap(), data);
+            assert_eq!(
+                verified,
+                Verified::Sha256(sha256(&data)),
+                "checked on the server"
+            );
+        }
+        other => panic!("expected the upload, got {other:?}"),
+    }
+    files.download(format!("{remote}/payload.bin"), local_dir.clone());
+    match next(&rx) {
+        Event::TransferDone {
+            local_or_remote,
+            verified,
+            ..
+        } => {
+            assert_eq!(std::fs::read(&local_or_remote).unwrap(), data);
+            assert_eq!(verified, Verified::Sha256(sha256(&data)));
+        }
+        other => panic!("expected the download, got {other:?}"),
+    }
+    files.list(remote, 2);
+    match next(&rx) {
+        Event::Listing {
+            generation: 2,
+            entries,
+            ..
+        } => {
+            let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
+            assert_eq!(names, vec!["payload.bin"], "no temp files left");
+        }
+        other => panic!("expected the listing, got {other:?}"),
+    }
+
+    // Still one sign-in: SFTP and the checksum helpers were channels on the tab's connection.
+    assert_eq!(
+        server.count("auth:password:alice:ok"),
+        1,
+        "{:?}",
+        server.events()
+    );
+    assert!(server.count("exec:sh -c") >= 2, "{:?}", server.events());
+    shell_echoes(&tab, "shell-after-transfers");
+}
+
+#[test]
+fn a_refused_sftp_subsystem_is_quiet_and_the_shell_keeps_working() {
+    // Like a switch or router: the shell works, the `sftp` subsystem is refused.
+    let server = server(None);
+    let tab = open_tab(&server);
+    wait_for("shell", || server.count("shell") == 1);
+    let (_files, rx) = files_on(&tab.link);
+    match next(&rx) {
+        Event::NoSftp { reason } => assert!(reason.contains("no SFTP"), "{reason}"),
+        other => panic!("expected NoSftp, got {other:?}"),
+    }
+    assert_eq!(server.count("subsystem:sftp"), 1);
+    shell_echoes(&tab, "shell-without-sftp");
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+}
+
+#[test]
+fn a_failed_sftp_channel_never_touches_the_shell() {
+    let Some(sftp) = sftp_server() else {
+        return;
+    };
+    let server = server(Some(sftp));
+    let tab = open_tab(&server);
+    let (_files, rx) = files_on(&tab.link);
+    assert!(matches!(next(&rx), Event::Ready { .. }));
+    shell_echoes(&tab, "before-the-failure");
+
+    // The server's sftp-server dies: only that channel closes.
+    let pid = server.sftp_pids.lock().unwrap()[0];
+    std::process::Command::new("kill")
+        .arg("-9")
+        .arg(pid.to_string())
+        .status()
+        .unwrap();
+    match next(&rx) {
+        Event::Unavailable { reason } => {
+            assert!(reason.contains("SFTP channel closed"), "{reason}")
+        }
+        other => panic!("expected Unavailable, got {other:?}"),
+    }
+    shell_echoes(&tab, "after-the-failure");
+    assert!(tab.link.is_up(), "the connection is still up");
+
+    // Reconnect = a new SFTP channel on the same connection, no second sign-in.
+    let (_again, rx2) = files_on(&tab.link);
+    assert!(matches!(next(&rx2), Event::Ready { .. }));
+    assert_eq!(server.count("subsystem:sftp"), 2);
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+}
+
+#[test]
+fn closing_the_tab_closes_files_too() {
+    let Some(sftp) = sftp_server() else {
+        return;
+    };
+    let server = server(Some(sftp));
+    let tab = open_tab(&server);
+    let (_files, rx) = files_on(&tab.link);
+    assert!(matches!(next(&rx), Event::Ready { .. }));
+    let link = tab.link.clone();
+    drop(tab); // the tab closes: its Session drops the connection
+    match next(&rx) {
+        Event::Unavailable { .. } => {}
+        other => panic!("expected Unavailable, got {other:?}"),
+    }
+    assert!(!link.is_up());
+    wait_for("the connection to end at the server", || {
+        server.count("session:end") == 1
+    });
+    // A Files panel opened after the tab closed never connects (and never signs in).
+    let (_late, rx3) = files_on(&link);
+    assert!(matches!(next(&rx3), Event::Unavailable { .. }));
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+}

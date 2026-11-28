@@ -1,0 +1,2174 @@
+//! Session editor (New / Edit session). Structure follows MobaXterm's editor, as the owner asked: a session-type
+//! row, "Basic settings", then settings pages (Advanced SSH, Network, Bookmark). The look follows MyXterm's tokens
+//! (DES-004). It adds a live, copyable preview of the equivalent OpenSSH command and field-level validation.
+//! Nothing here stores a secret: credentials come from the vault (VAULT-001), never from this form.
+
+use crate::assets::icon;
+use crate::connect;
+use crate::text_input::{InputEvent, TextInput};
+use crate::theme::{self, c, color, size};
+use crate::workspace::{Workspace, band, env_plate, keycap};
+use gpui::{
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
+};
+use myxterm_sessions::{Engine, Entry, Flow, Kind, Parity, SerialOptions};
+
+pub enum EditorEvent {
+    /// The validated entry (id empty for a new session) and whether to connect right away.
+    Save {
+        entry: Box<Entry>,
+        connect: bool,
+    },
+    Cancel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Advanced,
+    Network,
+    /// Serial sessions: BREAK length and vendor presets.
+    Serial,
+    Bookmark,
+}
+
+/// Serial ports found by the last scan: `None` while scanning.
+type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
+
+/// One line under the type control describing the selected type.
+fn kind_blurb(k: Kind) -> &'static str {
+    match k {
+        Kind::Ssh => "Terminal and files over SSH.",
+        Kind::Mosh => "SSH that survives roaming and sleep (needs mosh on both ends).",
+        Kind::Telnet => "Plain-text terminal for legacy devices. Unencrypted.",
+        Kind::Serial => "A console port on this computer (USB or built-in).",
+        Kind::Rdp => "Windows desktop, opened in the system RDP client.",
+        Kind::Vnc => "Remote screen, opened in the system VNC viewer.",
+        Kind::Local => "A shell on this computer.",
+    }
+}
+
+fn kind_name(k: Kind) -> &'static str {
+    k.name()
+}
+
+/// The type tiles, in display order.
+const KINDS: [Kind; 7] = [
+    Kind::Ssh,
+    Kind::Mosh,
+    Kind::Telnet,
+    Kind::Serial,
+    Kind::Rdp,
+    Kind::Vnc,
+    Kind::Local,
+];
+
+const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), Some("lab")];
+
+pub struct SessionEditor {
+    base: Entry,
+    is_new: bool,
+    kind: Kind,
+    page: Page,
+    host: Entity<TextInput>,
+    user: Entity<TextInput>,
+    port: Entity<TextInput>,
+    key: Entity<TextInput>,
+    remote_cmd: Entity<TextInput>,
+    keepalive: Entity<TextInput>,
+    jump: Entity<TextInput>,
+    timeout: Entity<TextInput>,
+    name: Entity<TextInput>,
+    folder: Entity<TextInput>,
+    notes: Entity<TextInput>,
+    workdir: Entity<TextInput>,
+    serial_port: Entity<TextInput>,
+    baud: Entity<TextInput>,
+    break_ms: Entity<TextInput>,
+    telnet_port: Entity<TextInput>,
+    rdp_port: Entity<TextInput>,
+    vnc_port: Entity<TextInput>,
+    /// RDP/VNC: full screen, FreeRDP trust-on-first-use, and the saved SSH session carrying a tunnel.
+    fullscreen: bool,
+    cert_tofu: bool,
+    tunnel_via: Option<String>,
+    /// Saved SSH sessions (id, name) offered as tunnel carriers.
+    tunnel_hosts: Vec<(String, String)>,
+    /// Search over saved SSH sessions for the RDP/VNC tunnel (no chip wall, no preselection: Fable UI R2).
+    via_query: Entity<TextInput>,
+    /// Local shell: detected shells (`None` while detecting), and the chosen shell path or WSL distribution.
+    shells: Option<Vec<crate::shells::Profile>>,
+    shell: Option<String>,
+    wsl_distro: Option<String>,
+    _shell_scan: Option<Task<()>>,
+    data_bits: u8,
+    parity: Parity,
+    stop_bits: u8,
+    flow: Flow,
+    ports: PortScan,
+    _scan: Option<Task<()>>,
+    compression: bool,
+    x11: bool,
+    agent: bool,
+    /// Which SSH implementation opens the terminal (ADR-0004).
+    engine: Engine,
+    favorite: bool,
+    env: Option<String>,
+    folders: Vec<String>,
+    /// Named credentials (id, label) for the picker; `credential` is the chosen id.
+    credentials: Vec<(String, String)>,
+    credential: Option<String>,
+    error: Option<String>,
+    /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
+    confirm: Option<Vec<String>>,
+    copied: bool,
+    focus: FocusHandle,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<EditorEvent> for SessionEditor {}
+
+impl Focusable for SessionEditor {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+/// One line under the engine checkbox: what the choice means.
+fn engine_hint(e: Engine) -> &'static str {
+    match e {
+        Engine::Builtin => {
+            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no X11, agent forwarding or remote command yet."
+        }
+        Engine::System if cfg!(windows) => {
+            "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
+        }
+        Engine::System => {
+            "Off: your system ssh (reads ~/.ssh/config, asks for passwords in the terminal)."
+        }
+    }
+}
+
+fn opt(s: &Option<String>) -> &str {
+    s.as_deref().unwrap_or("")
+}
+
+fn num<T: ToString>(v: Option<T>) -> String {
+    v.map(|v| v.to_string()).unwrap_or_default()
+}
+
+fn none_if_empty(s: String) -> Option<String> {
+    let t = s.trim();
+    (!t.is_empty()).then(|| t.to_string())
+}
+
+fn parse_num<T: std::str::FromStr>(what: &str, s: &str) -> Result<Option<T>, String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return Ok(None);
+    }
+    s.parse()
+        .map(Some)
+        .map_err(|_| format!("{what}: `{s}` is not a number"))
+}
+
+/// Changes to an existing PROD session that change *where* or *how* it connects, or lower its environment.
+pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<String> {
+    let is_prod = |e: &Entry| {
+        e.environment
+            .as_deref()
+            .is_some_and(|v| v.eq_ignore_ascii_case("prod"))
+    };
+    if is_new || !is_prod(old) {
+        return Vec::new();
+    }
+    let show = |v: Option<&str>| v.filter(|s| !s.is_empty()).unwrap_or("(none)").to_string();
+    let mut out = Vec::new();
+    let mut diff = |what: &str, a: Option<&str>, b: Option<&str>| {
+        if a.unwrap_or("") != b.unwrap_or("") {
+            out.push(format!("{what}: {} → {}", show(a), show(b)));
+        }
+    };
+    diff("host", Some(&old.host), Some(&new.host));
+    diff("user", old.user.as_deref(), new.user.as_deref());
+    let (op, np) = (
+        old.port.map(|p| p.to_string()),
+        new.port.map(|p| p.to_string()),
+    );
+    diff("port", op.as_deref(), np.as_deref());
+    diff("jump hosts", old.jump.as_deref(), new.jump.as_deref());
+    diff(
+        "key file",
+        old.identity_file.as_deref(),
+        new.identity_file.as_deref(),
+    );
+    diff(
+        "remote command",
+        old.ssh.remote_command.as_deref(),
+        new.ssh.remote_command.as_deref(),
+    );
+    diff(
+        "credential",
+        old.credential.as_deref(),
+        new.credential.as_deref(),
+    );
+    if !is_prod(new) {
+        diff(
+            "environment",
+            old.environment.as_deref(),
+            new.environment.as_deref(),
+        );
+    }
+    diff(
+        "serial port",
+        Some(&old.serial.port),
+        Some(&new.serial.port),
+    );
+    diff(
+        "tunnel via",
+        old.desktop.tunnel_via.as_deref(),
+        new.desktop.tunnel_via.as_deref(),
+    );
+    if old.kind != new.kind {
+        out.push(format!(
+            "type: {} → {}",
+            kind_name(old.kind),
+            kind_name(new.kind)
+        ));
+    }
+    if new.ssh.agent_forwarding && !old.ssh.agent_forwarding {
+        out.push("agent forwarding: off → on".into());
+    }
+    out
+}
+
+impl SessionEditor {
+    /// `entry`: `None` for a new session; `folder` preselects a folder for new sessions.
+    pub fn new(
+        entry: Option<&Entry>,
+        folder: Vec<String>,
+        folders: Vec<Vec<String>>,
+        credentials: Vec<(String, String)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> SessionEditor {
+        let is_new = entry.is_none();
+        let base = entry.cloned().unwrap_or_else(|| Entry {
+            folder,
+            ..Entry::default()
+        });
+        let mut subs = Vec::new();
+        let mut field = |ph: &str, v: &str, mono: bool, max: usize, cx: &mut Context<Self>| {
+            let input = cx.new(|cx| {
+                let t = TextInput::new(ph, v, cx).max_len(max);
+                if mono { t.mono() } else { t }
+            });
+            subs.push(
+                cx.subscribe(&input, |this: &mut Self, _, _: &InputEvent, cx| {
+                    this.error = None;
+                    this.confirm = None;
+                    this.copied = false;
+                    cx.notify();
+                }),
+            );
+            input
+        };
+        let e = &base;
+        let host = field("server.example or 192.0.2.10", &e.host, true, 253, cx);
+        let user = field("login (optional)", opt(&e.user), true, 64, cx);
+        let port = field("22", &num(e.port), true, 5, cx);
+        let key = field(
+            "agent keys by default, or ~/.ssh/id_ed25519",
+            opt(&e.identity_file),
+            true,
+            1024,
+            cx,
+        );
+        let remote_cmd = field(
+            "e.g. sudo -i   (runs instead of the login shell)",
+            opt(&e.ssh.remote_command),
+            true,
+            1024,
+            cx,
+        );
+        let keepalive = field("off", &num(e.ssh.keepalive_secs), true, 4, cx);
+        let jump = field(
+            "user@bastion:22, user@inner   (in order)",
+            opt(&e.jump),
+            true,
+            1024,
+            cx,
+        );
+        let timeout = field(
+            "system default",
+            &num(e.ssh.connect_timeout_secs),
+            true,
+            4,
+            cx,
+        );
+        let name = field("defaults to user@host", &e.name, false, 128, cx);
+        let folder = field(
+            "e.g. DC-East/Firewalls   (empty = top level)",
+            &e.folder.join("/"),
+            false,
+            256,
+            cx,
+        );
+        let notes = field("optional", opt(&e.notes), false, 1024, cx);
+        let workdir = field("home folder", opt(&e.working_dir), true, 1024, cx);
+        let via_query = field("Tunnel through a saved SSH session…", "", false, 128, cx);
+        let serial_port = field(
+            if cfg!(windows) {
+                "COM3"
+            } else if cfg!(target_os = "macos") {
+                "/dev/cu.usbserial-…"
+            } else {
+                "/dev/ttyUSB0"
+            },
+            &e.serial.port,
+            true,
+            256,
+            cx,
+        );
+        let baud = field(
+            "custom",
+            &if myxterm_serial::BAUD_PRESETS.contains(&e.serial.baud) {
+                String::new()
+            } else {
+                e.serial.baud.to_string()
+            },
+            true,
+            7,
+            cx,
+        );
+        let break_ms = field("250", &num(e.serial.break_ms), true, 4, cx);
+        let telnet_port = field(
+            "23",
+            &if e.kind == Kind::Telnet {
+                num(e.port)
+            } else {
+                String::new()
+            },
+            true,
+            5,
+            cx,
+        );
+        let kind_port = |k: Kind| {
+            if e.kind == k {
+                num(e.port)
+            } else {
+                String::new()
+            }
+        };
+        let rdp_port = field("3389", &kind_port(Kind::Rdp), true, 5, cx);
+        let vnc_port = field("5900", &kind_port(Kind::Vnc), true, 5, cx);
+        let focus = cx.focus_handle();
+        let first = match base.kind {
+            Kind::Local => &workdir,
+            Kind::Serial => &serial_port,
+            Kind::Ssh | Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Mosh => &host,
+        };
+        window.focus(&first.focus_handle(cx), cx);
+        let mut editor = SessionEditor {
+            is_new,
+            kind: base.kind,
+            page: match base.kind {
+                Kind::Ssh | Kind::Mosh => Page::Advanced,
+                Kind::Serial => Page::Serial,
+                Kind::Local | Kind::Telnet | Kind::Rdp | Kind::Vnc => Page::Bookmark,
+            },
+            serial_port,
+            baud,
+            break_ms,
+            telnet_port,
+            rdp_port,
+            vnc_port,
+            fullscreen: base.desktop.fullscreen,
+            cert_tofu: base.desktop.cert_tofu,
+            tunnel_via: base.desktop.tunnel_via.clone(),
+            tunnel_hosts: Vec::new(),
+            via_query,
+            shells: None,
+            shell: base.shell.clone(),
+            wsl_distro: base.wsl_distro.clone(),
+            _shell_scan: None,
+            data_bits: base.serial.data_bits,
+            parity: base.serial.parity,
+            stop_bits: base.serial.stop_bits,
+            flow: base.serial.flow,
+            ports: None,
+            _scan: None,
+            compression: base.ssh.compression,
+            x11: base.ssh.x11,
+            agent: base.ssh.agent_forwarding,
+            engine: base.ssh.engine,
+            favorite: base.favorite,
+            env: base.environment.clone(),
+            folders: folders.into_iter().map(|f| f.join("/")).collect(),
+            credential: base.credential.clone(),
+            credentials,
+            base,
+            host,
+            user,
+            port,
+            key,
+            remote_cmd,
+            keepalive,
+            jump,
+            timeout,
+            name,
+            folder,
+            notes,
+            workdir,
+            error: None,
+            confirm: None,
+            copied: false,
+            focus,
+            _subs: subs,
+        };
+        if editor.kind == Kind::Serial {
+            editor.scan_ports(cx);
+        }
+        if editor.kind == Kind::Local {
+            editor.scan_shells(cx);
+        }
+        editor
+    }
+
+    /// Saved SSH sessions that can carry an RDP/VNC tunnel (id, name).
+    pub fn set_tunnel_hosts(&mut self, hosts: Vec<(String, String)>) {
+        self.tunnel_hosts = hosts;
+    }
+
+    /// Detects local shells off the UI thread (TERM-111: on demand, never at startup).
+    fn scan_shells(&mut self, cx: &mut Context<Self>) {
+        if self.shells.is_some() || self._shell_scan.is_some() {
+            return;
+        }
+        self._shell_scan = Some(cx.spawn(async move |this, cx| {
+            let found = cx.background_spawn(async { crate::shells::detect() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.shells = Some(found);
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Lists serial ports off the UI thread (SER-001: on demand, never polled).
+    fn scan_ports(&mut self, cx: &mut Context<Self>) {
+        self.ports = None;
+        self._scan = Some(cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_spawn(async { myxterm_serial::list_ports() })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.ports = Some(found);
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    /// The baud rate: the custom field if filled, else the selected chip (kept in `base`).
+    fn baud_value(&self, cx: &App) -> Result<u32, String> {
+        Ok(parse_num::<u32>("baud rate", &self.text(&self.baud, cx))?
+            .unwrap_or(self.base.serial.baud))
+    }
+
+    /// Treat the loaded entry as a template for a new session (e.g. copying a read-only `~/.ssh/config` host).
+    pub fn mark_new(&mut self) {
+        self.is_new = true;
+        self.base.id = String::new();
+    }
+
+    fn text(&self, f: &Entity<TextInput>, cx: &App) -> String {
+        f.read(cx).text()
+    }
+
+    /// The entry the form describes, validated. The error names the field.
+    fn build(&self, cx: &App) -> Result<Entry, String> {
+        let mut e = self.base.clone();
+        e.kind = self.kind;
+        e.environment = self.env.clone();
+        e.credential = self.credential.clone();
+        e.favorite = self.favorite;
+        e.notes = none_if_empty(self.text(&self.notes, cx));
+        e.folder = self
+            .text(&self.folder, cx)
+            .split('/')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect();
+        match self.kind {
+            Kind::Local => {
+                e.host = String::new();
+                e.working_dir = none_if_empty(self.text(&self.workdir, cx));
+                if let Some(d) = &e.working_dir
+                    && d.chars().any(char::is_control)
+                {
+                    return Err("start directory can't contain control characters".into());
+                }
+                e.shell = self.shell.clone();
+                e.wsl_distro = self.wsl_distro.clone();
+                if let Some(d) = &e.wsl_distro
+                    && !crate::shells::valid_wsl_distro(d)
+                {
+                    return Err(format!("invalid WSL distribution name `{d}`"));
+                }
+                if let Some(s) = &e.shell
+                    && !std::path::Path::new(s).is_absolute()
+                {
+                    return Err(format!("shell `{s}` isn't an absolute path"));
+                }
+                let default_name = match (&e.wsl_distro, &e.shell) {
+                    (Some(d), _) => format!("WSL {d}"),
+                    (None, Some(s)) => crate::shells::display_name(s),
+                    (None, None) => "Local shell".into(),
+                };
+                e.name = none_if_empty(self.text(&self.name, cx)).unwrap_or(default_name);
+            }
+            Kind::Rdp | Kind::Vnc => {
+                let rdp = self.kind == Kind::Rdp;
+                e.host = self.text(&self.host, cx).trim().to_string();
+                e.user = if rdp {
+                    none_if_empty(self.text(&self.user, cx))
+                } else {
+                    None
+                };
+                let (field, default) = if rdp {
+                    (&self.rdp_port, myxterm_sessions::RDP_PORT)
+                } else {
+                    (&self.vnc_port, myxterm_sessions::VNC_PORT)
+                };
+                e.port = parse_num::<u16>("port", &self.text(field, cx))?.filter(|p| *p != default);
+                e.jump = None;
+                e.identity_file = None;
+                e.credential = None;
+                e.ssh = Default::default();
+                e.desktop = myxterm_sessions::DesktopOptions {
+                    tunnel_via: self.tunnel_via.clone(),
+                    fullscreen: rdp && self.fullscreen,
+                    cert_tofu: rdp && self.cert_tofu,
+                };
+                let t = crate::remote_desktop::target(&e)?;
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("{} {}", kind_name(self.kind), t.host));
+            }
+            Kind::Mosh => {
+                e.host = self.text(&self.host, cx).trim().to_string();
+                e.user = none_if_empty(self.text(&self.user, cx));
+                e.port = parse_num("port", &self.text(&self.port, cx))?.filter(|p| *p != 22);
+                e.identity_file = none_if_empty(self.text(&self.key, cx));
+                e.jump = None;
+                e.credential = None;
+                e.ssh = Default::default();
+                // The same checks mosh will apply when the tab opens (host, user, port, key path characters).
+                connect::mosh_command(
+                    &e,
+                    std::path::Path::new("mosh"),
+                    "ssh",
+                    None,
+                    &[("LANG", Some("C.UTF-8"))],
+                )?;
+                let t = connect::from_entry(&e)?;
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("mosh {}", t.label()));
+            }
+            Kind::Serial => {
+                e.host = String::new();
+                e.user = None;
+                e.port = None;
+                let port = self.text(&self.serial_port, cx).trim().to_string();
+                if port.is_empty() {
+                    return Err("serial port: pick a port or type its path".into());
+                }
+                if port.chars().any(char::is_control) {
+                    return Err("serial port can't contain control characters".into());
+                }
+                let break_ms = parse_num::<u32>("BREAK length", &self.text(&self.break_ms, cx))?;
+                if let Some(ms) = break_ms
+                    && !(1..=5000).contains(&ms)
+                {
+                    return Err("BREAK length must be 1–5000 ms".into());
+                }
+                e.serial = SerialOptions {
+                    port,
+                    baud: self.baud_value(cx)?,
+                    data_bits: self.data_bits,
+                    parity: self.parity,
+                    stop_bits: self.stop_bits,
+                    flow: self.flow,
+                    break_ms,
+                };
+                crate::backends::line_settings(&e.serial).validate()?;
+                let short = e
+                    .serial
+                    .port
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or("serial")
+                    .to_string();
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("{short} console"));
+            }
+            Kind::Telnet => {
+                let host = self.text(&self.host, cx).trim().to_string();
+                if host.is_empty() {
+                    return Err("telnet host is required".into());
+                }
+                if host.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                    return Err("host can't contain spaces or control characters".into());
+                }
+                e.host = host;
+                e.user = None;
+                e.port = parse_num::<u16>("port", &self.text(&self.telnet_port, cx))?
+                    .filter(|p| *p != myxterm_sessions::TELNET_PORT);
+                if e.port == Some(0) {
+                    return Err("port must be 1–65535".into());
+                }
+                e.name = none_if_empty(self.text(&self.name, cx))
+                    .unwrap_or_else(|| format!("telnet {}", e.host));
+            }
+            Kind::Ssh => {
+                e.host = self.text(&self.host, cx).trim().to_string();
+                e.user = none_if_empty(self.text(&self.user, cx));
+                e.port = parse_num("port", &self.text(&self.port, cx))?.filter(|p| *p != 22);
+                e.identity_file = none_if_empty(self.text(&self.key, cx));
+                e.jump = none_if_empty(self.text(&self.jump, cx));
+                e.ssh.compression = self.compression;
+                e.ssh.x11 = self.x11;
+                e.ssh.agent_forwarding = self.agent;
+                e.ssh.engine = self.engine;
+                e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
+                e.ssh.keepalive_secs = parse_num("keepalive", &self.text(&self.keepalive, cx))?;
+                e.ssh.connect_timeout_secs =
+                    parse_num("connect timeout", &self.text(&self.timeout, cx))?;
+                let t = connect::from_entry(&e)?;
+                if t.is_builtin()
+                    && let Some(m) = connect::builtin_unsupported(&e.ssh)
+                {
+                    return Err(m);
+                }
+                e.name = none_if_empty(self.text(&self.name, cx)).unwrap_or_else(|| t.label());
+            }
+        }
+        Ok(e)
+    }
+
+    fn risky_changes(&self, new: &Entry) -> Vec<String> {
+        risky_changes(&self.base, new, self.is_new)
+    }
+
+    fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
+        match self.build(cx) {
+            Ok(entry) => {
+                let risky = self.risky_changes(&entry);
+                if !risky.is_empty() && self.confirm.as_ref() != Some(&risky) {
+                    // The first Save shows exactly what changes; only a second Save of the same changes goes through.
+                    self.confirm = Some(risky);
+                    cx.notify();
+                    return;
+                }
+                cx.emit(EditorEvent::Save {
+                    entry: Box::new(entry),
+                    connect,
+                })
+            }
+            Err(e) => {
+                self.error = Some(e);
+                cx.notify();
+            }
+        }
+    }
+
+    fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        match k.key.as_str() {
+            "escape" => cx.emit(EditorEvent::Cancel),
+            "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
+            "tab" if k.modifiers.shift => window.focus_prev(cx),
+            "tab" => window.focus_next(cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    /// Field label (DES-007 §5.6): 12/500 secondary; "required" spelled out instead of an asterisk.
+    fn label(text: &'static str) -> gpui::Div {
+        let (name, required) = match text.strip_suffix(" *") {
+            Some(n) => (n, true),
+            None => (text, false),
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_size(px(size::UI_SECONDARY))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(color::TEXT_SECONDARY))
+            .child(name)
+            .when(required, |d| {
+                d.child(
+                    div()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("required"),
+                )
+            })
+    }
+
+    fn field(label: &'static str, input: &Entity<TextInput>) -> gpui::Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .min_w_0()
+            .child(Self::label(label))
+            .child(input.clone())
+    }
+
+    /// A labelled row on a settings page: label column 150 px, control, optional dim hint.
+    fn row(
+        label: &'static str,
+        control: impl IntoElement,
+        hint: Option<&'static str>,
+    ) -> gpui::Div {
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .min_h(px(32.0))
+            .child(
+                div()
+                    .w(px(150.0))
+                    .flex_none()
+                    .text_size(px(size::UI_TEXT))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(label),
+            )
+            // DES-007 §5.9: the hint sits under its control, not in a far-right third column.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .py_1()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(control)
+                    .when_some(hint, |d, h| {
+                        d.child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(h),
+                        )
+                    }),
+            )
+    }
+
+    fn checkbox(
+        id: &'static str,
+        on: bool,
+        text: &'static str,
+        warn: Option<&'static str>,
+        toggle: impl Fn(&mut Self) + 'static,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        // DES-007 §5.7: a Tab stop with the standard ring; on = accent fill + white check, off = inset + 3:1 border.
+        crate::workspace::focusable(div().id(id))
+            .flex()
+            .items_center()
+            .gap_2()
+            .h(px(28.0))
+            .px_1()
+            .rounded(px(size::R_SM))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                toggle(this);
+                this.copied = false;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .size(px(16.0))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(size::R_SM))
+                    .when(!on, |d| {
+                        d.bg(c(color::APP))
+                            .border_1()
+                            .border_color(c(color::CONTROL_BORDER))
+                    })
+                    .when(on, |d| {
+                        d.bg(c(color::ACCENT_FILL))
+                            .child(icon("check", 12.0, color::ON_ACCENT))
+                    }),
+            )
+            .child(
+                div()
+                    .text_size(px(size::UI_TEXT))
+                    .text_color(c(color::TEXT))
+                    .child(text),
+            )
+            .when_some(warn.filter(|_| on), |d, w| {
+                d.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child(w),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn type_tile(&self, kind: Kind, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let (id, text, sub) = match kind {
+            Kind::Ssh => ("kind-ssh", "SSH", "terminal + files"),
+            Kind::Local => ("kind-local", "Local", crate::platform::local_label()),
+            Kind::Serial => ("kind-serial", "Serial", "console port"),
+            Kind::Telnet => ("kind-telnet", "Telnet", "unencrypted"),
+            Kind::Mosh => ("kind-mosh", "Mosh", "roaming SSH"),
+            Kind::Rdp => ("kind-rdp", "RDP", "system client"),
+            Kind::Vnc => ("kind-vnc", "VNC", "system viewer"),
+        };
+        let icon_name = crate::workspace::kind_icon(kind);
+        let on = self.kind == kind;
+        let _ = sub; // shown once, under the control, for the selected type
+        // DES-007 §5.9: one segmented control (icon + name) instead of seven outlined two-line tiles.
+        crate::workspace::focusable(div().id(id))
+            .flex_1()
+            .min_w_0()
+            .h(px(28.0))
+            .px(px(6.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(6.0))
+            .rounded(px(size::R_MD))
+            .cursor_pointer()
+            .text_size(px(size::UI_SECONDARY))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(if on {
+                color::TEXT
+            } else {
+                color::TEXT_SECONDARY
+            }))
+            .when(on, |d| {
+                d.bg(c(color::RAISED))
+                    .border_1()
+                    .border_color(c(color::BORDER))
+                    .shadow(theme::elevation(1))
+            })
+            .when(!on, |d| d.hover(|s| s.text_color(c(color::TEXT))))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.kind = kind;
+                this.error = None;
+                match kind {
+                    Kind::Local => {
+                        this.page = Page::Bookmark;
+                        window.focus(&this.workdir.focus_handle(cx), cx);
+                        this.scan_shells(cx);
+                    }
+                    Kind::Serial => {
+                        this.page = Page::Serial;
+                        window.focus(&this.serial_port.focus_handle(cx), cx);
+                        this.scan_ports(cx);
+                    }
+                    Kind::Telnet | Kind::Rdp | Kind::Vnc => {
+                        this.page = Page::Bookmark;
+                        window.focus(&this.host.focus_handle(cx), cx);
+                    }
+                    Kind::Ssh => {
+                        if matches!(this.page, Page::Serial | Page::Bookmark) {
+                            this.page = Page::Advanced;
+                        }
+                        window.focus(&this.host.focus_handle(cx), cx);
+                    }
+                    Kind::Mosh => {
+                        if matches!(this.page, Page::Serial | Page::Network) {
+                            this.page = Page::Advanced;
+                        }
+                        window.focus(&this.host.focus_handle(cx), cx);
+                    }
+                }
+                cx.notify();
+            }))
+            .child(icon(
+                icon_name,
+                14.0,
+                if on {
+                    color::ACCENT
+                } else {
+                    color::TEXT_TERTIARY
+                },
+            ))
+            .child(div().whitespace_nowrap().overflow_hidden().child(text))
+            .into_any_element()
+    }
+
+    fn page_tab(&self, page: Page, text: &'static str, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let on = self.page == page;
+        div()
+            .id(text)
+            .h(px(32.0))
+            .px_3()
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(if on {
+                color::TEXT
+            } else {
+                color::TEXT_SECONDARY
+            }))
+            .when(on, |d| d.font_weight(FontWeight::SEMIBOLD))
+            .border_b_2()
+            .border_color(c(if on { color::ACCENT } else { color::SURFACE }))
+            .hover(|s| s.text_color(c(color::TEXT)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.page = page;
+                cx.notify();
+            }))
+            .child(text)
+            .into_any_element()
+    }
+
+    fn pick_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Use key".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let shown = match (std::env::var_os("HOME"), path.to_str()) {
+                (Some(h), Some(p)) => match p.strip_prefix(&*h.to_string_lossy()) {
+                    Some(rest) => format!("~{rest}"),
+                    None => p.to_string(),
+                },
+                _ => path.to_string_lossy().into_owned(),
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.key.update(cx, |k, cx| k.set_text(&shown, cx))
+            });
+        })
+        .detach();
+    }
+
+    fn page_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let body = div().flex().flex_col().gap_1().pt_3();
+        match self.page {
+            Page::Advanced => body
+                .child(Self::row(
+                    "Private key",
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().child(self.key.clone()))
+                        .child(
+                            Workspace::button("pick-key", "key", "Choose…", false)
+                                .h(px(28.0))
+                                .on_click(cx.listener(|this, _, window, cx| this.pick_key(window, cx))),
+                        ),
+                    None,
+                ))
+                .when(self.kind == Kind::Mosh, |d| {
+                    d.child(
+                        div()
+                            .pl(px(162.0))
+                            .pt_1()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child("Mosh signs in with ssh (keys, agent, or a password typed in the tab), then switches to UDP 60000–61000. The host needs mosh-server; jump hosts aren't supported."),
+                    )
+                })
+                .when(self.kind == Kind::Ssh, |d| d
+                .child(Self::row("Remote command", self.remote_cmd.clone(), None))
+                .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.keepalive.clone()), Some("sends a probe when idle")))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_x_6()
+                        .pl(px(162.0))
+                        .child(Self::checkbox("o-compress", self.compression, "Compression", None, |t| t.compression = !t.compression, cx))
+                        .child(Self::checkbox("o-x11", self.x11, "X11 forwarding", None, |t| t.x11 = !t.x11, cx))
+                        .child(Self::checkbox(
+                            "o-agent",
+                            self.agent,
+                            "Agent forwarding",
+                            Some("the remote host can use your keys while connected"),
+                            |t| t.agent = !t.agent,
+                            cx,
+                        )),
+                )
+                .child(
+                    div()
+                        .pl(px(162.0))
+                        .pt_2()
+                        .flex()
+                        .flex_col()
+                        .child(Self::checkbox(
+                            "o-engine",
+                            self.engine == Engine::Builtin,
+                            "Use MyXterm's SSH engine (instead of system ssh)",
+                            None,
+                            |t| {
+                                t.engine = match t.engine {
+                                    Engine::Builtin => Engine::System,
+                                    Engine::System => Engine::Builtin,
+                                }
+                            },
+                            cx,
+                        ))
+                        .child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(engine_hint(self.engine)),
+                        ),
+                ))
+                .into_any_element(),
+            Page::Network => body
+                .child(Self::row("Jump hosts", self.jump.clone(), Some("ProxyJump, in order")))
+                .child(Self::row("Connect timeout (s)", div().w(px(96.0)).child(self.timeout.clone()), None))
+                .child(
+                    div()
+                        .pl(px(162.0))
+                        .pt_1()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("SOCKS / HTTP proxies and port forwarding come with the SSH engine (M06)."),
+                )
+                .into_any_element(),
+            Page::Serial => {
+                let mut presets = div().flex().flex_wrap().gap_2();
+                for (i, p) in myxterm_serial::PRESETS.iter().enumerate() {
+                    let settings = p.settings;
+                    let on = crate::backends::line_settings(&SerialOptions {
+                        baud: self.base.serial.baud,
+                        data_bits: self.data_bits,
+                        parity: self.parity,
+                        stop_bits: self.stop_bits,
+                        flow: self.flow,
+                        ..SerialOptions::default()
+                    }) == settings
+                        && self.text(&self.baud, cx).trim().is_empty();
+                    presets = presets.child(
+                        Self::chip(
+                            SharedString::from(format!("preset-{i}")),
+                            format!("{} · {}", p.name, settings.summary()),
+                            on,
+                            cx,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let o = crate::backends::from_line_settings(String::new(), &settings);
+                            this.base.serial.baud = o.baud;
+                            this.data_bits = o.data_bits;
+                            this.parity = o.parity;
+                            this.stop_bits = o.stop_bits;
+                            this.flow = o.flow;
+                            this.baud.update(cx, |b, cx| b.set_text("", cx));
+                            this.error = None;
+                            cx.notify();
+                        })),
+                    );
+                }
+                body.child(Self::row("Presets", presets, None))
+                    .child(Self::row(
+                        "BREAK length (ms)",
+                        div().w(px(96.0)).child(self.break_ms.clone()),
+                        Some("Send BREAK in the tab; 250 ms default"),
+                    ))
+                    .child(
+                        div()
+                            .pl(px(162.0))
+                            .pt_1()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(if cfg!(target_os = "linux") {
+                                "Vendor values follow each vendor's console documentation. On Linux, serial devices need the dialout group (uucp on Arch)."
+                            } else {
+                                "Vendor values follow each vendor's console documentation."
+                            }),
+                    )
+                    .into_any_element()
+            }
+            Page::Bookmark => {
+                let mut chips = div().flex().flex_wrap().gap_1().pt_1();
+                for f in self.folders.iter().take(12) {
+                    let f2 = f.clone();
+                    chips = chips.child(
+                        div()
+                            .id(gpui::SharedString::from(format!("fold-{f}")))
+                            .h(px(22.0))
+                            .px_2()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .rounded(px(size::R_SM))
+                            .bg(c(color::RAISED))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let f = f2.clone();
+                                this.folder.update(cx, |i, cx| i.set_text(&f, cx));
+                            }))
+                            .child(icon("folder", 12.0, color::TEXT_TERTIARY))
+                            .child(f.clone()),
+                    );
+                }
+                body.child(Self::row("Folder", self.folder.clone(), None))
+                    .when(!self.folders.is_empty(), |d| d.child(div().pl(px(162.0)).child(chips)))
+                    .child(Self::row("Notes", self.notes.clone(), None))
+                    .child(div().pl(px(162.0)).child(Self::checkbox(
+                        "o-fav",
+                        self.favorite,
+                        "Favorite (pinned at the top of Hosts)",
+                        None,
+                        |t| t.favorite = !t.favorite,
+                        cx,
+                    )))
+                    .into_any_element()
+            }
+        }
+    }
+
+    /// Environment chips. They live in Basic settings (Fable DES-005): the environment is part of what the host is.
+    /// Environment as a segmented control (DES-007 §5.7): the chosen environment takes its own tint, so picking
+    /// PROD visibly turns the control red.
+    fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let mut envs = div()
+            .flex()
+            .p(px(2.0))
+            .gap(px(2.0))
+            .rounded(px(size::R_LG))
+            .bg(c(if theme::theme() == theme::Theme::Light {
+                color::HOVER
+            } else {
+                color::APP
+            }));
+        for env in ENVIRONMENTS {
+            let on = self.env.as_deref() == env;
+            let col = env
+                .and_then(|e| crate::workspace::env_style(Some(e)))
+                .map(|(col, _)| col);
+            let text_col = match col {
+                Some(color::PROD) => color::PROD_TEXT,
+                Some(cl) => cl,
+                None => color::TEXT,
+            };
+            let label = env.map_or_else(|| "None".to_string(), crate::workspace::env_label);
+            envs = envs.child(
+                crate::workspace::focusable(div().id(env.unwrap_or("none")))
+                    .h(px(24.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .map(|d| match (on, col) {
+                        (true, Some(cl)) => d.bg(theme::tint(cl)).text_color(c(text_col)),
+                        (true, None) => d
+                            .bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .text_color(c(color::TEXT)),
+                        (false, _) => d
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .hover(|s| s.text_color(c(color::TEXT))),
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.env = env.map(str::to_string);
+                        cx.notify();
+                    }))
+                    .child(label),
+            );
+        }
+        envs
+    }
+
+    /// "Sign in with": SSH keys/agent (default) or a named credential from the Credentials tab.
+    fn credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
+            let key = gpui::SharedString::from(format!("cred-{}", id.as_deref().unwrap_or("-")));
+            div()
+                .id(key)
+                .h(px(26.0))
+                .px_2()
+                .flex()
+                .items_center()
+                .gap_1()
+                .rounded(px(size::R_MD))
+                .cursor_pointer()
+                .bg(c(if on { color::SELECTED } else { color::HOVER }))
+                .hover(|s| s.bg(c(color::HOVER)))
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::TEXT))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.credential = id.clone();
+                    this.confirm = None;
+                    cx.notify();
+                }))
+                .child(icon(
+                    if on { "check" } else { "key" },
+                    12.0,
+                    color::TEXT_SECONDARY,
+                ))
+                .child(label)
+        };
+        let mut row = div().flex().flex_wrap().gap_2().child(chip(
+            None,
+            "SSH keys / agent".into(),
+            self.credential.is_none(),
+            cx,
+        ));
+        for (id, label) in self.credentials.iter().take(12) {
+            let on = self.credential.as_deref() == Some(id.as_str());
+            row = row.child(chip(Some(id.clone()), label.clone(), on, cx));
+        }
+        let missing = self
+            .credential
+            .as_ref()
+            .is_some_and(|id| !self.credentials.iter().any(|(i, _)| i == id));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label("Sign in with"))
+            .child(row)
+            .child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
+                    .child(if missing {
+                        "This session's credential no longer exists. Pick another or use keys."
+                    } else if self.credentials.is_empty() {
+                        "Add named logins in Shell > Credentials. Secrets stay in the system store."
+                    } else if self.engine == Engine::Builtin {
+                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (never to a jump host)."
+                    } else {
+                        "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
+                    }),
+            )
+            .when(self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
+                d.child(
+                    div()
+                        .id("engine-hint")
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.page = Page::Advanced;
+                            cx.notify();
+                        }))
+                        .child("Stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
+                )
+            })
+    }
+
+    /// A small toggle chip (serial line settings, ports, presets).
+    fn chip(
+        id: SharedString,
+        label: String,
+        on: bool,
+        _cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .h(px(24.0))
+            .px_2()
+            .flex()
+            .items_center()
+            .flex_none()
+            .rounded(px(size::R_MD))
+            .cursor_pointer()
+            .bg(c(if on { color::SELECTED } else { color::HOVER }))
+            .hover(|s| s.bg(c(color::HOVER)))
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(color::TEXT))
+            .child(label)
+    }
+
+    /// A labelled group of chips, one per value, that sets a field when clicked.
+    fn chip_group<T: Copy + PartialEq + 'static>(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        values: &[(T, &'static str)],
+        current: T,
+        set: fn(&mut Self, T),
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut row = div().flex().gap_1();
+        for (i, (v, text)) in values.iter().enumerate() {
+            let v = *v;
+            row = row.child(
+                Self::chip(
+                    SharedString::from(format!("{id}-{i}")),
+                    text.to_string(),
+                    v == current,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    set(this, v);
+                    this.error = None;
+                    this.confirm = None;
+                    cx.notify();
+                })),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label(label))
+            .child(row)
+    }
+
+    fn serial_basic(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let current = self.text(&self.serial_port, cx);
+        let mut found = div().flex().flex_wrap().gap_1();
+        let status: Option<(String, u32)> = match &self.ports {
+            None => Some(("Looking for serial ports…".into(), color::TEXT_TERTIARY)),
+            Some(Err(e)) => Some((format!("Couldn't list ports: {e}"), color::WARN)),
+            Some(Ok(ports)) if ports.is_empty() => Some((
+                "No serial ports found. Plug in the console cable, then Refresh.".into(),
+                color::TEXT_TERTIARY,
+            )),
+            Some(Ok(ports)) => {
+                for (i, p) in ports.iter().take(16).enumerate() {
+                    let path = p.path.clone();
+                    let short = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
+                    found = found.child(
+                        Self::chip(
+                            SharedString::from(format!("port-{i}")),
+                            format!("{short} · {}", p.friendly()),
+                            current.trim() == path,
+                            cx,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let path = path.clone();
+                            this.serial_port.update(cx, |t, cx| t.set_text(&path, cx));
+                            this.error = None;
+                            cx.notify();
+                        })),
+                    );
+                }
+                None
+            }
+        };
+        let custom = !self.text(&self.baud, cx).trim().is_empty();
+        let mut bauds = div().flex().gap_1().items_center();
+        for b in myxterm_serial::BAUD_PRESETS {
+            bauds = bauds.child(
+                Self::chip(
+                    SharedString::from(format!("baud-{b}")),
+                    b.to_string(),
+                    !custom && self.base.serial.baud == b,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.base.serial.baud = b;
+                    this.baud.update(cx, |t, cx| t.set_text("", cx));
+                    this.error = None;
+                    cx.notify();
+                })),
+            );
+        }
+        bauds = bauds.child(div().w(px(84.0)).child(self.baud.clone()));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Self::field("Serial port *", &self.serial_port)),
+                    )
+                    .child(
+                        Workspace::button("ports-refresh", "refresh", "Refresh", false)
+                            .h(px(28.0))
+                            .on_click(cx.listener(|this, _, _, cx| this.scan_ports(cx))),
+                    ),
+            )
+            .child(found)
+            .children(status.map(|(t, col)| {
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(col))
+                    .child(t)
+            }))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(Self::label("Speed (baud)"))
+                    .child(bauds),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_x_5()
+                    .gap_y_2()
+                    .child(self.chip_group(
+                        "db",
+                        "Data bits",
+                        &[(5u8, "5"), (6, "6"), (7, "7"), (8, "8")],
+                        self.data_bits,
+                        |t, v| t.data_bits = v,
+                        cx,
+                    ))
+                    .child(self.chip_group(
+                        "par",
+                        "Parity",
+                        &[
+                            (Parity::None, "None"),
+                            (Parity::Odd, "Odd"),
+                            (Parity::Even, "Even"),
+                        ],
+                        self.parity,
+                        |t, v| t.parity = v,
+                        cx,
+                    ))
+                    .child(self.chip_group(
+                        "sb",
+                        "Stop bits",
+                        &[(1u8, "1"), (2, "2")],
+                        self.stop_bits,
+                        |t, v| t.stop_bits = v,
+                        cx,
+                    ))
+                    .child(self.chip_group(
+                        "flow",
+                        "Flow control",
+                        &[
+                            (Flow::None, "None"),
+                            (Flow::RtsCts, "RTS/CTS"),
+                            (Flow::XonXoff, "XON/XOFF"),
+                        ],
+                        self.flow,
+                        |t, v| t.flow = v,
+                        cx,
+                    )),
+            )
+    }
+
+    /// RDP / VNC basic settings: host, user (RDP), port, display options and the optional SSH tunnel (SESS-111).
+    fn desktop_basic(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let rdp = self.kind == Kind::Rdp;
+        let mut fields = div().flex().gap_3().child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(Self::field("Remote host *", &self.host)),
+        );
+        if rdp {
+            fields = fields.child(
+                div()
+                    .w(px(180.0))
+                    .flex_none()
+                    .child(Self::field("Username", &self.user)),
+            );
+        }
+        fields = fields.child(div().w(px(76.0)).flex_none().child(Self::field(
+            "Port",
+            if rdp { &self.rdp_port } else { &self.vnc_port },
+        )));
+
+        let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
+            Self::chip(
+                SharedString::from(format!("via-{}", id.as_deref().unwrap_or("-"))),
+                label,
+                on,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.tunnel_via = id.clone();
+                this.error = None;
+                this.confirm = None;
+                cx.notify();
+            }))
+        };
+        let mut vias = div().flex().flex_wrap().items_center().gap_1().child(chip(
+            None,
+            "Direct".into(),
+            self.tunnel_via.is_none(),
+            cx,
+        ));
+        match self
+            .tunnel_via
+            .as_deref()
+            .and_then(|id| self.tunnel_hosts.iter().find(|(i, _)| i == id))
+        {
+            Some((id, name)) => {
+                vias = vias.child(chip(Some(id.clone()), format!("via {name}"), true, cx));
+            }
+            None => {
+                // Search instead of one chip per host: scales to thousands of sessions, never preselects.
+                let q = self.via_query.read(cx).text();
+                vias = vias.child(div().w(px(260.0)).child(self.via_query.clone()));
+                if !q.trim().is_empty() {
+                    let mut ranked: Vec<(i32, &(String, String))> = self
+                        .tunnel_hosts
+                        .iter()
+                        .filter_map(|h| crate::palette::fuzzy_score(&q, &h.1).map(|s| (s, h)))
+                        .collect();
+                    ranked.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
+                    for (_, (id, name)) in ranked.into_iter().take(5) {
+                        vias = vias.child(chip(Some(id.clone()), format!("via {name}"), false, cx));
+                    }
+                }
+            }
+        }
+        let missing = self
+            .tunnel_via
+            .as_ref()
+            .is_some_and(|id| !self.tunnel_hosts.iter().any(|(i, _)| i == id));
+        let via_hint = if missing {
+            "This session's tunnel host no longer exists. Pick another or Direct."
+        } else if self.tunnel_hosts.is_empty() {
+            "Save an SSH session first to tunnel through it."
+        } else {
+            "Through SSH: a local forward to this host's port, then the client connects to 127.0.0.1. Keys or agent only."
+        };
+
+        let mut checks = div().flex().flex_wrap().gap_x_6();
+        if rdp {
+            checks = checks
+                .child(Self::checkbox(
+                    "o-fullscreen",
+                    self.fullscreen,
+                    "Full screen",
+                    None,
+                    |t| t.fullscreen = !t.fullscreen,
+                    cx,
+                ))
+                .child(Self::checkbox(
+                    "o-tofu",
+                    self.cert_tofu,
+                    "FreeRDP: trust the certificate on first use",
+                    Some("only the first certificate is trusted"),
+                    |t| t.cert_tofu = !t.cert_tofu,
+                    cx,
+                ));
+        }
+        let client = match (crate::remote_desktop::Os::current(), rdp) {
+            (crate::remote_desktop::Os::Mac, true) => {
+                "Opens in Microsoft's Windows App (or FreeRDP from Homebrew). It asks for the password; MyXterm never stores or passes one."
+            }
+            (crate::remote_desktop::Os::Mac, false) => {
+                "Opens in Screen Sharing. It asks for the password; MyXterm never stores or passes one."
+            }
+            (crate::remote_desktop::Os::Windows, true) => {
+                "Opens in Remote Desktop Connection (mstsc). It asks for the password; MyXterm never stores or passes one."
+            }
+            (crate::remote_desktop::Os::Windows, false) => {
+                "Opens in TigerVNC, RealVNC, TightVNC or UltraVNC if installed. The viewer asks for the password."
+            }
+            (crate::remote_desktop::Os::Linux, true) => {
+                "Opens in Remmina or FreeRDP if installed. The client asks for the password; MyXterm never passes one."
+            }
+            (crate::remote_desktop::Os::Linux, false) => {
+                "Opens in vncviewer (TigerVNC) or Remmina if installed. The viewer asks for the password."
+            }
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(fields)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(Self::label("Connect"))
+                    .child(vias)
+                    .child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(if missing {
+                                color::WARN
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
+                            .child(via_hint),
+                    ),
+            )
+            .when(rdp, |d| d.child(checks))
+            .child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(client),
+            )
+    }
+
+    /// Local shell picker (TERM-111): the platform default, every detected shell, and WSL distributions on Windows.
+    fn shell_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let chip = |key: String,
+                    label: String,
+                    on: bool,
+                    shell: Option<String>,
+                    wsl: Option<String>,
+                    cx: &mut Context<Self>| {
+            Self::chip(SharedString::from(key), label, on, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.shell = shell.clone();
+                    this.wsl_distro = wsl.clone();
+                    this.error = None;
+                    cx.notify();
+                },
+            ))
+        };
+        let default = format!("Default · {}", crate::platform::local_shell().2);
+        let none_chosen = self.shell.is_none() && self.wsl_distro.is_none();
+        let mut row = div().flex().flex_wrap().gap_1().child(chip(
+            "sh-default".into(),
+            default,
+            none_chosen,
+            None,
+            None,
+            cx,
+        ));
+        let mut listed = false;
+        let status = match &self.shells {
+            None => Some("Looking for shells…"),
+            Some(found) => {
+                for (i, p) in found.iter().take(24).enumerate() {
+                    let on = match &p.wsl_distro {
+                        Some(d) => self.wsl_distro.as_deref() == Some(d.as_str()),
+                        None => {
+                            self.wsl_distro.is_none()
+                                && self.shell.as_deref() == Some(p.path.as_str())
+                        }
+                    };
+                    listed |= on;
+                    let (shell, wsl) = match &p.wsl_distro {
+                        Some(d) => (None, Some(d.clone())),
+                        None => (Some(p.path.clone()), None),
+                    };
+                    row = row.child(chip(format!("sh-{i}"), p.name.clone(), on, shell, wsl, cx));
+                }
+                None
+            }
+        };
+        // A saved choice that detection didn't find stays visible (and selected), marked as missing.
+        let saved_missing = !none_chosen && !listed && self.shells.is_some();
+        if saved_missing {
+            let label = match (&self.wsl_distro, &self.shell) {
+                (Some(d), _) => format!("WSL · {d} (not found)"),
+                (None, Some(s)) => format!("{s} (not found)"),
+                (None, None) => String::new(),
+            };
+            row = row.child(chip(
+                "sh-saved".into(),
+                label,
+                true,
+                self.shell.clone(),
+                self.wsl_distro.clone(),
+                cx,
+            ));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label("Shell"))
+            .child(row)
+            .child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(if saved_missing {
+                        color::WARN
+                    } else {
+                        color::TEXT_TERTIARY
+                    }))
+                    .child(match status {
+                        Some(s) => s.to_string(),
+                        None if saved_missing => {
+                            "The saved shell isn't on this machine; the default shell opens instead.".into()
+                        }
+                        None if cfg!(windows) => {
+                            "WSL distributions open with wsl.exe -d <name>; their start directory is ~ or an absolute Linux path.".into()
+                        }
+                        None => "Shells from /etc/shells and PATH; they start as login shells.".into(),
+                    }),
+            )
+    }
+
+    fn preview(&self, cx: &App) -> Option<String> {
+        match self.build(cx) {
+            Ok(e) if e.kind == Kind::Ssh => connect::from_entry(&e)
+                .ok()
+                .map(|t| connect::display_command(&t)),
+            Ok(e) if e.kind == Kind::Mosh => connect::mosh_command(
+                &e,
+                std::path::Path::new("mosh"),
+                "ssh",
+                None,
+                &[("LANG", Some("C.UTF-8"))],
+            )
+            .ok()
+            .map(|c| connect::display_mosh(&c)),
+            _ => None,
+        }
+    }
+}
+
+impl Render for SessionEditor {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = if self.is_new {
+            "New session".to_string()
+        } else {
+            format!("Edit session · {}", self.base.name)
+        };
+        let preview = self.preview(cx);
+        let basic = match self.kind {
+            Kind::Rdp | Kind::Vnc => self.desktop_basic(cx),
+            Kind::Ssh | Kind::Mosh => div()
+                .flex()
+                .gap_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Self::field("Remote host *", &self.host)),
+                )
+                .child(
+                    div()
+                        .w(px(180.0))
+                        .flex_none()
+                        .child(Self::field("Username", &self.user)),
+                )
+                .child(
+                    div()
+                        .w(px(76.0))
+                        .flex_none()
+                        .child(Self::field("Port", &self.port)),
+                ),
+            Kind::Local => div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Self::field("Start directory", &self.workdir))
+                .child(self.shell_picker(cx)),
+            Kind::Serial => self.serial_basic(cx),
+            Kind::Telnet => div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .flex()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Self::field("Remote host *", &self.host)),
+                        )
+                        .child(
+                            div()
+                                .w(px(76.0))
+                                .flex_none()
+                                .child(Self::field("Port", &self.telnet_port)),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child(icon("lock", 12.0, color::WARN))
+                        .child(
+                            "Telnet is unencrypted: everything you type, passwords included, crosses the network in clear text. Use SSH where the device supports it.",
+                        ),
+                ),
+        };
+        let picker = (self.kind == Kind::Ssh).then(|| self.credential_picker(cx));
+        let basic = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(basic)
+            .children(picker)
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Self::field("Session name", &self.name)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .child(Self::label("Environment"))
+                            .child(self.env_chips(cx)),
+                    ),
+            );
+        let mut tabs = div().flex().border_b_1().border_color(c(color::SEPARATOR));
+        if self.kind == Kind::Ssh {
+            tabs = tabs
+                .child(self.page_tab(Page::Advanced, "Advanced SSH", cx))
+                .child(self.page_tab(Page::Network, "Network", cx));
+        }
+        if self.kind == Kind::Mosh {
+            tabs = tabs.child(self.page_tab(Page::Advanced, "SSH login", cx));
+        }
+        if self.kind == Kind::Serial {
+            tabs = tabs.child(self.page_tab(Page::Serial, "Serial settings", cx));
+        }
+        tabs = tabs.child(self.page_tab(Page::Bookmark, "Bookmark", cx));
+
+        let footer_left = match (&self.error, preview) {
+            (None, _) if self.confirm.is_some() => div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::WARN))
+                .child(env_plate("prod", true))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(format!(
+                            "Changes a PROD session: {}. Save again to confirm.",
+                            self.confirm
+                                .as_ref()
+                                .map(|v| v.join("; "))
+                                .unwrap_or_default()
+                        )),
+                ),
+            (Some(e), _) => div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_size(px(size::UI_TEXT))
+                .text_color(c(color::ERROR))
+                .child(e.clone()),
+            (None, Some(p)) => {
+                let p2 = p.clone();
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(p),
+                    )
+                    .child(
+                        div()
+                            .id("copy-cmd")
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .px_1()
+                            .h(px(22.0))
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(p2.clone()));
+                                this.copied = true;
+                                cx.notify();
+                            }))
+                            .child(icon("copy", 12.0, color::TEXT_SECONDARY))
+                            .child(if self.copied { "Copied" } else { "Copy" }),
+                    )
+            }
+            (None, None) => div().flex_1(),
+        };
+
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme::scrim())
+            .occlude()
+            .child(
+                div()
+                    .track_focus(&self.focus)
+                    .on_key_down(cx.listener(Self::on_key))
+                    // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
+                    .w(px(680.0))
+                    .max_w(gpui::relative(0.94))
+                    .bg(c(if theme::theme() == theme::Theme::Light {
+                        color::SURFACE
+                    } else {
+                        color::RAISED
+                    }))
+                    .border_1()
+                    .border_color(c(color::BORDER))
+                    .rounded(px(size::R_XL))
+                    .shadow(theme::elevation(3))
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .font_family(theme::UI_FONT)
+                    .children(band(self.env.as_deref(), false))
+                    // Header
+                    .child(
+                        div()
+                            .px_5()
+                            .pt_4()
+                            .pb_3()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(color::TEXT))
+                                    .child(title),
+                            )
+                            .children(self.env.as_deref().map(|e| env_plate(e, true)))
+                            .child(
+                                crate::workspace::focusable(div().id("ed-close"))
+                                    .size(px(28.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(size::R_MD))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .tooltip(crate::files_panel::tip("Close", &["esc"]))
+                                    .on_click(
+                                        cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
+                                    )
+                                    .child(icon("close", 14.0, color::TEXT_TERTIARY)),
+                            ),
+                    )
+                    // Session type row
+                    .child(
+                        div()
+                            .mx_5()
+                            .p(px(2.0))
+                            .rounded(px(size::R_LG))
+                            .bg(c(if theme::theme() == theme::Theme::Light {
+                                color::HOVER
+                            } else {
+                                color::APP
+                            }))
+                            .flex()
+                            .gap(px(2.0))
+                            .children(KINDS.map(|k| self.type_tile(k, cx))),
+                    )
+                    .child(
+                        div()
+                            .mx_5()
+                            .mt(px(6.0))
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(kind_blurb(self.kind)),
+                    )
+                    // Basic settings: no inner panel (DES-007 §5.9), just the fields.
+                    .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
+                    // Settings pages
+                    .child(
+                        div()
+                            .px_5()
+                            .pt_3()
+                            .min_h(px(200.0))
+                            .flex()
+                            .flex_col()
+                            .child(tabs)
+                            .child(self.page_body(cx)),
+                    )
+                    // Footer: preview / error, actions
+                    .child(
+                        div()
+                            .mt_3()
+                            .px_5()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(c(color::SEPARATOR))
+                            .bg(c(color::APP))
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(div().h(px(22.0)).flex().items_center().child(footer_left))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_3()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .flex()
+                                            .items_center()
+                                            .gap_3()
+                                            .text_size(px(size::UI_SECONDARY))
+                                            .text_color(c(color::TEXT_TERTIARY))
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .items_center()
+                                                    .child(keycap(crate::platform::SECONDARY))
+                                                    .child(keycap("↩"))
+                                                    .child(" save"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .items_center()
+                                                    .child(keycap("⇧"))
+                                                    .child(keycap(crate::platform::SECONDARY))
+                                                    .child(keycap("↩"))
+                                                    .child(" connect"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .items_center()
+                                                    .child(keycap("tab"))
+                                                    .child(" next"),
+                                            ),
+                                    )
+                                    .child(
+                                        Workspace::button_kind(
+                                            "ed-cancel",
+                                            "",
+                                            "Cancel",
+                                            crate::workspace::ButtonKind::Ghost,
+                                        )
+                                        .on_click(
+                                            cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
+                                        ),
+                                    )
+                                    .child(
+                                        Workspace::button("ed-save", "", "Save", false).on_click(
+                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                        ),
+                                    )
+                                    .child(
+                                        Workspace::button(
+                                            "ed-connect",
+                                            "plug",
+                                            "Save & connect",
+                                            true,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.save(true, cx)),
+                                        ),
+                                    ),
+                            ),
+                    ),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prod_edits_that_change_the_target_need_confirmation() {
+        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.notes = Some("renamed rack".into());
+        new.name = "fw-renamed".into();
+        assert!(
+            risky_changes(&old, &new, false).is_empty(),
+            "cosmetic edits pass"
+        );
+        new.host = "192.0.2.2".into();
+        new.environment = Some("lab".into());
+        new.ssh.agent_forwarding = true;
+        let r = risky_changes(&old, &new, false);
+        assert_eq!(r.len(), 3, "{r:?}");
+        assert!(r[0].starts_with("host: 192.0.2.1 → 192.0.2.2"));
+        assert!(
+            risky_changes(&old, &new, true).is_empty(),
+            "new sessions have nothing to diff"
+        );
+        old.environment = Some("lab".into());
+        assert!(
+            risky_changes(&old, &new, false).is_empty(),
+            "non-PROD sessions edit freely"
+        );
+    }
+
+    #[test]
+    fn prod_serial_port_and_type_changes_need_confirmation() {
+        let mut old = myxterm_sessions::entry("core console", "", None, None);
+        old.kind = Kind::Serial;
+        old.serial.port = "/dev/cu.usbserial-1".into();
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.serial.port = "/dev/cu.usbserial-2".into();
+        let r = risky_changes(&old, &new, false);
+        assert_eq!(
+            r,
+            ["serial port: /dev/cu.usbserial-1 → /dev/cu.usbserial-2"]
+        );
+        new.serial.port = old.serial.port.clone();
+        new.kind = Kind::Telnet;
+        assert_eq!(risky_changes(&old, &new, false), ["type: Serial → Telnet"]);
+    }
+}

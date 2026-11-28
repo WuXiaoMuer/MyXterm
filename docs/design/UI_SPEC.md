@@ -14,7 +14,7 @@ the file browser showing the wrong host, duplicate prompts, frozen sessions, tab
 model for production. It also has to be visibly faster at everything. Breadth comes in tiers; the design language is proven on P0 first.
 
 ## 2. Layout: one skeleton, a chrome dial (R1 §1.3)
-Regions (**no toolbar row**; contextual actions live at the right end of each identity strip, in tool-tab headers and in sidebar headers; DES-003 C2): **title row** (workspace switcher · the box · indicators: alerts / transfers / tunnels / broadcast / offline / policy) ·
+Regions (**one command bar row**, amended by Fable DES-006 / MENUBAR_R1: 36 px (DES-007), menu titles on Windows/Linux, ten labelled buttons in four groups, command search, pin; pinned by default on every OS; unpinned it takes no space and shows as an overlay only on an explicit act (☰ in the tab bar, palette, View menu), never on hover; narrow windows drop the search text, then labels group by group, then fold the menus into ☰, then move buttons into »: never wrap or clip. Contextual actions still live at the right end of each identity strip, in tool-tab headers and in sidebar headers; DES-003 C2): **title row** (workspace switcher · the box · indicators: alerts / transfers / tunnels / broadcast / offline / policy) ·
 **rail** 40 px (Sessions, Open, Files, Tunnels, Snippets, Tools, Incident · Settings at the bottom) · **sidebar** (one view, 220–420 px, default 260) ·
 **work area** (tab bar → split tree of panes; each pane has an identity strip) · **docks** (right: Files; bottom: Transfers/Diagnostics/Search; closed by default) ·
 **status bar** 22 px.
@@ -63,7 +63,7 @@ A loaded policy is always visible (path, hash, load time, locked list); a policy
 Until then, docs state that safety defaults are per-user.
 
 ## 6. Keyboard model (R1 §4, R2 §1.4)
-- Outside a terminal (RF-4): F6 / Shift+F6 cycle regions, F10 opens the menu, Shift+F10 and the Menu key open the context menu, F1 opens help; access-key letters work inside an open menu; bare Alt opens nothing. Inside a terminal no function key is taken; the Menu key alone opens the pane's context menu. An optional real menu-bar row on Windows/Linux (setting, off by default) never captures Alt+letter while a terminal has focus; the menu button shows a short curated top level ending in "All commands…".
+- Outside a terminal (RF-4): F6 / Shift+F6 cycle regions (amendment 2026-11-28, FTP_COMMANDER_R1 Q4/M8: **in a Commander file list F6 is Move**; Shift+F6 still cycles regions there, and Cmd/Ctrl+F6 cycles forward everywhere; every Commander F-key action also has a non-F chord and a function-bar button, because MacBooks need Fn for F-keys and have no Insert key), F10 opens the menu, Shift+F10 and the Menu key open the context menu, F1 opens help; access-key letters work inside an open menu; bare Alt opens nothing. Inside a terminal no function key is taken; the Menu key alone opens the pane's context menu. On Windows/Linux the menu titles (Session · Edit · View · Pane · Tools · Help, ≤ 12 rows each, no scrolling) sit in the command bar (DES-006); macOS uses the native menu bar, generated from the same command table. The app never captures Alt+letter or bare Alt while a terminal has focus; an Alt-tap setting (off by default, excluding AltGr, Alt+Tab and Alt+Shift) is an open item.
 - The box's action panel (RF-8): pressing the box chord again opens an action panel for the selected row, listing each action with its shortcut; Escape closes the panel, then the box. On first open from a macOS terminal the footer shows once: "Clear is ⌘⇧K" (equivalent on Windows/Linux). Not a toast.
 - When a terminal has focus it owns the keyboard: on Win/Linux the app never takes `Ctrl+letter`, `Alt+letter`, bare F-keys or `Esc`; on macOS never `Ctrl+key` (or `Opt+key` with Option-as-Meta). Only Shift-qualified chords are taken.
 - App modifier: `Cmd` on macOS, `Ctrl+Shift` on Windows/Linux. No `Ctrl+Alt+key` (AltGr). Avoid `Ctrl+Shift+U/E` (IBus).
@@ -103,7 +103,7 @@ procedural box-drawing; tabular numerals for all changing numbers; hosts/ports/I
 | px | Compact | Comfortable | Spacious |
 |---|---|---|---|
 | Row / control / min pointer target | 24 | 28 | 32 |
-| Tab bar | 30 | 34 | 38 |
+| Tab bar | 30 | 36 | 38 |
 | Identity strip · status bar | 24 · 24 | 24 · 24 | 26 · 26 |
 | Rail · tree indent | 40 · 12 | 44 · 16 | 48 · 16 |
 | Body · secondary | 12 · 11 | 13 · 12 | 14 · 12 |
@@ -118,7 +118,7 @@ ok `#5DD3A1` · warn `#F0BC69` · error `#F07878` · info = accent hue with its 
 **broadcast `#F06FC6`** (replaces violet, which merged with the accent under deuteranopia). **No secondary accent** (it collided with lab teal).
 Because no pair of reds (error/PROD) or greens (ok/lab) separates reliably under colour-blindness, **the slot rule carries safety**: environment colour only in environment slots, with a text tag and a pattern; status is always a glyph and never fills an area.
 Light and high-contrast themes still need the same computed pass (T3.2). **Custom accent** = a curated set of ~8 pre-checked accents, no free picker (a red or pink accent would defeat the PROD/broadcast signals).
-Elevation = the five background steps; one shadow style for floating overlays only. Radius 0 panes, 4 controls, 6 overlays. No blur/translucency/vibrancy **on surfaces MyXterm draws** (RF-6); system-drawn menus look as the OS draws them; the Sessions view never uses a system floating sidebar; the box and popovers stay opaque.
+Elevation (amended by DES-007 / PREMIUM_R1 §2.2): planes P0 terminal/page · P1 bars and field insets · P2 sidebar, docks, cards · P3 menus, sheets, active tab; three shadow levels, e1 light-theme cards only, e2 menus/popovers/toasts, e3 sheets and the palette, none in high contrast; a scrim under sheets and the palette. Radius 0 panes and strips · 4 plates, keycaps, checkboxes · 6 buttons, fields, rows, tabs, menu items · 8 cards, menus, segmented tracks · 12 sheets, dialogs, palette. Controls are separated by fills; only text inputs and checkboxes keep the 3:1 border; cards and menus use the sub-3:1 `BORDER`. No blur/translucency/vibrancy **on surfaces MyXterm draws** (RF-6); system-drawn menus look as the OS draws them; the Sessions view never uses a system floating sidebar; the box and popovers stay opaque.
 **Default appearance = System** (RF-1). Light and high-contrast themes get the same computed contrast + colour-vision pass as dark before they're final. The bundled terminal scheme has dark and light variants that follow the appearance; a scheme the user chose never changes by itself; OS switches apply in one frame.
 Contrast: body ≥ 7:1, secondary ≥ 4.5:1, non-text ≥ 3:1, HC ≥ 10:1 (CI-checked).
 
@@ -177,7 +177,7 @@ without changing the grid, scrollback or copy. Only with verified shell integrat
 ## 17. Signature identity (DES-003 C11)
 1. **The band**: identity strip with solid/hatched/dotted environment bands, at the top of every pane (it can carry into the icon and the website).
 2. **Hop chains** `laptop › bastion01 › fw-edge-01` in the terminal font, drawn identically everywhere.
-3. **Label-plate tags**: uppercase square-cornered chips (`PROD`, `LOG`, `LOCKED`, `BROADCAST`) like rack labels; square panes; facts always in monospace: an instrument-panel character.
+3. **Label-plate tags** (amended by DES-007 §2.3): uppercase 4 px-radius plates (`PROD`, `LOG`, `LOCKED`, `BROADCAST`) like rack labels, **filled** where a keystroke can hurt (identity strips, palette rows, confirmations) and **tinted** elsewhere (sidebar, cards, tabs; outlined in high contrast); one environment mark per object; square panes; facts always in monospace: an instrument-panel character.
 4. **Timing bars**: static proportional bars from the diagnostics timeline, reused for transfers and Run-on-N.
 5. **Stillness**: the terminal is the deepest plane, and nothing moves unless the user moved it.
 Never as identity: gradients, glow, translucency, a mascot, a second brand colour.

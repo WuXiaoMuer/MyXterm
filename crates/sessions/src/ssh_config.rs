@@ -161,6 +161,7 @@ pub fn parse(text: &str, home: &Path, depth: u8, import: &mut Import) {
                 environment: None,
                 notes: None,
                 origin: Origin::SshConfig,
+                ..Entry::default()
             });
         }
     }

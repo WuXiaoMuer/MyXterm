@@ -37,6 +37,10 @@ feature-depth = 1
 # notices for crates in the graph. Add an `ignore` entry only together with an
 # ADR or a tracking issue that explains why, and give it a review date.
 ignore = []
+# Vulnerabilities and unsound/yanked notices still fail for every crate. "Unmaintained" fails only for our
+# direct dependencies: the transitive ones (chrono, ttf-parser, zbus_names, zvariant*) all arrive through GPUI
+# (ADR-0002) and are tracked upstream; review when GPUI is re-pinned. Decision recorded in ACCESS_STATUS.
+unmaintained = "workspace"
 
 [licenses]
 # Anything not in this list is rejected. That includes GPL-2.0/3.0, AGPL-3.0,
@@ -83,6 +87,8 @@ registries = []
 multiple-versions = "warn"
 # No `*` version requirements.
 wildcards = "deny"
+# Internal path dependencies (all crates are `publish = false`) are not wildcards.
+allow-wildcard-paths = true
 highlight = "all"
 workspace-default-features = "allow"
 external-default-features = "allow"
@@ -109,7 +115,17 @@ skip-tree = []
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+# ADR-0002: GPUI from the Zed monorepo, pinned to one revision in apps/desktop/Cargo.toml.
+allow-git = [
+    "https://github.com/zed-industries/zed",
+    # Zed's pinned forks that GPUI itself depends on (font loading; Linux secret service).
+    "https://github.com/zed-industries/font-kit",
+    "https://github.com/zed-industries/oo7",
+    # Linux display backends (gpui_platform `wayland` + `x11`): the wgpu revision GPUI renders with, and Zed's XIM
+    # (X11 input method) fork. Both pinned by GPUI's own Cargo.toml at the same Zed revision.
+    "https://github.com/gfx-rs/wgpu",
+    "https://github.com/zed-industries/xim-rs",
+]
 
 [sources.allow-org]
 github = []

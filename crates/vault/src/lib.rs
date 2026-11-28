@@ -1,0 +1,556 @@
+//! MyXterm secrets.
+//!
+//! - [`SecretStore`]: where secret bytes live. The only persistent backends are the OS stores: `KeychainStore`
+//!   (macOS Keychain), `CredentialManagerStore` (Windows Credential Manager) and `SecretServiceStore` (Linux Secret
+//!   Service over D-Bus). [`platform_store`] picks the one for this OS. Other OSes get [`Unsupported`]; a Linux
+//!   session without a Secret Service gets [`Error::Unavailable`]. There is no file fallback, plaintext or otherwise
+//!   (CLAUDE.md §5, REG-022).
+//! - [`credentials`]: named, reusable credentials. One keychain item per credential holds a small versioned record:
+//!   the secret plus its authoritative scope (user name, allowed hosts). `credentials.toml` is only a non-authoritative
+//!   index (id, label, kind, presence flag) for drawing lists without touching the keychain; it never holds a secret
+//!   and is never trusted for the scope (Fable DES-005 B1).
+//! - [`external`]: 1Password, Bitwarden and KeePassXC as read-only credential sources (VAULT-102). A credential
+//!   may name an [`ExternalRef`] instead of holding a secret; the secret is fetched through the vendor CLI only at
+//!   release time, after the scope check, and never cached.
+//! - `askpass` (Unix): the `SSH_ASKPASS` adapter that hands one stored password to system OpenSSH without argv,
+//!   environment secrets or typing into the PTY. On Windows, stored passwords reach SSH only with the native SSH
+//!   engine (M06): Windows OpenSSH has no ControlMaster and the adapter's peer checks are Unix-specific.
+//!
+//! Background: `docs/architecture/adr/ADR-0003-vault-keychain.md`.
+
+#![forbid(unsafe_code)]
+
+#[cfg(unix)]
+pub mod askpass;
+pub mod credentials;
+pub mod external;
+#[cfg(target_os = "macos")]
+mod keychain;
+#[cfg(target_os = "linux")]
+mod secret_service;
+#[cfg(windows)]
+mod wincred;
+
+pub use credentials::{
+    Credential, CredentialStore, IndexEntry, Kind, PendingRelease, Release, host_matches,
+};
+pub use external::{
+    BitwardenField, Cancel, CliProvider, CliText, ExecIdentity, ExternalRef, FetchContext,
+    FetchHandle, FetchOptions, FetchQueue, Problem, Provider, ProviderKind, Providers, TestHandle,
+    TestReport, TrustProblem, Untrusted, Version,
+};
+#[cfg(target_os = "macos")]
+pub use keychain::KeychainStore;
+#[cfg(target_os = "linux")]
+pub use secret_service::SecretServiceStore;
+#[cfg(windows)]
+pub use wincred::CredentialManagerStore;
+
+/// Service name (macOS keychain service, Windows target prefix, Linux `application` attribute) of release builds.
+pub const SERVICE: &str = "org.myxterm.MyXterm";
+/// Service name of debug builds and of any build run with `MYXTERM_DEV_KEYCHAIN=1`, so development never touches
+/// real items.
+pub const DEV_SERVICE: &str = "org.myxterm.MyXterm.dev";
+
+/// [`DEV_SERVICE`] with `debug_assertions` or `MYXTERM_DEV_KEYCHAIN=1`, else [`SERVICE`].
+pub fn service_name() -> &'static str {
+    let dev = cfg!(debug_assertions)
+        || std::env::var_os("MYXTERM_DEV_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
+    if dev { DEV_SERVICE } else { SERVICE }
+}
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+
+/// Secret bytes (a password or key passphrase). Zeroized on drop; `Debug` prints `Secret(***)`.
+///
+/// There is deliberately no `Clone`, `Display`, `PartialEq` or `Serialize` (Fable DES-005 §9.3): the bytes leave
+/// this type only through [`Secret::expose`], and every copy is an explicit [`Secret::from_slice`].
+pub struct Secret(Zeroizing<Vec<u8>>);
+
+impl Secret {
+    /// Upper bound for any secret this crate stores or reads back (passwords and passphrases are far smaller).
+    pub const MAX_LEN: usize = 64 * 1024;
+
+    /// Takes ownership of `bytes` without copying (so no unzeroized copy is left behind).
+    pub fn new(bytes: Vec<u8>) -> Secret {
+        Secret(Zeroizing::new(bytes))
+    }
+
+    pub fn from_slice(bytes: &[u8]) -> Secret {
+        Secret::new(bytes.to_vec())
+    }
+
+    /// The secret bytes. Keep the borrow short and never log it.
+    pub fn expose(&self) -> &[u8] {
+        &self.0
+    }
+
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(crate) fn expose_mut(&mut self) -> &mut [u8] {
+        &mut self.0
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl From<String> for Secret {
+    fn from(s: String) -> Secret {
+        Secret::new(s.into_bytes())
+    }
+}
+
+impl Zeroize for Secret {
+    fn zeroize(&mut self) {
+        self.0.zeroize();
+    }
+}
+
+// `Zeroizing<Vec<u8>>` wipes the whole buffer when dropped.
+impl ZeroizeOnDrop for Secret {}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(***)")
+    }
+}
+
+#[derive(Debug)]
+pub enum Error {
+    Io(PathBuf, std::io::Error),
+    Parse(PathBuf, String),
+    /// Rejected input (bad id, label, host pattern, oversized secret...). Never contains secret bytes.
+    Invalid(String),
+    /// No credential with this id.
+    NotFound(String),
+    /// The credential exists but its secret is missing from the keychain.
+    MissingSecret(String),
+    /// The credential's `hosts` list does not allow sending its secret to this host.
+    HostNotAllowed {
+        id: String,
+        host: String,
+    },
+    /// The index (`credentials.toml`) and the keychain record disagree; nothing is released.
+    Inconsistent(String),
+    /// The stored secret was rejected by a server (askpass saw a second prompt); it is not sent automatically again
+    /// until it is rotated or the user confirms it ([`CredentialStore::confirm`]).
+    Rejected(String),
+    /// No OS secret store is reachable (e.g. no Secret Service on this Linux session). The UI explains how to get
+    /// one; MyXterm never falls back to a file.
+    Unavailable(String),
+    /// The OS keychain refused or failed (locked, access denied, ...), or its record is malformed.
+    Backend(String),
+    /// No OS keychain backend on this platform yet.
+    Unsupported,
+    /// An external password manager's CLI isn't installed (message says how to install it).
+    NotInstalled(String),
+    /// The executable for an external password manager may not run: not confirmed yet, changed since it was
+    /// confirmed, gone, or unsafe (owner/permissions). Nothing was run.
+    Untrusted(Box<external::Untrusted>),
+    /// The external password manager is locked or not signed in. `Display` is MyXterm's own hint; the CLI's text,
+    /// if any, is only in `cli_text` (MyXterm never takes the provider's master password).
+    Locked {
+        provider: external::ProviderKind,
+        cli_text: external::CliText,
+    },
+    /// The external password manager's CLI failed. `Display` is MyXterm's own message; the CLI's stderr is kept
+    /// apart in `cli_text` (sanitized, withheld if it contained a secret).
+    Provider {
+        provider: external::ProviderKind,
+        problem: external::Problem,
+        cli_text: external::CliText,
+    },
+    /// The external password manager didn't answer in time; its process was killed.
+    Timeout(String),
+    /// The fetch was cancelled (by the user or because the connection went away).
+    Cancelled,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Io(p, e) => write!(f, "{}: {e}", p.display()),
+            Error::Parse(p, e) => write!(f, "{}: {e}", p.display()),
+            Error::Invalid(m) => write!(f, "invalid credential data: {m}"),
+            Error::NotFound(id) => write!(f, "no credential `{id}`"),
+            Error::MissingSecret(id) => {
+                write!(f, "the secret for credential `{id}` is missing from the keychain")
+            }
+            Error::HostNotAllowed { id, host } => {
+                write!(f, "credential `{id}` may not be sent to `{host}`")
+            }
+            Error::Inconsistent(id) => write!(
+                f,
+                "credential `{id}`: the index and the keychain record disagree; nothing was sent"
+            ),
+            Error::Rejected(id) => write!(
+                f,
+                "the stored secret of credential `{id}` was rejected; confirm or rotate it before it is sent again"
+            ),
+            Error::Unavailable(m) => write!(
+                f,
+                "no OS secret store available: {m}; MyXterm never writes secrets to a file"
+            ),
+            Error::Backend(m) => write!(f, "keychain error: {m}"),
+            Error::Unsupported => f.write_str(
+                "no OS keychain backend on this platform yet (VAULT-001); MyXterm never writes secrets to a file",
+            ),
+            Error::NotInstalled(m) => f.write_str(m),
+            Error::Untrusted(u) => write!(f, "{u}"),
+            Error::Locked { provider, .. } => f.write_str(&external::locked_message(*provider)),
+            Error::Provider {
+                provider, problem, ..
+            } => f.write_str(&external::provider_message(*provider, *problem)),
+            Error::Timeout(m) => f.write_str(m),
+            Error::Cancelled => f.write_str("cancelled; nothing was sent"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl Error {
+    /// What a provider CLI printed, for a separate, labelled block in the UI. Never part of `Display`; never log it.
+    pub fn cli_text(&self) -> Option<String> {
+        match self {
+            Error::Locked { cli_text, .. } | Error::Provider { cli_text, .. } => cli_text.display(),
+            _ => None,
+        }
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Maximum credential id length.
+pub const MAX_ID_LEN: usize = 64;
+
+/// Ids are `[A-Za-z0-9._-]{1,64}` so they are safe as keychain account names and in file names/logs.
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MAX_ID_LEN
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+pub(crate) fn check_id(id: &str) -> Result<()> {
+    if valid_id(id) {
+        Ok(())
+    } else {
+        Err(Error::Invalid(
+            "credential id must be 1-64 characters of A-Z a-z 0-9 . _ -".into(),
+        ))
+    }
+}
+
+pub(crate) fn check_secret(secret: &Secret) -> Result<()> {
+    if secret.is_empty() {
+        Err(Error::Invalid("the secret is empty".into()))
+    } else if secret.len() > Secret::MAX_LEN {
+        Err(Error::Invalid(format!(
+            "the secret is longer than {} bytes",
+            Secret::MAX_LEN
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+/// Where secret bytes are kept, keyed by credential id.
+pub trait SecretStore: Send + Sync {
+    /// `Ok(None)` when no secret is stored under `id`.
+    fn get(&self, id: &str) -> Result<Option<Secret>>;
+    /// Creates or replaces the secret stored under `id`.
+    fn set(&self, id: &str, secret: &Secret) -> Result<()>;
+    /// `Ok(true)` if a secret was deleted, `Ok(false)` if there was none.
+    fn delete(&self, id: &str) -> Result<bool>;
+}
+
+impl<T: SecretStore + ?Sized> SecretStore for &T {
+    fn get(&self, id: &str) -> Result<Option<Secret>> {
+        (**self).get(id)
+    }
+    fn set(&self, id: &str, secret: &Secret) -> Result<()> {
+        (**self).set(id, secret)
+    }
+    fn delete(&self, id: &str) -> Result<bool> {
+        (**self).delete(id)
+    }
+}
+
+impl<T: SecretStore + ?Sized> SecretStore for Box<T> {
+    fn get(&self, id: &str) -> Result<Option<Secret>> {
+        (**self).get(id)
+    }
+    fn set(&self, id: &str, secret: &Secret) -> Result<()> {
+        (**self).set(id, secret)
+    }
+    fn delete(&self, id: &str) -> Result<bool> {
+        (**self).delete(id)
+    }
+}
+
+impl<T: SecretStore + ?Sized> SecretStore for Arc<T> {
+    fn get(&self, id: &str) -> Result<Option<Secret>> {
+        (**self).get(id)
+    }
+    fn set(&self, id: &str, secret: &Secret) -> Result<()> {
+        (**self).set(id, secret)
+    }
+    fn delete(&self, id: &str) -> Result<bool> {
+        (**self).delete(id)
+    }
+}
+
+/// In-process store for tests. Nothing is persisted.
+#[derive(Default)]
+pub struct MemoryStore {
+    items: Mutex<HashMap<String, Secret>>,
+}
+
+impl MemoryStore {
+    /// Hard cap on stored items (bounded everything, CLAUDE.md §4).
+    pub const MAX_ITEMS: usize = 100_000;
+
+    pub fn new() -> MemoryStore {
+        MemoryStore::default()
+    }
+
+    pub fn len(&self) -> usize {
+        self.lock().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lock().is_empty()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Secret>> {
+        self.items.lock().unwrap_or_else(|p| p.into_inner())
+    }
+}
+
+impl std::fmt::Debug for MemoryStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "MemoryStore({} items)", self.len())
+    }
+}
+
+impl SecretStore for MemoryStore {
+    fn get(&self, id: &str) -> Result<Option<Secret>> {
+        check_id(id)?;
+        Ok(self.lock().get(id).map(|s| Secret::from_slice(s.expose())))
+    }
+
+    fn set(&self, id: &str, secret: &Secret) -> Result<()> {
+        check_id(id)?;
+        check_secret(secret)?;
+        let mut items = self.lock();
+        if items.len() >= Self::MAX_ITEMS && !items.contains_key(id) {
+            return Err(Error::Backend("memory store is full".into()));
+        }
+        items.insert(id.to_string(), Secret::from_slice(secret.expose()));
+        Ok(())
+    }
+
+    fn delete(&self, id: &str) -> Result<bool> {
+        check_id(id)?;
+        Ok(self.lock().remove(id).is_some())
+    }
+}
+
+/// The backend for platforms without OS keychain support yet: every call fails with [`Error::Unsupported`].
+/// It never falls back to a file.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Unsupported;
+
+impl SecretStore for Unsupported {
+    fn get(&self, _id: &str) -> Result<Option<Secret>> {
+        Err(Error::Unsupported)
+    }
+    fn set(&self, _id: &str, _secret: &Secret) -> Result<()> {
+        Err(Error::Unsupported)
+    }
+    fn delete(&self, _id: &str) -> Result<bool> {
+        Err(Error::Unsupported)
+    }
+}
+
+/// The OS secret store for this platform: [`KeychainStore`] (macOS), `CredentialManagerStore` (Windows),
+/// `SecretServiceStore` (Linux), [`Unsupported`] elsewhere. Never a file.
+pub fn platform_store() -> Box<dyn SecretStore> {
+    #[cfg(target_os = "macos")]
+    {
+        Box::new(KeychainStore::new())
+    }
+    #[cfg(windows)]
+    {
+        Box::new(CredentialManagerStore::new())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Box::new(SecretServiceStore::new())
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    {
+        Box::new(Unsupported)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_is_redacted() {
+        let s = Secret::from("hunter2".to_string());
+        assert_eq!(format!("{s:?}"), "Secret(***)");
+        assert_eq!(format!("{:?}", Some(&s)), "Some(Secret(***))");
+        assert_eq!(s.expose(), b"hunter2");
+    }
+
+    #[test]
+    fn secret_is_zeroize_on_drop_and_explicit_zeroize_clears() {
+        fn assert_zeroize_on_drop<T: ZeroizeOnDrop>() {}
+        assert_zeroize_on_drop::<Secret>();
+        let mut s = Secret::from_slice(b"correct horse");
+        s.zeroize();
+        assert!(s.is_empty());
+    }
+
+    #[test]
+    fn memory_store_round_trip_and_id_validation() {
+        let m = MemoryStore::new();
+        assert!(m.get("c-1").expect("get").is_none());
+        m.set("c-1", &Secret::from_slice(b"a")).expect("set");
+        assert_eq!(m.get("c-1").expect("get").expect("some").expose(), b"a");
+        m.set("c-1", &Secret::from_slice(b"b")).expect("replace");
+        assert_eq!(m.get("c-1").expect("get").expect("some").expose(), b"b");
+        assert!(m.delete("c-1").expect("delete"));
+        assert!(!m.delete("c-1").expect("delete again"));
+        assert!(matches!(m.get("bad id"), Err(Error::Invalid(_))));
+        assert!(matches!(m.get(""), Err(Error::Invalid(_))));
+        assert!(matches!(
+            m.set("c-2", &Secret::new(Vec::new())),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            m.set("c-2", &Secret::new(vec![b'x'; Secret::MAX_LEN + 1])),
+            Err(Error::Invalid(_))
+        ));
+    }
+
+    fn real_store_opted_in() -> bool {
+        let on =
+            std::env::var_os("MYXTERM_TEST_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
+        if !on {
+            eprintln!("skipped: set MYXTERM_TEST_KEYCHAIN=1 to run against the OS secret store");
+        }
+        on
+    }
+
+    /// Real OS store round trip (Keychain / Credential Manager / Secret Service). Opt-in:
+    /// `MYXTERM_TEST_KEYCHAIN=1 cargo nextest run -p myxterm-vault real_`. Uses the `.dev` service and always cleans up.
+    #[test]
+    fn real_platform_store_create_read_rotate_delete() {
+        if !real_store_opted_in() {
+            return;
+        }
+        assert_eq!(
+            service_name(),
+            DEV_SERVICE,
+            "tests never touch release items"
+        );
+        let id = format!("myxterm-selftest-{}", std::process::id());
+        let store = platform_store();
+
+        struct Cleanup<'a>(&'a dyn SecretStore, &'a str);
+        impl Drop for Cleanup<'_> {
+            fn drop(&mut self) {
+                let _ = self.0.delete(self.1);
+            }
+        }
+        let _cleanup = Cleanup(store.as_ref(), &id);
+
+        assert!(store.get(&id).expect("get before create").is_none());
+        store
+            .set(&id, &Secret::from_slice(b"first-secret"))
+            .expect("create");
+        assert_eq!(
+            store.get(&id).expect("read").expect("present").expose(),
+            b"first-secret"
+        );
+        store
+            .set(&id, &Secret::from_slice(b"rotated-secret"))
+            .expect("rotate");
+        assert_eq!(
+            store
+                .get(&id)
+                .expect("read rotated")
+                .expect("present")
+                .expose(),
+            b"rotated-secret"
+        );
+        assert!(store.delete(&id).expect("delete"));
+        assert!(store.get(&id).expect("get after delete").is_none());
+        assert!(!store.delete(&id).expect("delete again"));
+    }
+
+    /// A named credential end to end over the real OS store (record encoding, scope check, delete). Same opt-in.
+    #[test]
+    fn real_platform_store_named_credential() {
+        if !real_store_opted_in() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("myxterm-vault-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut s =
+            CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("load");
+        let mut c = Credential::new("selftest", Kind::Password);
+        c.username = Some("selftest".into());
+        c.hosts = vec!["selftest.invalid".into()];
+        let id = s
+            .add(c, &Secret::from_slice(b"selftest-secret"))
+            .expect("add");
+
+        struct Cleanup(String);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = platform_store().delete(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(id.clone());
+
+        let r = s
+            .release_for_host(&id, "selftest.invalid")
+            .expect("release");
+        assert_eq!(r.secret.expose(), b"selftest-secret");
+        assert!(!s.allows_host(&id, "other.invalid").expect("scope"));
+        assert!(s.delete(&id).expect("delete"));
+        assert!(platform_store().get(&id).expect("get").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unsupported_backend_always_fails_clearly() {
+        let u = Unsupported;
+        assert!(matches!(u.get("c-1"), Err(Error::Unsupported)));
+        assert!(matches!(
+            u.set("c-1", &Secret::from_slice(b"x")),
+            Err(Error::Unsupported)
+        ));
+        assert!(matches!(u.delete("c-1"), Err(Error::Unsupported)));
+        assert!(
+            Error::Unsupported
+                .to_string()
+                .contains("never writes secrets")
+        );
+    }
+}

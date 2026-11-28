@@ -25,7 +25,7 @@ status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §2; M04 T4.3"
-notes = "v0.1: native macOS window, menus, transparent title bar; single window"
+notes = "v0.1: native macOS window, menus, transparent title bar; single window. 2026-11-27 (DES-006): command bar row on all OSes; macOS menus generated from the shared command table; OS title bar kept on Windows/X11, drawn controls + resize edges only for client-side decorations (GNOME Wayland, not verified at runtime); window close button goes through the live-session guard"
 acceptance = '''
 1. Launch smoke test: the release build opens a native top-level window and exits cleanly; on macOS the menus live in the system menu bar, on Windows/Linux in-window; menu presence is asserted through the OS accessibility API, not a screenshot. [all]
 2. High-DPI: at scale 1.0, 1.5 and 2.0 (macOS Retina, Windows 100/150/200 %, Linux Wayland fractional 1.25/1.5 and X11 Xft.dpi) a mouse click at the centre of grid cell (c, r) hit-tests to exactly (c, r) and no UI text renders below 11 logical px (REG-021). [all]
@@ -40,8 +40,8 @@ id = "APP-002"
 name = "Themes: dark, light, system, high-contrast; curated accents; independent terminal schemes + import"
 area = "app"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "in_progress"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §9; M03 T3.2"
 acceptance = '''
@@ -53,6 +53,7 @@ acceptance = '''
 Regression requirements: REG-025
 '''
 wave = 2
+notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyXterm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started."
 
 [[feature]]
 id = "APP-003"
@@ -115,8 +116,9 @@ id = "APP-006"
 name = "First-run screen (no account) with update consent and import offers"
 area = "app"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3: Hosts tab first-run state with import / ~/.ssh/config / new host / local tiles; no update consent or import auto-detection yet"
 source = "DES-001 R1 §2.45; DES-002 §5.1"
 acceptance = '''
 1. A fresh profile shows the first-run screen with Connect, Local terminal, Import MobaXterm, Import OpenSSH config, Create workspace and Shortcuts; no account, sign-in or e-mail field exists anywhere in the first-run flow (UI tree assertion); the optional tour is skippable in 1 step. [all]
@@ -131,8 +133,8 @@ id = "APP-007"
 name = "Searchable settings with synonyms, reset, restart/reconnect markers, policy-lock state"
 area = "app"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §5; mandate §20"
 acceptance = '''
@@ -318,8 +320,9 @@ id = "TERM-004"
 name = "Nested split panes with keyboard navigation and resize"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3: split right/down (⌘D/⌘⇧D, Alt+Shift+=/- off macOS), up to 9 panes per tab in columns/rows/grid layouts, next/previous pane, click to focus, close focused pane; SSH splits reuse the tab connection (no second login); verified against a lab VM. Not yet: nested trees, directional focus, resize, save/restore."
 mobaxterm = "both"
 source = "M05 T5.3"
 acceptance = '''
@@ -356,8 +359,8 @@ id = "TERM-006"
 name = "Scrollback search (plain/regex) with highlighting"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M05 T5.4"
 acceptance = '''
@@ -367,6 +370,7 @@ acceptance = '''
 4. Opening the search overlay sends no resize to the PTY (UI_SPEC §2). [all]
 '''
 wave = 2
+notes = "v0.3 (2026-11-27): find bar (Cmd+F / Ctrl+Shift+F) overlaid top-right, plain/regex, case toggle, match count capped at 1000 ('1000+'), Enter older / Shift+Enter newer, Esc returns focus; highlights all matches near the view, current one emphasised, view scrolls to it; invalid regex shown inline. Session::search/find tests in crates/terminal (case, regex, soft-wrap, scrollback, cap, no resize). Not met yet: acceptance 1 (interim engine keeps 10k lines, no cold tier; measured full 10k x 120 scan 11 ms release on M1 Pro, 100k not measured), acceptance 2 cancellation (search is synchronous and bounded, not cancellable); the find bar's render-level no-resize test needs gpui test-support (not added). Find bar visuals not verified on screen."
 
 [[feature]]
 id = "TERM-007"
@@ -448,8 +452,9 @@ id = "TERM-011"
 name = "OSC 7 working-directory tracking"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27, Fable R1 fixes): OSC 7 watcher on the PTY read path via crates/pty-tap (Unix only; the terminal crate is forbid(unsafe) again), strict parser (percent-decoding, UTF-8, no controls or invisible format characters, no .., 4096-byte cap), repeats dropped before parsing, latest-only slot with one pending wake (Notice::Cwd + Session::take_cwd), zero allocations in steady state (counting-allocator test). Not supported: Windows ConPTY, serial/telnet streams, OSC 9;9. Not done: identity-strip re-expansion (acc 2); performance vs the VT parser not measured"
 source = "M05 T5.4"
 acceptance = '''
 1. OSC 7 file://host/path updates the pane's tracked cwd; percent-encoded, space-containing and non-ASCII paths decode correctly (REG-016, REG-042). [all]
@@ -501,8 +506,9 @@ id = "TERM-014"
 name = "Session logging to disk (timestamps, templates, rotation, loud failure)"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "2026-11-28: myxterm-sessionlog crate + app wiring. Met (unit/integration tests, macOS only): 1 plain = alacritty screen text for a coloured line-oriented fixture, no ESC bytes; raw byte-identical; ISO 8601 local/UTC line stamps. 2 templates {folder} {host} {user} {session} {date} {time} {pid} with Windows/Unix invalid chars + reserved names replaced, non-ASCII kept, no traversal out of the log root; rotation only at line ends (lines across files == lines received). 3 disk full (injected StorageFull), permission (chmod 0500 root) and folder removed mid-session (real fs) each give one typed failure + input lock in the same event; strip LOG FAILED + Retry/Stop and a lasting warning banner; the input lock drops typed input, pastes and terminal replies in the session (PTY + stream tests); a stalled disk never blocks the producer (8 MiB queue, overflow is a loud failure). 4 LOG plate in the identity strip; policy forcing for PROD exists as LogPolicy with a fixture test, but no policy file exists yet (P1), so nothing forces it at runtime. 5 only received output is logged (no input mode exists); PTY test: a password typed at a stty -echo prompt never reaches the tee. Files O_EXCL (planted symlink never followed), 0600, folders 0700, no link followed below the root. Counting-allocator test: no allocation per chunk in steady state. Demo mode never logs. Not met / not verified: local shells on Windows can't be logged (ConPTY output isn't tapped yet; the command says so); Windows/Linux not verified at runtime; real disk-full on a full volume not tested (injected error only); UI not checked in the running app (no visual-regression run); no perf benchmark of logging under the flood corpus; a reconnect continues logging in a new file."
 mobaxterm = "both"
 source = "DES-001 R2 §2a"
 acceptance = '''
@@ -520,8 +526,8 @@ id = "TERM-015"
 name = "Keyword highlighting (built-in vendor rule sets + rules file)"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "DES-001 R2 §2c"
 acceptance = '''
@@ -532,6 +538,7 @@ acceptance = '''
 Regression requirements: REG-025, REG-055
 '''
 wave = 3
+notes = "2026-11-28: rule engine crate crates/highlight (Generic, Network devices, Linux syslog sets; rules file `role  regex` with per-line errors; bounded rules/patterns/lines; spans into a reused Vec; 8 tests). In the terminal: app-wide Settings > Terminal > Highlight output (on by default), drawn as a decoration in paint_grid with the bright ANSI colours of the pane scheme, only over text the server left in the default colour, off in the alternate screen (acceptance 3 for the screen; copy/log untouched by construction). Not yet: rules-file loading in the app, per-session/folder toggle (acceptance 2), vendor sets Junos/FortiOS/PAN-OS/Check Point and golden fixtures (acceptance 1), frame-budget benchmark and allocation test (acceptance 4; paint_grid allocates per line today). Not visually verified (screen locked)."
 
 [[feature]]
 id = "TERM-016"
@@ -611,10 +618,11 @@ id = "SSH-001"
 name = "Transport state machine with cancellation, timeouts, keepalive, IPv4/IPv6"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.1"
+notes = "crates/ssh (ADR-0004), engine: TCP/jump-open/KEX/auth timeouts (broker and agent waits excluded), keepalive (max_missed >= 1), per-channel byte-capped pump (SSH_ENGINE_R1 B1, interim), cleanup via the captured runtime from any thread, cancelled connect closes its socket, Connection::closed() with reason, phase notices (Connecting, KeyExchange, Authenticating, Authenticated), no-leaked-task test. UI wiring (2026-11-27): built-in-engine SSH tabs on one shared 2-worker runtime; connect runs on the session thread; tab close wakes the reader and drops the Connection (disconnect on the runtime); failures leave the tab DISCONNECTED with the engine's hop-labelled error. Not yet: explicit state machine + property tests, IPv6/happy-eyeballs and dead-peer keepalive fixtures, reconnect."
 acceptance = '''
 1. Property tests over the transition table (Created ... Closed | Failed): every event in every state yields a defined state, and every path ends in Closed or Failed with no leaked socket or task. [all]
 2. Cancelling in Resolving, Connecting, VerifyingHost and Authenticating closes the socket (OS socket listing) and sends no credential (REG-028, REG-057). [all]
@@ -648,10 +656,11 @@ id = "SSH-003"
 name = "Password, keyboard-interactive, MFA/OTP authentication"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
+notes = "crates/ssh engine: password and keyboard-interactive answered only by the broker; server text sanitised and marked Unverified; at most 8 prompts per round; once per hop with a correct attempt ledger (R1 M1); never auto-retried (the UiBroker opts into fresh typed answers, up to 3); Cancel sends nothing; outcomes reported. In-pane cards for password, keyboard-interactive (one field per prompt, masked unless the server asks for echo, server text in an 'from the server, not verified' frame) and key passphrase (Skip key) on built-in-engine tabs; secrets typed into SecureInput (fixed zeroizing buffer, no IME/clipboard copy, unit-tested wipe on take/clear/drop). TOTP+password kbdint fixture passes; password and kbd cards tested headless against the in-process server. Not yet: OTP/2-prompt fixture through the UI, log-scan test over a real app log (no logging yet), macOS secure keyboard entry, visual verification."
 acceptance = '''
 1. Fixtures for password, keyboard-interactive with 2 prompts and PAM OTP authenticate; every prompt renders in-pane and masked in every window state (REG-029). [all]
 2. Terminal, SFTP and a tunnel on the same connection produce exactly one prompt per credential (REG-008). [all]
@@ -667,10 +676,11 @@ id = "SSH-004"
 name = "Public-key auth: OpenSSH/PEM/PuTTY keys, encrypted keys"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
+notes = "crates/ssh engine: OpenSSH ed25519 key files and encrypted keys (passphrase via broker, once, SkipKey, wrong = specific error) tested; RSA via ssh-keygen tested; SHA-1 RSA signatures only with the per-hop legacy flag (R1 M9); <key>-cert.pub used if present (untested); one public-key offer budget per hop. Not yet tested: ECDSA, PEM, PuTTY, fuzz corpus. No publickey query before the passphrase prompt (russh lacks it)."
 acceptance = '''
 1. Ed25519, ECDSA P-256/384/521 and RSA keys in OpenSSH, PEM (PKCS#1, PKCS#8) and PuTTY ppk v2/v3 formats authenticate to the fixture. [all]
 2. Encrypted keys prompt for the passphrase in-pane once per connection; a wrong passphrase gives a specific error and retry; cancel sends nothing (REG-028). [all]
@@ -685,10 +695,11 @@ id = "SSH-005"
 name = "SSH agent support (ssh-agent, Pageant, Windows pipe, 1Password/Secretive)"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
+notes = "crates/ssh engine: SSH_AUTH_SOCK / explicit socket tested with a private ssh-agent on the fixtures; a hung agent is skipped after agent_timeout; signatures pause the auth timeout and are announced to the broker (touch/confirm state); identity_fingerprints picks the keys. Windows: SSH_AUTH_SOCK pipe, OpenSSH agent pipe, then Pageant, cfg-gated and only CI-compiled, not verified; pipe-owner check not done. 1Password/Secretive not verified."
 acceptance = '''
 1. Authentication through ssh-agent (Unix socket) [macOS, Linux], Pageant and the Windows OpenSSH agent pipe [Windows], and 1Password / Secretive agent sockets [macOS; 1Password also Windows, Linux] — recorded as "not verified" where CI cannot install the agent.
 2. A disabled agent or Pageant bridge receives zero connections (socket monitor); disabling takes effect for new and reconnected sessions (REG-030). [all]
@@ -738,10 +749,11 @@ id = "SSH-008"
 name = "Host-key store (known_hosts compatible), first-use card, changed-key hard stop"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2; UI_SPEC §11"
+notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read, BOM stripped; unreadable entries still pin their host (Unverifiable = hard stop, R1 B2); @cert-authority refused; Changed = hard stop with both fingerprints before any credential; Unknown asks the broker. KnownHosts::add appends like OpenSSH (symlink-safe, file lock) and refuses unless the host is Unknown (R1 B3/M5). OpenSSH interop both ways verified on the fixtures. Not yet: UI cards, replace/remove API, pinning."
 acceptance = '''
 1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyXterm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
 2. Unknown host: the first-use card shows the SHA256 fingerprint in monospace; accepting costs exactly +1 deliberate key; on PROD the card has no default button (UI_SPEC §5, §11). [all]
@@ -756,10 +768,11 @@ id = "SSH-009"
 name = "Jump hosts (ProxyJump chains)"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.4"
+notes = "crates/ssh engine: ProxyJump chain via direct-tcpip; each hop verified against known_hosts and prompted on its own, labelled with the hop; 2-hop bastion fixture + in-process chain pass. Not yet: 3-hop fixture, identity-strip chain, diagnostics timeline."
 acceptance = '''
 1. A 3-hop ProxyJump fixture connects; each hop's host key is verified against the store (REG-027) and per-hop credentials are used (REG-054). [all]
 2. The identity strip shows the full hop chain in order in the terminal font. [all]
@@ -809,10 +822,11 @@ id = "SSH-012"
 name = "Reconnect with backoff, sleep/wake and network-change handling, honest UX"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.5"
+notes = "2026-11-28 manual reconnect (GAP_ANALYSIS_2026-11-28 rank 1): apps/desktop/src/reconnect.rs Link state machine (Live -> Dropped -> Reconnecting -> Live | Failed; repeated exit notices keep the first reason; stale results ignored) + plan() that re-resolves the pane's stored session id (unsaved tabs: the identity they were opened with), refuses a deleted session or one that now points to another kind/user/host/port/jump, and never reads screen text. In-pane reconnect bar under the terminal (never a modal, never takes focus): EXITED/DISCONNECTED/RECONNECT FAILED + reason (stream disconnect reason; PTY children now report 'exit code N' / 'killed by signal N' via Session::exit_reason), Reconnect (R, Enter), Duplicate as new tab (N), Close (Cmd+W / Ctrl+Shift+W). PROD: Reconnect and Duplicate arm on the first press and run on the second (same two-step as PROD multi-input and PROD remote desktops); Enter can only arm, never confirm; Esc disarms; a session marked PROD after the pane opened is re-bound and asks again. Session menu / palette 'Reconnect dropped in tab' (ReconnectDropped action): every dropped pane of the active tab, PROD panes arm first. Same pane: TerminalView::restart replaces the Session in place with the same grid size; the earlier scrollback is carried over as plain text (Session::transcript + reconnect_prelude: control characters stripped, so nothing replays or triggers replies) above a dim '— reconnected HH:MM · new shell, previous process lost —' marker (serial: '— reconnected HH:MM —'; local time through jiff, already in the graph, since chrono is unmaintained, RUSTSEC-2026-0543); nothing is sent to the new session. Built-in engine: ssh_tab::prepare builds a new UiBroker + AuthPane per reconnect, so sign-in runs again in the pane and stored credentials follow the unchanged release rules; the plan carries only the SshTarget (no secret fields). Tests: 9 reconnect.rs unit tests (state machine, same session id across attempts and failures, PROD two-step and Enter, destination refusal, unsaved tabs, engine plan carries only the destination, marker text and clock format) + 3 terminal-crate tests (PTY exit code, prelude sanitising, seeded session shows old transcript, marker, then new output). Not yet: automatic reconnect with exponential backoff and attempt cap (acceptance 2), link-drop/VPN/netem and sleep/wake handling and Degraded state (1, 4), tmux/screen detection and 'attach to tmux on reconnect' (3), colours in the carried-over scrollback (plain text only; on the alternate screen only that screen is kept), visual check of the bar in dark/light/HC, Windows/Linux runtime."
 acceptance = '''
 1. Simulated link drop, interface/VPN change and server kill (netem + process kill) produce Degraded/Disconnected/Reconnecting transitions with diagnostics (REG-006). [all; netem on Linux, interface change simulated per platform adapter]
 2. Retries use exponential backoff with a cap and stop after a bounded count (no infinite loop); CPU during backoff waits ~0 % (REG-038) (ambiguity: cap and count values not specified). [all]
@@ -827,10 +841,11 @@ id = "SSH-013"
 name = "Auth broker: one prompt per credential per connection, shared transport"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §3; REG-008"
+notes = "crates/ssh: transport-neutral Broker trait: prompts per hop with kind, attempt, verified host key and status; outcome, notice and phase (ConnectPhase) callbacks; SkipKey; opt-in retry capped at 3; Prompt::may_release_stored_secret. crates/sshterm (2026-11-27): UiBroker (bounded request queue to the pane, oneshot reply per card; dropped card or closed pane = Cancel and aborts the connect), stream adapter so a built-in-engine SSH tab runs on Session::spawn_stream; app: per-session engine choice (Entry.ssh.engine, default System on macOS/Linux, Builtin on Windows), in-pane AuthPane (auth_card.rs: progress line, host-key first-use / password / passphrase / keyboard-interactive / confirm-release cards, host-key hard stop with Disconnect only, notes, unverified banner), tab badge while a card waits, focus moved into a card only from its own pane's terminal, typed input dropped until the shell is open, SecureInput for secrets. Tests: 12 engine tests against the in-process russh server (Session grid echo, resize, password card, changed-key hard stop with no auth, cancel on pane close, trust-and-save) + broker unit tests. Files share the tab's connection (2026-11-28: EngineLink seat, Weak reference so closing the tab closes SFTP too; Files waits for the shell, never signs in; tests in crates/sshterm/tests/files.rs). Not yet: one connection shared by splits/tunnels (each built-in pane signs in on its own), REG-043 overlap/focus UI tests, visual check of the cards, Windows/Linux runtime."
 acceptance = '''
 1. Shell, SFTP and two tunnels on one connection: the fixture server sees one TCP connection and one authentication; exactly one prompt per credential (REG-008) (ambiguity: "when transport reuse is supported"; servers that refuse extra channels fall back to a new connection, which may prompt). [all]
 2. steps: "Open Files for current pane" = 1 step with 0 extra auth prompts. [all]
@@ -923,8 +938,8 @@ id = "VAULT-001"
 name = "OS keychain abstraction (Keychain, Credential Manager/DPAPI, Secret Service/KWallet)"
 area = "vault"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.3"
 acceptance = '''
@@ -935,6 +950,7 @@ acceptance = '''
 Regression requirements: REG-022, REG-032
 '''
 wave = 1
+notes = "crates/vault (ADR-0003): SecretStore trait, no file fallback on any OS. macOS KeychainStore (security-framework; service org.myxterm.MyXterm, .dev for debug builds; non-synchronizable; label without hostnames): unit + opt-in real-Keychain tests (MYXTERM_TEST_KEYCHAIN=1) pass on the dev Mac 2026-11-27. Windows CredentialManagerStore (CRED_TYPE_GENERIC, target org.myxterm.MyXterm/<id>, CRED_PERSIST_LOCAL_MACHINE) and Linux SecretServiceStore (D-Bus default collection, attributes application+id; Unavailable error when no provider): compile-checked only, not run (CI must verify). Byte-scan of logs/backups, startup-budget check, KWallet: not done. Not wired into the app yet."
 
 [[feature]]
 id = "VAULT-002"
@@ -977,8 +993,9 @@ id = "SFTP-001"
 name = "SFTP engine: separate channel, adaptive pipelining, streamed cancellable listings"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 interim: SFTP over the session's own ControlMaster (system OpenSSH), streamed generations, no-SFTP survival; fixture tests + real-host round trip (1 MiB up/down, byte-exact). Panel restyle + mkdir/cancel/disconnect detection, concurrent browse during transfers (local sftp-server tests). Own pipelined engine and perf budgets still open. 2026-11-28 (SSH-013): the same engine also runs over the built-in engine tab's own connection (Channels seam: SFTP subsystem + the two constant helper commands as new channels; no second login or host-key prompt); refused subsystem = Event::NoSftp (quiet); a dead SFTP channel closes only itself. Tests: 4 fake-Channels unit tests + 4 tests against the in-process russh server with a real sftp-server behind the subsystem (one auth, list, upload/download SHA-256 verified on the server, refused subsystem, channel killed while the shell keeps echoing, tab close ends Files). Auto-open: setting files_auto_open (default on), View > Open Files automatically; SSH panes connect Files after the shell is up and the dock opens only where SFTP is up (files_auto.rs rule + tests). Not visually verified; Windows/Linux not verified"
 mobaxterm = "both"
 source = "M08 T8.1"
 acceptance = '''
@@ -1012,8 +1029,9 @@ id = "SFTP-003"
 name = "Files panel bound to connection identity; follow-terminal modes; nested-hop banner"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27, Fable R1 fixes): Follow terminal folder (off by default) and Go to terminal folder; OSC 7 used only when its host matches exactly (session host before hostname answers; then the server hostname plus the address if it is an IP); otherwise a different-host strip and no follow. Pure-function tests only. 2026-11-28: built-in-engine tabs get the same bound panel (header names the pane's host+user; SFTP opens on that pane's connection only). Not done: follow-browser/independent/manual-sync modes, suspending follow during drags/dialogs, acc 3 timing; not visually verified"
 mobaxterm = "both"
 source = "M08 T8.3; UI_SPEC §3"
 acceptance = '''
@@ -1030,8 +1048,9 @@ id = "SFTP-004"
 name = "File operations: breadcrumbs, editable path, favorites/recent, chmod/chown, inline rename, previews"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27, Fable R1 fixes): F2 rename (never replaces: hardlink+remove or checked rename), delete confirmation with host, full path, item count and recursive scope, chmod confirmation old to new (symlinks refused), copy path; PROD plate, no Enter default and a second press for delete/chmod on PROD; cards keyboard-operable; recursive delete re-checks lstat/realpath before each read/remove and enforces the 10k cap while deleting. Not done: favorites/recent, back/forward, chown, previews, context menu, owner/sticky checks before descending; not visually verified"
 mobaxterm = "both"
 source = "M08 T8.3; mandate §14"
 acceptance = '''
@@ -1048,8 +1067,8 @@ id = "SFTP-005"
 name = "Dual-pane local⇄remote mode"
 area = "files"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "mandate §14"
 acceptance = '''
@@ -1058,7 +1077,7 @@ acceptance = '''
 3. Local path handling follows the OS (drive letters and UNC on Windows, POSIX elsewhere) (REG-023). [all]
 Regression requirements: REG-023, REG-026
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-11-28 (FTP_COMMANDER_R1 slice 1): Commander tab opened from an SSH tab (Tools > Open in Commander, palette, Files dock header button), over that tab's existing SFTP connection (system-ssh master or built-in engine link; no second sign-in), local fixed left / remote fixed right, remote identity header with env plate and the tab it rides on; shared per-connection queue with the dock (file_conn.rs), shared virtualized FileList (file_list.rs), local source in myxterm-files::local (std::fs, links described not followed, 100k cap, non-UTF-8 names counted not shown); keys Tab/Enter/Backspace/Space/Insert/Shift+arrows/Cmd-Ctrl+A/F2/F5/F6 (UI_SPEC §6 amendment)/F7/F8/Cmd-Ctrl+R/L + non-F aliases and a function bar; drag between panels = the F5 card; F5/F6/F8 cards name both identities and paths, PROD = no Enter default + second press; folder copy and move in the engine (tree.rs); local delete to the OS trash (macOS 15+ /usr/bin/trash, Linux gio; else permanent with count); narrow (<720 px) one panel + switcher. Tests: engine folder copy/move/cancel/conflict/1,200-file tree against the local sftp-server, local source, model, key map, PROD second press, card text. Not done: acc 3 Windows drives/UNC (not verified), visual check (not run), Windows/Linux not verified, standalone SFTP kind (M4), FTP (PROTO-006 step 3)"
 
 [[feature]]
 id = "SFTP-006"
@@ -1101,8 +1120,9 @@ id = "XFER-002"
 name = "Transfer integrity: temp + atomic rename, SHA-256 verification, success only after verify"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27, Fable R1 fixes): each transfer writes .name.myxterm-RANDOM.part (exclusive create, local 0600, never deletes an existing file), verifies by handle (local hash and dev/ino, remote FSTAT/FSETSTAT), SHA-256 on by default (size verified with the reason when the server cannot run sha256sum/shasum), keeps mtime and mode (owner where allowed), writes through symlink targets, commits by hardlink (no clobber) or posix-rename, rename-aside fallback that reports a failed restore and keeps both files. Engine tests incl. two engines with one name, injected fallback failures. 2026-11-28: folder transfers both ways (lazy walk, one listing in memory, links never followed, empty folders created, specials skipped, 100k entries / 64 levels, per-file conflicts with apply-to-all over the folder, cancellable, no temp files left) and moves (source removed only after each verified commit, and only if unchanged; folders removed only when empty). Not done: 4 GiB+1 and kill-mid-transfer fixtures (acc 1-2), symlink preservation (acc 4: links are skipped and counted), stale temp listing/cleanup UI"
 source = "M08 T8.2; REG-003"
 acceptance = '''
 1. Random binary fixtures (0 B, 1 B, 1 MiB, 4 GiB + 1) keep identical SHA-256 across transfer, retry and interruption; no false success (REG-003). [all]
@@ -1119,8 +1139,9 @@ id = "TUN-001"
 name = "Tunnel manager: local/remote/dynamic, groups, autostart, loopback default, conflict detection"
 area = "tunnels"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "Engine only (crates/tunnels): model (local/remote/dynamic, groups, autostart, allow_lan), tunnels.toml store, validation, conflict detection, pre-flight busy-port check, system-OpenSSH runner (ssh -N, ExitOnForwardFailure, BatchMode: key/agent auth only), per-tunnel 0700 control socket for orphan reaping, bounded backoff reconnect, process-group stop. Tested with a fake ssh and real ssh on a closed loopback port; lab test (MYXTERM_LAB_SSH) not yet run. Tunnels tool tab UI pending; Windows runner compiles but is unverified; no IPv6/jump/1000-cycle/sleep-wake evidence yet."
 mobaxterm = "both"
 source = "M09 T9.1; REG-012"
 acceptance = '''
@@ -1147,10 +1168,11 @@ id = "SER-001"
 name = "Serial console: discovery, hot-plug, line settings, BREAK, vendor presets"
 area = "serial"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M09 T9.1b; DES-001 R2 §1.1"
+notes = "2026-11-27: crates/serial (serialport 4.10, no libudev) + stream-backed terminal Session; on-demand discovery (no hot-plug watcher yet), line settings, BREAK (default 250 ms), Cisco/Juniper/Arista/FortiGate presets with doc URLs, busy/permission/not-found errors, unplug -> DISCONNECTED; unix reader waits in poll(2) with no timeout (idle ~0 wakeups, not measured), Windows wakes every 500 ms. Tested on a pty pair (I/O, close, unplug, BREAK returns); line-setting read-back, BREAK reception, reconnect offer, logging and real USB hardware NOT verified; Windows/Linux runtime not verified."
 acceptance = '''
 1. Device discovery lists USB-serial and COM devices; hot-plug updates the list without polling; unplugging mid-session puts the tab in a clear disconnected state without hanging, and replug (incl. COM renumbering) offers reconnect (REG-047). [all; USB hot-plug manual where CI has no device]
 2. Baud, data bits, stop bits, parity and flow control are applied (verified by read-back on a socat/virtual pair) and BREAK is received by the other end. [Linux CI via socat; macOS and Windows on virtual pairs, manual if a driver install is needed]
@@ -1189,7 +1211,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.1"
-notes = "v0.2: nested folders, environment tags (PROD tag styling), sidebar tree; no bulk edit or inheritance yet"
+notes = "v0.3: session editor (type row, Basic incl. environment, Advanced SSH / Network / Bookmark pages, ssh preview), right-click + menu-bar actions (connect, edit, duplicate, copy as ssh, delete with confirm), folder rename / open all / remove (keep sessions), favorites flag; no bulk edit or inheritance yet; folder menu not yet verified in the running app"
 acceptance = '''
 1. Folder defaults apply to children that don't override; a session override never leaks to its folder or siblings; clearing restores the inherited value (REG-055). [all]
 2. Favorites, recent, tags and environments (prod/staging/lab/custom) can be filtered in the tree and the box; PROD sessions carry the PROD text tag in the tree (UI_SPEC §5). [all]
@@ -1229,7 +1251,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §15"
-notes = "v0.1: quick connect ⌘K: user@host[:port], ssh://, ssh -p/-l/-J/-i; launches system OpenSSH; parser tests"
+notes = "v0.1: quick connect ⌘K: user@host[:port], ssh://, ssh -p/-l/-J/-i; launches system OpenSSH; parser tests. Planned (Royal TSX gap 2026-11-28): also telnet://, sftp://, rdp:// and vnc:// URIs; a password in a URI is stripped before history or a session file (FTP_COMMANDER_R1 m3)"
 acceptance = '''
 1. Paste-to-connect parser fixtures (ssh with -p -l -i -J -L/-R/-D -A -X/-Y -4/-6 -o, user@host, trailing command; ssh:// sftp:// telnet:// rdp:// vnc://; telnet host port; mosh user@host) give the expected "Interpreted as" fields; a matching saved session is offered first. [all]
 2. Safety rules (UI_SPEC §15): nothing connects on paste and no DNS/network traffic while typing (socket test); only the first line is parsed; ProxyCommand/LocalCommand/Match exec refused; StrictHostKeyChecking=no-style options ignored and listed; trailing command and -A unticked; embedded passwords dropped and absent from DB/keychain. [all]
@@ -1245,8 +1267,9 @@ id = "SESS-005"
 name = "Import MobaXterm sessions (first-run hero flow)"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3: .mxtsessions/.ini parser (SSH sessions, folders, no passwords ever read), idempotent Store::import, summary banner; other session types skipped and counted"
 mobaxterm = "both"
 source = "M07 T7.2; DES-001 R2 §2i"
 acceptance = '''
@@ -1264,10 +1287,11 @@ id = "SESS-006"
 name = "Import PuTTY sessions"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
+notes = "v0.3: parser done (crates/sessions/src/putty.rs): .reg export (UTF-16LE/UTF-8/REGEDIT4) and ~/.putty/sessions files; SSH host/port/user/key file/compression/X11/agent/keepalive/remote command, Folder/Name names, proxy and .ppk/Windows key paths reported; 13 unit tests incl. truncated/garbage input. Pending: File > Import menu, live Windows registry read, dry-run UI, golden fixture from a real PuTTY"
 acceptance = '''
 1. PuTTY sessions import from the Windows registry [Windows] and from a .reg export file [all].
 2. Host, port, user, protocol, key file, proxy and terminal settings map to session fields per a golden fixture; unmapped fields appear in the report. [all]
@@ -1300,10 +1324,19 @@ id = "SESS-008"
 name = "Import SecureCRT and Royal TS exports"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
+notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Pending: File > Import menu, verification against a real SecureCRT export; Royal TS not started (Royal TSX gap 2026-11-28: import credential names only, never passwords; the user re-enters secrets into the keychain)"
+acceptance = '''
+1. SecureCRT sessions import from an XML export (File > Export Settings) and from the Config/Sessions folder of .ini files, preserving folders. [all]
+2. Host, port, user and protocol map to session fields; firewall/jump, key-path and other unmapped settings appear in the report; non-SSH sessions are listed as skipped. [all]
+3. Saved SecureCRT passwords are never read, decoded or decrypted; the summary says how many must be entered again. [all]
+4. Hostile inputs (DOCTYPE/entity expansion, deep nesting, huge fields, truncated files) are rejected without crash or unbounded memory (REG-025); re-import is idempotent. [all]
+5. Royal TS export import. [all]
+Regression requirements: REG-025
+'''
 
 [[feature]]
 id = "WS-001"
@@ -1393,8 +1426,9 @@ source = "M09 T9.2"
 id = "AUTO-002"
 name = "Run on N hosts (preview, canary, per-host results with diff)"
 area = "automation"
-tier = "P1"
+tier = "P0"
 status = "planned"
+wave = 2
 test_status = "none"
 source = "M09 T9.3; DES-001 R2 §2e"
 
@@ -1402,9 +1436,17 @@ source = "M09 T9.3; DES-001 R2 §2e"
 id = "AUTO-003"
 name = "Live broadcast input with safeguards (ships after AUTO-002)"
 area = "automation"
-tier = "P1"
-status = "planned"
-test_status = "none"
+tier = "P0"
+status = "partial"
+wave = 2
+test_status = "partial"
+notes = "v0.3 (owner request: MobaXterm MultiExec): per-tab multi-input across split panes (⌘⌥I / Ctrl+Shift+I); typed keys, IME text and confirmed pastes mirror to every pane (each applies its own bracketed-paste mode); amber outline + MULTI-INPUT badge on every pane; a tab with a PROD pane needs a second toggle. Verified on a lab VM with 3 panes."
+acceptance = '''
+1. With multi-input on, keystrokes, IME commits and confirmed pastes reach every pane of the tab exactly once; with it off, only the focused pane. [all]
+2. Every receiving pane shows an unmissable indicator while multi-input is on; it turns off automatically when the tab drops below two panes. [all]
+3. A tab containing a PROD session requires an explicit second confirmation before multi-input turns on (UI_SPEC §5). [all]
+4. Scroll-wheel arrows, app shortcuts and the paste guard prompt are never mirrored. [all]
+'''
 mobaxterm = "both"
 source = "M09 T9.3"
 
@@ -1413,32 +1455,56 @@ id = "PROTO-001"
 name = "Telnet sessions"
 area = "protocols"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.1"
 wave = 2
-notes = "ARCH-001 (2026-11-27): promoted to P0 (network-engineer persona: console servers, lab gear)"
+notes = "ARCH-001 (2026-11-27): promoted to P0 (network-engineer persona: console servers, lab gear). 2026-11-27: crates/telnet: TCP connect with timeout, RFC 854 IAC parsing/escaping, RFC 1143-style option state (SGA, ECHO, TTYPE=xterm-256color, NAWS on connect and resize, BINARY when offered; others refused once), CR NUL, bounded SB/reply buffers; random-input and round-trip tests + loopback server test. UI: Telnet tile, TELNET · unencrypted identity strip. Not done: passive-mode toggle in the UI, PROD clear-text warning gate, interop with real devices (not verified)."
+acceptance = '''
+1. Option negotiation answers SGA, ECHO, TTYPE (xterm-256color), NAWS (on agreement and on every grid resize) and BINARY when offered, and refuses every other option once; a random/fuzzed negotiation stream never panics, never loops and keeps reply buffers bounded (REG-025). [all]
+2. IAC (0xFF) is escaped in both directions, the display stream never contains protocol bytes, and Return is sent as CR NUL outside BINARY mode (^M mode). [all]
+3. Every telnet tab shows a non-hideable "unencrypted" label in the identity strip; connecting a PROD session over telnet shows a clear-text warning first. [all]
+4. A passive-negotiation option (server speaks first) for devices that choke on unsolicited negotiation. [all]
+(Acceptance drafted 2026-11-27 from GAP_ANALYSIS WP-F; lead to confirm.)
+'''
 
 [[feature]]
 id = "PROTO-002"
 name = "Mosh via external mosh-client"
 area = "protocols"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.2"
+notes = "2026-11-27 (feature/sess-111-protocols): Mosh session type (host, user, SSH port, key file). Runs the system mosh in a PTY tab as `mosh --ssh=<ssh -p N [-i key]> -- user@host`; the --ssh value is one argv element built from validated fields only (strict character set, jump hosts refused). mosh is looked up on PATH plus Homebrew/MacPorts/Snap dirs; its dir is prepended to PATH and a UTF-8 locale set when missing. Missing mosh = banner with per-OS install hint (Windows: use WSL). MOSH identity strip and status bar; splits/duplicates start another mosh. Unit-tested argv building and validation. Not verified against a real mosh-server (mosh is not installed on the dev Mac)."
+acceptance = '''
+1. A Mosh session opens a terminal tab running the system mosh with structured arguments; the identity strip says MOSH. [macOS, Linux]
+2. When mosh isn't installed, opening the session shows an install hint for the OS and opens no tab; on Windows the hint points to WSL. [all]
+3. The --ssh value is built only from validated fields (port, key path in a strict character set); free text never reaches it. [all]
+4. Roaming (network change) keeps the session alive; verified against a real mosh-server. [macOS, Linux]
+(Acceptance drafted 2026-11-27 with the implementation; lead to confirm. 1-3 implemented, 4 not verified.)
+'''
 
 [[feature]]
 id = "TOOL-001"
 name = "Network toolbox (ping, traceroute/MTR, DNS, TLS inspect, port test, subnet calc, WoL…)"
 area = "toolbox"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 slice (crates/nettools + Network tools tab): ping and traceroute via the system tools (structured argv, per-OS flags and parsers, unit-tested on macOS/Linux/Windows sample output incl. de/fr/ru Windows locales), TCP port check (<= 64 ports, 16 at a time, open/closed/filtered), A/AAAA lookup via the system resolver, Wake-on-LAN. Missing: MTR, TLS inspect, subnet calc, PTR/dig-style records, run-from-remote-host. Only macOS runs here; Windows/Linux execution not verified by hand"
 mobaxterm = "both"
 source = "M11 T11.1"
+acceptance = '''
+1. No user input ever reaches a shell: targets, ports and MAC addresses are validated first (option-looking, shell-metacharacter and malformed values are rejected before any run starts), and system tools get a structured argv; unit tests cover the rejects. [all]
+2. Every tool runs off the UI thread, is cancellable (Stop/Esc, closing the tab) and has a hard time limit; a stopped or timed-out system tool is killed and reaped, and the run ends with exactly one Finished event. Test: stopping a 100-echo ping ends within 3 s. [all]
+3. Ping and traceroute use each OS's flags (macOS `ping -c N -W ms`, Linux `ping -c N -W s`, Windows `ping -n N -w ms`; traceroute/traceroute6, traceroute or tracepath, tracert) and parse replies, timeouts and the summary; parser tests run on captured macOS, Linux (iputils, BusyBox) and Windows (en, de, fr, ru code page) samples. [all]
+4. Port check: at most 64 ports per run, at most 16 connections in flight (test), and open / closed / filtered against a local listener and a closed loopback port (test); the UI says it is a reachability check, not a scanner. [all]
+5. Wake-on-LAN packet is 6 x 0xFF followed by the MAC 16 times (byte test) and arrives at a local UDP listener (test); MAC formats `:`, `-` and Cisco `.` are accepted. [all]
+6. Nothing runs when the tab opens; idle cost is zero (no timers or animation); results are bounded and copyable as plain text. [all]
+'''
 
 [[feature]]
 id = "TOOL-002"
@@ -1525,10 +1591,23 @@ id = "PROTO-006"
 name = "FTP/FTPS as a Files back end"
 area = "protocols"
 tier = "P2"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.4"
+notes = "2026-11-28 (FTP_COMMANDER_R1 step 3, slice 1, ADR-0007): crates/ftp protocol core only, no UI/app wiring and no RemoteFs trait yet. Own tokio + rustls (aws-lc-rs) client: one checked command builder (CR/LF/NUL refused, IAC doubled on raw connections, LIST never takes an argument), private control socket with one writer (source test), RFC 959 reply parser with 4 KiB line / 512-line caps and read timeouts, FEAT -> Features -> R1 Caps, MLSD (allow-listed facts, exact times) and CWD + bare LIST fallback (UNIX + DOS, approximate times), raw-byte names with non-UTF-8 flag, EPSV first / PASV with the reported IP ignored (opt-in flag) / IPv6 EPSV only, explicit FTPS with mandatory PBSZ 0 + PROT P (no downgrade, no CCC), platform verifier, untrusted-certificate details + SHA-256 pin per host:port, changed pin = hard stop, data TLS on the control session's config with certificate equality, PASS/ACCT redaction, fixed anonymous@, TCP keepalive (no NOOP timer), streamed RETR/STOR with 256 KiB buffers. Tests: unit tests + in-process mock server (plain, PASV bogus IP, IPv6, LIST fallback, CR/LF refusal, AUTH TLS/PROT refused, self-signed card, pin, changed pin, CA name check, data-cert mismatch, session reuse required). Not done: acc 1-2 integrity layer and B6 card, 4 second login (M11), 7 Commander UI, real-server fixtures (vsftpd/ProFTPD/pure-ftpd/IIS: not verified), fuzz target, Windows/Linux (not verified), binary-size delta."
+acceptance = '''
+1. Names with CR, LF or NUL are refused locally and nothing is sent; 0xFF is doubled on non-UTF-8 connections; no LIST line ever carries an argument (MLSD <abs path>, or CWD <abs path> + bare LIST); folders named -R, -la and with a leading space list correctly (R1 B1, B2, acc 11-12). [all]
+2. PASV: the data connection goes to the control peer's IP whatever address the reply names, unless the per-session opt-in is set; EPSV is tried first; an IPv6 control connection uses EPSV only; no active mode (R1 B3, acc 13). [all]
+3. Explicit FTPS: AUTH TLS, PBSZ 0 or PROT P refused = connection fails with no unencrypted fallback and no password sent where avoidable; CCC never sent; TLS >= 1.2 with the platform verifier; data connections reuse the control TLS session and must present the same certificate (R1 B4, acc 14-15, 17). [all]
+4. Untrusted certificate: typed error with subject, SANs, validity and SHA-256; a pin for host:port accepts exactly that certificate; a changed certificate is a hard stop showing both fingerprints (R1 Q2, acc 16). [all]
+5. Plain FTP only as an explicit stored mode, labelled unencrypted everywhere, first-connect card before PASS (R1 Q3, acc 26). [all]
+6. Listings: MLSD facts from the allow-list only, exact times; LIST (UNIX, DOS) times approximate and "newer only" disabled; unparseable lines counted; names with / \ NUL rejected; 4 KiB lines, 100k entries then truncated; non-UTF-8 names listed escaped with actions disabled (R1 M6, M7, Q6, acc 22-24). [all]
+7. PASS/ACCT never in any log, trace, error, session file or export (canary test); anonymous sends anonymous@ (m1, m2, acc 25). [all]
+8. Transfers streamed with bounded buffers; random 0 B / 1 B / 1 MiB files identical after a round trip; SHA-256 label only with HASH/XSHA256, else size (acc 18). [all]
+9. Real-server fixtures in Linux CI: vsftpd (require_ssl_reuse=YES), ProFTPD, pure-ftpd, one Windows-style server; TLS version recorded (R1 §6). [linux]
+10. Idle FTP session: no timer wakeups from the crate (OS TCP keepalive only); cargo deny green, no native-tls/openssl-sys, binary-size delta recorded (M12, acc 27-28). [all]
+'''
 
 [[feature]]
 id = "PROTO-007"
@@ -1907,8 +1986,8 @@ id = "TERM-111"
 name = "Auto-detected local shell profiles (WSL distros, Git-Bash, MSYS2, Cygwin, PowerShell 7/5, cmd, zsh/fish/nushell) with default-shell picker"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 acceptance = '''
@@ -1919,7 +1998,7 @@ acceptance = '''
 Regression requirements: REG-019, REG-042
 '''
 wave = 2
-notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells."
+notes = "MobaXterm Shell session types and external-bash detection (11.0, 21.0, 22.0, 22.2), WSL session auto-import (21.0). Windows has the most profiles; macOS/Linux read /etc/shells. 2026-11-27 (feature/sess-111-protocols): apps/desktop/src/shells.rs. Detection on demand off the UI thread (session editor, Local shell type): /etc/shells + zsh/bash/fish/nu/pwsh on PATH and Homebrew dirs (Unix); PowerShell 7, Windows PowerShell, cmd, Git Bash, MSYS2, Cygwin and WSL distros via `wsl.exe -l -q` (UTF-16LE) on Windows. Shell chip picker in Basic settings (default = current behaviour); the choice is stored per session (`shell`, `wsl_distro`, serde defaults) and re-checked at open time (absolute, executable; WSL name charset); a vanished shell falls back to the default with a banner notice. WSL opens as `wsl.exe -d <name>` (+ `--cd` for ~ or absolute Linux paths). Splits and duplicates reuse the session's shell. Unit tests: /etc/shells and wsl -l -q samples, args per shell, open-time validation. Not done: a global default-shell setting for unsaved local tabs (acceptance 3 is per session only); Windows detection not verified on a real machine (CI builds only)."
 
 [[feature]]
 id = "TERM-112"
@@ -2163,8 +2242,8 @@ id = "VAULT-101"
 name = "Named reusable credentials referenced by many sessions (one update rotates all), per-user values for shared sessions"
 area = "vault"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html; https://blog.mobatek.net/post/configure-shared-sessions/"
 acceptance = '''
@@ -2175,7 +2254,7 @@ acceptance = '''
 Regression requirements: REG-032, REG-055
 '''
 wave = 2
-notes = "MobaXterm shared credentials (8.0), different credentials for same host+login (23.4), per-user credential prompt for shared sessions (blog)."
+notes = "crates/vault CredentialStore (DES-005 B1/B3): one keychain item per credential holds a versioned record (kind, username, host scope, secret); credentials.toml is a non-authoritative index, deny_unknown_fields, atomic + .bak, 0600. add/rotate/rename/update/delete with keychain-first rollback; release_for_host checks the keychain scope; in-memory rejected mark. askpass broker (Unix). Release at connect (2026-11-27, built-in engine only): UiBroker releases a keychain-stored password at most once per connection, only at the target hop's client-generated password prompt, first attempt, known host key, matching host/port/user and inside the keychain scope; never to jump hops or keyboard-interactive; external sources (1Password/Bitwarden/KeePassXC) are not fetched at sign-in (VAULT_102_R1) and say so; require_presence = an in-pane Send/Type-instead confirmation; a rejected release is marked rejected (process-wide in the app, cleared on rotate) and never re-sent, then the manual card follows. The credential's user name fills an empty session user before connecting. Release-gate tests with MemoryStore + canary secrets (jump hop, kbd, scope mismatch, other user, external, once per connection, rejected). Not yet: per-user overrides for shared sessions, reference counts on delete, the 100-session fixture, Touch ID gate, system-ssh (askpass) release."
 
 [[feature]]
 id = "XFER-101"
@@ -2193,8 +2272,9 @@ id = "XFER-102"
 name = "Transfer conflict policy: ask / overwrite / skip / rename / newer-only, apply-to-all, with preview of what will be replaced"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.3 (2026-11-27, Fable R1 fixes): Ask (default) / Overwrite / Skip / Rename / Newer only; an answer applies only to the file the card showed (re-asked if it changed); a waiting question parks its transfer so the queue keeps moving; apply-to-all per batch, never for Overwrite on PROD; keyboard-operable card (Tab/arrows, Enter/Space, Esc = Skip), PROD plate and second press for Overwrite. Not done: multi-file preview before replacing (acc 3), visual check. MobaXterm 26.4 overwrite confirmation in SSH browser."
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 acceptance = '''
@@ -2204,7 +2284,6 @@ acceptance = '''
 Regression requirements: REG-003, REG-016
 '''
 wave = 2
-notes = "MobaXterm 26.4 overwrite confirmation in SSH browser."
 
 [[feature]]
 id = "XFER-103"
@@ -2388,10 +2467,20 @@ notes = "MobaXterm Pro Customizer: generate MSI or portable exe, save/import .mx
 id = "VAULT-102"
 name = "External secret providers resolved at connect time (1Password, Bitwarden, KeePassXC CLIs; structured args), never cached to disk"
 area = "vault"
-tier = "P1"
-status = "planned"
-test_status = "none"
+tier = "P0"
+status = "partial"
+wave = 2
+test_status = "partial"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. A credential's source (1Password `op://` ref, Bitwarden item UUID, KeePassXC .kdbx + entry path) is stored in the keychain record with the host scope; `credentials.toml` holds only the provider name, and an index/record provider mismatch releases nothing (unit tests). [all]
+2. Release checks the scope first and only then runs the provider; a provider failure (not installed, locked, timeout, non-zero exit, empty or oversized output) is an error and never falls back to another secret; nothing is cached between releases (unit tests with a counting fake provider). [all]
+3. The vendor CLI runs with structured argv, a cleared environment plus an exact-name allowlist and a rebuilt PATH (no NODE_OPTIONS, LD_PRELOAD, DYLD_*, OP_CONNECT_*), on a per-provider worker thread, in its own process group killed on timeout/cancel while unreaped; stdout capped at 4 KiB, single-line only, never logged; stderr never in MyXterm's own messages, withheld whole if it contains a secret (fake-CLI tests, Unix). [macOS, Linux; Windows disabled]
+4. MyXterm never takes a provider master password: 1Password via app integration, Bitwarden only with an existing BW_SESSION (else Locked with a `bw unlock` hint), KeePassXC's database password from a one-time masked prompt to the child's stdin only, never argv or env (fake-CLI test asserts it). [all]
+5. Nothing runs before the user confirmed the executable (path, owner) once; the confirmation is kept in the OS keychain and a changed file blocks the run. Test then shows the program and version and "OK, a secret was received", never the value or its length. [all]
+6. Verified against the real op, bw and keepassxc-cli on macOS, Windows and Linux with throw-away vaults. [all; not done]
+'''
+notes = "v0.3 (2026-11-27), revised after Fable VAULT-102-R1 (docs/reviews/vault/VAULT_102_R1_response.md): crates/vault/src/external.rs. Executable trust: owner/permission checks on the file and its folders, pinned identity (path, canonical, owner, dev, inode, size, mtime), never re-searched, confirmed once by the user before first run (OS keychain item trust.<provider>), any change blocks. Release split: prepare_release (sync: rejected, record, scope, identity; PendingRelease::card_text for the consent card) / fetch (per-provider serial worker thread, cancellable future) / finish_release (generation re-check). Empty host scope refused for external credentials. Exact env allowlist, rebuilt PATH, cwd /. Structured errors; CLI text kept apart and withheld whole if it contains a secret; multi-line values rejected. BW_SESSION read once at start, blanked for every child. Disabled on Windows (no Job Object without unsafe). Not done: real-CLI verification (none installed on the dev Mac), Linux runtime, SecretInput field (F3), in-pane card and KeePassXC prompt at connect, presence gate, descriptor-inheritance test (F11), Bitwarden TOTP, release wiring into connect (shared with VAULT-101)."
 
 [[feature]]
 id = "SESS-110"
@@ -2401,6 +2490,7 @@ tier = "P2"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+notes = "Royal TSX gap 2026-11-28: also accept RoyalJSON-shaped script output (same schema validation; secrets in the output are refused, never stored)"
 
 [[feature]]
 id = "AUTO-101"
@@ -2597,7 +2687,242 @@ id = "SESS-111"
 name = "Open imported RDP/VNC sessions in the system client (mstsc, Windows App, desktop client) with structured args, no password on the command line"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 source = "ARCH-001 §2"
 wave = 2
+notes = "2026-11-27 (feature/sess-111-protocols): RDP and VNC session types (editor tiles, desktop/monitor icons, cards and rows). Launch per OS in apps/desktop/src/remote_desktop.rs: macOS RDP = temporary .rdp file opened with /usr/bin/open (Windows App / Microsoft Remote Desktop; Homebrew sdl-freerdp/xfreerdp when no Microsoft app), macOS VNC = open vnc://host:port (Screen Sharing); Windows RDP = System32\\mstsc.exe <file.rdp> /v:host:port, Windows VNC = TigerVNC/RealVNC/TightVNC/UltraVNC from Program Files or PATH; Linux RDP = Remmina, else sdl-freerdp3/sdl-freerdp/xfreerdp3/xfreerdp (/v /u, /cert:tofu only when ticked), Linux VNC = vncviewer host::port, else Remmina. No terminal tab; outcome or precise reason in the banner; PROD needs a second open. Optional SSH tunnel through a saved SSH session (Tunnels engine, local forward on a free loopback port, keys/agent only; closes when the spawned client exits, or at quit for clients started through open). .rdp file: address, user name, screen mode only, private dir 0700, file 0600, deleted 20 s after launch, stale files swept. Unit tests: argv per OS and client, .rdp content, validation, no password in args or file. Not done: importing RDP/VNC sessions from MobaXterm/PuTTY/SecureCRT, RD Gateway, multi-monitor; macOS verified 2026-11-27 on the dev Mac: open vnc://127.0.0.1:59001 started Screen Sharing, which tried that address; the generated .rdp opened in Windows App, which tried 127.0.0.1:59002 without importing a saved device; the .rdp file was gone 22 s after launch. Windows and Linux launches not verified (unit-tested argv only); SSH-tunnel launch not verified end to end."
+acceptance = '''
+1. RDP and VNC sessions can be created in the session editor (host, port, RDP user name, full screen, FreeRDP trust-on-first-use, optional SSH tunnel through a saved SSH session) and show their own icon in the sidebar, Hosts cards and palette. [all]
+2. Opening one starts the platform client with a structured argument vector and creates no terminal tab: macOS Windows App via a generated .rdp file / Screen Sharing via vnc://; Windows mstsc.exe / an installed VNC viewer; Linux Remmina, FreeRDP or vncviewer. A missing client is reported with what to install. [all]
+3. No password is ever written to the .rdp file or passed as an argument; the .rdp file lives in a private per-user directory (0600 on Unix) and is deleted after launch. [all]
+4. Opening a PROD RDP/VNC session asks for one confirmation (open it again) before the client starts. [all]
+5. With "via SSH", a local forward to host:port is started through the chosen SSH session and the client connects to 127.0.0.1:<port>; a tunnel failure is reported and no client starts. [all]
+6. MobaXterm / PuTTY / SecureCRT imports bring RDP and VNC sessions in as these types. [all]
+(Acceptance drafted 2026-11-27 with the implementation; lead to confirm. 1-5 implemented, 6 not yet.)
+'''
+
+# Added 2026-11-27 from docs/research/GAP_ANALYSIS_2026-11-27.md §5 (lead-approved).
+[[feature]]
+id = "TERM-120"
+name = "Tile view: show N tabs/sessions as an auto grid in one tab (2/4 presets like MobaXterm, up to 16), entry point for broadcast"
+area = "terminal"
+tier = "P0"
+status = "planned"
+wave = 2
+test_status = "none"
+mobaxterm = "both"
+source = "MobaXterm docs §1.3 (2/4-terminal split, MultiExec view); Termius Split View up to 16 (termius.com/blog/broadcast-input); owner request 2026-11-27 'split view and multi input'"
+notes = "Builds on TERM-004 PaneTree; each tile keeps its own identity strip; no reconnect when leaving tile view."
+
+[[feature]]
+id = "SESS-112"
+name = "Connection health in the session tree: last connected, last result (ok / auth failed / host-key stop / unreachable), on-demand reachability check"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "MobaXterm ping from session menu (changelog 10.0, 24.1); owner request 'cool ssh/connections manager'"
+notes = "No background polling (CLAUDE.md §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
+
+[[feature]]
+id = "SESS-113"
+name = "Saved searches / smart folders (tag, environment, kind, text, health) in the sidebar and the box"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "iTerm2 taggable searchable profiles (iterm2.com/features.html); owner request 'how connections are organized'"
+
+[[feature]]
+id = "SESS-114"
+name = "Pre/post-connect local tasks per session/folder (e.g. VPN up/down) with structured args and a visible step in the diagnostics timeline"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TS VPN open/close tasks (royalapps.com/ts/win/features); RDM integrated VPN management (devolutions.net/remote-desktop-manager/features/)"
+notes = "Never shell-interpolated; never runs on restore for PROD; policy-lockable (POL-001)."
+
+[[feature]]
+id = "SSH-111"
+name = "Key generation (Ed25519/ECDSA/RSA, passphrase into keychain, OpenSSH + PPK export) and deploy public key to a host (ssh-copy-id equivalent, append-only, fingerprint shown)"
+area = "ssh"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "MobaKeyGen (MobaXterm docs §5.1); Termius keygen (termius.com)"
+notes = "Use vetted crates only (no own crypto, CLAUDE.md §5); deploy never rewrites authorized_keys, only appends after a verified host key."
+
+[[feature]]
+id = "SFTP-105"
+name = "Open terminal here: from a Files folder, open a new pane on the bound host in that directory (or cd the bound pane via paste guard)"
+area = "sftp"
+tier = "P1"
+status = "partial"
+test_status = "partial"
+mobaxterm = "none"
+source = "USER_PAIN_POINTS top requests #10 (Submarine #226, #72)"
+notes = "v0.3 (2026-11-27, Fable R1 B2 fixed): Open a terminal here opens a pane next to the bound pane with the same connection options (control master), -o RemoteCommand=none, -t, and a constant remote script that decodes the folder from a base64 word (ADR-0006: no data in the command string); tested with hostile names under sh, bash, zsh, dash, tcsh (fish and busybox not installed here). The cd-the-bound-pane variant is not done. Only on the Files panel bound host+identity (REG-026)."
+acceptance = '''
+1. From a Files folder, "Open terminal here" opens a new pane on the panel's bound host and identity (same control master: 0 extra prompts) whose shell starts in that folder. [macos, linux]
+2. The path is passed as one quoted literal: names with spaces, quotes, $(...), backticks and newlines never execute anything (REG-016, REG-026). [all]
+'''
+
+[[feature]]
+id = "TERM-118"
+name = "Paste history (bounded, in memory, entries flagged secret by the paste guard excluded, cleared on lock/quit)"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "iTerm2 paste history (iterm2.com/features.html)"
+notes = "Optional encrypted persistence only after a Fable vault review."
+
+[[feature]]
+id = "APP-110"
+name = "App lock: lock the window after inactivity or on demand, unlock via OS authentication; sessions keep running, content hidden"
+area = "app"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "WindTerm lock screen (github.com/kingToolbox/WindTerm)"
+notes = "Shares the unlock path with VAULT-003; never stores an app password of its own."
+
+[[feature]]
+id = "AUTO-106"
+name = "Runbooks: Markdown notes per session/folder with runnable snippet blocks (send via paste guard or Run-on-N, never auto-run)"
+area = "automation"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Warp notebooks (warp.dev/all-features)"
+
+[[feature]]
+id = "VAULT-103"
+name = "Opt-in import of MobaXterm saved passwords with the user's master password, straight into the OS keychain"
+area = "vault"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "USER_PAIN_POINTS top request #3 (migration); MobaXterm master-password store (docs §3.1); CVE-2025-0714 (zero-IV store)"
+notes = "Needs Fable vault gate; MobaXterm store format not verified; nothing decrypted is ever written to disk or logs."
+
+# Added 2026-11-28 from docs/research/ROYAL_TSX_GAP_2026-11-28.md (SESS-115 and AUTO-107 were proposed in GAP_ANALYSIS_2026-11-28.md §5).
+[[feature]]
+id = "SESS-115"
+name = "External tools: run a user-defined local program for the selected session with ${host}/${port}/${user}/${session} variables (structured argv, no secret variables)"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "GAP_ANALYSIS_2026-11-28 §5; Royal TSX command tasks and External Apps (royalapps.com/ts/mac/features-all); mRemoteNG External Tools; SecureCRT button bar external programs"
+notes = "Never shell-interpolated; no password/secret variable (mRemoteNG %PASSWORD% is the anti-pattern); first run of each tool confirmed; the card names the session and host; policy-lockable (POL-001)."
+
+[[feature]]
+id = "AUTO-107"
+name = "Login scripts: per-session wait-for-prompt → send steps (telnet, serial, SSH), with vault references for secrets and a visible step list"
+area = "automation"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "both"
+source = "GAP_ANALYSIS_2026-11-28 §5; Royal TSX key sequence tasks after connect (royalapps.com/ts/mac/features-all); Ásbrú expect automation; Tabby login scripts"
+notes = "Secrets only as VAULT-101 refs released into a prompt on the bound host; abort on an unexpected prompt or timeout; never recorded from SecureInput; PROD shows the steps before the first run."
+
+[[feature]]
+id = "SESS-116"
+name = "Custom fields per session/folder (site, asset tag, vendor, rack…): typed key/values, inherited from folders, searchable, usable as ${field} variables"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX custom properties and custom fields (royalapps.com/ts/mac/features-all)"
+notes = "Never holds secrets (a field that looks like a secret is refused, like inline secrets in UI_SPEC §7); stored in the session TOML so linked folders share it; filterable in the box and SESS-113 smart folders."
+
+[[feature]]
+id = "SESS-117"
+name = "Session templates: named protocol + settings presets with ${tokens}; new or ad hoc session from a template; bulk add from a pasted host list or IP range"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX connection templates and Bulk-Add (royalapps.com/ts/mac/features-all)"
+notes = "Templates are TOML like sessions (shareable in linked folders); bulk add previews every row before saving and caps a range at a confirmed count; templates hold credential references only, never secrets."
+
+[[feature]]
+id = "SESS-118"
+name = "Connect with options: one-off override of username, credential, jump host or environment for a single connection without editing the saved session"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX 'Connect With Options' (royalapps.com/ts/mac/features-all)"
+notes = "The identity strip shows an 'override' state and the real user/hop chain; the override is never written back; host-key checks unchanged; a PROD session cannot have its environment lowered by an override."
+
+[[feature]]
+id = "SESS-119"
+name = "Recently deleted: deleted sessions, folders, templates and tunnels kept in a bounded local trash (N days / N items) with one-click restore"
+area = "sessions"
+tier = "P1"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX restore deleted objects with retention (royalapps.com/ts/mac/features-all)"
+notes = "Complements APP-104 whole-store snapshots; keeps the UUID so favorites/workspace links come back; restores credential references only (keychain secrets are not retained); linked-folder deletions are left to the files/git."
+
+[[feature]]
+id = "SESS-120"
+name = "Import RDCMan (.rdg), iTerm2 profiles, and .rdp / .vnc / .vncloc files as sessions, keeping groups"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX data import list (royalapps.com/ts/mac/features-all)"
+notes = "Same hostile-input rules as SESS-007 (bounded size/depth, no entities); saved passwords counted, never read or decrypted; RDP/VNC rows open through SESS-111."
+
+[[feature]]
+id = "SSH-112"
+name = "Jump-host failover: ordered alternative bastions per session/folder, tried in order, each hop verified; the identity strip shows the bastion actually used"
+area = "ssh"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX Secure Gateway failover (royalapps.com/ts/mac/features-all)"
+notes = "Never falls back to a direct connection or to a host outside the configured list; a host-key stop on one bastion stops the chain instead of trying the next; builds on SSH-009 and TUN-101."
+
+[[feature]]
+id = "TOOL-104"
+name = "mDNS/DNS-SD browser: on-demand discovery of SSH, SFTP, VNC/Screen Sharing and RDP services on the local link, add found hosts as sessions"
+area = "toolbox"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX Bonjour browser and Bonjour bulk add (royalapps.com/ts/mac/features-all)"
+notes = "Only while the browser is open (idle 0 %); no responder/advertising; results are untrusted (names shown as text, no auto-connect, host key verified on first connect); policy-disableable like TOOL-101."
+
+[[feature]]
+id = "APP-111"
+name = "UI localisation: externalised strings, English default, community translations, locale-aware dates/numbers, RTL-safe chrome"
+area = "app"
+tier = "P2"
+status = "planned"
+test_status = "none"
+mobaxterm = "none"
+source = "Royal TSX multi-language support (royalapps.com/ts/mac/features-all); Fable UI_REVIEW_R1 open item 'which languages ship'"
+notes = "Terminal content, hostnames and commands are never translated; externalising strings early avoids a retrofit; which languages ship is an open decision."

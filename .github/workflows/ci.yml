@@ -1,9 +1,11 @@
-# CI (Linux) on every push/PR. The GPUI desktop app is excluded on Linux until the Linux port (system libs) lands. macOS + Windows live in ci-desktop.yml to save minutes while the repo is private.
+# CI on Linux for every push to main / ci/** and every PR: the whole workspace, the GPUI desktop app included.
+# macOS + Windows live in ci-desktop.yml (fewer runs: macOS minutes count x10 and Windows x2 while the repo is private).
+# Everyday builds use the `fast` profile (no LTO, 16 CGUs); the shipping `release` profile runs only in release.yml.
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 
@@ -16,17 +18,37 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: -D warnings
+  # mold: much faster links of the GPUI test and app binaries.
+  RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=mold
+  # Smaller target/ and cache, faster links. Tests keep debug assertions and overflow checks (only debuginfo changes).
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   linux:
     name: ubuntu-24.04
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: GPUI Linux system dependencies
+        # GPUI's Linux platform (gpui_platform `wayland` + `x11`): xkbcommon(+x11), xcb, fontconfig + freetype (font-kit).
+        # Wayland and Vulkan are dlopen'ed at run time; libwayland-dev is kept for wayland-sys's pkg-config probe.
+        # Subset of Zed's script/linux at the pinned revision (Zed's list also covers its own editor features).
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            pkg-config mold \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
+            libfontconfig-dev libfreetype-dev
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Commit id for the About screen
+        run: echo "MYXTERM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      # Caches ~/.cargo registry + git and target/ (dependencies only); the key includes Cargo.lock and the rustc version.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
@@ -34,9 +56,36 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --exclude myxterm-desktop --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo nextest run --workspace --exclude myxterm-desktop --locked
+        run: cargo nextest run --workspace --locked --no-fail-fast
       - name: Status page is current
         run: cargo xtask status --check
-
+      - name: Build the desktop app (fast profile)
+        run: cargo build --profile fast -p myxterm-desktop --locked
+      - name: Launch smoke check
+        run: |
+          target/fast/myxterm --version
+          ls -l target/fast/myxterm
+      - name: Package (unsigned)
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+        run: |
+          dir="myxterm-linux-x86_64-${MYXTERM_COMMIT}"
+          mkdir "$dir"
+          cp target/fast/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir/"
+          cat > "$dir/UNSIGNED.txt" <<EOF
+          MyXterm CI preview build ${MYXTERM_COMMIT} (Linux x86_64, glibc; fast profile, not a release build).
+          Unsigned, untested beyond a launch smoke check, kept for 7 days. Do not use against production hosts.
+          Needs: libxkbcommon, libxkbcommon-x11, libxcb, libfontconfig, libfreetype, a Wayland or X11 session,
+          and a Vulkan driver. Run: ./myxterm
+          EOF
+          tar -czf "$dir.tar.gz" "$dir"
+          echo "PKG=$dir.tar.gz" >> "$GITHUB_ENV"
+      - name: Upload artifact
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error

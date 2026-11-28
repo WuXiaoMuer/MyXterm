@@ -1,0 +1,25 @@
+[package]
+name = "myxterm-ftp"
+version = "0.1.0"
+publish = false
+description = "MyXterm FTP/FTPS client protocol core: explicit TLS (AUTH TLS + PROT P), injection-safe command builder, EPSV/PASV with the control peer address, MLSD/LIST parsers"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# ADR-0007. TLS: rustls on the aws-lc-rs provider that russh already brings in (no ring, no native-tls/openssl).
+tokio = { version = "1.47", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+rustls-platform-verifier = "0.7"
+# Certificate details (subject, SANs, validity) for the "untrusted certificate" card only; never used to decide trust.
+x509-parser = { version = "0.18", default-features = false }
+sha2 = "0.10"
+socket2 = "0.6"
+thiserror = "2"
+zeroize = "1.7"
+
+[dev-dependencies]
+tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }

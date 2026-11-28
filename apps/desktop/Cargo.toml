@@ -15,8 +15,31 @@ path = "src/main.rs"
 myxterm-terminal = { path = "../../crates/terminal" }
 myxterm-sessions = { path = "../../crates/sessions" }
 myxterm-files = { path = "../../crates/files" }
+myxterm-vault = { path = "../../crates/vault" }
+myxterm-tunnels = { path = "../../crates/tunnels" }
+myxterm-serial = { path = "../../crates/serial" }
+myxterm-telnet = { path = "../../crates/telnet" }
+myxterm-nettools = { path = "../../crates/nettools" }
+myxterm-ssh = { path = "../../crates/ssh" }
+myxterm-sshterm = { path = "../../crates/sshterm" }
+myxterm-sessionlog = { path = "../../crates/sessionlog" }
+myxterm-highlight = { path = "../../crates/highlight" }
+# Only the queue types between the auth broker and the pane (runtime-agnostic channels).
+tokio = { version = "1.47", features = ["sync"] }
+zeroize = "1.7"
 futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
 unicode-width = "0.2"
+unicode-segmentation = "1"
+# Local wall-clock time for the "reconnected HH:MM" marker (SSH-012). Already in the graph through russh-sftp;
+# chrono (via GPUI) is unmaintained (RUSTSEC-2026-0543) so it is not used directly. System time zone with the OS
+# zoneinfo on macOS/Linux; Windows has none, so the bundled tzdb is used there.
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 # Pinned Zed revision (M02 gate 1). `runtime_shaders`: no Xcode Metal Toolchain needed (see benchmarks/results/2026-11-27-gpui-gate1).
 gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["font-kit", "runtime_shaders"] }
+
+# Linux needs a display backend: without these GPUI's Linux platform is headless-only (Zed itself enables both).
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["wayland", "x11"] }

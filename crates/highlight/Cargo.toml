@@ -1,0 +1,12 @@
+[package]
+name = "myxterm-highlight"
+version = "0.1.0"
+publish = false
+description = "MyXterm keyword highlighting (TERM-015): rule sets and a rules file, matched per terminal line as a decoration only"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Already in the lockfile (alacritty_terminal's search uses regex-automata).
+regex = "1"

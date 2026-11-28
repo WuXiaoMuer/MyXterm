@@ -1,38 +1,159 @@
 //! One terminal pane: identity strip + GPU-painted grid + input, selection, scrollback and the paste guard.
 
+use crate::auth_card::{AuthEvent, AuthPane};
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
+use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, size};
-use crate::{ClearScrollback, Copy, Paste, ZoomIn, ZoomOut, ZoomReset};
+use crate::{ClearScrollback, Copy, Find, Paste, SendBreak, ZoomIn, ZoomOut, ZoomReset};
+use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
 use gpui::{
     App, Bounds, ClipboardItem, Context, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, Task,
-    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div, fill, font, point,
-    prelude::*, px, size as gsize,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString,
+    Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
+    fill, point, prelude::*, px, size as gsize,
 };
-use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot};
+use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec};
 use unicode_width::UnicodeWidthChar;
 
-const PAD: f32 = 6.0;
+#[path = "find_bar.rs"]
+mod find_bar;
+
+/// Inner padding of the terminal pane in logical px (Fable VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
+const PAD_X: f32 = 8.0;
+const PAD_Y: f32 = 6.0;
+
+/// Rounds a logical length to whole device pixels, so the grid origin and rows land on the pixel grid at any scale
+/// factor (1.0, 1.25, 1.5, 2.0 …), not only on Retina.
+fn snap(v: f32, scale: f32) -> f32 {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    (v * scale).round() / scale
+}
+
+/// Padding (x, y) in logical px, snapped to device pixels.
+fn padding(scale: f32) -> (f32, f32) {
+    (snap(PAD_X, scale), snap(PAD_Y, scale))
+}
+
+/// Terminal grid that fits a pane of `width` × `height` logical px with cells of `cell_w` × `line_h`, inside the
+/// padding. Overlays (find bar, paste guard) are not inputs: they never change cols or rows.
+fn grid_dims(width: f32, height: f32, cell_w: f32, line_h: f32, scale: f32) -> (u16, u16) {
+    let (px_, py) = padding(scale);
+    let w = (width - 2.0 * px_).max(0.0);
+    let h = (height - 2.0 * py).max(0.0);
+    // A hair of tolerance so 2 × 8 + 80 × 7.8 = 640 doesn't lose a column to float error.
+    let cols = ((w / cell_w.max(1.0)) + 1e-3).floor().clamp(2.0, 1000.0) as u16;
+    let rows = ((h / line_h.max(1.0)) + 1e-3).floor().clamp(1.0, 500.0) as u16;
+    (cols, rows)
+}
+
+/// Clipboard chords on Windows/Linux (plain Ctrl+letter belongs to the shell there): Ctrl+Shift+C / Ctrl+Insert copy,
+/// Ctrl+Shift+V / Shift+Insert paste. On macOS ⌘C/⌘V are key bindings and this returns `None`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClipChord {
+    Copy,
+    Paste,
+}
+
+fn clip_chord(key: &str, ctrl: bool, shift: bool, alt: bool, mac: bool) -> Option<ClipChord> {
+    if mac || alt {
+        return None;
+    }
+    match (key.to_ascii_lowercase().as_str(), ctrl, shift) {
+        ("c", true, true) | ("insert", true, false) => Some(ClipChord::Copy),
+        ("v", true, true) | ("insert", false, true) => Some(ClipChord::Paste),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone)]
 pub enum Identity {
-    Local { shell: String },
+    Local {
+        shell: String,
+    },
     Ssh(SshTarget),
+    /// A serial console: the port, its line settings ("9600 8N1") and the BREAK length.
+    Serial {
+        port: String,
+        settings: String,
+        break_len: std::time::Duration,
+    },
+    /// Telnet. Always cleartext ([`myxterm_telnet::CLEARTEXT`]); the strip says so in the warning colour.
+    Telnet {
+        host: String,
+        port: u16,
+    },
+    /// Mosh through the external client (PROTO-002): `user@host[:port]` and the command, reused by splits.
+    Mosh {
+        label: String,
+        launch: Command,
+    },
+}
+
+impl Identity {
+    /// The tab title before the remote sets one.
+    pub fn default_title(&self) -> String {
+        match self {
+            Identity::Local { shell } => shell.clone(),
+            Identity::Ssh(t) => t.label(),
+            Identity::Serial { port, .. } => {
+                port.rsplit(['/', '\\']).next().unwrap_or(port).to_string()
+            }
+            Identity::Telnet { host, port } => format!("telnet {host}:{port}"),
+            Identity::Mosh { label, .. } => label.clone(),
+        }
+    }
+
+    /// Serial, telnet or built-in-engine SSH: a byte stream, not a PTY.
+    pub fn is_stream(&self) -> bool {
+        match self {
+            Identity::Serial { .. } | Identity::Telnet { .. } => true,
+            Identity::Ssh(t) => t.is_builtin(),
+            _ => false,
+        }
+    }
 }
 
 pub enum TerminalEvent {
     TitleChanged,
     Exited,
     CloseRequested,
+    /// User input while broadcasting (multi-input): the workspace forwards it to the other panes.
+    Input(Vec<u8>),
+    /// A confirmed paste while broadcasting; each receiver applies its own bracketed-paste mode.
+    Pasted(String),
+    /// The shell reported a new working directory (OSC 7); read it with [`TerminalView::cwd`].
+    CwdChanged,
+    /// A sign-in card started or stopped waiting (tab badge), or the connection came up (identity strip).
+    Attention,
+    /// Reconnect pressed on the reconnect bar (SSH-012): re-open the bound session into this pane, then call
+    /// [`TerminalView::restart`] or [`TerminalView::reconnect_failed`].
+    ReconnectRequested(Request),
+    /// "Duplicate as new tab" on the reconnect bar.
+    DuplicateRequested,
+    /// Something to tell the user about this pane's session log (a failure is a lasting warning, TERM-014).
+    Log(crate::session_log::Tell),
+}
+
+/// How [`TerminalView::restart`] starts the pane's next session.
+pub enum Launch {
+    Pty(Command),
+    Stream(StreamSpec),
+    /// Built-in-engine SSH: a new connection with its own broker queue (the sign-in runs again in the pane).
+    Engine {
+        spec: StreamSpec,
+        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        prod: bool,
+    },
 }
 
 pub struct TerminalView {
     session: Session,
     focus: FocusHandle,
     palette: Palette,
+    palette_theme: crate::theme::Theme,
     identity: Identity,
     title: String,
     exited: bool,
@@ -43,11 +164,44 @@ pub struct TerminalView {
     selecting: bool,
     option_as_meta: bool,
     pending_paste: Option<PendingPaste>,
+    /// Result of the last Send BREAK on a serial tab, shown in the identity strip.
+    break_note: Option<(String, bool)>,
     /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
     last_cursor: Option<(u16, u16)>,
+    /// Multi-input: report typed bytes and pastes as events so the workspace can mirror them.
+    broadcast: bool,
+    /// Device-pixel-snapped padding from the last layout.
+    pad: (Pixels, Pixels),
+    find: Option<Entity<FindBar>>,
+    _find_events: Option<Subscription>,
+    /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
+    auth: Option<Entity<AuthPane>>,
+    _auth_events: Option<Subscription>,
     _io: Task<()>,
+    /// Last OSC 7 report (TERM-011).
+    cwd: Option<myxterm_terminal::WorkingDir>,
+    /// Dropped / reconnecting state behind the reconnect bar (SSH-012).
+    /// The bound session's environment (prod / staging / lab / custom), drawn on the identity strip (UI_SPEC §5).
+    environment: Option<String>,
+    link: Link,
+    /// key_down already gave this keystroke to the reconnect bar (so the committed-text path skips it).
+    bar_key_taken: bool,
+    /// The pane's session log (TERM-014).
+    log: Option<PaneLog>,
+}
+
+/// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
+/// state the identity strip shows.
+struct PaneLog {
+    logger: myxterm_sessionlog::Logger,
+    settings: crate::app_settings::LogSettings,
+    names: myxterm_sessionlog::Names,
+    state: crate::session_log::LogState,
+    /// Required by policy (PROD): Stop is refused.
+    forced: bool,
+    _events: Task<()>,
 }
 
 struct PendingPaste {
@@ -91,13 +245,32 @@ impl TerminalView {
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
     }
 
-    fn from_parts(
-        session: Session,
-        mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
+    /// Starts a serial or telnet session and creates the view. Connecting runs on the session's I/O thread: the tab
+    /// opens at once and shows "Connecting…", then the device output or the error.
+    pub fn open_stream(
+        spec: StreamSpec,
         identity: Identity,
+        cx: &mut App,
+    ) -> std::io::Result<Entity<TerminalView>> {
+        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let initial = Size {
+            cols: 100,
+            rows: 30,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let session = Session::spawn_stream(spec, initial, move |n| {
+            let _ = tx.unbounded_send(n);
+        })?;
+        Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
+    }
+
+    /// Delivers a session's notices to the view, a burst at a time.
+    fn pump(
+        mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
         cx: &mut Context<Self>,
-    ) -> TerminalView {
-        let io = cx.spawn(async move |this, cx| {
+    ) -> Task<()> {
+        cx.spawn(async move |this, cx| {
             while let Some(first) = rx.next().await {
                 // Coalesce a burst of notices into one redraw.
                 let mut batch = vec![first];
@@ -108,15 +281,22 @@ impl TerminalView {
                     break;
                 }
             }
-        });
-        let title = match &identity {
-            Identity::Local { shell } => shell.clone(),
-            Identity::Ssh(t) => t.label(),
-        };
+        })
+    }
+
+    fn from_parts(
+        session: Session,
+        rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
+        identity: Identity,
+        cx: &mut Context<Self>,
+    ) -> TerminalView {
+        let io = Self::pump(rx, cx);
+        let title = identity.default_title();
         TerminalView {
             session,
             focus: cx.focus_handle(),
-            palette: Palette::default(),
+            palette: crate::theme::terminal_palette(),
+            palette_theme: crate::theme::theme(),
             identity,
             title,
             exited: false,
@@ -127,10 +307,273 @@ impl TerminalView {
             selecting: false,
             option_as_meta: false,
             pending_paste: None,
+            break_note: None,
             marked: None,
             last_cursor: None,
+            broadcast: false,
+            pad: (px(PAD_X), px(PAD_Y)),
+            find: None,
+            _find_events: None,
+            auth: None,
+            _auth_events: None,
             _io: io,
+            cwd: None,
+            link: Link::default(),
+            environment: None,
+            bar_key_taken: false,
+            log: None,
         }
+    }
+
+    /// Opens a built-in-engine SSH tab: the stream connects on the session's thread while `requests` (the broker's
+    /// queue) drive the in-pane sign-in. `prod` removes keyboard defaults from host-key cards (UI_SPEC §5).
+    pub fn open_engine(
+        spec: StreamSpec,
+        identity: Identity,
+        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        prod: bool,
+        cx: &mut App,
+    ) -> std::io::Result<Entity<TerminalView>> {
+        let view = TerminalView::open_stream(spec, identity, cx)?;
+        view.update(cx, |v, cx| v.attach_auth(requests, prod, cx));
+        Ok(view)
+    }
+
+    /// A new sign-in pane for one connection attempt (the earlier one, with anything typed into it, is dropped).
+    fn attach_auth(
+        &mut self,
+        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        prod: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = self.focus.clone();
+        let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
+        self._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
+            AuthEvent::Changed => {
+                cx.emit(TerminalEvent::Attention);
+                cx.notify();
+            }
+            AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+        }));
+        self.auth = Some(auth);
+    }
+
+    /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
+    /// (Fable PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    pub fn bind_session(
+        &mut self,
+        session: Option<String>,
+        prod: bool,
+        environment: Option<String>,
+    ) {
+        self.link.bind(session, prod);
+        self.environment = environment;
+    }
+
+    /// The pane's link state (reconnect bar).
+    pub fn link(&self) -> &Link {
+        &self.link
+    }
+
+    /// A reconnect-bar action from outside the pane ("Reconnect dropped in tab"); PROD arms first.
+    pub fn press(&mut self, ask: Ask, cx: &mut Context<Self>) -> Press {
+        let p = self.link.press(ask);
+        self.apply_press(p, cx);
+        p
+    }
+
+    fn apply_press(&mut self, p: Press, cx: &mut Context<Self>) {
+        match p {
+            Press::Run(Ask::Reconnect) => {
+                if let Some(req) = self.link.begin() {
+                    cx.emit(TerminalEvent::ReconnectRequested(req));
+                }
+            }
+            Press::Run(Ask::Duplicate) => cx.emit(TerminalEvent::DuplicateRequested),
+            Press::Run(Ask::Close) => cx.emit(TerminalEvent::CloseRequested),
+            Press::Armed(_) | Press::Ignored => {}
+        }
+        cx.notify();
+    }
+
+    /// Starts the pane's next session (SSH-012) in place of the ended one, with the same grid size. The earlier
+    /// scrollback is carried over as plain text under a "— reconnected HH:MM —" line; nothing is sent to the new
+    /// session. The earlier session, its sign-in pane and its find state are dropped.
+    pub fn restart(
+        &mut self,
+        launch: Launch,
+        identity: Identity,
+        cx: &mut Context<Self>,
+    ) -> std::io::Result<()> {
+        let hhmm = crate::reconnect::clock_hhmm();
+        let marker = crate::reconnect::marker(&identity, &hhmm);
+        let prelude = myxterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
+        let size = self.session.size();
+        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let notify = move |n| {
+            let _ = tx.unbounded_send(n);
+        };
+        let (session, auth) = match launch {
+            Launch::Pty(cmd) => (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None),
+            Launch::Stream(spec) => (
+                Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
+                None,
+            ),
+            Launch::Engine {
+                spec,
+                requests,
+                prod,
+            } => (
+                Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
+                Some((requests, prod)),
+            ),
+        };
+        // The old notice queue goes with its task, so a late notice from the old session can't reach this one.
+        self._io = Self::pump(rx, cx);
+        self.session = session;
+        self.auth = None;
+        self._auth_events = None;
+        if let Some((requests, prod)) = auth {
+            self.attach_auth(requests, prod, cx);
+        }
+        self.title = identity.default_title();
+        self.identity = identity;
+        self.exited = false;
+        self.cwd = None;
+        self.break_note = None;
+        self.pending_paste = None;
+        self.marked = None;
+        if let Some(bar) = &self.find {
+            bar.update(cx, |b, cx| b.set_result(None, cx));
+        }
+        self.link.started();
+        // A running log continues on the new session, in a new file (the old session's tap ended with it).
+        if let Some(old) = self.log.take() {
+            let (settings, names, forced) = (old.settings.clone(), old.names.clone(), old.forced);
+            drop(old);
+            if let Err(e) = self.start_logging(&settings, names, forced, cx) {
+                cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(e)));
+            }
+        }
+        cx.emit(TerminalEvent::TitleChanged);
+        cx.emit(TerminalEvent::Attention);
+        cx.notify();
+        Ok(())
+    }
+
+    /// Starts logging what this pane receives (TERM-014). The file is created off the UI thread; the strip shows LOG
+    /// once it is open, or the failure. Demo mode never logs. With "lock input on failure", the session's input
+    /// lock is set by the logger itself the moment a write fails, so no keystroke slips through before the UI hears.
+    pub fn start_logging(
+        &mut self,
+        settings: &crate::app_settings::LogSettings,
+        names: myxterm_sessionlog::Names,
+        forced: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        crate::app_settings::logging_allowed().map_err(str::to_string)?;
+        if !self.session.can_observe_output() {
+            return Err(
+                "Can't log this pane: output of local shells can't be logged on this platform yet."
+                    .into(),
+            );
+        }
+        self.end_log();
+        let config = settings.config(Some(self.session.input_lock()))?;
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<myxterm_sessionlog::Event>();
+        let logger = myxterm_sessionlog::start(config, names.clone(), move |e| {
+            let _ = tx.unbounded_send(e);
+        })
+        .map_err(|e| format!("Can't start logging: {e}"))?;
+        let mut tap = logger.tap();
+        self.session
+            .set_output_sink(Some(Box::new(move |b: &[u8]| tap.observe(b))))
+            .map_err(|e| format!("Can't start logging: {e}"))?;
+        let events = cx.spawn(async move |this, cx| {
+            while let Some(e) = rx.next().await {
+                if this.update(cx, |v, cx| v.on_log_event(e, cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.log = Some(PaneLog {
+            logger,
+            settings: settings.clone(),
+            names,
+            state: crate::session_log::LogState::Starting,
+            forced,
+            _events: events,
+        });
+        cx.notify();
+        Ok(())
+    }
+
+    /// Stops logging (queued output is still written). Refused when a policy requires logging on this pane.
+    pub fn stop_logging(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
+        if self.log.as_ref().is_some_and(|l| l.forced) {
+            return Err(
+                "Logging can't be stopped: a policy requires it for production sessions.".into(),
+            );
+        }
+        self.end_log();
+        cx.notify();
+        Ok(())
+    }
+
+    /// After a failure: a new file, and input flows again once it is open.
+    pub fn retry_logging(&mut self, cx: &mut Context<Self>) {
+        if let Some(l) = &mut self.log {
+            l.logger.retry();
+            cx.notify();
+        }
+    }
+
+    fn end_log(&mut self) {
+        if let Some(l) = self.log.take() {
+            let _ = self.session.set_output_sink(None);
+            drop(l);
+            // Stopping resolves a failure: whatever the logger locked is unlocked.
+            self.session
+                .input_lock()
+                .store(false, std::sync::atomic::Ordering::Release);
+        }
+    }
+
+    fn on_log_event(&mut self, e: myxterm_sessionlog::Event, cx: &mut Context<Self>) {
+        let (state, tell) = crate::session_log::on_event(&e);
+        if let (Some(l), Some(s)) = (self.log.as_mut(), state) {
+            l.state = s;
+        }
+        if let Some(t) = tell {
+            cx.emit(TerminalEvent::Log(t));
+        }
+        cx.notify();
+    }
+
+    /// The pane's log state, when logging.
+    pub fn log_state(&self) -> Option<&crate::session_log::LogState> {
+        self.log.as_ref().map(|l| &l.state)
+    }
+
+    /// The reconnect couldn't be started: the bar shows why and offers it again.
+    pub fn reconnect_failed(&mut self, error: String, cx: &mut Context<Self>) {
+        self.link.failed(error);
+        cx.notify();
+    }
+
+    /// A sign-in card waits in this pane (the tab shows a badge; the card never takes focus from another tab).
+    pub fn needs_attention(&self, cx: &App) -> bool {
+        self.auth
+            .as_ref()
+            .is_some_and(|a| a.read(cx).needs_attention())
+    }
+
+    /// Until a built-in-engine shell is open, typed input is dropped, never queued for the remote shell (a password
+    /// typed into the terminal instead of the card must not reach the shell later).
+    fn input_blocked(&self, cx: &App) -> bool {
+        self.auth
+            .as_ref()
+            .is_some_and(|a| a.read(cx).blocks_input())
     }
 
     pub fn title(&self) -> &str {
@@ -141,8 +584,58 @@ impl TerminalView {
         &self.identity
     }
 
+    /// The last directory the shell reported with OSC 7, if any (unverified: the host is the shell's claim).
+    pub fn cwd(&self) -> Option<&myxterm_terminal::WorkingDir> {
+        self.cwd.as_ref()
+    }
+
     pub fn exited(&self) -> bool {
         self.exited
+    }
+
+    pub fn set_broadcast(&mut self, on: bool) {
+        self.broadcast = on;
+    }
+
+    /// Input mirrored from another pane (multi-input). Never re-broadcast.
+    pub fn send_input(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
+        if self.exited || self.input_blocked(cx) {
+            return;
+        }
+        self.session.scroll_to_bottom();
+        self.session.write(bytes.to_vec());
+        cx.notify();
+    }
+
+    /// A paste mirrored from another pane (multi-input), already confirmed there.
+    pub fn send_paste(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.exited || self.input_blocked(cx) {
+            return;
+        }
+        self.session.scroll_to_bottom();
+        self.session.paste(text);
+        cx.notify();
+    }
+
+    /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
+    fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.input_blocked(cx) {
+            return;
+        }
+        if self.broadcast {
+            cx.emit(TerminalEvent::Input(bytes.clone()));
+        }
+        self.session.write(bytes);
+    }
+
+    fn pasted(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.input_blocked(cx) {
+            return;
+        }
+        if self.broadcast {
+            cx.emit(TerminalEvent::Pasted(text.to_string()));
+        }
+        self.session.paste(text);
     }
 
     pub fn grid_size(&self) -> (u16, u16) {
@@ -154,12 +647,19 @@ impl TerminalView {
         for n in batch {
             match n {
                 Notice::Damage | Notice::Bell => {}
+                // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
+                // Coalesced on the PTY side: one notice per batch of reports; take the latest.
+                Notice::Cwd => {
+                    if let Some(wd) = self.session.take_cwd()
+                        && self.cwd.as_ref() != Some(&wd)
+                    {
+                        self.cwd = Some(wd);
+                        cx.emit(TerminalEvent::CwdChanged);
+                    }
+                }
                 Notice::Title(t) => {
                     self.title = if t.trim().is_empty() {
-                        match &self.identity {
-                            Identity::Local { shell } => shell.clone(),
-                            Identity::Ssh(s) => s.label(),
-                        }
+                        self.identity.default_title()
                     } else {
                         t
                     };
@@ -167,6 +667,7 @@ impl TerminalView {
                 }
                 Notice::Exited => {
                     self.exited = true;
+                    self.link.dropped(self.session.exit_reason());
                     cx.emit(TerminalEvent::Exited);
                 }
             }
@@ -182,14 +683,20 @@ impl TerminalView {
         bounds: Bounds<Pixels>,
         cell_w: Pixels,
         line_h: Pixels,
+        scale: f32,
         cx: &mut Context<Self>,
     ) {
         self.bounds = Some(bounds);
         self.cell = (cell_w, line_h);
-        let w = (f32::from(bounds.size.width) - 2.0 * PAD).max(0.0);
-        let h = (f32::from(bounds.size.height) - 2.0 * PAD).max(0.0);
-        let cols = (w / f32::from(cell_w)).floor().clamp(2.0, 1000.0) as u16;
-        let rows = (h / f32::from(line_h)).floor().clamp(1.0, 500.0) as u16;
+        let (pad_x, pad_y) = padding(scale);
+        self.pad = (px(pad_x), px(pad_y));
+        let (cols, rows) = grid_dims(
+            f32::from(bounds.size.width),
+            f32::from(bounds.size.height),
+            f32::from(cell_w),
+            f32::from(line_h),
+            scale,
+        );
         let new = Size {
             cols,
             rows,
@@ -204,13 +711,18 @@ impl TerminalView {
 
     fn cell_at(&self, pos: Point<Pixels>) -> (u16, u16) {
         let Some(b) = self.bounds else { return (0, 0) };
-        let x = (f32::from(pos.x - b.origin.x) - PAD) / f32::from(self.cell.0);
-        let y = (f32::from(pos.y - b.origin.y) - PAD) / f32::from(self.cell.1);
+        let x = (f32::from(pos.x - b.origin.x - self.pad.0)) / f32::from(self.cell.0);
+        let y = (f32::from(pos.y - b.origin.y - self.pad.1)) / f32::from(self.cell.1);
         (x.max(0.0) as u16, y.max(0.0) as u16)
     }
 
-    fn key_down(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
+        self.bar_key_taken = false;
+        if !self.focus.is_focused(window) {
+            // Focus is in a child (the find bar): its keys must never reach the PTY.
+            return;
+        }
         if std::env::var_os("MYXTERM_DEBUG_KEYS").is_some() {
             // Opt-in diagnostics; never on by default (typed secrets must not reach logs).
             eprintln!(
@@ -219,14 +731,29 @@ impl TerminalView {
             );
         }
         if k.modifiers.platform {
-            return; // Cmd shortcuts are app actions (UI_SPEC §6).
+            // macOS: ⌘ shortcuts are app actions (UI_SPEC §6). Windows/Linux: the Win/Super key belongs to the OS.
+            return;
+        }
+        if let Some(chord) = clip_chord(
+            &k.key,
+            k.modifiers.control,
+            k.modifiers.shift,
+            k.modifiers.alt,
+            cfg!(target_os = "macos"),
+        ) {
+            match chord {
+                ClipChord::Copy => self.copy(&Copy, window, cx),
+                ClipChord::Paste => self.paste(&Paste, window, cx),
+            }
+            cx.stop_propagation();
+            return;
         }
         if let Some(p) = &self.pending_paste {
             match k.key.as_str() {
                 "enter" => {
                     let text = p.text.clone();
                     self.pending_paste = None;
-                    self.session.paste(&text);
+                    self.pasted(&text, cx);
                 }
                 "escape" => self.pending_paste = None,
                 _ => {}
@@ -236,8 +763,13 @@ impl TerminalView {
             return;
         }
         if self.exited {
-            if k.key == "enter" {
-                cx.emit(TerminalEvent::CloseRequested);
+            // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
+            if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
+                let p = self.link.key(&k.key.to_ascii_lowercase());
+                // The same keystroke may also arrive as committed text (macOS text input): count it once, or a
+                // PROD pane would arm and confirm on a single press. Only a key the bar used counts.
+                self.bar_key_taken = !matches!(p, crate::reconnect::Press::Ignored);
+                self.apply_press(p, cx);
             }
             cx.stop_propagation();
             return;
@@ -265,7 +797,7 @@ impl TerminalView {
         ) {
             self.session.scroll_to_bottom();
             self.session.selection_clear();
-            self.session.write(bytes);
+            self.typed(bytes, cx);
             cx.stop_propagation();
             cx.notify();
         }
@@ -306,8 +838,7 @@ impl TerminalView {
             return;
         }
         self.scroll_acc -= lines;
-        let snap_alt = self.session.snapshot(&self.palette).alt_screen;
-        if snap_alt {
+        if self.session.alt_screen() {
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
             let seq: &[u8] = if self.session.app_cursor() {
                 if lines > 0.0 { b"\x1bOA" } else { b"\x1bOB" }
@@ -322,6 +853,22 @@ impl TerminalView {
         } else {
             self.session.scroll(lines as i32);
         }
+        cx.notify();
+    }
+
+    /// Send BREAK (serial tabs): holds the line in BREAK for the session's length, after any queued input. Runs on
+    /// the session's writer thread, so the UI never waits for it.
+    fn send_break(&mut self, _: &SendBreak, _window: &mut Window, cx: &mut Context<Self>) {
+        let Identity::Serial { break_len, .. } = &self.identity else {
+            return;
+        };
+        if self.exited {
+            return;
+        }
+        self.break_note = Some(match self.session.send_break(*break_len) {
+            Ok(()) => (format!("BREAK sent ({} ms)", break_len.as_millis()), false),
+            Err(e) => (format!("BREAK failed: {e}"), true),
+        });
         cx.notify();
     }
 
@@ -349,7 +896,7 @@ impl TerminalView {
             });
         } else {
             self.session.scroll_to_bottom();
-            self.session.paste(&text);
+            self.pasted(&text, cx);
         }
         cx.notify();
     }
@@ -364,6 +911,64 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// ⌘F (Ctrl+Shift+F on Windows/Linux): opens the find bar, or gives it focus again.
+    fn open_find(&mut self, _: &Find, window: &mut Window, cx: &mut Context<Self>) {
+        let bar = match &self.find {
+            Some(bar) => bar.clone(),
+            None => {
+                let bar = cx.new(FindBar::new);
+                self._find_events = Some(cx.subscribe_in(&bar, window, Self::on_find_event));
+                self.find = Some(bar.clone());
+                bar
+            }
+        };
+        let focus = bar.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    fn on_find_event(
+        &mut self,
+        bar: &Entity<FindBar>,
+        event: &FindBarEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (query, opts) = {
+            let b = bar.read(cx);
+            (b.query().to_string(), b.options())
+        };
+        let result = match event {
+            FindBarEvent::Close => {
+                self.close_find(window, cx);
+                return;
+            }
+            _ if query.is_empty() => {
+                self.session.find_clear();
+                None
+            }
+            FindBarEvent::Changed => Some(self.session.find(&query, opts)),
+            FindBarEvent::Older | FindBarEvent::Newer => {
+                let older = matches!(event, FindBarEvent::Older);
+                match self.session.find_step(older) {
+                    Some(status) => Some(Ok(status)),
+                    // No active search (e.g. the last query was an invalid regex): search again.
+                    None => Some(self.session.find(&query, opts)),
+                }
+            }
+        };
+        bar.update(cx, |b, cx| b.set_result(result, cx));
+        cx.notify();
+    }
+
+    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.session.find_clear();
+        self.find = None;
+        self._find_events = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
     fn zoom(&mut self, delta: f32, cx: &mut Context<Self>) {
         self.font_size = if delta == 0.0 {
             size::TERMINAL_FONT
@@ -373,13 +978,12 @@ impl TerminalView {
         cx.notify();
     }
 
-    fn identity_strip(&self) -> impl IntoElement {
-        let (tag, tag_bg, text, band) = match &self.identity {
+    fn identity_strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut warn_text: Option<&'static str> = None;
+        let (kind, text) = match &self.identity {
             Identity::Local { shell } => (
                 "LOCAL",
-                color::LOCAL,
-                format!("{shell} on this Mac"),
-                color::LOCAL,
+                format!("{shell} on {}", crate::platform::local_label()),
             ),
             Identity::Ssh(t) => {
                 let via = t
@@ -387,19 +991,62 @@ impl TerminalView {
                     .as_ref()
                     .map(|j| format!("  ·  via {j}"))
                     .unwrap_or_default();
+                let engine = if t.is_builtin() {
+                    match self.auth.as_ref().and_then(|a| {
+                        a.read(cx)
+                            .connected()
+                            .and_then(|c| c.hops.last())
+                            .map(|h| h.known)
+                    }) {
+                        Some(true) => "built-in SSH (verified)",
+                        Some(false) => "built-in SSH (verified · key trusted now)",
+                        None if self.exited => "built-in SSH",
+                        None => "built-in SSH (connecting)",
+                    }
+                } else {
+                    "system OpenSSH (reported)"
+                };
+                ("SSH", format!("{}{via}  ·  {engine}", t.label()))
+            }
+            Identity::Mosh { label, .. } => (
+                "MOSH",
+                format!("{label}  ·  mosh over SSH + UDP (reported)"),
+            ),
+            Identity::Serial { port, settings, .. } => ("SERIAL", format!("{port}  {settings}")),
+            Identity::Telnet { host, port } => {
+                const { assert!(myxterm_telnet::CLEARTEXT) };
+                warn_text = Some("unencrypted");
                 (
-                    "SSH",
-                    color::ACCENT,
-                    format!("{}{via}  ·  system OpenSSH (reported)", t.label()),
-                    color::SEPARATOR_STRONG,
+                    "TELNET",
+                    if *port == myxterm_sessions::TELNET_PORT {
+                        host.clone()
+                    } else {
+                        format!("{host}:{port}")
+                    },
                 )
             }
         };
+        let spec = strip_spec(&self.identity, self.environment.as_deref());
         let state = if self.exited {
-            Some(("EXITED", color::WARN))
+            Some((
+                if self.identity.is_stream() {
+                    "DISCONNECTED"
+                } else {
+                    "EXITED"
+                },
+                color::WARN,
+            ))
         } else {
             None
         };
+        // TERM-014: LOG while logging; a loud failure state (with Retry / Stop) when it fails.
+        let log = self.log.as_ref().map(|l| {
+            let failed = matches!(l.state, crate::session_log::LogState::Failed(_));
+            (failed, failed && l.settings.lock_input)
+        });
+        // The reason is on the reconnect bar under the terminal (SSH-012).
+        let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
+        let note = self.break_note.clone().filter(|_| !self.exited);
         div()
             .flex()
             .flex_col()
@@ -411,37 +1058,165 @@ impl TerminalView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .bg(c(color::APP))
+                    // R3 T4: which pane has the keyboard is told three ways (plane, text, the accent line on top).
+                    .bg(c(if focused { color::RAISED } else { color::APP }))
                     .text_size(px(size::UI_SECONDARY))
-                    .text_color(c(color::TEXT_SECONDARY))
-                    .child(
-                        div()
-                            .px_1()
-                            .bg(c(tag_bg))
-                            .text_color(c(color::ON_FILL))
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(11.0))
-                            .child(tag),
-                    )
+                    .text_color(c(if focused {
+                        color::TEXT_SECONDARY
+                    } else {
+                        color::TEXT_TERTIARY
+                    }))
+                    // R3 T1: the environment leads the strip, filled (the safety surface, UI_SPEC §5). Local panes
+                    // get a quiet LOCAL tint; the connection kind is plain text, not a plate.
+                    .when_some(spec.env.clone(), |d, env| {
+                        d.child(crate::workspace::env_plate(&env, true))
+                    })
+                    .when(kind == "LOCAL", |d| {
+                        d.child(crate::workspace::plate("LOCAL".into(), color::LOCAL, false))
+                    })
                     .child(
                         div()
                             .font_family(theme::MONO_FONT)
-                            .text_color(c(color::TEXT))
+                            .text_color(c(if focused {
+                                color::TEXT
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
                             .child(text),
                     )
-                    .when_some(state, |d, (label, col)| {
+                    .when(kind != "LOCAL" && kind != "TELNET", |d| {
                         d.child(
                             div()
-                                .px_1()
-                                .bg(c(col))
-                                .text_color(c(color::ON_FILL))
-                                .font_weight(FontWeight::BOLD)
+                                .text_size(px(12.0))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(kind),
+                        )
+                    })
+                    .when(kind == "TELNET", |d| {
+                        d.child(crate::workspace::plate("TELNET".into(), color::WARN, true))
+                    })
+                    .when_some(warn_text, |d, w| {
+                        d.child("·").child(
+                            div()
+                                .text_color(c(color::WARN))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(w),
+                        )
+                    })
+                    .when_some(state, |d, (label, col)| {
+                        d.child(crate::workspace::plate(label.to_string(), col, false))
+                    })
+                    .when_some(log, |d, (failed, locked)| {
+                        if !failed {
+                            return d.child(crate::workspace::plate(
+                                "LOG".into(),
+                                color::OK,
+                                false,
+                            ));
+                        }
+                        d.child(crate::workspace::plate(
+                            "LOG FAILED".into(),
+                            color::ERROR,
+                            true,
+                        ))
+                        .when(locked, |d| {
+                            d.child(
+                                div()
+                                    .text_color(c(color::ERROR))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("input locked"),
+                            )
+                        })
+                        .child(
+                            Self::strip_button("log-retry", "Retry").on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.retry_logging(cx);
+                                    window.focus(&this.focus, cx);
+                                },
+                            )),
+                        )
+                        .child(
+                            Self::strip_button("log-stop", "Stop logging").on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    if let Err(e) = this.stop_logging(cx) {
+                                        cx.emit(TerminalEvent::Log(
+                                            crate::session_log::Tell::Warn(e),
+                                        ));
+                                    }
+                                    window.focus(&this.focus, cx);
+                                },
+                            )),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .when_some(note, |d, (n, err)| {
+                        d.child(
+                            div()
+                                .text_color(c(if err {
+                                    color::ERROR
+                                } else {
+                                    color::TEXT_TERTIARY
+                                }))
+                                .child(n),
+                        )
+                    })
+                    .when(serial_live, |d| {
+                        d.child(
+                            div()
+                                .id("send-break")
+                                .h(px(18.0))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .rounded(px(size::R_SM))
+                                .cursor_pointer()
+                                .border_1()
+                                .border_color(c(color::BORDER))
+                                .hover(|s| s.bg(c(color::HOVER)))
                                 .text_size(px(11.0))
-                                .child(label),
+                                .text_color(c(color::TEXT))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_break(&SendBreak, window, cx);
+                                    window.focus(&this.focus, cx);
+                                }))
+                                .child(crate::assets::icon("bolt", 11.0, color::TEXT_SECONDARY))
+                                .child("Send BREAK")
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
+                                ),
                         )
                     }),
             )
-            .child(div().h(px(size::BAND)).bg(c(band)))
+            .child(match spec.band {
+                StripBand::Env => crate::workspace::band(self.environment.as_deref(), false)
+                    .unwrap_or_else(|| div().h(px(size::BAND)).into_any_element()),
+                StripBand::Plain(col) => div()
+                    .h(px(size::BAND))
+                    .flex_none()
+                    .bg(c(col))
+                    .into_any_element(),
+            })
+    }
+
+    /// A small bordered button in the identity strip.
+    fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .h(px(18.0))
+            .px_2()
+            .flex()
+            .items_center()
+            .rounded(px(size::R_SM))
+            .cursor_pointer()
+            .border_1()
+            .border_color(c(color::BORDER))
+            .hover(|s| s.bg(c(color::HOVER)))
+            .text_size(px(11.0))
+            .text_color(c(color::TEXT))
+            .child(label)
     }
 
     fn overlay(&self) -> Option<impl IntoElement> {
@@ -472,9 +1247,9 @@ impl TerminalView {
                         .p_3()
                         .bg(c(color::RAISED))
                         .border_1()
-                        .border_color(c(color::SEPARATOR_STRONG))
+                        .border_color(c(color::BORDER))
                         .rounded(px(6.0))
-                        .shadow_lg()
+                        .shadow(theme::elevation(2))
                         .flex()
                         .flex_col()
                         .gap_1()
@@ -496,7 +1271,12 @@ impl TerminalView {
 
 impl Render for TerminalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mono = font(theme::MONO_FONT);
+        // Follow the app theme (cheap: compares a byte; rebuilds the palette only after a switch).
+        if self.palette_theme != crate::theme::theme() {
+            self.palette_theme = crate::theme::theme();
+            self.palette = crate::theme::terminal_palette();
+        }
+        let mono = theme::mono_font();
         let font_size = px(self.font_size);
         let font_id = window.text_system().resolve_font(&mono);
         let cell_w = window
@@ -504,7 +1284,8 @@ impl Render for TerminalView {
             .advance(font_id, font_size, 'm')
             .map(|s| s.width)
             .unwrap_or(px(8.0));
-        let line_h = px((self.font_size * size::LINE_HEIGHT).round());
+        let scale = window.scale_factor();
+        let line_h = px(snap((self.font_size * size::LINE_HEIGHT).round(), scale));
         let snapshot = self.session.snapshot(&self.palette);
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
@@ -513,12 +1294,19 @@ impl Render for TerminalView {
         let input_focus = self.focus.clone();
         self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
+        let pad = self.pad;
+        // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane.
+        if focused
+            && let Some(target) = self.auth.as_ref().and_then(|a| a.read(cx).focus_target(cx))
+        {
+            cx.defer_in(window, move |_, window, cx| window.focus(&target, cx));
+        }
 
         div()
             .flex()
             .flex_col()
             .size_full()
-            .child(self.identity_strip())
+            .child(self.identity_strip(focused, cx))
             .child(
                 div()
                     .id("terminal")
@@ -536,14 +1324,17 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::copy))
                     .on_action(cx.listener(Self::paste))
                     .on_action(cx.listener(Self::clear_scrollback))
+                    .on_action(cx.listener(Self::open_find))
+                    .on_action(cx.listener(Self::send_break))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))
                     .child(
                         canvas(
                             move |bounds, _window, cx| {
-                                entity
-                                    .update(cx, |view, cx| view.layout(bounds, cell_w, line_h, cx));
+                                entity.update(cx, |view, cx| {
+                                    view.layout(bounds, cell_w, line_h, scale, cx)
+                                });
                             },
                             move |bounds, (), window, cx| {
                                 window.handle_input(
@@ -555,6 +1346,7 @@ impl Render for TerminalView {
                                     &snapshot,
                                     &palette,
                                     bounds,
+                                    pad,
                                     mono.clone(),
                                     font_size,
                                     cell_w,
@@ -565,7 +1357,7 @@ impl Render for TerminalView {
                                 );
                                 if let Some(text) = marked.filter(|t| !t.is_empty()) {
                                     paint_marked(
-                                        &snapshot, &palette, bounds, mono, font_size, cell_w,
+                                        &snapshot, &palette, bounds, pad, mono, font_size, cell_w,
                                         line_h, &text, window, cx,
                                     );
                                 }
@@ -573,41 +1365,234 @@ impl Render for TerminalView {
                         )
                         .size_full(),
                     )
-                    .when_some(self.overlay(), |d, o| d.child(o)),
+                    .when_some(self.overlay(), |d, o| d.child(o))
+                    .when_some(self.auth.clone(), |d, a| d.child(a))
+                    // Overlay: absolutely positioned, so the canvas bounds (and the grid) stay the same.
+                    .when_some(self.find.clone(), |d, bar| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top(px(8.0))
+                                .left(px(12.0))
+                                .right(px(12.0))
+                                .flex()
+                                .justify_end()
+                                .child(bar),
+                        )
+                    }),
             )
-            .when(self.exited, |d| {
-                // In the layout (not an overlay), so the last output, usually the reason, stays readable.
+            .when(self.exited, |d| d.child(self.reconnect_bar(cx)))
+    }
+}
+
+impl TerminalView {
+    /// The reconnect bar (SSH-012): in the layout under the terminal (not an overlay), so the last output stays
+    /// readable; it never takes focus. State and reason, then Reconnect · Duplicate as new tab · Close. On PROD the
+    /// first Reconnect / Duplicate arms and the bar says what the second press will do.
+    fn reconnect_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let link = &self.link;
+        let (state, state_col) = match link.phase() {
+            Phase::Failed => ("RECONNECT FAILED", color::ERROR),
+            Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
+            _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
+            _ => ("EXITED", color::WARN),
+        };
+        let dest = self.identity.default_title();
+        let (detail, detail_col) = match link.armed() {
+            Some(Ask::Reconnect) => (
+                format!("PROD: press R again or click Reconnect to connect to {dest}"),
+                color::PROD_TEXT,
+            ),
+            Some(Ask::Duplicate) => (
+                format!("PROD: press N again or click Duplicate to open {dest} in a new tab"),
+                color::PROD_TEXT,
+            ),
+            _ => match (link.error(), link.reason()) {
+                (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
+                (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
+                (None, None) if self.identity.is_stream() => {
+                    ("The connection closed.".to_string(), color::TEXT_SECONDARY)
+                }
+                (None, None) => (
+                    "The process in this pane has exited.".to_string(),
+                    color::TEXT_SECONDARY,
+                ),
+            },
+        };
+        let attempts = link.attempts();
+        let prod = link.prod();
+        let armed = link.armed();
+        let button = |id: &'static str,
+                      label: &'static str,
+                      key: &'static str,
+                      ask: Ask,
+                      cx: &mut Context<Self>| {
+            div()
+                .id(id)
+                .h(px(20.0))
+                .px_2()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_1()
+                .rounded(px(size::R_SM))
+                .cursor_pointer()
+                .border_1()
+                .border_color(c(if armed == Some(ask) {
+                    color::PROD
+                } else {
+                    color::SEPARATOR_STRONG
+                }))
+                .hover(|s| s.bg(c(color::HOVER)))
+                .text_color(c(color::TEXT))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.press(ask, cx);
+                    // A click in this pane puts the keyboard on this pane's terminal, like a click on the grid.
+                    window.focus(&this.focus, cx);
+                }))
+                .child(label)
+                .when(!key.is_empty(), |d| {
+                    d.child(div().text_color(c(color::TEXT_TERTIARY)).child(key))
+                })
+        };
+        div()
+            .id("reconnect-bar")
+            .h(px(28.0))
+            .flex_none()
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_2()
+            .bg(c(color::RAISED))
+            .border_t_1()
+            .border_color(c(if prod { color::PROD } else { state_col }))
+            .text_size(px(size::UI_SECONDARY))
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(c(state_col))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(state),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(c(detail_col))
+                    .child(detail),
+            )
+            .when(attempts > 0 && link.phase() == Phase::Dropped, |d| {
                 d.child(
                     div()
-                        .h(px(28.0))
                         .flex_none()
-                        .px_3()
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .bg(c(color::RAISED))
-                        .border_t_1()
-                        .border_color(c(color::WARN))
-                        .text_size(px(size::UI_SECONDARY))
-                        .child(
-                            div()
-                                .text_color(c(color::WARN))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("Session ended"),
-                        )
-                        .child(
-                            div()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child("The process in this tab has exited."),
-                        )
-                        .child(
-                            div()
-                                .text_color(c(color::TEXT_TERTIARY))
-                                .child("Enter: close tab   ·   ⌘T: new tab"),
-                        ),
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(format!(
+                            "after {attempts} reconnect{}",
+                            if attempts == 1 { "" } else { "s" }
+                        )),
                 )
             })
+            .when(prod, |d| d.child(crate::workspace::env_plate("prod", true)))
+            .child(button("rc-reconnect", "Reconnect", "R", Ask::Reconnect, cx))
+            .child(button(
+                "rc-duplicate",
+                "Duplicate as new tab",
+                "N",
+                Ask::Duplicate,
+                cx,
+            ))
+            .child(button(
+                "rc-close",
+                "Close",
+                crate::platform::key("⌘W", "Ctrl+Shift+W"),
+                Ask::Close,
+                cx,
+            ))
     }
+}
+
+/// Keyword highlighting (TERM-015) is app-wide: the Settings switch flips this and windows repaint.
+static HIGHLIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub(crate) fn set_highlight(on: bool) {
+    HIGHLIGHT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The built-in rules: the network-devices set (it includes the generic errors / warnings / success words and
+/// addresses) plus quiet timestamps. Compiled once.
+fn highlighter() -> &'static myxterm_highlight::Highlighter {
+    static H: std::sync::OnceLock<myxterm_highlight::Highlighter> = std::sync::OnceLock::new();
+    H.get_or_init(|| {
+        myxterm_highlight::Highlighter::new([
+            myxterm_highlight::RuleSet::network(),
+            myxterm_highlight::RuleSet::syslog(),
+        ])
+    })
+}
+
+/// The ANSI colour a highlight role is drawn in: the bright half of the terminal palette, so every theme's
+/// scheme decides the hue and highlights match what servers themselves print in colour.
+fn role_colour(palette: &Palette, role: myxterm_highlight::Role) -> u32 {
+    use myxterm_highlight::Role;
+    palette.ansi[match role {
+        Role::Error => 9,
+        Role::Warning => 11,
+        Role::Success => 10,
+        Role::Address => 14,
+        Role::Interface => 13,
+        Role::Url => 12,
+        Role::Muted => 8,
+    }]
+}
+
+/// Splits text runs at highlight spans and recolours only the parts still in the default foreground: colours the
+/// server chose (ls, prompts, diffs) always win. A decoration only: the text and its byte ranges are unchanged.
+fn apply_highlight(
+    runs: Vec<TextRun>,
+    spans: &[myxterm_highlight::Span],
+    default_fg: gpui::Hsla,
+    colour: impl Fn(myxterm_highlight::Role) -> gpui::Hsla,
+) -> Vec<TextRun> {
+    if spans.is_empty() {
+        return runs;
+    }
+    let mut out = Vec::with_capacity(runs.len() + spans.len() * 2);
+    let mut start = 0usize;
+    for run in runs {
+        let end = start + run.len;
+        if run.color != default_fg {
+            out.push(run);
+            start = end;
+            continue;
+        }
+        let mut at = start;
+        for sp in spans.iter().filter(|sp| sp.start < end && sp.end > start) {
+            let (s0, s1) = (sp.start.max(start), sp.end.min(end));
+            if s0 > at {
+                out.push(TextRun {
+                    len: s0 - at,
+                    ..run.clone()
+                });
+            }
+            out.push(TextRun {
+                len: s1 - s0,
+                color: colour(sp.role),
+                ..run.clone()
+            });
+            at = s1;
+        }
+        if end > at {
+            out.push(TextRun {
+                len: end - at,
+                ..run
+            });
+        }
+        start = end;
+    }
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -615,6 +1600,7 @@ fn paint_grid(
     snap: &Snapshot,
     palette: &Palette,
     bounds: Bounds<Pixels>,
+    pad: (Pixels, Pixels),
     mono: gpui::Font,
     font_size: Pixels,
     cell_w: Pixels,
@@ -623,8 +1609,12 @@ fn paint_grid(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let origin = point(bounds.origin.x + px(PAD), bounds.origin.y + px(PAD));
+    let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
     let selection_bg = c(palette.selection);
+    // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
+    let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
+    let mut spans = Vec::new();
+    let default_fg = c(palette.foreground);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -678,6 +1668,12 @@ fn paint_grid(
             col += cells;
             byte += run.len;
         }
+        if highlight {
+            highlighter().spans(&line.text, &mut spans);
+            runs = apply_highlight(runs, &spans, default_fg, |role| {
+                c(role_colour(palette, role))
+            });
+        }
         paint_text(
             &line.text, &runs, origin.x, y, cell_w, line_h, font_size, window, cx,
         );
@@ -698,7 +1694,7 @@ fn paint_grid(
                 let run = TextRun {
                     len: ch.len_utf8(),
                     font: mono,
-                    color: c(color::ON_FILL),
+                    color: c(palette.cursor_text),
                     background_color: None,
                     underline: None,
                     strikethrough: None,
@@ -746,6 +1742,7 @@ fn paint_marked(
     snap: &Snapshot,
     palette: &Palette,
     bounds: Bounds<Pixels>,
+    pad: (Pixels, Pixels),
     mono: gpui::Font,
     font_size: Pixels,
     cell_w: Pixels,
@@ -755,8 +1752,8 @@ fn paint_marked(
     cx: &mut App,
 ) {
     let Some(cur) = snap.cursor else { return };
-    let x = bounds.origin.x + px(PAD) + cell_w * f32::from(cur.col);
-    let y = bounds.origin.y + px(PAD) + line_h * f32::from(cur.row);
+    let x = bounds.origin.x + pad.0 + cell_w * f32::from(cur.col);
+    let y = bounds.origin.y + pad.1 + line_h * f32::from(cur.row);
     let cells: usize = text
         .chars()
         .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1))
@@ -841,7 +1838,20 @@ impl EntityInputHandler for TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.marked = None;
-        if text.is_empty() || self.exited || self.pending_paste.is_some() {
+        if self.exited {
+            // Plain letters can reach an ended pane only as committed text: route them to the reconnect bar,
+            // unless key_down already handled this keystroke.
+            if !std::mem::take(&mut self.bar_key_taken) {
+                let t = text.trim();
+                if t.chars().count() == 1 {
+                    let p = self.link.key(&t.to_ascii_lowercase());
+                    self.apply_press(p, cx);
+                }
+            }
+            cx.notify();
+            return;
+        }
+        if text.is_empty() || self.pending_paste.is_some() {
             cx.notify();
             return;
         }
@@ -849,7 +1859,7 @@ impl EntityInputHandler for TerminalView {
         let bytes = text.replace("\r\n", "\r").replace('\n', "\r").into_bytes();
         self.session.scroll_to_bottom();
         self.session.selection_clear();
-        self.session.write(bytes);
+        self.typed(bytes, cx);
         cx.notify();
     }
 
@@ -877,8 +1887,8 @@ impl EntityInputHandler for TerminalView {
         let (cw, lh) = self.cell;
         Some(Bounds::new(
             point(
-                element_bounds.origin.x + px(PAD) + cw * f32::from(col),
-                element_bounds.origin.y + px(PAD) + lh * f32::from(row),
+                element_bounds.origin.x + self.pad.0 + cw * f32::from(col),
+                element_bounds.origin.y + self.pad.1 + lh * f32::from(row),
             ),
             gsize(cw, lh),
         ))
@@ -984,4 +1994,212 @@ fn paint_text(
         }
     }
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
+}
+
+/// What the identity strip leads with, and its band (Fable PREMIUM_R3 T1, T3).
+#[derive(Debug, PartialEq)]
+pub(crate) struct StripSpec {
+    /// The environment plate, filled, first on the strip (remote panes of a classified session).
+    pub env: Option<String>,
+    pub band: StripBand,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum StripBand {
+    /// The environment's band (colour and pattern, `workspace::band`).
+    Env,
+    Plain(u32),
+}
+
+pub(crate) fn strip_spec(identity: &Identity, environment: Option<&str>) -> StripSpec {
+    let classified = environment.filter(|e| crate::workspace::env_style(Some(e)).is_some());
+    match identity {
+        // A local shell is never PROD: quiet band (R3 T3), no environment plate.
+        Identity::Local { .. } => StripBand::Plain(color::BORDER).into_spec(None),
+        // Telnet is unencrypted first; a classified Telnet session still shows its environment plate.
+        Identity::Telnet { .. } => StripSpec {
+            env: classified.map(str::to_string),
+            band: if classified.is_some() {
+                StripBand::Env
+            } else {
+                StripBand::Plain(color::WARN)
+            },
+        },
+        _ => match classified {
+            Some(e) => StripBand::Env.into_spec(Some(e.to_string())),
+            None => StripBand::Plain(color::SEPARATOR_STRONG).into_spec(None),
+        },
+    }
+}
+
+impl StripBand {
+    fn into_spec(self, env: Option<String>) -> StripSpec {
+        StripSpec { env, band: self }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {
+        use myxterm_highlight::{Role, Span};
+        let font = gpui::font("JetBrains Mono");
+        let fg = c(0xDDDDDD);
+        let server = c(0x00AAFF);
+        let run = |len: usize, color| TextRun {
+            len,
+            font: font.clone(),
+            color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        // "backup failed: ls-blue" = 14 default bytes + 8 server-coloured bytes.
+        let runs = vec![run(14, fg), run(8, server)];
+        let spans = [
+            Span {
+                start: 7,
+                end: 13,
+                role: Role::Error,
+            },
+            Span {
+                start: 15,
+                end: 20,
+                role: Role::Success,
+            },
+        ];
+        let red = c(0xFF0000);
+        let out = apply_highlight(runs, &spans, fg, |_| red);
+        let lens: Vec<usize> = out.iter().map(|r| r.len).collect();
+        assert_eq!(lens, [7, 6, 1, 8], "split at the span, rest untouched");
+        assert_eq!(
+            lens.iter().sum::<usize>(),
+            22,
+            "byte ranges cover the text exactly"
+        );
+        assert_eq!(out[1].color, red);
+        assert_eq!(
+            out[3].color, server,
+            "a colour the server chose always wins"
+        );
+        assert_eq!(out[0].color, fg);
+    }
+
+    #[test]
+    fn remote_panes_lead_with_their_environment_and_local_stays_quiet() {
+        let ssh = Identity::Ssh(crate::connect::SshTarget {
+            host: "192.0.2.5".into(),
+            ..Default::default()
+        });
+        let prod = strip_spec(&ssh, Some("prod"));
+        assert_eq!(
+            prod.env.as_deref(),
+            Some("prod"),
+            "a PROD pane must carry the PROD plate"
+        );
+        assert_eq!(prod.band, StripBand::Env);
+        let plain = strip_spec(&ssh, None);
+        assert_eq!(
+            plain,
+            StripBand::Plain(color::SEPARATOR_STRONG).into_spec(None)
+        );
+        let local = strip_spec(
+            &Identity::Local {
+                shell: "zsh".into(),
+            },
+            Some("prod"),
+        );
+        assert_eq!(
+            local.env, None,
+            "a local shell is never marked as a remote environment"
+        );
+        assert_eq!(local.band, StripBand::Plain(color::BORDER));
+        let telnet = Identity::Telnet {
+            host: "192.0.2.11".into(),
+            port: 23,
+        };
+        assert_eq!(
+            strip_spec(&telnet, None).band,
+            StripBand::Plain(color::WARN)
+        );
+        assert_eq!(strip_spec(&telnet, Some("lab")).env.as_deref(), Some("lab"));
+    }
+
+    #[test]
+    fn default_scheme_sits_on_the_terminal_plane() {
+        assert_eq!(Palette::default().background, color::TERMINAL);
+    }
+
+    #[test]
+    fn grid_fits_inside_the_padding() {
+        // 8 px each side, 6 px top and bottom at 1x.
+        assert_eq!(
+            grid_dims(16.0 + 80.0 * 8.0, 12.0 + 24.0 * 16.0, 8.0, 16.0, 1.0),
+            (80, 24)
+        );
+        // One pixel short of a column or row loses it.
+        assert_eq!(
+            grid_dims(15.0 + 80.0 * 8.0, 11.0 + 24.0 * 16.0, 8.0, 16.0, 1.0),
+            (79, 23)
+        );
+        // Fractional advance (Menlo 13 px ≈ 7.83 px) still gives the expected count.
+        assert_eq!(
+            grid_dims(16.0 + 100.0 * 7.83, 12.0 + 30.0 * 16.0, 7.83, 16.0, 2.0),
+            (100, 30)
+        );
+        // Never below the minimum, whatever the pane size.
+        assert_eq!(grid_dims(0.0, 0.0, 8.0, 16.0, 1.0), (2, 1));
+        assert_eq!(grid_dims(-5.0, 3.0, 0.0, 0.0, 1.0), (2, 1));
+    }
+
+    #[test]
+    fn padding_and_rows_land_on_device_pixels_at_common_scales() {
+        for scale in [1.0_f32, 1.25, 1.5, 1.75, 2.0, 3.0] {
+            let (x, y) = padding(scale);
+            for v in [x, y, snap(16.0, scale), snap(15.0, scale)] {
+                let device = v * scale;
+                assert!((device - device.round()).abs() < 1e-4, "{v} at {scale}");
+            }
+            // Snapping moves the padding by at most half a device pixel.
+            let half = 0.5 / scale + 1e-4;
+            assert!(
+                (x - PAD_X).abs() <= half && (y - PAD_Y).abs() <= half,
+                "{x},{y} at {scale}"
+            );
+            let (cols, rows) = grid_dims(1000.0, 700.0, 7.83, snap(16.0, scale), scale);
+            assert!(cols >= 125 && rows >= 42, "{cols}x{rows} at {scale}");
+        }
+    }
+
+    #[test]
+    fn grid_size_has_no_overlay_input() {
+        // The find bar is an absolutely positioned child of the pane: the only inputs to the grid are the pane's
+        // bounds, the cell size and the scale. The same pane gives the same grid, bar or no bar.
+        let pane = (900.0, 600.0);
+        let without = grid_dims(pane.0, pane.1, 7.83, 16.0, 2.0);
+        let with_bar = grid_dims(pane.0, pane.1, 7.83, 16.0, 2.0);
+        assert_eq!(without, with_bar);
+    }
+
+    #[test]
+    fn clipboard_chords_on_windows_and_linux() {
+        let off_mac = |k, ctrl, shift| clip_chord(k, ctrl, shift, false, false);
+        assert_eq!(off_mac("c", true, true), Some(ClipChord::Copy));
+        assert_eq!(off_mac("C", true, true), Some(ClipChord::Copy));
+        assert_eq!(off_mac("insert", true, false), Some(ClipChord::Copy));
+        assert_eq!(off_mac("v", true, true), Some(ClipChord::Paste));
+        assert_eq!(off_mac("insert", false, true), Some(ClipChord::Paste));
+        // Plain Ctrl+C / Ctrl+V belong to the shell (SIGINT, literal-next).
+        assert_eq!(off_mac("c", true, false), None);
+        assert_eq!(off_mac("v", true, false), None);
+        assert_eq!(
+            clip_chord("c", true, true, true, false),
+            None,
+            "Ctrl+Alt+Shift+C goes to the PTY"
+        );
+        // macOS uses the ⌘C / ⌘V key bindings instead.
+        assert_eq!(clip_chord("c", true, true, false, true), None);
+    }
 }

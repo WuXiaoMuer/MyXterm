@@ -30,18 +30,28 @@ recommended option for each open decision. The owner can reverse any of these at
 | 3 | Screen-reader scope | **Reopened by ARCH-001:** decided after bake-off gate 3. If only one platform passes, **Windows (NVDA) first**, since MobaXterm migrants are Windows users. Design: accessible buffer view + coalesced announcements | Claude (autonomy grant) + Fable |
 | 4 | Update checks | **Ask on first run**; undecided = no network calls | Claude (autonomy grant, Fable DES-002) |
 | 5 | Release signing | **Offline signing of `latest.json` by the owner** (one step per release); isolated-CI fallback documented | Claude (autonomy grant); needs owner action at first release |
-| 6 | Repo visibility | **Stays private** until the owner chooses to publish (publishing is never done autonomously). CI stays lean meanwhile: Linux on every PR, macOS/Windows on `main` and labelled PRs | Claude (autonomy grant) |
+| 6 | Repo visibility | **Public since 2026-11-28** (owner: "do the repo public"). Same day: `main` protected (no force-push, no deletion, PR required, checks `ubuntu-24.04`, `cargo-deny`, `secrets` required, admins not enforced so the owner can still merge alone), GitHub secret scanning + push protection, private vulnerability reporting, Dependabot alerts and security updates. History not rewritten (the `174c603` build-output paths stay visible) | Owner |
 | 7 | Trademark | **Deferred to T13.4**; mitigations in NAME_CHECK.md apply now | Claude (autonomy grant) |
 | 8 | About wording | "Free and open source forever" | Owner |
 | 9 | Palette shortcut / concept method | Ctrl+Shift+K; three configurations of one skeleton | Owner |
+| 10 | Hosts start screen (DES-004) | **Pinned Hosts tab is the start screen**; cards use kind icons, not coloured initials (Fable §1.5); demo inventory (`MYXTERM_DEMO=1`, RFC 5737 addresses) for all screenshots | Claude (autonomy grant) + Fable |
+| 11 | Lab testing scope | Only **key-based** access from the dev Mac. Lab passwords are not used by Claude (no password entry into tools, never stored in the repo or memory). No lab device configuration changes | Claude (autonomy grant) |
+| 12 | cargo-deny vs GPUI (ADR-0002) | Allow exactly the Zed git sources GPUI pins (zed, font-kit, oo7); internal path deps are not wildcards; `unmaintained = "workspace"` (vulnerabilities/unsound/yanked still fail for all crates; transitive unmaintained notices via GPUI reviewed at each re-pin) | Claude (autonomy grant) |
+| 13 | Cross-platform conventions | All OS differences live in `apps/desktop/src/platform.rs`. Shortcuts: ⌘ on macOS, **Ctrl+Shift** on Windows/Linux (plain Ctrl+letter belongs to the shell; matches Windows Terminal / GNOME Terminal), Alt+1…9 for tabs, Shift+Insert / Ctrl+Insert clipboard; local shell = `$SHELL -l` on Unix, PowerShell 7 → Windows PowerShell → `%COMSPEC%` on Windows; ssh = System32\\OpenSSH on Windows | Claude (autonomy grant; owner: "do not forget about windows and linux") |
+| 14 | CI matrix vs private-repo minutes | `ci.yml` (Linux, every PR): fmt, clippy, every test, fast-profile app build + `--version` smoke. `ci-desktop.yml` (main, `ci/**`, `full-ci` label, manual): **macOS arm64** full gate + `MyXterm.app`; **Windows** clippy for all crates, tests for all but the GPUI app (platform-neutral logic, covered on Linux + macOS), app build + smoke. Unsigned 7-day artifacts. Fat-LTO builds only in `release-build.yml` (manual/tags). Linux app enables GPUI `wayland` + `x11`, so deny.toml also allows the wgpu and xim-rs git revisions GPUI pins | Claude (autonomy grant) |
+| 15 | CI billing block (2026-11-28) | **Owner: make the repo public** (free Actions minutes). The owner flips visibility; Claude never does. Pre-public audit below | Owner |
+| 16 | Brand mark (Fable PREMIUM_R2 S4) | Claude drafts three SVG options (`docs/design/logo/`); nothing ships until the owner picks one | Owner |
+| 17 | Next feature after the UI polish | **FTP/FTPS** in the two-panel Commander (FTP_COMMANDER_R1), then the standalone SFTP session kind | Owner |
+| 18 | VNC lab target | Owner named a lab VNC display (address kept out of the repo). Verified 2026-11-28: MyXterm VNC session → Screen Sharing password prompt. Claude never types the VNC password; the owner signs in | Owner |
 
 ## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
+- ~~2026-11-28: GitHub Actions stopped starting jobs (billing)~~: resolved the same day by making the repo public (free minutes).
 - Generate and hold the update-signing root and release keys (needed at T4.4 / first release).
-- Make the repository public, when wanted (unlocks free CI minutes).
+- ~~Make the repository public~~: done 2026-11-28 (see Decision 6). The GitHub Actions billing block no longer applies to a public repo.
 - Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
 - Provide a Windows machine or VM (for manual Windows checks and MobaXterm Home Edition comparisons) when available.
 - Keep myxterm.org auto-renew on (expires 2027-11-27).
-- Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets), only repo size. Without approval, it stays.
+- Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets): repo size, plus local paths with the macOS account name. Without approval, it stays.
 - Optional: open Ghostty.app once by hand (Gatekeeper first-launch check), so its baseline can run.
 
 ## Home lab (owner, 2026-11-27)
@@ -49,3 +59,10 @@ The owner has a home lab with **Linux and Windows machines**. Planned use: (1) s
 the perf gates that hosted runners can't measure (real GPU, latency, cold start, idle power); private repo, so no fork-PR exposure; (2) SSH access from the
 dev Mac for interactive testing (Windows: built-in OpenSSH Server). Details (hostnames, OS versions, GPUs, access method) to be provided by the owner.
 Credentials are never pasted into chat: key-based SSH or runner registration done by the owner.
+
+**2026-11-27 update:** the owner shared lab access details (topology, VMs, rules) in chat. They are kept **out of this repo** (no lab addresses or names
+here). What works from the dev Mac today: the lab is reachable over Tailscale; the KVM lab host accepts the dev Mac's SSH key; the Linux VMs (monitoring,
+database) do **not** yet accept the dev Mac's key. First real-host result: `crates/files/tests/lab.rs` (opt-in, target from `MYXTERM_LAB_SFTP`) passed:
+master 92 ms, SFTP ready 62 ms, 1 MiB upload 52 ms / download 37 ms, byte-exact, remote file removed.
+**Later on 2026-11-27:** the Linux lab VMs (monitoring, database) now accept the dev Mac's key. `lab.rs` passed on both (SFTP ready ~195 ms, 1 MiB
+up 63–76 ms / down 37–50 ms, byte-exact), and a jump-host hop (`-J` via the monitoring VM) works. Network devices are not yet key-enabled (optional).

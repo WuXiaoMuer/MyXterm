@@ -1,0 +1,23 @@
+[package]
+name = "myxterm-sshterm"
+version = "0.1.0"
+publish = false
+description = "MyXterm SSH terminal tabs on the built-in engine: session target to ConnectConfig, Shell as a terminal stream, the in-pane auth broker with stored-credential release, Files over the same connection"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+myxterm-ssh = { path = "../ssh" }
+# The Files engine's channel seam (SFTP over the tab's own connection).
+myxterm-files = { path = "../files" }
+myxterm-terminal = { path = "../terminal" }
+myxterm-vault = { path = "../vault" }
+bytes = "1.7"
+tokio = { version = "1.47", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
+
+[dev-dependencies]
+# The in-process russh test server of crates/ssh (tests/support/mod.rs), included by path.
+russh = "0.65.4"
+tempfile = "3"
+tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync", "process"] }

@@ -3,11 +3,33 @@
 #![forbid(unsafe_code)]
 
 mod about;
+mod app_settings;
+mod assets;
+mod auth_card;
+mod backends;
+mod commander;
 mod connect;
+mod credentials_view;
+mod file_conn;
+mod file_list;
+mod files_auto;
 mod files_panel;
 mod keys;
+mod nettools_view;
+mod palette;
+mod platform;
+mod reconnect;
+mod remote_desktop;
+mod secure_input;
+mod session_editor;
+mod session_log;
+mod session_tree;
+mod shells;
+mod ssh_tab;
 mod terminal_view;
+mod text_input;
 mod theme;
+mod tunnels_view;
 mod workspace;
 
 use gpui::{
@@ -35,7 +57,47 @@ actions!(
         ZoomReset,
         Minimize,
         ToggleSidebar,
-        ToggleFiles
+        ToggleFiles,
+        ToggleFilesAuto,
+        ImportMobaXterm,
+        ImportPutty,
+        ImportSecureCrt,
+        ShowHosts,
+        NewSession,
+        EditSession,
+        DuplicateSession,
+        SessionActions,
+        SplitRight,
+        SplitDown,
+        NextPane,
+        PrevPane,
+        CycleLayout,
+        ToggleMultiInput,
+        Find,
+        OpenCredentials,
+        OpenPalette,
+        OpenTunnels,
+        SendBreak,
+        OpenNetTools,
+        OpenCommander,
+        FocusNextControl,
+        FocusPrevControl,
+        ThemeSystem,
+        ThemeDark,
+        ThemeLight,
+        ThemeHighContrast,
+        ToggleCommandBar,
+        ToggleCommandBarLabels,
+        ShowCommandBar,
+        ReconnectDropped,
+        ToggleLogging,
+        OpenSettings,
+        FocusSessionFilter,
+        NewFolder,
+        TreeUndo,
+        TreeSelectAll,
+        TreeCut,
+        TreePaste
     ]
 );
 
@@ -49,99 +111,226 @@ actions!(
 );
 
 fn bindings(cx: &mut App) {
+    cx.bind_keys(key_bindings());
+}
+
+/// Every app shortcut for this platform (separate from `bindings` so a test can parse them all).
+fn key_bindings() -> Vec<KeyBinding> {
+    use platform::key as k;
+    // macOS: ⌘ shortcuts. Windows/Linux: Ctrl+Shift (plain Ctrl+letter belongs to the shell), like Windows Terminal.
     let mut b = vec![
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-t", NewTab, None),
-        KeyBinding::new("cmd-w", CloseTab, None),
-        KeyBinding::new("cmd-shift-]", NextTab, None),
-        KeyBinding::new("cmd-shift-[", PrevTab, None),
+        KeyBinding::new(k("cmd-q", "ctrl-shift-q"), Quit, None),
+        KeyBinding::new(k("cmd-t", "ctrl-shift-t"), NewTab, None),
+        KeyBinding::new(k("cmd-w", "ctrl-shift-w"), CloseTab, None),
+        KeyBinding::new(k("cmd-shift-]", "ctrl-pagedown"), NextTab, None),
+        KeyBinding::new(k("cmd-shift-[", "ctrl-pageup"), PrevTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
-        KeyBinding::new("cmd-k", QuickConnect, None),
-        KeyBinding::new("cmd-o", QuickConnect, None),
-        KeyBinding::new("cmd-c", Copy, None),
-        KeyBinding::new("cmd-v", Paste, None),
-        KeyBinding::new("cmd-shift-k", ClearScrollback, None),
-        KeyBinding::new("cmd-=", ZoomIn, None),
-        KeyBinding::new("cmd-+", ZoomIn, None),
-        KeyBinding::new("cmd--", ZoomOut, None),
-        KeyBinding::new("cmd-0", ZoomReset, None),
-        KeyBinding::new("cmd-m", Minimize, None),
-        KeyBinding::new("cmd-b", ToggleSidebar, None),
-        KeyBinding::new("cmd-shift-l", ToggleFiles, None),
+        // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O and ⌘⇧P stay as aliases (Fable R3 P4: one box).
+        KeyBinding::new(k("cmd-k", "ctrl-shift-k"), OpenPalette, None),
+        KeyBinding::new(k("cmd-o", "ctrl-shift-o"), OpenPalette, None),
+        KeyBinding::new(k("cmd-c", "ctrl-shift-c"), Copy, None),
+        KeyBinding::new(k("cmd-v", "ctrl-shift-v"), Paste, None),
+        KeyBinding::new(k("cmd-shift-k", "ctrl-alt-k"), ClearScrollback, None),
+        KeyBinding::new(k("cmd-=", "ctrl-="), ZoomIn, None),
+        KeyBinding::new(k("cmd-+", "ctrl-+"), ZoomIn, None),
+        KeyBinding::new(k("cmd--", "ctrl--"), ZoomOut, None),
+        KeyBinding::new(k("cmd-0", "ctrl-0"), ZoomReset, None),
+        KeyBinding::new(k("cmd-b", "ctrl-shift-b"), ToggleSidebar, None),
+        KeyBinding::new(k("cmd-shift-l", "ctrl-shift-l"), ToggleFiles, None),
+        KeyBinding::new(k("cmd-shift-h", "ctrl-shift-h"), ShowHosts, None),
+        KeyBinding::new(k("cmd-n", "ctrl-shift-n"), NewSession, None),
+        KeyBinding::new(k("cmd-e", "ctrl-shift-e"), EditSession, None),
+        // ⌘D / ⌘⇧D split like iTerm2; Windows Terminal uses Alt+Shift+= / Alt+Shift+-.
+        KeyBinding::new(k("cmd-d", "alt-shift-="), SplitRight, None),
+        KeyBinding::new(k("cmd-shift-d", "alt-shift--"), SplitDown, None),
+        KeyBinding::new(k("cmd-]", "alt-]"), NextPane, None),
+        KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
+        KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
+        KeyBinding::new("shift-f10", SessionActions, None),
+        KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
+        // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
+        KeyBinding::new(
+            k("cmd-f", "ctrl-shift-f"),
+            FocusSessionFilter,
+            Some("SessionTree"),
+        ),
+        KeyBinding::new(
+            k("cmd-shift-n", "ctrl-shift-n"),
+            NewFolder,
+            Some("SessionTree"),
+        ),
+        KeyBinding::new(k("cmd-z", "ctrl-z"), TreeUndo, Some("SessionTree")),
+        KeyBinding::new(k("cmd-a", "ctrl-a"), TreeSelectAll, Some("SessionTree")),
+        KeyBinding::new(k("cmd-x", "ctrl-x"), TreeCut, Some("SessionTree")),
+        KeyBinding::new(k("cmd-v", "ctrl-v"), TreePaste, Some("SessionTree")),
+        KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
+        KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
+        // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).
+        KeyBinding::new(
+            "tab",
+            FocusNextControl,
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+        ),
+        KeyBinding::new(
+            "shift-tab",
+            FocusPrevControl,
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+        ),
+        // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
+        KeyBinding::new(
+            k("cmd-alt-b", "ctrl-shift-alt-b"),
+            SendBreak,
+            Some("Terminal"),
+        ),
     ];
+    if platform::IS_MAC {
+        b.push(KeyBinding::new("cmd-m", Minimize, None));
+    } else {
+        // Linux/Windows terminal conventions for the clipboard.
+        b.push(KeyBinding::new("shift-insert", Paste, None));
+        b.push(KeyBinding::new("ctrl-insert", Copy, None));
+    }
+    // ⌘1…⌘9 on macOS; Alt+1…Alt+9 on Windows/Linux (GNOME Terminal, Konsole).
     b.extend([
-        KeyBinding::new("cmd-1", SelectTab1, None),
-        KeyBinding::new("cmd-2", SelectTab2, None),
-        KeyBinding::new("cmd-3", SelectTab3, None),
-        KeyBinding::new("cmd-4", SelectTab4, None),
-        KeyBinding::new("cmd-5", SelectTab5, None),
-        KeyBinding::new("cmd-6", SelectTab6, None),
-        KeyBinding::new("cmd-7", SelectTab7, None),
-        KeyBinding::new("cmd-8", SelectTab8, None),
-        KeyBinding::new("cmd-9", SelectTab9, None),
+        KeyBinding::new(k("cmd-1", "alt-1"), SelectTab1, None),
+        KeyBinding::new(k("cmd-2", "alt-2"), SelectTab2, None),
+        KeyBinding::new(k("cmd-3", "alt-3"), SelectTab3, None),
+        KeyBinding::new(k("cmd-4", "alt-4"), SelectTab4, None),
+        KeyBinding::new(k("cmd-5", "alt-5"), SelectTab5, None),
+        KeyBinding::new(k("cmd-6", "alt-6"), SelectTab6, None),
+        KeyBinding::new(k("cmd-7", "alt-7"), SelectTab7, None),
+        KeyBinding::new(k("cmd-8", "alt-8"), SelectTab8, None),
+        KeyBinding::new(k("cmd-9", "alt-9"), SelectTab9, None),
     ]);
-    cx.bind_keys(b);
+    b
 }
 
 fn menus(cx: &mut App) {
-    cx.set_menus([
-        Menu::new("MyXterm").items([
-            MenuItem::action("About MyXterm", OpenAbout),
-            MenuItem::separator(),
-            MenuItem::os_submenu("Services", SystemMenuType::Services),
-            MenuItem::separator(),
-            MenuItem::action("Quit MyXterm", Quit),
-        ]),
-        Menu::new("Shell").items([
-            MenuItem::action("New Tab", NewTab),
-            MenuItem::action("Connect…", QuickConnect),
-            MenuItem::separator(),
-            MenuItem::action("Close Tab", CloseTab),
-        ]),
-        Menu::new("Edit").items([
-            MenuItem::action("Copy", Copy),
-            MenuItem::action("Paste", Paste),
-            MenuItem::separator(),
-            MenuItem::action("Clear Scrollback", ClearScrollback),
-        ]),
-        Menu::new("View").items([
-            MenuItem::action("Zoom In", ZoomIn),
-            MenuItem::action("Zoom Out", ZoomOut),
-            MenuItem::action("Actual Size", ZoomReset),
-            MenuItem::separator(),
-            MenuItem::action("Toggle Sessions Sidebar", ToggleSidebar),
-            MenuItem::action("Toggle Files Panel", ToggleFiles),
-        ]),
-        Menu::new("Window").items([
-            MenuItem::action("Minimize", Minimize),
-            MenuItem::separator(),
-            MenuItem::action("Show Next Tab", NextTab),
-            MenuItem::action("Show Previous Tab", PrevTab),
-        ]),
-    ]);
+    // The macOS menu bar is generated from the same command table as the command bar, the in-window menus and the
+    // palette (Fable DES-006 F: one table, so they can never disagree).
+    let cmds = palette::commands();
+    let mut menus = vec![Menu::new("MyXterm").items([
+        MenuItem::action("About MyXterm", OpenAbout),
+        MenuItem::separator(),
+        // macOS convention: Settings… (⌘,) lives in the app menu, too (it stays in Tools for the other OSes' menus).
+        MenuItem::action("Settings…", OpenSettings),
+        MenuItem::separator(),
+        MenuItem::os_submenu("Services", SystemMenuType::Services),
+        MenuItem::separator(),
+        MenuItem::action("Quit MyXterm", Quit),
+    ])];
+    for name in palette::MENUS {
+        if name == "Help" {
+            continue; // About is in the app menu on macOS
+        }
+        let items: Vec<MenuItem> = cmds
+            .iter()
+            .filter(|c| c.section == name)
+            .map(|c| MenuItem::Action {
+                name: c.label.into(),
+                action: (c.action)(),
+                os_action: None,
+                checked: false,
+                disabled: false,
+            })
+            .collect();
+        menus.push(Menu::new(name).items(items));
+    }
+    menus.push(Menu::new("Window").items([MenuItem::action("Minimize", Minimize)]));
+    cx.set_menus(menus);
 }
 
+/// Initial window size in logical px. `MYXTERM_WINDOW=WIDTHxHEIGHT` overrides it (used to check narrow-window layouts);
+/// anything unparsable or below the minimum window size falls back to the default.
+fn initial_window_size() -> (f32, f32) {
+    parse_window_size(std::env::var("MYXTERM_WINDOW").ok().as_deref()).unwrap_or((1180.0, 760.0))
+}
+
+fn parse_window_size(v: Option<&str>) -> Option<(f32, f32)> {
+    let (w, h) = v?.trim().split_once(['x', 'X'])?;
+    let (w, h) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
+    (w.is_finite()
+        && h.is_finite()
+        && (480.0..=10_000.0).contains(&w)
+        && (300.0..=10_000.0).contains(&h))
+    .then_some((w, h))
+}
+
+/// Process start, for `MYXTERM_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
+pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
 fn main() {
-    application().run(|cx: &mut App| {
-        bindings(cx);
-        menus(cx);
-        cx.on_action(|_: &Quit, cx| cx.quit());
-        let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("MyXterm".into()),
-                appears_transparent: true,
-                traffic_light_position: Some(point(px(12.0), px(11.0))),
-            }),
-            window_min_size: Some(size(px(480.0), px(300.0))),
-            ..Default::default()
-        };
-        cx.open_window(options, |window, cx| {
-            cx.new(|cx| Workspace::new(window, cx))
-        })
-        .expect("open the main window");
-        cx.activate(true);
-    });
+    STARTED.get_or_init(std::time::Instant::now);
+    // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
+    // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).
+    myxterm_vault::external::capture_launch_session();
+    // Prints and exits before any window or GPU work: CI's launch smoke check (the binary loads and links) on every OS.
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("{} {} ({})", about::NAME, about::version(), about::commit());
+        return;
+    }
+    application()
+        .with_assets(assets::Assets)
+        .run(|cx: &mut App| {
+            // Bundled mono font before the first frame measures any text. A failure only means the per-OS fallback.
+            if let Err(e) = cx.text_system().add_fonts(assets::fonts()) {
+                eprintln!("myxterm: couldn't load the bundled font, using the system mono: {e}");
+            }
+            bindings(cx);
+            text_input::bind_keys(cx);
+            menus(cx);
+            cx.on_action(|_: &Quit, cx| cx.quit());
+            // One main window: closing it (after the live-session guard) quits, on every OS.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
+            let (w, h) = initial_window_size();
+            let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("MyXterm".into()),
+                    // macOS: content under a transparent title bar, traffic lights in the command bar row. Windows
+                    // and Linux keep the OS title bar (Fable DES-006 B1: a hidden one has no caption buttons and no
+                    // drag region unless the app draws them).
+                    appears_transparent: platform::IS_MAC,
+                    traffic_light_position: Some(point(px(12.0), px(10.0))),
+                }),
+                // Linux: ask for server-side decorations; compositors without them (GNOME Wayland) fall back to
+                // client-side, and the top row then draws the window controls itself.
+                window_decorations: (!platform::IS_MAC).then_some(gpui::WindowDecorations::Server),
+                window_min_size: Some(size(px(480.0), px(300.0))),
+                ..Default::default()
+            };
+            cx.open_window(options, |window, cx| {
+                cx.new(|cx| Workspace::new(window, cx))
+            })
+            .expect("open the main window");
+            cx.activate(true);
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    /// `KeyBinding::new` panics on an unparsable keystroke, which would crash the app at launch.
+    #[test]
+    fn every_shortcut_parses_on_this_platform() {
+        assert!(super::key_bindings().len() > 20);
+        assert!(super::text_input::key_bindings().len() > 10);
+    }
+
+    #[test]
+    fn window_size_override_is_validated() {
+        use super::parse_window_size as p;
+        assert_eq!(p(Some("820x560")), Some((820.0, 560.0)));
+        assert_eq!(p(Some(" 1280 X 800 ")), Some((1280.0, 800.0)));
+        assert_eq!(p(Some("100x100")), None, "below the minimum window size");
+        assert_eq!(p(Some("NaNx500")), None);
+        assert_eq!(p(Some("wide")), None);
+        assert_eq!(p(None), None);
+    }
 }

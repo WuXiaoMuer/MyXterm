@@ -1,0 +1,89 @@
+//! Counting-allocator check for the session-log producer on the PTY / stream read path (CLAUDE.md §4): once its
+//! queue buffers have grown, `Tap::observe` allocates nothing on the observing thread. The test's own
+//! `#[global_allocator]` lives in this test binary only.
+
+use myxterm_sessionlog::{Config, Event, Format, Names, Timestamps};
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+struct Counting;
+
+thread_local! {
+    static ALLOCS: Cell<usize> = const { Cell::new(0) };
+}
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let _ = ALLOCS.try_with(|c| c.set(c.get() + 1));
+        // SAFETY: forwarded to the system allocator with the caller's layout.
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: `ptr` came from `System.alloc` with this layout.
+        unsafe { System.dealloc(ptr, layout) }
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new: usize) -> *mut u8 {
+        let _ = ALLOCS.try_with(|c| c.set(c.get() + 1));
+        // SAFETY: forwarded to the system allocator.
+        unsafe { System.realloc(ptr, layout, new) }
+    }
+}
+
+#[global_allocator]
+static GLOBAL: Counting = Counting;
+
+fn allocations(f: impl FnOnce()) -> usize {
+    let before = ALLOCS.with(Cell::get);
+    f();
+    ALLOCS.with(Cell::get) - before
+}
+
+#[test]
+fn observing_allocates_nothing_in_steady_state() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let (tx, rx) = mpsc::channel();
+    let tx = Mutex::new(tx);
+    let cfg = Config {
+        root: dir.path().to_path_buf(),
+        template: "{session}.log".into(),
+        format: Format::Plain,
+        timestamps: Timestamps::Utc,
+        rotate_bytes: None,
+        input_lock: Some(Arc::default()),
+    };
+    let names = Names {
+        session: "alloc".into(),
+        ..Names::default()
+    };
+    let logger = myxterm_sessionlog::start(cfg, names, move |e| {
+        let _ = tx.lock().map(|t| t.send(e));
+    })
+    .expect("start");
+    let mut tap = logger.tap();
+    assert!(matches!(
+        rx.recv_timeout(Duration::from_secs(10)),
+        Ok(Event::Opened { .. })
+    ));
+    let chunk = b"\x1b[01;34mprojects\x1b[0m  \x1b[32mrun.sh\x1b[0m  notes.txt\r\n".repeat(64);
+    // Warm-up: both queue buffers grow to their working size once.
+    for _ in 0..50 {
+        tap.observe(&chunk);
+        tap.observe(b"$ ");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    std::thread::sleep(Duration::from_millis(50));
+    let n = allocations(|| {
+        for _ in 0..500 {
+            tap.observe(&chunk);
+            tap.observe(b"$ ");
+            tap.observe(b"x");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    });
+    assert_eq!(n, 0, "allocations on the observing thread in steady state");
+    assert!(!logger.is_failed());
+    drop(logger);
+}

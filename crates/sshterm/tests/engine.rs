@@ -1,0 +1,607 @@
+//! Built-in-engine SSH tabs against the in-process russh server of crates/ssh: a real `Session` grid on the engine
+//! stream, the UiBroker's cards answered by a fake pane thread, and the stored-credential release rules
+//! (DES-005 §9.11 release-gate tests). Canary secrets are checked against everything a pane, a log or an error
+//! could show.
+
+#[path = "../../ssh/tests/support/mod.rs"]
+mod support;
+
+use myxterm_ssh::{AgentSource, Answer, KnownHosts, PromptKind, PromptKindTag, Secret};
+use myxterm_sshterm::{
+    Ask, Card, CredentialPlan, Failure, HardStop, Hop, Reply, Request, Target, UiBroker, Vault,
+};
+use myxterm_terminal::{Palette, Session, Size};
+use myxterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret as VaultSecret};
+use russh::MethodKind;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use support::{ServerOpts, TestServer, ed25519, host_key_of};
+use tokio::sync::mpsc;
+
+const RIGHT: &str = "right-horse-battery";
+const CANARY: &str = "CANARY-9f27c1-never-shown";
+
+fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !f() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn known_hosts(dir: &Path, server: &TestServer) -> PathBuf {
+    let p = dir.join("known_hosts");
+    std::fs::write(
+        &p,
+        format!(
+            "[127.0.0.1]:{} {}\n",
+            server.port(),
+            server.host_key.to_openssh()
+        ),
+    )
+    .unwrap();
+    p
+}
+
+fn target(server: &TestServer, user: &str, kh: PathBuf) -> Target {
+    let mut t = Target::new(Hop::new("127.0.0.1", server.port(), user), vec![kh]);
+    t.agent = AgentSource::Disabled;
+    t.timeout = Some(Duration::from_secs(10));
+    t
+}
+
+fn password_server(pw: &str) -> TestServer {
+    TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some(pw.into()),
+            ..Default::default()
+        },
+    )
+}
+
+/// What the fake pane saw.
+#[derive(Clone, Default)]
+struct PaneLog {
+    /// `Debug` of every request (canary check).
+    debug: Arc<Mutex<Vec<String>>>,
+    /// One line per card: "<kind> hop<index> attempt<n> | <note>".
+    cards: Arc<Mutex<Vec<String>>>,
+    notes: Arc<Mutex<Vec<String>>>,
+    failures: Arc<Mutex<Vec<Failure>>>,
+    connected: Arc<Mutex<usize>>,
+}
+
+impl PaneLog {
+    fn cards(&self) -> Vec<String> {
+        self.cards.lock().unwrap().clone()
+    }
+    fn notes(&self) -> Vec<String> {
+        self.notes.lock().unwrap().clone()
+    }
+    fn failures(&self) -> Vec<Failure> {
+        self.failures.lock().unwrap().clone()
+    }
+    fn everything(&self) -> String {
+        let mut s = self.debug.lock().unwrap().join("\n");
+        s.push_str(&self.cards().join("\n"));
+        s.push_str(&self.notes().join("\n"));
+        s
+    }
+}
+
+fn card_line(card: &Card) -> String {
+    let kind = match &card.ask {
+        Ask::Ssh(p) => {
+            let k = match p.kind.tag() {
+                PromptKindTag::Password => "password",
+                PromptKindTag::KeyPassphrase => "passphrase",
+                PromptKindTag::KeyboardInteractive => "kbd",
+                PromptKindTag::HostKey => "hostkey",
+            };
+            format!("{k} hop{} attempt{}", p.hop.index, p.attempt)
+        }
+        Ask::ConfirmRelease { hop, .. } => format!("confirm hop{}", hop.index),
+    };
+    format!("{kind} | {}", card.note.as_deref().unwrap_or(""))
+}
+
+/// A pane on its own thread: records every request and answers cards with `answer`.
+fn pane(
+    mut rx: mpsc::Receiver<Request>,
+    mut answer: impl FnMut(&Card) -> Reply + Send + 'static,
+) -> PaneLog {
+    let log = PaneLog::default();
+    let l = log.clone();
+    std::thread::spawn(move || {
+        while let Some(r) = rx.blocking_recv() {
+            l.debug.lock().unwrap().push(format!("{r:?}"));
+            match r {
+                Request::Card(card) => {
+                    l.cards.lock().unwrap().push(card_line(&card));
+                    let reply = answer(&card);
+                    card.answer(reply);
+                }
+                Request::Note(n) => l.notes.lock().unwrap().push(n.text),
+                Request::Failed(f) => l.failures.lock().unwrap().push(f),
+                Request::Connected(_) => *l.connected.lock().unwrap() += 1,
+                _ => {}
+            }
+        }
+    });
+    log
+}
+
+fn type_password(pw: &'static str) -> impl FnMut(&Card) -> Reply + Send + 'static {
+    move |card| match &card.ask {
+        Ask::Ssh(p) if p.kind == PromptKind::Password => {
+            Reply::Answer(Answer::Secret(Secret::new(pw)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    }
+}
+
+fn session_text(s: &Session) -> String {
+    s.snapshot(&Palette::default())
+        .lines
+        .iter()
+        .map(|l| l.text.trim_end().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+const SIZE: Size = Size {
+    cols: 100,
+    rows: 30,
+    cell_width: 8,
+    cell_height: 16,
+};
+
+/// Connects with the engine directly (no Session) on the shared runtime.
+fn connect(t: &Target, broker: Arc<UiBroker>) -> myxterm_ssh::Result<myxterm_ssh::Connection> {
+    myxterm_sshterm::runtime()
+        .unwrap()
+        .block_on(myxterm_ssh::connect(t.connect_config(), broker))
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Vault fixtures.
+
+type Store = Mutex<CredentialStore<MemoryStore>>;
+
+fn vault(dir: &Path, hosts: &[&str], secret: &str, username: Option<&str>) -> (Arc<Store>, String) {
+    let mut store =
+        CredentialStore::load(dir.join("credentials.toml"), MemoryStore::new()).unwrap();
+    let mut c = Credential::new("lab-root", Kind::Password);
+    c.username = username.map(String::from);
+    c.hosts = hosts.iter().map(|h| h.to_string()).collect();
+    let id = store
+        .add(c, &VaultSecret::from(secret.to_string()))
+        .unwrap();
+    (Arc::new(Mutex::new(store)), id)
+}
+
+fn plan(id: &str, username: Option<&str>) -> CredentialPlan {
+    CredentialPlan {
+        id: id.into(),
+        label: "lab-root".into(),
+        username: username.map(String::from),
+        require_presence: false,
+        external: None,
+    }
+}
+
+/// Counts reads so a test can prove the vault was never asked.
+struct Counting {
+    inner: Arc<Store>,
+    reads: AtomicUsize,
+}
+
+impl Vault for Counting {
+    fn release(
+        &self,
+        id: &str,
+        host: &str,
+    ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        self.inner.release(id, host)
+    }
+    fn mark_rejected(&self, id: &str) {
+        self.inner.mark_rejected(id)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Session on the engine stream.
+
+#[test]
+fn shell_echo_resize_and_password_card_through_a_session_grid() {
+    let server = password_server(CANARY);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (broker, rx) = UiBroker::new(&t, None, None);
+    let log = pane(rx, type_password(CANARY));
+    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let mut session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+
+    wait_for("shell", || server.count("shell") == 1);
+    wait_for("connected banner", || {
+        session_text(&session).contains("signed in with password")
+    });
+    assert_eq!(
+        server.count("pty:xterm-256color:100x30"),
+        1,
+        "{:?}",
+        server.events()
+    );
+    session.write(b"echo-through-engine\r".to_vec());
+    wait_for("echo", || {
+        session_text(&session).contains("echo-through-engine")
+    });
+
+    session.resize(Size {
+        cols: 120,
+        rows: 40,
+        ..SIZE
+    });
+    wait_for("resize at the server", || {
+        server.count("resize:120x40") == 1
+    });
+
+    assert_eq!(log.cards(), vec!["password hop0 attempt1 | ".to_string()]);
+    assert_eq!(*log.connected.lock().unwrap(), 1);
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+    let text = session_text(&session);
+    assert!(text.contains("Connecting to alice@127.0.0.1"), "{text}");
+    // The canary was typed into a card: never in the grid, the pane's requests, or the server log.
+    assert!(!text.contains(CANARY));
+    assert!(!log.everything().contains(CANARY));
+    assert!(!server.events().join("\n").contains(CANARY));
+
+    drop(session);
+    wait_for("server sees the disconnect", || {
+        server.count("session:end") == 1
+    });
+}
+
+#[test]
+fn changed_host_key_is_a_hard_stop_with_nothing_sent() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let kh = dir.path().join("known_hosts");
+    let other = host_key_of(&ed25519(77));
+    std::fs::write(
+        &kh,
+        format!("[127.0.0.1]:{} {}\n", server.port(), other.to_openssh()),
+    )
+    .unwrap();
+    let t = target(&server, "alice", kh);
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+
+    wait_for("disconnected", || session.exit_reason().is_some());
+    let reason = session.exit_reason().unwrap();
+    assert!(reason.contains("HOST KEY CHANGED"), "{reason}");
+    assert!(
+        reason.contains("target alice@127.0.0.1"),
+        "names the hop: {reason}"
+    );
+    wait_for("failure request", || !log.failures().is_empty());
+    match &log.failures()[0] {
+        Failure::HostKey {
+            hop,
+            stop: HardStop::Changed { expected, got, .. },
+        } => {
+            assert!(hop.is_target());
+            assert_eq!(expected, &other.fingerprint());
+            assert_eq!(got, &server.host_key.fingerprint());
+        }
+        f => panic!("expected a host-key hard stop, got {f:?}"),
+    }
+    assert!(
+        log.cards().is_empty(),
+        "no card, no replace path: {:?}",
+        log.cards()
+    );
+    assert!(
+        !server.events().iter().any(|e| e.starts_with("auth:")),
+        "nothing was sent: {:?}",
+        server.events()
+    );
+    assert!(session_text(&session).contains("Couldn't connect"));
+}
+
+#[test]
+fn closing_the_pane_while_a_card_waits_cancels_the_connect() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", dir.path().join("empty_known_hosts"));
+    let (broker, mut rx) = UiBroker::new(&t, None, None);
+    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+    // The first-use host-key card arrives; the pane goes away without answering.
+    let card = loop {
+        match rx.blocking_recv().expect("request") {
+            Request::Card(c) => break c,
+            _ => continue,
+        }
+    };
+    assert!(matches!(&card.ask, Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. })));
+    drop(card);
+    drop(rx);
+    wait_for("cancelled", || session.exit_reason().is_some());
+    assert!(!server.events().iter().any(|e| e.starts_with("auth:")));
+}
+
+#[test]
+fn trust_and_save_appends_the_key_and_the_stored_password_waits_for_the_next_connection() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let kh = dir.path().join("ssh").join("known_hosts"); // the directory doesn't exist yet
+    let t = target(&server, "alice", kh.clone());
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, Some("alice"));
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, Some("alice"))), Some(store.clone()));
+    let log = pane(rx, |card| match &card.ask {
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. }) => Reply::TrustAndSave,
+        Ask::Ssh(p) if p.kind == PromptKind::Password => {
+            Reply::Answer(Answer::Secret(Secret::new(RIGHT)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    let conn = connect(&t, broker).expect("connect");
+    drop(conn);
+    let cards = log.cards();
+    assert_eq!(cards.len(), 2, "{cards:?}");
+    assert!(cards[0].starts_with("hostkey hop0"));
+    assert!(
+        cards[1].starts_with("password hop0 attempt1") && cards[1].contains("trusted just now"),
+        "first use: no automatic release (VAULT_SESSION_EDITOR_R1 §3.4): {cards:?}"
+    );
+    wait_for("saved note", || {
+        log.notes()
+            .iter()
+            .any(|n| n.starts_with("Saved the host key"))
+    });
+    let saved = KnownHosts::load(&[kh]).unwrap();
+    assert_eq!(
+        saved.check("127.0.0.1", server.port(), &server.host_key),
+        myxterm_ssh::HostKeyCheck::Known
+    );
+
+    // Next connection: the key is known now, so the stored password goes out by itself, once.
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, Some("alice"))), Some(store.clone()));
+    let log2 = pane(rx, |_| Reply::Answer(Answer::Cancel));
+    connect(&t, broker).expect("second connect");
+    assert!(log2.cards().is_empty(), "{:?}", log2.cards());
+    assert_eq!(server.count("auth:password:alice:ok"), 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Stored-credential release (release-gate tests).
+
+#[test]
+fn stored_password_is_released_once_without_a_card() {
+    let server = password_server(CANARY);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], CANARY, Some("alice"));
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
+    });
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, Some("alice"))), Some(counting.clone()));
+    let log = pane(rx, |_| Reply::Answer(Answer::Cancel));
+    let conn = connect(&t, broker.clone()).expect("connect");
+    assert!(log.cards().is_empty(), "{:?}", log.cards());
+    assert_eq!(counting.reads.load(Ordering::SeqCst), 1);
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+    assert_eq!(server.count("auth:password"), 1);
+    drop(conn);
+    // Nothing the pane, Debug output or the server log shows contains the secret.
+    assert!(!log.everything().contains(CANARY));
+    assert!(!format!("{broker:?}").contains(CANARY));
+    assert!(!server.events().join("\n").contains(CANARY));
+}
+
+#[test]
+fn rejected_release_is_marked_never_resent_and_falls_back_to_the_card() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], CANARY, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("manual password after the rejected one");
+
+    assert_eq!(
+        server.count("auth:password:alice:bad"),
+        1,
+        "stored password sent once"
+    );
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+    assert!(store.lock().unwrap().is_rejected(&id), "marked rejected");
+    let cards = log.cards();
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    assert!(cards[0].starts_with("password hop0 attempt2"));
+    assert!(
+        cards[0].contains("Stored password for \"lab-root\" was rejected"),
+        "{cards:?}"
+    );
+    assert!(
+        log.notes()
+            .iter()
+            .any(|n| n == "Stored password for \"lab-root\" was rejected; enter it manually or update it in Credentials."),
+        "{:?}",
+        log.notes()
+    );
+
+    // Another connection: the rejected credential is not sent again.
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log2 = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("second connect");
+    assert_eq!(server.count("auth:password:alice:bad"), 1, "never re-sent");
+    let cards = log2.cards();
+    assert_eq!(cards.len(), 1);
+    assert!(cards[0].starts_with("password hop0 attempt1") && cards[0].contains("was rejected"));
+    for l in [&log, &log2] {
+        assert!(!l.everything().contains(CANARY));
+    }
+    assert!(!server.events().join("\n").contains(CANARY));
+}
+
+#[test]
+fn jump_hop_never_gets_the_stored_password() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = target(&server, "alice", known_hosts(dir.path(), &server));
+    // The jump host is the same server (it forwards direct-tcpip to itself), and the credential's scope covers it.
+    t.jumps.push(Hop::new("127.0.0.1", server.port(), "jumper"));
+    let (store, id) = vault(dir.path(), &["*"], RIGHT, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("connect through the jump host");
+    let cards = log.cards();
+    assert_eq!(
+        cards.len(),
+        1,
+        "only the jump hop's prompt is a card: {cards:?}"
+    );
+    assert!(cards[0].starts_with("password hop0 attempt1"));
+    assert!(cards[0].contains("never sent to a jump host"));
+    assert_eq!(server.count("auth:password:jumper:ok"), 1);
+    assert_eq!(
+        server.count("auth:password:alice:ok"),
+        1,
+        "the target got the release"
+    );
+    assert_eq!(server.count("auth:password"), 2);
+}
+
+#[test]
+fn keyboard_interactive_never_gets_the_stored_password() {
+    let server = TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::KeyboardInteractive],
+            kbd_rounds: vec![("Password: ".into(), RIGHT.into())],
+            ..Default::default()
+        },
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
+    });
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(counting.clone()));
+    let log = pane(rx, |card| match &card.ask {
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::KeyboardInteractive { .. }) => {
+            Reply::Answer(Answer::Responses(vec![Secret::new(RIGHT)]))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    connect(&t, broker).expect("kbd");
+    assert_eq!(
+        counting.reads.load(Ordering::SeqCst),
+        0,
+        "the vault was never read"
+    );
+    assert_eq!(log.cards().len(), 1);
+    assert!(log.cards()[0].starts_with("kbd hop0"));
+    assert_eq!(server.count("kbd:round0:ok"), 1);
+}
+
+#[test]
+fn scope_mismatch_releases_nothing() {
+    let server = password_server(CANARY);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["other.example"], CANARY, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store));
+    let log = pane(rx, type_password(CANARY));
+    connect(&t, broker).expect("manual");
+    let cards = log.cards();
+    assert_eq!(cards.len(), 1);
+    assert!(
+        cards[0].contains("isn't allowed for 127.0.0.1"),
+        "{cards:?}"
+    );
+    assert_eq!(server.count("auth:password"), 1, "only the typed password");
+    assert!(!log.everything().contains(CANARY));
+}
+
+#[test]
+fn credential_for_another_user_is_not_released() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, Some("bob"));
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
+    });
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, Some("bob"))), Some(counting.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("manual");
+    assert_eq!(counting.reads.load(Ordering::SeqCst), 0);
+    assert!(
+        log.cards()[0].contains("is for user bob"),
+        "{:?}",
+        log.cards()
+    );
+}
+
+#[test]
+fn external_source_is_not_fetched_at_sign_in() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
+    });
+    let mut p = plan(&id, None);
+    p.external = Some(myxterm_vault::ProviderKind::KeePassXc);
+    let (broker, rx) = UiBroker::new(&t, Some(p), Some(counting.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("manual");
+    assert_eq!(counting.reads.load(Ordering::SeqCst), 0);
+    let cards = log.cards();
+    assert!(
+        cards[0].contains("comes from KeePassXC; using it at sign-in is not enabled yet"),
+        "{cards:?}"
+    );
+}
+
+#[test]
+fn presence_confirmation_gates_the_release() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    for (confirm, expect_cards) in [(true, 1usize), (false, 2)] {
+        let mut p = plan(&id, None);
+        p.require_presence = true;
+        let (broker, rx) = UiBroker::new(&t, Some(p), Some(store.clone()));
+        let log = pane(rx, move |card| match &card.ask {
+            Ask::ConfirmRelease { .. } => Reply::Confirm(confirm),
+            Ask::Ssh(p) if p.kind == PromptKind::Password => {
+                Reply::Answer(Answer::Secret(Secret::new(RIGHT)))
+            }
+            _ => Reply::Answer(Answer::Cancel),
+        });
+        connect(&t, broker).expect("connect");
+        let cards = log.cards();
+        assert_eq!(cards.len(), expect_cards, "{cards:?}");
+        assert!(cards[0].starts_with("confirm hop0"));
+    }
+    assert_eq!(server.count("auth:password:alice:ok"), 2);
+}
