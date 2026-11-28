@@ -42,7 +42,7 @@ pub use channel::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelStream, ChannelWriter, Exec,
     ExecOutput, Pty, Shell, shell_quote,
 };
-pub use client::{HopInfo, Negotiated};
+pub use client::{HopInfo, IMPLICIT_MAC, Negotiated};
 pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};
 pub use connection::{Connection, SftpStream, connect};
 pub use error::{Error, Result};
