@@ -2,6 +2,24 @@
 
 Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
 
+## 2026-11-28 (late night): redesign shipped, Windows runtime bugs, website, domain
+Done on `feature/v0.4-tree-polish`: ENV_COLOUR_R1 (quiet env markers, PROD-only edge, Light planes, folder glyph,
+output-colouring profiles Standard/Rich with contrast guard) verified on screen in Dark/Light/HC; 11 new screenshots;
+public interop (FTP, telnet, SSH, nettools) with three client fixes; RDP window titled by session name; website
+(`website/`, Cloudflare Pages) merged; myxterm.org zone on Cloudflare (name servers switched at IONOS, resolving).
+First Windows run on the lab Windows Server 2022 (CI preview pre-release `preview-2396081`): SmartScreen warning
+(unsigned, expected) and **VCRUNTIME140.dll missing** + console window → fixed in ae3070e (static CRT, GUI subsystem,
+CI import check). Running: ci-desktop for ae3070e; Fable WEBSITE_R1; release packaging agent (`ci/release-packages`).
+Next exact actions:
+1. When ci-desktop for ae3070e is green: publish a new CI preview pre-release, re-run on win-lab (typing into Windows
+   App needs full-screen control + the On-Screen Keyboard; key events arrive as "a" otherwise).
+2. Apply Fable WEBSITE_R1 must-fixes; open PR feature/v0.4-tree-polish → main; then Cloudflare Pages project
+   (owner OK needed to connect Cloudflare's GitHub app), custom domains myxterm.org + www.
+3. Merge `ci/release-packages` after review; first tagged pre-release (draft) once the owner says so.
+4. Owner decisions pending: code signing route (SignPath Foundation recommended, free for OSS; Apple Developer ID
+   $99/yr), logo (Fable advises B), RDP-in-a-tab prototype go (Fable RDP_EMBED_R1: helper process, own TLS verifier,
+   GPUI patches), Windows Server eval VMs for the RDP prototype.
+
 ## 2026-11-28 (night): PR #1 merged; public interop; colour/Light/folder review; RDP research
 PR #1 (`feature/v0.3-hosts-home`) merged into `main` (da005fb) with CI green on all three OSes. Work continues on
 `feature/v0.4-tree-polish`. Done: FTP public-server interop (docs/testing/FTP_INTEROP_2026-11-28.md: explicit FTPS end to
