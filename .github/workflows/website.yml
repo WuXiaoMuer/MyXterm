@@ -31,7 +31,9 @@ jobs:
           fetch-depth: 0 # news lint checks that the commits posts link to exist
       - name: Translations
         run: python3 scripts/website/i18n.py check
-      - name: Python tests (i18n, news)
-        run: python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py
+      - name: Feature status chips follow docs/features.toml
+        run: python3 scripts/website/status.py
+      - name: Python tests (i18n, news, status)
+        run: python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py scripts/website/status_test.py
       - name: Release script tests
         run: node --test scripts/website/releases.test.cjs

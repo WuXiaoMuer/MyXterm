@@ -315,6 +315,12 @@ python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py
   A missing translation fails the build; a changed English draft (hash mismatch) fails `news.py lint` and CI until the
   translation and its `source` are updated. Translated posts appear at `/<lang>/news/<slug>` on the same day, in
   `/<lang>/news` and in the posts-only feed `/<lang>/news.xml`, with hreflang between the language versions.
+- **Feature status.** Status chips (`<span class="st st-planned">planned</span> <span class="id">PROTO-003</span>`) on
+  the English pages follow `docs/features.toml`: `python3 scripts/website/status.py --write` rewrites them after a
+  status change, and CI fails while any still disagrees. Sentences that state a status in words carry it on their
+  element (`data-status-of="PROTO-003=planned"`), so CI also names every sentence to rewrite. After either, run
+  `i18n.py extract` and retranslate what it marks stale (these are fact segments). `docs/features.html` is a snapshot
+  at the commit it names and is refreshed as a whole.
 - **Development log.** `devlog.py` marks dates and counts as `<time>`/`<data>`, so the translated labels stay valid
   when only a number changes; the commit lists are `lang="en" data-i18n="skip"`. A new day's summary (`DAY_NOTES`)
   is a new segment to translate.

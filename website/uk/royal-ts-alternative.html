@@ -64,7 +64,7 @@
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub — англійською. Завдання можна писати й українською.</p>
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/alternatives">Альтернативи</a> / Аналог Royal TS</p>
       <h1>Аналог Royal TS і Royal TSX для роботи, де головне&nbsp;— SSH</h1>
 
@@ -91,7 +91,7 @@
 
       <h2 id="stay">Кому варто лишитися на Royal TS</h2>
       <ul data-i18n="fact">
-        <li><strong>Більшість вашого дня&nbsp;— RDP або VNC.</strong> Royal TS вбудовує ці сесії; MyXterm передає їх системному клієнту.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Більшість вашого дня&nbsp;— RDP або VNC.</strong> Royal TS вбудовує ці сесії; MyXterm передає їх системному клієнту.</li>
         <li><strong>Ви керуєте серверами Windows з одного місця.</strong> Типам підключень Hyper-V, служб, подій, процесів і PowerShell у MyXterm немає відповідників.</li>
         <li><strong>Ваша команда спільно користується документами</strong> через мережеву теку, хмарне сховище або Royal Server.</li>
         <li><strong>Вам потрібні мобільні застосунки.</strong> У MyXterm їх немає.</li>
@@ -108,7 +108,7 @@
 
       <h2 id="behind">У чому MyXterm поки відстає</h2>
       <ul data-i18n="fact">
-        <li><strong>Віддалений робочий стіл:</strong> вбудований RDP <span class="st st-planned">заплановано</span> <span class="id">PROTO-003</span> і VNC <span class="st st-planned">заплановано</span> <span class="id">PROTO-004</span>; сьогодні вони відкриваються в Windows App або «Підключенні до віддаленого робочого стола», Remmina, FreeRDP чи «Спільному доступі до екрана».</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Віддалений робочий стіл:</strong> вбудований RDP <span class="st st-planned">заплановано</span> <span class="id">PROTO-003</span> і VNC <span class="st st-planned">заплановано</span> <span class="id">PROTO-004</span>; сьогодні вони відкриваються в Windows App або «Підключенні до віддаленого робочого стола», Remmina, FreeRDP чи «Спільному доступі до екрана».</li>
         <li><strong>Широта:</strong> немає типів підключень для вебу, TeamViewer, VMware, Hyper-V чи керування Windows, а сесії exec у контейнерах <span class="st st-planned">заплановано</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Команди:</strong> немає спільних документів і серверного компонента.</li>
         <li><strong>Успадкування облікових даних від папок:</strong> ще не зроблено.</li>
@@ -116,7 +116,7 @@
       </ul>
 
       <h2 id="move">Перенесення підключень з Royal TS</h2>
-      <p data-i18n="fact">Імпорт з Royal TS <span class="st st-planned">заплановано</span> <span class="id">SESS-008</span>, але не зроблено. Коли він з’явиться, він переноситиме лише підключення й назви облікових даних, ніколи паролі; секрети ви введете знову, і вони потраплять у сховище ключів ОС. А поки:</p>
+      <p data-i18n="fact">Імпорт з Royal TS <span class="st st-planned" data-scope="part">заплановано</span> <span class="id">SESS-008</span>, але не зроблено. Коли він з’явиться, він переноситиме лише підключення й назви облікових даних, ніколи паролі; секрети ви введете знову, і вони потраплять у сховище ключів ОС. А поки:</p>
       <ul data-i18n="fact">
         <li>SSH-хости з <code>~/.ssh/config</code> імпортуються вже сьогодні <span class="st st-partial">частково</span> <span class="id">SSH-011</span>, так само як сесії MobaXterm, PuTTY і SecureCRT, якщо вони у вас там є.</li>
         <li>Сесії RDP і VNC можна створити в MyXterm і запускати в системному клієнті, за бажанням через SSH-тунель за допомогою збереженої SSH-сесії.</li>

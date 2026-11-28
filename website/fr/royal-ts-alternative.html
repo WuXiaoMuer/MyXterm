@@ -64,7 +64,7 @@
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais.</p>
+      <p class="i18n-note" role="note">L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais. Les tickets sont lus en anglais (le russe est aussi accepté).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/fr/">Accueil</a> / <a href="/fr/alternatives">Alternatives</a> / Alternative à Royal TS</p>
       <h1>Une alternative à Royal TS et Royal TSX pour un travail centré sur SSH</h1>
 
@@ -91,7 +91,7 @@
 
       <h2 id="stay">Qui devrait rester sur Royal TS</h2>
       <ul data-i18n="fact">
-        <li><strong>L’essentiel de votre journée se passe en RDP ou VNC.</strong> Royal TS intègre ces sessions&nbsp;; MyXterm les confie au client du système.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>L’essentiel de votre journée se passe en RDP ou VNC.</strong> Royal TS intègre ces sessions&nbsp;; MyXterm les confie au client du système.</li>
         <li><strong>Vous administrez des serveurs Windows depuis un seul endroit.</strong> Les types de connexion Hyper-V, services, événements, processus et PowerShell n’ont pas d’équivalent dans MyXterm.</li>
         <li><strong>Votre équipe partage des documents</strong> par un partage de fichiers, un stockage cloud ou Royal Server.</li>
         <li><strong>Il vous faut les applications mobiles.</strong> MyXterm n’en a pas.</li>
@@ -108,7 +108,7 @@
 
       <h2 id="behind">Là où MyXterm est en retard aujourd’hui</h2>
       <ul data-i18n="fact">
-        <li><strong>Bureau à distance&nbsp;:</strong> le RDP intégré <span class="st st-planned">prévu</span> <span class="id">PROTO-003</span> et le VNC intégré <span class="st st-planned">prévu</span> <span class="id">PROTO-004</span> sont prévus&nbsp;; aujourd’hui, ces sessions s’ouvrent dans Windows App ou Connexion Bureau à distance, Remmina, FreeRDP ou Partage d’écran.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Bureau à distance&nbsp;:</strong> le RDP intégré <span class="st st-planned">prévu</span> <span class="id">PROTO-003</span> et le VNC intégré <span class="st st-planned">prévu</span> <span class="id">PROTO-004</span> sont prévus&nbsp;; aujourd’hui, ces sessions s’ouvrent dans Windows App ou Connexion Bureau à distance, Remmina, FreeRDP ou Partage d’écran.</li>
         <li><strong>Étendue&nbsp;:</strong> pas de types de connexion web, TeamViewer, VMware, Hyper-V ou administration Windows, et les sessions d’exécution dans des conteneurs sont <span class="st st-planned">prévu</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Équipes&nbsp;:</strong> pas de documents partagés et pas de composant serveur.</li>
         <li><strong>Héritage des identifiants par dossier&nbsp;:</strong> pas encore développé.</li>
@@ -116,7 +116,7 @@
       </ul>
 
       <h2 id="move">Transférer vos connexions depuis Royal TS</h2>
-      <p data-i18n="fact">Un import Royal TS est <span class="st st-planned">prévu</span> <span class="id">SESS-008</span>, pas encore développé. Quand il arrivera, il reprendra uniquement les connexions et les noms d’identifiants, jamais les mots de passe&nbsp;; vous saisirez à nouveau les secrets et ils iront dans le trousseau du système. D’ici là&nbsp;:</p>
+      <p data-i18n="fact">Un import Royal TS est <span class="st st-planned" data-scope="part">prévu</span> <span class="id">SESS-008</span>, pas encore développé. Quand il arrivera, il reprendra uniquement les connexions et les noms d’identifiants, jamais les mots de passe&nbsp;; vous saisirez à nouveau les secrets et ils iront dans le trousseau du système. D’ici là&nbsp;:</p>
       <ul data-i18n="fact">
         <li>Les hôtes SSH de <code>~/.ssh/config</code> s’importent dès aujourd’hui <span class="st st-partial">partiel</span> <span class="id">SSH-011</span>, tout comme les sessions MobaXterm, PuTTY et SecureCRT si vous en avez.</li>
         <li>Les sessions RDP et VNC peuvent être créées dans MyXterm et lancées dans le client du système, éventuellement par un tunnel SSH via une session SSH enregistrée.</li>

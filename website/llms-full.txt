@@ -1134,7 +1134,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 | Secrets | Integrated encrypted container for SSH secrets and configuration [1] | OS keychain only, no file fallback [partial] `VAULT-001` |
 | Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [planned] `XFER-101` |
 | Serial and Telnet | Integrated serial terminal; Telnet client [1] | Serial with vendor presets and BREAK; Telnet [partial] `SER-001` `PROTO-001` |
-| Extending it | Plugins and themes installed from Settings; portable on Windows; also a web app [1] | Plugins [planned] `PLUG-001`; themes [in_progress] `APP-002`; portable mode [planned] `APP-101`; no web app |
+| Extending it | Plugins and themes installed from Settings; portable on Windows; also a web app [1] | Plugins [planned] `PLUG-001`; themes [in progress] `APP-002`; portable mode [planned] `APP-101`; no web app |
 
 ### Who should stay with Tabby
 
