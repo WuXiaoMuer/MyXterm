@@ -27,6 +27,8 @@ pub struct Opts {
     pub rnto_overwrites: bool,
     /// When a `STOR` of a name containing `.myxterm-` completes, this file appears (another user saving it).
     pub plant_on_temp_stor: Option<(Vec<u8>, Vec<u8>)>,
+    /// Read uploads slowly (a pause after every 64 KiB), so a test can act mid-transfer however fast the machine.
+    pub slow_stor: Option<std::time::Duration>,
 }
 
 /// FEAT of a typical modern server.
@@ -47,6 +49,7 @@ impl Default for Opts {
             rename: true,
             rnto_overwrites: true,
             plant_on_temp_stor: None,
+            slow_stor: None,
         }
     }
 }
@@ -421,7 +424,22 @@ async fn handle(sock: TcpStream, opts: Opts, st: Arc<Mutex<State>>) {
                 match c.data().await {
                     Some(mut d) => {
                         let mut buf = Vec::new();
-                        let ok = d.read_to_end(&mut buf).await.is_ok();
+                        let ok = match c.opts.slow_stor {
+                            None => d.read_to_end(&mut buf).await.is_ok(),
+                            Some(pause) => {
+                                let mut chunk = vec![0u8; 64 << 10];
+                                loop {
+                                    match d.read(&mut chunk).await {
+                                        Ok(0) => break true,
+                                        Ok(n) => {
+                                            buf.extend_from_slice(&chunk[..n]);
+                                            tokio::time::sleep(pause).await;
+                                        }
+                                        Err(_) => break false,
+                                    }
+                                }
+                            }
+                        };
                         {
                             let mut st = c.st.lock().unwrap();
                             st.fs.times.remove(&arg);

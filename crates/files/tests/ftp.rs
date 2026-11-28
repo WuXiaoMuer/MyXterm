@@ -403,7 +403,15 @@ fn without_rename_an_upload_needs_an_explicit_in_place_write() {
 /// login keeps working (the upload is ended cleanly, not by dropping the connection).
 #[test]
 fn cancelling_an_upload_leaves_nothing_and_the_connection_keeps_working() {
-    let h = Harness::start("cancel", Opts::default());
+    // The server reads slowly, so the cancel always lands mid-upload (a fast CI runner finished 128 MiB over
+    // loopback before the first progress event).
+    let h = Harness::start(
+        "cancel",
+        Opts {
+            slow_stor: Some(Duration::from_millis(5)),
+            ..Opts::default()
+        },
+    );
     let big = h.dir.join("big.bin");
     std::fs::File::create(&big)
         .and_then(|f| f.set_len(128 << 20))
