@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Безкоштовний SSH-клієнт для Mac із SFTP | MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Безкоштовний SSH-клієнт для Mac з Apple silicon: MyXterm із SFTP, вкладками, тунелями й секретами у В’язці ключів. .dmg і «Усе одно відкрити». Пре-альфа.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/download-macos">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download-macos">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download-macos">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download-macos">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download-macos">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download-macos">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download-macos">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download-macos">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download-macos">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Безкоштовний SSH-клієнт для Mac із SFTP | MyXterm">
+  <meta property="og:description" content="Безкоштовний SSH-клієнт для Mac з Apple silicon: MyXterm із SFTP, вкладками, тунелями й секретами у В’язці ключів. .dmg і «Усе одно відкрити». Пре-альфа.">
+  <meta property="og:url" content="https://myxterm.org/uk/download-macos">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Безкоштовний SSH-клієнт для Mac із SFTP | MyXterm">
+  <meta name="twitter:description" content="Безкоштовний SSH-клієнт для Mac з Apple silicon: MyXterm із SFTP, вкладками, тунелями й секретами у В’язці ключів. .dmg і «Усе одно відкрити». Пре-альфа.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Безкоштовний SSH-клієнт, SFTP-клієнт і менеджер підключень з відкритим кодом для Mac (Apple silicon), з вкладками, тунелями й секретами у В’язці ключів.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS", "processorRequirements": "Apple silicon (arm64)", "url": "https://myxterm.org/uk/download-macos", "downloadUrl": "https://github.com/adramelech/MyXterm/releases", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"], "keywords": "безкоштовний SSH-клієнт для Mac, SFTP-клієнт для Mac, SSH-менеджер для macOS, аналог MobaXterm для Mac"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Завантажити", "item": "https://myxterm.org/uk/download"}, {"@type": "ListItem", "position": 3, "name": "macOS", "item": "https://myxterm.org/uk/download-macos"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Чи є MobaXterm для Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Сам MobaXterm — програма для Windows від Mobatek; станом на 27.11.2026 її список змін радить користувачам macOS Wine, PlayOnMac або CrossOver. MyXterm — окремий проєкт з відкритим кодом, не пов’язаний із Mobatek, який працює на macOS нативно й уміє імпортувати файли сесій MobaXterm."}}, {"@type": "Question", "name": "Чи працює MyXterm на Mac з Intel?", "acceptedAnswer": {"@type": "Answer", "text": "Пакета для Intel поки немає; попередні пакети призначені для Apple silicon. Ви можете зібрати його з вихідного коду на Mac з Intel, але цього ще ніхто не перевіряв."}}, {"@type": "Question", "name": "Чому macOS каже, що MyXterm не вдається відкрити?", "acceptedAnswer": {"@type": "Answer", "text": "Gatekeeper блокує застосунки, не підписані Apple Developer ID і не нотаризовані, а попередні збірки поки не мають ні того, ні іншого. Один раз відкрийте застосунок, потім перейдіть у «Системні параметри» → «Приватність і безпека» (System Settings, Privacy & Security) і натисніть «Усе одно відкрити» (Open Anyway). Підписані й нотаризовані збірки готуються."}}, {"@type": "Question", "name": "Яка версія macOS потрібна?", "acceptedAnswer": {"@type": "Answer", "text": "Застосунок декларує мінімальною версією macOS 13 Ventura, але поки його запускали лише на macOS 26. Звіти зі старіших версій вітаються."}}, {"@type": "Question", "name": "Де MyXterm зберігає мої паролі на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "У вашій в’язці «Вхід» (login), як елементи, що не синхронізуються з В’язкою iCloud. MyXterm ніколи не записує пароль у файл."}}]}</script>
+  <script type="application/json" id="ui-strings">{"download": "Завантажити", "download_preview": "Завантажити непідписану попередню збірку", "download_aria": "Завантажити {name}", "download_preview_aria": "Завантажити непідписану попередню збірку {name}", "preview_plate": "PREVIEW", "preview_note": "Попередня збірка (непідписана, не реліз)", "sha256": "SHA-256 {hash}", "check_failed": "Не вдалося перевірити GitHub.", "open_releases": "Відкрити GitHub Releases", "not_released": "Ще не випущено", "see_build": "див. збирання з вихідного коду", "card_error": "Не вдалося перевірити файли на GitHub. {link}", "card_empty": "Попередньої збірки ще немає. {link}", "card_empty_formats": "Попередньої збірки ще немає. Формати після випуску: {formats}. {link}", "build_from_source": "Зібрати з вихідного коду", "card_missing": "Ще не опубліковано: {list}.", "nothing_published": "На GitHub Releases ще нічого не опубліковано.", "use_build": "Можна {link}.", "build_from_source_lower": "зібрати з вихідного коду", "latest_release": "Останній реліз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабільного релізу ще немає.", "newest_preview": "Найновіша попередня збірка (непідписана, не реліз): {name}", "release_notes": "примітки до релізу", "release_fallback": "реліз", "rate_limited": "Досягнуто ліміту API GitHub для вашої мережі; спробуйте ще раз за кілька хвилин.", "api_error": "GitHub відповів помилкою ({status}).", "load_failed": "Не вдалося завантажити список релізів (немає з’єднання з мережею або доступ заблоковано).", "no_fetch": "Цей браузер не може прочитати список релізів. {link}", "list_build_meantime": "Тим часом: {link}.", "entries_one": "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_few": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_many": "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_other": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "release_title_fallback": "Реліз", "no_files": "Файлів не додано.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/download-macos" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/download-macos" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download-macos" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download-macos" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download-macos" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download-macos" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download" aria-current="true">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub — англійською. Завдання можна писати й українською.</p>
+      <p class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/download">Завантаження</a> / macOS</p>
+      <h1 class="os-h1"><svg class="os-icon os-icon-lg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>Безкоштовний SSH-клієнт для Mac: MyXterm для macOS із SFTP</span></h1>
+
+      <p data-i18n="fact" class="lede">MyXterm — безкоштовний SSH-клієнт для Mac і менеджер підключень з відкритим кодом (Apache-2.0), з терміналами у вкладках і SFTP. Це нативний застосунок, а не інструмент для Windows під Wine: збережені хости, jump-хости, тунелі, serial-консолі й передавання файлів в одному вікні, яким зручно керувати з клавіатури, а секрети — у В’язці ключів macOS. Він імпортує сесії MobaXterm, PuTTY і <code>~/.ssh/config</code>.</p>
+      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>Підписаного релізу немає. Є непідписані попередні збірки для деяких платформ, або зберіть з вихідного коду.</strong></span> <span>Розробляється й працює на macOS 26, Apple silicon</span> <span>Mac з Intel не перевірено</span></p>
+      <p id="release-status" class="strip" role="status" aria-live="polite"><span>Перевіряємо GitHub Releases…</span></p>
+      <noscript><p class="callout">Ця сторінка зчитує список релізів за допомогою JavaScript. Без нього всі файли доступні на <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>, або можна <a href="#build">зібрати з вихідного коду</a>.</p></noscript>
+
+      <div data-i18n="fact" class="platforms platforms-one" id="platforms">
+        <section class="card platform" data-os="macos" data-formats=".dmg і .zip для Apple silicon; Intel пізніше" aria-labelledby="p-macos">
+          <h2 id="p-macos"><svg class="os-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Завантаження для macOS <span class="yours" hidden>ваша система</span></h2>
+          <p class="muted small">Apple silicon (M1 і новіші). Файли завантажуються безпосередньо з GitHub Releases; з цього сайту нічого не завантажується.</p>
+          <ul class="dl-list">
+            <li data-asset="mac-arm"><span class="dl-label">Apple silicon (.dmg або .zip)</span></li>
+            <li data-asset="mac-intel"><span class="dl-label">Intel (.dmg або .zip)</span></li>
+          </ul>
+          <p class="small all-files"><a href="https://github.com/adramelech/MyXterm/releases">Усі файли на GitHub Releases</a> · Інші системи: <a href="/uk/download-windows">Windows</a>, <a href="/uk/download-linux">Linux</a></p>
+        </section>
+      </div>
+
+      <h2 id="checksum">Перевірте завантажений файл (SHA-256)</h2>
+      <p data-i18n="fact">SHA-256 кожного файлу показано під його кнопкою, якщо GitHub його надає, а посилання на файл <code>SHA256SUMS</code> релізу є в рядку стану. У «Терміналі» (Terminal):</p>
+<pre><code>shasum -a 256 ~/Downloads/myxterm-macos-arm64-&lt;tag&gt;.dmg</code></pre>
+      <p data-i18n="fact">Результат має збігатися зі значенням на цій сторінці або з рядком цього файлу в <code>SHA256SUMS</code>. Хеш надходить з того самого GitHub API, що й файл, тож він виявляє пошкоджене завантаження, але не зламаний обліковий запис.</p>
+
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#requirements">Вимоги</a></li><li><a href="#formats">Який файл</a></li><li><a href="#install">Встановлення</a></li><li><a href="#first-run">Перший запуск</a></li><li><a href="#data">Дані й налаштування</a></li><li><a href="#uninstall">Видалення</a></li><li><a href="#build">Збирання з вихідного коду</a></li><li><a href="#mac">Особливості Mac</a></li><li><a href="#status">Стан</a></li><li><a href="#faq">Питання й відповіді</a></li></ul></nav>
+
+      <h2 id="requirements">Вимоги</h2>
+      <ul data-i18n="fact">
+        <li><strong>Mac з Apple silicon</strong> (M1 або новіший) для попередніх пакетів. Не впевнені? Меню Apple → «Про цей Mac» (About This Mac): на Apple silicon у рядку <q>Чип</q> (Chip) указано чип Apple серії M, на Intel у рядку <q>Процесор</q> (Processor) — процесор Intel.</li>
+        <li><strong>Mac з Intel:</strong> пакета поки немає. <a href="#build">Зібрати з вихідного коду</a> можна, але на Intel це не перевірено.</li>
+        <li><strong>macOS 13 Ventura або новіша</strong> — мінімальна версія, яку декларує застосунок. Поки його запускали лише на macOS 26; старіші версії не перевірено.</li>
+        <li><strong>Необов’язково:</strong> Windows App від Microsoft (або старіший Microsoft Remote Desktop) для RDP-сесій; <code>mosh</code> з Homebrew або MacPorts для сесій mosh.</li>
+      </ul>
+
+      <h2 id="formats">Який файл завантажити</h2>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Формати пакетів для macOS" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Файл</th><th scope="col">Що це</th><th scope="col">Оберіть, якщо</th></tr></thead>
+          <tbody>
+            <tr><td><code>myxterm-macos-arm64-&lt;tag&gt;.dmg</code></td><td>Образ диска з <code>MyXterm.app</code>, ярликом на «Програми» (Applications) і приміткою <code>UNSIGNED.txt</code>.</td><td>Звичайний вибір: перетягніть у «Програми».</td></tr>
+            <tr><td><code>myxterm-macos-arm64-&lt;tag&gt;.zip</code></td><td>Той самий <code>MyXterm.app</code> у zip-архіві, для встановлення скриптом або коли образ диска незручний.</td><td>Вам зручніше архів.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="fact">Процес релізу збирає обидва лише для Apple silicon. Cask для Homebrew можливий, щойно збірки будуть підписані й нотаризовані.</p>
+
+      <h2 id="install">Встановлення</h2>
+      <ol>
+        <li>Завантажте .dmg і перевірте його SHA-256 (див. вище).</li>
+        <li>Двічі клацніть його. У вікні, що відкриється, перетягніть <strong>MyXterm</strong> на <strong>«Програми»</strong> (Applications).</li>
+        <li>Вийміть образ диска MyXterm у Finder.</li>
+        <li>Відкрийте MyXterm із «Програм» або Launchpad, потім один раз виконайте <a href="#first-run">кроки першого запуску</a>.</li>
+      </ol>
+      <p>Із .zip: двічі клацніть архів, щоб розпакувати, потім перемістіть <code>MyXterm.app</code> у «Програми».</p>
+
+      <h2 id="first-run">Перший запуск: Gatekeeper і «Усе одно відкрити»</h2>
+      <div data-i18n="fact" class="callout" role="note">
+        <p><strong>Лише для попередніх збірок.</strong> Збірки MyXterm поки не підписані Apple Developer ID і не нотаризовані, тому Gatekeeper відмовляється відкривати завантажену копію з першого разу. <strong>Підписані й нотаризовані збірки готуються</strong>; тоді MyXterm відкриватиметься без цього кроку.</p>
+        <ol>
+          <li>Спершу перевірте SHA-256 файлу.</li>
+          <li>Один раз відкрийте MyXterm. macOS повідомить, що не може перевірити застосунок; закрийте це повідомлення (не переміщуйте застосунок у «Кошик»).</li>
+          <li>Відкрийте <strong>«Системні параметри»</strong> → <strong>«Приватність і безпека»</strong> (System Settings → Privacy &amp; Security) і прокрутіть униз до розділу «Безпека». Там написано, що MyXterm заблоковано.</li>
+          <li>Натисніть <strong>«Усе одно відкрити»</strong> (Open Anyway), підтвердьте паролем або Touch ID, потім натисніть <strong>«Відкрити»</strong> (Open).</li>
+        </ol>
+        <p>macOS запам’ятовує цей вибір для цієї копії застосунку; нова збірка запитає знову. Старіші інструкції (і примітка <code>UNSIGNED.txt</code>) радять клацнути з Control і вибрати «Відкрити»; у поточних версіях macOS використовуйте «Системні параметри», як описано вище. Не вимикайте Gatekeeper. Не використовуйте попередні збірки з продакшн-хостами.</p>
+      </div>
+      <p data-i18n="fact">MyXterm відкривається на сторінці Hosts. Щоб роздивитися, не торкаючись власних даних, один раз запустіть його з демонстраційними даними (вигадані хости, нічого не зберігається): <code>MYXTERM_DEMO=1 /Applications/MyXterm.app/Contents/MacOS/MyXterm</code> у «Терміналі».</p>
+
+      <h2 id="data">Де зберігаються налаштування й дані</h2>
+      <ul data-i18n="fact">
+        <li><strong>Сесії, налаштування, тунелі й журнали сесій:</strong> <code>~/Library/Application Support/MyXterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і папка <code>logs</code>).</li>
+        <li><strong>Паролі та інші секрети:</strong> ваша в’язка «Вхід» (login), як загальні паролі з мітками <code>MyXterm credential &lt;id&gt;</code>. Вони не синхронізуються з В’язкою iCloud, а мітки ніколи не містять імен хостів чи користувачів. Резервного зберігання у файлі немає.</li>
+        <li>Оскільки збірки не підписані, macOS може запитати, чи можна новій збірці MyXterm користуватися наявними елементами в’язки. Вибирайте <strong>«Завжди дозволяти»</strong> (Always Allow) лише для збірки, якій ви довіряєте.</li>
+      </ul>
+
+      <h2 id="uninstall">Видалення</h2>
+      <ol>
+        <li>Закрийте MyXterm і перетягніть <code>MyXterm.app</code> із «Програм» у «Кошик».</li>
+        <li><strong>Ваші дані (необов’язково):</strong> видаліть <code>~/Library/Application Support/MyXterm</code> (Finder → «Перехід» → «Перейти до папки», Go → Go to Folder).</li>
+        <li><strong>Збережені секрети (необов’язково):</strong> відкрийте «Доступ до в’язки ключів» (Keychain Access), виберіть в’язку «Вхід» (login), знайдіть <q>MyXterm credential</q> і видаліть ці елементи.</li>
+      </ol>
+
+      <h2 id="build">Збирання з вихідного коду на macOS</h2>
+      <p data-i18n="fact">Спосіб запустити збірку, походження якої ви можете перевірити самі, і сьогодні єдиний спосіб на Mac з Intel.</p>
+<pre><code>xcode-select --install       # Xcode command-line tools
+# Rust: install rustup from https://rustup.rs/ ; Rust 1.100 comes from rust-toolchain.toml
+git clone https://github.com/adramelech/MyXterm.git
+cd MyXterm
+cargo run --release -p myxterm-desktop</code></pre>
+      <p data-i18n="fact">Щоб отримати бандл <code>MyXterm.app</code>, виконайте <code>cargo build --release -p myxterm-desktop</code>, а потім <code>cargo xtask bundle-macos</code>; застосунок з’явиться в <code>target/release/MyXterm.app</code>. Власноруч зібрана збірка не викликає Gatekeeper. Збирання з <code>--release</code> (fat LTO) повільне; щоб просто спробувати, швидше <code>--profile fast</code>. Докладніше: <a href="/uk/docs/getting-started">Початок роботи</a>.</p>
+
+      <h2 id="mac">Що інакше на Mac</h2>
+      <ul data-i18n="fact">
+        <li><strong>Сполучення клавіш:</strong> <kbd>⌘</kbd>, як в інших застосунках для Mac: <kbd>⌘T</kbd> нова вкладка, <kbd>⌘W</kbd> закрити вкладку, <kbd>⌘K</kbd> палітра команд, <kbd>⌘C</kbd> / <kbd>⌘V</kbd> копіювати й вставити, <kbd>⌘D</kbd> розділити, <kbd>⌘1</kbd>…<kbd>⌘9</kbd> перемкнути вкладку. Клавіші з <kbd>Ctrl</kbd> передаються оболонці. Є нативний рядок меню.</li>
+        <li><strong>SSH:</strong> нові SSH-сесії типово використовують ваш системний OpenSSH, тож ваш <code>~/.ssh/config</code>, агент і ключі працюють так само, як у «Терміналі». Вбудований SSH-рушій можна вибрати для окремої сесії.</li>
+        <li><strong>mosh</strong> з Homebrew або MacPorts знаходиться, навіть коли застосунок запущено з Finder з мінімальним <code>PATH</code>.</li>
+        <li><strong>RDP і VNC:</strong> MyXterm поки не має вбудованого переглядача віддаленого робочого стола. RDP-сесії відкриваються у Windows App від Microsoft (або в старішому Microsoft Remote Desktop), а якщо жодного з них не встановлено — у FreeRDP з Homebrew; VNC-сесії відкриваються в «Спільному екрані» (Screen Sharing) або у вашому типовому VNC-застосунку. MyXterm ніколи не передає їм пароль; його запитує клієнт.</li>
+        <li><strong>Секрети:</strong> В’язка ключів macOS (див. <a href="#data">Дані й налаштування</a>).</li>
+      </ul>
+
+      <h2 id="status">Чесно про стан на macOS</h2>
+      <p data-i18n="fact">Станом на 28.11.2026:</p>
+      <ul data-i18n="fact">
+        <li>MyXterm розробляють і щодня запускають на Mac з Apple silicon і macOS 26, зібраним з вихідного коду.</li>
+        <li>CI збирає й тестує його на macOS (Apple silicon). Процес релізу збирає .dmg і .zip, монтує .dmg і запускає з нього застосунок із <code>--version</code>.</li>
+        <li>Не перевірено: Mac з Intel, версії macOS до 26 і ручне встановлення завантаженого .dmg на чистому Mac.</li>
+      </ul>
+      <p data-i18n="fact">Якщо щось не працює, будь ласка, <a href="https://github.com/adramelech/MyXterm/issues">створіть завдання (issue)</a>.</p>
+
+      <h2 id="faq">Питання й відповіді щодо macOS</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-moba">
+        <h3 id="faq-moba">Чи є MobaXterm для Mac?</h3>
+        <p>Сам MobaXterm — програма для Windows від Mobatek; станом на 27.11.2026 її список змін радить користувачам macOS Wine, PlayOnMac або CrossOver. MyXterm — окремий проєкт з відкритим кодом, не пов’язаний із Mobatek, який працює на macOS нативно й уміє імпортувати файли сесій MobaXterm.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-intel">
+        <h3 id="faq-intel">Чи працює MyXterm на Mac з Intel?</h3>
+        <p>Пакета для Intel поки немає; попередні пакети призначені для Apple silicon. Ви можете зібрати його з вихідного коду на Mac з Intel, але цього ще ніхто не перевіряв.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-gatekeeper">
+        <h3 id="faq-gatekeeper">Чому macOS каже, що MyXterm не вдається відкрити?</h3>
+        <p>Gatekeeper блокує застосунки, не підписані Apple Developer ID і не нотаризовані, а попередні збірки поки не мають ні того, ні іншого. Один раз відкрийте застосунок, потім перейдіть у «Системні параметри» → «Приватність і безпека» (System Settings, Privacy &amp; Security) і натисніть «Усе одно відкрити» (Open Anyway). Підписані й нотаризовані збірки готуються.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-version">
+        <h3 id="faq-version">Яка версія macOS потрібна?</h3>
+        <p>Застосунок декларує мінімальною версією macOS 13 Ventura, але поки його запускали лише на macOS 26. Звіти зі старіших версій вітаються.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-secrets">
+        <h3 id="faq-secrets">Де MyXterm зберігає мої паролі на Mac?</h3>
+        <p>У вашій в’язці «Вхід» (login), як елементи, що не синхронізуються з В’язкою iCloud. MyXterm ніколи не записує пароль у файл.</p>
+      </section>
+      <p data-i18n="fact" class="small muted">Джерело твердження про платформи MobaXterm: <a href="https://mobaxterm.mobatek.net/download-home-edition.html">список змін MobaXterm</a> (v20.4, v21.0), прочитано 27.11.2026. MobaXterm — торговельна марка Mobatek.</p>
+
+      <h2 id="more">Більше</h2>
+      <ul>
+        <li><a href="/uk/download">Усі завантаження</a> або сторінки для <a href="/uk/download-windows">Windows</a> і <a href="/uk/download-linux">Linux</a></li>
+        <li><a href="/uk/mobaxterm-alternative">Порівняння MyXterm і MobaXterm</a> і <a href="/uk/ssh-client-mac-linux">MyXterm як SSH-клієнт для Mac і Linux</a></li>
+        <li><a href="/uk/docs/getting-started">Початок роботи: збирання з вихідного коду</a></li>
+        <li><a href="/uk/docs/security">Модель безпеки</a> і <a href="/uk/docs/features">що працює вже сьогодні</a></li>
+      </ul>
+      <script src="/assets/releases.js" defer></script>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/download-macos" hreflang="en" lang="en">English</a></li><li><a href="/de/download-macos" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download-macos" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download-macos" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download-macos" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download-macos" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-macos" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

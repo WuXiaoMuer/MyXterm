@@ -754,7 +754,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2; UI_SPEC §11"
-notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read, BOM stripped; unreadable entries still pin their host (Unverifiable = hard stop, R1 B2); @cert-authority refused; Changed = hard stop with both fingerprints before any credential; Unknown asks the broker. KnownHosts::add appends like OpenSSH (symlink-safe, file lock) and refuses unless the host is Unknown (R1 B3/M5). OpenSSH interop both ways verified on the fixtures. Not yet: UI cards, replace/remove API, pinning."
+notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read, BOM stripped; unreadable entries still pin their host (Unverifiable = hard stop, R1 B2); @cert-authority refused; Changed = hard stop with both fingerprints before any credential; Unknown asks the broker. KnownHosts::add appends like OpenSSH (symlink-safe, file lock) and refuses unless the host is Unknown (R1 B3/M5). OpenSSH interop both ways verified on the fixtures. In the app: the in-pane auth card asks on an unknown host key (Trust and save; PROD needs an explicit choice) and shows a hard-stop failure card on a changed key (auth_card.rs). Not yet: replace/remove API, pinning."
 acceptance = '''
 1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyXterm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
 2. Unknown host: the first-use card shows the SHA256 fingerprint in monospace; accepting costs exactly +1 deliberate key; on PROD the card has no default button (UI_SPEC §5, §11). [all]
@@ -955,21 +955,21 @@ notes = "crates/vault (ADR-0003): SecretStore trait, no file fallback on any OS.
 
 [[feature]]
 id = "VAULT-002"
-name = "Opt-in encrypted vault file fallback (never plaintext)"
+name = "Opt-in encrypted vault file as an alternative to the OS keychain (never plaintext, never an automatic fallback)"
 area = "vault"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.3; REG-022"
 acceptance = '''
 1. The encrypted vault file is created only after an explicit opt-in; with no keyring and no opt-in, secret storage fails and no file is created. [all]
-2. Format uses Argon2id + XChaCha20-Poly1305 from audited crates; flipping any byte makes decryption fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032). [all]
+2. Format uses Argon2id + XChaCha20-Poly1305 from widely used, reviewed RustCrypto crates (an earlier `chacha20poly1305` release had an NCC Group security review in 2020; `argon2` has no public audit); the key is derived from a master password that is never stored and never sits beside the data; flipping any byte makes opening fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032, ADR-0008). [all]
 3. A scan of the vault file and temp directories finds no fixture secret in plaintext (REG-022); killing the app during a vault write leaves the old or new vault readable (REG-013). [all]
 4. The vault threat-model section and the security review are recorded (M06 T6.3 gate). [all]
 Regression requirements: REG-013, REG-022, REG-032
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-11-28, format only (phases 0 and 1): ADR-0008 (opt-in vault file; rule reworded in ENGINEERING_RULES §5, REG-032, VAULT-101, criterion 2 here), docs/security/VAULT_THREAT_MODEL.md, docs/security/VAULT_FORMAT.md (byte-exact v1). New pure crate crates/vault-format (no IO, no clock, forbid(unsafe_code), RNG injected): Argon2id (RustCrypto argon2 0.6, own zeroizing block buffer) + XChaCha20-Poly1305 (chacha20poly1305 0.11), NFC passwords, whole-table AEAD with the full header as AAD, 4 KiB padding, password slot + up to 3 device slots, generation counter, rekey = new DK + salt + key_id with device slots dropped; error classes NotAVault/Damaged/WrongPassword/WrongDeviceKey/NewerFormat/ParamsOutOfRange/TooLarge. Tests on macOS: RFC 9106 + XChaCha draft KATs; full-file vector rebuilt byte for byte by an independent Python script (argon2-cffi + libsodium); every header byte flipped, sampled payload bytes, every truncation, tampering with a recomputed CRC; 4 GiB KDF claim refused with no allocation over 64 KiB (tracking allocator); old password and old DK cannot open a re-keyed file; proptest on random/mutated input; libFuzzer targets peek/open/device (first run on the dev Mac: peek 73M runs in 60 s, open 9.3M runs in 300 s, no crash, 27 MB peak RSS; time-boxed in CI). Implementation review round 1 (2026-11-28): the KDF floor now holds on every write (create/rekey refuse below-floor parameters, including ones read back from a file; calibrated() lifts m to the floor), proven by crates/vault-format/floor-check built without the test hooks (own CI step; CI also checks the app build has no test hooks); every header bit flipped with the CRC recomputed never opens; Argon2 KAT through the caller-owned-memory path; blake2/poly1305 zeroize features switched on; already-NFC passwords skip the normalising iterator; Unicode version pinned; verify_vector.py runs in CI with hash-pinned wheels. KDF timings: docs/performance/VAULT_KDF.md (M1 Pro measured; Windows/Linux not measured, CI prints them). Criterion 2 met for the format; criteria 1, 3, 4 not started (file store, opt-in, atomic writes, scan tests are phase 2-3). Windows/Linux runs: CI only, not verified locally. Not wired into crates/vault or the app. Phase-2 requirements from the review: (a) reload() also adopts an authentic OLDER generation: the store compares with its last-seen generation and treats a drop as rollback (warn, user decides); (b) StaleKey/OtherVault come from header bytes before any tag check: never drop the DK, delete the .bak or change stored state on either alone; (c) the KDF cannot be cancelled: show peek() parameters and ask before running anything well above the default, cancel = abandon the worker (memory held until it ends); (d) a below-floor file is re-keyed with KdfParams::for_total_memory(..).calibrated(..), never with info().kdf; (e) keep the release-workflow check that myxterm-desktop never enables insecure-test-hooks once it depends on the vault; (f) wiping of freed memory is by construction, not tested."
 
 [[feature]]
 id = "VAULT-003"
@@ -1051,7 +1051,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, design review R1 fixes): F2 rename (never replaces: hardlink+remove or checked rename), delete confirmation with host, full path, item count and recursive scope, chmod confirmation old to new (symlinks refused), copy path; PROD plate, no Enter default and a second press for delete/chmod on PROD; cards keyboard-operable; recursive delete re-checks lstat/realpath before each read/remove and enforces the 10k cap while deleting. Not done: favorites/recent, back/forward, chown, previews, context menu, owner/sticky checks before descending; not visually verified"
+notes = "v0.3 (2026-11-27, design review R1 fixes): F2 rename (never replaces: hardlink+remove or checked rename), delete confirmation with host, full path, item count and recursive scope, chmod confirmation old to new (symlinks refused), copy path; PROD plate, no Enter default and a second press for delete/chmod on PROD; cards keyboard-operable; recursive delete re-checks lstat/realpath before each read/remove and enforces the 10k cap while deleting. Not done: favorites/recent, back/forward, chown, previews, context menu, owner/sticky checks before descending; not visually verified. 2026-11-28 (owner lab test, fix/files-parent-row): a `..` row first in every folder but the root (Enter/double-click = Up/Backspace; never marked, dragged, renamed, deleted or counted; type-to-find skips it; every sort keeps it first; also above the empty-folder message); SIZE/MODIFIED/PERMS cells now sit under their headers (rows are stretched to the list width: a uniform_list item is laid out as its own flex root and shrank to its content; header and rows share one frame of inset, padding, icon slot and gutter; fact cells clip). Tests: file_list unit tests for the `..` row model and the column budget; no visual check run"
 mobaxterm = "both"
 source = "M08 T8.3; mandate §14"
 acceptance = '''
@@ -1078,7 +1078,7 @@ acceptance = '''
 3. Local path handling follows the OS (drive letters and UNC on Windows, POSIX elsewhere) (REG-023). [all]
 Regression requirements: REG-023, REG-026
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-11-28 (FTP_COMMANDER_R1 slice 1): Commander tab opened from an SSH tab (Tools > Open in Commander, palette, Files dock header button), over that tab's existing SFTP connection (system-ssh master or built-in engine link; no second sign-in), local fixed left / remote fixed right, remote identity header with env plate and the tab it rides on; shared per-connection queue with the dock (file_conn.rs), shared virtualized FileList (file_list.rs), local source in myxterm-files::local (std::fs, links described not followed, 100k cap, non-UTF-8 names counted not shown); keys Tab/Enter/Backspace/Space/Insert/Shift+arrows/Cmd-Ctrl+A/F2/F5/F6 (UI_SPEC §6 amendment)/F7/F8/Cmd-Ctrl+R/L + non-F aliases and a function bar; drag between panels = the F5 card; F5/F6/F8 cards name both identities and paths, PROD = no Enter default + second press; folder copy and move in the engine (tree.rs); local delete to the OS trash (macOS 15+ /usr/bin/trash, Linux gio; else permanent with count); narrow (<720 px) one panel + switcher. Tests: engine folder copy/move/cancel/conflict/1,200-file tree against the local sftp-server, local source, model, key map, PROD second press, card text. Not done: acc 3 Windows drives/UNC (not verified), visual check (not run), Windows/Linux not verified, standalone SFTP kind (M4), FTP (PROTO-006 step 3)"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-11-28 (FTP_COMMANDER_R1 slice 1): Commander tab opened from an SSH tab (Tools > Open in Commander, palette, Files dock header button), over that tab's existing SFTP connection (system-ssh master or built-in engine link; no second sign-in), local fixed left / remote fixed right, remote identity header with env plate and the tab it rides on; shared per-connection queue with the dock (file_conn.rs), shared virtualized FileList (file_list.rs), local source in myxterm-files::local (std::fs, links described not followed, 100k cap, non-UTF-8 names counted not shown); keys Tab/Enter/Backspace/Space/Insert/Shift+arrows/Cmd-Ctrl+A/F2/F5/F6 (UI_SPEC §6 amendment)/F7/F8/Cmd-Ctrl+R/L + non-F aliases and a function bar; drag between panels = the F5 card; F5/F6/F8 cards name both identities and paths, PROD = no Enter default + second press; folder copy and move in the engine (tree.rs); local delete to the OS trash (macOS 15+ /usr/bin/trash, Linux gio; else permanent with count); narrow (<720 px) one panel + switcher. Tests: engine folder copy/move/cancel/conflict/1,200-file tree against the local sftp-server, local source, model, key map, PROD second press, card text. Not done: acc 3 Windows drives/UNC (not verified), visual check (not run), Windows/Linux not verified, standalone SFTP kind (M4), FTP (PROTO-006 step 3). 2026-11-28 (fix/files-parent-row): both panels share the dock's `..` row (cursor opens on it, Space on it only moves down, Enter goes up; no `..` at / or a drive root) and the aligned columns"
 
 [[feature]]
 id = "SFTP-006"
@@ -1292,7 +1292,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
-notes = "v0.3: parser done (crates/sessions/src/putty.rs): .reg export (UTF-16LE/UTF-8/REGEDIT4) and ~/.putty/sessions files; SSH host/port/user/key file/compression/X11/agent/keepalive/remote command, Folder/Name names, proxy and .ppk/Windows key paths reported; 13 unit tests incl. truncated/garbage input. Pending: File > Import menu, live Windows registry read, dry-run UI, golden fixture from a real PuTTY"
+notes = "v0.3: parser done (crates/sessions/src/putty.rs): .reg export (UTF-16LE/UTF-8/REGEDIT4) and ~/.putty/sessions files; SSH host/port/user/key file/compression/X11/agent/keepalive/remote command, Folder/Name names, proxy and .ppk/Windows key paths reported; 13 unit tests incl. truncated/garbage input. Wired: Session > Import from PuTTY… (command palette too; same import flow as MobaXterm, SSH sessions only, others skipped and counted). Pending: live Windows registry read, dry-run UI, golden fixture from a real PuTTY"
 acceptance = '''
 1. PuTTY sessions import from the Windows registry [Windows] and from a .reg export file [all].
 2. Host, port, user, protocol, key file, proxy and terminal settings map to session fields per a golden fixture; unmapped fields appear in the report. [all]
@@ -1329,7 +1329,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
-notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Pending: File > Import menu, verification against a real SecureCRT export; Royal TS not started (Royal TSX gap 2026-11-28: import credential names only, never passwords; the user re-enters secrets into the keychain)"
+notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Wired: Session > Import from SecureCRT… (command palette too; SSH sessions and folders). Pending: verification against a real SecureCRT export; Royal TS not started (Royal TSX gap 2026-11-28: import credential names only, never passwords; the user re-enters secrets into the keychain)"
 acceptance = '''
 1. SecureCRT sessions import from an XML export (File > Export Settings) and from the Config/Sessions folder of .ini files, preserving folders. [all]
 2. Host, port, user and protocol map to session fields; firewall/jump, key-path and other unmapped settings appear in the report; non-SSH sessions are listed as skipped. [all]
@@ -2251,7 +2251,7 @@ acceptance = '''
 1. A named credential referenced by 100 sessions: one update changes the secret every one of them uses on next connect (fixture verifies). [all]
 2. Per-user values on shared/linked sessions live in the local override layer and are never written to the shared file (file hash unchanged). [all]
 3. Deleting a referenced credential asks for confirmation showing the reference count; affected sessions show "missing credential" and never fall back silently. [all]
-4. Credential values are stored only in the OS keychain (scan test, REG-032). [all]
+4. Credential values are stored only in the OS keychain or in the user's own opt-in encrypted vault file (key derived from a master password that is never stored; no plaintext, no key beside the data, no silent fallback between stores; ADR-0008) (scan test, REG-032). [all]
 Regression requirements: REG-032, REG-055
 '''
 wave = 2

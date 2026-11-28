@@ -122,3 +122,44 @@ test("SHA-256 only from a well-formed GitHub digest", () => {
   assert.equal(r.sha256({ digest: "md5:abc" }), "");
   assert.equal(r.sha256({}), "");
 });
+
+test("UI strings: every key used in the script exists in STRINGS", () => {
+  const src = require("node:fs").readFileSync(path.join(__dirname, "..", "..", "website", "assets", "releases.js"), "utf8");
+  const used = new Set([...src.matchAll(/\b(?:t|parts)\("([a-z0-9_]+)"/g)].map((m) => m[1]));
+  for (const m of src.matchAll(/t\(preview \? "([a-z_]+)" : "([a-z_]+)"/g)) { used.add(m[1]); used.add(m[2]); }
+  assert.ok(used.size > 20);
+  for (const k of used) assert.ok(Object.prototype.hasOwnProperty.call(r.STRINGS, k), "missing STRINGS key " + k);
+});
+
+test("UI strings: page strings override, unknown keys are ignored, placeholders are filled", () => {
+  try {
+    r.setStrings({ download: "Скачать", latest_release: "Последний релиз: {name}", bogus: "x", date: "{d}.{m}.{y}",
+      size_units: "Б КБ МБ ГБ", decimal_separator: "," }, "ru");
+    assert.equal(r.t("download"), "Скачать");
+    assert.equal(r.t("latest_release", { name: "v1" }), "Последний релиз: v1");
+    assert.equal(r.t("no_files"), "No files attached.", "a key the page does not give stays English");
+    assert.equal(r.t("bogus"), "bogus");
+    assert.equal(r.day("2026-11-28T10:00:00Z"), "28.11.2026");
+    assert.equal(r.size(1536 * 1024), "1,5 МБ");
+    const node = { nodeType: 1 };
+    assert.deepEqual(r.parts("use_build", { link: node }), ["Use ", node, "."]);
+  } finally {
+    r.setStrings(null, "en");
+  }
+  assert.equal(r.t("download"), "Download");
+  assert.equal(r.day("2026-11-28T10:00:00Z"), "2026-11-28");
+});
+
+test("UI strings: plural forms follow the page language", () => {
+  try {
+    r.setStrings({ entries_one: "{n} запись", entries_few: "{n} записи", entries_many: "{n} записей" }, "ru");
+    assert.equal(r.t(r.plural(1), { n: "1" }), "1 запись");
+    assert.equal(r.t(r.plural(3), { n: "3" }), "3 записи");
+    assert.equal(r.t(r.plural(5), { n: "5" }), "5 записей");
+    assert.equal(r.t(r.plural(21), { n: "21" }), "21 запись");
+  } finally {
+    r.setStrings(null, "en");
+  }
+  assert.match(r.t(r.plural(1), { n: "1" }), /^1 entry /);
+  assert.match(r.t(r.plural(2), { n: "2" }), /^2 entries /);
+});

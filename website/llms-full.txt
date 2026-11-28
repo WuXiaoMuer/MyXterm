@@ -422,7 +422,7 @@ Free has to mean free for the whole team. MyXterm has no paid edition, no per-us
 
 An opt-in import of MobaXterm saved passwords (with your master password, straight into the OS keychain) is [planned] `VAULT-103`. See [feature status](https://myxterm.org/docs/features).
 
-[SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux) · [Termius, SecureCRT and Royal TS compared](https://myxterm.org/termius-securecrt-alternative) · Free SSH client for [Mac](https://myxterm.org/download-macos), [Linux](https://myxterm.org/download-linux) and [Windows](https://myxterm.org/download-windows) · [FAQ](https://myxterm.org/faq)
+[All alternatives compared](https://myxterm.org/alternatives) · [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux) · [Termius, SecureCRT and Royal TS compared](https://myxterm.org/termius-securecrt-alternative) · Free SSH client for [Mac](https://myxterm.org/download-macos), [Linux](https://myxterm.org/download-linux) and [Windows](https://myxterm.org/download-windows) · [FAQ](https://myxterm.org/faq)
 
 ## Termius, SecureCRT, Royal TS, PuTTY and Tabby compared: A free, open-source alternative to Termius, SecureCRT and Royal TS
 
@@ -501,8 +501,704 @@ All read on 28 November 2026. Product names are trademarks of their owners; MyXt
 ### More
 
 - [MobaXterm alternative for Mac and Linux: the full comparison](https://myxterm.org/mobaxterm-alternative)
+- One page per tool: [all alternatives](https://myxterm.org/alternatives), including [Termius](https://myxterm.org/termius-alternative), [SecureCRT](https://myxterm.org/securecrt-alternative), [Royal TS](https://myxterm.org/royal-ts-alternative), [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative), [PuTTY](https://myxterm.org/putty-alternative), [Tabby](https://myxterm.org/tabby-alternative) and [Xshell](https://myxterm.org/xshell-alternative)
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux)
 - [What works today, feature by feature](https://myxterm.org/docs/features)
+
+## Alternatives: MyXterm next to other SSH clients and connection managers: MyXterm as an alternative to other SSH clients and connection managers
+
+URL: https://myxterm.org/alternatives · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. This page lists the tools people usually compare it with, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### The tools at a glance
+
+Descriptions, platforms and prices as each vendor publishes them, read on 28 November 2026 (MobaXterm also on 27 November for its full comparison). Prices change; check the source before you decide. Each tool name links to its own comparison page.
+
+| Tool | What it is, platforms | Imports into MyXterm | Licence and price, as published |
+|---|---|---|---|
+| [MobaXterm](https://myxterm.org/mobaxterm-alternative) | Enhanced terminal for Windows with X11 server and tabbed SSH client [1]. Runs on Windows [1] | Yes: SSH sessions and folders [partial] `SESS-005` | Free Home edition (max. 12 sessions, 2 SSH tunnels, 4 macros); Professional $69 / 49€ per user, excl. tax [2] |
+| [PuTTY](https://myxterm.org/putty-alternative) | Free SSH and Telnet client [3]. Runs on Windows and Unix [3] | Yes: SSH sessions [partial] `SESS-006` | Free, MIT licence [4] |
+| [Termius](https://myxterm.org/termius-alternative) | Modern SSH client [5]. Runs on Mac, Windows, Linux, iOS, Android [5] | No | Free Starter; Pro $10 per month; Team $20, Business $30 per seat per month, billed annually [6] |
+| [SecureCRT](https://myxterm.org/securecrt-alternative) | Terminal emulation with session management and scripting [7]. Runs on Windows, macOS, Linux [7] | Yes: SSH2 sessions and folders [partial] `SESS-008` | $119 with 1 year of updates, $190 with 3 years [8] |
+| [Xshell](https://myxterm.org/xshell-alternative) | SSH client with SFTP, Telnet and RDP [9]. Runs on Windows [10] | No | $119 perpetual, 1 year of maintenance; free for non-commercial use [9] [11] |
+| [Royal TS / TSX](https://myxterm.org/royal-ts-alternative) | Multi-protocol remote management [12]. Runs on Windows, macOS, iOS, Android [12] | Planned `SESS-008` | Free Lite (10 connections); Single User €49, no subscription [12] |
+| [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative) | Centralised remote connections for teams [13]. Runs on Windows, macOS, Linux, iOS, Android [13] | Planned `SESS-107` | Free edition for individual use; paid Team edition [13] |
+| [Tabby](https://myxterm.org/tabby-alternative) | Configurable terminal, SSH and serial client [14]. Runs on Windows, macOS, Linux [14] | No | Free, MIT licence [14] |
+| MyXterm | SSH client and connection manager with SFTP, serial, Telnet, mosh and RDP/VNC launchers. Runs on macOS, Windows, Linux (desktop only) | Also `~/.ssh/config` [partial] `SSH-011` | Free, Apache-2.0, one edition, no account |
+
+Comparing several at once? The [Termius, SecureCRT and Royal TS overview](https://myxterm.org/termius-securecrt-alternative) puts six of them on one page.
+
+### How to read these pages
+
+- **Vendor facts are quoted, not guessed.** Every statement about another tool links to that vendor's own page and says when it was read. If we couldn't check something, it isn't there.
+- **MyXterm statuses come from the repository.** Each MyXterm claim carries its feature ID and status from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml): [partial] works in the app but doesn't meet its full acceptance criteria; [planned] is not built.
+- **Every page has a “who should stay” section.** MyXterm is pre-alpha. For scripted work, remote-desktop-heavy work, team sharing or mobile access, the established tools are ahead today.
+
+### What MyXterm imports today
+
+- **MobaXterm** (`.mxtsessions` or `MobaXterm.ini`), **PuTTY** (`.reg` export or `~/.putty/sessions`) and **SecureCRT** (XML export or the `Config` folder): SSH sessions with their folders. Other session types are skipped and counted in the summary.
+- **`~/.ssh/config`**: Host, HostName, User, Port, ProxyJump, IdentityFile and Include.
+- **Planned:** Royal TS `SESS-008`; Remote Desktop Manager, mRemoteNG, SuperPuTTY and PuTTY Connection Manager `SESS-107`; RDCMan and `.rdp` files `SESS-120`; CSV and JSON `SESS-007`.
+- Passwords are never imported. Add them again in MyXterm and they go straight to the OS keychain.
+
+### FAQ
+
+#### Which tools can MyXterm import sessions from?
+
+Today: MobaXterm, PuTTY and SecureCRT (SSH sessions with their folders) and ~/.ssh/config. Royal TS, Remote Desktop Manager, mRemoteNG, RDCMan and CSV/JSON importers are planned. Passwords are never imported.
+
+#### Is MyXterm free for companies?
+
+Yes. MyXterm is open source under Apache-2.0 with one free edition for everyone, companies included: no licence keys, no per-user pricing and no account.
+
+#### Is MyXterm ready to replace my current SSH client?
+
+Not for everyone yet. It is pre-alpha, with unsigned preview builds, and many features are partial. Each comparison page lists who should stay with the other tool for now.
+
+### Sources
+
+All read on 28 November 2026, except where a comparison page gives another date. Vendors change their pages, prices and licences; check the source before you decide.
+
+1. MobaXterm home page: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/)
+2. MobaXterm download and editions: [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html)
+3. PuTTY home page: [chiark.greenend.org.uk/~sgtatham/putty](https://www.chiark.greenend.org.uk/~sgtatham/putty/)
+4. PuTTY licence: [chiark.greenend.org.uk/~sgtatham/putty/licence.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html)
+5. Termius home page: [termius.com](https://termius.com/)
+6. Termius pricing: [termius.com/pricing](https://termius.com/pricing)
+7. SecureCRT product page: [vandyke.com/products/securecrt](https://www.vandyke.com/products/securecrt/)
+8. VanDyke pricing: [vandyke.com/pricing](https://www.vandyke.com/pricing/)
+9. Xshell product page with prices: [netsarang.com/en/xshell](https://www.netsarang.com/en/xshell/)
+10. Xshell features and specs: [netsarang.com/en/xshell-all-features](https://www.netsarang.com/en/xshell-all-features/)
+11. NetSarang free licence for home and school: [netsarang.com/en/free-for-home-school](https://www.netsarang.com/en/free-for-home-school/)
+12. Royal TS for Windows, features and editions: [royalapps.com/ts/win/features](https://www.royalapps.com/ts/win/features)
+13. Remote Desktop Manager product page: [devolutions.net/remote-desktop-manager](https://devolutions.net/remote-desktop-manager/)
+14. Tabby repository and README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+
+### More
+
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+
+## PuTTY alternative: A PuTTY alternative with tabs, for Mac, Linux and Windows
+
+URL: https://myxterm.org/putty-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. PuTTY describes itself as a free implementation of SSH and Telnet for Windows and Unix platforms [1]. This page is for PuTTY users who want tabs, a session tree and a file browser in the same window, and it says plainly where PuTTY is still the better pick.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### PuTTY and MyXterm at a glance
+
+PuTTY column: what the PuTTY site, manual and wishlist say, read on 28 November 2026. MyXterm column: status in features.toml with the feature ID.
+
+| Area | PuTTY (per its own site) | MyXterm |
+|---|---|---|
+| Platforms | Windows and Unix [1]. The FAQ doubts the core team will ever finish a Mac version [3] | One native app for macOS, Windows and Linux [partial] `APP-001` |
+| Licence and price | Free, MIT licence [2] | Free, Apache-2.0, one edition |
+| Protocols | SSH, Telnet, Rlogin and SUPDUP [4]; a local serial line [5] | SSH, Telnet, serial, mosh and local shells [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC open in the system client [partial] `SESS-111`; rlogin [planned] `PROTO-101` |
+| Several sessions in one window | Tabbed windows are on the wishlist, rated “tricky” [6] | Tabs [partial] `TERM-003` and up to 9 split panes per tab [partial] `TERM-004` |
+| Saved sessions | Stored in the Windows Registry, in `~/.putty` on Unix [3]; easier handling of many saved sessions is a wishlist item [6] | A session tree with folders, environment tags, favourites and search, stored in a file in the app's data folder [partial] `SESS-001` `SESS-002` |
+| Passwords | Not remembered, on purpose [3] | Optional, and only in the OS keychain, never in a file [partial] `VAULT-001` |
+| Keys | PuTTYgen can export keys in OpenSSH format [7]; Pageant agent [5] | OpenSSH keys and encrypted keys tested; PuTTY-format keys not tested yet [partial] `SSH-004`; ssh-agent, and Pageant on Windows (built, not verified) [partial] `SSH-005` |
+| File transfer | The PSCP and PSFTP command-line tools [1] | A Files dock on the SSH tab's own connection [partial] `SFTP-003` and a two-panel Commander [partial] `SFTP-005`, with verified transfers [partial] `XFER-002` |
+
+### Who should stay with PuTTY
+
+- **You need something proven today.** PuTTY is a released tool at version 0.85 [1]; MyXterm is pre-alpha with no signed release yet.
+- **You script with Plink, PSCP or PSFTP.** MyXterm has no command-line tools yet; a CLI launcher is [planned] `API-101`.
+- **You use Rlogin, SUPDUP or raw TCP sessions.** MyXterm doesn't open those (rlogin is planned, the others are not on the list).
+- **You only open one or two hosts a day.** For that, tabs and a session tree add little, and PuTTY is already familiar.
+
+### Where MyXterm differs
+
+- **Tabs and splits.** Many hosts in one window: tabs, up to 9 panes per tab, and typing into all panes of a tab at once with production panes left out unless you confirm [partial] `AUTO-003`.
+- **A session tree that scales.** Folders, environment tags (PROD, STG, LAB), favourites and a filter, designed for 10,000+ saved sessions. Your PuTTY folder names (`Folder/Name`) become real folders on import.
+- **SFTP without a second login.** The Files dock on an SSH tab reuses that tab's connection and is bound to its host; uploads are written to a temporary file, renamed into place and checked with SHA-256.
+- **On a Mac and on Linux too.** The same app and the same session tree on every system you work on, with `⌘` shortcuts on macOS and `Ctrl+Shift` elsewhere.
+- **Production marked in words.** Every remote pane has an identity strip with host and environment that can't be hidden, and multi-line pastes need a confirmation [partial] `TERM-017` `TERM-009`.
+- **Saved passwords if you want them.** PuTTY doesn't store passwords. MyXterm can, but only in the macOS Keychain, Windows Credential Manager or the Linux Secret Service; there is no file fallback. On Windows and Linux the keychain code is checked in CI, not yet by hand.
+
+### Where MyXterm is behind today
+
+- **Maturity.** Pre-alpha: most features are partial against their specification, builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.
+- **PuTTY keys.** Reading `.ppk` files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below).
+- **Port forwarding.** The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built [partial] `TUN-001`. X11 forwarding [planned] `SSH-018` and agent forwarding [planned] `SSH-017` are not built.
+- **Imported session types.** The PuTTY importer brings SSH sessions only. Telnet, serial, raw and Rlogin sessions are skipped and counted in the summary; you create those again by hand.
+
+### Moving your PuTTY sessions
+
+1. **Windows:** PuTTY keeps saved sessions in the Registry [8]. Export them with `reg export HKCU\Software\SimonTatham\PuTTY\Sessions putty-sessions.reg`, or in Registry Editor right-click that key and choose Export. **Linux:** use the `~/.putty/sessions` folder as it is.
+2. In MyXterm, run “Import from PuTTY…” (command palette, or Import on the Hosts page) and pick the `.reg` file or the sessions folder [partial] `SESS-006`.
+3. SSH sessions come across with host, port, user, key file, compression, keepalive and remote command; `Folder/Name` session names become folders. Proxy settings are reported, not applied. Re-importing the same file doesn't create duplicates.
+4. **Keys:** load each `.ppk` into PuTTYgen and use Conversions, Export OpenSSH key [7]. Then point the session at the new file. The importer keeps `.ppk` paths and flags them so you can see which sessions need this.
+5. PuTTY has no saved passwords to bring over. If you want MyXterm to remember one, add it in MyXterm and it goes to the OS keychain.
+
+The importer is tested on unit fixtures (registry exports in UTF-16 and ANSI, the Unix folder layout, broken input), not yet on a large real-world PuTTY export. If something doesn't come across, please [open an issue](https://github.com/adramelech/MyXterm/issues) without hostnames.
+
+### FAQ
+
+#### Is there a PuTTY alternative for Mac?
+
+Yes. MyXterm runs natively on macOS as well as Windows and Linux, and it can import the ~/.putty/sessions folder or a .reg export from Windows. It is pre-alpha, with unsigned preview builds. The PuTTY FAQ says the core PuTTY team is unlikely to finish a Mac version.
+
+#### Is MyXterm a PuTTY alternative with tabs?
+
+Yes. MyXterm opens SSH, Telnet and serial sessions in tabs, with up to 9 split panes per tab and a session tree with folders. Tabbed windows are on the PuTTY wishlist, rated tricky.
+
+#### Can MyXterm import my PuTTY sessions?
+
+Yes, the SSH ones: from a .reg export of the PuTTY Sessions registry key on Windows, or the ~/.putty/sessions folder on Linux. Telnet, serial and other session types are skipped and counted. PuTTY stores no passwords, so there are none to import.
+
+#### Can I use my PuTTY .ppk keys in MyXterm?
+
+Convert them first. PuTTY-format keys are on the feature list but not tested yet, so export each key in OpenSSH format with PuTTYgen (Conversions, Export OpenSSH key) and use that file.
+
+#### Is MyXterm free like PuTTY?
+
+Yes. MyXterm is free and open source under Apache-2.0, for personal and commercial use, with no paid edition and no account. PuTTY is free under the MIT licence.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. PuTTY home page: [chiark.greenend.org.uk/~sgtatham/putty](https://www.chiark.greenend.org.uk/~sgtatham/putty/)
+2. PuTTY licence: [chiark.greenend.org.uk/~sgtatham/putty/licence.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html)
+3. PuTTY FAQ, A.2.2 (passwords), A.3.2 (Mac version), A.5.2 (where data is stored): [chiark.greenend.org.uk/~sgtatham/putty/faq.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html)
+4. PuTTY manual, chapter 1 (introduction): [the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter1.html](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter1.html)
+5. PuTTY manual, chapter 3 (§3.6 serial line, §3.11.3.9 Pageant): [the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html)
+6. PuTTY wishlist (“multiple-connections”, “many-sessions”): [chiark.greenend.org.uk/~sgtatham/putty/wishlist](https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/)
+7. PuTTY manual, §8.2.15 (private keys in other formats): [the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter8.html](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter8.html)
+8. PuTTY manual, §4.1.2 (saved sessions in the Registry): [the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [SecureCRT alternative](https://myxterm.org/securecrt-alternative) and [Xshell alternative](https://myxterm.org/xshell-alternative), for other Windows SSH clients
+
+## Termius alternative: A free, open-source Termius alternative for the desktop
+
+URL: https://myxterm.org/termius-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Termius calls itself a modern SSH client for Mac, Windows, Linux, iOS and Android [1], with a free Starter plan and paid plans that add cloud sync and team vaults [2]. MyXterm is a different trade: desktop only, nothing to sign up for, and no paid tier.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### Termius and MyXterm at a glance
+
+Termius column: Termius's home and pricing pages, read on 28 November 2026. Prices change; check the source.
+
+| Area | Termius (per termius.com) | MyXterm |
+|---|---|---|
+| Platforms | Mac, Windows, Linux, iOS and Android [1] | macOS, Windows and Linux desktop only [partial] `APP-001` |
+| Price | Starter free, also for commercial use; Pro $10 per month; Team $20 and Business $30 per seat per month, billed annually; Enterprise on request [2] | Free for everyone, one edition, Apache-2.0 |
+| Free tier | Starter: local vault, SSH and SFTP, AI-powered autocomplete, port forwarding [2] | Everything the app has; there is no other tier |
+| Sync and vault | Sync across mobile and desktop and a personal cloud vault on Pro; team vaults on Team and Business [2]; vaults described as end-to-end encrypted [1] | No sync and no cloud. Sessions in a local file, secrets in the OS keychain [partial] `SESS-001` `VAULT-001` |
+| File transfer | SFTP in every plan [2] | Files dock on the tab's own connection and a two-panel Commander [partial] `SFTP-003` `SFTP-005` |
+| Other session types | Not compared here | Telnet, serial, mosh, local shells [partial] `PROTO-001` `SER-001` `PROTO-002` `TERM-111`; RDP and VNC open in the system client [partial] `SESS-111` |
+
+### Who should stay with Termius
+
+- **You SSH from a phone or tablet.** Termius lists iOS and Android apps; MyXterm has none and none are planned.
+- **You want your hosts on every device.** Termius Pro lists sync across mobile and desktop. MyXterm has no sync.
+- **Your team shares a vault.** Termius Team and Business list team vaults. MyXterm has no shared vault.
+- **You want a finished product now.** MyXterm is pre-alpha.
+
+### Where MyXterm differs
+
+- **No account and no cloud.** You download it and connect. There is no MyXterm server to hold your host list, and the app sends no telemetry.
+- **No subscription and no feature gates.** Everything MyXterm can do is in the one free edition, for companies too. The source is Apache-2.0, so you can read and build it yourself.
+- **Secrets in the OS keychain.** macOS Keychain, Windows Credential Manager or the Linux Secret Service, never a MyXterm file or server. A credential can also come from 1Password, Bitwarden or KeePassXC through their command-line tools at connect time (not on Windows yet) [partial] `VAULT-102`.
+- **Made for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, plus imports from MobaXterm, PuTTY and SecureCRT.
+- **Network gear and console work.** Serial consoles with vendor presets, Telnet with an “unencrypted” identity strip, and keyword highlighting with a network-devices rule set [partial] `TERM-015`.
+- **Production safety.** Every remote pane shows host and environment in a strip that can't be hidden; a changed host key is a hard stop.
+
+### Where MyXterm is behind today
+
+- **Mobile and sync:** none. Read-only shared session lists over HTTPS or SFTP are [planned] `SESS-108`; that is not device sync.
+- **Autocomplete:** Termius lists AI-powered autocomplete on its free plan. MyXterm has nothing like it; an optional local assistant, off by default, is [planned] `AI-001`.
+- **Snippets:** [planned] `AUTO-001`.
+- **Port forwarding:** the tunnel engine exists, its tool tab doesn't yet [partial] `TUN-001`.
+- **Maturity:** unsigned preview builds, Windows checked by hand once and Linux not at all, no third-party security audit.
+
+### Moving your hosts from Termius
+
+MyXterm has no Termius importer, and none is on the feature list. What works today:
+
+- **If your hosts are in `~/.ssh/config`**, MyXterm reads them (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`.
+- **Quick connect** takes `user@host:port`, `ssh://` URLs and common `ssh` flags (`-p`, `-l`, `-J`, `-i`), and you can save the result [partial] `SESS-004`.
+- CSV and JSON import is [planned] `SESS-007`.
+- Keys: point sessions at your OpenSSH key files, or use your ssh-agent. Passwords go into the OS keychain when you add them.
+
+### FAQ
+
+#### Is MyXterm a free alternative to Termius?
+
+For desktop SSH and SFTP, yes: MyXterm is free for everyone under Apache-2.0, with no account and no paid plan. It has no mobile apps and no sync, and it is pre-alpha, so Termius is more finished today.
+
+#### Does MyXterm need an account?
+
+No. There is no sign-up, no login and no MyXterm server. Sessions are stored on your computer and saved secrets in your OS keychain.
+
+#### Does MyXterm sync hosts between devices?
+
+No. MyXterm has no sync and no cloud vault. Read-only shared session lists over HTTPS or SFTP are planned, but not device sync.
+
+#### Is there a MyXterm app for iPhone or Android?
+
+No. MyXterm is a desktop app for macOS, Windows and Linux, and mobile apps are not planned.
+
+#### Can I import my Termius hosts into MyXterm?
+
+Not directly; there is no Termius importer. If your hosts are also in ~/.ssh/config, MyXterm imports that file. CSV and JSON import is planned.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Termius home page: [termius.com](https://termius.com/)
+2. Termius pricing: [termius.com/pricing](https://termius.com/pricing)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [Tabby alternative](https://myxterm.org/tabby-alternative), another cross-platform SSH client
+
+## SecureCRT alternative: A free, open-source SecureCRT alternative for network and systems engineers
+
+URL: https://myxterm.org/securecrt-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. SecureCRT is VanDyke Software's commercial terminal client for Windows, macOS and Linux [1], sold per licence with a year or three of updates [2]. It is mature and scriptable; MyXterm is younger and free. This page sets out what that means in practice.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### SecureCRT and MyXterm at a glance
+
+SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026. Prices change and VAT is added at checkout; check the source.
+
+| Area | SecureCRT (per VanDyke) | MyXterm |
+|---|---|---|
+| Platforms | Windows, macOS and Linux; VanDyke also lists SecureCRT for iOS [1] | macOS, Windows and Linux desktop [partial] `APP-001` |
+| Price | $119 per licence with 1 year of updates, $190 with 3 years; volume tiers; SecureCRT + SecureFX bundle $129 or $206 [2]; 30-day evaluation [1] | Free, Apache-2.0, no licence keys |
+| Protocols | SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (Windows only) and others [1] | SSH-2, Telnet, serial, mosh [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111`. SSH-1 is refused by design |
+| Scripting | VBScript, JScript, PerlScript or Python [1] | None yet. Snippets and macros [planned] `AUTO-001`, login scripts [planned] `AUTO-107`, Run on N hosts [planned] `AUTO-002` |
+| Tabs and workspaces | Tabs, tab groups, snapshots (saved workspaces), cloned sessions [1] | Tabs [partial] `TERM-003`, up to 9 split panes [partial] `TERM-004`; saved workspaces [planned] `WS-001` |
+| Commands to many sessions | Command Manager and button bar [1] | Typing into every pane of a tab, production panes excluded unless confirmed [partial] `AUTO-003` |
+| Highlighting | Keyword highlighting, with regular expressions [1] | Built-in rule sets incl. network devices and Linux syslog [partial] `TERM-015` |
+| File transfer | SecureFX is a separate product, sold in a bundle [2] | SFTP Files dock and Commander in the same app, on the tab's connection [partial] `SFTP-003` `SFTP-005` |
+
+### Who should stay with SecureCRT
+
+- **Your work runs on scripts.** If you drive devices with Python or VBScript in SecureCRT, MyXterm can't run them; automation there is planned, not built.
+- **You rely on button bars, the Command Manager or snapshots.** MyXterm has no equivalent yet.
+- **You need vendor support and a mature release.** VanDyke licences include a year of updates and support [2]. MyXterm is a pre-alpha open-source project with GitHub issues.
+- **You need Telnet/TLS or SSH-1 for old gear.** MyXterm doesn't offer either.
+
+### Where MyXterm differs
+
+- **Free for the whole team.** No per-seat licences, no renewal for updates, no evaluation period. Every feature is in the one edition, and the code is Apache-2.0.
+- **Production marked in words.** Every remote pane carries an identity strip (host, environment) that can't be hidden; the paste guard is always on for PROD; multi-input leaves PROD panes out unless you confirm.
+- **Serial and Telnet with honest labels.** Serial consoles with line settings, BREAK and presets for Cisco, Juniper, Arista and FortiGate [partial] `SER-001`. Telnet tabs carry a “TELNET · unencrypted” strip.
+- **Files in the same window.** The SFTP dock and the two-panel Commander ride on the SSH tab's own connection: no second sign-in, and the file browser can't drift to another host.
+- **Secrets in the OS keychain.** Never in a MyXterm file. Session logs to disk with templates and rotation fail loudly when the disk is full instead of losing lines silently [partial] `TERM-014`.
+
+### Where MyXterm is behind today
+
+- **Automation:** no scripting, macros, button bar or login scripts yet.
+- **Workspaces:** no snapshots or saved layouts; split panes don't resize yet.
+- **Protocols:** no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM and XMODEM transfers are [planned] `XFER-101`.
+- **Keyword highlighting:** built-in sets only; loading your own rules file in the app is not done.
+- **Maturity:** unsigned preview builds; Windows checked by hand once, Linux not yet; no third-party security audit.
+
+### Importing SecureCRT sessions
+
+1. Use an XML export of your SecureCRT settings, or the `Config` folder itself (the importer reads `Config/Sessions/…/*.ini`).
+2. In MyXterm, run “Import from SecureCRT…” (command palette, or Import on the Hosts page) [partial] `SESS-008`.
+3. SSH2 sessions come across with their folders, host, port and user. Telnet, serial, RLogin and other session types are skipped and counted; SSH-1 sessions are skipped with the reason.
+4. Saved passwords are counted, never decoded: the summary tells you how many to enter again, and they go into the OS keychain. Firewall (jump) settings and key paths are reported for you to check, not applied silently.
+
+The SecureCRT importer is tested on unit fixtures, not yet against a large real export. Please [report](https://github.com/adramelech/MyXterm/issues) anything that doesn't come across, without hostnames.
+
+### FAQ
+
+#### Is MyXterm a free SecureCRT alternative?
+
+For interactive SSH, Telnet, serial and SFTP work, it aims to be: it is free under Apache-2.0 with no licence keys. It is pre-alpha and has no scripting yet, so SecureCRT remains the choice for scripted work.
+
+#### Can MyXterm import SecureCRT sessions?
+
+Yes. It reads an XML export or the SecureCRT Config folder and imports SSH2 sessions with their folders, host, port and user. Other session types are skipped and counted, and saved passwords are never read.
+
+#### Does MyXterm support scripting like SecureCRT?
+
+Not yet. Snippets and macros, login scripts and Run on N hosts are planned. Today MyXterm offers typing into all panes of a tab, with production panes excluded unless you confirm.
+
+#### Is MyXterm good for network engineers?
+
+It is built with network engineers in mind: serial consoles with vendor presets and BREAK, Telnet for lab gear, keyword highlighting for device output, and production marking. These features are partial and pre-alpha.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. SecureCRT product page: [vandyke.com/products/securecrt](https://www.vandyke.com/products/securecrt/)
+2. VanDyke pricing: [vandyke.com/pricing](https://www.vandyke.com/pricing/)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [Xshell alternative](https://myxterm.org/xshell-alternative) and [PuTTY alternative](https://myxterm.org/putty-alternative)
+
+## Xshell alternative: An Xshell alternative for Mac, Linux and Windows
+
+URL: https://myxterm.org/xshell-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Xshell is NetSarang's SSH client for Windows [2], sold as a perpetual licence, with a free licence for personal and educational use only [3]. If you need the same tool on a Mac or Linux, or a free tool you may use at work, read on.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### Xshell and MyXterm at a glance
+
+Xshell column: NetSarang's product, feature and free-licence pages, read on 28 November 2026.
+
+| Area | Xshell (per NetSarang) | MyXterm |
+|---|---|---|
+| Platforms | Windows 10/11 and Windows Server 2012 to 2022 [2] | macOS, Windows and Linux [partial] `APP-001` |
+| Licence and price | $119, single user, perpetual, 1 year of maintenance, up to 2 devices; Xshell Plus (with Xftp) $139 [1] | Free for everyone, Apache-2.0 |
+| Free use | Free licence for personal and educational, non-commercial use only; downloading means agreeing to promotional emails, with unsubscribe [3] | Free for any use, commercial included; downloads come from GitHub with no email |
+| Protocols | SSH1, SSH2, SFTP, Telnet, Rlogin, serial and RDP [2] | SSH-2, SFTP, Telnet, serial, mosh [partial] `SSH-013` `SFTP-001` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111`; rlogin [planned] `PROTO-101` |
+| Tabs | Multiple tabs and tab groups in one window; Compose Pane for sending lines to multiple sessions [2] | Tabs and up to 9 split panes [partial] `TERM-003` `TERM-004`; multi-input across a tab's panes [partial] `AUTO-003`; a compose box [planned] `AUTO-102` |
+| Sessions | Folder and tree view in the Sessions dialog; session import and export [2] | Session tree in the sidebar with folders, environment tags, favourites and search [partial] `SESS-001` `SESS-002` |
+| Scripting | VB, JScript and Python scripting [2]; script recording [1] | None yet: macros [planned] `AUTO-001` |
+| Keys and agent | Key wizard for RSA, DSA, ECDSA and Ed25519 with import and export; Xagent [2] | Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) [partial] `SSH-004` `SSH-005`; key generation [planned] `SSH-111` |
+
+### Who should stay with Xshell
+
+- **Your team is on Windows only** and already licensed; Xshell is a mature product with maintenance and support.
+- **You script sessions** in VB, JScript or Python, or use the Compose Pane daily.
+- **You use the wider NetSarang suite.** Xmanager Power Suite bundles Xmanager, Xshell, Xftp and Xlpd [1]; MyXterm has no X server and no print service.
+- **You need Rlogin or SSH-1.** MyXterm offers neither today.
+
+### Where MyXterm differs
+
+- **Mac and Linux too.** One app with the same session tree on all three systems, so a mixed team works the same way everywhere.
+- **Free at work.** No licence, no per-device count, no non-commercial clause, and nothing to register. The source is Apache-2.0.
+- **File transfer in the same app.** The SFTP Files dock and the two-panel Commander use the SSH tab's own connection, with verified transfers (temporary file, atomic rename, SHA-256) [partial] `XFER-002`.
+- **Production marking.** An identity strip with host and environment on every remote pane that can't be hidden, and a hard stop on a changed host key.
+- **Secrets in the OS keychain.** Windows Credential Manager on Windows, Keychain on macOS, Secret Service on Linux; no file fallback.
+
+### Where MyXterm is behind today
+
+- **Automation:** no scripting or script recording.
+- **Windows polish:** MyXterm is developed on macOS. On Windows a preview build has been started on a clean Windows Server 2022, and most features are not yet checked by hand there.
+- **Remote desktop:** RDP opens in the Windows Remote Desktop client instead of a tab; embedded RDP is [planned] `PROTO-003`.
+- **Tab groups and a compose pane:** not built.
+- **Maturity:** pre-alpha, unsigned builds, no third-party security audit.
+
+### Moving your sessions from Xshell
+
+MyXterm has no Xshell importer, and none is on the feature list. What works today:
+
+- If you also have the hosts in PuTTY, MobaXterm or SecureCRT, import from there. Each importer brings SSH sessions with their folders and never reads passwords.
+- If the hosts are in `~/.ssh/config`, MyXterm imports that file [partial] `SSH-011`.
+- Otherwise add them with Quick connect (`user@host:port`, `ssh://` URLs, common `ssh` flags) and save. CSV and JSON import is [planned] `SESS-007`.
+
+### FAQ
+
+#### Is there an Xshell alternative for Mac?
+
+Yes. MyXterm runs natively on macOS, Linux and Windows with tabs, SFTP, serial and Telnet. It is pre-alpha, with unsigned preview builds. NetSarang lists Xshell for Windows only.
+
+#### Is MyXterm free for commercial use?
+
+Yes. MyXterm is Apache-2.0 with one free edition, for personal and commercial use alike. The Xshell free licence is for personal and educational, non-commercial use only.
+
+#### Can MyXterm import Xshell sessions?
+
+No, there is no Xshell importer. MyXterm imports PuTTY, MobaXterm and SecureCRT sessions and ~/.ssh/config; CSV and JSON import is planned.
+
+#### Does MyXterm have scripting like Xshell?
+
+Not yet. Macros, login scripts and Run on N hosts are planned. Today you can type into all panes of a tab at once, with production panes excluded unless you confirm.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Xshell product page with prices: [netsarang.com/en/xshell](https://www.netsarang.com/en/xshell/)
+2. Xshell features and specs: [netsarang.com/en/xshell-all-features](https://www.netsarang.com/en/xshell-all-features/)
+3. NetSarang free licence for home and school: [netsarang.com/en/free-for-home-school](https://www.netsarang.com/en/free-for-home-school/)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [SecureCRT alternative](https://myxterm.org/securecrt-alternative) and [PuTTY alternative](https://myxterm.org/putty-alternative)
+
+## Royal TS and Royal TSX alternative: A Royal TS and Royal TSX alternative for SSH-first work
+
+URL: https://myxterm.org/royal-ts-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Royal TS (Windows) and Royal TSX (macOS) are Royal Apps' multi-protocol remote management tools for RDP, VNC, SSH, web, file transfer and Windows administration [1]. MyXterm covers a narrower field, terminals and files, and is free with no connection limit.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### Royal TS and MyXterm at a glance
+
+Royal TS column: Royal Apps' feature pages for Windows and macOS, read on 28 November 2026.
+
+| Area | Royal TS / TSX (per Royal Apps) | MyXterm |
+|---|---|---|
+| Apps | Royal TS for Windows, Royal TSX for macOS, Royal TSi for iOS, Royal TSD for Android; documents interchangeable between them [1] | One desktop app for macOS, Windows and Linux [partial] `APP-001` |
+| Price | Free Lite mode: up to 10 connections, 10 credentials, 1 document. Single User €49, no subscription [1] | Free, Apache-2.0, no connection limit |
+| Connection types | RDP, SSH and Telnet, VNC, web, FTP/SFTP/SCP, TeamViewer, VMware, Hyper-V, Windows events, services and processes, Terminal Services, PowerShell [1]; on macOS, Performance View and External Apps are Windows-only for now [2] | SSH, SFTP, Telnet, serial, mosh, local shells [partial] `SSH-013` `SFTP-003` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC open in the system client [partial] `SESS-111`; FTP/FTPS engine only, not in the app [partial] `PROTO-006` |
+| Terminal engine | Royal TSX: SSH and Telnet based on iTerm2; RDP based on FreeRDP [2] | Its own terminal, SSH engine and SFTP client, the same on every system |
+| Credentials | Built-in credential management, inherited from folders; LastPass and KeePass integration [1] | Named reusable credentials in the OS keychain [partial] `VAULT-101`; 1Password, Bitwarden, KeePassXC CLIs (not on Windows yet) [partial] `VAULT-102`; folder inheritance not built |
+| Teams | Share connection lists without personal credentials; sync through a network share or cloud storage; Royal Server can host documents [1] | No sharing yet. Read-only linked session sources [planned] `SESS-108` |
+
+### Who should stay with Royal TS
+
+- **Most of your day is RDP or VNC.** Royal TS embeds those sessions; MyXterm hands them to the system client.
+- **You manage Windows servers from one place.** Hyper-V, services, events, processes and PowerShell connection types have no counterpart in MyXterm.
+- **Your team shares documents** through a file share, cloud storage or Royal Server.
+- **You need the mobile apps.** MyXterm has none.
+
+### Where MyXterm differs
+
+- **Terminal-first.** Tabs and split panes, a Files dock on the SSH tab's own connection, a two-panel Commander, serial consoles with vendor presets, keyword highlighting and session logging.
+- **Linux included.** The same app on Linux workstations, where Royal Apps lists no desktop app.
+- **No limits and no licence.** No 10-connection cap, no paid tier, nothing to activate. Every feature is in the one edition.
+- **Production safety.** An identity strip on every remote pane, PROD marked in words, a hard stop on a changed host key, and a second confirmation before opening an RDP or VNC session tagged PROD.
+- **Secrets only in the OS keychain.** No document file holds them.
+
+### Where MyXterm is behind today
+
+- **Remote desktop:** embedded RDP [planned] `PROTO-003` and VNC [planned] `PROTO-004` are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
+- **Breadth:** no web, TeamViewer, VMware, Hyper-V or Windows-management connection types, and container exec sessions are [planned] `PROTO-104`.
+- **Teams:** no shared documents and no server component.
+- **Credential inheritance from folders:** not built yet.
+- **Maturity:** pre-alpha, unsigned builds, no third-party security audit.
+
+### Moving your connections from Royal TS
+
+A Royal TS importer is [planned] `SESS-008`, not built. When it lands it will bring connections and credential names only, never passwords; you enter secrets again and they go to the OS keychain. Until then:
+
+- SSH hosts in `~/.ssh/config` import today [partial] `SSH-011`, and so do MobaXterm, PuTTY and SecureCRT sessions if you keep any there.
+- RDP and VNC sessions can be created in MyXterm and launched in the system client, optionally through an SSH tunnel via a saved SSH session.
+- Import of RDCMan files and `.rdp` / `.vnc` files [planned] `SESS-120`; CSV and JSON [planned] `SESS-007`.
+
+### FAQ
+
+#### Does MyXterm replace Royal TS?
+
+Only for terminal and file work. MyXterm keeps RDP and VNC sessions in the same tree but opens them in the system client, and it has no Windows-management connection types or team sharing. For SSH, SFTP, Telnet and serial it is a free option.
+
+#### Can MyXterm import Royal TS documents?
+
+Not yet. A Royal TS importer is planned; it will import connections and credential names, never passwords. SSH config, MobaXterm, PuTTY and SecureCRT imports work today.
+
+#### Is there a free alternative to Royal TSX on Mac?
+
+For SSH and SFTP, MyXterm is free on macOS with no connection limit. Royal TSX has a free Lite mode limited to 10 connections, 10 credentials and 1 document.
+
+#### Does MyXterm run on Linux?
+
+Yes. MyXterm builds for Linux in CI, but it has not yet been checked by hand on a Linux desktop. It is pre-alpha.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Royal TS for Windows, features and editions: [royalapps.com/ts/win/features](https://www.royalapps.com/ts/win/features)
+2. Royal TSX for macOS, features: [royalapps.com/ts/mac/features](https://www.royalapps.com/ts/mac/features)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [Remote Desktop Manager alternative](https://myxterm.org/remote-desktop-manager-alternative), the other multi-protocol manager
+
+## Remote Desktop Manager alternative: A Remote Desktop Manager alternative for SSH, SFTP and console work
+
+URL: https://myxterm.org/remote-desktop-manager-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Remote Desktop Manager (RDM) is Devolutions' application for centralising remote connections and sharing them with a team, listing 150+ protocols and 200+ integrations [1]. MyXterm does far less, on purpose: it is a workstation for people who spend the day in terminals.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### Remote Desktop Manager and MyXterm at a glance
+
+RDM column: Devolutions' product and pricing pages, read on 28 November 2026.
+
+| Area | Remote Desktop Manager (per Devolutions) | MyXterm |
+|---|---|---|
+| Platforms | Windows, macOS, Linux, iOS and Android [1] | macOS, Windows and Linux desktop [partial] `APP-001` |
+| Editions | Free edition for people who don't share connections and privileged passwords with others, free also for commercial use; Team edition for sharing [1]. Paid packages priced per user per year [2] | One free edition, Apache-2.0 |
+| Scope | 150+ protocols; integrations with password managers, identity providers, ticketing and monitoring tools [1] | SSH, SFTP, Telnet, serial, mosh, local shells [partial] `SSH-013` `SFTP-003` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111` |
+| Passwords | Built-in password management; private entries; KeePass, Bitwarden, 1Password, Keeper and more [1] | OS keychain only [partial] `VAULT-001`; 1Password, Bitwarden, KeePassXC CLIs at connect time (not on Windows yet) [partial] `VAULT-102` |
+| Sharing | Shared connections, credentials and access controls for teams [1] | None. Read-only linked session sources [planned] `SESS-108` |
+| Terminal work | SSH listed among its protocols [1]; not compared further here | Tabs and split panes, SFTP on the tab's connection, serial with vendor presets, keyword highlighting, session logs [partial] `TERM-004` `SFTP-003` `SER-001` `TERM-015` `TERM-014` |
+
+### Who should stay with Remote Desktop Manager
+
+- **You share connections and privileged passwords across a team**, with access controls. MyXterm has no sharing.
+- **You need breadth**: many protocols, ticketing or identity-provider integrations, privileged-access features.
+- **Remote desktop is central.** MyXterm doesn't embed RDP or VNC.
+- **You use the mobile apps.** MyXterm is desktop-only.
+
+### Where MyXterm differs
+
+- **A terminal workstation first.** MyXterm's own terminal, SSH engine and SFTP client, with a Files dock bound to the exact connection and a two-panel Commander.
+- **Built for production hosts.** A non-hideable identity strip on every remote pane, PROD marked in words, the paste guard always on for PROD, and a hard stop on a changed host key.
+- **Console and lab gear.** Serial consoles with BREAK and Cisco, Juniper, Arista and FortiGate presets; Telnet labelled as unencrypted.
+- **Open source and free, with nothing held back.** No editions, no per-user pricing, no account.
+- **Secrets never leave the OS keychain** unless you point a credential at an external password manager's CLI.
+
+### Where MyXterm is behind today
+
+- **Teams:** no shared repository, no permissions, no audit trail for a team. A local, append-only audit log of app actions is [planned] `SAFE-102`.
+- **Remote desktop:** embedded RDP and VNC [planned] `PROTO-003` `PROTO-004`.
+- **Breadth:** a handful of protocols against RDM's list; no integrations with ticketing or identity providers.
+- **Managed deployment:** OS-native managed configuration [planned] `ENT-001`; policy file [planned] `POL-001`.
+- **Maturity:** pre-alpha, unsigned builds, no third-party security audit.
+
+### Moving your entries from RDM
+
+An importer for Remote Desktop Manager (together with mRemoteNG, SuperPuTTY and PuTTY Connection Manager) is [planned] `SESS-107`, not built. Until then:
+
+- SSH hosts in `~/.ssh/config` import today [partial] `SSH-011`; so do MobaXterm, PuTTY and SecureCRT sessions.
+- RDP and VNC entries can be recreated as MyXterm sessions that launch the system client.
+- CSV and JSON import is [planned] `SESS-007`. Passwords are never imported by any MyXterm importer; you add them again and they go to the OS keychain.
+
+### FAQ
+
+#### Is MyXterm a free alternative to Remote Desktop Manager?
+
+For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing, no embedded RDP and far fewer protocols, and it is pre-alpha.
+
+#### Can MyXterm import from Remote Desktop Manager?
+
+Not yet. An RDM importer is planned, together with mRemoteNG and SuperPuTTY. SSH config, MobaXterm, PuTTY and SecureCRT imports work today.
+
+#### Does MyXterm share connections with a team?
+
+No. MyXterm has no shared vault or server. Read-only linked session sources over HTTPS or SFTP are planned.
+
+#### Where does MyXterm keep passwords?
+
+Only in the OS keychain: macOS Keychain, Windows Credential Manager or the Linux Secret Service. A credential can instead be fetched at connect time from 1Password, Bitwarden or KeePassXC through their command-line tools, except on Windows for now.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Remote Desktop Manager product page: [devolutions.net/remote-desktop-manager](https://devolutions.net/remote-desktop-manager/)
+2. Devolutions pricing: [devolutions.net/pricing](https://devolutions.net/pricing/)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [Royal TS alternative](https://myxterm.org/royal-ts-alternative), the other multi-protocol manager
+
+## Tabby alternative: A Tabby alternative: a native, open-source SSH client
+
+URL: https://myxterm.org/tabby-alternative · Last updated: 2026-11-28
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Tabby is also open source (MIT): its README calls it a highly configurable terminal emulator, SSH and serial client for Windows, macOS and Linux [1]. Both are free, so the choice is about design and maturity, not price.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### Tabby and MyXterm at a glance
+
+Tabby column: its GitHub repository, README and releases, read on 28 November 2026.
+
+| Area | Tabby (per its repository) | MyXterm |
+|---|---|---|
+| Licence | MIT [1] | Apache-2.0 |
+| Built with | Electron (listed in its `package.json`) [2] | Rust, with a GPU-rendered native interface |
+| Release state | v1.0.238, published 7 October 2026 [3] | Pre-alpha; no signed release |
+| SSH | SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts [1] | SSH-2 with ProxyJump chains [partial] `SSH-009`, ssh-agent [partial] `SSH-005`; port forwarding engine [partial] `TUN-001`; X11 and agent forwarding, login scripts [planned] `SSH-018` `SSH-017` `AUTO-107` |
+| Secrets | Integrated encrypted container for SSH secrets and configuration [1] | OS keychain only, no file fallback [partial] `VAULT-001` |
+| Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [planned] `XFER-101` |
+| Serial and Telnet | Integrated serial terminal; Telnet client [1] | Serial with vendor presets and BREAK; Telnet [partial] `SER-001` `PROTO-001` |
+| Extending it | Plugins and themes installed from Settings; portable on Windows; also a web app [1] | Plugins [planned] `PLUG-001`; themes [in_progress] `APP-002`; portable mode [planned] `APP-101`; no web app |
+
+### Who should stay with Tabby
+
+- **You want a released, general-purpose terminal** (Tabby is at v1.0.238). MyXterm is pre-alpha.
+- **You live in plugins and themes.** Tabby has a plugin ecosystem; MyXterm has none yet.
+- **You need Zmodem, X11 forwarding, agent forwarding or login scripts today.** In MyXterm those are planned.
+- **You want a browser version.** Tabby offers a web app, also self-hostable; MyXterm is desktop-only.
+
+### Where MyXterm differs
+
+- **A native app, not a web runtime.** Tabby's own README says it isn't lightweight and points to other terminals if RAM matters [1]. MyXterm is written in Rust with a GPU-rendered interface and a performance budget. We don't publish speed or memory comparisons until a reproducible benchmark suite exists [planned] `BENCH-001`.
+- **Secrets in the OS keychain** instead of an app-managed container: macOS Keychain, Windows Credential Manager or the Linux Secret Service.
+- **A connection manager for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, with imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
+- **SFTP bound to the connection.** The Files dock reuses the SSH tab's own connection and can't drift to another host; transfers are verified with SHA-256.
+- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a hard stop on a changed host key.
+- **Remote desktop in the same tree.** RDP and VNC sessions launch the system client [partial] `SESS-111`.
+
+### Where MyXterm is behind today
+
+- **Features Tabby has and MyXterm doesn't yet:** plugins, Zmodem, X11 and agent forwarding, login scripts, portable mode, a web app.
+- **Port forwarding:** the tunnel engine is built, its tool tab isn't.
+- **Themes:** dark, light and system themes are in progress; no community theme gallery.
+- **Maturity:** unsigned preview builds; Windows checked by hand once and Linux not at all; no third-party security audit.
+
+### Moving your hosts from Tabby
+
+MyXterm has no Tabby importer, and none is on the feature list. What works today:
+
+- If your hosts are in `~/.ssh/config`, MyXterm imports them (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`.
+- Quick connect takes `user@host:port`, `ssh://` URLs and common `ssh` flags; save the result as a session.
+- Your OpenSSH key files and ssh-agent work as they are. Passwords you add go to the OS keychain.
+
+### FAQ
+
+#### What is the difference between Tabby and MyXterm?
+
+Both are free, open-source SSH clients for macOS, Windows and Linux. Tabby is a mature, plugin-based terminal built on Electron. MyXterm is a pre-alpha native app in Rust focused on large session inventories, SFTP bound to the connection, production marking and secrets in the OS keychain.
+
+#### Is MyXterm lighter than Tabby?
+
+We don't claim that yet. MyXterm is a native Rust app with a performance budget, but there is no published benchmark comparing it with Tabby. A reproducible benchmark suite is planned.
+
+#### Does MyXterm have plugins like Tabby?
+
+Not yet. A capability-based plugin system is planned. Today MyXterm has no plugins.
+
+#### Can MyXterm import Tabby connections?
+
+Not directly. If the hosts are in ~/.ssh/config, MyXterm imports that file; MobaXterm, PuTTY and SecureCRT imports also work.
+
+### Sources
+
+All read on 28 November 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Tabby repository and README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+2. Tabby `package.json` (Electron dependency): [github.com/Eugeny/tabby/blob/master/package.json](https://github.com/Eugeny/tabby/blob/master/package.json)
+3. Tabby releases: [github.com/Eugeny/tabby/releases](https://github.com/Eugeny/tabby/releases)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- [Termius alternative](https://myxterm.org/termius-alternative), another cross-platform SSH client
 
 ## Download and build: Download MyXterm for Windows, macOS and Linux
 
@@ -582,7 +1278,7 @@ The result must equal the value on this page or the file's line in `SHA256SUMS`.
 | File | What it is | Pick it if |
 |---|---|---|
 | `myxterm-windows-x86_64-<tag>.zip` | Portable: `myxterm.exe`, licence files and an `UNSIGNED.txt` note in one folder. Nothing is installed. | You want to try it, have no administrator rights, or run it from a USB stick or a tools folder. |
-| `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. The release workflow builds it; as of 28 November 2026 no published preview includes one yet, so its button may say “Not released yet”. |
+| `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. Preview builds include it since `preview-3c63417` (28 November 2026): a per-machine install, unsigned like the .zip. |
 
 Microsoft Store and `winget` packages are planned once builds are signed.
 
@@ -945,7 +1641,7 @@ As of 28 November 2026:
 
 - Every push to `main` and every pull request is built and tested in CI on Ubuntu 24.04. The release workflow builds the four packages, validates the desktop file and AppStream metadata, inspects the .deb and .rpm, and runs the AppImage with `--version`.
 - Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked.
-- When this page was written, no Linux file had been published on GitHub Releases yet; the card above shows the current state.
+- Since `preview-3c63417` (28 November 2026) the preview builds on GitHub Releases include the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above shows the current state.
 
 Reports from real Linux machines are very welcome: please [open an issue](https://github.com/adramelech/MyXterm/issues).
 

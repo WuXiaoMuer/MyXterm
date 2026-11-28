@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сборка из исходников: macOS, Linux, Windows | MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Как собрать и запустить MyXterm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/docs/getting-started">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/getting-started">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/getting-started">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/getting-started">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/getting-started">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/getting-started">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/getting-started">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/getting-started">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/getting-started">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Сборка из исходников: macOS, Linux, Windows | MyXterm">
+  <meta property="og:description" content="Как собрать и запустить MyXterm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
+  <meta property="og:url" content="https://myxterm.org/ru/docs/getting-started">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Сборка из исходников: macOS, Linux, Windows | MyXterm">
+  <meta name="twitter:description" content="Как собрать и запустить MyXterm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Документация", "item": "https://myxterm.org/ru/docs/"}, {"@type": "ListItem", "position": 2, "name": "Начало работы", "item": "https://myxterm.org/ru/docs/getting-started"}]}</script>
+  <script type="application/json" id="ui-strings">{"consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/" aria-current="true">Документация</a></li>
+          <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи можно писать и по-русски.</p>
+      <p data-i18n="fact" class="breadcrumbs"><a href="/ru/docs/">Документация</a> / Начало работы</p>
+      <details class="docs-mobile"><summary>Меню документации</summary>      <nav class="docs-nav" aria-label="Страницы документации (мобильное меню)"><ul><li><a href="/ru/docs/">Обзор</a></li><li><a href="/ru/docs/getting-started" aria-current="page">Начало работы</a></li><li><a href="/ru/docs/features">Функции и статус</a></li><li><a href="/ru/docs/roadmap">Дорожная карта</a></li><li><a href="/ru/docs/security">Модель безопасности</a></li><li><a href="/ru/docs/contributing">Участие в проекте</a></li><li><a href="/ru/docs/changelog">Список изменений</a></li></ul></nav></details>
+      <div data-i18n="fact" class="docs-layout">
+      <nav class="docs-nav" aria-label="Страницы документации"><ul><li><a href="/ru/docs/">Обзор</a></li><li><a href="/ru/docs/getting-started" aria-current="page">Начало работы</a></li><li><a href="/ru/docs/features">Функции и статус</a></li><li><a href="/ru/docs/roadmap">Дорожная карта</a></li><li><a href="/ru/docs/security">Модель безопасности</a></li><li><a href="/ru/docs/contributing">Участие в проекте</a></li><li><a href="/ru/docs/changelog">Список изменений</a></li></ul></nav>
+      <article class="doc">
+      <h1>Начало работы: сборка из исходного кода</h1>
+      
+      <p data-i18n="fact" class="doc-meta">Источник: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> и README, на коммите <code>6fb53aa</code>.</p>
+      <p data-i18n="fact" class="callout" role="note">Подписанного релиза нет. Неподписанные предварительные сборки для части платформ или сборка из исходного кода. Сборки для Windows и Linux компилируются в CI, но вручную ещё не тестировались.</p>
+
+      <p data-i18n="fact" class="lede">MyXterm собирается из исходного кода с Rust 1.100 и Cargo на macOS, Linux и Windows: клонируйте репозиторий и выполните <code>cargo run --release -p myxterm-desktop</code>.</p>
+
+      <h2 id="quick">Быстрый старт</h2>
+<pre><code>git clone https://github.com/adramelech/MyXterm.git
+cd MyXterm
+cargo run --release -p myxterm-desktop</code></pre>
+
+      <h2 id="toolchain">Инструменты</h2>
+      <p data-i18n="fact">Rust <strong>1.100</strong> (версия закреплена в <code>rust-toolchain.toml</code>; <code>rustup</code> установит её при первой сборке). Рабочее пространство собирает приложение (<code>apps/desktop</code>, бинарный файл <code>myxterm</code>) и его крейты (<code>crates/*</code>).</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Требования по платформам" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">ОС</th><th scope="col">Что ещё нужно</th><th scope="col">Статус</th></tr></thead>
+          <tbody>
+            <tr><td>macOS (Apple silicon, Intel)</td><td>Инструменты командной строки Xcode (<code>xcode-select --install</code>)</td><td>разрабатывается и используется на Apple silicon (macOS 26); Intel и более старые версии macOS не проверялись</td></tr>
+            <tr><td>Linux (x64, ARM64)</td><td><code>pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev</code>; сеанс Wayland или X11; <code>mold</code> по желанию</td><td>собирается в CI; вручную ещё не проверялось</td></tr>
+            <tr><td>Windows 10/11 (x64)</td><td>Visual Studio 2022 Build Tools, рабочая нагрузка <q>Разработка классических приложений на C++</q> (Desktop development with C++)</td><td>собирается в CI; вручную ещё не проверялось</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="run">Запуск</h2>
+<pre><code>cargo run --release -p myxterm-desktop          # your own sessions (stored in the platform data dir)
+MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothing is saved</code></pre>
+      <p data-i18n="fact">Полезные переменные окружения:</p>
+      <ul data-i18n="fact">
+        <li><code>MYXTERM_DEMO=1</code>: демо-набор хостов с адресами из RFC 5737. Используйте его для всех скриншотов.</li>
+        <li><code>MYXTERM_WINDOW=1280x800</code>: начальный размер окна (скриншоты, проверки на маленьком экране).</li>
+      </ul>
+      <p data-i18n="fact">Данные хранятся в <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) и <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Секреты&nbsp;— только в хранилище ключей ОС.</p>
+
+      <h2 id="profiles">Профили</h2>
+      <ul data-i18n="fact">
+        <li><code>--profile fast</code>: оптимизированная сборка с отладочной информацией. Это повседневная сборка для разработки.</li>
+        <li><code>--release</code>: fat LTO, <code>codegen-units = 1</code>, <code>panic = "unwind"</code>. Собирается долго; используется для бенчмарков и релизов.</li>
+      </ul>
+
+      <h2 id="gate">Обязательная проверка (перед каждым коммитом)</h2>
+<pre><code>./scripts/gate.sh</code></pre>
+      <p data-i18n="fact">Она запускает <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, <code>cargo nextest run</code> для всего рабочего пространства, <code>cargo deny check</code> (лицензии, уязвимости, источники) и <code>gitleaks</code> (секреты). CI выполняет те же проверки на Linux, macOS и Windows (<code>.github/workflows/</code>).</p>
+      <p data-i18n="fact">На машине с небольшим объёмом памяти ограничьте число параллельных задач: <code>CARGO_BUILD_JOBS=2 ./scripts/gate.sh</code>.</p>
+
+      <h2 id="lab">Необязательные тесты на стенде</h2>
+      <p data-i18n="fact">Некоторые интеграционные тесты (например, <code>crates/files/tests/lab.rs</code>) запускаются, только если указать им собственный тестовый хост через переменную окружения, например <code>MYXTERM_LAB_SFTP</code>. По умолчанию они пропускаются. Никогда не коммитьте настоящие имена хостов или адреса.</p>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+            <li><a href="/ru/alternatives">Альтернативы</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/docs/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/docs/getting-started" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/getting-started" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/getting-started" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/ru/privacy">конфиденциальность</a>, <button type="button" class="linkish" data-analytics-settings>настройки аналитики</button>).</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -86,7 +86,16 @@ _LOCAL_RULES = pathlib.Path(__file__).with_name("devlog-local-rules.txt")
 LOCAL_CLEANUPS = [eval(l.strip().rstrip(","), {"re": re}) for l in _LOCAL_RULES.read_text().splitlines() if l.strip().startswith("(")] \
     if _LOCAL_RULES.exists() else []
 REVIEW_TOKEN = r"(?:DES-\d+|ARCH-\d+|PERF-\d+|R\d+|[BM]\d+(?:-[BM]?\d+)?|#\d+)"
-CLEANUPS = LOCAL_CLEANUPS + [
+# Internal review-process names never appear on the public devlog (the same words news.py's BANNED check refuses in
+# posts). Dropped with their connecting word ("after X", "with X"); a line that still contains one is left out.
+_PROCESS_NAMES = r"(?:Fable|Astra|Codex|Claude|Anthropic)"
+PROCESS_CLEANUPS = [
+    (re.compile(r"\b(?:after|with|from|by|per|via)\s+" + _PROCESS_NAMES + r"(?:'s)?\b", re.I), ""),
+    (re.compile(r"\b" + _PROCESS_NAMES + r"(?:'s)?\s+", re.I), ""),
+    (re.compile(r"\b" + _PROCESS_NAMES + r"\b", re.I), ""),
+]
+PUBLIC_BANNED = re.compile(r"\b(?:Fable|Astra|Codex|Claude|Anthropic|GPT|LLM|chatbot)\b", re.I)
+CLEANUPS = LOCAL_CLEANUPS + PROCESS_CLEANUPS + [
     (re.compile(r"\s*\([^()]*\b" + REVIEW_TOKEN + r"\b[^()]*\)"), ""),          # "(UI R2 #3)", "(B1-B4, M1-M4 …)"
     (re.compile(r"\bphase A - finish DES-\d+:\s*"), ""),
     (re.compile(r"\bDES-\d+ (visual pass|round \d+)\b"), r"\1"),
@@ -133,10 +142,12 @@ def feature_ids():
 
 
 def clean(text):
+    text = text.replace(".claude/worktrees", "agent worktrees")
     for rx, rep in CLEANUPS:
         text = rx.sub(rep, text)
-    text = text.replace(".claude/worktrees", "agent worktrees")
     text = text.strip(" ,;:-")
+    if PUBLIC_BANNED.search(text):
+        return ""
     if not text or re.match(r"^[a-z]+[A-Z]", text):  # keep "macOS", "iPhone" as written
         return text
     return text[:1].upper() + text[1:]
@@ -166,8 +177,11 @@ def render(commits, ref, known_ids):
     for c in commits:  # git log order: newest first
         days.setdefault(c["date"], []).append(c)
     shown = sum(1 for c in commits if not c["merge"])
-    out = [f'<p class="devlog-meta">Last commit <strong>{commits[0]["date"]}</strong> · '
-           f'<strong>{shown}</strong> commits since {commits[-1]["date"]} (merges not listed) · '
+    # Dates and counts are <time>/<data> elements, so the translated pages (scripts/website/i18n.py) keep the
+    # same sentence when only a number changes; the commit lists stay in English (data-i18n="skip").
+    out = [f'<p class="devlog-meta">Last commit <strong><time datetime="{commits[0]["date"]}">{commits[0]["date"]}</time>'
+           f'</strong> · <strong><data value="{shown}">{shown}</data></strong> commits since '
+           f'<time datetime="{commits[-1]["date"]}">{commits[-1]["date"]}</time> (merges not listed) · '
            f'<a href="{REPO_URL}/commits/main">All commits on GitHub</a></p>']
     for date, items in days.items():
         n = sum(1 for c in items if not c["merge"])
@@ -189,6 +203,8 @@ def render(commits, ref, known_ids):
             if c["merge"]:
                 continue
             typ, scope, text, ids = parse(c["subject"], known_ids)
+            if not text:  # nothing public left after the cleanups
+                continue
             by_section[TYPE_TO_SECTION.get(typ, "other")].append((c, scope, text, ids))
         parts = []
         for key, title in SECTIONS:
@@ -202,9 +218,11 @@ def render(commits, ref, known_ids):
                 lis.append(f'<li>{scope_html}{html.escape(text)}{ids_html} '
                            f'<a class="devlog-sha mono" href="{REPO_URL}/commit/{c["sha"]}" '
                            f'aria-label="Commit {c["sha"][:7]} on GitHub">{c["sha"][:7]}</a></li>')
-            parts.append(f'<h4>{title} <span class="muted small">({len(rows)})</span></h4>\n<ul class="devlog-list">\n'
+            parts.append(f'<h4>{title} <span class="muted small">(<data value="{len(rows)}">{len(rows)}</data>)</span></h4>\n'
+                         f'<ul class="devlog-list" lang="en" data-i18n="skip">\n'
                          + "\n".join(lis) + "\n</ul>")
-        out.append(f'<details class="devlog-more"><summary>Every commit of {date} ({n})</summary>\n'
+        out.append(f'<details class="devlog-more"><summary>Every commit of <time datetime="{date}">{date}</time> '
+                   f'(<data value="{n}">{n}</data>)</summary>\n'
                    + "\n".join(parts) + "\n</details>")
         out.append("</section>")
     return "\n".join(out)

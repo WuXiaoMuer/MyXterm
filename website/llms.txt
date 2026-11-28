@@ -6,6 +6,8 @@ Status (as of 2026-11-28): pre-alpha · Unsigned preview builds for some platfor
 
 The full text of the main pages, as one Markdown file: https://myxterm.org/llms-full.txt
 
+Language: these files are in English and cover the English pages only. Translated pages: Deutsch (https://myxterm.org/de/), Español (https://myxterm.org/es/), Français (https://myxterm.org/fr/), Português (Brasil) (https://myxterm.org/pt-br/), Русский (https://myxterm.org/ru/), Українська (https://myxterm.org/uk/).
+
 ## Product
 
 - [Overview](https://myxterm.org/): MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows: tabs, SFTP, tunnels. No account. Pre-alpha.
@@ -16,6 +18,14 @@ The full text of the main pages, as one Markdown file: https://myxterm.org/llms-
 - [FAQ](https://myxterm.org/faq): Is MyXterm free? Does it run on Mac and Linux? Can it import MobaXterm or PuTTY sessions? Where are passwords kept? Short, honest answers.
 - [MobaXterm alternative: comparison](https://myxterm.org/mobaxterm-alternative): MobaXterm runs on Windows. MyXterm is a free, open-source alternative for Mac, Linux and Windows that imports MobaXterm sessions. A sourced comparison.
 - [Termius, SecureCRT, Royal TS, PuTTY and Tabby compared](https://myxterm.org/termius-securecrt-alternative): MyXterm, a free, open-source SSH connection manager, next to Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. Sourced and dated.
+- [Alternatives: MyXterm next to other SSH clients and connection managers](https://myxterm.org/alternatives): MyXterm next to MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager and Tabby: platforms, prices and imports, sourced and dated.
+- [PuTTY alternative](https://myxterm.org/putty-alternative): A PuTTY alternative with tabs, a session tree and SFTP on the same connection. Free and open source for Mac, Linux and Windows; imports PuTTY sessions.
+- [Termius alternative](https://myxterm.org/termius-alternative): A free, open-source Termius alternative for desktop SSH and SFTP: no account, no subscription, secrets in your OS keychain. Mac, Linux, Windows. Pre-alpha.
+- [SecureCRT alternative](https://myxterm.org/securecrt-alternative): A free, open-source SecureCRT alternative for network engineers: tabs, serial and Telnet, keyword highlighting, SecureCRT session import. Pre-alpha.
+- [Xshell alternative](https://myxterm.org/xshell-alternative): Xshell runs on Windows; MyXterm is a free, open-source SSH client for Mac, Linux and Windows, free for commercial use too. Sourced comparison, pre-alpha.
+- [Royal TS and Royal TSX alternative](https://myxterm.org/royal-ts-alternative): A free, open-source Royal TS and Royal TSX alternative for SSH and SFTP work on Mac, Linux and Windows: what it does, what it lacks, import plans.
+- [Remote Desktop Manager alternative](https://myxterm.org/remote-desktop-manager-alternative): A free, open-source alternative to Devolutions Remote Desktop Manager for SSH, SFTP, serial and Telnet work on Mac, Linux and Windows. Sourced, pre-alpha.
+- [Tabby alternative](https://myxterm.org/tabby-alternative): Tabby and MyXterm are both open-source SSH clients for Mac, Linux and Windows. How they differ: native app vs Electron, keychain secrets, SFTP, plugins.
 - [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux): A free, open-source SSH client and SSH manager for Mac and Linux: tabs and split panes, SFTP, jump hosts, tunnels, serial consoles, keychain secrets.
 - [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.
 
@@ -32,6 +42,10 @@ The full text of the main pages, as one Markdown file: https://myxterm.org/llms-
 
 - [News and development log](https://myxterm.org/news): MyXterm news: weekly posts about what works and what changed, plus the full development log generated from git with a link to every commit.
 - [Releases (read live from GitHub)](https://myxterm.org/releases): Every MyXterm release and preview build, read live from the public GitHub Releases API.
+
+## News
+
+- [RDP in a tab: the first experimental build](https://myxterm.org/news/rdp-in-a-tab) (2026-11-28): MyXterm can now show a Windows desktop in its own tab, next to your SSH sessions. Experimental and off by default: how it works and what is missing.
 
 ## Source
 

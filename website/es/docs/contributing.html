@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cómo contribuir | Documentación de MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Cómo contribuir a MyXterm: normas básicas, firma DCO, flujo de trabajo y licencias.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/es/docs/contributing">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/contributing">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/contributing">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/contributing">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/contributing">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/contributing">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/contributing">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/contributing">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/contributing">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Cómo contribuir | Documentación de MyXterm">
+  <meta property="og:description" content="Cómo contribuir a MyXterm: normas básicas, firma DCO, flujo de trabajo y licencias.">
+  <meta property="og:url" content="https://myxterm.org/es/docs/contributing">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="La página Hosts de MyXterm con tarjetas de hosts etiquetadas como PROD, STG y LAB (datos de demostración ficticios).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cómo contribuir | Documentación de MyXterm">
+  <meta name="twitter:description" content="Cómo contribuir a MyXterm: normas básicas, firma DCO, flujo de trabajo y licencias.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Documentación", "item": "https://myxterm.org/es/docs/"}, {"@type": "ListItem", "position": 2, "name": "Cómo contribuir", "item": "https://myxterm.org/es/docs/contributing"}]}</script>
+  <script type="application/json" id="ui-strings">{"consent_label": "Consentimiento de analítica", "consent_text": "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte.", "consent_privacy": "Privacidad", "consent_privacy_href": "/es/privacy#analytics", "consent_accept": "Aceptar", "consent_decline": "Rechazar"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/es/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/es/docs/" aria-current="true">Documentación</a></li>
+          <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+          <li><a href="/es/faq">Preguntas frecuentes</a></li>
+          <li><a href="/es/news">Noticias</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/contributing" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/contributing" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/docs/contributing" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/contributing" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/contributing" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/contributing" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/es/download">Descargar</a>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés.</p>
+      <p class="breadcrumbs"><a href="/es/docs/">Documentación</a> / Cómo contribuir</p>
+      <details class="docs-mobile"><summary>Menú de documentación</summary>      <nav class="docs-nav" aria-label="Páginas de documentación (móvil)"><ul><li><a href="/es/docs/">Resumen</a></li><li><a href="/es/docs/getting-started">Primeros pasos</a></li><li><a href="/es/docs/features">Funciones y estado</a></li><li><a href="/es/docs/roadmap">Hoja de ruta</a></li><li><a href="/es/docs/security">Modelo de seguridad</a></li><li><a href="/es/docs/contributing" aria-current="page">Cómo contribuir</a></li><li><a href="/es/docs/changelog">Registro de cambios</a></li></ul></nav></details>
+      <div class="docs-layout">
+      <nav class="docs-nav" aria-label="Páginas de documentación"><ul><li><a href="/es/docs/">Resumen</a></li><li><a href="/es/docs/getting-started">Primeros pasos</a></li><li><a href="/es/docs/features">Funciones y estado</a></li><li><a href="/es/docs/roadmap">Hoja de ruta</a></li><li><a href="/es/docs/security">Modelo de seguridad</a></li><li><a href="/es/docs/contributing" aria-current="page">Cómo contribuir</a></li><li><a href="/es/docs/changelog">Registro de cambios</a></li></ul></nav>
+      <article class="doc">
+      <h1>Cómo contribuir a MyXterm</h1>
+      
+      <p class="doc-meta">Fuente: <a href="https://github.com/adramelech/MyXterm/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>, generada en el commit <code>6fb53aa</code>. Véanse también el <a href="https://github.com/adramelech/MyXterm/blob/main/CODE_OF_CONDUCT.md">Código de conducta</a> y la <a href="https://github.com/adramelech/MyXterm/blob/main/GOVERNANCE.md">gobernanza</a>.</p>
+      <p>¡Gracias por su interés! MyXterm está en fase prealfa: funciona en macOS y se compila en Windows y Linux. Las contribuciones más útiles ahora mismo son los informes de errores, las descripciones de flujos de trabajo de infraestructura real, las pruebas en Windows y Linux y las revisiones de los documentos de diseño de <code>docs/</code>. El punto de partida es el <a href="https://github.com/adramelech/MyXterm/issues">gestor de incidencias</a>.</p>
+
+      <h2 id="rules">Normas básicas</h2>
+      <ul>
+        <li><strong>Gratuito para siempre.</strong> Las contribuciones no pueden añadir funciones de pago, comprobaciones de licencia, cuentas obligatorias, publicidad ni telemetría.</li>
+        <li><strong>Primero la seguridad y la velocidad.</strong> Conviene leer la guía de ingeniería del proyecto (la constitución de ingeniería), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/PERFORMANCE_BUDGET.md">docs/performance/PERFORMANCE_BUDGET.md</a> y <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a>.</li>
+        <li><strong>Nada de datos reales.</strong> No incluya nunca nombres de host, direcciones IP, credenciales, claves ni salidas de clientes reales en incidencias, pruebas, fixtures ni capturas de pantalla. Use datos ficticios.</li>
+        <li><strong>Honestidad.</strong> No afirme resultados de plataformas, pruebas o benchmarks que no haya ejecutado de verdad.</li>
+      </ul>
+
+      <h2 id="dco">Developer Certificate of Origin (DCO)</h2>
+      <p>Usamos el <a href="https://developercertificate.org/">DCO</a> en lugar de un CLA. Firme cada commit:</p>
+<pre><code>git commit -s -m "feat(ssh): host-key store [SSH-004]"</code></pre>
+      <p>Esto añade <code>Signed-off-by: Your Name &lt;you@example.com&gt;</code>, que certifica que tiene derecho a aportar el trabajo bajo la licencia Apache-2.0.</p>
+
+      <h2 id="workflow">Flujo de trabajo</h2>
+      <ol>
+        <li>Abra o elija una incidencia; para cambios grandes, comente primero el diseño.</li>
+        <li>Cree una rama desde <code>main</code>: <code>feature/…</code>, <code>fix/…</code>, <code>perf/…</code>, <code>security/…</code>, <code>docs/…</code>.</li>
+        <li>Conventional commits con un ID cuando exista: <code>fix(terminal): prevent resize race [REG-005]</code>.</li>
+        <li>Abra un pull request con la plantilla. Los cambios de interfaz necesitan capturas de antes y después (oscuro, claro, pantalla pequeña) con datos ficticios.</li>
+        <li>CI debe pasar en macOS, Windows y Linux, incluidos los controles de rendimiento y de regresión visual cuando existan. Nunca se desactivan pruebas para que CI salga en verde.</li>
+      </ol>
+
+      <h2 id="building">Compilación</h2>
+      <p>Véase <a href="/es/docs/getting-started">Primeros pasos</a>. En resumen: Rust 1.100 y luego <code>cargo run -p myxterm-desktop</code>; ejecute <code>./scripts/gate.sh</code> antes de cada commit.</p>
+
+      <h2 id="translations">Traducir y revisar el sitio web</h2>
+      <p>Este sitio web tiene páginas traducidas en <code>/&lt;lang&gt;/</code>; la aplicación en sí y el gestor de incidencias están en inglés (también se aceptan incidencias en ruso). Las traducciones se revisan como el código.</p>
+      <ul>
+        <li><strong>Dónde:</strong> un catálogo por idioma, <code>website/i18n/&lt;lang&gt;.toml</code>, con el glosario de ese idioma (<code>website/i18n/glossary.&lt;lang&gt;.md</code>) y su guía de palabras clave (<code>website/i18n/&lt;lang&gt;-keywords.md</code>). Las páginas de <code>website/&lt;lang&gt;/</code> se generan: nunca se editan a mano.</li>
+        <li><strong>Qué se traduce:</strong> todas las páginas del sitio en cada idioma en el que se publica: las páginas, esta documentación, la página de noticias y cada publicación (las publicaciones son borradores Markdown en <code>scripts/website/news/&lt;lang&gt;/</code>, uno por cada borrador en inglés, que salen el mismo día). <strong>No se traduce:</strong> <code>llms.txt</code>, las listas de commits del registro de desarrollo, la interfaz de la aplicación ni las capturas de pantalla (el texto alternativo y los pies de foto sí se traducen). Los nombres de productos, protocolos y elementos de la interfaz de la aplicación quedan en inglés; el glosario los enumera.</li>
+        <li><strong>Cómo:</strong> cambie solo <code>tgt</code>. Una traducción solo puede usar las etiquetas de <code>src</code>, copiadas tal cual (mismo <code>href</code>, <code>class</code> y <code>datetime</code>), cada una una vez; el texto de <code>&lt;code&gt;</code> no cambia. Cualquier otra cosa se muestra como texto escapado y no pasa la comprobación. Después ejecute <code>python3 scripts/website/i18n.py check</code> y <code>python3 scripts/website/news.py build</code> y confirme el catálogo junto con las páginas regeneradas.</li>
+        <li><strong>Comprobación de textos desactualizados:</strong> cuando cambia el inglés, <code>python3 scripts/website/i18n.py extract</code> da al texto nuevo una entrada con <code>stale_since</code> (y la traducción anterior con <code>old_src</code> como punto de partida). Hasta que actualice <code>tgt</code> y borre esas dos líneas, ese texto aparece en inglés. Una página con más del 15&nbsp;% de sus palabras en inglés muestra un aviso; con más del 40&nbsp;%, la página se retira (su URL redirige al inglés). Las entradas marcadas con <code>fact = true</code> (estado de versiones y plataformas, seguridad, privacidad, precios, comparaciones) nunca pueden quedar desactualizadas: la compilación falla. CI falla cuando algo lleva más de 14 días desactualizado.</li>
+        <li><strong>Páginas de comparación:</strong> cada afirmación coincide con la página en inglés, con las mismas fuentes y fechas; el aviso de marcas se traduce completo. Nunca se presenta MyXterm como una versión gratuita, nueva u otra versión, ni como un clon, de un producto con el que se compara; las expresiones que deben evitarse están en el glosario.</li>
+        <li><strong>Revisión:</strong> un hablante nativo lee el catálogo o las páginas generadas y comenta en el pull request, o envía un pull request contra el catálogo. Los revisores aparecen con su nombre o alias, como prefieran, en las páginas de ese idioma y en el registro de cambios. Un idioma solo se indexa en los buscadores después de que al menos un revisor nativo haya aprobado su catálogo o de que el propietario del sitio haya aprobado su publicación; mientras no figure ningún revisor nativo, las páginas de ese idioma lo dicen y piden ayuda en lugar de afirmar que hubo revisión.</li>
+        <li>Las traducciones son contribuciones como cualquier otra: firme cada commit (DCO, <code>git commit -s</code>).</li>
+      </ul>
+
+      <h2 id="licensing">Licencia de las contribuciones</h2>
+      <p>Al contribuir, acepta que sus contribuciones se publican bajo la <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache License 2.0</a>. Las dependencias nuevas deben tener licencias compatibles con Apache-2.0 (lo comprueba <code>cargo-deny</code>); los componentes copyleft solo como programas externos separados.</p>
+
+      <h2 id="security">Problemas de seguridad</h2>
+      <p>Por favor, infórmelos en privado y no como incidencias públicas: véase <a href="/es/docs/security#report">cómo informar de una vulnerabilidad</a>.</p>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuito y de código abierto para siempre. Sin cuentas. Sin telemetría.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Sitio">
+          <h2 class="footer-h">Sitio</h2>
+          <ul>
+            <li><a href="/es/download">Descargar</a></li>
+            <li><a href="/es/docs/">Documentación</a></li>
+            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
+            <li><a href="/es/faq">Preguntas frecuentes</a></li>
+            <li><a href="/es/news">Noticias</a></li>
+            <li><a href="/es/docs/roadmap">Hoja de ruta</a></li>
+            <li><a href="/es/docs/security">Seguridad</a></li>
+            <li><a href="/es/privacy">Privacidad</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositorio</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Incidencias (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discusiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de seguridad</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/docs/contributing" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/contributing" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/contributing" hreflang="es" lang="es" aria-current="true">Español</a></li><li><a href="/fr/docs/contributing" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/contributing" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/contributing" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/contributing" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Ningún hablante nativo ha revisado aún esta traducción. Ayude a mejorarla en GitHub: <a href="/es/docs/contributing#translations">cómo ayudar con la traducción</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
