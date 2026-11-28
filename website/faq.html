@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyXterm FAQ: price, platforms, MobaXterm import, passwords, telemetry</title>
+  <meta name="description" content="Answers about MyXterm: is it free, which platforms it runs on, MobaXterm session import, where passwords are stored, telemetry, and release status.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://myxterm.org/faq">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="MyXterm FAQ: price, platforms, MobaXterm import, passwords, telemetry">
+  <meta property="og:description" content="Answers about MyXterm: is it free, which platforms it runs on, MobaXterm session import, where passwords are stored, telemetry, and release status.">
+  <meta property="og:url" content="https://myxterm.org/faq">
+  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyXterm FAQ: price, platforms, MobaXterm import, passwords, telemetry">
+  <meta name="twitter:description" content="Answers about MyXterm: is it free, which platforms it runs on, MobaXterm session import, where passwords are stored, telemetry, and release status.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is MyXterm free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, and it will stay free forever. MyXterm is open source under the Apache License 2.0. There is no paid edition, no premium feature, no license key, no subscription and no ads. Companies get every feature, enterprise ones included."}}, {"@type": "Question", "name": "Which platforms does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "macOS, Windows and Linux, as one native app. Today it is used daily on macOS with Apple silicon. Windows and Linux builds compile and pass CI but have not been tested by hand yet, and Intel Macs have not been checked."}}, {"@type": "Question", "name": "Can it import my MobaXterm sessions?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. File, Import MobaXterm Sessions reads a .mxtsessions export or MobaXterm.ini and imports SSH sessions with their folders. Other session types are skipped and counted. It never reads saved passwords. PuTTY, SecureCRT, Royal TS and OpenSSH config imports exist too. MyXterm is not affiliated with Mobatek or MobaXterm."}}, {"@type": "Question", "name": "Where are my passwords and keys stored?", "acceptedAnswer": {"@type": "Answer", "text": "Only in your operating system's keychain: the macOS Keychain, Windows Credential Manager or the Linux Secret Service. There is no plaintext fallback. Optionally a credential can come from 1Password, Bitwarden or KeePassXC through their command-line tools, fetched only when needed and never cached."}}, {"@type": "Question", "name": "Does MyXterm collect telemetry?", "acceptedAnswer": {"@type": "Answer", "text": "No. There is no telemetry, no account and no cloud service, and it works offline. A planned update check will ask for your consent first, then look for new versions on GitHub using signed metadata and no tracking."}}, {"@type": "Question", "name": "Is it ready to use?", "acceptedAnswer": {"@type": "Answer", "text": "Not as a finished product. MyXterm is pre-alpha and no signed release has been published yet. You can build it from source and use it; most features work but are partial against their full specification. Do not rely on unsigned preview builds for production work."}}, {"@type": "Question", "name": "Where can I download it?", "acceptedAnswer": {"@type": "Answer", "text": "Releases will be published on GitHub Releases and linked from the download page. Until then, build it from source with Rust 1.100 using cargo run --release -p myxterm-desktop."}}, {"@type": "Question", "name": "How does it protect production hosts?", "acceptedAnswer": {"@type": "Answer", "text": "Every remote pane has an identity strip with the host, hops and environment that cannot be hidden. PROD is marked by a text tag and a band, not only by colour. Risky actions on PROD, such as closing a live session, overwriting or deleting a remote file, or reconnecting, ask again and never confirm on Enter alone. A changed host key is a hard stop."}}, {"@type": "Question", "name": "Who makes it?", "acceptedAnswer": {"@type": "Answer", "text": "MyXterm is developed by Pavel Stegnii. Claude Code (Anthropic) writes the code, and an independent AI reviewer, Fable, reviews design, architecture, security and performance; the reviews are kept in the repository. Contributions are welcome under a DCO sign-off."}}]}</script>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="index.html">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="docs/index.html">Docs</a></li>
+        <li><a href="mobaxterm-alternative.html">vs MobaXterm</a></li>
+        <li><a href="faq.html" aria-current="page">FAQ</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <h1>Frequently asked questions</h1>
+      <p class="lede">Short, honest answers. If yours is missing, <a href="https://github.com/adramelech/MyXterm/issues">open an issue</a>.</p>
+
+      <section class="faq" aria-labelledby="free">
+        <h2 id="free">Is MyXterm free?</h2>
+        <p>Yes, and it will stay free forever. MyXterm is open source under the Apache License 2.0. There is no paid edition, no premium feature, no license key, no subscription and no ads. Companies get every feature, enterprise ones included.</p>
+      </section>
+      <section class="faq" aria-labelledby="platforms">
+        <h2 id="platforms">Which platforms does it run on?</h2>
+        <p>macOS, Windows and Linux, as one native app. Today it is used daily on macOS with Apple silicon. Windows and Linux builds compile and pass CI but have not been tested by hand yet, and Intel Macs have not been checked.</p>
+      </section>
+      <section class="faq" aria-labelledby="mobaxterm">
+        <h2 id="mobaxterm">Can it import my MobaXterm sessions?</h2>
+        <p>Yes. File, Import MobaXterm Sessions reads a .mxtsessions export or MobaXterm.ini and imports SSH sessions with their folders. Other session types are skipped and counted. It never reads saved passwords. PuTTY, SecureCRT, Royal TS and OpenSSH config imports exist too. MyXterm is not affiliated with Mobatek or MobaXterm.</p>
+      </section>
+      <section class="faq" aria-labelledby="passwords">
+        <h2 id="passwords">Where are my passwords and keys stored?</h2>
+        <p>Only in your operating system's keychain: the macOS Keychain, Windows Credential Manager or the Linux Secret Service. There is no plaintext fallback. Optionally a credential can come from 1Password, Bitwarden or KeePassXC through their command-line tools, fetched only when needed and never cached.</p>
+      </section>
+      <section class="faq" aria-labelledby="telemetry">
+        <h2 id="telemetry">Does MyXterm collect telemetry?</h2>
+        <p>No. There is no telemetry, no account and no cloud service, and it works offline. A planned update check will ask for your consent first, then look for new versions on GitHub using signed metadata and no tracking.</p>
+      </section>
+      <section class="faq" aria-labelledby="status">
+        <h2 id="status">Is it ready to use?</h2>
+        <p>Not as a finished product. MyXterm is pre-alpha and no signed release has been published yet. You can build it from source and use it; most features work but are partial against their full specification. Do not rely on unsigned preview builds for production work.</p>
+      </section>
+      <section class="faq" aria-labelledby="download">
+        <h2 id="download">Where can I download it?</h2>
+        <p>Releases will be published on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> and linked from the <a href="download.html">download page</a>. Until then, build it from source with Rust 1.100 using <code>cargo run --release -p myxterm-desktop</code>.</p>
+      </section>
+      <section class="faq" aria-labelledby="production">
+        <h2 id="production">How does it protect production hosts?</h2>
+        <p>Every remote pane has an identity strip with the host, hops and environment that cannot be hidden. PROD is marked by a text tag and a band, not only by colour. Risky actions on PROD, such as closing a live session, overwriting or deleting a remote file, or reconnecting, ask again and never confirm on Enter alone. A changed host key is a hard stop.</p>
+      </section>
+      <section class="faq" aria-labelledby="who">
+        <h2 id="who">Who makes it?</h2>
+        <p>MyXterm is developed by Pavel Stegnii. Claude Code (Anthropic) writes the code, and an independent AI reviewer, Fable, reviews design, architecture, security and performance; the reviews are kept in the repository. Contributions are welcome under a DCO sign-off.</p>
+      </section>
+
+      <p><a href="download.html">Download</a> &middot; <a href="mobaxterm-alternative.html">MyXterm vs MobaXterm</a> &middot; <a href="docs/security.html">Security model</a></p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="faq.html">FAQ</a></p></nav>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
+      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+    </div>
+  </footer>
+</body>
+</html>

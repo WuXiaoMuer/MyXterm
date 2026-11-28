@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Free SSH and SFTP client for macOS and Linux | MyXterm</title>
+  <meta name="description" content="MyXterm is a free, open-source SSH client, SFTP client and terminal for macOS and Linux (and Windows), with jump hosts, tunnels, serial consoles and keychain-only secrets.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://myxterm.org/ssh-client-mac-linux">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="Free SSH and SFTP client for macOS and Linux | MyXterm">
+  <meta property="og:description" content="MyXterm is a free, open-source SSH client, SFTP client and terminal for macOS and Linux (and Windows), with jump hosts, tunnels, serial consoles and keychain-only secrets.">
+  <meta property="og:url" content="https://myxterm.org/ssh-client-mac-linux">
+  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Free SSH and SFTP client for macOS and Linux | MyXterm">
+  <meta name="twitter:description" content="MyXterm is a free, open-source SSH client, SFTP client and terminal for macOS and Linux (and Windows), with jump hosts, tunnels, serial consoles and keychain-only secrets.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="index.html">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="docs/index.html">Docs</a></li>
+        <li><a href="mobaxterm-alternative.html" aria-current="true">vs MobaXterm</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <h1>A free SSH and SFTP client for macOS and Linux</h1>
+      <p class="lede">MyXterm is a free, open-source terminal, SSH client and SFTP client for macOS and Linux, and Windows too. It keeps your saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first app, so you don't need a Windows tool under Wine or five separate utilities.</p>
+      <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span>macOS (Apple silicon): daily use</span> <span>Linux: builds and passes CI, not tested by hand yet</span> <span>no signed release yet: <a href="download.html#build">build from source</a></span></p>
+
+      <figure class="shot">
+        <img src="assets/terminal-split-dark.png" width="1440" height="900" alt="Two local zsh terminals side by side in MyXterm on macOS, each pane with its own identity strip.">
+        <figcaption>Split terminals on macOS. Synthetic demo data.</figcaption>
+      </figure>
+
+      <h2 id="ssh">SSH client</h2>
+      <ul>
+        <li>Use your system OpenSSH (your <code>~/.ssh/config</code>, agent and keys work as they do in a terminal), or the built-in SSH engine with sign-in inside the pane: password, keyboard-interactive and MFA, keys, agent.</li>
+        <li>Host-key card with the fingerprint on first connection; a changed host key is a hard stop.</li>
+        <li>Jump hosts (ProxyJump chains), shown as a hop chain on host cards and in the status bar.</li>
+        <li>Reconnect in the same pane after a drop, with the scrollback kept.</li>
+        <li>A saved-session store built for 10,000+ hosts, with folders, environments (PROD, staging, lab), favourites, search and import from <code>~/.ssh/config</code>, PuTTY, SecureCRT, Royal&nbsp;TS and MobaXterm.</li>
+      </ul>
+
+      <h2 id="sftp">SFTP client</h2>
+      <ul>
+        <li>The Files dock opens on SSH tabs over the same connection: no second sign-in, and it always shows the host it is bound to.</li>
+        <li>A two-panel Commander (this computer and the server) with Total Commander keys.</li>
+        <li>Verified transfers: a temporary file, an atomic rename and an optional SHA-256 check before a transfer counts as done; an existing file is never overwritten silently.</li>
+      </ul>
+
+      <h2 id="more">Terminal and tools</h2>
+      <ul>
+        <li>GPU-rendered terminal with tabs and split panes, your own shells (zsh, bash, fish, nushell, pwsh), scrollback search and a paste guard.</li>
+        <li>SSH tunnels (local, remote, SOCKS) that listen on loopback by default.</li>
+        <li>Serial consoles with vendor presets for network gear, Telnet (marked unencrypted) and mosh.</li>
+        <li>RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>).</li>
+        <li>Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.</li>
+      </ul>
+
+      <h2 id="platform">Made for each platform</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>macOS</h3>
+          <p>Native menu bar, <kbd>⌘</kbd> shortcuts, the macOS Keychain for secrets, mosh from Homebrew or MacPorts found even when the app starts with a minimal PATH. Daily use on Apple silicon; Intel not checked yet.</p>
+        </div>
+        <div class="card">
+          <h3>Linux</h3>
+          <p>Wayland and X11, <kbd>Ctrl+Shift</kbd> shortcuts so plain <kbd>Ctrl</kbd> keys stay with the shell, Secret Service for secrets, serial ports with a <code>dialout</code> hint. Builds in CI; hands-on testing still to do, and reports are welcome.</p>
+        </div>
+      </div>
+      <p>Secrets are only ever stored in the OS keychain, never in a file. There are no accounts and no telemetry, and it works offline.</p>
+      <p><a class="btn btn-primary" href="download.html">Get MyXterm</a> <a class="btn" href="mobaxterm-alternative.html">Compare with MobaXterm</a></p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="faq.html">FAQ</a></p></nav>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
+      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+    </div>
+  </footer>
+</body>
+</html>
