@@ -311,10 +311,14 @@ impl Telnet {
         if self.sb_overflow {
             return;
         }
+        // Answered once TTYPE is agreed, and also while our own WILL TTYPE is still unanswered: some servers send
+        // SEND before (or instead of) their DO (seen on a public BBS, docs/testing/PUBLIC_INTEROP_2026-11-28.md).
+        // We volunteered the option, so the request is an acceptance; BSD telnet answers in that state too.
+        let ttype = self.opts[opt::TTYPE as usize];
         if self.sb_opt == opt::TTYPE
             && self.sb_len >= 1
             && self.sb[0] == TTYPE_SEND
-            && self.local(opt::TTYPE)
+            && (ttype.us || ttype.will_pending)
         {
             self.send_ttype();
         }
@@ -541,6 +545,32 @@ mod tests {
         let mut t = client();
         let (_, o) = feed(&mut t, &[IAC, SB, opt::TTYPE, TTYPE_SEND, IAC, SE]);
         assert!(o.is_empty());
+    }
+
+    /// Public interop 2026-11-28: a BBS sent `SB TTYPE SEND` before its `DO TTYPE`, answering our opening
+    /// `WILL TTYPE`. The request used to be dropped and the server never learnt the terminal type.
+    #[test]
+    fn ttype_send_before_do_is_answered_when_we_offered_ttype() {
+        let mut t = client();
+        t.start();
+        let mut opening = Vec::new();
+        t.take_output(&mut opening);
+        let mut want = vec![IAC, SB, opt::TTYPE, TTYPE_IS];
+        want.extend_from_slice(b"xterm-256color");
+        want.extend_from_slice(&[IAC, SE]);
+        let (_, o) = feed(&mut t, &[IAC, SB, opt::TTYPE, TTYPE_SEND, IAC, SE]);
+        assert_eq!(o, want, "our WILL is pending: SEND is an acceptance");
+        // The late DO completes our offer silently (no second WILL), and TTYPE is now on.
+        let (_, o) = feed(&mut t, &[IAC, DO, opt::TTYPE]);
+        assert!(o.is_empty(), "{o:?}");
+        assert!(t.local(opt::TTYPE));
+        // After the server refuses our offer, a SEND is ignored again.
+        let mut t = client();
+        t.start();
+        t.take_output(&mut opening);
+        feed(&mut t, &[IAC, DONT, opt::TTYPE]);
+        let (_, o) = feed(&mut t, &[IAC, SB, opt::TTYPE, TTYPE_SEND, IAC, SE]);
+        assert!(o.is_empty(), "{o:?}");
     }
 
     #[test]
