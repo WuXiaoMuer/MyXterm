@@ -45,16 +45,16 @@
       <a class="wordmark" href="/ru/">MyXterm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/docs/">Документация</a></li>
           <li><a href="/ru/mobaxterm-alternative" aria-current="true">Сравнение</a></li>
           <li><a href="/ru/faq">Вопросы</a></li>
-          <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/news">Новости</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><a class="lang-link" href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -89,7 +89,7 @@
       <ul data-i18n="fact">
         <li><strong>Бесплатно и без урезанных функций.</strong> Одна редакция под Apache-2.0: ни платного тарифа, ни ограничений на число подключений, ни лицензионного ключа, ни регистрации. Компании получают все возможности.</li>
         <li><strong>Секреты остаются в хранилище ключей ОС.</strong> Связка ключей macOS, Диспетчер учётных данных Windows или Secret Service в Linux; никогда не файл и никогда не облако MyXterm. Телеметрии нет. По желанию учётные данные можно брать из 1Password, Bitwarden или KeePassXC через их инструменты командной строки.</li>
-        <li><strong>Создан для работы с боевыми хостами.</strong> У каждой удалённой панели есть полоса идентификации, которую нельзя скрыть (хост, переходы, окружение), продакшен помечен словом PROD, изменившийся ключ хоста&nbsp;— жёсткая остановка, а защита вставки для PROD включена всегда. Подробнее&nbsp;— в <a href="/docs/security" hreflang="en">модели безопасности&nbsp;<span class="en-mark">(англ.)</span></a>.</li>
+        <li><strong>Создан для работы с боевыми хостами.</strong> У каждой удалённой панели есть полоса идентификации, которую нельзя скрыть (хост, переходы, окружение), продакшен помечен словом PROD, изменившийся ключ хоста&nbsp;— жёсткая остановка, а защита вставки для PROD включена всегда. Подробнее&nbsp;— в <a href="/ru/docs/security">модели безопасности</a>.</li>
         <li><strong>Менеджер подключений для больших парков.</strong> Дерево сессий с папками, метками окружений, избранным и поиском, рассчитанное на 10&nbsp;000+ сохранённых сессий, плюс палитра команд для перехода к любому хосту.</li>
         <li><strong>SFTP по тому же подключению.</strong> Панель Files на вкладке SSH использует подключение этой вкладки (без второго входа) и привязана к её хосту; передачи идут через временный файл, атомарное переименование и, по желанию, проверку SHA-256.</li>
         <li><strong>Одно нативное настольное приложение</strong> для macOS, Windows и Linux, написанное на Rust, с интерфейсом, который отрисовывается на GPU.</li>
@@ -97,7 +97,7 @@
 
       <h2 id="behind">В чём MyXterm сегодня отстаёт</h2>
       <ul data-i18n="fact">
-        <li><strong>Зрелость.</strong> MyXterm находится в стадии пре-альфа: большинство функций реализовано частично по сравнению со спецификацией (<a href="/docs/features" hreflang="en">состояние функций&nbsp;<span class="en-mark">(англ.)</span></a>), сборки&nbsp;— неподписанные предварительные, на Windows была одна ручная проверка, на Linux&nbsp;— ни одной, а аудита безопасности людьми или третьей стороной не проводилось.</li>
+        <li><strong>Зрелость.</strong> MyXterm находится в стадии пре-альфа: большинство функций реализовано частично по сравнению со спецификацией (<a href="/ru/docs/features">состояние функций</a>), сборки&nbsp;— неподписанные предварительные, на Windows была одна ручная проверка, на Linux&nbsp;— ни одной, а аудита безопасности людьми или третьей стороной не проводилось.</li>
         <li><strong>Нет мобильных приложений и синхронизации.</strong> У Termius, Royal TS и Remote Desktop Manager заявлены приложения для iOS и Android; MyXterm работает только на настольных системах, в нём нет синхронизации между устройствами и общего командного хранилища.</li>
         <li><strong>Удалённый рабочий стол.</strong> Сессии RDP и VNC хранятся в том же дереве, но открываются в системном клиенте (Windows App или «Подключение к удалённому рабочему столу», Remmina, FreeRDP, «Общий экран»). Встроенный просмотрщик запланирован.</li>
         <li><strong>Автоматизация.</strong> В SecureCRT заявлены скрипты; сниппеты, макросы и скрипты входа в MyXterm запланированы, но не сделаны.</li>
@@ -143,9 +143,9 @@
       <h2 id="more">Ещё</h2>
       <ul>
         <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm для Mac и Linux: полное сравнение</a></li>
-        <li>По странице на каждый инструмент: <a href="/ru/alternatives">все альтернативы</a>, в том числе <a href="/termius-alternative" hreflang="en">Termius&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/securecrt-alternative" hreflang="en">SecureCRT&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/royal-ts-alternative" hreflang="en">Royal TS&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/remote-desktop-manager-alternative" hreflang="en">Remote Desktop Manager&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/putty-alternative" hreflang="en">PuTTY&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/tabby-alternative" hreflang="en">Tabby&nbsp;<span class="en-mark">(англ.)</span></a> и <a href="/xshell-alternative" hreflang="en">Xshell&nbsp;<span class="en-mark">(англ.)</span></a></li>
+        <li>По странице на каждый инструмент: <a href="/ru/alternatives">все альтернативы</a>, в том числе <a href="/ru/termius-alternative">Termius</a>, <a href="/ru/securecrt-alternative">SecureCRT</a>, <a href="/ru/royal-ts-alternative">Royal TS</a>, <a href="/ru/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/ru/putty-alternative">PuTTY</a>, <a href="/ru/tabby-alternative">Tabby</a> и <a href="/ru/xshell-alternative">Xshell</a></li>
         <li>Бесплатный SSH-клиент: загрузки для <a href="/ru/download-windows">Windows</a>, <a href="/ru/download-macos">Mac</a> и <a href="/ru/download-linux">Linux</a></li>
-        <li><a href="/docs/features" hreflang="en">Что уже работает, по каждой функции&nbsp;<span class="en-mark">(англ.)</span></a></li>
+        <li><a href="/ru/docs/features">Что уже работает, по каждой функции</a></li>
       </ul>
       <p class="updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>
@@ -158,14 +158,14 @@
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/ru/download">Скачать</a></li>
-            <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
             <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
             <li><a href="/ru/alternatives">Альтернативы</a></li>
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
-            <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Дорожная карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Безопасность&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/docs/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
             <li><a href="/ru/privacy">Конфиденциальность</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -184,7 +184,7 @@
         <nav class="lang-switch" aria-label="Язык">
           <h2 class="footer-h">Язык</h2>
           <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru" aria-current="true">Русский</a></li></ul>
-          <p class="small lang-credits">Перевод проверили: <a href="https://github.com/adramelech">Pavel Stegnii</a>.</p>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
