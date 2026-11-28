@@ -119,7 +119,7 @@ class Post:
 
     @property
     def prefix(self):
-        return f"/{self.code}" if self.code else ""
+        return f"/{i18n.folder_of(self.code)}" if self.code else ""
 
     @property
     def url(self):
@@ -196,7 +196,7 @@ def news_languages():
 
 def load_translations(lang, english):
     """The translated drafts of `english` posts for a language, newest first; a missing one is an error."""
-    d = DRAFTS / lang.code
+    d = DRAFTS / lang.folder
     out = []
     for en in english:
         path = d / en.path.name
@@ -560,7 +560,7 @@ def render_index(published, lang=None):
     head = (f'<section class="news-index" aria-labelledby="posts" data-i18n="skip">\n'
             f'<h2 id="posts">{esc(S["news_posts"])}</h2>\n')
     if not published:
-        feed = f'<a href="{"/" + lang.code if lang else ""}/news.xml">{esc(S["news_feed"])}</a>'
+        feed = f'<a href="{"/" + lang.folder if lang else ""}/news.xml">{esc(S["news_feed"])}</a>'
         none = esc(S["news_none"]).replace("{feed}", feed)
         return head + f'<p class="muted">{none}</p>\n</section>'
     items = []
@@ -616,7 +616,7 @@ def compose_feed(news_entries, devlog_entries, lang=None):
         begin, end = FEED_BLOCKS[name]
         return f"  {begin}\n{body}\n  {end}" if body else f"  {begin}\n  {end}"
     S = strings(lang)
-    prefix = f"{lang.code}/" if lang else ""
+    prefix = f"{lang.folder}/" if lang else ""
     feed_id = f"tag:myxterm.org,2026:news-{lang.code}" if lang else "tag:myxterm.org,2026:devlog"
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom"{f' xml:lang="{lang.code}"' if lang else ""}>
@@ -727,6 +727,8 @@ def new_sitemap(published, news_page, translated=None, translated_posts=None):
 
 def localizer(code, rendered):
     """href -> the language's href for pages it has (posts and the feed included), else unchanged."""
+    code = i18n.folder_of(code)
+
     def local(href):
         path, sep, frag = href.partition("#")
         if path == "/news.xml":
@@ -762,7 +764,7 @@ def plan(today):
         out = [("en", "English", f"/news/{slug}")]
         for code, (lang, pub) in sorted(translated.items()):
             if any(p.slug == slug for p in pub):
-                out.append((code, lang.name, f"/{code}/news/{slug}"))
+                out.append((code, lang.name, f"/{lang.folder}/news/{slug}"))
         return out
 
     chrome = site_chrome(news_page)
@@ -771,15 +773,15 @@ def plan(today):
     sitemap_posts = []
     for code, (lang, pub) in sorted(translated.items()):
         rendered = translations.rendered[code]
-        page_file = SITE / code / "news.html"
+        page_file = SITE / lang.folder / "news.html"
         page = new_news_page(pub, files[page_file], lang, page_date(news_page, published))
         files[page_file] = page
         local = localizer(code, rendered)
         chrome_l = site_chrome(page)
         for p in pub:
-            files[SITE / code / "news" / f"{p.slug}.html"] = render_post(
+            files[SITE / lang.folder / "news" / f"{p.slug}.html"] = render_post(
                 p, pub, all_slugs, chrome_l, lang, versions(p.slug), local)
-        files[SITE / code / "news.xml"] = compose_feed(feed_entries(pub, all_slugs, local), "", lang)
+        files[SITE / lang.folder / "news.xml"] = compose_feed(feed_entries(pub, all_slugs, local), "", lang)
         if lang.indexable:
             sitemap_posts += pub
     files[NEWS] = translations.files.get(NEWS, news_page)  # with its language blocks filled in by i18n.py

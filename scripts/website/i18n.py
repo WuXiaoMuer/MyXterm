@@ -782,7 +782,7 @@ class Ctx:
         path, sep, frag = href.partition("#")
         path_q, qsep, query = path.partition("?")
         if path_q == "/news.xml" and "news" in self.rendered.get(self.lang.code, set()):
-            return f"/{self.lang.code}/news.xml" + (sep + frag), False
+            return f"/{self.lang.folder}/news.xml" + (sep + frag), False
         pid = self.page_of(path_q)
         if pid and pid in self.rendered.get(self.lang.code, set()):
             new = f"/{self.lang.folder}{path_q}" if path_q != "/" else f"/{self.lang.folder}/"
@@ -1095,7 +1095,7 @@ def credits_html(lang):
     if not reviewers:
         if approved(lang):
             text, link_text = lang.s("credits_unreviewed"), lang.s("credits_help")
-            href = (f"/{lang.code}/docs/contributing#translations" if "docs/contributing" in lang.pages
+            href = (f"/{lang.folder}/docs/contributing#translations" if "docs/contributing" in lang.pages
                     else "/docs/contributing#translations")
         else:
             text, link_text, href = lang.s("credits_pending"), lang.s("credits_link"), ISSUES
