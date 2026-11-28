@@ -2718,7 +2718,10 @@ impl Workspace {
                     None => {
                         let total = self.store.as_ref().map_or(0, |s| s.entries().len())
                             + self.imported.len();
-                        left = left.child(format!("{total} hosts"));
+                        left = left.child(format!(
+                            "{total} session{}",
+                            if total == 1 { "" } else { "s" }
+                        ));
                     }
                 }
             }
@@ -4141,9 +4144,10 @@ impl Workspace {
                                     cx.notify();
                                 }),
                             )
+                            // R3 C6: at most 420 wide; a spacer then pushes the actions flush with the grid.
                             .flex_1()
                             .min_w(px(180.0))
-                            .max_w(px(560.0))
+                            .max_w(px(420.0))
                             .h(px(32.0))
                             .px_3()
                             .flex()
@@ -4181,6 +4185,7 @@ impl Workspace {
                             )
                             .when(searching, |d| d.child(hint(&["↩"], "Connect"))),
                     )
+                    .child(div().flex_1().h(px(1.0)))
                     .child({
                         let list = self.home_list.unwrap_or(total > 200);
                         let seg = |id: &'static str,
@@ -4232,11 +4237,14 @@ impl Workspace {
                                 ws.open_menu(MenuTarget::Import, at, cx)
                             })),
                     )
-                    .child(Self::button("home-new", "plus", "New host", true).on_click(
-                        cx.listener(|ws, _, window, cx| {
-                            ws.open_editor(None, Vec::new(), window, cx)
-                        }),
-                    )),
+                    // R3 C1: one noun for the object, "session" (the page keeps "Hosts" as a place name).
+                    .child(
+                        Self::button("home-new", "plus", "New session", true).on_click(
+                            cx.listener(|ws, _, window, cx| {
+                                ws.open_editor(None, Vec::new(), window, cx)
+                            }),
+                        ),
+                    ),
             )
             .child(body)
     }
@@ -4660,12 +4668,22 @@ impl Workspace {
         }
     }
 
+    /// One menu row (DES-007 §5.8, R3 M1): a 16 px icon column that is always reserved (empty unless the icon
+    /// distinguishes, or holds the check of a toggle), the label, then the shortcut as keycaps at the right
+    /// (`shortcut_caps`, appended by the caller). Danger rows in `PROD_TEXT`.
     fn menu_item(
         id: &'static str,
         icon_name: &'static str,
         label: String,
         danger: bool,
     ) -> gpui::Stateful<gpui::Div> {
+        let icon_col = if icon_name == "check" {
+            color::ACCENT
+        } else if danger {
+            color::PROD_TEXT
+        } else {
+            color::TEXT_TERTIARY
+        };
         focusable(div().id(id))
             .h(px(28.0))
             .px_2()
@@ -4676,24 +4694,44 @@ impl Workspace {
             .rounded(px(size::R_MD))
             .cursor_pointer()
             .text_size(px(size::UI_TEXT))
-            .text_color(c(if danger { color::ERROR } else { color::TEXT }))
+            .text_color(c(if danger {
+                color::PROD_TEXT
+            } else {
+                color::TEXT
+            }))
             .hover(|s| s.bg(c(color::HOVER)))
-            .child(icon(
-                icon_name,
-                14.0,
-                if danger {
-                    color::ERROR
-                } else {
-                    color::TEXT_SECONDARY
+            .child(div().w(px(16.0)).flex_none().flex().justify_center().when(
+                !icon_name.is_empty(),
+                |d| {
+                    d.child(icon(
+                        icon_name,
+                        if icon_name == "check" { 14.0 } else { 16.0 },
+                        icon_col,
+                    ))
                 },
             ))
-            .child(label)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(label),
+            )
+    }
+
+    /// A menu row's shortcut, right-aligned keycaps.
+    fn menu_shortcut(s: &'static str) -> gpui::Div {
+        shortcut_caps(s).pl_4()
     }
 
     fn context_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let m = self.menu.as_ref()?;
+        // DES-007 §5.8 / R3 M1: as wide as its rows, 200 to 320 px.
         let mut items = div()
-            .w(px(232.0))
+            .min_w(px(200.0))
+            .max_w(px(320.0))
             .p_1()
             .bg(c(color::RAISED))
             .border_1()
@@ -4730,7 +4768,7 @@ impl Workspace {
                 let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
                 items = items
                     .child(
-                        Self::menu_item("m-connect", "plug", "Connect".into(), false).on_click(
+                        Self::menu_item("m-connect", "", "Connect".into(), false).on_click(
                             cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.open_entry(&e1, false, window, cx);
@@ -4738,7 +4776,7 @@ impl Workspace {
                         ),
                     )
                     .child(
-                        Self::menu_item("m-new-tab", "plus", "Connect in a new tab".into(), false)
+                        Self::menu_item("m-new-tab", "", "Connect in a new tab".into(), false)
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.open_entry(&e2, true, window, cx);
@@ -4748,7 +4786,7 @@ impl Workspace {
                     .child(
                         Self::menu_item(
                             "m-edit",
-                            "gear",
+                            "",
                             if read_only {
                                 "Copy to saved sessions…".into()
                             } else {
@@ -4765,7 +4803,7 @@ impl Workspace {
                     );
                 if e.kind == Kind::Ssh {
                     items = items.child(
-                        Self::menu_item("m-copy", "copy", "Copy as ssh command".into(), false)
+                        Self::menu_item("m-copy", "", "Copy as ssh command".into(), false)
                             .on_click(cx.listener(move |ws, _, _, cx| {
                                 let cmd = connect::display_command(&target_of(&e3));
                                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(cmd));
@@ -4780,7 +4818,7 @@ impl Workspace {
                     items = items.child(
                         Self::menu_item(
                             "m-fav",
-                            "star",
+                            "",
                             if fav {
                                 "Remove from favorites".into()
                             } else {
@@ -4795,7 +4833,7 @@ impl Workspace {
                     );
                     items = items
                         .child(
-                            Self::menu_item("m-dup", "copy", "Duplicate".into(), false).on_click(
+                            Self::menu_item("m-dup", "", "Duplicate".into(), false).on_click(
                                 cx.listener(move |ws, _, _, cx| {
                                     ws.menu = None;
                                     if let Some(store) = ws.store.as_mut() {
@@ -4815,7 +4853,7 @@ impl Workspace {
                         .child(
                             Self::menu_item(
                                 "m-delete",
-                                "close",
+                                "",
                                 if m.confirm_delete {
                                     format!("Click again to delete \u{201c}{}\u{201d}", e.name)
                                 } else {
@@ -4857,14 +4895,19 @@ impl Workspace {
                 if is_term {
                     items = items
                         .child(
-                            Self::menu_item("t-dup", "copy", "Duplicate tab".into(), false)
-                                .on_click(cx.listener(move |ws, _, window, cx| {
+                            Self::menu_item("t-dup", "", "Duplicate tab".into(), false).on_click(
+                                cx.listener(move |ws, _, window, cx| {
                                     ws.menu = None;
                                     ws.duplicate_tab(ti, window, cx);
-                                })),
+                                }),
+                            ),
                         )
                         .child(
-                            Self::menu_item("t-split", "split-right", "Split right".into(), false)
+                            Self::menu_item("t-split", "", "Split right".into(), false)
+                                .child(Self::menu_shortcut(crate::platform::key(
+                                    "⌘D",
+                                    "Alt+Shift+=",
+                                )))
                                 .on_click(cx.listener(move |ws, _, window, cx| {
                                     ws.menu = None;
                                     ws.activate(ti, window, cx);
@@ -4875,18 +4918,23 @@ impl Workspace {
                 }
                 items = items
                     .child(
-                        Self::menu_item("t-close", "close", "Close tab".into(), false).on_click(
-                            cx.listener(move |ws, _, window, cx| {
+                        Self::menu_item("t-close", "", "Close tab".into(), false)
+                            .when(ti == self.active, |d| {
+                                d.child(Self::menu_shortcut(crate::platform::key(
+                                    "⌘W",
+                                    "Ctrl+Shift+W",
+                                )))
+                            })
+                            .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.request_close(vec![ti], window, cx);
-                            }),
-                        ),
+                            })),
                     )
                     .when(!others.is_empty(), |d| {
                         d.child(
                             Self::menu_item(
                                 "t-others",
-                                "close",
+                                "",
                                 format!("Close other tabs ({})", others.len()),
                                 false,
                             )
@@ -4902,7 +4950,7 @@ impl Workspace {
                         d.child(
                             Self::menu_item(
                                 "t-right",
-                                "close",
+                                "",
                                 format!("Close tabs to the right ({})", right.len()),
                                 false,
                             )
@@ -4918,7 +4966,6 @@ impl Workspace {
             MenuTarget::Menu(which) => {
                 let which = *which;
                 let name = crate::palette::MENUS.get(which).copied().unwrap_or("");
-                items = items.w(px(300.0));
                 // Pane-scoped commands act on the focused pane: say which one (Fable DES-006 Q7).
                 if name == "Pane"
                     && let Some(Tab::Terminal(t)) = self.tabs.get(self.active)
@@ -4945,19 +4992,11 @@ impl Workspace {
                     // R3 M1: icons only where they distinguish; in a command menu that is the check of a toggle.
                     let row = Self::menu_item(
                         cmd.id,
-                        if checked { "check" } else { cmd.icon },
+                        if checked { "check" } else { "" },
                         cmd.label.into(),
                         false,
                     )
-                    .child(
-                        div()
-                            .ml_auto()
-                            .pl_4()
-                            .font_family(theme::MONO_FONT)
-                            .text_size(px(size::CAPTION))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(cmd.shortcut),
-                    );
+                    .child(Self::menu_shortcut(cmd.shortcut));
                     items = items.child(match blocked {
                         Some(why) => row
                             .opacity(0.45)
@@ -4981,15 +5020,16 @@ impl Workspace {
                     };
                     let action = cmd.action;
                     items = items.child(
-                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false).on_click(
-                            cx.listener(move |ws, _, window, cx| {
+                        // The bar's own icons: they are what the hidden buttons looked like.
+                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
+                            .child(Self::menu_shortcut(cmd.shortcut))
+                            .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.bar_peek = false;
                                 ws.refocus_active(window, cx);
                                 window.dispatch_action(action(), cx);
                                 cx.notify();
-                            }),
-                        ),
+                            })),
                     );
                 }
             }
@@ -5022,6 +5062,7 @@ impl Workspace {
                         focusable(div().id(id))
                             .h(px(28.0))
                             .px_2()
+                            .mx_1()
                             .flex()
                             .items_center()
                             .gap_2()
@@ -5032,8 +5073,10 @@ impl Workspace {
                             .hover(|s| s.bg(c(color::HOVER)))
                             .child(
                                 div()
-                                    .w(px(14.0))
+                                    .w(px(16.0))
                                     .flex_none()
+                                    .flex()
+                                    .justify_center()
                                     .when(checked, |d| d.child(icon("check", 14.0, color::ACCENT))),
                             )
                             .child(icon(ic, 16.0, color::TEXT_TERTIARY))
@@ -5052,7 +5095,8 @@ impl Workspace {
                 let at = m.at;
                 for (i, name) in crate::palette::MENUS.iter().enumerate() {
                     items = items.child(
-                        Self::menu_item(MENU_IDS[i], "chevron-right", (*name).into(), false)
+                        Self::menu_item(MENU_IDS[i], "", (*name).into(), false)
+                            .child(icon("chevron-right", 12.0, color::TEXT_TERTIARY))
                             .on_click(cx.listener(move |ws, _, _, cx| {
                                 ws.open_menu(MenuTarget::Menu(i), at, cx)
                             })),
@@ -5062,37 +5106,22 @@ impl Workspace {
             MenuTarget::Import => {
                 items = items
                     .child(
-                        Self::menu_item(
-                            "i-moba",
-                            "import",
-                            "MobaXterm (.mxtsessions)…".into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.import_sessions(ImportSource::MobaXterm, cx)
-                        })),
+                        Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false)
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.import_sessions(ImportSource::MobaXterm, cx)
+                            })),
                     )
                     .child(
-                        Self::menu_item(
-                            "i-putty",
-                            "import",
-                            "PuTTY (.reg or folder)…".into(),
-                            false,
-                        )
-                        .on_click(
-                            cx.listener(|ws, _, _, cx| ws.import_sessions(ImportSource::Putty, cx)),
-                        ),
+                        Self::menu_item("i-putty", "", "PuTTY (.reg or folder)…".into(), false)
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.import_sessions(ImportSource::Putty, cx)
+                            })),
                     )
                     .child(
-                        Self::menu_item(
-                            "i-crt",
-                            "import",
-                            "SecureCRT (XML or folder)…".into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.import_sessions(ImportSource::SecureCrt, cx)
-                        })),
+                        Self::menu_item("i-crt", "", "SecureCRT (XML or folder)…".into(), false)
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.import_sessions(ImportSource::SecureCrt, cx)
+                            })),
                     )
                     .child(
                         div()
@@ -5120,20 +5149,22 @@ impl Workspace {
                             )),
                     )
                     .child(
-                        Self::menu_item("f-new", "plus", "New session here…".into(), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
+                        Self::menu_item("f-new", "", "New session here…".into(), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
                                 ws.open_editor(None, p1.clone(), window, cx)
-                            })),
+                            }),
+                        ),
                     )
                     .child(
-                        Self::menu_item("f-open", "plug", format!("Open all ({n})"), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
+                        Self::menu_item("f-open", "", format!("Open all ({n})"), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.open_folder_all(&p2, window, cx);
-                            })),
+                            }),
+                        ),
                     )
                     .child(
-                        Self::menu_item("f-rename", "gear", "Rename…".into(), false).on_click(
+                        Self::menu_item("f-rename", "", "Rename…".into(), false).on_click(
                             cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 let name = p3.last().cloned().unwrap_or_default();
@@ -5149,7 +5180,7 @@ impl Workspace {
                     .child(
                         Self::menu_item(
                             "f-remove",
-                            "close",
+                            "",
                             if m.confirm_delete {
                                 "Click again: sessions move up one level".into()
                             } else {

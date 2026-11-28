@@ -35,7 +35,7 @@ const BUTTONS: [Btn; 10] = [
     Btn {
         cmd: "a-new",
         id: "cb-new",
-        label: "Session",
+        label: "New session",
         group: 0,
     },
     Btn {
@@ -100,7 +100,8 @@ const SEARCH_LABEL: &str = "Search or connect";
 const PAD: f32 = 8.0; // row padding at each end
 const ICON_BTN: f32 = 30.0; // icon-only button (16 px icon + padding)
 const LABEL_GAP: f32 = 6.0; // icon → label
-const SEP: f32 = 9.0; // group separator incl. margins
+const SEP: f32 = 17.0; // group separator: 1 px line, 8 px margin each side (R3 C3)
+const ROW_GAP: f32 = 2.0; // flex gap between the bar's items
 const MENU_PAD: f32 = 16.0; // horizontal padding of a menu title
 const CAPTION_BTN: f32 = 40.0; // a drawn window control
 const MIN_DRAG: f32 = 48.0; // empty space always left for dragging the window
@@ -311,7 +312,7 @@ impl Workspace {
             .px(px(PAD))
             .flex()
             .items_center()
-            .gap(px(2.0))
+            .gap(px(ROW_GAP))
             .bg(c(color::APP))
             .border_b_1()
             .border_color(c(color::SEPARATOR))
@@ -354,10 +355,12 @@ impl Workspace {
                             .items_center()
                             .rounded(px(size::R_MD))
                             .cursor_pointer()
+                            // R3 M1 / DES-007 §5.2: 12/400 secondary; open = HOVER, never the accent fill.
                             .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(color::TEXT))
-                            .when(open, |d| d.bg(c(color::SELECTED)))
-                            .hover(|s| s.bg(c(color::HOVER)))
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .when(open, |d| d.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                            .hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
                             .child(*name)
                             .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, _, cx| {
                                 ws.open_menu(MenuTarget::Menu(i), menu_anchor(ev), cx)
@@ -374,11 +377,11 @@ impl Workspace {
                 row = row.child(Self::bar_sep());
             }
             let Some(cmd) = find(b.cmd) else { continue };
-            let enabled = match b.cmd {
-                "a-split-r" | "a-find" => term.is_some(),
-                "a-multi" => panes > 1,
-                _ => true,
-            };
+            // One rule for "can't act now" with the menus and the palette (command_blocked), and its reason is the
+            // tooltip (R3 C4). Files stays enabled: it is a window-level toggle that follows you across tabs and
+            // shows the focused SSH pane's files (its panel says so on a local tab).
+            let blocked = self.command_blocked(b.cmd, cx);
+            let enabled = blocked.is_none();
             let multi_on = b.cmd == "a-multi" && broadcast;
             let active = match b.cmd {
                 "a-files" => self.files_open,
@@ -390,8 +393,17 @@ impl Workspace {
                 b.label.into()
             };
             // Tooltips name what the button acts on (Fable DES-006 Q7).
-            let tip_text: SharedString = match b.cmd {
-                "a-split-r" => match &focused_label {
+            let keys = cmd.shortcut;
+            let tip_text: SharedString = match (b.cmd, blocked) {
+                (_, Some(why)) => format!("{}: {}", b.label, why.to_lowercase()),
+                ("a-connect", _) => format!(
+                    "Connect: user@host, an ssh command, or a saved name  {}",
+                    crate::platform::key("⌘K", "Ctrl+Shift+K")
+                ),
+                ("a-files", _) => format!(
+                    "Files panel: the files of the focused SSH pane, over its connection  {keys}"
+                ),
+                ("a-split-r", _) => match &focused_label {
                     Some(l) => format!(
                         "Split right: a new connection to {l}{}  {}",
                         if focused_prod { " (PROD)" } else { "" },
@@ -399,12 +411,12 @@ impl Workspace {
                     ),
                     None => "Split right: open a terminal first".to_string(),
                 },
-                "a-multi" if multi_on => format!(
+                ("a-multi", _) if multi_on => format!(
                     "Multi-input is on: typing goes to {receiving} of {panes} panes in this tab. PROD panes are \
                      left out unless you include them in the strip. Click to turn off.  {}",
                     cmd.shortcut
                 ),
-                "a-multi" => format!(
+                ("a-multi", _) => format!(
                     "Multi-input: type in every pane of this tab (PROD panes left out)  {}",
                     cmd.shortcut
                 ),
@@ -508,7 +520,7 @@ impl Workspace {
                 }),
         );
 
-        // Command search (opens the palette).
+        // Command search (opens the one box, ⌘K: R3 P4).
         let palette = find("a-palette").map(|c| c.shortcut).unwrap_or("");
         row = row.child(
             focusable(div().id("cb-search"))
@@ -526,14 +538,16 @@ impl Workspace {
                 .text_color(c(color::TEXT_TERTIARY))
                 .hover(|s| s.bg(c(color::HOVER)))
                 .tooltip(crate::files_panel::tip(
-                    format!("Search commands and hosts, or type user@host to connect  {palette}"),
+                    format!(
+                        "Search tabs, hosts and commands, or type user@host to connect  {palette}"
+                    ),
                     &[],
                 ))
                 .when(f.search_text, |d| d.w(px(SEARCH_W)))
                 .child(icon("search", 14.0, color::TEXT_TERTIARY))
                 .when(f.search_text, |d| {
                     let mut caps = div().ml_auto().flex().items_center().gap(px(2.0));
-                    for k in crate::platform::keys(&["⌘", "⇧", "P"], &["Ctrl", "⇧", "P"]) {
+                    for k in crate::platform::keys(&["⌘", "K"], &["Ctrl", "⇧", "K"]) {
                         caps = caps.child(keycap(k));
                     }
                     d.child(SEARCH_LABEL).child(caps)
@@ -783,12 +797,13 @@ impl Workspace {
     }
 
     fn bar_sep() -> impl IntoElement {
+        // R3 C3: in BORDER (SEPARATOR vanished on APP), 8 px clear each side: the row's 2 px gap + 6 px margin.
         div()
             .w(px(1.0))
             .h(px(16.0))
-            .mx(px((SEP - 1.0) / 2.0))
+            .mx(px((SEP - 1.0) / 2.0 - ROW_GAP))
             .flex_none()
-            .bg(c(color::SEPARATOR))
+            .bg(c(color::BORDER))
     }
 }
 
