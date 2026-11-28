@@ -7,7 +7,8 @@ Usage (from the repository root):
 
 Both files are derived from the published HTML, so they cannot say anything the pages don't:
 - llms.txt: the home page's opening paragraph and status line, then links to the key pages, each described by
-  that page's own <meta name="description">.
+  that page's own <meta name="description">, and the published news posts (website/news/*.html, written by
+  news.py), newest first.
 - llms-full.txt: the main content of the overview, FAQ, feature status, security model, comparison, download and
   build pages converted to Markdown (navigation, scripts, screenshots, the live download buttons and the per-area
   feature tables are left out; links become absolute https://myxterm.org/... URLs).
@@ -45,7 +46,7 @@ INDEX = [
         ("docs/changelog.html", "Changelog"),
     ]),
     ("Optional", [
-        ("news.html", "Development log"),
+        ("news.html", "News and development log"),
         ("releases.html", "Releases (read live from GitHub)"),
     ]),
 ]
@@ -310,11 +311,29 @@ def build_llms():
             pt, _ = load(page)
             out.append(f"- [{label}]({url_of(page)}): {pt.meta.get('description', '').strip()}")
         out.append("")
+    posts = published_posts()
+    if posts:
+        out += ["## News", ""]
+        out += [f"- [{title}]({url}) ({date}): {desc}" for date, title, url, desc in posts]
+        out.append("")
     out += ["## Source", "",
             "- [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases",
             "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): unsigned preview builds; no signed release yet",
             ""]
     return "\n".join(out)
+
+
+def published_posts():
+    """(date, title, url, description) of every page in website/news/, newest first."""
+    posts = []
+    for path in sorted((SITE / "news").glob("*.html")):
+        t = Tree()
+        t.feed(path.read_text(encoding="utf-8"))
+        h1 = find(t.root, lambda n: n.tag == "h1")
+        date = find(t.root, lambda n: n.tag == "time" and n.attrs.get("datetime"))
+        posts.append((date.attrs["datetime"] if date else "", text(h1) if h1 else t.title.strip(),
+                      BASE + "news/" + path.stem, t.meta.get("description", "").strip()))
+    return sorted(posts, key=lambda p: (p[0], p[2]), reverse=True)
 
 
 def build_full():

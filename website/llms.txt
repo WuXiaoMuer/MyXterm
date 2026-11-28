@@ -26,7 +26,7 @@ The full text of the main pages, as one Markdown file: https://myxterm.org/llms-
 
 ## Optional
 
-- [Development log](https://myxterm.org/news): What landed in MyXterm, day by day, generated from the real git history with a link to every commit.
+- [News and development log](https://myxterm.org/news): MyXterm news: weekly posts about what works and what changed, plus the full development log generated from git with a link to every commit.
 - [Releases (read live from GitHub)](https://myxterm.org/releases): Every MyXterm release and preview build, read live from the public GitHub Releases API.
 
 ## Source

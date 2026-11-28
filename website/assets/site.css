@@ -399,8 +399,8 @@ caption { text-align: left; padding: 8px 10px; color: var(--text-2); font-size: 
 
 /* ---------- development log ---------- */
 .devlog-day { border-top: 1px solid var(--separator); margin-top: 1.6em; }
-.devlog-day > h2 { font-family: var(--font-mono); font-size: 1.05rem; }
-.devlog-day h3 { font-size: .95rem; margin: 1em 0 .3em; color: var(--text-2); }
+.devlog-day > h3 { font-family: var(--font-mono); font-size: 1.05rem; }
+.devlog-day h4 { font-size: .95rem; margin: 1em 0 .3em; color: var(--text-2); }
 .devlog-list { padding-left: 1.1em; }
 .devlog-list li { margin: .3em 0; }
 .devlog-scope { font-size: .8rem; color: var(--text-2); }
@@ -408,7 +408,7 @@ caption { text-align: left; padding: 8px 10px; color: var(--text-2); font-size: 
 .devlog-more { margin: .6em 0; }
 .devlog-more summary { cursor: pointer; color: var(--text-2); font-weight: 600; font-size: .95rem; }
 .milestone { margin: .8em 0; }
-.milestone h3 { margin: 0 0 .3em; color: var(--text); font-size: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.milestone h4 { margin: 0 0 .3em; color: var(--text); font-size: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .milestone p { margin: 0 0 .3em; }
 
 /* ---------- comparison table: stacked rows on narrow screens ---------- */
@@ -646,7 +646,7 @@ table.stack thead { position: sticky; top: 60px; z-index: 1; }
 }
 .platform.is-yours { order: -1; }
 .devlog-meta { font-size: .9375rem; color: var(--text-2); }
-@media (min-width: 960px) { .devlog-day { display: grid; grid-template-columns: 9rem minmax(0,1fr); column-gap: 32px; } .devlog-day > h2 { grid-column: 1; position: sticky; top: 84px; align-self: start; } .devlog-day > :not(h2) { grid-column: 2; min-width: 0; } }
+@media (min-width: 960px) { .devlog-day { display: grid; grid-template-columns: 9rem minmax(0,1fr); column-gap: 32px; } .devlog-day > h3 { grid-column: 1; position: sticky; top: 84px; align-self: start; } .devlog-day > :not(h3) { grid-column: 2; min-width: 0; } }
 .devlog-list { list-style: none; padding: 0; }
 .devlog-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--separator); margin: 0; }
 .devlog-scope { min-width: 6rem; }
@@ -666,3 +666,17 @@ table.stack thead { position: sticky; top: 60px; z-index: 1; }
   .docs-mobile .docs-nav ul { display: grid; }
 }
 main > .wrap > h1 { margin-top: 48px; }
+
+/* News posts (scripts/website/news.py) and the devlog section below them on /news */
+.news-index { margin-bottom: 56px; }
+.news-list { list-style: none; padding: 0; margin: 0; }
+.news-list li { border-top: 1px solid var(--separator); padding: 20px 0; margin: 0; max-width: none; }
+.news-list h3 { margin: 0 0 .2em; font-size: 1.15rem; }
+.news-list p { margin: .25em 0 0; }
+.news-date { color: var(--text-2); font-size: .9375rem; }
+.devlog { border-top: 1px solid var(--border); padding-top: 8px; }
+.devlog-intro { color: var(--text-2); }
+.post-figure { margin: 8px 0 32px; }
+.post h2 { margin-top: 1.6em; }
+.post-nav { border-top: 1px solid var(--separator); margin-top: 48px; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.post-nav a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 600; }

@@ -117,7 +117,7 @@ MyXterm is pre-alpha. There is no signed release; unsigned preview builds are av
 - **Does it import MobaXterm sessions?**: Yes: SSH sessions and folders, without reading saved passwords.
 - **Where are passwords stored?**: Only in the OS keychain. No telemetry, no cloud.
 
-[All questions](https://myxterm.org/faq) · [Devlog](https://myxterm.org/news)
+[All questions](https://myxterm.org/faq) · [News](https://myxterm.org/news)
 
 ### Project facts
 
