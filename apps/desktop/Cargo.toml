@@ -43,3 +43,61 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf
 # Linux needs a display backend: without these GPUI's Linux platform is headless-only (Zed itself enables both).
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["wayland", "x11"] }
+
+# Linux packages, built by .github/workflows/release-build.yml from the already-built release binary
+# (`cargo deb --no-build`, `cargo generate-rpm`). The package version comes from the tag (`--deb-version`,
+# `--set-metadata`), not from the crate version above. Identity values mirror docs/PROJECT_INFO.md.
+# UNSIGNED: neither package carries a GPG signature yet (signing is an owner gate).
+[package.metadata.deb]
+name = "myxterm"
+maintainer = "Pavel Stegnii <p.s.adramelech@gmail.com>"
+copyright = "2026 Pavel Stegnii and MyXterm contributors"
+license-file = ["../../LICENSE", "0"]
+homepage = "https://myxterm.org"
+section = "net"
+priority = "optional"
+revision = ""
+extended-description = """\
+Free, open-source remote-infrastructure workstation: terminals, SSH, SFTP, tunnels, serial consoles, \
+Telnet, RDP/VNC launchers and a network toolbox in one fast, keyboard-first app. \
+Free and open source forever. No accounts. No telemetry. \
+This pre-release package is UNSIGNED: check it against the SHA256SUMS file of its release."""
+# $auto = what dpkg-shlibdeps finds in the binary. GPUI opens the Vulkan loader, xkbcommon-x11 and the display
+# libraries at run time, which shlibdeps can't see, so they are listed by hand. A Vulkan driver is recommended.
+depends = "$auto, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libfontconfig1, libfreetype6, libvulkan1"
+recommends = "mesa-vulkan-drivers | vulkan-icd"
+assets = [
+    ["target/release/myxterm", "usr/bin/", "755"],
+    ["../../packaging/linux/org.myxterm.MyXterm.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/org.myxterm.MyXterm.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["../../NOTICE", "usr/share/doc/myxterm/", "644"],
+    ["../../THIRD_PARTY_LICENSES.md", "usr/share/doc/myxterm/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "myxterm"
+summary = "Remote infrastructure workstation: terminals, SSH, SFTP and tunnels (unsigned pre-release)"
+license = "Apache-2.0"
+url = "https://myxterm.org"
+vendor = "Pavel Stegnii and MyXterm contributors"
+release = "1"
+# Paths are relative to the workspace root (the workflow runs `cargo generate-rpm -p apps/desktop` there).
+assets = [
+    { source = "target/release/myxterm", dest = "/usr/bin/myxterm", mode = "755" },
+    { source = "packaging/linux/org.myxterm.MyXterm.desktop", dest = "/usr/share/applications/org.myxterm.MyXterm.desktop", mode = "644" },
+    { source = "packaging/linux/org.myxterm.MyXterm.metainfo.xml", dest = "/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/myxterm/LICENSE", mode = "644", doc = true },
+    { source = "NOTICE", dest = "/usr/share/doc/myxterm/NOTICE", mode = "644", doc = true },
+    { source = "THIRD_PARTY_LICENSES.md", dest = "/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md", mode = "644", doc = true },
+]
+require-sh = false
+
+# The same run-time libraries as the .deb, by soname so they resolve on Fedora, openSUSE and RHEL alike
+# (the ldd-based auto-req adds what the binary links directly).
+[package.metadata.generate-rpm.requires]
+"libxkbcommon.so.0()(64bit)" = "*"
+"libxkbcommon-x11.so.0()(64bit)" = "*"
+"libxcb.so.1()(64bit)" = "*"
+"libfontconfig.so.1()(64bit)" = "*"
+"libfreetype.so.6()(64bit)" = "*"
+"libvulkan.so.1()(64bit)" = "*"

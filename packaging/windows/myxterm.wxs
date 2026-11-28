@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MyXterm Windows installer (WiX Toolset 3.x, preinstalled on the GitHub windows-latest runner; free, MS-RL).
+  Built by .github/workflows/release-build.yml:
+    candle -arch x64 -dVersion=<major.minor.patch> -dBinDir=<dir with myxterm.exe> -dRepoDir=<repo root>
+    light  -out myxterm-windows-x86_64-<tag>.msi
+  Per-machine install into "Program Files\MyXterm" with a Start menu shortcut; no UI wizard, no custom actions.
+  Identity values mirror docs/PROJECT_INFO.md.
+  UNSIGNED: no Authenticode signature yet (owner gate); SmartScreen warns until it is signed.
+  TODO(logo): no ARPPRODUCTICON / shortcut icon until the owner chooses a logo (candidates in docs/design/logo/).
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- UpgradeCode identifies "MyXterm" for Windows Installer forever: never change it, or upgrades install side by side. -->
+  <Product Id="*"
+           Name="MyXterm"
+           Language="1033"
+           Version="$(var.Version)"
+           Manufacturer="Pavel Stegnii and MyXterm contributors"
+           UpgradeCode="70EE062F-82F1-440E-A881-C6160ED1F069">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Platform="x64"
+             Description="MyXterm $(var.Version) (unsigned pre-release)"
+             Comments="Free and open source forever. No accounts. No telemetry. UNSIGNED: not Authenticode-signed yet." />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of MyXterm is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://myxterm.org" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/adramelech/MyXterm" />
+    <Property Id="ARPCONTACT" Value="Pavel Stegnii" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="MyXterm" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="MyXtermExe" Guid="*" Win64="yes">
+        <File Id="MyXtermExeFile" Source="$(var.BinDir)\myxterm.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut"
+                    Directory="ProgramMenuFolder"
+                    Name="MyXterm"
+                    Description="Remote infrastructure workstation"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Advertise="yes" />
+        </File>
+      </Component>
+      <Component Id="License" Guid="*" Win64="yes">
+        <File Id="LicenseFile" Source="$(var.RepoDir)\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="Notice" Guid="*" Win64="yes">
+        <File Id="NoticeFile" Source="$(var.RepoDir)\NOTICE" Name="NOTICE.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="ThirdParty" Guid="*" Win64="yes">
+        <File Id="ThirdPartyFile" Source="$(var.RepoDir)\THIRD_PARTY_LICENSES.md" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="MyXterm" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+  </Product>
+</Wix>
