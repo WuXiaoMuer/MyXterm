@@ -56,6 +56,20 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /ru/ssh-client-mac-linux | SSH-клиент для Mac и Linux | SSH-менеджер для Mac; терминал с вкладками |
 | /ru/termius-securecrt-alternative | аналог Termius и SecureCRT | аналог Royal TS; аналог PuTTY |
 | /ru/faq | question forms: «MyXterm бесплатен?», «Есть ли MobaXterm для Mac или Linux?» | где хранятся пароли SSH |
+| /ru/alternatives | аналоги PuTTY, Termius, SecureCRT | сравнение SSH-клиентов; менеджеры подключений |
+| /ru/putty-alternative | аналог PuTTY | PuTTY для Mac и Linux (as a question); PuTTY с вкладками |
+| /ru/termius-alternative | аналог Termius | бесплатный аналог Termius |
+| /ru/securecrt-alternative | аналог SecureCRT | бесплатный аналог SecureCRT |
+| /ru/xshell-alternative | аналог Xshell | Xshell для Mac и Linux (as a question) |
+| /ru/royal-ts-alternative | аналог Royal TS | менеджер подключений SSH и SFTP |
+| /ru/remote-desktop-manager-alternative | аналог Remote Desktop Manager | менеджер подключений для SSH |
+| /ru/tabby-alternative | аналог Tabby | нативный SSH-клиент |
+| /ru/docs/features | функции SSH-клиента | состояние функций |
+| /ru/docs/security | модель безопасности SSH-клиента | где хранятся пароли; ключ хоста |
+| /ru/docs/getting-started | сборка из исходников | MyXterm на macOS, Linux, Windows |
+| /ru/news | новости MyXterm | журнал разработки |
+
+All of the rows added after /ru/faq are guesses by the same pattern («аналог X»); none was checked against a source.
 
 ## To do with an account (owner)
 

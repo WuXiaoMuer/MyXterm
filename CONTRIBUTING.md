@@ -35,9 +35,10 @@ The website (myxterm.org) has translated pages under `/<lang>/`; the app itself 
 - **Where:** one catalog per language, `website/i18n/<lang>.toml`, with that language's glossary
   (`website/i18n/glossary.<lang>.md`) and keyword brief (`website/i18n/<lang>-keywords.md`). The pages in
   `website/<lang>/` are generated: never edit them by hand.
-- **What is translated:** home, download and the three per-system pages, both comparison pages, the SSH client page,
-  the alternatives overview, FAQ, privacy and 404. **Not translated (yet):** the single-tool alternative pages, news, the docs pages, changelog, roadmap, `llms.txt`/`llms-full.txt`, the app UI
-  and screenshots (alt text and captions are translated). Product, protocol and app UI names stay in English; the
+- **What is translated:** every page of the site, in every language it is published in: the pages, the docs, the
+  news page and every news post (posts are Markdown drafts in `scripts/website/news/<lang>/`, one per English draft,
+  published on the same day). **Not translated:** `llms.txt`/`llms-full.txt`, the commit lists of the development
+  log, the app UI and screenshots (alt text and captions are translated). Product, protocol and app UI names stay in English; the
   glossary lists them.
 - **How:** change only `tgt`. A translation may use only the tags of `src`, copied exactly (same `href`, `class`,
   `datetime`), each once; `<code>` text stays as it is. Anything else is shown as escaped text and fails the check.
@@ -55,7 +56,9 @@ The website (myxterm.org) has translated pages under `/<lang>/`; the app itself 
 - **Reviewing:** a native speaker reads the catalog (or the preview of the generated pages) and comments on the pull
   request, or sends a pull request against the catalog. Reviewers are credited by name or handle, as they choose, on
   that language's pages (`reviewers` in the catalog) and in the changelog. A language is indexed by search engines
-  (`indexable = true`) only after at least one native reviewer has approved its catalog.
+  (`indexable = true`) only after at least one native reviewer has approved its catalog, or after the site owner has
+  approved publishing it (`approved_by` in the catalog). Until a native reviewer is listed, that language's pages say
+  so and ask for help instead of claiming a review.
 - Translations are contributions like any other: sign off every commit (DCO, `git commit -s`).
 
 ## Licensing of contributions

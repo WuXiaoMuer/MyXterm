@@ -24,8 +24,7 @@ import news  # noqa: E402
 from news_test import check_html  # noqa: E402
 
 TODAY = datetime.datetime.now(datetime.timezone.utc).date()
-RU_PAGES = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative",
-            "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
+RU_PAGES = list(i18n.TEMPLATES)  # every page of the site exists in Russian
 
 
 def template(body, head=""):
@@ -269,7 +268,8 @@ class Stale(SiteCopy):
         english = self.page(plan, "ssh-client-mac-linux.html")
         self.assertNotIn('hreflang="ru"', english)
         self.assertNotIn("ru/ssh-client-mac-linux", str(i18n.sitemap_entries(self.site, plan)))
-        self.assertEqual(i18n.verify_output(plan, self.site), [])
+        problems = i18n.verify_output(plan, self.site)
+        self.assertTrue(any("English-only pages: /ssh-client-mac-linux" in p for p in problems), problems)
 
 
 class Indexing(SiteCopy):
@@ -305,12 +305,35 @@ class Indexing(SiteCopy):
         english_home = self.page(plan, "index.html")
         self.assertIn('<a class="lang-link" href="/ru/" hreflang="ru" lang="ru">Русский</a>', english_home)
 
-    def test_indexable_needs_a_reviewer(self):
+    def test_indexable_needs_a_reviewer_or_the_owners_approval(self):
         lang = self.lang()
         lang.config["indexable"] = True
         lang.config["reviewers"] = []
+        lang.config.pop("approved_by", None)
         self.save(lang)
         self.assertTrue(any("reviewer" in p for p in i18n.make_plan(self.site).problems))
+        lang.config["approved_by"] = {"name": "Owner", "url": "https://github.com/example",
+                                      "date": datetime.date(2026, 11, 28)}
+        self.save(lang)
+        self.assertFalse(any("reviewer" in p for p in i18n.make_plan(self.site).problems))
+
+    def test_credits_say_what_is_true(self):
+        lang = self.lang()
+        lang.config["reviewers"] = []
+        lang.config["approved_by"] = {"name": "Owner", "url": "https://github.com/example",
+                                      "date": datetime.date(2026, 11, 28)}
+        self.save(lang)
+        page = self.page(i18n.make_plan(self.site), "ru/index.html")
+        credits = re.search(r'<p class="small lang-credits">(.*?)</p>', page).group(1)
+        self.assertIn("ещё не проверен носителем языка", credits)
+        self.assertIn('<a href="/ru/docs/contributing#translations">', credits)
+        self.assertNotIn("проверили", credits, "owner approval is not presented as a review")
+        self.assertNotIn("Owner", credits)
+        lang.config["reviewers"] = [{"name": "Native Reviewer", "url": "https://github.com/example"}]
+        self.save(lang)
+        page = self.page(i18n.make_plan(self.site), "ru/index.html")
+        credits = re.search(r'<p class="small lang-credits">(.*?)</p>', page).group(1)
+        self.assertEqual(credits, 'Перевод проверили: <a href="https://github.com/example">Native Reviewer</a>.')
 
     def test_sitemap_lists_exactly_the_indexable_urls(self):
         self.indexable()
@@ -325,11 +348,12 @@ class Indexing(SiteCopy):
         finally:
             news.SITE = saved
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text for u in ET.fromstring(sitemap)]
-        english = {news.BASE + p for p, _ in news.SITEMAP_PAGES}
-        russian = {news.BASE + "ru/" + i18n.TEMPLATES[p][0] for p in plan.rendered["ru"] if i18n.TEMPLATES[p][0] is not None}
+        listed = {p for p, _ in news.SITEMAP_PAGES}
+        english = {news.BASE + p for p in listed}
+        russian = {news.BASE + "ru/" + i18n.TEMPLATES[p][0] for p in plan.rendered["ru"] if i18n.TEMPLATES[p][0] in listed}
         self.assertEqual(set(locs), english | russian)
         self.assertEqual(len(locs), len(set(locs)))
-        self.assertEqual(len(russian), 11)
+        self.assertEqual(len(russian), len(english), "every page of the sitemap exists in Russian")
 
 
 class RealSite(unittest.TestCase):
@@ -386,6 +410,8 @@ class RealSite(unittest.TestCase):
             text = (i18n.SITE / "ru" / i18n.TEMPLATES[pid][1]).read_text(encoding="utf-8")
             main = text[text.index("<main"):text.index("</main>")]
             main = re.sub(r"<(pre|code|kbd|svg)\b.*?</\1>", " ", main, flags=re.S)
+            # the development log's commit lists stay in English on purpose (lang="en")
+            main = re.sub(r'<ul class="devlog-list" lang="en".*?</ul>', " ", main, flags=re.S)
             letters = re.findall(r"[^\W\d_]", re.sub(r"<[^>]+>", " ", main))
             cyr = sum(1 for c in letters if "Ѐ" <= c <= "ӿ")
             self.assertGreater(cyr / len(letters), 0.6, f"{pid}: {cyr}/{len(letters)} Cyrillic letters")
@@ -417,6 +443,15 @@ class RealSite(unittest.TestCase):
         self.assertNotRegex(full, "[а-яА-Я]")
         # llms.txt may point to the Russian pages once they are indexable, but its own text stays English.
         self.assertNotRegex(re.sub(r"\(https://myxterm\.org/ru/[^)]*\)|Русский", "", llms), "[а-яА-Я]")
+
+    def test_no_english_only_links_in_russian(self):
+        for path in sorted((i18n.SITE / "ru").rglob("*.html")):
+            self.assertNotIn('class="en-mark"', path.read_text(encoding="utf-8"), path)
+
+    def test_post_translations_are_current(self):
+        posts = news.load_posts()
+        for lang in news.news_languages():
+            self.assertEqual(news.translation_problems(lang, posts), [])
 
     def test_no_mention_of_how_the_text_was_made(self):
         text = (i18n.CATALOGS / "ru.toml").read_text(encoding="utf-8")

@@ -130,7 +130,31 @@ class NewsBuild(unittest.TestCase):
         self.assertEqual([l for l in locs if "/news/" in l],
                          ["https://myxterm.org/news/production-safety",
                           "https://myxterm.org/news/hosts-page-and-sessions-tree",
-                          "https://myxterm.org/news/rdp-in-a-tab"])
+                          "https://myxterm.org/news/rdp-in-a-tab",
+                          "https://myxterm.org/ru/news/production-safety",
+                          "https://myxterm.org/ru/news/hosts-page-and-sessions-tree",
+                          "https://myxterm.org/ru/news/rdp-in-a-tab"])
+        ru = (self.site / "ru/news/production-safety.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="ru">', ru)
+        self.assertIn('<link rel="canonical" href="https://myxterm.org/ru/news/production-safety">', ru)
+        alts = ['<link rel="alternate" hreflang="en" href="https://myxterm.org/news/production-safety">',
+                '<link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/production-safety">',
+                '<link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/production-safety">']
+        en = (self.site / "news/production-safety.html").read_text(encoding="utf-8")
+        for a in alts:
+            self.assertIn(a, ru)
+            self.assertIn(a, en)
+        self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
+        self.assertIn('href="/ru/news/hosts-page-and-sessions-tree" rel="prev"', ru)
+        self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
+        self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
+        self.assertNotIn('class="en-mark"', ru)
+        index = (self.site / "ru/news.html").read_text(encoding="utf-8")
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 3)
+        feed = ET.parse(self.site / "ru/news.xml").getroot()
+        self.assertEqual(len(feed.findall("a:entry", ns)), 3)
+        self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
+        check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))
         llms = (self.site / "llms.txt").read_text(encoding="utf-8")
         self.assertIn("https://myxterm.org/news/production-safety", llms)

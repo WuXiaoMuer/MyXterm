@@ -65,6 +65,11 @@ facts exactly as in the English source.
 | changelog (vendor's) | список изменений |
 | demo mode / synthetic demo data | демо-режим / демонстрационные (вымышленные) данные |
 | partial / planned (status) | частично / в планах |
+| in progress (status) | в работе |
+| development log / commit | журнал разработки / коммит |
+| post (news) / Atom feed | публикация / Atom-лента |
+| changelog (ours) / roadmap | список изменений / дорожная карта |
+| docs | документация |
 
 ## Phrases to avoid
 
