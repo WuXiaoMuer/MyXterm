@@ -1,0 +1,39 @@
+---
+title: Le site web, et l’accessibilité dans l’application et sur le site
+slug: website-and-accessibility
+publish: 2027-04-05
+summary: Comment myxterm.org est construit (statique, sans traqueurs, CSP stricte) et ce que MyXterm fait pour le clavier et le contraste, y compris ce qui manque.
+image: assets/crops/hosts-theme-high-contrast.png
+image_alt: Cartes d’hôtes dans le thème à contraste élevé, avec les étiquettes d’environnement.
+image_full: assets/shots1120/hosts-high-contrast.png
+image_caption: Cartes d’hôtes dans le thème High contrast. Données de démonstration fictives.
+source: 150d34360d7f
+---
+
+Ce site a été mis en ligne le 28 novembre 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Il suit les règles de l’application : rien de caché, rien de pisté, rien d’affirmé hors du dépôt.
+
+## Comment le site est construit
+
+Le site est du HTML et du CSS servis par Cloudflare Pages, avec quelques petits scripts maison : l’un remplit les boutons de téléchargement depuis l’API GitHub Releases, un autre ouvre les captures d’écran dans une visionneuse, et un troisième demande votre accord avant de charger Google Analytics. Il n’y a ni polices web ni frameworks. Tant que vous n’avez pas accepté l’analyse d’audience, le site ne dépose aucun cookie, et la seule requête vers un autre site est la liste des releases depuis `api.github.com` sur les pages Download et Releases. Les en-têtes de réponse fixent une Content Security Policy stricte (`default-src 'none'` ; scripts, styles et images de ce site, plus le script d’analyse de Google une fois que vous l’avez accepté). La [page de confidentialité](/privacy) dit exactement cela.
+
+Quelques règles le gardent honnête ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)) :
+
+- Une seule phrase décrit partout l’état des releases : il n’existe pas encore de release signée. Les préversions sont présentées comme des préversions non signées, jamais comme des téléchargements d’une release.
+- Les tableaux de fonctions viennent de `docs/features.toml`, et la liste des changements de `CHANGELOG.md`.
+- Les pages portent une ligne « Last updated » datée.
+- Le journal de développement est généré depuis l’historique git, avec un lien vers chaque commit.
+
+## L’accessibilité sur le site
+
+La refonte du 28 novembre ([64b9ce2](https://github.com/adramelech/MyXterm/commit/64b9ce2)) a rendu les captures d’écran lisibles. Les fenêtres sont à l’échelle 1:1, les détails à taille naturelle, et chaque image s’ouvre dans une visionneuse utilisable au clavier. Sans JavaScript, c’est un lien vers le PNG. Le texte courant fait 17 px, avec des lignes d’environ 68 caractères. Il y a un lien d’évitement, le thème clair correspond au sombre, le menu mobile est un élément de divulgation natif, et rien ne défile latéralement à 375 px de large. Les liens du pied de page ont des cibles de 24 px, et ce qui est inutilisable est du texte, pas un faux bouton.
+
+## L’accessibilité dans l’application
+
+- **Le clavier d’abord.** Depuis le 27 novembre, Tab et Shift+Tab passent d’un bouton, d’un onglet, d’une carte d’hôte ou d’une ligne de menu à l’autre, avec un anneau de focus visible, et Entrée ou Espace activent le contrôle qui a le focus ([32aad5e](https://github.com/adramelech/MyXterm/commit/32aad5e)). Les champs de texte n’affichent l’anneau que si le focus est arrivé par le clavier, si bien qu’un clic n’en laisse pas.
+- **Le contraste est testé.** Chaque thème est vérifié par un test : 4,5:1 pour le texte, 7:1 en High contrast, et 3:1 pour les bordures des contrôles ([0e22e30](https://github.com/adramelech/MyXterm/commit/0e22e30)). Depuis le 28 novembre, le test couvre aussi les lignes survolées et sélectionnées ([e29c7ae](https://github.com/adramelech/MyXterm/commit/e29c7ae)).
+- **Une taille plancher.** Le texte de 10 px a disparu : les étiquettes et les touches font au moins 11 px (12 px sous Windows), et les indications et légendes 12 px ([ea245c4](https://github.com/adramelech/MyXterm/commit/ea245c4)).
+- **Des mots, pas seulement de la couleur.** PROD, Telnet « not encrypted », LOG FAILED et « Connect to PROD » sont écrits en toutes lettres, sans dépendre du rouge et du vert.
+
+## Pas encore fait
+
+Au 28 novembre 2026, la prise en charge des lecteurs d’écran pour la sortie du terminal est **prévue** (TERM-013 dans [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)) et n’a pas été testée avec VoiceOver, NVDA ou Orca. Le mouvement réduit et les couleurs d’accent restent ouverts. Si vous utilisez des technologies d’assistance, nous dire ce qui ne marche pas est l’une des contributions les plus utiles.

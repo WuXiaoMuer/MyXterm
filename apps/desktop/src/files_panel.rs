@@ -776,6 +776,11 @@ impl FilesPanel {
     }
 
     fn open(&mut self, i: usize, cx: &mut Context<Self>) {
+        if self.list.is_parent_row(i) {
+            // `..`: the same as the Up button and Backspace.
+            self.go_up(cx);
+            return;
+        }
         let Some(e) = self.list.entry_at(i).cloned() else {
             return;
         };
@@ -2579,7 +2584,7 @@ impl FilesPanel {
                         );
                     }
                     let show = self.list.hidden_count > 0 && !self.list.show_hidden;
-                    Self::state_message(
+                    let message = Self::state_message(
                         "folder",
                         color::TEXT_TERTIARY,
                         "This folder is empty".into(),
@@ -2595,7 +2600,15 @@ impl FilesPanel {
                             ),
                         ))
                     })
-                    .into_any_element()
+                    .into_any_element();
+                    self.list.empty_with_parent_row(
+                        "files-list",
+                        Side::Remote,
+                        focused,
+                        self.width.get(),
+                        message,
+                        cx,
+                    )
                 } else {
                     self.list.list_element(
                         "files-list",

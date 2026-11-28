@@ -33,6 +33,8 @@ Source: design review PERF-001 (§3 has full methodology per row)
 | Scrollback per 100k lines | ≤ 25 MB (stretch ≤ 10 MB compressed cold tier) | > 60 MB |
 | Session filter per keystroke, 10k sessions | p50 ≤ 3 ms · p99 ≤ 10 ms, same frame | p99 > 16 ms |
 | Session tree load 10k (off main thread) | ≤ 30 ms | > 100 ms |
+| Vault unlock: one Argon2id derivation, worker thread (proposed; `VAULT_KDF.md`) | ≥ 500 ms by design, ≤ 1.5 s on the dev host | any time on the UI thread |
+| Vault payload decrypt per credential release, 1 MiB vault (proposed) | ≤ 2 ms, off the UI thread | > 10 ms |
 | Frame build+submit under streaming | p50 ≤ 3 ms · p99 ≤ 8.3 ms · ≤ 0.5 % frames > 16.7 ms | p99 > 16.7 ms |
 | Throughput local `cat` 1 GB | ≥ 0.8× Alacritty (floors: Linux 100, macOS 60, Win 20 MB/s) | < 0.5× |
 | Parser-only | ≥ 400 MB/s ASCII · 120 MB/s SGR-dense · 100 MB/s CJK | −30 % |

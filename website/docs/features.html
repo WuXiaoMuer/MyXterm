@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SSH client features and status | MyXterm docs</title>
-  <meta name="description" content="What works in MyXterm today, with status totals and a tracked feature list from features.toml.">
+  <meta data-i18n="fact" name="description" content="What works in MyXterm today, with status totals and a tracked feature list from features.toml.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -12,6 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/features">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/features">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/features">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/features">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/features">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/features">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/features">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/features">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/features">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="SSH client features and status | MyXterm docs">
@@ -27,7 +37,7 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Features and status", "item": "https://myxterm.org/docs/features"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Features and status", "item": "https://myxterm.org/docs/features"}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -43,27 +53,28 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/docs/features" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/features" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/features" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/features" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/features" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/features" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
       <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="breadcrumbs"><a href="/docs/">Docs</a> / Features and status</p>
+      <p data-i18n="fact" class="breadcrumbs"><a href="/docs/">Docs</a> / Features and status</p>
       <details class="docs-mobile"><summary>Docs menu</summary>      <nav class="docs-nav" aria-label="Mobile documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features" aria-current="page">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav></details>
-      <div class="docs-layout">
+      <div data-i18n="fact" class="docs-layout">
       <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features" aria-current="page">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
       <article>
 <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#numbers">Numbers</a></li><li><a href="#today">What works today</a></li><li><a href="#all">All tracked features</a></li></ul></nav>
       <h1>Features and status</h1>
       
-      <p class="doc-meta">Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>6fb53aa</code>. The repository is always more current than this page.</p>
+      <p data-i18n="fact" class="doc-meta">Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>6fb53aa</code>. The repository is always more current than this page.</p>
 
-      <p class="lede">MyXterm tracks 200 features with acceptance criteria. At the commit below, 53 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 146 are planned; none is counted as implemented or verified yet.</p>
+      <p data-i18n="fact" class="lede">MyXterm tracks 200 features with acceptance criteria. At the commit below, 53 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 146 are planned; none is counted as implemented or verified yet.</p>
 
       <h2 id="numbers">Numbers</h2>
-      <p>Generated by <code>cargo xtask status</code> from <code>features.toml</code>; CI fails when they are stale. <q>Verified</q> means implemented and its tests pass on every applicable platform, so 0&nbsp;% verified is the honest state of a pre-alpha with nothing tested by hand on Windows or Linux yet.</p>
-      <div class="table-wrap" role="region" aria-label="Feature counts by tier" tabindex="0">
+      <p data-i18n="fact">Generated by <code>cargo xtask status</code> from <code>features.toml</code>; CI fails when they are stale. <q>Verified</q> means implemented and its tests pass on every applicable platform, so 0&nbsp;% verified is the honest state of a pre-alpha with nothing tested by hand on Windows or Linux yet.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Feature counts by tier" tabindex="0">
         <table>
           <thead><tr><th scope="col">Tier</th><th scope="col" class="num">Total</th><th scope="col" class="num">Planned</th><th scope="col" class="num">In progress</th><th scope="col" class="num">Partial</th><th scope="col" class="num">Implemented</th><th scope="col" class="num">Verified</th></tr></thead>
           <tbody>
@@ -74,11 +85,11 @@
           </tbody>
         </table>
       </div>
-      <p class="small muted">Regression requirements (<code>bugs.toml</code>): 59 tracked, all 59 still marked not implemented. Defects: 0 MyXterm defects (BUG-*) recorded.</p>
+      <p data-i18n="fact" class="small muted">Regression requirements (<code>bugs.toml</code>): 59 tracked, all 59 still marked not implemented. Defects: 0 MyXterm defects (BUG-*) recorded.</p>
 
       <h2 id="today">What works today</h2>
-      <p>Each item works on macOS today. Most are partial against their full spec.</p>
-      <div class="grid">
+      <p data-i18n="fact">Each item works on macOS today. Most are partial against their full spec.</p>
+      <div data-i18n="fact" class="grid">
         <div class="card"><h3>Terminal</h3><ul>
           <li>GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes.</li>
           <li>Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom.</li>
@@ -119,10 +130,10 @@
       </div>
 
       <h2 id="all">All tracked features</h2>
-      <p>Every row of <code>features.toml</code>, grouped by area. Tier P0 is the v1.0 scope; P1 and P2 come later (<a href="/docs/roadmap">roadmap</a>). Acceptance criteria and notes for each ID are in the source file.</p>
+      <p data-i18n="fact">Every row of <code>features.toml</code>, grouped by area. Tier P0 is the v1.0 scope; P1 and P2 come later (<a href="/docs/roadmap">roadmap</a>). Acceptance criteria and notes for each ID are in the source file.</p>
 <p class="small muted">Open an area to see its features.</p>
 <details class="area" id="area-app"><summary><h3>app <span class="muted small">(22: 1 in progress, 5 partial, 16 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area app" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area app" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -153,7 +164,7 @@
 </div>
 </details>
 <details class="area" id="area-appliances"><summary><h3>appliances <span class="muted small">(1: 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area appliances" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area appliances" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -163,7 +174,7 @@
 </div>
 </details>
 <details class="area" id="area-automation"><summary><h3>automation <span class="muted small">(7: 1 partial, 6 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area automation" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area automation" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -179,7 +190,7 @@
 </div>
 </details>
 <details class="area" id="area-editor"><summary><h3>editor <span class="muted small">(4: 4 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area editor" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area editor" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -192,7 +203,7 @@
 </div>
 </details>
 <details class="area" id="area-enterprise"><summary><h3>enterprise <span class="muted small">(8: 8 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area enterprise" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area enterprise" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -209,7 +220,7 @@
 </div>
 </details>
 <details class="area" id="area-files"><summary><h3>files <span class="muted small">(15: 6 partial, 9 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area files" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area files" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -233,7 +244,7 @@
 </div>
 </details>
 <details class="area" id="area-incident"><summary><h3>incident <span class="muted small">(1: 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area incident" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area incident" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -243,7 +254,7 @@
 </div>
 </details>
 <details class="area" id="area-monitoring"><summary><h3>monitoring <span class="muted small">(1: 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area monitoring" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area monitoring" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -253,7 +264,7 @@
 </div>
 </details>
 <details class="area" id="area-protocols"><summary><h3>protocols <span class="muted small">(12: 3 partial, 9 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area protocols" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area protocols" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -274,7 +285,7 @@
 </div>
 </details>
 <details class="area" id="area-release"><summary><h3>release <span class="muted small">(2: 2 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area release" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area release" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -285,7 +296,7 @@
 </div>
 </details>
 <details class="area" id="area-safety"><summary><h3>safety <span class="muted small">(4: 1 partial, 3 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area safety" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area safety" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -298,7 +309,7 @@
 </div>
 </details>
 <details class="area" id="area-search"><summary><h3>search <span class="muted small">(1: 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area search" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area search" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -308,7 +319,7 @@
 </div>
 </details>
 <details class="area" id="area-serial"><summary><h3>serial <span class="muted small">(2: 1 partial, 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area serial" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area serial" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -319,7 +330,7 @@
 </div>
 </details>
 <details class="area" id="area-servers"><summary><h3>servers <span class="muted small">(2: 2 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area servers" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area servers" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -330,7 +341,7 @@
 </div>
 </details>
 <details class="area" id="area-sessions"><summary><h3>sessions <span class="muted small">(28: 8 partial, 20 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area sessions" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area sessions" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -367,7 +378,7 @@
 </div>
 </details>
 <details class="area" id="area-sftp"><summary><h3>sftp <span class="muted small">(1: 1 partial)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area sftp" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area sftp" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -377,7 +388,7 @@
 </div>
 </details>
 <details class="area" id="area-ssh"><summary><h3>ssh <span class="muted small">(30: 9 partial, 21 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area ssh" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area ssh" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -416,7 +427,7 @@
 </div>
 </details>
 <details class="area" id="area-terminal"><summary><h3>terminal <span class="muted small">(40: 13 partial, 27 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area terminal" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area terminal" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -465,7 +476,7 @@
 </div>
 </details>
 <details class="area" id="area-toolbox"><summary><h3>toolbox <span class="muted small">(6: 1 partial, 5 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area toolbox" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area toolbox" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -480,7 +491,7 @@
 </div>
 </details>
 <details class="area" id="area-tunnels"><summary><h3>tunnels <span class="muted small">(3: 1 partial, 2 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area tunnels" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area tunnels" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -492,7 +503,7 @@
 </div>
 </details>
 <details class="area" id="area-update"><summary><h3>update <span class="muted small">(2: 2 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area update" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area update" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -503,7 +514,7 @@
 </div>
 </details>
 <details class="area" id="area-vault"><summary><h3>vault <span class="muted small">(6: 3 partial, 3 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area vault" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area vault" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -518,7 +529,7 @@
 </div>
 </details>
 <details class="area" id="area-workspaces"><summary><h3>workspaces <span class="muted small">(1: 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area workspaces" tabindex="0">
+<div data-i18n="fact" class="table-wrap" role="region" aria-label="Features in area workspaces" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -534,7 +545,7 @@
   </main>
   <footer class="site-footer">
     <div class="wrap">
-      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
       <div class="footer-cols">
         <nav aria-label="Site">
           <h2 class="footer-h">Site</h2>
@@ -542,6 +553,7 @@
             <li><a href="/download">Download</a></li>
             <li><a href="/docs/">Docs</a></li>
             <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/alternatives">Alternatives</a></li>
             <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
             <li><a href="/news">News</a></li>
@@ -561,9 +573,15 @@
             <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
           </ul>
         </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/docs/features" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/docs/features" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/features" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/features" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/features" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/features" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/features" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>

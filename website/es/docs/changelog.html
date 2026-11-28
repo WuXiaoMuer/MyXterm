@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro de cambios | Documentación de MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Todos los cambios relevantes de MyXterm, generados a partir de CHANGELOG.md.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/es/docs/changelog">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/changelog">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/changelog">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/changelog">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/changelog">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/changelog">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/changelog">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/changelog">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/changelog">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Registro de cambios | Documentación de MyXterm">
+  <meta property="og:description" content="Todos los cambios relevantes de MyXterm, generados a partir de CHANGELOG.md.">
+  <meta property="og:url" content="https://myxterm.org/es/docs/changelog">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="La página Hosts de MyXterm con tarjetas de hosts etiquetadas como PROD, STG y LAB (datos de demostración ficticios).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Registro de cambios | Documentación de MyXterm">
+  <meta name="twitter:description" content="Todos los cambios relevantes de MyXterm, generados a partir de CHANGELOG.md.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Documentación", "item": "https://myxterm.org/es/docs/"}, {"@type": "ListItem", "position": 2, "name": "Registro de cambios", "item": "https://myxterm.org/es/docs/changelog"}]}</script>
+  <script type="application/json" id="ui-strings">{"consent_label": "Consentimiento de analítica", "consent_text": "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte.", "consent_privacy": "Privacidad", "consent_privacy_href": "/es/privacy#analytics", "consent_accept": "Aceptar", "consent_decline": "Rechazar"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/es/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/es/docs/" aria-current="true">Documentación</a></li>
+          <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+          <li><a href="/es/faq">Preguntas frecuentes</a></li>
+          <li><a href="/es/news">Noticias</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/changelog" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/changelog" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/docs/changelog" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/changelog" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/changelog" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/changelog" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/es/download">Descargar</a>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés. Las incidencias se leen en inglés (también se aceptan en ruso).</p>
+      <p data-i18n="fact" class="breadcrumbs"><a href="/es/docs/">Documentación</a> / Registro de cambios</p>
+      <details class="docs-mobile"><summary>Menú de documentación</summary>      <nav class="docs-nav" aria-label="Páginas de documentación (móvil)"><ul><li><a href="/es/docs/">Resumen</a></li><li><a href="/es/docs/getting-started">Primeros pasos</a></li><li><a href="/es/docs/features">Funciones y estado</a></li><li><a href="/es/docs/roadmap">Hoja de ruta</a></li><li><a href="/es/docs/security">Modelo de seguridad</a></li><li><a href="/es/docs/contributing">Cómo contribuir</a></li><li><a href="/es/docs/changelog" aria-current="page">Registro de cambios</a></li></ul></nav></details>
+      <div data-i18n="fact" class="docs-layout">
+      <nav class="docs-nav" aria-label="Páginas de documentación"><ul><li><a href="/es/docs/">Resumen</a></li><li><a href="/es/docs/getting-started">Primeros pasos</a></li><li><a href="/es/docs/features">Funciones y estado</a></li><li><a href="/es/docs/roadmap">Hoja de ruta</a></li><li><a href="/es/docs/security">Modelo de seguridad</a></li><li><a href="/es/docs/contributing">Cómo contribuir</a></li><li><a href="/es/docs/changelog" aria-current="page">Registro de cambios</a></li></ul></nav>
+      <article class="doc changelog">
+      <h1>Registro de cambios</h1>
+      
+      <p data-i18n="fact" class="doc-meta">Fuente: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, generada en el commit <code>6fb53aa</code>. Todavía no hay ninguna versión numerada, así que todas las entradas están en <q>Unreleased</q>. Para ver los cambios día a día con enlaces a los commits, véase el <a href="/es/news">registro de desarrollo</a>.</p>
+<p>Aquí se documentan todos los cambios relevantes. Formato: <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>; versionado: <a href="https://semver.org/">SemVer</a>.</p>
+<h2 id="unreleased">[Unreleased]</h2>
+<h3 id="added">Añadido</h3>
+<ul>
+<li><strong>Color de entorno más discreto, tema Light más suave, iconos de carpeta</strong>: en las listas (barra lateral, tarjetas y vista de lista de Hosts, túneles) solo PROD conserva su etiqueta roja; staging y lab son un pequeño cuadrado de color más una etiqueta gris, alineados a la derecha en una columna; una carpeta plegada que contiene producción indica "N prod". Solo las tarjetas PROD tienen el borde rojo, los resúmenes de grupo enumeran primero prod, las tarjetas ya no repiten el icono de conexión y una sesión abierta es un pequeño anillo en lugar de un punto verde. Las filas de la barra lateral ocupan ahora todo el ancho (la fila local era una píldora), la columna de direcciones solo aparece en una barra lateral de al menos 320 px de ancho, las etiquetas de sección van en versalitas y las carpetas tienen un icono de carpeta pizarra relleno en la misma columna que los iconos de sesión. El tema Light es alrededor de un 5 % más oscuro, sin blanco puro y con tarjetas sin borde; la barra de estado ya no repite LOCAL. La franja de identidad, la pestaña, la paleta, las confirmaciones y la cabecera del editor no cambian.
+</li>
+<li><strong>Resaltado de la salida (TERM-015, primera parte)</strong>: la salida del terminal se colorea según su significado: errores y fallos en rojo, advertencias en ámbar, éxito / up / established en verde, y se marcan las direcciones IPv4/IPv6, las direcciones MAC, los nombres de interfaz (Gi0/1, eth0, ae1.100), las URL y las marcas de tiempo de syslog. Settings &gt; Terminal &gt; Highlight output (activado por defecto). Solo se toca el texto que el servidor dejó sin color, nada en las aplicaciones a pantalla completa, y el texto copiado y los registros no cambian.
+</li>
+<li><strong>FTP/FTPS en el motor de transferencias (PROTO-006, solo el motor; aún no en la aplicación)</strong>: el motor de Files puede funcionar sobre un inicio de sesión FTP o FTPS con los mismos archivos temporales, preguntas de conflicto, copia de carpetas y verificación que SFTP, y dice con honestidad dónde FTP es más débil: las subidas se marcan como "checked by name", y "SHA-256 verified" solo en servidores con HASH SHA-256 o XSHA256 (nunca MD5/CRC); si no, "size verified"; justo antes de renombrar se comprueba que el nombre de destino sigue libre; un reemplazo renombra sobre el archivo antiguo si el servidor lo permite y, si no, aparta el archivo antiguo y lo devuelve a su sitio si algo falla. En servidores que no pueden renombrar en absoluto, una subida se detiene antes de escribir nada y pide una escritura in situ explícita (nunca automática). Por dentro, el código SFTP queda ahora detrás de una única frontera de back end, sin cambios de comportamiento (todas las pruebas existentes del motor sin cambios y superadas).
+</li>
+<li><strong>Registro de sesiones (TERM-014, parcial)</strong>: Pane → "Start or stop logging" (también en la paleta) escribe en un archivo lo que recibe un panel de terminal; Settings → Logging lo activa para cada panel nuevo (desactivado por defecto) y define la carpeta (por defecto, <code>logs</code> dentro de la carpeta de datos de MyXterm), el nombre del archivo (<code>{folder}/{session}_{date}_{time}.log</code>; también <code>{host}</code> <code>{user}</code> <code>{pid}</code>; los caracteres que el sistema no admite se convierten en <code>_</code>, los no ASCII se conservan y nada puede apuntar fuera de la carpeta), Plain (el texto tal como se ve) o Raw (cada byte), marcas de tiempo ISO 8601 por línea (hora local o UTC), un archivo nuevo tras 10 MB / 100 MB / 1 GB (nunca a mitad de línea) y "Lock input if logging fails". La franja de identidad muestra <strong>LOG</strong>; si la escritura falla (disco lleno, sin permisos, carpeta eliminada, disco demasiado lento) muestra <strong>LOG FAILED</strong> con Retry y Stop y una advertencia que permanece hasta que se cierra; con el bloqueo activado, nada de lo que se escribe llega a la sesión hasta entonces. Solo se registra la salida recibida, así que una contraseña escrita en un prompt que no la muestra nunca aparece en un registro. Los archivos son privados (0600) y nunca se escriben a través de un enlace. El modo demo nunca registra. Todavía no disponible para shells locales en Windows.
+</li>
+<li><strong>Núcleo del protocolo FTP/FTPS (PROTO-006, primera parte; aún no en la aplicación)</strong>: nuevo crate <code>myxterm-ftp</code>. FTPS explícito (AUTH TLS con PBSZ 0 + PROT P obligatorios; sin vuelta a una conexión sin cifrar, CCC nunca se envía), certificados comprobados por el sistema, un certificado autofirmado se presenta con su sujeto, nombres, validez y SHA-256 para poder confiar en él para ese host:puerto concreto (un certificado cambiado detiene la conexión sin excepciones), y conexiones de datos que reutilizan la sesión TLS de control y deben mostrar el mismo certificado. FTP sin cifrar solo como modo "unencrypted" explícito. Los nombres de archivo con saltos de línea se rechazan en lugar de enviarse como comandos adicionales, LIST nunca recibe una ruta (MLSD, o CWD + LIST), la dirección de datos de las respuestas PASV se ignora y se usa el servidor al que se conectó (primero EPSV, en IPv6 solo EPSV), los listados están acotados y conservan intactos los nombres que no son UTF-8, y las contraseñas nunca aparecen en errores ni registros. ADR-0007.
+</li>
+<li><strong>Cuadrícula de hosts y detalles de identidad</strong>: la cuadrícula de hosts llega hasta el borde de la página (columnas según el ancho); las cabeceras de grupo llevan una línea con el resumen de entornos a la derecha; un único dibujo de la "cadena de saltos" (<code>bastion01 › ops@192.0.2.30</code>, usuario atenuado, host resaltado) en las tarjetas y en la barra de estado; las tarjetas SSH ya no repiten el icono de servidor; <strong>al seleccionar un host, la barra de estado muestra su identidad con sus teclas: "↩ Connect to PROD" en rojo para producción</strong>; la barra lateral tiene un único borde de texto, sangrías de hijos más ajustadas y recuentos por carpeta; el campo de búsqueda es más ancho y muestra sus teclas; las tarjetas claras se elevan al pasar el ratón; las placas de alto contraste usan un contorno de 1 px; las etiquetas PROD claras son algo más intensas.
+</li>
+<li><strong>Notificaciones emergentes (APP-005, parcial)</strong>: confirmaciones como "Moved to …" u "Opened … in Windows App" aparecen abajo a la derecha y desaparecen a los 4 s (como mucho tres, cada una con un solo temporizador, sin sondeo); las advertencias siguen siendo banners hasta que se cierran. Qué es cada cosa se decide en cada punto de llamada, no se adivina por el texto.
+</li>
+<li><strong>Mejoras de legibilidad de la interfaz</strong>: toda la ventana tiene ahora un tamaño base de 13 px (la página Hosts volvía a ~16 px); la cabecera de la vista de lista va en mayúscula inicial con una línea; los bordes y franjas de entorno usan colores de marca más vivos que superan 3:1 en todos los temas (se acabaron los bordes marrones en Light); el editor de sesiones mide 680 px con un borde sutil, "required" escrito con todas las letras, indicaciones de 12 px y Cancel / Save solo como texto para que destaque el botón principal.
+</li>
+<li><strong>Pestaña de ajustes (APP-007, parcial)</strong>: Tools → Settings… (⌘, / Ctrl+Shift+,): todas las preferencias en una página con secciones (Appearance, Terminal, Files, Hosts), una búsqueda que entiende sinónimos ("font" encuentra las dos fuentes, "sftp" encuentra Files), interruptores y un selector de tema, un Reset junto a todo lo que se haya cambiado respecto al valor por defecto y marcas "applies to new sessions" / "needs a restart". Las filas podrán mostrar un bloqueo por política (candado y motivo) cuando existan archivos de políticas.
+</li>
+<li><strong>Nuevo aspecto, fase A (cierre de DES-007)</strong>: iconos redibujados de servidor, entrada múltiple y fijar, y un triángulo de advertencia propio; los menús ponen las marcas de verificación en la columna izquierda y atenúan los comandos que no pueden ejecutarse, con el motivo ("Needs a terminal tab"); el editor tiene un botón de cierre de verdad, indicaciones bajo sus campos y un texto claro para el selector del motor SSH; los campos de texto miden 30 px, con un brillo de acento al recibir el foco y marcadores de posición en la fuente de la interfaz; la paleta agrupa Hosts y Commands con filas más holgadas; Network tools usa un selector segmentado; la página Hosts muestra un grupo <strong>Recent</strong>.
+</li>
+<li><strong>Commander: dos paneles, este equipo y el servidor (SFTP-005, primera parte)</strong>: desde una pestaña SSH, Tools &gt; "Open in Commander" (también en la paleta y como botón en la cabecera del panel Files) abre una pestaña con los archivos locales a la izquierda y los del host a la derecha, sobre la conexión existente de la pestaña (sin segundo inicio de sesión). Teclas de Total Commander: Tab cambia de panel, Enter abre, Retroceso sube un nivel, Espacio/Insert marcan, F5 copia, F6 mueve, F7 crea una carpeta, F8 elimina, F2 renombra (cada una tiene además un atajo ⌘⇧/Alt+Shift y un botón en la barra de funciones); también se pueden arrastrar archivos de un panel a otro. Cada copia, movimiento y eliminación muestra una tarjeta que nombra ambos lados (host y ruta); en PROD no tiene Enter por defecto y necesita una segunda pulsación. Un movimiento elimina cada original solo después de verificar su copia. La eliminación local va a la Papelera (macOS 15+, Linux con gio; en otros casos avisa de que la eliminación es permanente). El panel Files y el Commander comparten una misma cola de transferencias: una pregunta respondida en uno desaparece del otro. En ventanas estrechas se muestra un solo panel con un selector.
+</li>
+<li><strong>Copia de carpetas (Files y Commander)</strong>: las carpetas se pueden subir y descargar con todo su contenido (incluidas las carpetas vacías). Los enlaces nunca se siguen, el recorrido está acotado (100&nbsp;000 elementos, 64 niveles) e indica dónde se detuvo, se pregunta por cada archivo existente (con «aplicar a todos» para la carpeta) y cancelar no deja archivos a medio escribir. La franja muestra una línea de resumen por carpeta ("12 files, 3 folders · 2 links not followed").
+</li>
+<li><strong>JetBrains Mono incluida</strong> (OFL-1.1, v2.304 de la versión oficial) como fuente del terminal y monoespaciada en macOS, Windows y Linux, con las ligaduras siempre desactivadas; fuentes de respaldo por sistema (SF Mono/Menlo, Cascadia Mono/Consolas, DejaVu/Noto Sans Mono) si no se puede cargar.
+</li>
+<li>Paleta de comandos: una consulta vacía muestra los hosts abiertos y favoritos y después los comandos (no todo el inventario); cuando la fila resaltada es un host de producción, el pie dice <strong>↩ Connect to PROD</strong> en rojo.
+</li>
+<li><strong>Nuevo aspecto, parte 4</strong>: la página About es una página de producto en condiciones; las franjas de identidad del terminal usan las placas compartidas (rellenas para sesiones remotas, una etiqueta suave para las locales) y el panel con foco de una división recibe una línea de acento en lugar de un recuadro; las páginas Tunnels y Credentials vacías llevan su propio botón principal.
+</li>
+<li><strong>Nuevo aspecto, parte 3</strong>: las siete teselas de tipo del editor de sesiones pasan a ser un único control segmentado con una descripción de una línea, desaparece el recuadro interior "Basic settings" y el pie tiene un orden claro Cancel / Save / Save &amp; connect. Las páginas de herramientas pierden el icono suelto de la cabecera y usan el título de página de 20 px. El selector de tema dice "Appearance", con System / Dark / Light / High contrast e iconos adecuados.
+</li>
+<li><strong>Nuevo aspecto, parte 2</strong>: las tarjetas de Hosts son compactas (264 × 68) con una sola marca de entorno (un borde izquierdo de color más una etiqueta suave), y <strong>un solo clic ahora selecciona una tarjeta; doble clic o Enter conectan</strong> (un clic perdido ya no puede abrir una sesión de producción). Las cabeceras de grupo muestran "5 prod · 1 staging". La barra lateral muestra el número de hosts en su cabecera, etiquetas en mayúscula inicial, sin iconos de carpeta y sin direcciones cortadas. Las pestañas son píldoras. Los banners son discretos (información) o tintados (advertencias) y se pueden cerrar; el modo demo es una placa DEMO en la barra de estado en lugar de una barra naranja. La barra de comandos usa botones fantasma discretos y "Search or connect".
+</li>
+<li><strong>Nuevo aspecto, parte 1</strong>: tema oscuro grafito neutro y tema claro papel cálido, un botón principal añil de verdad con texto blanco, etiquetas de entorno con un tinte suave en lugar de contornos, teclas sin borde, un anillo de foco que ya no desplaza los controles, tres niveles de sombra para menús y hojas, un fondo más oscuro detrás de los diálogos e iconos más gruesos.
+</li>
+<li><strong>Barra de reconexión (SSH-012, parcial)</strong>: cuando termina la sesión de un panel (SSH, telnet, serie, mosh o shell local), una barra dentro del panel muestra el motivo (la razón de desconexión del flujo o el código de salida del proceso) con Reconnect (R o Enter), Duplicate as new tab (N) y Close. Nunca abre un diálogo ni mueve el foco. Reconnect vuelve a abrir la misma sesión guardada en el mismo panel, buscada por su id almacenado (pestañas sin guardar: el destino con el que se abrieron); si la sesión guardada apunta ahora a otro host, usuario, puerto o host de salto, se niega y lo dice. El historial anterior se conserva (como texto plano) sobre una línea atenuada "— reconnected HH:MM · new shell, previous process lost —". Los paneles PROD necesitan una segunda pulsación (Enter solo nunca confirma en PROD). Las pestañas del motor integrado obtienen una conexión nueva y vuelven a iniciar sesión en el panel; no se reenvía nada de lo escrito antes y las contraseñas guardadas siguen las reglas habituales de entrega. Menú Session / paleta: "Reconnect dropped in tab" (los paneles PROD se preparan primero y reconectan en la segunda ejecución). Todavía no hay reconexión automática. Antes, Enter en una pestaña terminada la cerraba; ahora lo hacen Close o ⌘W / Ctrl+Shift+W.
+</li>
+<li><strong>Files en pestañas SSH del motor integrado (SFTP-001, SSH-013)</strong>: el panel Files funciona ahora en las pestañas que usan el motor SSH integrado. Abre SFTP como un canal nuevo sobre la propia conexión de la pestaña, así que no hay segundo inicio de sesión ni segunda pregunta por la clave de host; las subidas y descargas usan los mismos archivos temporales, la verificación SHA-256 y las preguntas de conflicto de antes. Si falla el canal SFTP, solo Files lo indica (con Reconnect); el terminal sigue funcionando. Cerrar la pestaña cierra ambos.
+</li>
+<li><strong>Files se abre automáticamente en las pestañas SSH (comportamiento de MobaXterm)</strong>: en cuanto el shell de una pestaña SSH está listo, Files prueba SFTP en silencio sobre esa conexión; donde funciona (servidores Linux/Unix) el panel Files se abre y muestra la carpeta personal. Los dispositivos sin SFTP (switches, routers, cortafuegos) mantienen el panel cerrado sin error; abrir Files allí a mano muestra "This device has no SFTP" con Try again. El panel sigue a la pestaña activa y permanece cerrado en las pestañas locales, telnet, serie y de herramientas salvo que se active allí. View &gt; "Open Files automatically" (activado por defecto, guardado en settings.toml) lo desactiva.
+</li>
+<li><strong>Barra de comandos (APP-003)</strong>: una fila de 34 px arriba en todos los sistemas: los menús Session · Edit · View · Pane · Tools · Help (Windows/Linux; la barra de menús de macOS se genera a partir de la misma lista de comandos), diez botones con etiqueta (Session, Connect, Local | Split, Multi-input | Files, Find | Tunnels, Network, Credentials), búsqueda de comandos y un botón para fijarla. Fijada por defecto; sin fijar no ocupa espacio y ☰ en la barra de pestañas la muestra superpuesta. Menú View: fijar/soltar y etiquetas sí/no, guardado en settings.toml. En ventanas estrechas se quitan textos y etiquetas, los menús se pliegan en ☰ y los botones pasan a », sin saltos de línea ni recortes.
+</li>
+</ul>
+<h3 id="fixed">Corregido</h3>
+<ul>
+<li>Telnet: un servidor que pide el tipo de terminal antes de haber aceptado formalmente nuestra oferta (visto en una BBS pública) recibe ahora <code>xterm-256color</code>; antes la petición se ignoraba, así que el servidor nunca conocía el tipo de terminal.
+</li>
+<li>Motor SSH integrado: con chacha20-poly1305 o AES-GCM, el MAC negociado se indica como <code>&lt;implicit&gt;</code> (como hace <code>ssh -v</code>) en lugar de nombrar un HMAC que no se usa.
+</li>
+<li>Vista de lista de Hosts: un solo clic selecciona una fila; doble clic o Enter conectan (antes conectaba con un clic, a diferencia de las tarjetas).
+</li>
+<li>La paleta de comandos ya no se queda en pantalla sin el foco del teclado cuando se abre una pestaña detrás de ella.
+</li>
+<li>La indicación del motor SSH integrado ya no dice que Files no está disponible.
+</li>
+<li>Túneles (detectado en una prueba con un servidor real): basta con escribir <code>user@host</code> como portador (sin clic adicional), las etiquetas de tipo de túnel ya no se salen del formulario y el error de clave de host no confiable explica qué hacer.
+</li>
+<li>El propio botón de cierre de la ventana (botón rojo / X de la barra de título) cerraba MyXterm sin preguntar aunque hubiera sesiones activas; ahora usa la misma confirmación que Quit.
+</li>
+<li>Windows/Linux: vuelve la barra de título del sistema (minimizar, maximizar, cerrar, arrastrar); la ocultaba un ajuste exclusivo de macOS. GNOME Wayland recibe controles de ventana dibujados y bordes para redimensionar.
+</li>
+<li>La entrada múltiple usa su propio color en lugar del ámbar de staging.
+</li>
+<li>Ventanas pequeñas: la barra lateral se estrecha (hasta 200 px), la cabecera de Hosts salta de línea en lugar de salirse del borde, las indicaciones de atajos de la barra de estado se ocultan cuando no caben y los botones no disponibles de la barra de comandos se atenúan en todos los temas.
+</li>
+<li>Paleta de comandos: no hay nada seleccionado hasta que se escribe o se pulsa una flecha, así que un Enter justo después de abrirla nunca puede conectar a un host (la primera fila podría ser PROD).
+</li>
+<li>Editor de sesiones: las teselas de tipo ya no recortan sus iconos (alturas de línea fijas; subetiquetas en el mínimo de 11 px).
+</li>
+<li>Barra de comandos: un botón de tema (seguir al sistema, oscuro, claro, alto contraste) junto a la búsqueda.
+</li>
+<li>CI de Windows: el análisis de <code>/etc/shells</code> es solo para Unix; el crate PTY tap no arrastra dependencias en Windows.
+</li>
+<li>CI de Windows: la comprobación de identidad de archivos del crate Files ya no usa un valor unitario en Windows (clippy <code>unit_cmp</code>); el comportamiento no cambia (allí no hay comprobación de identidad; creación exclusiva de un nombre temporal aleatorio).
+</li>
+<li>Transferencias de Files: cada transferencia usa ahora su propio archivo temporal oculto y aleatorio y nunca elimina uno existente, así que dos pestañas que descargan el mismo nombre no pueden confirmar los bytes de la otra; la verificación se hace sobre el archivo abierto; SHA-256 está activado por defecto. Sobrescribir reemplaza solo la versión que mostraba la tarjeta (vuelve a preguntar si el archivo cambió), los nombres nuevos no pueden pisar nada (enlace duro), un reemplazo fallido indica dónde están ambos archivos y los archivos reemplazados conservan sus permisos y enlaces simbólicos.
+</li>
+<li>Las confirmaciones de conflicto, eliminación y del nuevo chmod funcionan con el teclado (Tab/flechas, Enter/Espacio, Esc = opción segura); en PROD muestran la placa PROD, no tienen Enter por defecto y necesitan una segunda pulsación para Overwrite/Delete/chmod. Una pregunta pendiente ya no detiene el resto de la cola de transferencias.
+</li>
+<li>Open terminal here envía la carpeta como datos (base64) a un script constante, seguro con cualquier shell de inicio de sesión (probado con sh, bash, zsh, dash y tcsh).
+</li>
+<li>OSC 7: solo coincidencia exacta del host (sin coincidencias por nombre corto ni por el primer octeto), se rechazan los caracteres de formato Unicode invisibles y los informes se agrupan (sin asignaciones ni crecimiento de colas ante una avalancha). El PTY tap pasa a su propio crate; el crate del terminal vuelve a prohibir <code>unsafe</code>.
+</li>
+<li>La eliminación recursiva rechaza una carpeta que se convierte en enlace durante el borrado y mantiene su límite de 10&nbsp;000 elementos mientras elimina; chmod rechaza los enlaces simbólicos.
+</li>
+</ul>
+<h3 id="added-2">Añadido</h3>
+<ul>
+<li>Temas: Dark, Light, High contrast y Follow system (menú View, paleta); la elección se guarda en settings.toml; el esquema del terminal cambia con ella (Night / Day / High contrast). Las constantes de color son roles asignados por tema en un solo lugar, con una prueba de que cada tema cumple 4,5:1 para el texto (7:1 en alto contraste) y 3:1 para los bordes de los controles en cada plano. Los bordes de los controles y la franja LOCAL también se subieron a &gt;= 3:1 en el tema oscuro.
+</li>
+<li><strong>Pestañas SSH con el motor integrado e inicio de sesión dentro del panel (SSH-013, SSH-003, SSH-001, parcial)</strong>: Advanced SSH tiene una casilla "Built-in SSH engine" (desactivada por defecto en macOS/Linux, activada en Windows, cuyo OpenSSH no puede compartir conexiones). Una pestaña así se conecta en su propio hilo y muestra el progreso en el panel (conectando, verificando la clave de host, iniciando sesión, abriendo el shell). Las preguntas aparecen como tarjetas dentro del panel, nunca como ventanas: clave de host nueva (huella, salto; Trust and save / Trust once / Cancel, sin Enter por defecto en PROD), contraseña, frase de contraseña de la clave (Skip key) y keyboard-interactive (el texto del servidor enmarcado como "from the server, not verified"). Una clave de host cambiada, revocada o ilegible detiene la conexión sin excepciones, solo con Disconnect; no se envía nada. Una tarjeta en una pestaña en segundo plano espera y marca la pestaña con un distintivo; nunca quita el foco a otra pestaña. Las teclas escritas en el terminal antes de que se abra el shell se descartan y nunca se envían después. Los fallos dejan la pestaña desconectada con el error del motor, que nombra el salto.
+</li>
+<li><strong>Contraseñas guardadas al iniciar sesión (VAULT-101, parcial)</strong>: en las pestañas del motor integrado, la credencial de una sesión se envía automáticamente, como mucho una vez por conexión, solo en el propio prompt de contraseña del host de destino (nunca a un host de salto, nunca a keyboard-interactive), solo dentro del ámbito de hosts y del usuario de la credencial y no en la primera conexión con una clave de host nueva. Una contraseña guardada rechazada se marca, nunca se reenvía, y aparece la tarjeta de contraseña con "Stored password for &lt;label&gt; was rejected; enter it manually or update it in Credentials". Las credenciales de 1Password/Bitwarden/KeePassXC todavía no se usan al iniciar sesión y la tarjeta lo indica. Las credenciales "Confirm before use" preguntan primero en el panel.
+</li>
+<li>Campos secretos: las contraseñas, frases de contraseña y respuestas keyboard-interactive enmascaradas usan un nuevo <code>SecureInput</code>: un único búfer fijo que se pone a cero y se edita in situ, solo viñetas, sin acceso del método de entrada ni de accesibilidad al texto, sin copiar; pegar toma la primera línea y borra su copia.
+</li>
+<li>Vista de lista de Hosts: selector Cards / List en la pestaña Hosts; la lista está virtualizada (nombre, dirección, carpeta, entorno, punto de abierto, franja) y es la vista por defecto a partir de 200 hosts.
+</li>
+<li>Tamaño mínimo de texto: <code>size::CAPTION</code> 12 px para indicaciones y leyendas, <code>size::TAG</code> 11 px (12 px en Windows) para etiquetas y teclas; ya no queda texto de 10 px en el espacio de trabajo, Tunnels y Network tools (Credentials, Files y el editor seguirán cuando se integre el trabajo pendiente).
+</li>
+<li>Túneles: el servidor SSH se elige con una búsqueda entre las sesiones guardadas (con el entorno visible) o con un user@host explícito; no hay nada preseleccionado, así que un túnel nunca pasa en silencio por un host PROD.
+</li>
+<li>Teclado: Tab / Shift-Tab se mueven entre botones, barra de herramientas, pestañas, tarjetas de host, teselas, filas de menú y chips de herramientas (no dentro de terminales ni campos de texto); un anillo visible muestra el foco del teclado; Enter / Espacio pulsan el control con foco.
+</li>
+<li>Seguridad de la entrada múltiple: los paneles PROD se excluyen por defecto (distintivo) y solo se incluyen con un segundo clic en la franja persistente MULTI-INPUT (N de M paneles, Stop); el anillo de foco es distinto del anillo de participación.
+</li>
+<li>Camino de teclado de la protección al cerrar (B2/B3): Cancel seleccionado por defecto, Tab/flechas cambian, Enter/Espacio pulsan, Esc cancela; cerrar un solo panel activo de una división también pregunta.
+</li>
+<li>Tunnels y Network tools en el menú ☰ y en la paleta (accesibles en Windows/Linux); una prueba lo protege.
+</li>
+<li><strong>Sesiones RDP y VNC en el cliente del sistema (SESS-111, parcial)</strong>: nuevas teselas RDP y VNC en el editor de sesiones (host, puerto, nombre de usuario RDP, pantalla completa, confianza en el primer uso de FreeRDP) con sus propios iconos en tarjetas, filas y la paleta. Abrir una inicia el cliente de la plataforma y no abre ninguna pestaña: en macOS, Windows App mediante un archivo <code>.rdp</code> temporal (FreeRDP de Homebrew si no hay ninguna aplicación de Microsoft) y Compartir Pantalla para <code>vnc://</code>; en Windows, <code>mstsc.exe</code> o TigerVNC / RealVNC / TightVNC / UltraVNC; en Linux, Remmina, FreeRDP o <code>vncviewer</code>. El banner dice "Opened … in &lt;client&gt;" o exactamente por qué no (con qué instalar). Nunca se escribe ni se pasa ninguna contraseña: el archivo <code>.rdp</code> contiene la dirección, el usuario y el modo de pantalla, está en una carpeta privada (0600) y se elimina tras el lanzamiento. Las sesiones PROD necesitan abrirse dos veces. "Via SSH" opcional: un reenvío local a través de una sesión SSH guardada (motor de túneles, claves/agente) y después el cliente se conecta a 127.0.0.1.
+</li>
+<li><strong>Sesiones mosh (PROTO-002, parcial)</strong>: ejecuta el <code>mosh</code> del sistema en una pestaña (<code>mosh --ssh="ssh -p N" -- user@host</code>; el valor de <code>--ssh</code> se construye solo a partir de campos validados), con franja de identidad MOSH; si falta mosh, el banner da el comando de instalación para el sistema (WSL en Windows). Encuentra el mosh de Homebrew/MacPorts aunque la aplicación se inicie con un PATH mínimo.
+</li>
+<li><strong>Perfiles de shell local (TERM-111, parcial)</strong>: el tipo de sesión Local tiene un selector Shell: el predeterminado, cada shell de <code>/etc/shells</code> y del PATH (zsh, bash, fish, nushell, pwsh) y, en Windows, PowerShell 7/5, cmd, Git Bash, MSYS2, Cygwin y las distribuciones WSL (<code>wsl.exe -d &lt;name&gt;</code>). Se detectan a petición, fuera del hilo de la interfaz; se guarda por sesión y se vuelve a comprobar al abrirla (si falta un shell, se usa el predeterminado con un aviso). Las divisiones y las pestañas duplicadas conservan el shell de la sesión.
+</li>
+<li><strong>Gestores de contraseñas como fuente de credenciales (VAULT-102, parcial)</strong>: el secreto de una credencial con nombre puede estar en 1Password (referencia <code>op://</code>, desbloqueada por la aplicación de 1Password), Bitwarden (id del elemento, requiere una sesión <code>bw unlock</code> existente) o KeePassXC (.kdbx + entrada; la contraseña de la base de datos se pide una vez y solo va a la entrada estándar de keepassxc-cli). El secreto se obtiene mediante la CLI del proveedor solo cuando se entrega, tras comprobar el ámbito de hosts, y nunca se guarda en caché; un fallo nunca recurre a otro secreto. Pestaña Credentials: chips "Secret comes from", campos de referencia y un botón Test que muestra la ruta y la versión de la CLI y la longitud del secreto, nunca su valor. Aún no se ha verificado con las CLI reales ni en Windows/Linux.
+<ul>
+<li>Endurecimiento de las herramientas de credenciales: se comprueba el programa CLI (propietario, permisos del archivo y de sus carpetas), se muestra y se confirma una vez antes de su primera ejecución y se bloquea si cambia; las obtenciones se ejecutan en un hilo de trabajo por proveedor, nunca en el hilo de la interfaz; las credenciales externas necesitan una lista de hosts permitidos; los mensajes de la CLI se mantienen separados de los de MyXterm y se ocultan si contienen un secreto; se rechazan los valores de varias líneas; una clave de sesión de Bitwarden del entorno de inicio nunca la heredan los shells, ssh ni las herramientas. Test ahora solo dice "OK, a secret was received". Aún no disponible en Windows.
+</li>
+</ul>
+</li>
+<li>Integridad de las transferencias de Files (XFER-002, parcial): cada subida y descarga escribe primero <code>&lt;name&gt;.myxterm-part</code> (creado en exclusiva; un enlace simbólico allí nunca se sigue), conserva la fecha de modificación, comprueba tamaño y fecha y después coloca el archivo en su sitio: posix-rename al reemplazar (o una alternativa que aparta el archivo antiguo y lo devuelve si algo falla, y así se informa), un enlace duro sin pisar nada para los archivos locales nuevos. El éxito solo se muestra tras la verificación ("size verified" o, con el nuevo interruptor SHA-256 de la barra de herramientas de Files, "SHA-256 verified" ejecutando <code>sha256sum</code>/<code>shasum</code> por la misma conexión); los archivos parciales se eliminan si algo falla y al cancelar.
+</li>
+<li>Política de conflictos de Files (XFER-102, parcial): un destino existente nunca se sobrescribe en silencio. Una tarjeta en la franja de transferencias indica el host y la ruta completa, con tamaño y fecha de ambos lados, y ofrece Skip, Rename ("name (1).ext"), Newer only y Overwrite, con "apply to the other N in this batch" (un arrastre o un diálogo de subida es un lote).
+</li>
+<li>Seguir la carpeta del terminal (SFTP-003, TERM-011, parcial): el terminal lee ahora los informes de directorio de trabajo OSC 7 (validados estrictamente). El panel Files puede seguirlos (interruptor, desactivado por defecto) o saltar una vez ("Go to terminal folder"), solo cuando el informe nombra el host vinculado; tras un ssh anidado muestra "The terminal is on a different host" y no se mueve. Fragmentos para el shell: <code>docs/user/OSC7.md</code>.
+</li>
+<li>Operaciones de Files (SFTP-004, parcial): F2 renombra (nunca reemplaza), eliminar con una confirmación que nombra host y ruta (las carpetas se cuentan antes: "Delete, including N items"; Enter nunca confirma; como mucho 10&nbsp;000 elementos; los enlaces simbólicos se eliminan, no se siguen), permisos (⌘I / Ctrl+I: octal o casillas), copiar la ruta; "Open a terminal here" (SFTP-105) abre un panel sobre la misma conexión que empieza en la carpeta seleccionada o actual (la ruta se entrecomilla y nunca se interpreta).
+</li>
+<li>Pestaña Tunnels (Shell &gt; Tunnels, paleta): reenvíos locales / remotos / SOCKS guardados a través de una sesión guardada o de user@host; Start/Stop, estado en vivo (Up, reconectando, fallido con el motivo), avisos de conflicto, Open in browser para destinos web, inicio automático (nunca en PROD). Los túneles siguen funcionando aunque se cierre la pestaña. Verificado con una VM de laboratorio: banner leído a través del reenvío y ningún ssh restante tras Stop.
+</li>
+<li>Paleta de comandos (⌘⇧P / Ctrl+Shift+P, Shell &gt; Command Palette…): una única lista difusa con cada comando y cada host guardado o de ~/.ssh/config; al escribir user@host ofrece "Connect to …"; ↑↓ ↩ esc. El menú principal y la paleta comparten una misma lista de comandos (con pruebas unitarias: ids únicos, sin atajos ⌘ fuera de macOS). Quit pregunta antes si hay sesiones activas.
+</li>
+<li>Protección al cerrar: cerrar pestañas que aún tienen sesiones activas pregunta antes ("N live sessions will be disconnected"); en PROD hace falta un clic y Enter nunca confirma. Clic derecho en una pestaña: Duplicate tab (SSH reutiliza la conexión), Split right, Close, Close other tabs, Close tabs to the right.
+</li>
+<li>Correcciones del motor SSH (<code>docs/reviews/ssh/SSH_ENGINE_R1_response.md</code>):
+<ul>
+<li><strong>Control de flujo:</strong> bombeo por canal con límite de bytes, de modo que un canal sin leer solo se cierra a sí mismo y nunca bloquea el shell, los keepalive ni la desconexión.
+</li>
+<li><strong>known_hosts:</strong> las entradas ilegibles siguen fijando su host y se elimina el BOM. <code>KnownHosts::add</code> añade entradas como OpenSSH (sigue los enlaces simbólicos, toma un bloqueo de archivo) y solo para hosts desconocidos.
+</li>
+<li><strong>Limpieza:</strong> funciona sin un runtime ambiental, y una conexión cancelada cierra su socket.
+</li>
+<li><strong>Intermediario:</strong> callbacks de resultado y de aviso, la clave de host verificada en las solicitudes, <code>SkipKey</code> y la regla de entrega de secretos guardados.
+</li>
+<li><strong>Keyboard-interactive:</strong> registro de intentos fijo, texto del servidor saneado, límite de solicitudes.
+</li>
+<li><strong>Autenticación:</strong> tiempos de espera del agente y pausa para tocar la llave, un único presupuesto de ofertas de clave pública con elección por huella, firmas RSA SHA-1 solo con una marca heredada por salto.
+</li>
+<li><strong>Estado de la conexión:</strong> <code>Connection::closed()</code> y los algoritmos negociados en <code>HopInfo</code>.
+</li>
+<li><strong>Pruebas:</strong> 14 pruebas de regresión en proceso y 1 prueba nueva con fixture de Docker.
+</li>
+</ul>
+</li>
+<li>Pestaña Network tools (Tools &gt; Network tools, TOOL-001): ping con barras de RTT por respuesta, resumen y minigráfico; comprobación de puertos TCP (hasta 64 puertos, 16 a la vez: abierto, cerrado o filtrado; una comprobación de accesibilidad, no un escáner); consulta DNS A/AAAA mediante el resolvedor del sistema, con tiempos; traceroute (30 saltos); Wake-on-LAN (formatos MAC <code>:</code>/<code>-</code>/Cisco). Cada ejecución es explícita, cancelable y con límite de tiempo, en su propio hilo; <code>ping</code>/<code>traceroute</code>/<code>tracert</code> del sistema reciben argumentos estructurados, nunca un shell. Los resultados se pueden copiar; el destino se rellena a partir de la pestaña SSH activa o de la sesión seleccionada. Los analizadores de Windows/Linux solo se han probado con salidas de ejemplo.
+</li>
+<li>Barra de herramientas de comandos en la barra de pestañas (la cinta de MobaXterm, compacta): Split right, Split down, Change layout, Multi-input (resaltado mientras está activo), Find, Files panel, Credentials, cada uno con una información emergente que muestra su atajo; y un menú principal (☰) que enumera cada comando por secciones con sus atajos. Es el menú en Windows/Linux, donde GPUI no tiene barra de menús nativa.
+</li>
+<li><strong>Sesiones serie y Telnet (SER-001, PROTO-001, parcial)</strong>: nuevos tipos de sesión en el editor. Serie: chips de puertos obtenidos por descubrimiento a petición (VID:PID USB y nombre del producto, Refresh; macOS solo enumera <code>/dev/cu.*</code>), chips de velocidad 9600–115200 más una personalizada, bits de datos, paridad, bits de parada, control de flujo (ninguno, RTS/CTS, XON/XOFF), preajustes por fabricante (Cisco, Juniper, Arista, FortiGate: 9600 8N1, con enlaces a su documentación), duración del BREAK; Send BREAK en la franja de identidad (⌘⌥B / Ctrl+Shift+Alt+B); los errores de puerto ocupado, de permisos (indicación de <code>dialout</code> en Linux) y de desconexión del dispositivo terminan en un estado DISCONNECTED claro. Telnet: host y puerto (23), negociación de opciones (SGA, ECHO, TTYPE, NAWS, BINARY) sin bucles y una franja de identidad TELNET · unencrypted. Las sesiones de terminal pueden funcionar ahora sobre cualquier flujo de bytes (<code>Session::spawn_stream</code>), con entrada acotada y la conexión fuera del hilo de la interfaz.
+</li>
+<li>Pestaña Credentials (Shell &gt; Credentials): inicios de sesión con nombre guardados solo en el Llavero de macOS / Administrador de credenciales de Windows / Secret Service de Linux; añadir, cambiar el secreto, eliminar (con confirmación), número de usos por credencial; los secretos se escriben en campos enmascarados que se vacían justo después de usarse y nunca vuelven a mostrarse. El modo demo usa un almacén desechable en memoria.
+</li>
+<li>Editor de sesiones: selector "Sign in with" (claves SSH / agente o una credencial con nombre); se usa el nombre de inicio de sesión de la credencial cuando Username está vacío. La introducción automática de contraseñas espera al intermediario de inicio de sesión (DES-005 B4).
+</li>
+<li>Motor de túneles SSH (<code>crates/tunnels</code>, TUN-001, aún sin interfaz): túneles locales, remotos y dinámicos (SOCKS) con grupos, inicio automático (nunca con un portador PROD) y un almacén <code>tunnels.toml</code>; loopback por defecto, escuchar en la LAN requiere consentimiento explícito y se señala como riesgo; las direcciones de escucha duplicadas se marcan; un puerto local ocupado falla antes de arrancar ("port 8080 on 127.0.0.1 is already in use"). Ejecuta el <code>ssh -N</code> del sistema con argumentos estructurados (por ahora solo autenticación con clave/agente), reconecta con una espera progresiva acotada (máx. 60 s) y detiene ssh con todo su grupo de procesos; lo que quede tras un fallo se cierra mediante un socket de control privado por túnel.
+</li>
+<li>Vista dividida: Split Right (⌘D) / Split Down (⌘⇧D), Alt+Shift+= / Alt+Shift+- en Windows/Linux; hasta 9 paneles por pestaña en columnas, filas o cuadrícula (Change Split Layout); panel siguiente/anterior (⌘] / ⌘[), clic para dar el foco, ⌘W cierra el panel con foco. Las divisiones SSH reutilizan la conexión de la pestaña: sin segundo inicio de sesión.
+</li>
+<li>Entrada múltiple (el MultiExec de MobaXterm): escribir una vez en todos los paneles de una pestaña (⌘⌥I / Ctrl+Shift+I); contorno ámbar y distintivo MULTI-INPUT en cada panel; las pestañas PROD necesitan activarlo dos veces.
+</li>
+<li>Favoritos: Add to / Remove from favorites en el menú de sesión; un grupo FAVORITES arriba en la barra lateral y en la pestaña Hosts.
+</li>
+<li>Arrastrar una sesión guardada a una carpeta de la barra lateral (o a SAVED para el nivel superior) la mueve.
+</li>
+<li>Seguridad en PROD: editar dónde o cómo se conecta una sesión PROD (host, usuario, puerto, salto, clave, comando remoto, credencial, reenvío del agente activado) o bajar su entorno muestra los cambios exactos y requiere un segundo Save (DES-005 M9).
+</li>
+<li>Convenciones de Windows/Linux: atajos de la aplicación con Ctrl+Shift (⌘ en macOS), Alt+1…9 para las pestañas, Shift+Insert/Ctrl+Insert para el portapapeles, PowerShell como shell local y OpenSSH de System32 en Windows, indicaciones de teclas y etiquetas correctas para cada plataforma; una prueba analiza cada atajo para que una asignación errónea no pueda bloquear el inicio.
+</li>
+<li>File &gt; Import PuTTY Sessions… / Import SecureCRT Sessions…, y un selector de origen de importación en la pestaña Hosts.
+</li>
+<li>Editor de sesiones (⌘N, Shell &gt; New Session…, "New host", + de la barra lateral): SSH o shell local; ajustes básicos (host, usuario, puerto, nombre, entorno); SSH avanzado (selector de archivo de clave, comando remoto, keepalive, compresión, X11, reenvío del agente con aviso), red (hosts de salto, tiempo de espera de conexión), marcador (carpeta con chips de carpetas existentes, notas, favorito); vista previa <code>ssh</code> en vivo y copiable; validación; ⌘↩ guarda, ⇧⌘↩ guarda y conecta.
+</li>
+<li>Acciones de sesión: clic derecho en una fila de sesión o una tarjeta de host, Shell &gt; Session Actions… (⇧F10), Edit (⌘E), Duplicate (⌘D), Copy as ssh command, Delete con confirmación por segundo clic. Menú de carpeta: New session here, Open all, Rename, Remove folder (las sesiones suben un nivel).
+</li>
+<li>Sesiones de shell local guardadas con un directorio de inicio.
+</li>
+<li>Campo de texto reutilizable (selección, portapapeles, IME) adaptado del ejemplo de entrada de GPUI.
+</li>
+<li><code>cargo xtask run</code> y el perfil de compilación <code>fast</code> (recompilar un archivo, ~2 s); <code>MYXTERM_TRACE_STARTUP=1</code>.
+</li>
+<li><strong>Rediseño del panel Files (DES-004 §3.3, SFTP-001)</strong>: cabecera de vinculación (<code>user@host</code> en monoespaciada, franja y placa de entorno), ruta de navegación con clic que pliega la parte central más un campo de ruta editable (Enter navega, Esc deshace, <code>~</code> y rutas relativas), barra de herramientas de iconos con información emergente (subir nivel, actualizar, nueva carpeta, subir, descargar, archivos ocultos), lista virtualizada de 24 px con columnas Name/Size/Modified ordenables (carpetas primero), nombres con puntos suspensivos en el centro, tamaños legibles, fechas relativas por debajo de 7 días, permisos <code>rwxr-xr-x</code>; teclado (flechas, Enter, Retroceso/⌘↑ o Alt+↑, F5/⌘R o Ctrl+R, ⌘L/Ctrl+L, ⇧⌘N, ⇧⌘.); estados de carga, vacío, permiso denegado/error (Retry) y desconectado (Reconnect); en Windows se muestra un estado claro "needs the built-in engine (M06)"; subida arrastrando a la lista o a una fila de carpeta; franja de transferencias con barras de progreso, cancelación y un historial de 50 entradas. Motor (<code>crates/files</code>): <code>mkdir</code>, <code>cancel</code> (sin dejar archivos parciales), eventos <code>NotADirectory</code> / <code>TransferCancelled</code> / <code>OperationFailed</code>, detección de desconexión, navegación atendida en paralelo con una cola de transferencias FIFO acotada; 6 pruebas nuevas del motor con el <code>sftp-server</code> local (sin necesidad de SSH).
+</li>
+<li><strong>CI compila la aplicación de escritorio en Linux, macOS y Windows</strong> (perfil <code>fast</code>) y sube artefactos preliminares sin firmar que se conservan 7 días (binario de Linux, <code>MyXterm.app</code> comprimido, <code>myxterm.exe</code>); comprobación de arranque con <code>myxterm --version</code>; Linux activa los back ends Wayland + X11 de GPUI; <code>release-build.yml</code> (fat LTO, manual o con etiquetas); <code>.gitattributes</code> mantiene LF en las copias de Windows.
+</li>
+<li><strong>Repaso visual v0.3</strong>: pestaña de inicio <strong>Hosts</strong> fijada con tarjetas de host (franja de entorno: PROD continua / STG discontinua / LAB punteada, tesela de tipo, <code>user@host › via jump</code>, estado abierto), secciones de carpeta con la mezcla de entornos, búsqueda con resultados planos, teselas de primer inicio; 28 iconos SVG originales; barra de pestañas rediseñada (franja de entorno, iconos de tipo, cerrar al pasar el ratón), árbol Sessions de una línea con placas perfiladas, indicaciones de teclas, inventario de demostración (<code>MYXTERM_DEMO=1</code>).
+</li>
+<li><strong>Analizadores de sesiones de PuTTY y SecureCRT</strong> (<code>crates/sessions</code>: <code>putty::parse_reg</code> / <code>parse_unix_dir</code>, <code>securecrt::parse_xml</code> / <code>parse_ini_dir</code>): sesiones SSH, carpetas y opciones SSH, ids estables (reimportación idempotente), acotados y probados con fuzzing; las contraseñas guardadas de SecureCRT se cuentan, nunca se leen; se informa de los ajustes de proxy/cortafuegos. El menú de importación aún no está conectado (SESS-006, SESS-008).
+</li>
+<li><strong>Importación de MobaXterm</strong> (File → Import MobaXterm Sessions…, Hosts → Import): sesiones SSH y carpetas, idempotente, nunca lee contraseñas; banner de resumen.
+</li>
+<li>Motor del panel Files probado en un host real (opcional, <code>crates/files/tests/lab.rs</code>): ida y vuelta de 1 MiB idéntica byte a byte sobre el ControlMaster de la sesión.
+</li>
+<li><strong>Búsqueda en el historial</strong> (TERM-006, parcial): barra de búsqueda ⌘F / Ctrl+Shift+F superpuesta arriba a la derecha del terminal (nunca lo redimensiona), texto o regex, mayúsculas sí/no (⌥C / Alt+C) y regex sí/no (⌥R / Alt+R), contador "3 of 41" limitado a 1000+, Enter / ⇧Enter para la coincidencia anterior / siguiente, Esc vuelve al terminal; se resaltan todas las coincidencias cercanas a la vista, la actual destacada y desplazada a la vista. <code>Session::search</code> / <code>find</code> / <code>find_step</code> en <code>crates/terminal</code>.
+</li>
+<li><strong>Esquema de terminal por defecto "MyXterm Night"</strong> sobre el plano de terminal <code>#101319</code>, más variantes clara y de alto contraste (<code>Palette::dark/light/high_contrast</code>), con una prueba de contraste WCAG (ANSI ≥ 4,5:1, negro brillante ≥ 3:1, alto contraste ≥ 7:1). Relleno del terminal de 8 px × 6 px, ajustado a píxeles del dispositivo a cualquier escala.
+</li>
+<li>Windows/Linux: Ctrl+Shift+C / Ctrl+Insert copian y Ctrl+Shift+V / Shift+Insert pegan en el terminal (Ctrl+letra solo se queda en el shell).
+</li>
+<li><strong>Motor SSH nativo</strong> <code>crates/ssh</code> (<code>myxterm-ssh</code>, russh 0.65.4, ADR-0004; aún no conectado a la aplicación): <code>connect(config, broker)</code> con verificación known_hosts en cada salto (normal, con hash, <code>[host]:port</code>, comodines; las claves cambiadas / <code>@revoked</code> / solo <code>@cert-authority</code> se rechazan antes de cualquier credencial; las desconocidas se consultan al intermediario; <code>KnownHosts::add</code> atómico y separado), intermediario de autenticación independiente del transporte (agente → archivos de clave → contraseña → keyboard-interactive, cada uno preguntado una vez por salto, nunca reintentado automáticamente), cadenas ProxyJump, shell PTY con redimensionado, exec con argv entrecomillado, SFTP con un error sin bloqueo si falta el subsistema, reenvíos locales solo en loopback que se detienen al soltarse, keepalive, soltar la conexión desconecta todos los saltos. Pruebas: 22 unitarias + 17 con servidor en proceso; 9 pruebas de interoperabilidad con fixtures de Docker (<code>MYXTERM_SSH_FIXTURES=1</code>), incluida la interoperabilidad de known_hosts con OpenSSH en ambos sentidos; prueba de laboratorio opcional (<code>MYXTERM_LAB_SSH</code>).
+</li>
+<li><strong>Disposición de estación de trabajo v0.2</strong>: barra lateral Sessions (Local, Saved con carpetas anidadas y etiquetas de entorno, importación de solo lectura de <code>~/.ssh/config</code>), cuadro de filtro con navegación por teclado, doble clic/Enter para conectar, puntos de estado abierto, ⌘B para mostrar u ocultar, ⌘Enter en la conexión rápida guarda; <code>crates/sessions</code> (almacén TOML + importación de ssh_config, 6 pruebas).
+</li>
+<li>Terminal: entrada de texto mediante el sistema de entrada de macOS (correcta con todas las distribuciones de teclado, teclas muertas y dictado; preedición del IME dibujada en el cursor), renderizado de caracteres anchos (CJK/emoji), barra de sesión terminada que nunca oculta la última salida.
+</li>
+<li><strong>Aplicación v0.1 para macOS</strong> (<code>apps/desktop</code>, <code>crates/terminal</code>, <code>cargo xtask bundle-macos</code>): ventana GPUI, pestañas de shell local, colores, historial de desplazamiento, selección y copia, protección de pegado (varias líneas + caracteres ocultos), zoom, franja de identidad, barra de estado, pestaña About, conexión rápida con ⌘K mediante el OpenSSH del sistema. 42 pruebas.
+</li>
+<li>Constitución de ingeniería (la guía de ingeniería), plan de fichas de tareas (<code>prompts/</code>), presupuesto de rendimiento, especificación de UI/UX v1.1, diseño del sistema de actualizaciones.
+</li>
+
+<li>Auditoría del entorno y estado de los accesos (T0.1).
+</li>
+<li>Licencia Apache-2.0, NOTICE, README, política de seguridad, guía de contribución (DCO), código de conducta, gobernanza, hoja de ruta, plantillas de GitHub (T0.2).
+</li>
+<li>Workspace de Cargo con toolchain fijada (Rust 1.100.0) y <code>cargo xtask status [--check]</code>; <code>docs/features.toml</code> legible por máquina (102 funciones) y <code>docs/bugs.toml</code> (REG-001…025); <code>docs/PROJECT_STATUS.md</code> generado; <code>docs/ENGINEERING_RULES.md</code> (T0.3).
+</li>
+</ul>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuito y de código abierto para siempre. Sin cuentas. Sin telemetría.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Sitio">
+          <h2 class="footer-h">Sitio</h2>
+          <ul>
+            <li><a href="/es/download">Descargar</a></li>
+            <li><a href="/es/docs/">Documentación</a></li>
+            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
+            <li><a href="/es/faq">Preguntas frecuentes</a></li>
+            <li><a href="/es/news">Noticias</a></li>
+            <li><a href="/es/docs/roadmap">Hoja de ruta</a></li>
+            <li><a href="/es/docs/security">Seguridad</a></li>
+            <li><a href="/es/privacy">Privacidad</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositorio</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Incidencias (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discusiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de seguridad</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/docs/changelog" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/changelog" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/changelog" hreflang="es" lang="es" aria-current="true">Español</a></li><li><a href="/fr/docs/changelog" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/changelog" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/changelog" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/changelog" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Ningún hablante nativo ha revisado aún esta traducción. Ayude a mejorarla en GitHub: <a href="/es/docs/contributing#translations">cómo ayudar con la traducción</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

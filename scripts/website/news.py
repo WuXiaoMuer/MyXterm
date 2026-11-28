@@ -28,7 +28,13 @@ then a small Markdown subset: ## and ### headings, paragraphs, - and 1. lists, >
 - the block between the news:begin/news:end markers in website/news.html (newest first);
 - the news block of website/news.xml (the devlog block written by devlog.py is kept);
 - website/sitemap.xml: every page in SITEMAP_PAGES (lastmod = the page's "Last updated" footer date), with the
-  /news/<slug> entries right after /news;
+  /news/<slug> entries right after /news and the translated URLs of indexable languages right after their English page;
+- the translated pages and language blocks written by scripts/website/i18n.py (website/<lang>/, website/_redirects);
+- for every language whose catalog lists the news page: website/<lang>/news/<slug>.html from the translated draft
+  scripts/website/news/<lang>/<same file name>.md (same slug, date and images; `source:` is the first 12 hex digits
+  of the SHA-256 of the English draft it was translated from), the posts block of website/<lang>/news.html and a
+  posts-only feed website/<lang>/news.xml. Every English post needs its translation: a missing one fails the build;
+  a translation whose `source` no longer matches the English draft fails `lint` and the tests;
 and then re-runs scripts/website/llms.py. Posts that are not due yet appear nowhere under website/, and stale
 pages in website/news/ are removed. A post that links to a post that is not published yet fails the build.
 
@@ -36,6 +42,7 @@ Standard library only, Python 3.11 or newer.
 """
 import argparse
 import datetime
+import hashlib
 import html
 import json
 import pathlib
@@ -44,6 +51,9 @@ import shutil
 import struct
 import subprocess
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import i18n  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE = ROOT / "website"
@@ -69,10 +79,22 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
           "November", "December"]
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 REQUIRED = ("title", "slug", "publish", "summary")
-OPTIONAL = ("image", "image_alt", "image_full", "image_caption")
+OPTIONAL = ("image", "image_alt", "image_full", "image_caption", "kind", "source")
 # Editorial rule: posts talk about the software and the work, never about how it was written.
 BANNED = re.compile(r"\b(?:AI|A\.I\.|Claude|Anthropic|Fable|Astra|Codex|GPT|LLM|reviewers?|chatbot)\b", re.I)
 WORDS_MIN, WORDS_MAX, SUMMARY_MAX = 250, 600, 160
+WORDS_TRANSLATED = (200, 650)  # a translation may be a little shorter or longer than its English draft
+
+# Page strings of a post page, the posts block and the feed, in English. Translations: [language.strings] news_*
+# keys of website/i18n/<lang>.toml.
+STRINGS = {
+    "news_title_suffix": "MyXterm news", "news_label": "News", "news_published": "Published",
+    "news_feed": "Atom feed", "news_older": "Older:", "news_newer": "Newer:", "news_all": "All news",
+    "news_more": "More news", "news_posts": "Posts", "news_view_image": "View full image:",
+    "news_none": "No posts yet. The {feed} carries new posts as they appear.",
+    "feed_title": "MyXterm news and development log",
+    "feed_subtitle": "Weekly posts about what works in MyXterm, and what landed day by day from the git history.",
+}
 
 
 class NewsError(Exception):
@@ -82,8 +104,8 @@ class NewsError(Exception):
 # ---------------------------------------------------------------- drafts
 
 class Post:
-    def __init__(self, path, meta, body):
-        self.path, self.meta, self.body = path, meta, body
+    def __init__(self, path, meta, body, code=None):
+        self.path, self.meta, self.body, self.code = path, meta, body, code
         self.title = meta["title"]
         self.slug = meta["slug"]
         self.date = meta["publish_date"]
@@ -92,14 +114,20 @@ class Post:
         self.image_alt = meta.get("image_alt", "")
         self.image_full = meta.get("image_full")
         self.image_caption = meta.get("image_caption", "")
+        # "weekly" (the Monday series) or "announcement" (news that can't wait for Monday).
+        self.kind = meta.get("kind", "weekly")
+
+    @property
+    def prefix(self):
+        return f"/{i18n.folder_of(self.code)}" if self.code else ""
 
     @property
     def url(self):
-        return f"{BASE}news/{self.slug}"
+        return f"{BASE}{self.prefix.lstrip('/') + '/' if self.code else ''}news/{self.slug}"
 
     @property
     def href(self):
-        return f"/news/{self.slug}"
+        return f"{self.prefix}/news/{self.slug}"
 
 
 def asset_path(value, field, where):
@@ -112,7 +140,7 @@ def asset_path(value, field, where):
     return rel
 
 
-def parse_draft(path):
+def parse_draft(path, code=None):
     text = path.read_text(encoding="utf-8")
     where = path.relative_to(ROOT)
     m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
@@ -150,11 +178,44 @@ def parse_draft(path):
         meta["image"] = asset_path(meta["image"], "image", where)
         if not meta.get("image_alt"):
             raise NewsError(f"{where}: image needs image_alt")
-    elif any(k in meta for k in OPTIONAL):
+    elif any(k in meta for k in OPTIONAL if k.startswith("image")):
         raise NewsError(f"{where}: image_alt, image_full and image_caption need image")
     if "image_full" in meta:
         meta["image_full"] = asset_path(meta["image_full"], "image_full", where)
-    return Post(path, meta, m.group(2))
+    return Post(path, meta, m.group(2), code)
+
+
+def source_hash(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def news_languages():
+    """Languages whose catalog lists the news page (i18n.Language objects)."""
+    return [l for l in i18n.languages(SITE / "i18n") if "news" in l.pages]
+
+
+def load_translations(lang, english):
+    """The translated drafts of `english` posts for a language, newest first; a missing one is an error."""
+    d = DRAFTS / lang.folder
+    out = []
+    for en in english:
+        path = d / en.path.name
+        if not path.exists():
+            raise NewsError(f"{en.path.relative_to(ROOT)} has no {lang.name} version: write "
+                            f"{path.relative_to(ROOT)} (same slug, publish date and images)")
+        t = parse_draft(path, lang.code)
+        where = path.relative_to(ROOT)
+        for field in ("slug", "publish", "kind", "image", "image_full"):
+            if t.meta.get(field) != en.meta.get(field):
+                raise NewsError(f"{where}: {field} must be the same as in {en.path.name}")
+        for field in ("image_alt", "image_caption"):
+            if bool(t.meta.get(field)) != bool(en.meta.get(field)):
+                raise NewsError(f"{where}: {field} must be present exactly when the English draft has it")
+        out.append(t)
+    extra = {p.name for p in d.glob("*.md")} - {en.path.name for en in english} if d.exists() else set()
+    if extra:
+        raise NewsError(f"{d.relative_to(ROOT)}: no English draft for {', '.join(sorted(extra))}")
+    return out
 
 
 def load_posts():
@@ -181,11 +242,25 @@ INLINE_RE = re.compile(
 class Renderer:
     """Renders the Markdown subset. `absolute` makes root-relative links absolute (for the feed)."""
 
-    def __init__(self, where, published_slugs, all_slugs, absolute=False):
+    def __init__(self, where, published_slugs, all_slugs, absolute=False, localize=None):
+        """localize: href -> href of the translated page (a translated post's links point at its language)."""
         self.where, self.published, self.all, self.absolute = where, published_slugs, all_slugs, absolute
+        self.localize = localize
         self.links = []
 
+    def anchor(self, text):
+        if self.localize:  # translated headings: keep letters of any script
+            return re.sub(r"[^\w]+", "-", text.lower()).strip("-")
+        return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
     def url(self, href):
+        out = self._url(href)
+        if self.localize and href.startswith("/") and not href.startswith("//"):
+            local = self.localize(href)
+            return BASE + local[1:] if self.absolute else local
+        return out
+
+    def _url(self, href):
         if href.startswith("/") and not href.startswith("//"):
             m = re.match(r"^/news/([a-z0-9-]+)(?:#.*)?$", href)
             if m:
@@ -256,7 +331,7 @@ class Renderer:
                 if level not in (2, 3):
                     raise NewsError(f"{self.where}: only ## and ### headings (the title is the page's h1)")
                 text = m.group(2).strip()
-                anchor = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+                anchor = self.anchor(text)
                 out.append(f'<h{level} id="{anchor}">{self.inline(text)}</h{level}>')
                 i += 1
                 continue
@@ -334,9 +409,9 @@ def json_ld(data):
     return json.dumps(data, ensure_ascii=False, separators=(", ", ": ")).replace("</", "<\\/")
 
 
-def site_chrome():
+def site_chrome(page=None):
     """Header (from <body> to <main>) and footer (from </main>) of news.html, so posts match the site."""
-    page = NEWS.read_text(encoding="utf-8")
+    page = NEWS.read_text(encoding="utf-8") if page is None else page
     try:
         header = page[page.index("<body>") + len("<body>"):page.index("<main")]
         footer = page[page.index("</main>") + len("</main>"):page.index("</body>")]
@@ -345,16 +420,56 @@ def site_chrome():
     return header.strip("\n").rstrip(), footer.strip("\n").rstrip()
 
 
-def set_footer_date(footer, d):
-    return re.sub(r'(<p class="updated footer-updated">Last updated <time datetime=")[^"]*(">)[^<]*(</time>)',
-                  lambda m: f"{m.group(1)}{d.isoformat()}{m.group(2)}{d.isoformat()}{m.group(3)}", footer)
+def set_footer_date(footer, d, lang=None):
+    shown = (i18n.date_local(lang, d.isoformat(), long_form=False) if lang else None) or d.isoformat()
+    return re.sub(r'(<p class="updated footer-updated">[^<]*<time datetime=")[^"]*(">)[^<]*(</time>)',
+                  lambda m: f"{m.group(1)}{d.isoformat()}{m.group(2)}{shown}{m.group(3)}", footer)
 
 
-def render_post(post, published, all_slugs, chrome):
+def strings(lang):
+    out = dict(STRINGS)
+    if lang:
+        out.update({k: v for k, v in lang.config.get("strings", {}).items() if k in STRINGS and v})
+    return out
+
+
+def post_date(d, lang):
+    return (i18n.date_local(lang, d.isoformat(), long_form=True) if lang else None) or long_date(d)
+
+
+def language_blocks(chrome, items, current, lang):
+    """Header and footer language switchers of a post page (the chrome copied from news.html links news.html)."""
+    header, footer = chrome
+    label = (lang.s("language_label") if lang else "") or i18n.EN["strings"]["language_label"]
+    credits = i18n.credits_html(lang) if lang else ""
+    header = i18n.set_markers(header, {"lang-header": i18n.header_switch(items, current, label)})
+    footer = i18n.set_markers(footer, {"lang-footer": i18n.footer_switch(items, current, label, credits)})
+    return header, footer
+
+
+def render_post(post, published, all_slugs, chrome, lang=None, versions=None, localize=None):
+    """versions: [(code, name, url path)] of this post in every language that has it (switcher, hreflang)."""
     where = post.path.relative_to(ROOT)
     pub_slugs = {p.slug for p in published}
-    body = Renderer(where, pub_slugs, all_slugs).render(post.body)
-    header, footer = chrome
+    body = Renderer(where, pub_slugs, all_slugs, localize=localize).render(post.body)
+    S = strings(lang)
+    code = lang.code if lang else "en"
+    items = versions or []
+    header, footer = language_blocks(chrome, items, code, lang) if items else chrome
+    langs = {l.code: l for l in i18n.languages(SITE / "i18n")}
+    alternates = []
+    if len(items) > 1:
+        members = [(c, BASE + h.lstrip("/")) for c, _, h in items if c == "en" or langs[c].indexable]
+        if len(members) > 1 and (code == "en" or lang.indexable):
+            alternates = members + [("x-default", members[0][1])]
+    alt_html = "".join(f'  <link rel="alternate" hreflang="{c}" href="{u}">\n' for c, u in alternates)
+    locale = (f'\n  <meta property="og:locale" content="{lang.config.get("og_locale", "")}">'
+              f'\n  <meta property="og:locale:alternate" content="en_US">') if lang else ""
+    robots = '  <meta name="robots" content="noindex">\n' if lang and not lang.indexable else ""
+    note = (f'      <p class="i18n-note" role="note">{esc(lang.s("app_note"))}</p>\n'
+            if lang and lang.s("app_note") else "")
+    news_href = f"{post.prefix}/news"
+    feed_href = f"{post.prefix}/news.xml"
     img_rel, img_alt = (post.image, post.image_alt) if post.image else DEFAULT_IMAGE
     iw, ih = png_size(SITE / img_rel)
     figure = ""
@@ -362,35 +477,35 @@ def render_post(post, published, all_slugs, chrome):
         full = "/" + (post.image_full or post.image)
         caption = f"<figcaption>{esc(post.image_caption)}</figcaption>" if post.image_caption else ""
         figure = (f'<figure class="detail-figure post-figure"><a class="zoom detail-frame" href="{full}" '
-                  f'aria-label="View full image: {esc(post.image_alt)}"><img src="/{post.image}" width="{iw}" '
+                  f'aria-label="{esc(S["news_view_image"])} {esc(post.image_alt)}"><img src="/{post.image}" width="{iw}" '
                   f'height="{ih}" decoding="async" alt="{esc(post.image_alt)}"></a>{caption}</figure>\n')
     idx = published.index(post)  # published is newest first
     newer = published[idx - 1] if idx > 0 else None
     older = published[idx + 1] if idx + 1 < len(published) else None
     nav = []
     if older:
-        nav.append(f'<a href="{older.href}" rel="prev">Older: {esc(older.title)}</a>')
+        nav.append(f'<a href="{older.href}" rel="prev">{esc(S["news_older"])} {esc(older.title)}</a>')
     if newer:
-        nav.append(f'<a href="{newer.href}" rel="next">Newer: {esc(newer.title)}</a>')
-    nav.append('<a href="/news">All news</a>')
+        nav.append(f'<a href="{newer.href}" rel="next">{esc(S["news_newer"])} {esc(newer.title)}</a>')
+    nav.append(f'<a href="{news_href}">{esc(S["news_all"])}</a>')
     article = {
         "@context": "https://schema.org", "@type": "Article", "headline": post.title,
         "description": post.summary, "datePublished": post.date.isoformat(), "dateModified": post.date.isoformat(),
-        "url": post.url, "mainEntityOfPage": post.url, "inLanguage": "en", "image": BASE + img_rel,
+        "url": post.url, "mainEntityOfPage": post.url, "inLanguage": code, "image": BASE + img_rel,
         "author": {"@type": "Person", "name": AUTHOR, "url": AUTHOR_URL},
         "publisher": {"@type": "Organization", "name": "MyXterm", "url": BASE},
     }
     crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "News", "item": BASE + "news"},
+        {"@type": "ListItem", "position": 1, "name": S["news_label"], "item": BASE + news_href.lstrip("/")},
         {"@type": "ListItem", "position": 2, "name": post.title, "item": post.url}]}
     script = '  <script src="/assets/lightbox.js" defer></script>\n' if "zoom" in figure + body else ""
     t, s = esc(post.title), esc(post.summary)
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{code}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{t} · MyXterm news</title>
+  <title>{t} · {esc(S["news_title_suffix"])}</title>
   <meta name="description" content="{s}">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -398,10 +513,10 @@ def render_post(post, published, all_slugs, chrome):
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="alternate" type="application/atom+xml" title="MyXterm news" href="/news.xml">
+{robots}  <link rel="alternate" type="application/atom+xml" title="{esc(S["news_title_suffix"])}" href="{feed_href}">
   <link rel="canonical" href="{post.url}">
-  <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+{alt_html}  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">{locale}
   <meta property="og:title" content="{t}">
   <meta property="og:description" content="{s}">
   <meta property="og:url" content="{post.url}">
@@ -424,37 +539,40 @@ def render_post(post, published, all_slugs, chrome):
 {header}
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="breadcrumbs"><a href="/news">News</a> / {t}</p>
+{note}      <p class="breadcrumbs"><a href="{news_href}">{esc(S["news_label"])}</a> / {t}</p>
       <article class="doc post">
 <h1>{t}</h1>
-<p class="doc-meta">Published <time datetime="{post.date.isoformat()}">{long_date(post.date)}</time> · <a href="/news.xml">Atom feed</a></p>
+<p class="doc-meta">{esc(S["news_published"])} <time datetime="{post.date.isoformat()}">{post_date(post.date, lang)}</time> · <a href="{feed_href}">{esc(S["news_feed"])}</a></p>
 {figure}{body}
-<nav class="post-nav" aria-label="More news">{" ".join(nav)}</nav>
+<nav class="post-nav" aria-label="{esc(S["news_more"])}">{" ".join(nav)}</nav>
       </article>
     </div>
   </main>
-{set_footer_date(footer, post.date)}
+{set_footer_date(footer, post.date, lang)}
 </body>
 </html>
 """
 
 
-def render_index(published):
+def render_index(published, lang=None):
+    S = strings(lang)
+    # data-i18n="skip": i18n.py leaves this block alone, news.py writes it for every language
+    head = (f'<section class="news-index" aria-labelledby="posts" data-i18n="skip">\n'
+            f'<h2 id="posts">{esc(S["news_posts"])}</h2>\n')
     if not published:
-        return ('<section class="news-index" aria-labelledby="posts">\n<h2 id="posts">Posts</h2>\n'
-                '<p class="muted">No posts yet. The <a href="/news.xml">Atom feed</a> carries new posts as they '
-                'appear.</p>\n</section>')
+        feed = f'<a href="{"/" + lang.folder if lang else ""}/news.xml">{esc(S["news_feed"])}</a>'
+        none = esc(S["news_none"]).replace("{feed}", feed)
+        return head + f'<p class="muted">{none}</p>\n</section>'
     items = []
     for p in published:
         items.append(f'<li><article><h3><a href="{p.href}">{esc(p.title)}</a></h3>'
-                     f'<p class="news-date"><time datetime="{p.date.isoformat()}">{long_date(p.date)}</time></p>'
+                     f'<p class="news-date"><time datetime="{p.date.isoformat()}">{post_date(p.date, lang)}</time></p>'
                      f'<p>{esc(p.summary)}</p></article></li>')
-    return ('<section class="news-index" aria-labelledby="posts">\n<h2 id="posts">Posts</h2>\n'
-            '<ul class="news-list">\n' + "\n".join(items) + "\n</ul>\n</section>")
+    return head + '<ul class="news-list">\n' + "\n".join(items) + "\n</ul>\n</section>"
 
 
 def devlog_date(page):
-    m = re.search(r'class="devlog-meta">Last commit <strong>(\d{4}-\d{2}-\d{2})</strong>', page)
+    m = re.search(r'class="devlog-meta">Last commit <strong>(?:<time datetime="[^"]*">)?(\d{4}-\d{2}-\d{2})', page)
     return datetime.date.fromisoformat(m.group(1)) if m else None
 
 
@@ -463,15 +581,15 @@ def page_date(page, published):
     return max(dates) if dates else None
 
 
-def new_news_page(published):
-    page = NEWS.read_text(encoding="utf-8")
+def new_news_page(published, page=None, lang=None, date=None):
+    page = NEWS.read_text(encoding="utf-8") if page is None else page
     if PAGE_BEGIN not in page or PAGE_END not in page:
         raise NewsError("news.html: news:begin / news:end markers not found")
     head, rest = page.split(PAGE_BEGIN, 1)
     _, tail = rest.split(PAGE_END, 1)
-    page = head + PAGE_BEGIN + "\n" + render_index(published) + "\n" + PAGE_END + tail
-    d = page_date(page, published)
-    return set_footer_date(page, d) if d else page
+    page = head + PAGE_BEGIN + "\n" + render_index(published, lang) + "\n" + PAGE_END + tail
+    d = date or page_date(page, published)
+    return set_footer_date(page, d, lang) if d else page
 
 
 # ---------------------------------------------------------------- feed (shared with devlog.py)
@@ -493,17 +611,20 @@ def read_feed_blocks(text):
     return {name: blocks.get(name, "") for name in FEED_BLOCKS}
 
 
-def compose_feed(news_entries, devlog_entries):
+def compose_feed(news_entries, devlog_entries, lang=None):
     def block(name, body):
         begin, end = FEED_BLOCKS[name]
         return f"  {begin}\n{body}\n  {end}" if body else f"  {begin}\n  {end}"
+    S = strings(lang)
+    prefix = f"{lang.folder}/" if lang else ""
+    feed_id = f"tag:myxterm.org,2026:news-{lang.code}" if lang else "tag:myxterm.org,2026:devlog"
     return f"""<?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom">
-  <title>MyXterm news and development log</title>
-  <subtitle>Weekly posts about what works in MyXterm, and what landed day by day from the git history.</subtitle>
-  <id>tag:myxterm.org,2026:devlog</id>
-  <link rel="self" type="application/atom+xml" href="{BASE}news.xml"/>
-  <link rel="alternate" type="text/html" href="{BASE}news"/>
+<feed xmlns="http://www.w3.org/2005/Atom"{f' xml:lang="{lang.code}"' if lang else ""}>
+  <title>{esc(S["feed_title"])}</title>
+  <subtitle>{esc(S["feed_subtitle"])}</subtitle>
+  <id>{feed_id}</id>
+  <link rel="self" type="application/atom+xml" href="{BASE}{prefix}news.xml"/>
+  <link rel="alternate" type="text/html" href="{BASE}{prefix}news"/>
   <updated>{_feed_updated(news_entries + devlog_entries)}</updated>
   <author><name>{AUTHOR}</name></author>
 {block("news", news_entries)}
@@ -512,17 +633,17 @@ def compose_feed(news_entries, devlog_entries):
 """
 
 
-def feed_entries(published, all_slugs):
+def feed_entries(published, all_slugs, localize=None):
     pub_slugs = {p.slug for p in published}
     out = []
     for p in published:
-        content = Renderer(p.path.relative_to(ROOT), pub_slugs, all_slugs, absolute=True).render(p.body)
+        content = Renderer(p.path.relative_to(ROOT), pub_slugs, all_slugs, absolute=True, localize=localize).render(p.body)
         if p.image:
             content = (f'<p><img src="{BASE}{p.image}" alt="{esc(p.image_alt)}"></p>\n') + content
         stamp = f"{p.date.isoformat()}T00:00:00Z"
         out.append(f"""  <entry>
     <title>{esc(p.title)}</title>
-    <id>tag:myxterm.org,{p.date.isoformat()}:news/{p.slug}</id>
+    <id>tag:myxterm.org,{p.date.isoformat()}:{p.prefix.lstrip("/") + "/" if p.code else ""}news/{p.slug}</id>
     <link rel="alternate" type="text/html" href="{p.url}"/>
     <published>{stamp}</published>
     <updated>{stamp}</updated>
@@ -550,6 +671,14 @@ SITEMAP_PAGES = [
     ("mobaxterm-alternative", "mobaxterm-alternative.html"),
     ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
     ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
+    ("alternatives", "alternatives.html"),
+    ("putty-alternative", "putty-alternative.html"),
+    ("termius-alternative", "termius-alternative.html"),
+    ("securecrt-alternative", "securecrt-alternative.html"),
+    ("xshell-alternative", "xshell-alternative.html"),
+    ("royal-ts-alternative", "royal-ts-alternative.html"),
+    ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
+    ("tabby-alternative", "tabby-alternative.html"),
     ("faq", "faq.html"),
     ("news", "news.html"),
     ("privacy", "privacy.html"),
@@ -570,7 +699,10 @@ def footer_date(page_html, where):
     return m.group(1)
 
 
-def new_sitemap(published, news_page):
+def new_sitemap(published, news_page, translated=None, translated_posts=None):
+    """translated: {English path: [localized path]} of indexable translations (lastmod: the English page's date);
+    translated_posts: translated posts of indexable languages, listed after the English posts."""
+    translated = translated or {}
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for path, file in SITEMAP_PAGES:
         src = SITE / file
@@ -581,31 +713,90 @@ def new_sitemap(published, news_page):
         else:
             raise NewsError(f"sitemap: website/{file} is listed in SITEMAP_PAGES but does not exist")
         lines.append(f"  <url><loc>{BASE}{path}</loc><lastmod>{footer_date(text, file)}</lastmod></url>")
+        lines += [f"  <url><loc>{BASE}{t}</loc><lastmod>{footer_date(text, file)}</lastmod></url>"
+                  for t in translated.get(path, [])]
         if file == "news.html":
             lines += [f"  <url><loc>{p.url}</loc><lastmod>{p.date.isoformat()}</lastmod></url>" for p in published]
+            lines += [f"  <url><loc>{p.url}</loc><lastmod>{p.date.isoformat()}</lastmod></url>"
+                      for p in translated_posts or []]
     lines.append("</urlset>")
     return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- build / check
 
+def localizer(code, rendered):
+    """href -> the language's href for pages it has (posts and the feed included), else unchanged."""
+    code = i18n.folder_of(code)
+
+    def local(href):
+        path, sep, frag = href.partition("#")
+        if path == "/news.xml":
+            return f"/{code}/news.xml" + sep + frag
+        if path.startswith("/news/"):
+            return f"/{code}{path}" + sep + frag
+        for pid, (p, _) in i18n.TEMPLATES.items():
+            if p is not None and "/" + p == path and pid in rendered:
+                return (f"/{code}/" if path == "/" else f"/{code}{path}") + sep + frag
+        return href
+    return local
+
+
 def plan(today):
     posts = load_posts()
     all_slugs = {p.slug for p in posts}
     published = [p for p in posts if p.date <= today]
-    chrome = site_chrome()
-    pages = {OUT / f"{p.slug}.html": render_post(p, published, all_slugs, chrome) for p in published}
+    langs = news_languages()
     news_page = new_news_page(published)
-    files = dict(pages)
-    files[NEWS] = news_page
+    try:
+        translations = i18n.plan_files(SITE, overrides={NEWS: news_page})
+    except i18n.I18nError as e:
+        raise NewsError(f"translations: {e}") from None
+    files = dict(translations.files)
+    translated = {}  # code -> (lang, published translations)
+    for lang in langs:
+        if "news" not in translations.rendered.get(lang.code, set()):
+            continue
+        local = load_translations(lang, posts)
+        translated[lang.code] = (lang, [p for p in local if p.date <= today])
+
+    def versions(slug):
+        out = [("en", "English", f"/news/{slug}")]
+        for code, (lang, pub) in sorted(translated.items()):
+            if any(p.slug == slug for p in pub):
+                out.append((code, lang.name, f"/{lang.folder}/news/{slug}"))
+        return out
+
+    chrome = site_chrome(news_page)
+    for p in published:
+        files[OUT / f"{p.slug}.html"] = render_post(p, published, all_slugs, chrome, versions=versions(p.slug))
+    sitemap_posts = []
+    for code, (lang, pub) in sorted(translated.items()):
+        rendered = translations.rendered[code]
+        page_file = SITE / lang.folder / "news.html"
+        page = new_news_page(pub, files[page_file], lang, page_date(news_page, published))
+        files[page_file] = page
+        local = localizer(code, rendered)
+        chrome_l = site_chrome(page)
+        for p in pub:
+            files[SITE / lang.folder / "news" / f"{p.slug}.html"] = render_post(
+                p, pub, all_slugs, chrome_l, lang, versions(p.slug), local)
+        files[SITE / lang.folder / "news.xml"] = compose_feed(feed_entries(pub, all_slugs, local), "", lang)
+        if lang.indexable:
+            sitemap_posts += pub
+    files[NEWS] = translations.files.get(NEWS, news_page)  # with its language blocks filled in by i18n.py
     files[FEED] = new_feed(published, all_slugs)
-    files[SITEMAP] = new_sitemap(published, news_page)
+    files[SITEMAP] = new_sitemap(published, news_page, i18n.sitemap_entries(SITE, translations), sitemap_posts)
     return posts, published, files
 
 
 def stale_outputs(files):
     stale = [p for p, new in files.items() if not p.exists() or p.read_text(encoding="utf-8") != new]
     extra = [p for p in OUT.glob("*") if p not in files] if OUT.exists() else []
+    for lang in i18n.languages(SITE / "i18n"):
+        d = SITE / lang.folder
+        if d.exists():
+            extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in files]
     return stale, extra
 
 
@@ -624,8 +815,13 @@ def cmd_build(today):
         OUT.mkdir(exist_ok=True)
     elif OUT.exists():
         OUT.rmdir()
+    _, extra = stale_outputs(files)
+    for p in extra:
+        if p.is_file():
+            p.unlink()
     for p, new in files.items():
         if not p.exists() or p.read_text(encoding="utf-8") != new:
+            p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(new, encoding="utf-8")
     print(f"news: {len(published)} of {len(posts)} posts published as of {today.isoformat()}"
           + (f" (newest: {published[0].slug})" if published else ""))
@@ -679,7 +875,9 @@ def cmd_lint():
         if p.date in dates:
             problems.append(f"{where}: same publish date as {dates[p.date]}")
         dates[p.date] = where
-        if p.date.weekday() != 0:
+        if p.kind not in ("weekly", "announcement"):
+            problems.append(f"{where}: kind must be weekly or announcement, not {p.kind!r}")
+        elif p.kind == "weekly" and p.date.weekday() != 0:
             problems.append(f"{where}: {p.date} is not a Monday")
         r = Renderer(where, set(by_slug), set(by_slug))
         r.render(p.body)
@@ -700,9 +898,49 @@ def cmd_lint():
                 target = href.split("#")[0].strip("/")
                 if target and not any((SITE / c).exists() for c in (target, target + ".html", target + "/index.html")):
                     problems.append(f"{where}: {href}: no such page under website/")
+    for lang in news_languages():
+        problems += translation_problems(lang, posts)
     if problems:
         sys.exit("news lint:\n  " + "\n  ".join(problems))
-    print(f"news lint: {len(posts)} drafts OK")
+    print(f"news lint: {len(posts)} drafts OK, translations: "
+          + (", ".join(l.code for l in news_languages()) or "none"))
+
+
+def md_links(md):
+    return sorted(re.findall(r"\]\(([^)\s]+)\)", md))
+
+
+def md_code(md):
+    return sorted(re.findall(r"`[^`\n]+`", re.sub(r"```.*?```", "", md, flags=re.S))) + \
+        sorted(re.findall(r"```.*?```", md, flags=re.S))
+
+
+def translation_problems(lang, posts):
+    """Checks a translation against its English draft: up to date, same links and code, length, wording."""
+    problems = []
+    try:
+        local = load_translations(lang, posts)
+    except NewsError as e:
+        return [str(e)]
+    by_slug = {p.slug: p for p in posts}
+    for t in local:
+        en = by_slug[t.slug]
+        where = t.path.relative_to(ROOT)
+        if t.meta.get("source") != source_hash(en.path):
+            problems.append(f"{where}: source {t.meta.get('source')!r} is not the hash of {en.path.name} "
+                            f"({source_hash(en.path)}): the English draft changed; update the translation and its source")
+        if md_links(t.body) != md_links(en.body):
+            problems.append(f"{where}: links differ from {en.path.name}")
+        if md_code(t.body) != md_code(en.body):
+            problems.append(f"{where}: code spans or blocks differ from {en.path.name}")
+        n = word_count(t.body)
+        if not WORDS_TRANSLATED[0] <= n <= WORDS_TRANSLATED[1]:
+            problems.append(f"{where}: {n} words (want {WORDS_TRANSLATED[0]}-{WORDS_TRANSLATED[1]})")
+        for field, text in (("title", t.title), ("summary", t.summary), ("body", t.body), ("image_alt", t.image_alt)):
+            m = i18n.banned_match(text)
+            if m:
+                problems.append(f"{where}: {field} mentions {m.group(0)!r}")
+    return problems
 
 
 def main():
