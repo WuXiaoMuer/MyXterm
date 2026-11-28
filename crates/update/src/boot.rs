@@ -947,6 +947,7 @@ mod tests {
             update_to_130(&e, T0);
             let rec = read_installed(&e.layout).expect("rec");
             let kept = rec.items[0].1.clone();
+            let mut done = false;
             for _ in 0..2 {
                 let r = go_back_with(
                     &e.layout,
@@ -957,7 +958,9 @@ mod tests {
                     &mut |s| s == at,
                 );
                 if r.is_ok() {
-                    break; // this file system has no exchange, so `Settle` never happens
+                    // No exchange on this file system (Windows): `Settle` never happens, so nothing was killed.
+                    done = true;
+                    break;
                 }
                 assert_eq!(r, Err(SwapError::Killed), "{at:?}");
                 // The next start recovers the interrupted swap and keeps the records.
@@ -975,7 +978,10 @@ mod tests {
                 assert!(read_installed(&e.layout).is_some(), "{at:?}: records kept");
                 let _ = take_notice(&e.layout);
             }
-            go_back(&e.layout, &e.data, &rec, Back::Rollback, T0 + 120).expect("third try works");
+            if !done {
+                go_back(&e.layout, &e.data, &rec, Back::Rollback, T0 + 120)
+                    .expect("third try works");
+            }
             assert_eq!(version_of(&e.app).as_deref(), Some("1.2.4"), "{at:?}");
         }
         // An ordinary error (here: the journal can't be written) twice in a row also leaves the kept copy.
