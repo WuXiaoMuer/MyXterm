@@ -603,6 +603,19 @@ impl Workspace {
         });
         ws.tabs.push(Tab::Home);
         ws.activate(0, window, cx);
+        // Layout checks (like MYXTERM_WINDOW): MYXTERM_OPEN=updates opens the Updates tab at start, and
+        // MYXTERM_OPEN=updates-sheet also its restart sheet. UI only: nothing is checked, downloaded or installed.
+        match std::env::var("MYXTERM_OPEN").as_deref() {
+            Ok("updates") => ws.open_updates(window, cx),
+            Ok("updates-sheet") => {
+                ws.open_updates(window, cx);
+                ws.upd_sheet = Some(update_view::UpdateSheet {
+                    mode: update_view::SheetMode::Install,
+                    focus: crate::updates::SheetButton::InstallOnQuit,
+                });
+            }
+            _ => {}
+        }
         ws
     }
 
