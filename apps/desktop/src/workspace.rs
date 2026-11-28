@@ -3881,11 +3881,13 @@ impl Workspace {
         sub: String,
         enabled: bool,
     ) -> gpui::Stateful<gpui::Div> {
+        // The text column wraps inside the tile and the tile grows (lab finding: text ran past the border).
         focusable(div().id(id))
             .w(px(284.0))
             .max_w_full()
-            .h(px(72.0))
+            .min_h(px(72.0))
             .px_4()
+            .py_3()
             .flex()
             .items_center()
             .gap_3()
@@ -3897,15 +3899,18 @@ impl Workspace {
                 d.cursor_pointer()
                     .hover(|s| s.bg(c(color::RAISED)).border_color(c(color::BORDER)))
             })
-            .child(icon(
-                icon_name,
-                24.0,
-                if enabled {
-                    color::TEXT_SECONDARY
-                } else {
-                    color::TEXT_TERTIARY
-                },
-            ))
+            .child(
+                icon(
+                    icon_name,
+                    24.0,
+                    if enabled {
+                        color::TEXT_SECONDARY
+                    } else {
+                        color::TEXT_TERTIARY
+                    },
+                )
+                .flex_none(),
+            )
             // The text column may shrink below its text's width, so the subtitle wraps inside the tile (it spilled
             // past the right edge at ~700 px, owner report); two lines at most, the rest ends in "…".
             .child(
@@ -4331,9 +4336,10 @@ impl Workspace {
                                     cx.notify();
                                 }),
                             )
-                            // R3 C6: at most 420 wide; a spacer then pushes the actions flush with the grid.
+                            // R3 C6: at most 420 wide; a spacer then pushes the actions flush with the grid. At least
+                            // wide enough for the whole placeholder (it was cut to "Search saved sessio").
                             .flex_1()
-                            .min_w(px(180.0))
+                            .min_w(px(232.0))
                             .max_w(px(420.0))
                             .h(px(32.0))
                             .px_3()

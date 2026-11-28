@@ -1947,6 +1947,7 @@ impl Render for SessionEditor {
                     // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
                     .w(px(680.0))
                     .max_w(gpui::relative(0.94))
+                    .max_h(gpui::relative(0.94))
                     .bg(c(if theme::theme() == theme::Theme::Light {
                         color::SURFACE
                     } else {
@@ -1964,6 +1965,7 @@ impl Render for SessionEditor {
                     // Header
                     .child(
                         div()
+                            .flex_none()
                             .px_5()
                             .pt_4()
                             .pb_3()
@@ -1999,45 +2001,57 @@ impl Render for SessionEditor {
                                     .child(icon("close", 14.0, color::TEXT_TERTIARY)),
                             ),
                     )
-                    // Session type row
+                    // Everything between the header and the footer scrolls, so Save and Cancel stay visible
+                    // on a short window (owner finding: the buttons were cut off until the window was resized).
                     .child(
                         div()
-                            .mx_5()
-                            .p(px(2.0))
-                            .rounded(px(size::R_LG))
-                            .bg(c(if theme::theme() == theme::Theme::Light {
-                                color::HOVER
-                            } else {
-                                color::APP
-                            }))
-                            .flex()
-                            .gap(px(2.0))
-                            .children(KINDS.map(|k| self.type_tile(k, cx))),
-                    )
-                    .child(
-                        div()
-                            .mx_5()
-                            .mt(px(6.0))
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(kind_blurb(self.kind)),
-                    )
-                    // Basic settings: no inner panel (DES-007 §5.9), just the fields.
-                    .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
-                    // Settings pages
-                    .child(
-                        div()
-                            .px_5()
-                            .pt_3()
-                            .min_h(px(200.0))
+                            .id("ed-body")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
                             .flex()
                             .flex_col()
-                            .child(tabs)
-                            .child(self.page_body(cx)),
+                            // Session type row
+                            .child(
+                                div()
+                                    .mx_5()
+                                    .p(px(2.0))
+                                    .rounded(px(size::R_LG))
+                                    .bg(c(if theme::theme() == theme::Theme::Light {
+                                        color::HOVER
+                                    } else {
+                                        color::APP
+                                    }))
+                                    .flex()
+                                    .gap(px(2.0))
+                                    .children(KINDS.map(|k| self.type_tile(k, cx))),
+                            )
+                            .child(
+                                div()
+                                    .mx_5()
+                                    .mt(px(6.0))
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(kind_blurb(self.kind)),
+                            )
+                            // Basic settings: no inner panel (DES-007 §5.9), just the fields.
+                            .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
+                            // Settings pages
+                            .child(
+                                div()
+                                    .px_5()
+                                    .pt_3()
+                                    .min_h(px(200.0))
+                                    .flex()
+                                    .flex_col()
+                                    .child(tabs)
+                                    .child(self.page_body(cx)),
+                            ),
                     )
                     // Footer: preview / error, actions
                     .child(
                         div()
+                            .flex_none()
                             .mt_3()
                             .px_5()
                             .py_3()
