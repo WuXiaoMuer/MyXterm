@@ -13,6 +13,12 @@ license.workspace = true
 name = "myxterm"
 path = "src/main.rs"
 
+[features]
+default = ["update-checker"]
+# The network update checker (UPD-001). Flatpak builds use --no-default-features: Flatpak delivers updates and the
+# checker is compiled out (no network code for it in the binary).
+update-checker = ["myxterm-update/checker"]
+
 [dependencies]
 myxterm-terminal = { path = "../../crates/terminal" }
 myxterm-sessions = { path = "../../crates/sessions" }
@@ -26,6 +32,8 @@ myxterm-ssh = { path = "../../crates/ssh" }
 myxterm-sshterm = { path = "../../crates/sshterm" }
 myxterm-sessionlog = { path = "../../crates/sessionlog" }
 myxterm-highlight = { path = "../../crates/highlight" }
+myxterm-update = { path = "../../crates/update", default-features = false }
+serde_json = "1"
 # Only the queue types between the auth broker and the pane (runtime-agnostic channels).
 tokio = { version = "1.47", features = ["sync"] }
 zeroize = "1.7"

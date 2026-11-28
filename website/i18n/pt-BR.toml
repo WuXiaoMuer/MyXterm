@@ -4377,11 +4377,11 @@ fact = true
 src = "Your sessions and settings stay in a local folder on your computer; secrets are stored only in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service)."
 tgt = "As suas sessões e configurações ficam em uma pasta local no seu computador; os segredos são guardados somente no chaveiro do sistema (Keychain do macOS, Gerenciador de Credenciais do Windows, Secret Service do Linux)."
 
-[segments.0459e788cf4b]
+[segments.8972f834031e]
 pages = ["privacy"]
 fact = true
-src = '''A check for new versions is planned. It will ask for your consent first, then read signed release metadata from GitHub with no tracking (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>).'''
-tgt = '''Uma verificação de novas versões está planejada. Ela vai pedir o seu consentimento primeiro e depois ler metadados de release assinados no GitHub, sem rastreamento (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">design do sistema de atualização</a>).'''
+src = '''The check for new versions asks for your consent first and makes no network connection until you answer. Once on, it reads two small signed files (<code>latest.json</code> and its signature) from GitHub, or from myxterm.org if GitHub has none: no cookies, no identifiers, no version or system details, a generic user agent. GitHub sees your IP address, as with any download. It can be turned off at any time, and organisations can point it at their own mirror (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). Until the project's signing keys exist, released builds make no update check at all.'''
+tgt = '''A verificação de novas versões pede seu consentimento primeiro e não faz nenhuma conexão de rede até você responder. Depois de ativada, ela lê dois pequenos arquivos assinados (<code>latest.json</code> e sua assinatura) do GitHub, ou do myxterm.org se o GitHub não os tiver: sem cookies, sem identificadores, sem dados de versão ou do sistema, com um agente de usuário genérico. O GitHub vê seu endereço IP, como em qualquer download. Ela pode ser desativada a qualquer momento, e organizações podem apontá-la para o próprio espelho (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">design do sistema de atualização</a>). Enquanto as chaves de assinatura do projeto não existirem, as versões publicadas não verificam atualizações.'''
 
 [segments.ef0bb8401ab1]
 pages = ["privacy"]
