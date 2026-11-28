@@ -2,65 +2,57 @@
 
 Generated from the HTML pages of https://myxterm.org/ by scripts/website/llms.py. Each section is one page; the page URL is given under its heading. Screenshots, navigation and the live download buttons are left out.
 
-## Overview: One free app for SSH, SFTP, tunnels and serial consoles, on macOS, Linux and Windows
+## Overview: Free, open-source SSH and SFTP client for macOS, Linux and Windows
 
-URL: https://myxterm.org/ · Last updated: 2026-11-28
+URL: https://myxterm.org/
 
-MyXterm is a free, open-source (Apache-2.0) terminal, SSH and SFTP app for network, security and systems engineers, on macOS, Linux and Windows. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition. It is pre-alpha.
+Free and open source · Pre-alpha
 
-No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon) · Windows and Linux build in CI, not hand-tested.
+One app for terminals, SSH, SFTP, tunnels and serial consoles. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.
 
-### At a glance
+PRE-ALPHA Unsigned preview builds for some platforms, or build from source. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested.
 
-- **What**: Terminal, SSH, SFTP, tunnels, serial consoles, Telnet, mosh, RDP/VNC launchers and network tools in one desktop app
-- **For**: Network, security and systems engineers (NOC, SOC, SRE, sysadmins)
-- **Price**: 0. Free for everyone, no paid edition, no license keys, no account
-- **License**: [Apache-2.0](https://github.com/adramelech/MyXterm/blob/main/LICENSE)
-- **Platforms**: macOS, Windows, Linux. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested
-- **Status**: Pre-alpha. No signed release. Unsigned preview builds for some platforms, or build from source.
-- **Language**: Rust; the UI uses GPUI, the GPU UI framework of the Zed editor
-- **First commit**: 2026-11-27
-- **Source**: [github.com/adramelech/MyXterm](https://github.com/adramelech/MyXterm)
-- **Developer**: Pavel Stegnii
-- **Telemetry**: None. Secrets are stored only in the OS keychain
+Inside the app
 
-### Who it is for
+### Built for the work in front of you
 
-Network, security and systems engineers (NOC, SOC, SRE, sysadmins) spend all day in terminals, often on production devices. The tools they use are often Windows-only or paid. Some are slow or cluttered. Others are unsafe in small ways that cause outages: a file browser showing a different host from the terminal, the same MFA prompt twice, a frozen tab, chaos at 100 tabs. MyXterm is a free, open-source [alternative to MobaXterm](https://myxterm.org/mobaxterm-alternative) for that work, native on every desktop OS, including [Mac and Linux](https://myxterm.org/ssh-client-mac-linux). It imports MobaXterm, PuTTY, SecureCRT and OpenSSH sessions.
+Network, security and systems engineers work across terminals and production devices. MyXterm brings those connections into one desktop app.
 
-#### Safe by design
+01 / Hosts
 
-Every remote pane has an identity strip that can't be hidden: host, hops, environment. Production is marked by more than colour. Selecting a PROD host shows “Connect to PROD” in words, not only in colour. A changed host key is a hard stop, never “accept once”.
+#### Know where you are
 
-#### Fast
+Host cards show the address, hop chain and environment. Production is marked in words as well as colour.
 
-A GPU-rendered terminal built against a written [performance budget](https://github.com/adramelech/MyXterm/blob/main/docs/performance/PERFORMANCE_BUDGET.md). The design rule: an idle window draws no frames and runs no polling timers. Most budget numbers are targets and are not all measured yet.
+[Security model](https://myxterm.org/docs/security)
 
-#### Everywhere
+02 / Search
 
-One product on macOS, Windows and Linux, with platform conventions respected (`⌘` on macOS, `Ctrl+Shift` elsewhere).
+#### Find hosts quickly
 
-#### Yours
+The command palette searches hosts and commands. Selecting a production host says “Connect to PROD” in words.
 
-Local-first. No accounts, no telemetry, no cloud, works offline. Secrets live only in the OS keychain. [Privacy](https://myxterm.org/privacy)
+[What works today](https://myxterm.org/docs/features)
 
-### Principles
+03 / Terminal
 
-#### Free forever
+#### Scan the output
 
-Apache-2.0. No paid editions, premium features, license keys, subscriptions, ads, mandatory accounts or telemetry. Companies get every feature, enterprise ones included.
+Output highlighting marks errors, warnings and state changes in terminal logs. Session logging and highlighting are both partial against their full spec.
 
-#### Local-first
+[Terminal feature status](https://myxterm.org/docs/features)
 
-Your sessions live in a local store on your machine. No account, no mandatory cloud, works offline. Optional integrations (for example password-manager CLIs) stay optional.
+04 / Sessions
 
-#### Secrets only in the OS keychain
+#### Set up a connection
 
-Named credentials are stored in the macOS Keychain, Windows Credential Manager or Linux Secret Service. There is no plaintext fallback, ever. Secret fields are never shown again after you type them.
+The session editor shows type, environment and a live ssh command preview. A changed host key is a hard stop.
 
-#### Production safety
+[Read the security model](https://myxterm.org/docs/security)
 
-A PROD host is marked by a text tag everywhere it appears (STG and LAB too), not only by colour. Risky actions on PROD confirm with the host name, and Enter alone never confirms there. [Security model](https://myxterm.org/docs/security)
+### Choose a comfortable theme
+
+Dark, light and high-contrast themes are available in the app.
 
 ### What works today
 
@@ -114,18 +106,9 @@ on macOS; most items are partial against their full spec
 
 Progress is tracked per feature with acceptance criteria. Of 200 tracked features, 53 are partial, 1 is in progress and 146 are planned; none is counted as implemented or verified yet, because “verified” means its tests pass on every applicable platform. [Full feature status](https://myxterm.org/docs/features)
 
-### Screenshots
+### Try the preview
 
-Captured from the real app in demo mode on macOS (invented hosts on documentation addresses). These show local terminals; no remote-session capture is published yet.
-
-### How it's built
-
-- **Rust** throughout; the UI runs on [GPUI](https://github.com/zed-industries/zed), the GPU UI framework of the Zed editor.
-- Separate crates with typed interfaces: terminal, SSH, SFTP/files, FTP, tunnels, serial, telnet, vault, sessions, network tools. One session's crash never affects another.
-- Architecture decisions are recorded as [ADRs](https://github.com/adramelech/MyXterm/tree/main/docs/architecture/adr); every change passes a gate of fmt, clippy, tests, `cargo deny` and gitleaks.
-- Claude Code (Anthropic) writes the code. A second AI model, Fable, reviews design, architecture, security and performance at fixed gates, and its reviews are kept word for word in the repository. No human or third-party security audit has been done yet.
-
-[Contributing](https://myxterm.org/docs/contributing) · [Discussions](https://github.com/adramelech/MyXterm/discussions) · [Changelog](https://myxterm.org/docs/changelog) · [Report a security issue](https://myxterm.org/docs/security#report)
+MyXterm is pre-alpha. There is no signed release; unsigned preview builds are available for some platforms, or you can build from source.
 
 ### Short answers
 
@@ -136,57 +119,81 @@ Captured from the real app in demo mode on macOS (invented hosts on documentatio
 
 [All questions](https://myxterm.org/faq) · [Devlog](https://myxterm.org/news)
 
+### Project facts
+
+- **What**: Terminal, SSH, SFTP, tunnels, serial consoles, Telnet, mosh, RDP/VNC launchers and network tools in one desktop app
+- **For**: Network, security and systems engineers (NOC, SOC, SRE, sysadmins)
+- **Price**: 0. Free for everyone, no paid edition, no license keys, no account
+- **License**: [Apache-2.0](https://github.com/adramelech/MyXterm/blob/main/LICENSE)
+- **Platforms**: macOS, Windows, Linux. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested
+- **Status**: Pre-alpha. No signed release. Unsigned preview builds for some platforms, or build from source.
+- **Language**: Rust; the UI uses GPUI, the GPU UI framework of the Zed editor
+- **First commit**: 2026-11-27
+- **Source**: [github.com/adramelech/MyXterm](https://github.com/adramelech/MyXterm)
+- **Developer**: Pavel Stegnii
+- **Telemetry**: None. Secrets are stored only in the OS keychain
+
 ## FAQ: Frequently asked questions
 
-URL: https://myxterm.org/faq · Last updated: 2026-11-28
+URL: https://myxterm.org/faq
 
 MyXterm is a free, open-source (Apache-2.0) SSH, SFTP and terminal app for macOS, Linux and Windows. It is pre-alpha. Short, honest answers below. If yours is missing, ask in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) or [open an issue](https://github.com/adramelech/MyXterm/issues).
 
-### Is MyXterm free?
+### Price and licence
+
+#### Is MyXterm free?
 
 Yes, and it will stay free forever. MyXterm is open source under the Apache License 2.0. There is no paid edition, no premium feature, no license key, no subscription and no ads. Companies get every feature, enterprise ones included.
 
-### Which platforms does it run on?
+### Platforms and download
+
+#### Which platforms does it run on?
 
 macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Windows and Linux builds compile and pass CI but have not been tested by hand yet, and Intel Macs have not been checked.
 
-### Can it import my MobaXterm sessions?
-
-Yes. File, Import MobaXterm Sessions reads a .mxtsessions export or MobaXterm.ini and imports SSH sessions with their folders. Other session types are skipped and counted. It never reads saved passwords. PuTTY, SecureCRT, Royal TS and OpenSSH config imports exist too. MyXterm is not affiliated with Mobatek or MobaXterm.
-
-### Is there a MobaXterm for Mac or Linux?
-
-MobaXterm itself is a Windows program made by Mobatek; as of 2026-11-27 its changelog points macOS and Linux users to Wine, PlayOnMac or CrossOver. MyXterm is a separate open-source project, not affiliated with Mobatek, that runs natively on macOS and Linux as well as Windows and can import MobaXterm session files.
-
-### Where are my passwords and keys stored?
-
-Only in your operating system's keychain: the macOS Keychain, Windows Credential Manager or the Linux Secret Service. There is no plaintext fallback. Optionally a credential can come from 1Password, Bitwarden or KeePassXC through their command-line tools, fetched only when needed and never cached.
-
-### Does MyXterm collect telemetry?
-
-No. There is no telemetry, no account and no cloud service, and it works offline. A planned update check will ask for your consent first, then look for new versions on GitHub using signed metadata and no tracking.
-
-### Is it ready to use?
+#### Is it ready to use?
 
 Not as a finished product. MyXterm is pre-alpha. No signed release. Unsigned preview builds for some platforms, or build from source. Most features work but are partial against their full specification. Do not rely on unsigned preview builds for production work.
 
-### Where can I download it?
+#### Where can I download it?
 
 From the [download page](https://myxterm.org/download), which links to files on [GitHub Releases](https://github.com/adramelech/MyXterm/releases). Today those are unsigned preview builds for some platforms; you can also build from source with Rust 1.100 using `cargo run --release -p myxterm-desktop`.
 
-### How does it protect production hosts?
+### Security and privacy
+
+#### Where are my passwords and keys stored?
+
+Only in your operating system's keychain: the macOS Keychain, Windows Credential Manager or the Linux Secret Service. There is no plaintext fallback. Optionally a credential can come from 1Password, Bitwarden or KeePassXC through their command-line tools, fetched only when needed and never cached.
+
+#### Does MyXterm collect telemetry?
+
+No. There is no telemetry, no account and no cloud service, and it works offline. A planned update check will ask for your consent first, then look for new versions on GitHub using signed metadata and no tracking.
+
+#### How does it protect production hosts?
 
 By marking production in words and asking again before risky actions. Every remote pane has an identity strip with the host, hops and environment that cannot be hidden. PROD is marked by a text tag and a band, not only by colour. Risky actions on PROD, such as closing a live session, overwriting or deleting a remote file, or reconnecting, ask again and never confirm on Enter alone. A changed host key is a hard stop.
 
-### Who makes it?
+### Moving from other tools
 
-Pavel Stegnii develops MyXterm. Claude Code (Anthropic) writes the code. A second AI model, Fable, reviews design, architecture, security and performance at fixed gates, and its reviews are kept word for word in the repository. No human or third-party security audit has been done yet. Contributions are welcome under a DCO sign-off; questions and ideas go to [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
+#### Can it import my MobaXterm sessions?
+
+Yes. File, Import MobaXterm Sessions reads a .mxtsessions export or MobaXterm.ini and imports SSH sessions with their folders. Other session types are skipped and counted. It never reads saved passwords. PuTTY, SecureCRT, Royal TS and OpenSSH config imports exist too. MyXterm is not affiliated with Mobatek or MobaXterm.
+
+#### Is there a MobaXterm for Mac or Linux?
+
+MobaXterm itself is a Windows program made by Mobatek; as of 2026-11-27 its changelog points macOS and Linux users to Wine, PlayOnMac or CrossOver. MyXterm is a separate open-source project, not affiliated with Mobatek, that runs natively on macOS and Linux as well as Windows and can import MobaXterm session files.
+
+#### Who makes it?
+
+Pavel Stegnii develops MyXterm. No human or third-party security audit has been done yet. Contributions are welcome under a DCO sign-off; questions and ideas go to [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
 
 [Download](https://myxterm.org/download) · [MyXterm vs MobaXterm](https://myxterm.org/mobaxterm-alternative) · [Security model](https://myxterm.org/docs/security)
 
 ## Features and status
 
-URL: https://myxterm.org/docs/features · Last updated: 2026-11-28
+URL: https://myxterm.org/docs/features
+
+Docs menu
 
 Sources: [README.md](https://github.com/adramelech/MyXterm/blob/main/README.md) (what works today), [docs/PROJECT_STATUS.md](https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md) (generated numbers) and [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) (every feature, with acceptance criteria), rendered at commit `6fb53aa`. The repository is always more current than this page.
 
@@ -261,9 +268,11 @@ Open an area to see its features.
 
 ## Security model
 
-URL: https://myxterm.org/docs/security · Last updated: 2026-11-28
+URL: https://myxterm.org/docs/security
 
-Sources: the engineering constitution [CLAUDE.md](https://github.com/adramelech/MyXterm/blob/main/CLAUDE.md) (§2, §3, §5), [docs/design/UI_SPEC.md](https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md) §3 and §5, [SECURITY.md](https://github.com/adramelech/MyXterm/blob/main/SECURITY.md) and the [changelog](https://myxterm.org/docs/changelog), rendered at commit `6fb53aa`.
+Docs menu
+
+Sources: the project engineering guide (§2, §3, §5), [docs/design/UI_SPEC.md](https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md) §3 and §5, [SECURITY.md](https://github.com/adramelech/MyXterm/blob/main/SECURITY.md) and the [changelog](https://myxterm.org/docs/changelog), rendered at commit `6fb53aa`.
 
 MyXterm stores secrets only in the OS keychain, never accepts a changed host key silently, binds listeners to loopback by default and marks production hosts in words. It is pre-alpha and has had no human or third-party security audit.
 
@@ -292,7 +301,7 @@ From UI_SPEC §5. Always on for a PROD pane: a `PROD` text tag in the strip, tab
 - multi-line paste always confirmed; right-click paste off
 - excluded from broadcast unless ticked; no auto-reconnect; no auto-connect on restore
 - close confirms with the host name; save, delete, overwrite and chmod confirm host and path
-- snippets go through a preview; monitoring and AI off unless opted in per folder
+- snippets go through a preview; monitoring off unless opted in per folder
 - first use of a host key has no default button
 - optional input lock / observe mode
 
@@ -316,7 +325,7 @@ From the changelog; most of these are partial against their full spec.
 
 ### How it is checked
 
-Every change passes `scripts/gate.sh`: fmt, clippy with warnings as errors, tests, `cargo deny` (licences, advisories, sources) and gitleaks (secrets). A second AI model, Fable, reviews security-relevant work at fixed gates (SSH, SFTP/transfers, vault, threat model, release readiness, any critical finding); its reviews are kept word for word in [docs/reviews](https://github.com/adramelech/MyXterm/tree/main/docs/reviews). No human or third-party security audit has been done yet.
+Every change passes `scripts/gate.sh`: fmt, clippy with warnings as errors, tests, `cargo deny` (licences, advisories, sources) and gitleaks (secrets). No human or third-party security audit has been done yet.
 
 ### Reporting a vulnerability
 
@@ -328,7 +337,7 @@ Acknowledgement within **3 business days**, an initial assessment within **10 bu
 
 ## Comparison with MobaXterm: An open-source alternative to MobaXterm for macOS, Linux and Windows
 
-URL: https://myxterm.org/mobaxterm-alternative · Last updated: 2026-11-28
+URL: https://myxterm.org/mobaxterm-alternative
 
 MyXterm is a free (Apache-2.0), open-source SSH, SFTP and terminal app for people who work in terminals all day, currently pre-alpha. It runs natively on Mac and Linux as well as Windows and imports MobaXterm sessions. This page compares the two from public sources, including where MyXterm is behind.
 
@@ -397,9 +406,13 @@ An opt-in import of MobaXterm saved passwords (with your master password, straig
 
 ## Download and build: Download MyXterm
 
-URL: https://myxterm.org/download · Last updated: 2026-11-28
+URL: https://myxterm.org/download
+
+Pre-alpha. No signed release; unsigned preview builds for some platforms, or build from source.
 
 MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is pre-alpha: there is no signed release yet. The buttons below read the [GitHub Releases](https://github.com/adramelech/MyXterm/releases) of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.
+
+### Before you run it
 
 **No signed release. Unsigned preview builds for some platforms, or build from source.** MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled “Download unsigned preview”. Builds are **unsigned** (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts.
 
@@ -441,7 +454,9 @@ More detail (data locations, build profiles, the developer gate): [Getting start
 
 ## Getting started: build from source
 
-URL: https://myxterm.org/docs/getting-started · Last updated: 2026-11-28
+URL: https://myxterm.org/docs/getting-started
+
+Docs menu
 
 Source: [docs/BUILD_GUIDE.md](https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md) and the README, rendered at commit `6fb53aa`.
 

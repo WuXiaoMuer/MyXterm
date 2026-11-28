@@ -297,9 +297,9 @@ def updated(wrap):
 def build_llms():
     t, wrap = load("index.html")
     lede = text(find(wrap, lambda n: "lede" in n.attrs.get("class", "").split()))
-    strip = strip_text(find(wrap, lambda n: "strip" in n.attrs.get("class", "").split()))
+    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("PRE-ALPHA ")
     out = ["# MyXterm", "", "> " + lede, "",
-           f"Status (as of {updated(wrap)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
+           f"Status (as of {updated(t.root)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
            "affiliated with Mobatek or MobaXterm.", "",
            f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", ""]

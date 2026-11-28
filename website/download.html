@@ -6,8 +6,8 @@
   <title>Download MyXterm for Windows, macOS and Linux (preview builds)</title>
   <meta name="description" content="Get MyXterm for Windows, macOS and Linux. Pre-alpha: unsigned preview builds when available, with SHA-256 for every file, or build from source in three commands.">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -34,8 +34,6 @@
       <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-          <li><a href="/">Overview</a></li>
-          <li><a href="/download" aria-current="page">Download</a></li>
           <li><a href="/docs/">Docs</a></li>
           <li><a href="/mobaxterm-alternative">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
@@ -43,17 +41,15 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <a class="header-download" href="/download" aria-current="page">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">Devlog</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <h1>Download MyXterm</h1>
-      <p class="updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
-      <p class="lede">MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is pre-alpha: there is no signed release yet. The buttons below read the <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.</p>
-      <div class="callout" role="note">
-        <p><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download unsigned preview</q>. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts.</p>
-      </div>
-
+      
+      <p class="lede">Pre-alpha. No signed release; unsigned preview builds for some platforms, or build from source.</p>
       <p id="release-status" class="strip" role="status" aria-live="polite"><span>Checking GitHub Releases&hellip;</span></p>
       <noscript><p class="callout">This page reads the release list with JavaScript. Without it, every file is on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>, or <a href="#build">build from source</a>.</p></noscript>
 
@@ -88,6 +84,12 @@
           <p class="small all-files"><a href="https://github.com/adramelech/MyXterm/releases">All files on GitHub Releases</a></p>
         </section>
       </div>
+      <p class="lede">MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is pre-alpha: there is no signed release yet. The buttons below read the <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.</p>
+      <h2 id="before-run">Before you run it</h2>
+      <div class="callout" role="note">
+        <p><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download unsigned preview</q>. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts.</p>
+      </div>
+
       <p class="small muted" id="checksums">When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell).</p>
 
       <h2 id="preview">Unsigned CI preview builds</h2>
@@ -152,6 +154,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>
   </footer>
 </body>
