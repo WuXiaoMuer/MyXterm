@@ -28,6 +28,9 @@ fn sidebar_w(window: &Window) -> f32 {
     (f32::from(window.viewport_size().width) * 0.3).clamp(200.0, SIDEBAR_W)
 }
 const ROW_H: f32 = 28.0;
+/// APP_REVIEW_R1 #9: room under the Hosts page's last card row or list row, so the fixed 24 px status bar never
+/// cuts it (16-24 px asked; one spacer element, so it counts in the scroll extent whatever the padding rules).
+const HOME_SCROLL_END: f32 = 24.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
@@ -3851,7 +3854,6 @@ impl Workspace {
             .min_h_0()
             .overflow_y_scroll()
             .px_6()
-            .pb_8()
             .flex()
             .flex_col();
         if total == 0 {
@@ -3900,7 +3902,7 @@ impl Workspace {
                 .w_full()
                 .max_w(px(960.0))
                 .px_6()
-                .pb_4()
+                .pb(px(HOME_SCROLL_END))
                 .pt_3()
                 .flex()
                 .flex_col()
@@ -3959,6 +3961,9 @@ impl Workspace {
             body = body.child(
                 div()
                     .pt(px(ROW_H))
+                    // A section in a scrolling column never shrinks under its cards (they would overflow it and
+                    // the scroll extent would stop short of the last row).
+                    .flex_none()
                     .flex()
                     .flex_col()
                     .gap_3()
@@ -3966,8 +3971,8 @@ impl Workspace {
                     .child(grid),
             );
         }
-        // ENV_COLOUR_R1 §5.6: one grid gap of scroll room under the last row, so the status bar never clips it.
-        body = body.child(div().h(px(12.0)).flex_none());
+        // ENV_COLOUR_R1 §5.6, APP_REVIEW_R1 #9: scroll room under the last row, so the status bar never clips it.
+        body = body.child(div().h(px(HOME_SCROLL_END)).flex_none());
 
         self.home_frame(body.into_any_element(), total, focused, &f, cx)
             .into_any_element()
