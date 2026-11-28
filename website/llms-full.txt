@@ -384,7 +384,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 
 | Area | MobaXterm (per Mobatek, 2026-11-27) | MyXterm |
 |---|---|---|
-| Platforms | A Windows application; its changelog mentions running it on macOS or Linux through Wine, PlayOnMac or CrossOver. [changelog v20.4, v21.0](https://mobaxterm.mobatek.net/download-home-edition.html) | Native on macOS, Windows and Linux. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not tested by hand yet [partial] `APP-001` |
+| Platforms | A Windows application; its changelog mentions running it on macOS or Linux through Wine, PlayOnMac or CrossOver. [changelog v20.4, v21.0](https://mobaxterm.mobatek.net/download-home-edition.html) | Native on macOS, Windows and Linux. Developed and run on macOS (Apple silicon); a Windows preview started on a clean Windows Server 2022; Linux builds in CI, not tested by hand yet [partial] `APP-001` |
 | Price and editions | Free Home edition with stated limits (12 saved sessions, 2 SSH tunnels, 4 macros); paid Professional edition per user. [download page](https://mobaxterm.mobatek.net/download.html) | Free for everyone, forever. One edition, no caps, no license keys, no account |
 | Licence | Mobatek's licence terms; Home edition for one user per copy. [licence page](https://mobaxterm.mobatek.net/license.html) | Open source, Apache-2.0 |
 | Releases | Installer and portable editions. [download page](https://mobaxterm.mobatek.net/download.html) | No signed release. Unsigned preview builds for some platforms, or build from source. Installers and packages [partial] `APP-102`; portable mode [planned] `APP-101` |
