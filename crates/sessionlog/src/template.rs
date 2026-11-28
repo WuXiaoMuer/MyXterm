@@ -138,9 +138,17 @@ pub fn expand(
     let mut out = PathBuf::new();
     let mut kept = 0usize;
     for p in &pieces {
-        let s = sanitize_piece(p, os);
+        let mut s = sanitize_piece(p, os);
         if s.is_empty() || s == "." || s == ".." {
             continue;
+        }
+        // Defence in depth: the piece must be exactly one plain name on the OS this runs on, whatever rules were
+        // asked for (Unix rules keep `C:`, which a Windows host reads as a drive; CI windows-latest).
+        if !is_one_normal_component(&s) {
+            s = sanitize_piece(&s, Os::Windows);
+            if s.is_empty() || !is_one_normal_component(&s) {
+                continue;
+            }
         }
         out.push(s);
         kept += 1;
@@ -150,6 +158,11 @@ pub fn expand(
     }
     debug_assert!(out.components().all(|c| matches!(c, Component::Normal(_))));
     Ok(out)
+}
+
+fn is_one_normal_component(piece: &str) -> bool {
+    let mut c = std::path::Path::new(piece).components();
+    matches!((c.next(), c.next()), (Some(Component::Normal(_)), None))
 }
 
 /// A value inside one piece: its separators are not folders, so they become `_` here already.
