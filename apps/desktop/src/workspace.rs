@@ -35,6 +35,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 mod command_bar;
 #[path = "settings_page.rs"]
 mod settings_page;
+#[path = "sidebar_tree.rs"]
+mod sidebar_tree;
 #[path = "toasts.rs"]
 pub(crate) mod toasts;
 use command_bar::MENU_IDS;
@@ -172,16 +174,6 @@ impl Tab {
 struct QuickConnectBox {
     input: Entity<TextInput>,
     error: Option<String>,
-}
-
-/// One visible row of the Sessions tree.
-#[derive(Clone)]
-enum Row {
-    Group(&'static str, usize),
-    /// Full folder path (the row shows its last component).
-    Folder(Vec<String>, usize),
-    Local,
-    Session(Box<Entry>, usize),
 }
 
 /// A saved session being dragged in the sidebar (drop it on a folder, or on SAVED for the top level).
@@ -327,6 +319,8 @@ pub struct Workspace {
     side_filter: Entity<TextInput>,
     home_filter: Entity<TextInput>,
     selected: Option<String>,
+    /// The Sessions tree: index, visible rows, cursor, collapse state (sidebar_tree.rs).
+    tree: sidebar_tree::TreeState,
     _subs: Vec<Subscription>,
 }
 
@@ -486,6 +480,7 @@ impl Workspace {
             side_filter: side_filter.clone(),
             home_filter: home_filter.clone(),
             selected: None,
+            tree: sidebar_tree::TreeState::new(&settings, cx),
             _subs: Vec::new(),
         };
         apply_theme(ws.theme_choice, window);
@@ -1856,72 +1851,6 @@ impl Workspace {
         store.add(e).map_err(|e| e.to_string())
     }
 
-    /// Visible rows of the tree, filtered.
-    fn rows(&self) -> Vec<Row> {
-        let mut rows = Vec::new();
-        let f = self.filter.trim();
-        let fl = f.to_lowercase();
-        if f.is_empty() || "local terminal".contains(&fl) || shell_name().contains(&fl) {
-            rows.push(Row::Group("LOCAL", 0));
-            rows.push(Row::Local);
-        }
-        let mut saved: Vec<&Entry> = self
-            .store
-            .as_ref()
-            .map(|s| s.entries().iter().filter(|e| e.matches(f)).collect())
-            .unwrap_or_default();
-        let favs: Vec<&Entry> = saved.iter().copied().filter(|e| e.favorite).collect();
-        if !favs.is_empty() {
-            rows.push(Row::Group("FAVORITES", favs.len()));
-            for e in favs {
-                rows.push(Row::Session(Box::new(e.clone()), 0));
-            }
-        }
-        if !saved.is_empty() || f.is_empty() {
-            rows.push(Row::Group("SAVED", saved.len()));
-            saved.sort_by(|a, b| {
-                a.folder
-                    .cmp(&b.folder)
-                    .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-            });
-            let mut last_folder: Vec<String> = Vec::new();
-            for e in saved {
-                // Emit folder headers where the path changes (nested folders indent one level each).
-                for (depth, part) in e.folder.iter().enumerate() {
-                    if last_folder.get(depth) != Some(part) {
-                        rows.push(Row::Folder(e.folder[..=depth].to_vec(), depth));
-                    }
-                }
-                last_folder = e.folder.clone();
-                rows.push(Row::Session(Box::new(e.clone()), e.folder.len()));
-            }
-        }
-        let imported: Vec<&Entry> = self.imported.iter().filter(|e| e.matches(f)).collect();
-        if !imported.is_empty() {
-            rows.push(Row::Group("~/.ssh/config", imported.len()));
-            for e in imported {
-                rows.push(Row::Session(Box::new(e.clone()), 0));
-            }
-        }
-        rows
-    }
-
-    fn selectable(rows: &[Row]) -> Vec<String> {
-        let mut ids: Vec<String> = Vec::new();
-        for r in rows {
-            let id = match r {
-                Row::Local => "local".to_string(),
-                Row::Session(e, _) => e.id.clone(),
-                _ => continue,
-            };
-            // A favorite is listed twice (FAVORITES + its folder); keyboard navigation visits it once.
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        ids
-    }
-
     fn open_selected(&mut self, force_new: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.selected.clone() else {
             return;
@@ -1952,9 +1881,9 @@ impl Workspace {
                 input.update(cx, |i, cx| i.set_text(&f, cx));
             }
         }
-        let ids = Self::selectable(&self.rows());
-        if !self.filter.is_empty() && !self.selected.as_ref().is_some_and(|s| ids.contains(s)) {
-            self.selected = ids.into_iter().next();
+        if !self.filter.is_empty() && !self.cursor_visible() {
+            let first = self.first_match();
+            self.set_cursor(first);
         }
         cx.notify();
     }
@@ -1966,11 +1895,6 @@ impl Workspace {
         if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
             return;
         }
-        let ids = Self::selectable(&self.rows());
-        let pos = self
-            .selected
-            .as_ref()
-            .and_then(|s| ids.iter().position(|i| i == s));
         match k.key.as_str() {
             "escape" => {
                 if self.filter.is_empty() {
@@ -1980,12 +1904,8 @@ impl Workspace {
                 }
             }
             "enter" => self.open_selected(k.modifiers.shift, window, cx),
-            "down" => {
-                self.selected = ids
-                    .get(pos.map_or(0, |p| (p + 1).min(ids.len().saturating_sub(1))))
-                    .cloned()
-            }
-            "up" => self.selected = ids.get(pos.map_or(0, |p| p.saturating_sub(1))).cloned(),
+            // Down hands the keyboard to the tree (R1 §1.8): Left/Right stay with the caret here.
+            "down" => self.enter_tree(window, cx),
             _ => return,
         }
         cx.stop_propagation();
@@ -2028,125 +1948,8 @@ impl Workspace {
 
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let filter_focused = self.filter_focus.is_focused(window);
-        let rows = self.rows();
         let total = self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
-        let mut list = div()
-            .id("session-tree")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .pb_2();
-        for (i, row) in rows.into_iter().enumerate() {
-            list = list.child(match row {
-                Row::Group(label, count) => div()
-                    .id(("group-row", i))
-                    .when(label == "SAVED", |d| {
-                        d.drag_over::<DraggedSession>(|s, _, _, _| s.bg(c(color::SELECTED)))
-                            .on_drop(cx.listener(|ws, d: &DraggedSession, _, cx| {
-                                ws.move_session(&d.id, &[], cx)
-                            }))
-                    })
-                    .h(px(24.0))
-                    .flex_none()
-                    .mt(px(if i == 0 { 8.0 } else { 12.0 }))
-                    .px(px(14.0))
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .text_size(px(size::UI_SECONDARY))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .child(match label {
-                        "LOCAL" => "Local",
-                        "SAVED" => "Saved",
-                        "FAVORITES" => "Favorites",
-                        other => other,
-                    })
-                    .when(label.starts_with('~'), |d| {
-                        d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
-                    })
-                    .when(count > 0 && label != "SAVED", |d| {
-                        d.child(
-                            div()
-                                .ml_auto()
-                                .font_family(theme::MONO_FONT)
-                                .child(count.to_string()),
-                        )
-                    })
-                    .into_any_element(),
-                Row::Folder(path, depth) => div()
-                    .id(("folder-row", i))
-                    .h(px(ROW_H))
-                    .flex_none()
-                    .mx(px(6.0))
-                    .rounded(px(size::R_MD))
-                    .hover(|s| s.bg(c(color::HOVER)))
-                    .on_mouse_down(MouseButton::Right, {
-                        let path = path.clone();
-                        cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
-                            ws.open_menu(MenuTarget::Folder(path.clone()), ev.position, cx)
-                        })
-                    })
-                    .drag_over::<DraggedSession>(|s, _, _, _| {
-                        s.bg(c(color::SELECTED))
-                            .border_1()
-                            .border_color(c(color::ACCENT))
-                    })
-                    .on_drop({
-                        let path = path.clone();
-                        cx.listener(move |ws, d: &DraggedSession, _, cx| {
-                            ws.move_session(&d.id, &path, cx)
-                        })
-                    })
-                    .pl(px(8.0 + 14.0 * depth as f32))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(color::TEXT_SECONDARY))
-                    .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(path.last().cloned().unwrap_or_default()),
-                    )
-                    .child(
-                        div()
-                            .pr_2()
-                            .text_size(px(size::UI_SECONDARY))
-                            .font_weight(FontWeight::NORMAL)
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(
-                                self.store
-                                    .as_ref()
-                                    .map_or(0, |st| {
-                                        st.entries()
-                                            .iter()
-                                            .filter(|e| e.folder.starts_with(&path))
-                                            .count()
-                                    })
-                                    .to_string(),
-                            ),
-                    )
-                    .into_any_element(),
-                Row::Local => self.session_row(
-                    i,
-                    "local".into(),
-                    shell_name(),
-                    crate::platform::local_label().into(),
-                    None,
-                    0,
-                    cx,
-                ),
-                Row::Session(e, depth) => {
-                    let env = e.environment.clone();
-                    self.session_row(i, e.id.clone(), e.name.clone(), e.label(), env, depth, cx)
-                }
-            });
-        }
+        let list = self.tree_list(cx);
         let has_filter = !self.filter.is_empty();
         div()
             .w(px(sidebar_w(window)))
@@ -2261,120 +2064,6 @@ impl Workspace {
                 ),
             )
             .child(list)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn session_row(
-        &self,
-        i: usize,
-        id: String,
-        name: String,
-        detail: String,
-        env: Option<String>,
-        depth: usize,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
-        let selected = self.selected.as_deref() == Some(id.as_str());
-        let open_dot = id != "local" && self.is_open(&id);
-        // Only saved sessions move between folders (~/.ssh/config entries are read-only).
-        let draggable = self.store.as_ref().is_some_and(|s| s.get(&id).is_some());
-        let click_id = id.clone();
-        let indent = 8.0 + 14.0 * depth as f32 + if depth > 0 { 4.0 } else { 0.0 };
-        // DES-007 §5.4: the address only when it fits whole-ish next to the name (no "me@192…" stubs; the address
-        // is on the card, in the tooltip and in the editor). Estimated from character counts: rows don't re-layout.
-        let room = SIDEBAR_W
-            - 12.0
-            - indent
-            - 16.0
-            - 8.0
-            - name.chars().count() as f32 * 7.4
-            - if env.is_some() { 44.0 } else { 0.0 }
-            - if open_dot { 14.0 } else { 0.0 };
-        let show_detail = room >= 96.0 && detail.chars().count() as f32 * 7.2 <= room;
-        let tip = format!("{name}  {detail}");
-        div()
-            .id(("session-row", i))
-            .relative()
-            .h(px(ROW_H))
-            .flex_none()
-            .mx(px(6.0))
-            .pl(px(indent))
-            .pr_2()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .rounded(px(size::R_MD))
-            .tooltip(crate::files_panel::tip(tip, &[]))
-            .when(selected, |d| d.bg(c(color::SELECTED)))
-            .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
-            .cursor_pointer()
-            .when(draggable, |d| {
-                d.on_drag(
-                    DraggedSession {
-                        id: id.clone(),
-                        name: name.clone(),
-                    },
-                    |v, _, _, cx| cx.new(|_| DragChip(v.name.clone())),
-                )
-            })
-            .when(id != "local", |d| {
-                let id = id.clone();
-                d.on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
-                        ws.selected = Some(id.clone());
-                        ws.open_menu(MenuTarget::Session(id.clone()), ev.position, cx)
-                    }),
-                )
-            })
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
-                    ws.selected = Some(click_id.clone());
-                    if ev.click_count >= 2 {
-                        ws.open_selected(ev.modifiers.shift, window, cx);
-                    } else {
-                        window.focus(&ws.filter_focus, cx);
-                    }
-                    cx.notify();
-                }),
-            )
-            .child(icon(
-                match self.entry_by_id(&id).map(|e| e.kind) {
-                    _ if id == "local" => "terminal",
-                    Some(k) => kind_icon(k),
-                    None => "server",
-                },
-                16.0,
-                color::TEXT_TERTIARY,
-            ))
-            .child(
-                div()
-                    .when(!show_detail, |d| d.flex_1())
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_color(c(color::TEXT))
-                    .when(selected, |d| d.font_weight(FontWeight::MEDIUM))
-                    .child(name),
-            )
-            .when(show_detail, |d| {
-                d.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .font_family(theme::MONO_FONT)
-                        .text_size(px(size::CAPTION))
-                        .text_color(c(color::TEXT_TERTIARY))
-                        .child(detail),
-                )
-            })
-            .when_some(env, |d, env| d.child(env_plate(&env, false)))
-            .when(open_dot, |d| d.child(dot(color::OK)))
-            .into_any_element()
     }
 
     fn tab_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2757,6 +2446,7 @@ impl Render for Workspace {
         if let Some(text) = self.info.take() {
             self.push_toast(text, cx);
         }
+        self.refresh_tree();
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
             Some(Tab::Settings) => Some(self.settings_page(cx)),
@@ -2937,6 +2627,10 @@ impl Render for Workspace {
                 }
             }))
             .on_action(cx.listener(|ws, _: &SessionActions, window, cx| {
+                // Shift+F10 in the tree: the cursor row's menu (folders too, R1 §1.8), anchored at the row.
+                if ws.tree.focus.is_focused(window) && ws.open_cursor_menu(window, cx) {
+                    return;
+                }
                 // Keyboard / menu-bar route to the same menu a right-click opens (shown beside the sidebar).
                 if let Some(id) = ws.selected.clone().filter(|id| id != "local") {
                     let at = gpui::point(px(sidebar_w(window) - 24.0), px(ws.bar_height() + 120.0));
@@ -2988,6 +2682,7 @@ impl Render for Workspace {
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.rename_box(cx), |d, r| d.child(r))
             .when_some(self.close_box(cx), |d, b| d.child(b))
+            .children(self.tree_confirm_box(cx))
             .when_some(self.palette_box(cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
             .children(self.toast_stack(cx))
@@ -4446,6 +4141,7 @@ impl Workspace {
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
             recent: self.recent.clone(),
+            collapsed_folders: self.tree.collapsed_for_settings(),
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
@@ -4511,25 +4207,6 @@ impl Workspace {
             confirm_delete: false,
         });
         cx.notify();
-    }
-
-    fn open_folder_all(&mut self, path: &[String], window: &mut Window, cx: &mut Context<Self>) {
-        let ids = self
-            .store
-            .as_ref()
-            .map(|s| s.in_folder(path))
-            .unwrap_or_default();
-        for id in ids.iter().take(50) {
-            if let Some(e) = self.entry_by_id(id).cloned() {
-                self.open_entry(&e, false, window, cx);
-            }
-        }
-        if ids.len() > 50 {
-            self.info = Some(format!(
-                "Opened the first 50 of {} sessions in this folder.",
-                ids.len()
-            ));
-        }
     }
 
     fn menu_item(
@@ -5093,11 +4770,15 @@ impl Workspace {
                                 "enter" => {
                                     if let Some((path, input)) = ws.rename.take() {
                                         let name = input.read(cx).text();
-                                        if let Some(store) = ws.store.as_mut()
-                                            && let Err(e) = store.rename_folder(&path, &name)
-                                        {
-                                            ws.banner =
-                                                Some(format!("Couldn't rename the folder: {e}"));
+                                        if let Some(store) = ws.store.as_mut() {
+                                            match store.rename_folder(&path, &name) {
+                                                Err(e) => {
+                                                    ws.banner = Some(format!(
+                                                        "Couldn't rename the folder: {e}"
+                                                    ))
+                                                }
+                                                Ok(_) => ws.folder_renamed(&path, name.trim()),
+                                            }
                                         }
                                     }
                                     ws.activate(ws.active, window, cx);

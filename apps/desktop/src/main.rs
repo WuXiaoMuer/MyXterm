@@ -22,6 +22,7 @@ mod reconnect;
 mod remote_desktop;
 mod secure_input;
 mod session_editor;
+mod session_tree;
 mod shells;
 mod ssh_tab;
 mod terminal_view;
@@ -88,7 +89,8 @@ actions!(
         ToggleCommandBarLabels,
         ShowCommandBar,
         ReconnectDropped,
-        OpenSettings
+        OpenSettings,
+        FocusSessionFilter
     ]
 );
 
@@ -139,6 +141,12 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
+        // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
+        KeyBinding::new(
+            k("cmd-f", "ctrl-shift-f"),
+            FocusSessionFilter,
+            Some("SessionTree"),
+        ),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
         KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
         // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).

@@ -32,6 +32,10 @@ pub struct Settings {
     /// without SFTP (switches, routers) keep it closed and quiet.
     #[serde(default = "yes")]
     pub files_auto_open: bool,
+    /// Sessions-tree folders the user collapsed (paths). View state is per user and machine, never in
+    /// `sessions.toml` (SESSION_TREE_R1 §1.1). `None` until the user first collapses or expands a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collapsed_folders: Option<Vec<Vec<String>>>,
 }
 
 /// How many recent sessions the Hosts page shows.
@@ -56,6 +60,7 @@ impl Default for Settings {
             command_bar_labels: true,
             files_auto_open: true,
             recent: Vec::new(),
+            collapsed_folders: None,
         }
     }
 }
@@ -125,6 +130,22 @@ mod tests {
         };
         let back: Settings = toml::from_str(&toml::to_string(&off).expect("ser")).expect("de");
         assert_eq!(back, off);
+    }
+
+    #[test]
+    fn collapsed_folders_are_absent_until_used_and_round_trip() {
+        let old: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert_eq!(old.collapsed_folders, None);
+        assert!(!toml::to_string(&old).expect("ser").contains("collapsed"));
+        let s = Settings {
+            collapsed_folders: Some(vec![
+                vec!["DC-East".into()],
+                vec!["DC-East".into(), "Firewalls".into()],
+            ]),
+            ..Settings::default()
+        };
+        let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
+        assert_eq!(back, s);
     }
 
     #[test]

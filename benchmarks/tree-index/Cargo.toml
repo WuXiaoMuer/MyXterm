@@ -1,0 +1,11 @@
+[package]
+name = "tree-index"
+version = "0.1.0"
+publish = false
+description = "Sessions-tree index benchmark: 10,000 sessions in 800 folders, index build and filter keystroke (SESSION_TREE_R1 0.2)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+myxterm-sessions = { path = "../../crates/sessions" }
