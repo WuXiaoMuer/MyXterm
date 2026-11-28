@@ -3776,6 +3776,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-highlight"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "myxterm-nettools"
 version = "0.1.0"
 dependencies = [

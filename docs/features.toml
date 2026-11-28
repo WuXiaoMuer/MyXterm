@@ -525,8 +525,8 @@ id = "TERM-015"
 name = "Keyword highlighting (built-in vendor rule sets + rules file)"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "DES-001 R2 §2c"
 acceptance = '''
@@ -537,6 +537,7 @@ acceptance = '''
 Regression requirements: REG-025, REG-055
 '''
 wave = 3
+notes = "2026-11-28: rule engine crate crates/highlight (Generic, Network devices, Linux syslog sets; rules file `role  regex` with per-line errors; bounded rules/patterns/lines; spans into a reused Vec; 8 tests). Not yet: renderer integration, per-session/folder toggle, alt-screen off, vendor sets Junos/FortiOS/PAN-OS/Check Point, golden fixtures, frame-budget benchmark."
 
 [[feature]]
 id = "TERM-016"
