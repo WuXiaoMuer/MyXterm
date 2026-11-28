@@ -20,8 +20,8 @@ use super::*;
 use std::collections::VecDeque;
 
 /// Runs queued transfers until the queue closes (handle dropped or connection ended) and nothing waits for an answer.
-pub(super) async fn run(
-    ctx: &Ctx<'_>,
+pub(super) async fn run<F: RemoteFs>(
+    ctx: &Ctx<'_, F>,
     mut queue_rx: mpsc::Receiver<TransferRequest>,
     mut answer_rx: mpsc::Receiver<Answer>,
     ended: &std::cell::Cell<bool>,
@@ -126,8 +126,8 @@ impl Tree {
     }
 }
 
-struct Loop<'c, 'a> {
-    ctx: Ctx<'a>,
+struct Loop<'c, 'a, F> {
+    ctx: Ctx<'a, F>,
     ended: &'c std::cell::Cell<bool>,
     /// Transfers waiting for an answer (they wait aside, the queue keeps moving), with the state the question showed.
     parked: HashMap<u64, (TransferRequest, (u64, Option<u32>))>,
@@ -138,7 +138,7 @@ struct Loop<'c, 'a> {
     walking: Option<u64>,
 }
 
-impl Loop<'_, '_> {
+impl<F: RemoteFs> Loop<'_, '_, F> {
     async fn answer(&mut self, a: Answer) {
         let control = self.ctx.control;
         match a {
@@ -217,6 +217,9 @@ impl Loop<'_, '_> {
             Err(Stop::Cancelled)
         } else if t.folder().is_none() {
             match self.folder_root(&t).await {
+                Ok(true) if matches!(t, TransferRequest::Upload { direct: true, .. }) => Err(
+                    Stop::Failed("in-place writes are chosen per file, never for a folder".into()),
+                ),
                 Ok(true) => {
                     self.start_tree(t).await;
                     return;
@@ -273,8 +276,16 @@ impl Loop<'_, '_> {
                 local,
                 remote_dir,
                 answer,
+                direct,
                 ..
-            } => upload(&ctx, local, remote_dir, *id, &name, *answer, strict).await,
+            } => {
+                let kind = match (strict, *direct) {
+                    (true, _) => UploadKind::InFolder,
+                    (false, true) => UploadKind::InPlace,
+                    (false, false) => UploadKind::File,
+                };
+                upload(&ctx, local, remote_dir, *id, &name, *answer, kind).await
+            }
         }
     }
 
@@ -283,16 +294,11 @@ impl Loop<'_, '_> {
     async fn folder_root(&self, t: &TransferRequest) -> Result<bool, String> {
         match t {
             TransferRequest::Download { remote, .. } => {
-                let Ok(m) = self.ctx.sftp.symlink_metadata(remote.as_str()).await else {
+                let Ok(m) = self.ctx.fs.lstat(remote).await else {
                     return Ok(false); // the file transfer reports the error
                 };
                 if m.is_symlink() {
-                    let follows_to_dir = self
-                        .ctx
-                        .sftp
-                        .metadata(remote.as_str())
-                        .await
-                        .is_ok_and(|m| m.is_dir());
+                    let follows_to_dir = self.ctx.fs.stat(remote).await.is_ok_and(|m| m.is_dir());
                     return if follows_to_dir {
                         Err(format!(
                             "{remote} is a link to a folder; links are not followed when copying folders (open it and copy what is inside)"
@@ -333,10 +339,9 @@ impl Loop<'_, '_> {
             } => {
                 async {
                     let canon = ctx
-                        .sftp
-                        .canonicalize(remote.as_str())
+                        .fs
+                        .canonicalize(remote)
                         .await
-                        .map(|s| s.to_string())
                         .map_err(|e| format!("{remote}: {e}"))?;
                     let local = local_name(&name)
                         .map(|n| local_dir.join(n))
@@ -361,7 +366,7 @@ impl Loop<'_, '_> {
                 async {
                     let remote = join_remote(remote_dir, &name)
                         .ok_or_else(|| format!("“{name}” isn't a valid name on the server"))?;
-                    let created = ensure_remote_dir(ctx.sftp, &remote).await?;
+                    let created = ensure_remote_dir(ctx.fs, &remote).await?;
                     Ok((
                         DirPair {
                             remote,
@@ -447,6 +452,7 @@ impl Loop<'_, '_> {
                                 answer: None,
                                 mode,
                                 folder: Some(tid),
+                                direct: false,
                             }
                         } else {
                             match join_remote(&pair.remote, &name) {
@@ -476,7 +482,7 @@ impl Loop<'_, '_> {
                         let made = if tree.upload {
                             match join_remote(&pair.remote, &name) {
                                 Some(remote) => {
-                                    ensure_remote_dir(ctx.sftp, &remote).await.map(|_| DirPair {
+                                    ensure_remote_dir(ctx.fs, &remote).await.map(|_| DirPair {
                                         remote,
                                         local: pair.local.join(&name),
                                         depth: pair.depth + 1,
@@ -519,7 +525,7 @@ impl Loop<'_, '_> {
             let listed = if tree.upload {
                 list_local_dir(&dir.local).await
             } else {
-                list_remote_dir(ctx.sftp, &dir.remote).await
+                list_remote_dir(ctx.fs, &dir.remote).await
             };
             match listed {
                 Ok(listing) => {
@@ -560,7 +566,7 @@ impl Loop<'_, '_> {
             notify(match result {
                 Ok(done) => {
                     let source = if t.mode() == Mode::Move {
-                        remove_source(ctx.sftp, &t, done.source).await
+                        remove_source(ctx.fs, &t, done.source).await
                     } else {
                         SourceAfter::Kept
                     };
@@ -579,13 +585,19 @@ impl Loop<'_, '_> {
                 Err(Stop::Failed(message) | Stop::FailedKeep(message)) => {
                     Event::TransferFailed { id, name, message }
                 }
+                Err(Stop::NeedsDirect { target, reason }) => Event::NeedsDirectWrite {
+                    id,
+                    name,
+                    target,
+                    reason,
+                },
                 Err(Stop::Park(_)) => unreachable!("parked transfers are not finished"),
             });
             return;
         };
         let moved = match &result {
             Ok(done) if t.mode() == Mode::Move => {
-                Some(remove_source(ctx.sftp, &t, done.source).await)
+                Some(remove_source(ctx.fs, &t, done.source).await)
             }
             _ => None,
         };
@@ -615,6 +627,10 @@ impl Loop<'_, '_> {
                     Stop::Cancelled => tree.summary.cancelled = true,
                     Stop::Skipped(_) => tree.summary.skipped += 1,
                     Stop::Failed(m) | Stop::FailedKeep(m) => tree.error(format!("{name}: {m}")),
+                    Stop::NeedsDirect { reason, .. } => tree.error(format!(
+                        "{name}: {reason}; nothing was written (in-place writes are chosen per file)"
+                    )),
+
                     Stop::Park(_) => unreachable!("parked transfers are not finished"),
                 }
             }
@@ -657,7 +673,7 @@ impl Loop<'_, '_> {
                 let removed = if tree.upload {
                     remove_local_dir(&dir.local).await
                 } else {
-                    remove_remote_dir(self.ctx.sftp, &dir.remote).await
+                    remove_remote_dir(self.ctx.fs, &dir.remote).await
                 };
                 bump_moved(&mut tree.summary, removed);
             }
@@ -733,8 +749,8 @@ async fn ensure_local_dir(path: &Path) -> Result<bool, String> {
 }
 
 /// Remote counterpart of [`ensure_local_dir`].
-async fn ensure_remote_dir(sftp: &SftpSession, path: &str) -> Result<bool, String> {
-    if let Ok(m) = sftp.symlink_metadata(path).await {
+async fn ensure_remote_dir<F: RemoteFs>(fs: &F, path: &str) -> Result<bool, String> {
+    if let Ok(m) = fs.lstat(path).await {
         return if m.is_symlink() {
             Err(format!("{path} is a link; nothing was copied into it"))
         } else if m.is_dir() {
@@ -745,9 +761,9 @@ async fn ensure_remote_dir(sftp: &SftpSession, path: &str) -> Result<bool, Strin
             ))
         };
     }
-    match sftp.create_dir(path).await {
+    match fs.mkdir(path).await {
         Ok(()) => Ok(true),
-        Err(e) => match sftp.symlink_metadata(path).await {
+        Err(e) => match fs.lstat(path).await {
             // Created by someone else in the meantime: merge, unless it isn't a real folder.
             Ok(m) if m.is_dir() && !m.is_symlink() => Ok(false),
             _ => Err(format!("couldn't create {path}: {e}")),
@@ -764,15 +780,11 @@ struct Listing {
 
 /// One remote folder's entries, after checking it is still the real folder the walk built the path for (not a link
 /// swapped in: the walk only builds canonical paths, so a canonical path that differs means a link).
-async fn list_remote_dir(sftp: &SftpSession, path: &str) -> Result<Listing, String> {
-    let m = sftp
-        .symlink_metadata(path)
-        .await
-        .map_err(|e| format!("{path}: {e}"))?;
-    let canon = sftp
+async fn list_remote_dir<F: RemoteFs>(fs: &F, path: &str) -> Result<Listing, String> {
+    let m = fs.lstat(path).await.map_err(|e| format!("{path}: {e}"))?;
+    let canon = fs
         .canonicalize(path)
         .await
-        .map(|s| s.to_string())
         .map_err(|e| format!("{path}: {e}"))?;
     if !m.is_dir() || m.is_symlink() || canon != path {
         return Err(format!(
@@ -785,12 +797,8 @@ async fn list_remote_dir(sftp: &SftpSession, path: &str) -> Result<Listing, Stri
         special: 0,
         bad_names: 0,
     };
-    for e in sftp
-        .read_dir(path)
-        .await
-        .map_err(|e| format!("{path}: {e}"))?
-    {
-        let name = e.file_name().to_string();
+    for e in fs.list(path).await.map_err(|e| format!("{path}: {e}"))? {
+        let name = e.name;
         if name == "." || name == ".." {
             continue;
         }
@@ -798,12 +806,12 @@ async fn list_remote_dir(sftp: &SftpSession, path: &str) -> Result<Listing, Stri
             out.bad_names += 1;
             continue;
         }
-        let m = e.metadata();
+        let m = e.meta;
         if m.is_symlink() {
             out.links += 1;
         } else if m.is_dir() {
             out.items.push(Item::Dir(name));
-        } else if is_regular(&m) {
+        } else if m.is_regular() {
             out.items.push(Item::File(name));
         } else {
             out.special += 1;
@@ -870,27 +878,25 @@ fn sort_items(items: &mut [Item]) {
 
 /// A move's last step for one file: remove the source, but only while it is still the regular file that was copied
 /// (same size and modification time). Anything else keeps it and says why.
-async fn remove_source(
-    sftp: &SftpSession,
+async fn remove_source<F: RemoteFs>(
+    fs: &F,
     t: &TransferRequest,
     copied: (u64, Option<u32>),
 ) -> SourceAfter {
     match t {
-        TransferRequest::Download { remote, .. } => {
-            match sftp.symlink_metadata(remote.as_str()).await {
-                Ok(m) if m.is_symlink() => SourceAfter::KeptBecause(
-                    "it is a link; only the file it points to was copied".into(),
-                ),
-                Ok(m) if is_regular(&m) && (m.size.unwrap_or(0), m.mtime) == copied => {
-                    match sftp.remove_file(remote.as_str()).await {
-                        Ok(()) => SourceAfter::Removed,
-                        Err(e) => SourceAfter::KeptBecause(format!("couldn't remove it: {e}")),
-                    }
+        TransferRequest::Download { remote, .. } => match fs.lstat(remote).await {
+            Ok(m) if m.is_symlink() => SourceAfter::KeptBecause(
+                "it is a link; only the file it points to was copied".into(),
+            ),
+            Ok(m) if m.is_regular() && (m.size.unwrap_or(0), m.mtime) == copied => {
+                match fs.remove(remote).await {
+                    Ok(()) => SourceAfter::Removed,
+                    Err(e) => SourceAfter::KeptBecause(format!("couldn't remove it: {e}")),
                 }
-                Ok(_) => SourceAfter::KeptBecause("it changed after it was copied".into()),
-                Err(e) => SourceAfter::KeptBecause(format!("couldn't check it: {e}")),
             }
-        }
+            Ok(_) => SourceAfter::KeptBecause("it changed after it was copied".into()),
+            Err(e) => SourceAfter::KeptBecause(format!("couldn't check it: {e}")),
+        },
         TransferRequest::Upload { local, .. } => match tokio::fs::symlink_metadata(local).await {
             Ok(m) if m.file_type().is_symlink() => SourceAfter::KeptBecause(
                 "it is a link; only the file it points to was copied".into(),
@@ -915,9 +921,10 @@ async fn remove_local_dir(path: &Path) -> bool {
     }
 }
 
-async fn remove_remote_dir(sftp: &SftpSession, path: &str) -> bool {
-    match sftp.symlink_metadata(path).await {
-        Ok(m) if m.is_dir() && !m.is_symlink() => sftp.remove_dir(path).await.is_ok(),
+async fn remove_remote_dir<F: RemoteFs>(fs: &F, path: &str) -> bool {
+    match fs.lstat(path).await {
+        Ok(m) if m.is_dir() && !m.is_symlink() => fs.rmdir(path).await.is_ok(),
+
         _ => false,
     }
 }
