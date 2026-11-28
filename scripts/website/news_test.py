@@ -180,7 +180,7 @@ class NewsBuild(unittest.TestCase):
         self.build("2026-12-08")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        static = [l for l in locs if "/news/" not in l]
+        static = [l for l in locs if "/news/" not in l and "/ru/" not in l]
         self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
         for path in ("download-windows", "download-macos", "download-linux"):
             self.assertIn(news.BASE + path, locs)

@@ -13,8 +13,10 @@
 code = "ru"
 name = "Русский"
 og_locale = "ru_RU"
-indexable = false
-reviewers = []
+indexable = true
+reviewers = [
+  { name = "Pavel Stegnii", url = "https://github.com/adramelech" },
+]
 pages = [
   "index",
   "download",

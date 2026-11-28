@@ -6,7 +6,7 @@ Status (as of 2026-11-28): pre-alpha · Unsigned preview builds for some platfor
 
 The full text of the main pages, as one Markdown file: https://myxterm.org/llms-full.txt
 
-Language: these files and the pages they describe are in English.
+Language: these files are in English and cover the English pages only. Translated pages: Русский (https://myxterm.org/ru/).
 
 ## Product
 

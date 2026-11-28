@@ -12,7 +12,11 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/ru/termius-securecrt-alternative">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/termius-securecrt-alternative">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="ru_RU">
@@ -32,7 +36,6 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Аналог Termius, SecureCRT и Royal TS", "item": "https://myxterm.org/ru/termius-securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "MyXterm — бесплатная альтернатива Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Для SSH и SFTP на компьютере — да: MyXterm бесплатен для всех под Apache-2.0, без аккаунта и без платного тарифа. У него нет мобильных приложений и синхронизации устройств, и он находится в стадии пре-альфа, поэтому Termius сегодня более готовый продукт."}}, {"@type": "Question", "name": "Может ли MyXterm импортировать мои сессии SecureCRT или PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Он импортирует сессии SecureCRT из XML-экспорта или папки Config, а сессии PuTTY — из экспорта .reg или папки ~/.putty/sessions, вместе с папками. Сохранённые пароли никогда не читаются: секреты вы добавляете заново, и они попадают в хранилище ключей ОС."}}, {"@type": "Question", "name": "Заменяет ли MyXterm Royal TS или Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Пока нет, если основная работа — удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
 </head>
 <body>
@@ -181,7 +184,7 @@
         <nav class="lang-switch" aria-label="Язык">
           <h2 class="footer-h">Язык</h2>
           <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru" aria-current="true">Русский</a></li></ul>
-          <p class="small lang-credits">Перевод ждёт проверки. Ошибку в переводе можно отметить в задаче на GitHub: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <p class="small lang-credits">Перевод проверили: <a href="https://github.com/adramelech">Pavel Stegnii</a>.</p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

@@ -12,7 +12,11 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/ru/download">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="ru_RU">
@@ -30,7 +34,6 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"download": "Скачать", "download_preview": "Скачать неподписанную сборку", "download_aria": "Скачать {name}", "download_preview_aria": "Скачать неподписанную сборку {name}", "preview_plate": "PREVIEW", "preview_note": "Предварительная сборка (без подписи, не релиз)", "sha256": "SHA-256 {hash}", "check_failed": "Не удалось проверить GitHub.", "open_releases": "Открыть GitHub Releases", "not_released": "Ещё не выпущено", "see_build": "соберите из исходного кода", "card_error": "Не удалось проверить файлы на GitHub. {link}", "card_empty": "Предварительной сборки пока нет. {link}", "card_empty_formats": "Предварительной сборки пока нет. Форматы после выпуска: {formats}. {link}", "build_from_source": "Собрать из исходного кода", "card_missing": "Ещё не опубликовано: {list}.", "nothing_published": "На GitHub Releases пока ничего не опубликовано.", "use_build": "Используйте {link}.", "build_from_source_lower": "сборку из исходного кода", "latest_release": "Последний релиз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабильного релиза пока нет.", "newest_preview": "Новейшая предварительная сборка (без подписи, не релиз): {name}", "release_notes": "примечания к релизу", "release_fallback": "релиз", "rate_limited": "Лимит API GitHub для вашей сети исчерпан; попробуйте через несколько минут.", "api_error": "GitHub ответил ошибкой ({status}).", "load_failed": "Не удалось загрузить список релизов (нет сети или доступ заблокирован).", "no_fetch": "Этот браузер не может прочитать список релизов. {link}", "list_build_meantime": "{link}, пока релизов нет.", "entries_one": "{n} запись на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_few": "{n} записи на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_many": "{n} записей на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_other": "{n} записи на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "release_title_fallback": "Релиз", "no_files": "Файлов нет.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
 </head>
 <body>
@@ -165,7 +168,7 @@ cargo run --release -p myxterm-desktop</code></pre>
         <nav class="lang-switch" aria-label="Язык">
           <h2 class="footer-h">Язык</h2>
           <ul><li><a href="/download" hreflang="en" lang="en">English</a></li><li><a href="/ru/download" hreflang="ru" lang="ru" aria-current="true">Русский</a></li></ul>
-          <p class="small lang-credits">Перевод ждёт проверки. Ошибку в переводе можно отметить в задаче на GitHub: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <p class="small lang-credits">Перевод проверили: <a href="https://github.com/adramelech">Pavel Stegnii</a>.</p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

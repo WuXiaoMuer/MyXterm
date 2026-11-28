@@ -176,6 +176,12 @@ class SiteCopy(unittest.TestCase):
         lang.config["reviewers"] = [{"name": "Reviewer", "url": "https://github.com/example"}]
         self.save(lang)
 
+    def not_indexable(self):
+        lang = self.lang()
+        lang.config["indexable"] = False
+        lang.config["reviewers"] = []
+        self.save(lang)
+
     def page(self, plan, rel):
         return plan.files[self.site / rel]
 
@@ -267,7 +273,8 @@ class Stale(SiteCopy):
 
 
 class Indexing(SiteCopy):
-    def test_default_is_noindex_and_hidden(self):
+    def test_unreviewed_language_is_noindex_and_hidden(self):
+        self.not_indexable()
         plan = i18n.make_plan(self.site)
         for pid in RU_PAGES:
             page = self.page(plan, f"ru/{i18n.TEMPLATES[pid][1]}")
@@ -391,18 +398,25 @@ class RealSite(unittest.TestCase):
         self.assertEqual(strings["date"], "{d}.{m}.{y}")
         self.assertNotIn('id="ui-strings"', (i18n.SITE / "download.html").read_text(encoding="utf-8"))
 
-    def test_english_pages_have_markers_and_no_ru_links_while_noindex(self):
+    def test_english_pages_link_russian_only_when_it_is_indexable(self):
+        indexable = i18n.load_language(i18n.CATALOGS / "ru.toml").config.get("indexable", False)
         for pid in RU_PAGES:
             text = (i18n.SITE / i18n.TEMPLATES[pid][1]).read_text(encoding="utf-8")
             for m in i18n.MARKERS:
                 self.assertIn(f"<!-- i18n:{m}:begin -->", text, pid)
-            self.assertNotIn('hreflang="ru"', text)
+            if indexable:
+                self.assertIn('hreflang="ru"', text, pid)
+            else:
+                self.assertNotIn('hreflang="ru"', text, pid)
 
     def test_llms_stay_english(self):
         llms = (i18n.SITE / "llms.txt").read_text(encoding="utf-8")
         self.assertIn("Language: these files", llms)
-        self.assertNotIn("/ru/", (i18n.SITE / "llms-full.txt").read_text(encoding="utf-8"))
-        self.assertNotRegex(llms + (i18n.SITE / "llms-full.txt").read_text(encoding="utf-8"), "[а-яА-Я]")
+        full = (i18n.SITE / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertNotIn("/ru/", full)
+        self.assertNotRegex(full, "[а-яА-Я]")
+        # llms.txt may point to the Russian pages once they are indexable, but its own text stays English.
+        self.assertNotRegex(re.sub(r"\(https://myxterm\.org/ru/[^)]*\)|Русский", "", llms), "[а-яА-Я]")
 
     def test_no_mention_of_how_the_text_was_made(self):
         text = (i18n.CATALOGS / "ru.toml").read_text(encoding="utf-8")
