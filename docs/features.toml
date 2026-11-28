@@ -454,7 +454,7 @@ area = "terminal"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, Fable R1 fixes): OSC 7 watcher on the PTY read path via crates/pty-tap (Unix only; the terminal crate is forbid(unsafe) again), strict parser (percent-decoding, UTF-8, no controls or invisible format characters, no .., 4096-byte cap), repeats dropped before parsing, latest-only slot with one pending wake (Notice::Cwd + Session::take_cwd), zero allocations in steady state (counting-allocator test). Not supported: Windows ConPTY, serial/telnet streams, OSC 9;9. Not done: identity-strip re-expansion (acc 2); performance vs the VT parser not measured"
+notes = "v0.3 (2026-11-27, design review R1 fixes): OSC 7 watcher on the PTY read path via crates/pty-tap (Unix only; the terminal crate is forbid(unsafe) again), strict parser (percent-decoding, UTF-8, no controls or invisible format characters, no .., 4096-byte cap), repeats dropped before parsing, latest-only slot with one pending wake (Notice::Cwd + Session::take_cwd), zero allocations in steady state (counting-allocator test). Not supported: Windows ConPTY, serial/telnet streams, OSC 9;9. Not done: identity-strip re-expansion (acc 2); performance vs the VT parser not measured"
 source = "M05 T5.4"
 acceptance = '''
 1. OSC 7 file://host/path updates the pane's tracked cwd; percent-encoded, space-containing and non-ASCII paths decode correctly (REG-016, REG-042). [all]
@@ -531,7 +531,7 @@ test_status = "partial"
 mobaxterm = "both"
 source = "DES-001 R2 §2c"
 acceptance = '''
-1. Each shipped built-in rule set (Generic, Cisco-like, Junos-like, FortiOS, PAN-OS, Check Point, Linux syslog per Fable R2 §2c) highlights its fixture transcript as expected (golden test); a rules text file with a bad line reports the line number, skips that rule and does not crash (REG-025). [all]
+1. Each shipped built-in rule set (Generic, Cisco-like, Junos-like, FortiOS, PAN-OS, Check Point, Linux syslog per design review R2 §2c) highlights its fixture transcript as expected (golden test); a rules text file with a bad line reports the line number, skips that rule and does not crash (REG-025). [all]
 2. On/off per session and per folder; a session override never leaks into its folder or siblings (REG-055). [all]
 3. Highlighting is a decoration only: grid content, copy output and log files are byte-identical with it on and off; it is off in alternate-screen apps (vim/htop fixtures show no highlights). [all]
 4. On the flood corpus with highlighting on, budget "Frame build+submit under streaming" p99 <= 8.3 ms and 0 allocations per frame. [all; measured locally]
@@ -965,7 +965,7 @@ acceptance = '''
 1. The encrypted vault file is created only after an explicit opt-in; with no keyring and no opt-in, secret storage fails and no file is created. [all]
 2. Format uses Argon2id + XChaCha20-Poly1305 from audited crates; flipping any byte makes decryption fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032). [all]
 3. A scan of the vault file and temp directories finds no fixture secret in plaintext (REG-022); killing the app during a vault write leaves the old or new vault readable (REG-013). [all]
-4. The vault threat-model section and the Fable security review are recorded (M06 T6.3 gate). [all]
+4. The vault threat-model section and the security review are recorded (M06 T6.3 gate). [all]
 Regression requirements: REG-013, REG-022, REG-032
 '''
 notes = "ARCH-001 (2026-11-27): demoted to P1"
@@ -1031,7 +1031,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, Fable R1 fixes): Follow terminal folder (off by default) and Go to terminal folder; OSC 7 used only when its host matches exactly (session host before hostname answers; then the server hostname plus the address if it is an IP); otherwise a different-host strip and no follow. Pure-function tests only. 2026-11-28: built-in-engine tabs get the same bound panel (header names the pane's host+user; SFTP opens on that pane's connection only). Not done: follow-browser/independent/manual-sync modes, suspending follow during drags/dialogs, acc 3 timing; not visually verified"
+notes = "v0.3 (2026-11-27, design review R1 fixes): Follow terminal folder (off by default) and Go to terminal folder; OSC 7 used only when its host matches exactly (session host before hostname answers; then the server hostname plus the address if it is an IP); otherwise a different-host strip and no follow. Pure-function tests only. 2026-11-28: built-in-engine tabs get the same bound panel (header names the pane's host+user; SFTP opens on that pane's connection only). Not done: follow-browser/independent/manual-sync modes, suspending follow during drags/dialogs, acc 3 timing; not visually verified"
 mobaxterm = "both"
 source = "M08 T8.3; UI_SPEC §3"
 acceptance = '''
@@ -1050,7 +1050,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, Fable R1 fixes): F2 rename (never replaces: hardlink+remove or checked rename), delete confirmation with host, full path, item count and recursive scope, chmod confirmation old to new (symlinks refused), copy path; PROD plate, no Enter default and a second press for delete/chmod on PROD; cards keyboard-operable; recursive delete re-checks lstat/realpath before each read/remove and enforces the 10k cap while deleting. Not done: favorites/recent, back/forward, chown, previews, context menu, owner/sticky checks before descending; not visually verified"
+notes = "v0.3 (2026-11-27, design review R1 fixes): F2 rename (never replaces: hardlink+remove or checked rename), delete confirmation with host, full path, item count and recursive scope, chmod confirmation old to new (symlinks refused), copy path; PROD plate, no Enter default and a second press for delete/chmod on PROD; cards keyboard-operable; recursive delete re-checks lstat/realpath before each read/remove and enforces the 10k cap while deleting. Not done: favorites/recent, back/forward, chown, previews, context menu, owner/sticky checks before descending; not visually verified"
 mobaxterm = "both"
 source = "M08 T8.3; mandate §14"
 acceptance = '''
@@ -1122,7 +1122,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, Fable R1 fixes): each transfer writes .name.myxterm-RANDOM.part (exclusive create, local 0600, never deletes an existing file), verifies by handle (local hash and dev/ino, remote FSTAT/FSETSTAT), SHA-256 on by default (size verified with the reason when the server cannot run sha256sum/shasum), keeps mtime and mode (owner where allowed), writes through symlink targets, commits by hardlink (no clobber) or posix-rename, rename-aside fallback that reports a failed restore and keeps both files. Engine tests incl. two engines with one name, injected fallback failures. 2026-11-28: folder transfers both ways (lazy walk, one listing in memory, links never followed, empty folders created, specials skipped, 100k entries / 64 levels, per-file conflicts with apply-to-all over the folder, cancellable, no temp files left) and moves (source removed only after each verified commit, and only if unchanged; folders removed only when empty). Not done: 4 GiB+1 and kill-mid-transfer fixtures (acc 1-2), symlink preservation (acc 4: links are skipped and counted), stale temp listing/cleanup UI"
+notes = "v0.3 (2026-11-27, design review R1 fixes): each transfer writes .name.myxterm-RANDOM.part (exclusive create, local 0600, never deletes an existing file), verifies by handle (local hash and dev/ino, remote FSTAT/FSETSTAT), SHA-256 on by default (size verified with the reason when the server cannot run sha256sum/shasum), keeps mtime and mode (owner where allowed), writes through symlink targets, commits by hardlink (no clobber) or posix-rename, rename-aside fallback that reports a failed restore and keeps both files. Engine tests incl. two engines with one name, injected fallback failures. 2026-11-28: folder transfers both ways (lazy walk, one listing in memory, links never followed, empty folders created, specials skipped, 100k entries / 64 levels, per-file conflicts with apply-to-all over the folder, cancellable, no temp files left) and moves (source removed only after each verified commit, and only if unchanged; folders removed only when empty). Not done: 4 GiB+1 and kill-mid-transfer fixtures (acc 1-2), symlink preservation (acc 4: links are skipped and counted), stale temp listing/cleanup UI"
 source = "M08 T8.2; REG-003"
 acceptance = '''
 1. Random binary fixtures (0 B, 1 B, 1 MiB, 4 GiB + 1) keep identical SHA-256 across transfer, retry and interruption; no false success (REG-003). [all]
@@ -2274,7 +2274,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, Fable R1 fixes): Ask (default) / Overwrite / Skip / Rename / Newer only; an answer applies only to the file the card showed (re-asked if it changed); a waiting question parks its transfer so the queue keeps moving; apply-to-all per batch, never for Overwrite on PROD; keyboard-operable card (Tab/arrows, Enter/Space, Esc = Skip), PROD plate and second press for Overwrite. Not done: multi-file preview before replacing (acc 3), visual check. MobaXterm 26.4 overwrite confirmation in SSH browser."
+notes = "v0.3 (2026-11-27, design review R1 fixes): Ask (default) / Overwrite / Skip / Rename / Newer only; an answer applies only to the file the card showed (re-asked if it changed); a waiting question parks its transfer so the queue keeps moving; apply-to-all per batch, never for Overwrite on PROD; keyboard-operable card (Tab/arrows, Enter/Space, Esc = Skip), PROD plate and second press for Overwrite. Not done: multi-file preview before replacing (acc 3), visual check. MobaXterm 26.4 overwrite confirmation in SSH browser."
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 acceptance = '''
@@ -2480,7 +2480,7 @@ acceptance = '''
 5. Nothing runs before the user confirmed the executable (path, owner) once; the confirmation is kept in the OS keychain and a changed file blocks the run. Test then shows the program and version and "OK, a secret was received", never the value or its length. [all]
 6. Verified against the real op, bw and keepassxc-cli on macOS, Windows and Linux with throw-away vaults. [all; not done]
 '''
-notes = "v0.3 (2026-11-27), revised after Fable VAULT-102-R1 (docs/reviews/vault/VAULT_102_R1_response.md): crates/vault/src/external.rs. Executable trust: owner/permission checks on the file and its folders, pinned identity (path, canonical, owner, dev, inode, size, mtime), never re-searched, confirmed once by the user before first run (OS keychain item trust.<provider>), any change blocks. Release split: prepare_release (sync: rejected, record, scope, identity; PendingRelease::card_text for the consent card) / fetch (per-provider serial worker thread, cancellable future) / finish_release (generation re-check). Empty host scope refused for external credentials. Exact env allowlist, rebuilt PATH, cwd /. Structured errors; CLI text kept apart and withheld whole if it contains a secret; multi-line values rejected. BW_SESSION read once at start, blanked for every child. Disabled on Windows (no Job Object without unsafe). Not done: real-CLI verification (none installed on the dev Mac), Linux runtime, SecretInput field (F3), in-pane card and KeePassXC prompt at connect, presence gate, descriptor-inheritance test (F11), Bitwarden TOTP, release wiring into connect (shared with VAULT-101)."
+notes = "v0.3 (2026-11-27), revised after VAULT-102-R1: crates/vault/src/external.rs. Executable trust: owner/permission checks on the file and its folders, pinned identity (path, canonical, owner, dev, inode, size, mtime), never re-searched, confirmed once by the user before first run (OS keychain item trust.<provider>), any change blocks. Release split: prepare_release (sync: rejected, record, scope, identity; PendingRelease::card_text for the consent card) / fetch (per-provider serial worker thread, cancellable future) / finish_release (generation re-check). Empty host scope refused for external credentials. Exact env allowlist, rebuilt PATH, cwd /. Structured errors; CLI text kept apart and withheld whole if it contains a secret; multi-line values rejected. BW_SESSION read once at start, blanked for every child. Disabled on Windows (no Job Object without unsafe). Not done: real-CLI verification (none installed on the dev Mac), Linux runtime, SecretInput field (F3), in-pane card and KeePassXC prompt at connect, presence gate, descriptor-inheritance test (F11), Bitwarden TOTP, release wiring into connect (shared with VAULT-101)."
 
 [[feature]]
 id = "SESS-110"
@@ -2670,7 +2670,7 @@ status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 
-# ---------- Added by ARCH-001 (Fable requirements review, 2026-11-27) ----------
+# ---------- Added by ARCH-001 (requirements review, 2026-11-27) ----------
 
 [[feature]]
 id = "SSH-110"
@@ -2724,7 +2724,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "MobaXterm ping from session menu (changelog 10.0, 24.1); owner request 'cool ssh/connections manager'"
-notes = "No background polling (CLAUDE.md §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
+notes = "No background polling (ENGINEERING_RULES §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
 
 [[feature]]
 id = "SESS-113"
@@ -2756,7 +2756,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "MobaKeyGen (MobaXterm docs §5.1); Termius keygen (termius.com)"
-notes = "Use vetted crates only (no own crypto, CLAUDE.md §5); deploy never rewrites authorized_keys, only appends after a verified host key."
+notes = "Use vetted crates only (no own crypto, ENGINEERING_RULES §5); deploy never rewrites authorized_keys, only appends after a verified host key."
 
 [[feature]]
 id = "SFTP-105"
@@ -2767,7 +2767,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "none"
 source = "USER_PAIN_POINTS top requests #10 (Submarine #226, #72)"
-notes = "v0.3 (2026-11-27, Fable R1 B2 fixed): Open a terminal here opens a pane next to the bound pane with the same connection options (control master), -o RemoteCommand=none, -t, and a constant remote script that decodes the folder from a base64 word (ADR-0006: no data in the command string); tested with hostile names under sh, bash, zsh, dash, tcsh (fish and busybox not installed here). The cd-the-bound-pane variant is not done. Only on the Files panel bound host+identity (REG-026)."
+notes = "v0.3 (2026-11-27, design review R1 B2 fixed): Open a terminal here opens a pane next to the bound pane with the same connection options (control master), -o RemoteCommand=none, -t, and a constant remote script that decodes the folder from a base64 word (ADR-0006: no data in the command string); tested with hostile names under sh, bash, zsh, dash, tcsh (fish and busybox not installed here). The cd-the-bound-pane variant is not done. Only on the Files panel bound host+identity (REG-026)."
 acceptance = '''
 1. From a Files folder, "Open terminal here" opens a new pane on the panel's bound host and identity (same control master: 0 extra prompts) whose shell starts in that folder. [macos, linux]
 2. The path is passed as one quoted literal: names with spaces, quotes, $(...), backticks and newlines never execute anything (REG-016, REG-026). [all]
@@ -2782,7 +2782,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "none"
 source = "iTerm2 paste history (iterm2.com/features.html)"
-notes = "Optional encrypted persistence only after a Fable vault review."
+notes = "Optional encrypted persistence only after a vault design review."
 
 [[feature]]
 id = "APP-110"
@@ -2814,7 +2814,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "USER_PAIN_POINTS top request #3 (migration); MobaXterm master-password store (docs §3.1); CVE-2025-0714 (zero-IV store)"
-notes = "Needs Fable vault gate; MobaXterm store format not verified; nothing decrypted is ever written to disk or logs."
+notes = "Needs the vault review gate; MobaXterm store format not verified; nothing decrypted is ever written to disk or logs."
 
 # Added 2026-11-28 from docs/research/ROYAL_TSX_GAP_2026-11-28.md (SESS-115 and AUTO-107 were proposed in GAP_ANALYSIS_2026-11-28.md §5).
 [[feature]]
@@ -2924,5 +2924,5 @@ tier = "P2"
 status = "planned"
 test_status = "none"
 mobaxterm = "none"
-source = "Royal TSX multi-language support (royalapps.com/ts/mac/features-all); Fable UI_REVIEW_R1 open item 'which languages ship'"
+source = "Royal TSX multi-language support (royalapps.com/ts/mac/features-all); UI_REVIEW_R1 open item 'which languages ship'"
 notes = "Terminal content, hostnames and commands are never translated; externalising strings early avoids a retrofit; which languages ship is an open decision."

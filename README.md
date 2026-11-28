@@ -128,11 +128,10 @@ saves nothing. More detail, including the developer gate, is in [docs/BUILD_GUID
   network tools.
 - Explicit state machines, cancellable async, bounded queues. One session's crash never affects another.
 - Architecture decisions are recorded as ADRs in [`docs/architecture/adr/`](docs/architecture/adr/). Design rules are in
-  [`docs/design/UI_SPEC.md`](docs/design/UI_SPEC.md). The engineering constitution is [`CLAUDE.md`](CLAUDE.md).
-- **How development works:** Claude Code (Anthropic) writes the code, and an independent AI reviewer, Fable, reviews
-  design, architecture, security and performance at fixed gates. Its reviews are kept word for word in
-  [`docs/reviews/`](docs/reviews/) and [`docs/design/fable/`](docs/design/fable/). Every change passes
-  `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, `cargo deny` and gitleaks.
+  [`docs/design/UI_SPEC.md`](docs/design/UI_SPEC.md). The engineering rules are in
+  [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md).
+- **How development works:** design, architecture, security and performance are reviewed at fixed gates, and the
+  decisions are recorded as ADRs. Every change passes `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, `cargo deny` and gitleaks.
 
 ## Contributing
 

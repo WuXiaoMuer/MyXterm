@@ -37,4 +37,4 @@ All runs were from macOS (dev host) over IPv4. Server software is inferred from 
 ## Follow-ups seen
 
 - `connect_tcp` tries addresses one after another with a 15 s timeout each. A host whose IPv6 address silently drops packets would cost 15 s before IPv4 is tried. Worth a Happy-Eyeballs-style staggered connect (RFC 8305), shared with SSH.
-- A LIST-fallback listing leaves the server's working directory changed (expected: CWD + bare LIST, Fable B2). All client paths are absolute, so this is harmless, but it should stay that way.
+- A LIST-fallback listing leaves the server's working directory changed (expected: CWD + bare LIST, FTP_COMMANDER_R1 B2). All client paths are absolute, so this is harmless, but it should stay that way.

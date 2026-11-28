@@ -1,7 +1,7 @@
 # Gap analysis 2: what users of comparable tools rely on that MyXterm still lacks
 
-- **Date:** 2026-11-28. **Author:** Claude Code (competitor-research pass). Desk research only: no build, no run, and no file edited except this one.
-- **Inputs:** `CLAUDE.md`, `ROADMAP.md`, `docs/features.toml` (190 rows: **142 planned, 47 partial, 1 in_progress, 0 implemented/verified**), `docs/research/GAP_ANALYSIS_2026-11-27.md` (**GA1**), `docs/NEXT_ACTIONS.md`, and a file listing of `apps/desktop/src` and `crates/`.
+- **Date:** 2026-11-28. Competitor-research pass. Desk research only: no build, no run, and no file edited except this one.
+- **Inputs:** `docs/ENGINEERING_RULES.md`, `ROADMAP.md`, `docs/features.toml` (190 rows: **142 planned, 47 partial, 1 in_progress, 0 implemented/verified**), `docs/research/GAP_ANALYSIS_2026-11-27.md` (**GA1**), `docs/NEXT_ACTIONS.md`, and a file listing of `apps/desktop/src` and `crates/`.
 - **Scope:** GA1 mapped MobaXterm parity row by row. This pass does three things. It refreshes competitors against their 2025–2026 pages. It adds tools GA1 did not cover: mRemoteNG, Electerm, Ásbrú, Remmina and NETworkManager. It then ranks the remaining holes in **daily use**.
 - **Not a decision.** New IDs and tier changes are proposals. The lead decides them and records them in `docs/ACCESS_STATUS.md` → Decisions.
 - **"Tectonic":** no terminal or SSH product by that name turned up in a web search (2026-11-28), so it is left out.
@@ -145,7 +145,7 @@ Criterion: present in ≥2 competitors, or a MobaXterm signature feature, and in
 | G35 | **Settings UI with search** | All (WT 1.25 settings search, MX reorganised settings 25.3) | Most planned features need a place for options | APP-007 planned P0 (`app_settings.rs` has 3 keys only) | M | — | Policy-lock markers (POL-001) |
 | G36 | App / session lock | SCRT ASM lock, WIND lock screen | Walk away from a NOC desk | APP-110 P2, SAFE-002 planned P0 | S–M | VAULT-003 | Content hidden; sessions keep running |
 
-**Rejected again (no change from GA1):** IDE autocomplete and input editor (UI_SPEC §16). Cloud sync and team vaults (constitution §3; use SESS-003 with the user's own git or folder). Multiplayer and session sharing (needs a relay). Embedded browser (PROTO-008). AI on by default.
+**Rejected again (no change from GA1):** IDE autocomplete and input editor (UI_SPEC §16). Cloud sync and team vaults (ENGINEERING_RULES §3; use SESS-003 with the user's own git or folder). Multiplayer and session sharing (needs a relay). Embedded browser (PROTO-008). AI on by default.
 
 ## 4. Ranked "build next": top 15
 Ranking rules:
@@ -240,4 +240,4 @@ notes = "Secrets only as VAULT-101 refs released into a prompt on the bound host
 - Remmina SSH tunnels are not on its home page.
 - iTerm2 broadcast input and tmux are not on the features page (same as GA1).
 - No "Tectonic" product was found.
-- Nothing in this file was run on Windows or Linux. Every platform claim about MyXterm is "not verified" (CLAUDE.md §10).
+- Nothing in this file was run on Windows or Linux. Every platform claim about MyXterm is "not verified" (ENGINEERING_RULES §10).

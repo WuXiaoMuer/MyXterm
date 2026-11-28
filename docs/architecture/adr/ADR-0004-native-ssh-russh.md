@@ -1,7 +1,7 @@
 # ADR-0004: Native SSH engine on `russh` (`crates/ssh`), system OpenSSH kept as fallback
 
 Status: **Accepted** (2026-11-27, M06 start) · evidence: `docs/architecture/SSH_STACK_EVAL.md` (T2.4 spike), `crates/ssh` tests ·
-Fable review R1: `docs/reviews/ssh/SSH_ENGINE_R1.md`; our response and what changed: `docs/reviews/ssh/SSH_ENGINE_R1_response.md`.
+Design review R1: SSH_ENGINE_R1; our response and what changed are in the CHANGELOG (SSH engine, design review R1 fixes).
 
 ## Context
 v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/connect.rs`) and put SFTP on that master

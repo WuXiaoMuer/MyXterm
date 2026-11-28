@@ -1,9 +1,9 @@
 # ADR-0006: Remote commands are constants; data travels out of band
 
-Status: accepted (2026-11-27). Context: Fable review `docs/reviews/terminal/PTY_TAP_AND_FILES_R1.md`, B2 and Q&A.
+Status: accepted (2026-11-27). Context: design review PTY_TAP_AND_FILES_R1, B2 and Q&A.
 
 ## Context
-CLAUDE.md §5 says "structured process args only (never shell-interpolate)". Locally that is `Command::arg`. Remotely
+ENGINEERING_RULES §5 says "structured process args only (never shell-interpolate)". Locally that is `Command::arg`. Remotely
 it can't be: SSH `exec` carries one string, and the server hands it to the user's **login shell**, which may be bash,
 zsh, dash, busybox sh, fish, tcsh or something else. No single quoting scheme is data-safe in all of them: POSIX
 single quotes are broken by fish (`\'` inside single quotes) and csh (`!`, newlines). A directory name chosen by

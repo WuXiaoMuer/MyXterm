@@ -1,15 +1,15 @@
 # Royal TSX (macOS) gap analysis
 
-- **Date:** 2026-11-28. **Author:** Claude Code (desk research; nothing built or run).
+- **Date:** 2026-11-28. Desk research; nothing built or run.
 - **Sources (fetched 2026-11-28):** https://www.royalapps.com/ts/mac/features (overview) and https://www.royalapps.com/ts/mac/features-all
   (the full list it links to). GA2 (`GAP_ANALYSIS_2026-11-28.md`) could only fetch the Windows page; this pass covers the macOS product itself.
 - **Compared against:** `ROADMAP.md`, `docs/features.toml` (190 rows before this pass), `docs/research/GAP_ANALYSIS_2026-11-28.md` (GA2),
-  `docs/REQUIREMENTS.md`, `docs/design/UI_SPEC.md` §7, `CLAUDE.md` §3/§5.
+  `docs/REQUIREMENTS.md`, `docs/design/UI_SPEC.md` §7, `docs/ENGINEERING_RULES.md` §3/§5.
 - **Method:** every distinct feature on both pages was listed and de-duplicated (Royal's per-protocol sub-features are folded into one row
   per protocol where our row already covers them). Each one got a status: **shipped** (our row is `partial`, the piece exists today),
   **roadmap** (a `planned` row, or a `partial` row whose missing part is this feature), **new** (no row; added in this pass) or
   **won't** (conflicts with our principles; see the last section). Royal's feature text is paraphrased.
-- **Statuses are from `features.toml`, not from running the app.** Nothing here is verified on Windows or Linux (CLAUDE.md §10).
+- **Statuses are from `features.toml`, not from running the app.** Nothing here is verified on Windows or Linux (ENGINEERING_RULES §10).
 
 ## Feature table
 | Royal TSX feature | Our status | Our id / new id | Prio | Notes |
@@ -99,18 +99,18 @@
 | Dark mode | shipped (partial) | APP-002 | P0 | Plus light and high contrast |
 | Dashboards (folder dashboard with search, filter, columns) | partial | hosts home (DES-007), SESS-112, SESS-113 | P1 | No own row; the home view plus smart folders |
 | Overview of all active connections | roadmap | TERM-003 (Open view), TERM-120 | P0 | |
-| Live thumbnails on tab hover / overview screenshots | won't (thumbnails) | TERM-120 | — | Background tabs never render (CLAUDE.md §4); tile view is the live alternative |
+| Live thumbnails on tab hover / overview screenshots | won't (thumbnails) | TERM-120 | — | Background tabs never render (ENGINEERING_RULES §4); tile view is the live alternative |
 | Keep remotely disconnected tabs open; reconnect on wake | shipped (partial) | SSH-012 | P0 | |
 | Reopen the last session's connections at startup | roadmap | WS-001 | P0 | Cold tabs; PROD never auto-connects |
 | Searchable properties / settings | shipped (partial) | APP-007 | P0 | |
 | Configurable double-click actions | roadmap (minor) | APP-007 | P0 | A setting, no own row |
 | Application log viewer tab | roadmap | APP-106 | P1 | Opt-in, redacted |
-| Multi-language UI | **new** | **APP-111** | P2 | Open question in Fable UI_REVIEW_R1 ("which languages ship") |
+| Multi-language UI | **new** | **APP-111** | P2 | Open question in UI_REVIEW_R1 ("which languages ship") |
 | Touch Bar | won't | — | — | Hardware Apple has dropped; macOS-only |
 | News tab | won't | — | — | Network content nobody asked for; "What's new" comes from signed update metadata (UPD-001) |
 | Automatic and manual update checks | roadmap | UPD-001 | P0 | Consent first, signed, no tracking |
 | **Pricing** | | | | |
-| Free tier capped at 10 connections / 10 credentials / 1 document; paid licence | won't | — | — | Free forever, no caps (CLAUDE.md §3, REQUIREMENTS §3) |
+| Free tier capped at 10 connections / 10 credentials / 1 document; paid licence | won't | — | — | Free forever, no caps (ENGINEERING_RULES §3, REQUIREMENTS §3) |
 
 LastPass: Royal supports it; VAULT-102 does not. We have not evaluated its CLI (`lpass`). If users ask, it can be one more provider
 in VAULT-102 with the same structured-args and executable-trust rules. No row added.
@@ -138,7 +138,7 @@ Royal's file-transfer list also names "custom SFTP commands" without detail; it 
 
 ## What we deliberately won't copy
 - **Secrets inside documents** (document encryption, embedded private keys, exporting embedded keys, saving password-manager items as local documents).
-  Our rule is no secrets in files at all (UI_SPEC §7, CLAUDE.md §5): files carry keychain references, so a shared folder or git repo can never leak a key.
+  Our rule is no secrets in files at all (UI_SPEC §7, ENGINEERING_RULES §5): files carry keychain references, so a shared folder or git repo can never leak a key.
 - **Credential tokens, password copy, web form auto-fill.** Turning a password into a command-line token or clipboard text, or typing it into a web page,
   is the leak path we avoid. Secrets are released only into an authentication or prompt step on the bound host.
 - **Password generator, strength meter, analyzer.** These belong to the password manager the user already has (VAULT-102). Copying them adds attack surface and no workstation value.
