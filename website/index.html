@@ -26,7 +26,7 @@
   <meta name="twitter:title" content="MyXterm: free SSH and SFTP client for Mac, Linux and Windows">
   <meta name="twitter:description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Linux and Windows, built for network, SRE and security engineers. Pre-alpha: unsigned preview builds or build from source.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "MyXterm", "url": "https://myxterm.org/"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "MyXterm", "url": "https://myxterm.org/", "inLanguage": "en", "dateModified": "2026-11-28"}</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Free, open-source remote-infrastructure workstation: terminal, SSH, SFTP, tunnels, serial consoles and network tools for macOS, Windows and Linux.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "url": "https://myxterm.org/", "downloadUrl": "https://myxterm.org/download", "screenshot": "https://myxterm.org/assets/hosts-dark.png", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"]}</script>
   <link rel="stylesheet" href="/assets/site.css">
 </head>
@@ -52,7 +52,8 @@
     <div class="wrap">
       <section class="hero" aria-labelledby="title">
         <h1 id="title">One free app for SSH, SFTP, tunnels and serial consoles, on macOS, Linux and Windows</h1>
-        <p class="lede">MyXterm is an open-source workstation for people who run infrastructure from a terminal. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.</p>
+      <p class="updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+        <p class="lede">MyXterm is a free, open-source (Apache-2.0) terminal, SSH and SFTP app for network, security and systems engineers, on macOS, Linux and Windows. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition. It is pre-alpha.</p>
         <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Windows and Linux build in CI, not hand-tested</span></p>
         <div class="actions">
           <a class="btn btn-primary" href="/download">Download or build</a>
@@ -66,6 +67,23 @@
           </picture>
           <figcaption>The Hosts page. Everything shown is synthetic demo data (RFC 5737 documentation addresses).</figcaption>
         </figure>
+      </section>
+
+      <section aria-labelledby="glance">
+        <h2 id="glance">At a glance</h2>
+        <dl class="facts">
+          <dt>What</dt><dd>Terminal, SSH, SFTP, tunnels, serial consoles, Telnet, mosh, RDP/VNC launchers and network tools in one desktop app</dd>
+          <dt>For</dt><dd>Network, security and systems engineers (NOC, SOC, SRE, sysadmins)</dd>
+          <dt>Price</dt><dd>0. Free for everyone, no paid edition, no license keys, no account</dd>
+          <dt>License</dt><dd><a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></dd>
+          <dt>Platforms</dt><dd>macOS, Windows, Linux. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested</dd>
+          <dt>Status</dt><dd>Pre-alpha. No signed release. Unsigned preview builds for some platforms, or build from source.</dd>
+          <dt>Language</dt><dd>Rust; the UI uses GPUI, the GPU UI framework of the Zed editor</dd>
+          <dt>First commit</dt><dd><time datetime="2026-11-27">2026-11-27</time></dd>
+          <dt>Source</dt><dd><a href="https://github.com/adramelech/MyXterm">github.com/adramelech/MyXterm</a></dd>
+          <dt>Developer</dt><dd>Pavel Stegnii</dd>
+          <dt>Telemetry</dt><dd>None. Secrets are stored only in the OS keychain</dd>
+        </dl>
       </section>
 
       <section aria-labelledby="why">
@@ -251,6 +269,7 @@
             <li><a href="/docs/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
         </nav>
         <nav aria-label="GitHub">

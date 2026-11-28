@@ -461,3 +461,15 @@ a.src { font-size: .8rem; white-space: nowrap; }
   .actions { gap: 8px; margin-bottom: 1em; }
   .actions .btn { padding: 7px 12px; }
 }
+
+/* ---------- round 3 (GEO): dated pages, fact list ---------- */
+.updated { font-size: .82rem; color: var(--text-2); margin: -.2em 0 .9em; }
+.facts { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 0; margin: 0 0 1.2em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.facts dt, .facts dd { margin: 0; padding: 6px 12px; border-top: 1px solid var(--separator); }
+.facts dt:first-of-type, .facts dt:first-of-type + dd { border-top: 0; }
+.facts dt { font-weight: 600; }
+.facts dd { color: var(--text-2); }
+@media (max-width: 600px) {
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .facts dd { border-top: 0; padding-top: 0; }
+}

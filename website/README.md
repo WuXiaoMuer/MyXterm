@@ -22,6 +22,7 @@ regenerate parts of it live in `scripts/website/` (outside the deployed folder).
 | `assets/*.png` | Screenshots copied from `docs/screenshots/`; `og-card.png` is the 1200 × 630 share image |
 | `_headers` | Cloudflare Pages response headers (CSP and friends) |
 | `robots.txt`, `sitemap.xml` | Crawling; the sitemap lists the canonical `https://myxterm.org/...` URLs |
+| `llms.txt`, `llms-full.txt` | Summary and full text for language-model search ([llmstxt.org](https://llmstxt.org/)), generated from the HTML |
 
 ## Owner decisions before launch
 
@@ -38,8 +39,13 @@ Nothing here is live yet. These are the owner's calls (CLAUDE.md §8), not Claud
    subdomain will be HTTPS-only for good.
 5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "No signed release. Unsigned
    preview builds for some platforms, or build from source." On the day of deploy, check it against
-   `gh release list`; change the `RELEASE` text in one place if it no longer matches.
-6. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
+   `gh release list`. If it no longer matches, change it in every page that carries it
+   (`grep -rl "No signed release." website`), then re-run `scripts/website/llms.py`.
+6. **Cloudflare "AI crawl control" / "Block AI bots" must stay off** (the zone's AI crawler / bot settings in the
+   Cloudflare dashboard). If it is on, Cloudflare blocks the crawlers that
+   `robots.txt` allows and the site disappears from ChatGPT, Claude, Perplexity and Gemini answers. Check it once the
+   zone exists.
+7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
    better than the current local-terminal captures; they need a demo or lab host the owner is happy to show.
 
 ## Cloudflare Pages settings
@@ -169,6 +175,29 @@ Screenshots: copy from `docs/screenshots/` under the same names (`hosts-dark.png
 
 The docs pages and feature tables mirror files in the repository at the commit named on each page; the repository
 wins when they differ.
+
+## Search and LLM answers (SEO and GEO)
+
+The goal is to be the accurate, citable source for questions about MyXterm, without spam:
+
+- Every key page opens with a short self-contained answer (what it is, for whom, price, platforms, status) and a
+  dated "Last updated" line; FAQ answers start with the direct answer. The home page has an "At a glance" fact list.
+  Everything there must stay verifiable: no "best" or "fastest", no numbers without a source.
+- Structured data: `WebSite` and `SoftwareApplication` on the home page (no rating, review or `softwareVersion` until
+  real ones exist; `sameAs` is only the GitHub repository), `FAQPage` built from the visible FAQ, `BreadcrumbList` on
+  docs pages; `dateModified` only where the date is the page's real last change.
+- `robots.txt` names Googlebot, Bingbot, Google-Extended, Applebot-Extended, GPTBot, OAI-SearchBot, ChatGPT-User,
+  ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User and CCBot with `Allow: /`. The Cloudflare
+  "block AI bots" setting must stay off (owner decision 6 above).
+- `llms.txt` and `llms-full.txt` are generated from the published HTML, so they can't drift from it:
+
+```bash
+python3 scripts/website/llms.py            # rewrite both files after any page change
+python3 scripts/website/llms.py --check    # exit 1 if either is stale
+```
+
+When a page's content changes, update its "Last updated" date (and `dateModified` where it applies), then re-run
+`devlog.py` and `llms.py`.
 
 ## Privacy and security
 
