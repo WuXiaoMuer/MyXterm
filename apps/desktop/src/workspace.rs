@@ -44,6 +44,12 @@ mod sidebar_tree;
 pub(crate) mod toasts;
 #[path = "update_view.rs"]
 mod update_view;
+
+/// The restart sheet's Cancel kind (for the contrast / opacity test in `updates.rs`).
+#[cfg(test)]
+pub(crate) fn update_view_sheet_cancel() -> ButtonKind {
+    update_view::SHEET_CANCEL
+}
 use command_bar::MENU_IDS;
 
 struct PaletteState {
@@ -352,6 +358,8 @@ pub struct Workspace {
     /// The first-frame timers are armed.
     upd_started: bool,
     upd_sheet: Option<update_view::UpdateSheet>,
+    /// The sheet just opened from the Updates page: give it the keyboard on the next frame.
+    upd_sheet_focus: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -547,6 +555,7 @@ impl Workspace {
             upd_job: None,
             upd_started: false,
             upd_sheet: None,
+            upd_sheet_focus: false,
             _subs: Vec::new(),
         };
         // An update notice from this start: warnings stay as a banner, "Updated to …" is a toast.
@@ -2825,6 +2834,9 @@ impl Render for Workspace {
             self.push_toast(text, cx);
         }
         self.updates_after_first_frame(cx);
+        if std::mem::take(&mut self.upd_sheet_focus) && self.upd_sheet.is_some() {
+            window.focus(&self.close_focus, cx);
+        }
         self.refresh_tree();
         if self.tree.drag.is_some() && !cx.has_active_drag() {
             self.tree.drag = None; // dropped outside the tree

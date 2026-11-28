@@ -28,6 +28,10 @@ pub(crate) struct UpdateSheet {
     pub focus: SheetButton,
 }
 
+/// The sheet's Cancel: an opaque secondary button. A ghost button has no fill, so the focus ring (a spread shadow
+/// drawn behind the element) filled it with the accent colour and washed out its label (owner report).
+pub(crate) const SHEET_CANCEL: ButtonKind = ButtonKind::Secondary;
+
 /// The fixed request shown under "What is sent" (verbatim).
 const WHAT_IS_SENT: &str = "GET /adramelech/MyXterm/releases/latest/download/latest.json HTTP/1.1\nHost: github.com\nUser-Agent: MyXterm-Update\nAccept: */*\nAccept-Encoding: identity\nConnection: close\n\n(the same for latest.json.minisig; redirects only to github.com, objects.githubusercontent.com and release-assets.githubusercontent.com, then myxterm.org. No cookies, no query string, no language, no version, no identifiers. With preview builds on, the release list at api.github.com is read first.)";
 
@@ -239,7 +243,9 @@ impl Workspace {
                             ws.upd.phase = Phase::Ready {
                                 version: version.clone(),
                             };
-                            if restart {
+                            // A finished download never pops a sheet over other work: only while the Updates page is
+                            // in front; otherwise it just waits ("installs when you quit").
+                            if restart && matches!(ws.tabs.get(ws.active), Some(Tab::Updates)) {
                                 ws.updates_restart_request(cx);
                             }
                         }
@@ -268,6 +274,7 @@ impl Workspace {
             mode: SheetMode::Install,
             focus: SheetButton::InstallOnQuit,
         });
+        self.upd_sheet_focus = true;
         cx.notify();
     }
 
@@ -447,13 +454,17 @@ impl Workspace {
             .border_1()
             .border_color(c(color::BORDER))
             .shadow(theme::elevation(1))
+            .min_w_0()
             .flex()
             .flex_col();
         for (i, r) in rows.into_iter().enumerate() {
+            // Rows may shrink below their text's width (so text wraps) and never paint outside the card.
             card = card.child(
                 div()
                     .px_4()
                     .py_3()
+                    .min_w_0()
+                    .overflow_hidden()
                     .when(i + 1 < n, |d| {
                         d.border_b_1().border_color(c(color::SEPARATOR))
                     })
@@ -645,6 +656,7 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .gap_2()
+                .min_w_0()
                 .child(div().text_color(c(color::TEXT)).child("Check for updates"))
                 .child(self.segments("upd-freq", &labels, freq, u.unavailable.is_none(), cx, |ws, i| {
                     ws.upd.set_frequency(Frequency::ALL[i.min(4)]);
@@ -657,12 +669,13 @@ impl Workspace {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_col()
                         .gap_1()
                         .child(div().text_color(c(color::TEXT)).child("Include preview builds"))
                         .child(div().text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT_SECONDARY)).child(
-                            "Unsigned-by-the-OS preview builds, still checked against the MyXterm signature. Today only preview builds exist: with this off, no update will be found.",
+                            "Pre-release builds, checked against the same MyXterm signature. Today only preview builds exist, so with this off no update is found.",
                         )),
                 )
                 .child(self.switch(
@@ -711,11 +724,13 @@ impl Workspace {
                         .flex()
                         .items_center()
                         .gap_4()
-                        .child(div().flex_1().text_color(c(color::TEXT)).child(if armed {
-                            format!("Reverts to {} when you quit.", rec.from)
-                        } else {
-                            format!("{} kept until {until}.", rec.from)
-                        }))
+                        .child(div().flex_1().min_w_0().text_color(c(color::TEXT)).child(
+                            if armed {
+                                format!("Reverts to {} when you quit.", rec.from)
+                            } else {
+                                format!("{} kept until {until}.", rec.from)
+                            },
+                        ))
                         .child(if armed {
                             Self::button_kind(
                                 "upd-revert-cancel",
@@ -762,6 +777,7 @@ impl Workspace {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .font_family(theme::MONO_FONT)
                                 .child(v.clone()),
                         )
@@ -914,7 +930,15 @@ impl Workspace {
                     .cursor_pointer()
                     .text_color(c(color::ACCENT))
                     .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&s)))
-                    .child(format!("Full notes on the web: {url}"))
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child("Full notes on the web:"),
+                    )
+                    .child(div().min_w_0().child(url.to_string()))
                     .into_any_element(),
             );
         }
@@ -1066,16 +1090,25 @@ impl Workspace {
         } else {
             "Install when I quit"
         };
-        let restart_label = match (revert, prod_n) {
-            (false, 0) => format!("Restart now and close {n} sessions"),
-            (false, p) => format!("Restart now and close {n} sessions ({p} PRODUCTION)"),
-            (true, 0) => format!("Revert now and close {n} sessions"),
-            (true, p) => format!("Revert now and close {n} sessions ({p} PRODUCTION)"),
+        let sessions = if n == 1 {
+            "1 session".to_string()
+        } else {
+            format!("{n} sessions")
+        };
+        let verb = if revert { "Revert" } else { "Restart" };
+        let restart_label = match prod_n {
+            0 => format!("{verb} now and close {sessions}"),
+            p => format!("{verb} now and close {sessions} ({p} PRODUCTION)"),
         };
         let focus = sheet.focus;
-        let ring = |b: SheetButton, d: gpui::Stateful<gpui::Div>| {
-            d.when(focus == b, |d| d.shadow(theme::focus_ring()))
-        };
+        // The sheet owns its keyboard (Tab, Space, Enter, Esc): its buttons take no focus of their own, so the ring
+        // drawn here is always the button Space would press.
+        let ring =
+            |b: SheetButton, id: &'static str, label: gpui::SharedString, kind: ButtonKind| {
+                Self::button_kind(id, "", label, kind)
+                    .tab_index(-1)
+                    .when(focus == b, |d| d.shadow(theme::focus_ring()))
+            };
         let mut hosts = div().flex().flex_col().gap_1();
         for h in &text.hosts {
             hosts = hosts.child(
@@ -1083,6 +1116,8 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap_2()
+                    .min_w_0()
+                    .overflow_hidden()
                     .child(
                         div()
                             .w(px(44.0))
@@ -1112,6 +1147,7 @@ impl Workspace {
                 .child(
                     div()
                         .track_focus(&self.close_focus)
+                        .key_context("UpdateSheet")
                         .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
                             let k = &ev.keystroke;
                             let key = if k.key == "tab" && k.modifiers.shift {
@@ -1142,12 +1178,15 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .child(if revert {
-                                    format!("Reverting will close {n} sessions")
+                                    format!("Reverting will close {sessions}")
                                 } else {
-                                    format!("Restarting will close {n} sessions")
+                                    format!("Restarting will close {sessions}")
                                 }),
                         )
                         .child(hosts)
+                        .when(!text.tail.is_empty(), |d| {
+                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(text.tail.clone()))
+                        })
                         .child(div().text_color(c(color::TEXT_SECONDARY)).child(
                             "Sessions will be closed, not suspended. They reopen as cold tabs; nothing reconnects by itself.",
                         ))
@@ -1167,16 +1206,19 @@ impl Workspace {
                                 .flex_wrap()
                                 .justify_end()
                                 .gap_2()
-                                .child(ring(
-                                    SheetButton::Cancel,
-                                    Self::button_kind("upd-sheet-cancel", "", "Cancel", ButtonKind::Ghost),
+                                .child(
+                                    ring(SheetButton::Cancel, "upd-sheet-cancel", "Cancel".into(), SHEET_CANCEL)
+                                        .on_click(cx.listener(|ws, _, window, cx| {
+                                            ws.sheet_act(SheetAction::Cancel, window, cx)
+                                        })),
                                 )
-                                .on_click(cx.listener(|ws, _, window, cx| ws.sheet_act(SheetAction::Cancel, window, cx))))
                                 .when(!unsaved, |d| {
                                     d.child(
                                         ring(
                                             SheetButton::RestartNow,
-                                            Self::button_kind("upd-sheet-restart", "", restart_label.clone(), ButtonKind::Danger),
+                                            "upd-sheet-restart",
+                                            restart_label.clone().into(),
+                                            ButtonKind::Danger,
                                         )
                                         .on_click(cx.listener(|ws, _, window, cx| {
                                             ws.sheet_act(SheetAction::RestartNow, window, cx)
@@ -1186,7 +1228,9 @@ impl Workspace {
                                 .child(
                                     ring(
                                         SheetButton::InstallOnQuit,
-                                        Self::button_kind("upd-sheet-quit", "", quit_label, ButtonKind::Primary),
+                                        "upd-sheet-quit",
+                                        quit_label.into(),
+                                        ButtonKind::Primary,
                                     )
                                     .on_click(cx.listener(|ws, _, window, cx| {
                                         ws.sheet_act(SheetAction::InstallOnQuit, window, cx)
@@ -1197,7 +1241,11 @@ impl Workspace {
                             div()
                                 .text_size(px(size::CAPTION))
                                 .text_color(c(color::TEXT_TERTIARY))
-                                .child("↩ installs when you quit · tab, then space to restart · esc cancels"),
+                                .child(if revert {
+                                    "↩ reverts when you quit · tab, then space to revert now · esc cancels"
+                                } else {
+                                    "↩ installs when you quit · tab, then space to restart · esc cancels"
+                                }),
                         ),
                 )
                 .into_any_element(),

@@ -870,8 +870,10 @@ impl Workspace {
         cx: &mut Context<Self>,
         pick: fn(&mut Workspace, usize),
     ) -> impl IntoElement {
+        // Wraps instead of running past its card in narrow windows (five update frequencies, owner report).
         let mut track = div()
             .flex()
+            .flex_wrap()
             .p(px(2.0))
             .gap(px(2.0))
             .rounded(px(size::R_LG))

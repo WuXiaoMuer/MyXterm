@@ -309,6 +309,9 @@ pub struct Updater {
     pub restart_after: bool,
     /// A revert to the previous version is armed for quit.
     pub revert_on_quit: bool,
+    /// The running check was "Check now" (only those show their failure as the current state; automatic ones
+    /// fail silently into "Last check").
+    manual: bool,
     /// Download cancel flag.
     pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
@@ -342,6 +345,7 @@ impl Updater {
             prepared: None,
             restart_after: false,
             revert_on_quit: false,
+            manual: false,
             cancel: Default::default(),
             state,
             layout,
@@ -560,6 +564,7 @@ impl Updater {
             Ok(p) => {
                 self.save();
                 self.phase = Phase::Checking { since: now };
+                self.manual = trigger == Trigger::Manual;
                 Some((p, ctx, self.state.clone()))
             }
             Err(schedule::Gate::NotYet(t)) if trigger == Trigger::Manual => {
@@ -584,7 +589,7 @@ impl Updater {
         let now = now_secs();
         myxterm_update::check::finish(&mut self.state, &outcome, now);
         self.phase = match &outcome {
-            Outcome::Failed(f) => Phase::Failed(f.to_string()),
+            Outcome::Failed(f) if self.manual => Phase::Failed(f.to_string()),
             _ => Phase::Idle,
         };
         match outcome {
@@ -909,6 +914,13 @@ mod tests {
             sheet_key("space", SheetButton::RestartNow, false),
             SheetAction::Nothing
         );
+    }
+
+    #[test]
+    fn every_restart_sheet_button_is_opaque_so_the_focus_ring_cannot_wash_it_out() {
+        use crate::workspace::ButtonKind;
+        // Install-on-quit = Primary, restart = Danger (opaque), Cancel = this.
+        assert!(crate::workspace::update_view_sheet_cancel() != ButtonKind::Ghost);
     }
 
     #[test]

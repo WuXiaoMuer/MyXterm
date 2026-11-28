@@ -179,12 +179,12 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(
             "tab",
             FocusNextControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
         ),
         KeyBinding::new(
             "shift-tab",
             FocusPrevControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
         ),
         // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
         KeyBinding::new(
