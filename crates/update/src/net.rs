@@ -70,6 +70,8 @@ pub enum ProxyMode {
     System,
     Direct,
     Fixed(Proxy),
+    /// A fixed answer, as the system lookup would give it (tests).
+    Choice(proxy::ProxyChoice),
 }
 
 /// Client configuration (tests swap the trust store, the resolver and the proxy).
@@ -96,6 +98,8 @@ pub enum NetError {
     RateLimited,
     /// The proxy wants credentials; background checks never prompt.
     ProxyAuth,
+    /// A proxy is configured that this client can't use; nothing was sent (never a direct connection instead).
+    ProxyUnsupported(String),
     Status(u16),
     TooLarge,
     Timeout,
@@ -119,6 +123,10 @@ impl fmt::Display for NetError {
             NetError::ProxyAuth => {
                 write!(f, "the proxy needs a sign-in (not done for update checks)")
             }
+            NetError::ProxyUnsupported(what) => write!(
+                f,
+                "{what} is not supported for update checks; nothing was sent (set HTTPS_PROXY to an http:// proxy, or use a mirror)"
+            ),
             NetError::Status(s) => write!(f, "unexpected response (HTTP {s})"),
             NetError::TooLarge => write!(f, "the response is larger than allowed"),
             NetError::Timeout => write!(f, "no answer in time"),
@@ -259,7 +267,7 @@ impl Client {
         self.fetch(
             url,
             allow,
-            None,
+            Some(Instant::now() + download_budget(target.size)),
             &mut Sink::File {
                 part: &part,
                 offset,
@@ -318,13 +326,7 @@ impl Client {
     }
 
     fn remaining(&self, deadline: Option<Instant>) -> Result<Duration, NetError> {
-        match deadline {
-            None => Ok(self.cfg.idle),
-            Some(d) => d
-                .checked_duration_since(Instant::now())
-                .filter(|r| !r.is_zero())
-                .ok_or(NetError::Timeout),
-        }
+        remaining_until(deadline, self.cfg.idle)
     }
 
     fn connect(
@@ -361,10 +363,16 @@ impl Client {
         range: Option<u64>,
         deadline: Option<Instant>,
     ) -> Result<BufReader<Stream>, NetError> {
-        let proxy = match &self.cfg.proxy {
-            ProxyMode::Direct => None,
-            ProxyMode::Fixed(p) => Some(p.clone()),
+        let choice = match &self.cfg.proxy {
+            ProxyMode::Direct => proxy::ProxyChoice::Direct,
+            ProxyMode::Fixed(p) => proxy::ProxyChoice::Http(p.clone()),
+            ProxyMode::Choice(c) => c.clone(),
             ProxyMode::System => proxy::system(url.host()),
+        };
+        let proxy = match choice {
+            proxy::ProxyChoice::Direct => None,
+            proxy::ProxyChoice::Http(p) => Some(p),
+            proxy::ProxyChoice::Unsupported(what) => return Err(NetError::ProxyUnsupported(what)),
         };
         let mut tcp = match &proxy {
             Some(p) => self.connect(&p.host, p.port, deadline)?,
@@ -489,6 +497,39 @@ fn read_head<R: BufRead>(
     Ok(Head { status, headers })
 }
 
+/// Time left before `deadline`, never more than `idle` per wait.
+fn remaining_until(deadline: Option<Instant>, idle: Duration) -> Result<Duration, NetError> {
+    match deadline {
+        None => Ok(idle),
+        Some(d) => d
+            .checked_duration_since(Instant::now())
+            .filter(|r| !r.is_zero())
+            .map(|r| r.min(idle))
+            .ok_or(NetError::Timeout),
+    }
+}
+
+/// A whole download may take 2 minutes plus 1 s per 32 KiB (a slow drip can't hold a download open forever).
+pub fn download_budget(size: u64) -> Duration {
+    Duration::from_secs(120 + size / (32 * 1024))
+}
+
+/// Opens the `.part` file: never through a symlink, owner-only on Unix.
+fn open_part(part: &Path, append: bool) -> std::io::Result<std::fs::File> {
+    if std::fs::symlink_metadata(part).is_ok_and(|m| !m.is_file()) {
+        std::fs::remove_file(part)?;
+    }
+    let mut o = std::fs::OpenOptions::new();
+    o.create(true).write(true).append(append).truncate(!append);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600)
+            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32);
+    }
+    o.open(part)
+}
+
 fn read_body(
     mut r: BufReader<Stream>,
     head: &Head,
@@ -496,13 +537,7 @@ fn read_body(
     deadline: Option<Instant>,
     sink: &mut Sink,
 ) -> Result<(), NetError> {
-    let remaining = |deadline: Option<Instant>| match deadline {
-        None => Ok(cfg.idle),
-        Some(d) => d
-            .checked_duration_since(Instant::now())
-            .filter(|r| !r.is_zero())
-            .ok_or(NetError::Timeout),
-    };
+    let remaining = |deadline: Option<Instant>| remaining_until(deadline, cfg.idle);
     let chunked = head
         .get("transfer-encoding")
         .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
@@ -533,13 +568,7 @@ fn read_body(
                 }
             }
             let start = if resumed { *offset } else { 0 };
-            let f = std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .append(resumed)
-                .truncate(!resumed)
-                .open(part)
-                .map_err(io_err)?;
+            let f = open_part(part, resumed).map_err(io_err)?;
             (*total - start, Some(f), start)
         }
     };
@@ -824,6 +853,25 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn an_unsupported_proxy_fails_without_any_connection() {
+        let s = Server::start(|_| Reply::ok(b"direct".to_vec()));
+        let c = client(
+            &s,
+            ProxyMode::Choice(proxy::ProxyChoice::Unsupported("a SOCKS proxy".into())),
+            TIMEOUT,
+        );
+        let r = c.get(
+            &Permit::test(),
+            &u("https://github.com/x"),
+            &allow(&["github.com"]),
+            1024,
+        );
+        assert!(matches!(r, Err(NetError::ProxyUnsupported(_))), "{r:?}");
+        assert_eq!(c.connects(), 0);
+        assert!(s.requests().is_empty());
+    }
+
+    #[test]
     fn requests_go_through_an_http_connect_proxy() {
         let s = Server::start(|_| Reply::ok(b"via proxy".to_vec()));
         let p = s.proxy(false);
@@ -982,5 +1030,21 @@ pub(crate) mod tests {
             &AtomicBool::new(true),
         );
         assert_eq!(r, Err(NetError::Cancelled));
+    }
+
+    /// Minor 5: the partial download is never written through a planted link.
+    #[cfg(unix)]
+    #[test]
+    fn the_part_file_never_follows_a_link() {
+        let d = tempfile::tempdir().expect("d");
+        let victim = d.path().join("victim");
+        std::fs::write(&victim, "keep").expect("w");
+        let part = d.path().join("x.zip.part");
+        std::os::unix::fs::symlink(&victim, &part).expect("ln");
+        let mut f = open_part(&part, false).expect("open");
+        std::io::Write::write_all(&mut f, b"new").expect("w");
+        assert_eq!(std::fs::read(&victim).expect("r"), b"keep");
+        assert!(std::fs::symlink_metadata(&part).expect("m").is_file());
+        assert!(download_budget(30_000_000) > Duration::from_secs(120));
     }
 }

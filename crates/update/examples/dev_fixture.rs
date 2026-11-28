@@ -72,6 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             text: format!("{version} is available. Verified."),
             ok: true,
             source: "github.com".into(),
+            attention: false,
         }),
         ..State::default()
     };

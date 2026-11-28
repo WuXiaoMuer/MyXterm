@@ -53,17 +53,41 @@ pub fn resume_offset(part: &Path, target: &Target) -> u64 {
 
 /// SHA-256 of a file, streamed.
 pub fn sha256_file(path: &Path) -> std::io::Result<[u8; 32]> {
-    let mut f = std::fs::File::open(path)?;
+    sha256_reader(&mut std::fs::File::open(path)?)
+}
+
+/// SHA-256 of everything `r` yields.
+pub fn sha256_reader(r: &mut dyn Read) -> std::io::Result<[u8; 32]> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     loop {
-        let n = f.read(&mut buf)?;
+        let n = r.read(&mut buf)?;
         if n == 0 {
             break;
         }
         h.update(&buf[..n]);
     }
     Ok(h.finalize().into())
+}
+
+/// Checks size and SHA-256 through an already open handle (from its start), so what is checked is exactly what
+/// the holder of that handle protects (Windows: opened without write/delete sharing until the installer has run).
+pub fn verify_open(f: &mut std::fs::File, size: u64, sha256: &[u8; 32]) -> Result<(), FileError> {
+    use std::io::Seek;
+    let io = |e: std::io::Error| FileError::Io(e.to_string());
+    let got = f.metadata().map_err(io)?.len();
+    if got != size {
+        return Err(FileError::Size {
+            expected: size,
+            got,
+        });
+    }
+    f.seek(std::io::SeekFrom::Start(0)).map_err(io)?;
+    if sha256_reader(f).map_err(io)? != *sha256 {
+        return Err(FileError::Hash);
+    }
+    f.seek(std::io::SeekFrom::Start(0)).map_err(io)?;
+    Ok(())
 }
 
 /// Checks size and SHA-256; deletes the file when either is wrong.
@@ -162,5 +186,20 @@ mod tests {
         assert!(!content_range_ok("bytes 40-98/100", 40, 100));
         assert!(!content_range_ok("bytes 40-99/*", 40, 100));
         assert!(!content_range_ok("items 40-99/100", 40, 100));
+    }
+
+    #[test]
+    fn verification_through_an_open_handle_checks_size_and_hash() {
+        let d = tempfile::tempdir().expect("d");
+        let p = d.path().join("x.msi");
+        std::fs::write(&p, b"installer").expect("w");
+        let sha: [u8; 32] = Sha256::digest(b"installer").into();
+        let mut f = std::fs::File::open(&p).expect("open");
+        assert_eq!(verify_open(&mut f, 9, &sha), Ok(()));
+        assert!(matches!(
+            verify_open(&mut f, 10, &sha),
+            Err(FileError::Size { .. })
+        ));
+        assert_eq!(verify_open(&mut f, 9, &[0; 32]), Err(FileError::Hash));
     }
 }

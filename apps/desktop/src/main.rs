@@ -284,10 +284,17 @@ fn main() {
         println!("{} {} ({})", about::NAME, about::version(), about::commit());
         return;
     }
-    // The Windows swap helper (UPD-002): a copy of the new executable, run after the app exited. No window.
-    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
-    if args.len() == 3 && args[1] == "--apply-update" {
-        std::process::exit(updates::helper_main(std::path::Path::new(&args[2])));
+    // The Windows update helpers (UPD-002): a checked copy of an executable, run after the app exited. No window.
+    // Windows only, and each checks that its job lies inside this install's updates folder.
+    #[cfg(windows)]
+    {
+        let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+        if args.len() == 3 && args[1] == "--apply-update" {
+            std::process::exit(updates::helper_main(std::path::Path::new(&args[2])));
+        }
+        if args.len() == 6 && args[1] == "--install-msi" {
+            std::process::exit(updates::msi_helper_main(&args[2..]));
+        }
     }
     // Before the session store is read: finish or undo an interrupted update swap, count the new version's starts,
     // roll back after two failed ones (file reads only, no network).

@@ -97,19 +97,84 @@ fn io(e: std::io::Error) -> SwapError {
     SwapError::Io(e.to_string())
 }
 
-/// Atomic file write used for every persisted update file (temp file, fsync, rename).
+/// Atomic file write used for every persisted update file: a fresh temp file (`create_new`, owner-only on Unix,
+/// unique per process and call, so it never follows a planted link or races another writer), fsync, rename.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let tmp = path.with_extension("tmp");
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = path.with_file_name(format!(
+        ".{name}.{}.{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
     {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
     }
-    std::fs::rename(&tmp, path)
+    let written = (|| {
+        let mut f = o.open(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()
+    })();
+    if let Err(e) = written.and_then(|()| std::fs::rename(&tmp, path)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Creates `dir` (and parents) and makes it owner-only on Unix (the updates folder: state, journal, staging).
+pub fn private_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+/// A fresh work folder next to an install path (whose parent may be shared, like `/Applications`): an existing
+/// path there is removed only if it is a real folder owned by the same user as `ours` (a file this process made);
+/// a link or someone else's folder is refused. Then the folder is created anew, owner-only.
+pub fn fresh_area(area: &Path, ours: &Path) -> std::io::Result<()> {
+    if let Ok(m) = std::fs::symlink_metadata(area) {
+        if !m.is_dir() {
+            return Err(std::io::Error::other(format!(
+                "{} is in the way (not a folder)",
+                area.display()
+            )));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let me = std::fs::symlink_metadata(ours)?.uid();
+            if m.uid() != me {
+                return Err(std::io::Error::other(format!(
+                    "{} belongs to another user",
+                    area.display()
+                )));
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = ours;
+        remove_tree(area)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new().mode(0o700).create(area)
+    }
+    #[cfg(not(unix))]
+    std::fs::DirBuilder::new().create(area)
 }
 
 pub fn write_journal(path: &Path, plan: &Plan) -> Result<(), SwapError> {
@@ -552,5 +617,49 @@ pub(crate) mod tests {
         remove_tree(&moved).expect("rm");
         assert!(!moved.exists());
         remove_tree(&moved).expect("rm twice is fine");
+    }
+
+    /// Minor 6: a planted link or file at the work folder's name is never reused or followed.
+    #[cfg(unix)]
+    #[test]
+    fn the_work_folder_next_to_the_install_is_always_fresh_and_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().expect("d");
+        let ours = d.path().join("ours");
+        std::fs::write(&ours, "x").expect("w");
+        let victim = d.path().join("victim");
+        std::fs::create_dir(&victim).expect("mk");
+        std::fs::write(victim.join("keep"), "keep").expect("w");
+        let area = d.path().join(".myxterm-update-1.3.0");
+        std::os::unix::fs::symlink(&victim, &area).expect("ln");
+        assert!(fresh_area(&area, &ours).is_err(), "a link is refused");
+        assert!(victim.join("keep").exists(), "and not followed");
+        std::fs::remove_file(&area).expect("rm");
+        std::fs::create_dir(&area).expect("mk");
+        std::fs::write(area.join("stale"), "s").expect("w");
+        fresh_area(&area, &ours).expect("our own stale folder is replaced");
+        assert!(!area.join("stale").exists());
+        let mode = std::fs::metadata(&area).expect("m").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+    }
+
+    #[test]
+    fn atomic_writes_use_a_fresh_temp_file_and_leave_nothing_behind() {
+        let d = tempfile::tempdir().expect("d");
+        let p = d.path().join("state.json");
+        std::fs::write(d.path().join("state.tmp"), "planted").expect("w");
+        write_atomic(&p, b"one").expect("w1");
+        write_atomic(&p, b"two").expect("w2");
+        assert_eq!(std::fs::read(&p).expect("r"), b"two");
+        assert_eq!(
+            std::fs::read(d.path().join("state.tmp")).expect("r"),
+            b"planted"
+        );
+        let names: Vec<_> = std::fs::read_dir(d.path())
+            .expect("ls")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 2, "{names:?}");
     }
 }

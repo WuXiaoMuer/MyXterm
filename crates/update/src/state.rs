@@ -7,7 +7,7 @@
 use crate::Secs;
 use crate::decision::Decisions;
 use crate::schedule::{Consent, Frequency, Schedule};
-use crate::verify::KeyState;
+use crate::verify::{KeyRecord, KeyState};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -23,6 +23,9 @@ pub struct LastResult {
     pub ok: bool,
     /// Where the answer came from (host).
     pub source: String,
+    /// Signed data was refused, expired or older than seen, or the clock is wrong: "Update check needs attention".
+    #[serde(default)]
+    pub attention: bool,
 }
 
 /// The signed bytes of the last offer.
@@ -47,7 +50,13 @@ pub struct State {
     pub launches: u32,
     pub schedule: Schedule,
     pub decisions: Decisions,
-    pub key_state: Option<KeyState>,
+    /// Remembered key rotations. Kept in its own file (`keys.json`, [`load_keys`]) so a damaged state file can't
+    /// make this client forget a rotation.
+    #[serde(skip)]
+    pub keys: KeyRecord,
+    /// The newest signed metadata seen (signing date, version): an older file from any source is "older
+    /// information", never an offer (replay of a superseded `latest.json`).
+    pub newest_seen: Option<(Secs, String)>,
     pub last_result: Option<LastResult>,
     pub offer: Option<SavedOffer>,
     /// When the build-age notice was last shown.
@@ -78,6 +87,26 @@ pub fn load(path: &Path) -> State {
 /// Saves the state atomically.
 pub fn save(path: &Path, s: &State) -> std::io::Result<()> {
     let b = serde_json::to_vec_pretty(s).map_err(std::io::Error::other)?;
+    crate::swap::write_atomic(path, &b)
+}
+
+/// The key-rotation record: missing → none; present but unreadable, oversized or not JSON → damaged (fail closed).
+/// Its root signature is checked where it is used ([`crate::verify::verify`]).
+pub fn load_keys(path: &Path) -> KeyRecord {
+    match std::fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => KeyRecord::None,
+        Err(_) => KeyRecord::Damaged,
+        Ok(m) if !m.is_file() || m.len() > 16 * 1024 => KeyRecord::Damaged,
+        Ok(_) => std::fs::read(path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<KeyState>(&b).ok())
+            .map_or(KeyRecord::Damaged, KeyRecord::Known),
+    }
+}
+
+/// Writes the key-rotation record (atomically; before the state file, so a crash between the two keeps the key).
+pub fn save_keys(path: &Path, k: &KeyState) -> std::io::Result<()> {
+    let b = serde_json::to_vec_pretty(k).map_err(std::io::Error::other)?;
     crate::swap::write_atomic(path, &b)
 }
 
@@ -116,6 +145,31 @@ mod tests {
         assert_eq!(old.consent, Consent::Off);
         assert_eq!(old.frequency, Frequency::LaunchAndDaily);
         assert!(!old.include_previews && !old.auto_download);
+    }
+
+    #[test]
+    fn the_key_record_survives_a_damaged_state_file_and_fails_closed_itself() {
+        let dir = tempfile::tempdir().expect("d");
+        let (st, keys) = (dir.path().join("state.json"), dir.path().join("keys.json"));
+        assert_eq!(load_keys(&keys), KeyRecord::None);
+        let k = KeyState {
+            seq: 3,
+            release: "RWQ".into(),
+            statement: "s".into(),
+            signature: "g".into(),
+        };
+        save_keys(&keys, &k).expect("save");
+        std::fs::write(&st, "{not json").expect("w");
+        assert_eq!(load(&st), State::default());
+        assert_eq!(
+            load_keys(&keys),
+            KeyRecord::Known(k),
+            "the state file can't take it along"
+        );
+        std::fs::write(&keys, "{oops").expect("w");
+        assert_eq!(load_keys(&keys), KeyRecord::Damaged);
+        std::fs::write(&keys, vec![b' '; 20 * 1024]).expect("w");
+        assert_eq!(load_keys(&keys), KeyRecord::Damaged);
     }
 
     #[test]

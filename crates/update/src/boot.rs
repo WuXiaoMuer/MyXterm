@@ -3,10 +3,15 @@
 //! - **apply** (by the old version, at quit): snapshot the session store, run the journaled [`swap`], keep the
 //!   replaced copy for 14 days, record a pending first start.
 //! - **on_start** (by whatever version starts next, before it reads the session store): finish or undo an
-//!   interrupted swap; count starts of the new version. "Started" = first frame + 10 s alive ([`mark_started`]).
-//!   After **two failed starts** the third returns [`Start::Rollback`]: the previous version and the pre-update
-//!   snapshot come back, and the failed version is never offered again.
+//!   interrupted swap; count **failed** starts of the new version: a start that neither reached "started" (first
+//!   frame + 10 s alive, [`mark_started`]) nor ended with a clean quit ([`Running::clean_exit`]). Only the instance
+//!   holding the instance lock counts, so instances started together don't look like crashes. After **two failed
+//!   starts** the next returns [`Start::Rollback`]: the previous version and the pre-update snapshot come back (the
+//!   files they replace are kept for 14 days), and the version is shown as "failed to start here".
 //! - **revert**: the user can go back to the previous version for 14 days (same mechanism, at quit).
+//!
+//! Going back never moves the kept copy: it is copied next to the install path and swapped in by the journaled
+//! swap, so a failed or interrupted attempt leaves `previous/<version>` complete for the next try.
 //!
 //! Files under the updates folder (`<data dir>/updates`): `swap.json` (journal), `pending.json`, `installed.json`,
 //! `notice.json`, `previous/<version>/…`, `snapshot/<version>/…`, `staging/<version>/…`.
@@ -36,6 +41,12 @@ impl Layout {
     }
     pub fn state(&self) -> PathBuf {
         self.dir.join("state.json")
+    }
+    pub fn keys(&self) -> PathBuf {
+        self.dir.join("keys.json")
+    }
+    pub fn lock(&self) -> PathBuf {
+        self.dir.join("instance.lock")
     }
     pub fn journal(&self) -> PathBuf {
         self.dir.join("swap.json")
@@ -78,8 +89,16 @@ fn safe(v: &str) -> String {
 pub struct Pending {
     pub from: String,
     pub to: String,
-    pub attempts: u32,
+    /// Starts that ended without reaching "started" and without a clean quit.
+    #[serde(alias = "attempts")]
+    pub failures: u32,
     pub at: Secs,
+    /// Counted starts so far.
+    #[serde(default)]
+    pub starts: u32,
+    /// The last counted start is still running, or died: set at start, cleared at a clean quit.
+    #[serde(default)]
+    pub running: bool,
 }
 
 /// The last applied update, for revert and rollback.
@@ -97,21 +116,49 @@ pub struct Installed {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Notice {
-    Updated { from: String, to: String },
-    RolledBack { from: String, to: String },
-    Reverted { from: String, to: String },
-    SwapFailed { reason: String },
+    Updated {
+        from: String,
+        to: String,
+    },
+    RolledBack {
+        from: String,
+        to: String,
+        /// Where the session files the restore replaced are kept (14 days).
+        #[serde(default)]
+        kept: Option<PathBuf>,
+    },
+    Reverted {
+        from: String,
+        to: String,
+        #[serde(default)]
+        kept: Option<PathBuf>,
+    },
+    SwapFailed {
+        reason: String,
+    },
+}
+
+fn kept_line(kept: &Option<PathBuf>) -> String {
+    match kept {
+        Some(p) => format!(
+            " The session files it replaced are kept for 14 days in {}.",
+            p.display()
+        ),
+        None => String::new(),
+    }
 }
 
 impl Notice {
     pub fn text(&self) -> String {
         match self {
             Notice::Updated { to, from } => format!("Updated to {to} (from {from})."),
-            Notice::RolledBack { from, to } => format!(
-                "{to} failed to start twice. You are back on {from} and your sessions were restored from the snapshot taken before the update (changes made during the failed starts are lost). {to} will not be offered again."
+            Notice::RolledBack { from, to, kept } => format!(
+                "{to} failed to start twice. You are back on {from} and your sessions were restored from the snapshot taken before the update.{} Updates → {to} offers Try again.",
+                kept_line(kept)
             ),
-            Notice::Reverted { from, to } => format!(
-                "Reverted to {from}. Session changes made since the update to {to} were replaced by the pre-update snapshot."
+            Notice::Reverted { from, to, kept } => format!(
+                "Reverted to {from}. Session changes made since the update to {to} were replaced by the pre-update snapshot.{}",
+                kept_line(kept)
             ),
             Notice::SwapFailed { reason } => {
                 format!("The update could not be installed: {reason}.")
@@ -173,8 +220,7 @@ pub fn prepare(id: &str, pairs: &[(PathBuf, PathBuf)]) -> Result<Plan, SwapError
         let area = sibling_area(install, id);
         let new = area.join("new").join(name);
         let backup = area.join("old").join(name);
-        swap::remove_tree(&new).map_err(|e| SwapError::NotReady(e.to_string()))?;
-        swap::remove_tree(&backup).map_err(|e| SwapError::NotReady(e.to_string()))?;
+        swap::fresh_area(&area, staged).map_err(|e| SwapError::NotReady(e.to_string()))?;
         std::fs::create_dir_all(area.join("old"))
             .map_err(|e| SwapError::NotReady(e.to_string()))?;
         swap::move_path(staged, &new).map_err(|e| SwapError::NotReady(e.to_string()))?;
@@ -262,8 +308,10 @@ pub fn apply(
         &Pending {
             from: from.into(),
             to: to.into(),
-            attempts: 0,
+            failures: 0,
             at: now,
+            starts: 0,
+            running: false,
         },
     )?;
     let journal = l.journal();
@@ -324,9 +372,61 @@ pub enum Start {
     Rollback(Installed),
 }
 
-/// Run first thing at start, before the session store is read.
-pub fn on_start(l: &Layout, my_version: &str) -> Start {
+/// This process's claim on the updates folder (an OS file lock, released when the process ends, crash included).
+/// Only the holder counts starts; call [`Running::clean_exit`] at a normal quit.
+#[derive(Debug)]
+pub struct Running {
+    _lock: std::fs::File,
+    layout: Layout,
+    version: String,
+}
+
+impl Running {
+    /// A normal quit: this start is not a failed one, even if it ended before "started".
+    pub fn clean_exit(self) {
+        if let Some(mut p) = read_pending(&self.layout)
+            && p.to == self.version
+            && p.running
+        {
+            p.running = false;
+            let _ = write(&self.layout.pending(), &p);
+        }
+    }
+}
+
+fn lock_instance(l: &Layout) -> Option<std::fs::File> {
+    std::fs::create_dir_all(&l.dir).ok()?;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(l.lock())
+        .ok()?;
+    f.try_lock().ok()?;
+    Some(f)
+}
+
+/// Run first thing at start, before the session store is read. Keep the returned [`Running`] for the life of the
+/// process (dropping it without [`Running::clean_exit`] is what a crash looks like).
+pub fn on_start(l: &Layout, my_version: &str) -> (Start, Option<Running>) {
+    let going_back = swap::read_journal(&l.journal())
+        .ok()
+        .flatten()
+        .is_some_and(|p| p.id.starts_with("back-"));
     match swap::recover(&l.journal()) {
+        Ok(Recovery::RolledBack) if going_back => {
+            // An interrupted return to the previous version: the new version stays, so do its records (and the
+            // kept copy, which going back never moves).
+            set_notice(
+                l,
+                &Notice::SwapFailed {
+                    reason:
+                        "returning to the previous version was interrupted; nothing was changed"
+                            .into(),
+                },
+            );
+            let _ = std::fs::remove_file(l.journal());
+        }
         Ok(Recovery::RolledBack) => {
             set_notice(
                 l,
@@ -349,34 +449,52 @@ pub fn on_start(l: &Layout, my_version: &str) -> Start {
         Err(_) => {}
     }
     let Some(mut p) = read_pending(l) else {
-        return Start::Normal;
+        return (Start::Normal, None);
     };
     if p.to != my_version {
         // Not the new version (an old copy started, or a revert happened): nothing to track.
         let _ = std::fs::remove_file(l.pending());
-        return Start::Normal;
+        return (Start::Normal, None);
     }
-    p.attempts += 1;
+    let Some(lock) = lock_instance(l) else {
+        // Another instance is running (or the lock can't be taken): this start doesn't count either way.
+        return (
+            Start::Probation {
+                attempt: p.starts.max(1),
+            },
+            None,
+        );
+    };
+    if p.running {
+        // The previous counted start neither reached "started" nor quit cleanly, and its lock is gone: it died.
+        p.failures += 1;
+    }
+    p.running = true;
+    p.starts += 1;
     if write(&l.pending(), &p).is_err() {
-        return Start::Normal;
+        return (Start::Normal, None);
     }
-    if p.attempts > FAILED_STARTS {
+    let running = Running {
+        _lock: lock,
+        layout: l.clone(),
+        version: my_version.to_string(),
+    };
+    if p.failures >= FAILED_STARTS {
         if let Some(rec) = read_installed(l).filter(|r| r.to == p.to) {
-            return Start::Rollback(rec);
+            return (Start::Rollback(rec), Some(running));
         }
         let _ = std::fs::remove_file(l.pending());
-        return Start::Normal;
+        return (Start::Normal, None);
     }
-    if p.attempts == 1 {
+    let start = if p.starts == 1 {
         Start::FirstAfterUpdate {
             from: p.from,
             to: p.to,
         }
     } else {
-        Start::Probation {
-            attempt: p.attempts,
-        }
-    }
+        Start::Probation { attempt: p.starts }
+    };
+    (start, Some(running))
 }
 
 /// First frame + 10 s alive: this version works.
@@ -385,7 +503,8 @@ pub fn mark_started(l: &Layout) {
 }
 
 /// Why the previous version comes back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Back {
     /// Two failed starts.
     Rollback,
@@ -403,6 +522,13 @@ pub fn can_revert(rec: &Installed, now: Secs) -> bool {
             .all(|(_, kept, had)| !*had || std::fs::symlink_metadata(kept).is_ok())
 }
 
+/// Where the session files a rollback or revert replaces are kept.
+pub fn replaced_dir(l: &Layout, to: &str) -> PathBuf {
+    l.dir
+        .join("snapshot")
+        .join(format!("{}-replaced", safe(to)))
+}
+
 /// Puts the previous version and the pre-update snapshot back.
 pub fn go_back(
     l: &Layout,
@@ -411,61 +537,113 @@ pub fn go_back(
     why: Back,
     now: Secs,
 ) -> Result<(), SwapError> {
+    go_back_with(l, data_dir, rec, why, now, &mut |_| false)
+}
+
+/// [`go_back`] with a test failpoint. Restartable: the kept copy in `previous/<version>` is copied, never moved,
+/// and nothing is removed until the swap has committed, so a failure or a kill at any point leaves it complete.
+pub fn go_back_with(
+    l: &Layout,
+    data_dir: &Path,
+    rec: &Installed,
+    why: Back,
+    now: Secs,
+    kill: &mut dyn FnMut(swap::Step) -> bool,
+) -> Result<(), SwapError> {
     if why == Back::Revert && !can_revert(rec, now) {
         return Err(SwapError::NotReady(
             "the previous version is no longer kept (14 days)".into(),
         ));
     }
+    let not_ready = |e: std::io::Error| SwapError::NotReady(e.to_string());
     let id = format!("back-{}", rec.from);
+    let areas: Vec<PathBuf> = rec
+        .items
+        .iter()
+        .map(|(install, ..)| sibling_area(install, &id))
+        .collect();
+    let clear_areas = || {
+        for a in &areas {
+            let _ = swap::remove_tree(a);
+        }
+    };
     let mut items = Vec::new();
-    for (install, kept, had) in &rec.items {
+    let mut added = Vec::new();
+    for ((install, kept, had), area) in rec.items.iter().zip(&areas) {
         let name = install.file_name().unwrap_or_default();
-        let area = sibling_area(install, &id);
-        let backup = area.join("old").join(name);
-        let _ = swap::remove_tree(&area);
-        std::fs::create_dir_all(area.join("old"))
-            .map_err(|e| SwapError::NotReady(e.to_string()))?;
+        // Only copies made by an earlier attempt can be here.
+        swap::fresh_area(area, &l.dir).map_err(not_ready)?;
+        std::fs::create_dir_all(area.join("old")).map_err(not_ready)?;
         if *had {
+            if std::fs::symlink_metadata(kept).is_err() {
+                clear_areas();
+                return Err(SwapError::NotReady(format!(
+                    "the previous version is missing ({})",
+                    kept.display()
+                )));
+            }
             let new = area.join("new").join(name);
-            swap::move_path(kept, &new).map_err(|e| SwapError::NotReady(e.to_string()))?;
+            std::fs::create_dir_all(area.join("new")).map_err(not_ready)?;
+            if let Err(e) = swap::copy_tree(kept, &new) {
+                clear_areas();
+                return Err(not_ready(e));
+            }
             items.push(Item {
                 install: install.clone(),
                 new,
-                backup,
+                backup: area.join("old").join(name),
                 had_old: std::fs::symlink_metadata(install).is_ok(),
                 new_id: None,
             });
         } else if std::fs::symlink_metadata(install).is_ok() {
-            // A file the update added: move it aside.
-            let _ = swap::move_path(install, &backup);
+            // A file the update added: removed once the swap has committed.
+            added.push(install.clone());
         }
+    }
+    // Keep the session files the restore will replace (before anything changes).
+    let replaced = replaced_dir(l, &rec.to);
+    let _ = swap::remove_tree(&replaced);
+    if let Err(e) = snapshot(data_dir, &DATA_FILES, &replaced) {
+        clear_areas();
+        return Err(not_ready(e));
     }
     let mut plan = Plan {
         id: id.clone(),
         items,
         phase: Phase::Ready,
     };
-    swap::execute(&l.journal(), &mut plan, &mut |_| false)?;
-    for (install, ..) in &rec.items {
-        let _ = swap::remove_tree(&sibling_area(install, &id));
+    if let Err(e) = swap::execute(&l.journal(), &mut plan, kill) {
+        if !matches!(e, SwapError::Killed) {
+            // The swap put everything back; the areas hold copies only.
+            clear_areas();
+            let _ = std::fs::remove_file(l.journal());
+        }
+        return Err(e);
     }
-    let _ = swap::remove_tree(&l.previous(&rec.from));
+    // Committed: from here on the previous version is the installed one.
     restore(&rec.snapshot, data_dir, &DATA_FILES).map_err(|e| SwapError::Io(e.to_string()))?;
+    for a in &added {
+        let _ = swap::remove_tree(a);
+    }
+    clear_areas();
+    let _ = swap::remove_tree(&l.previous(&rec.from));
+    let _ = swap::remove_tree(&rec.snapshot);
     let _ = std::fs::remove_file(l.pending());
     let _ = std::fs::remove_file(l.installed());
     let _ = std::fs::remove_file(l.journal());
-    let (from, to) = (rec.from.clone(), rec.to.clone());
+    let (from, to, kept) = (rec.from.clone(), rec.to.clone(), Some(replaced));
     set_notice(
         l,
         &match why {
-            Back::Rollback => Notice::RolledBack { from, to },
-            Back::Revert => Notice::Reverted { from, to },
+            Back::Rollback => Notice::RolledBack { from, to, kept },
+            Back::Revert => Notice::Reverted { from, to, kept },
         },
     );
     Ok(())
 }
 
-/// Removes the kept previous version and snapshot after 14 days, and stale staging folders.
+/// Removes the kept previous version and snapshot after 14 days, replaced session files after 14 days, and
+/// stale staging folders.
 pub fn prune(l: &Layout, now: Secs) {
     if let Some(rec) = read_installed(l)
         && now - rec.at > KEEP
@@ -475,6 +653,20 @@ pub fn prune(l: &Layout, now: Secs) {
         let _ = swap::remove_tree(&rec.snapshot);
         let _ = std::fs::remove_file(l.installed());
     }
+    let keep = std::time::Duration::from_secs(KEEP as u64);
+    if let Ok(entries) = std::fs::read_dir(l.dir.join("snapshot")) {
+        for e in entries.flatten() {
+            let old = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age > keep);
+            if e.file_name().to_string_lossy().ends_with("-replaced") && old {
+                let _ = swap::remove_tree(&e.path());
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -483,6 +675,11 @@ mod tests {
     use crate::swap::tests::{fake_install, version_of};
 
     const T0: Secs = 1_800_000_000;
+
+    /// One process start that then dies without a clean quit (the guard is dropped at once).
+    fn start(l: &Layout, v: &str) -> Start {
+        on_start(l, v).0
+    }
 
     struct Env {
         _dir: tempfile::TempDir,
@@ -542,7 +739,7 @@ mod tests {
         let e = env();
         update_to_130(&e, T0);
         assert_eq!(
-            on_start(&e.layout, "1.3.0"),
+            start(&e.layout, "1.3.0"),
             Start::FirstAfterUpdate {
                 from: "1.2.4".into(),
                 to: "1.3.0".into()
@@ -550,11 +747,8 @@ mod tests {
         );
         // The new version writes the store, then crashes before "started".
         std::fs::write(e.data.join("sessions.toml"), "written by 1.3.0").expect("w");
-        assert_eq!(
-            on_start(&e.layout, "1.3.0"),
-            Start::Probation { attempt: 2 }
-        );
-        let Start::Rollback(rec) = on_start(&e.layout, "1.3.0") else {
+        assert_eq!(start(&e.layout, "1.3.0"), Start::Probation { attempt: 2 });
+        let Start::Rollback(rec) = start(&e.layout, "1.3.0") else {
             panic!("third start must roll back");
         };
         go_back(&e.layout, &e.data, &rec, Back::Rollback, T0 + 60).expect("rollback");
@@ -566,7 +760,7 @@ mod tests {
         let n = take_notice(&e.layout).expect("notice");
         assert!(matches!(n, Notice::RolledBack { .. }) && n.is_warning());
         assert!(n.text().contains("failed to start twice"));
-        assert_eq!(on_start(&e.layout, "1.2.4"), Start::Normal);
+        assert_eq!(start(&e.layout, "1.2.4"), Start::Normal);
         assert_eq!(take_notice(&e.layout), None, "shown once");
     }
 
@@ -575,12 +769,12 @@ mod tests {
         let e = env();
         update_to_130(&e, T0);
         assert!(matches!(
-            on_start(&e.layout, "1.3.0"),
+            start(&e.layout, "1.3.0"),
             Start::FirstAfterUpdate { .. }
         ));
         mark_started(&e.layout);
         for _ in 0..5 {
-            assert_eq!(on_start(&e.layout, "1.3.0"), Start::Normal);
+            assert_eq!(start(&e.layout, "1.3.0"), Start::Normal);
         }
         assert_eq!(version_of(&e.app).as_deref(), Some("1.3.0"));
     }
@@ -642,7 +836,7 @@ mod tests {
                 "{at:?}: launchable even before recovery"
             );
             // Whichever copy the user starts next recovers first.
-            assert_eq!(on_start(&e.layout, "1.2.4"), Start::Normal, "{at:?}");
+            assert_eq!(start(&e.layout, "1.2.4"), Start::Normal, "{at:?}");
             assert_eq!(version_of(&e.app).as_deref(), Some("1.2.4"), "{at:?}");
             assert!(matches!(
                 take_notice(&e.layout),
@@ -662,7 +856,7 @@ mod tests {
         let r = apply_until_commit(&e, plan, &mut tail_ran);
         assert!(r.is_ok() && !tail_ran);
         assert!(matches!(
-            on_start(&e.layout, "1.3.0"),
+            start(&e.layout, "1.3.0"),
             Start::FirstAfterUpdate { .. }
         ));
         let rec = read_installed(&e.layout).expect("rec");
@@ -704,12 +898,118 @@ mod tests {
             &Pending {
                 from: "1.2.4".into(),
                 to: "1.3.0".into(),
-                attempts: 0,
+                failures: 0,
                 at: T0,
+                starts: 0,
+                running: false,
             },
         )?;
         swap::execute(&e.layout.journal(), &mut plan, &mut |_| false)?;
         *tail_ran = false;
         Ok(())
+    }
+
+    /// M5: quitting normally (even before "started"), or several instances started together, are not failures.
+    #[test]
+    fn clean_quits_and_concurrent_instances_never_trigger_a_rollback() {
+        let e = env();
+        update_to_130(&e, T0);
+        for _ in 0..5 {
+            let (s, run) = on_start(&e.layout, "1.3.0");
+            assert!(!matches!(s, Start::Rollback(_)), "{s:?}");
+            run.expect("this instance counts").clean_exit();
+        }
+        // Three instances at once: only the first holds the lock and counts.
+        let (_, first) = on_start(&e.layout, "1.3.0");
+        let first = first.expect("lock");
+        for _ in 0..3 {
+            let (s, run) = on_start(&e.layout, "1.3.0");
+            assert!(run.is_none() && !matches!(s, Start::Rollback(_)), "{s:?}");
+        }
+        first.clean_exit();
+        assert_eq!(read_pending(&e.layout).expect("p").failures, 0);
+        // Two real crashes (no clean quit, lock released by the process ending) do.
+        assert!(!matches!(start(&e.layout, "1.3.0"), Start::Rollback(_)));
+        assert!(!matches!(start(&e.layout, "1.3.0"), Start::Rollback(_)));
+        assert!(matches!(start(&e.layout, "1.3.0"), Start::Rollback(_)));
+    }
+
+    /// B2: a failed or interrupted return to the previous version leaves `previous/` complete and the records in
+    /// place; the next attempt still works.
+    #[test]
+    fn a_failed_go_back_keeps_the_previous_copy_for_the_next_try() {
+        for at in [
+            swap::Step::Swap(0),
+            swap::Step::Settle(0),
+            swap::Step::Commit,
+        ] {
+            let e = env();
+            update_to_130(&e, T0);
+            let rec = read_installed(&e.layout).expect("rec");
+            let kept = rec.items[0].1.clone();
+            for _ in 0..2 {
+                let r = go_back_with(
+                    &e.layout,
+                    &e.data,
+                    &rec,
+                    Back::Rollback,
+                    T0 + 60,
+                    &mut |s| s == at,
+                );
+                if r.is_ok() {
+                    break; // this file system has no exchange, so `Settle` never happens
+                }
+                assert_eq!(r, Err(SwapError::Killed), "{at:?}");
+                // The next start recovers the interrupted swap and keeps the records.
+                let _ = start(&e.layout, "1.3.0");
+                assert_eq!(
+                    version_of(&kept).as_deref(),
+                    Some("1.2.4"),
+                    "{at:?}: kept copy intact"
+                );
+                assert_eq!(
+                    version_of(&e.app).as_deref(),
+                    Some("1.3.0"),
+                    "{at:?}: still the new version"
+                );
+                assert!(read_installed(&e.layout).is_some(), "{at:?}: records kept");
+                let _ = take_notice(&e.layout);
+            }
+            go_back(&e.layout, &e.data, &rec, Back::Rollback, T0 + 120).expect("third try works");
+            assert_eq!(version_of(&e.app).as_deref(), Some("1.2.4"), "{at:?}");
+        }
+        // An ordinary error (here: the journal can't be written) twice in a row also leaves the kept copy.
+        let e = env();
+        update_to_130(&e, T0);
+        let rec = read_installed(&e.layout).expect("rec");
+        std::fs::create_dir_all(e.layout.journal()).expect("block the journal");
+        for _ in 0..2 {
+            assert!(go_back(&e.layout, &e.data, &rec, Back::Revert, T0 + 60).is_err());
+            assert_eq!(version_of(&rec.items[0].1).as_deref(), Some("1.2.4"));
+        }
+        std::fs::remove_dir(e.layout.journal()).expect("unblock");
+        go_back(&e.layout, &e.data, &rec, Back::Revert, T0 + 60).expect("retry");
+        assert_eq!(version_of(&e.app).as_deref(), Some("1.2.4"));
+    }
+
+    /// M5: what a rollback replaces is kept, and named in the notice.
+    #[test]
+    fn a_rollback_keeps_the_session_files_it_replaces() {
+        let e = env();
+        update_to_130(&e, T0);
+        std::fs::write(e.data.join("sessions.toml"), "edited on 1.3.0").expect("w");
+        let rec = read_installed(&e.layout).expect("rec");
+        go_back(&e.layout, &e.data, &rec, Back::Rollback, T0 + 60).expect("back");
+        let kept = replaced_dir(&e.layout, "1.3.0");
+        assert_eq!(
+            std::fs::read_to_string(kept.join("sessions.toml")).expect("kept"),
+            "edited on 1.3.0"
+        );
+        let n = take_notice(&e.layout).expect("notice");
+        assert!(
+            n.text().contains(&kept.display().to_string()),
+            "{}",
+            n.text()
+        );
     }
 }

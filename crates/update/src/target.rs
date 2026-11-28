@@ -90,6 +90,8 @@ pub enum InstallKind {
     WindowsZip {
         dir: PathBuf,
     },
+    /// Outside Program Files in a folder this user can't write (not an MSI install: never sent to msiexec).
+    WindowsReadOnly,
     AppImage {
         file: PathBuf,
     },
@@ -108,7 +110,7 @@ pub enum InstallKind {
 #[derive(Debug, Clone, Default)]
 pub struct Probe {
     pub exe: PathBuf,
-    /// `$APPIMAGE` (set by the AppImage runtime).
+    /// `$APPIMAGE`, only when [`trusted_appimage`] accepted it (this process runs from that image's mount).
     pub appimage: Option<PathBuf>,
     /// `/.flatpak-info` exists.
     pub flatpak: bool,
@@ -155,8 +157,10 @@ pub fn detect(os: Os, marker: Option<&str>, p: &Probe) -> InstallKind {
             let dir = p.exe.parent().map(Path::to_path_buf).unwrap_or_default();
             if p.portable_marker || marker == Some("portable") {
                 InstallKind::WindowsPortable { dir }
-            } else if p.program_files.iter().any(|pf| dir.starts_with(pf)) || !p.writable {
+            } else if p.program_files.iter().any(|pf| dir.starts_with(pf)) {
                 InstallKind::WindowsMsi
+            } else if !p.writable {
+                InstallKind::WindowsReadOnly
             } else {
                 InstallKind::WindowsZip { dir }
             }
@@ -181,6 +185,20 @@ pub fn detect(os: Os, marker: Option<&str>, p: &Probe) -> InstallKind {
     }
 }
 
+/// `$APPIMAGE` is inherited by every child process, so a MyXterm started from another AppImage application sees
+/// that application's file. It names *this* copy only when this executable runs from inside `$APPDIR` (the image's
+/// mount, set by the same runtime) and points at a regular file. `exe` and `appdir` must be canonical paths.
+pub fn trusted_appimage(
+    appimage: Option<&Path>,
+    appdir: Option<&Path>,
+    exe: &Path,
+    is_file: bool,
+) -> Option<PathBuf> {
+    let (image, dir) = (appimage?, appdir?);
+    let inside = exe.starts_with(dir) && dir.components().count() > 1;
+    (inside && is_file && !image.starts_with(dir)).then(|| image.to_path_buf())
+}
+
 /// `/Applications/MyXterm.app` for `/Applications/MyXterm.app/Contents/MacOS/MyXterm`.
 pub fn mac_bundle(exe: &Path) -> Option<PathBuf> {
     let macos = exe.parent()?;
@@ -197,7 +215,9 @@ pub fn target_id(os: Os, arch: Arch, kind: &InstallKind) -> Option<String> {
     let pkg = match kind {
         InstallKind::MacApp { .. } | InstallKind::MacNotMovable => "app",
         InstallKind::WindowsMsi => "msi",
-        InstallKind::WindowsPortable { .. } | InstallKind::WindowsZip { .. } => "zip",
+        InstallKind::WindowsPortable { .. }
+        | InstallKind::WindowsZip { .. }
+        | InstallKind::WindowsReadOnly => "zip",
         InstallKind::AppImage { .. } | InstallKind::AppImageReadOnly => "appimage",
         InstallKind::Deb => "deb",
         InstallKind::Rpm => "rpm",
@@ -232,7 +252,7 @@ impl Method {
     pub fn describe(&self) -> String {
         match self {
             Method::SelfReplace => "This copy updates itself when you quit.".into(),
-            Method::MsiAfterQuit => "The new installer runs after you quit. Windows asks for permission; MyXterm never elevates itself.".into(),
+            Method::MsiAfterQuit => "The new installer runs after you quit. Windows then asks for permission to run msiexec with the MyXterm installer, which is not code-signed yet, so the prompt shows an unknown publisher. MyXterm never elevates itself.".into(),
             Method::NotifyOnly { how } => how.clone(),
             Method::Managed(why) | Method::Blocked(why) => (*why).to_string(),
         }
@@ -270,6 +290,9 @@ pub fn method(kind: &InstallKind, target: Option<&Target>) -> Method {
         }
         InstallKind::MacNotMovable => Method::Blocked(
             "Move MyXterm to Applications to enable updates (it is running from a disk image or a temporary location).",
+        ),
+        InstallKind::WindowsReadOnly => Method::Blocked(
+            "This folder isn't writable: move MyXterm to a folder you own, or install it with the MSI, to enable updates.",
         ),
         InstallKind::AppImageReadOnly => Method::Blocked(
             "The AppImage file or its folder isn't writable: move it to a folder you own to enable updates.",
@@ -365,6 +388,43 @@ mod tests {
             InstallKind::WindowsMsi,
             "the compile-time marker wins"
         );
+        // M1: a non-writable folder outside Program Files is not an MSI install.
+        let ro = Probe {
+            writable: false,
+            program_files: vec![PathBuf::from("C:/Program Files")],
+            ..probe("D:/Shared/MyXterm/myxterm.exe")
+        };
+        assert_eq!(detect(Os::Windows, None, &ro), InstallKind::WindowsReadOnly);
+        assert!(!method(&InstallKind::WindowsReadOnly, None).downloads());
+    }
+
+    /// M6: `$APPIMAGE` inherited from another AppImage application is not this copy.
+    #[test]
+    fn only_our_own_appimage_is_trusted() {
+        let image = Path::new("/home/me/Apps/MyXterm.AppImage");
+        let mount = Path::new("/tmp/.mount_MyXterAbC");
+        let ours = Path::new("/tmp/.mount_MyXterAbC/usr/bin/myxterm");
+        assert_eq!(
+            trusted_appimage(Some(image), Some(mount), ours, true).as_deref(),
+            Some(image)
+        );
+        // A tarball MyXterm started from another AppImage (launcher, IDE): inherits both variables.
+        let other = Path::new("/tmp/.mount_IdeXyz");
+        let tarball = Path::new("/home/me/myxterm/myxterm");
+        assert_eq!(
+            trusted_appimage(Some(image), Some(other), tarball, true),
+            None
+        );
+        assert_eq!(trusted_appimage(Some(image), None, ours, true), None);
+        assert_eq!(
+            trusted_appimage(Some(image), Some(mount), ours, false),
+            None
+        );
+        assert_eq!(
+            trusted_appimage(Some(image), Some(Path::new("/")), ours, true),
+            None
+        );
+        assert_eq!(trusted_appimage(None, Some(mount), ours, true), None);
     }
 
     #[test]

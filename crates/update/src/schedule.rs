@@ -83,6 +83,18 @@ pub struct Schedule {
 }
 
 impl Schedule {
+    /// Times in the future (the clock was set back, or the file was edited) count as absent, so they can't block
+    /// automatic checks until the clock catches up.
+    pub fn sanitized(&self, now: Secs) -> Schedule {
+        let past = |t: Option<Secs>| t.filter(|t| *t <= now);
+        Schedule {
+            last_success: past(self.last_success),
+            last_attempt: past(self.last_attempt),
+            failures: self.failures,
+            last_manual: past(self.last_manual),
+        }
+    }
+
     /// Call (and persist) before the request leaves.
     pub fn attempt(&mut self, now: Secs, trigger: Trigger) {
         self.last_attempt = Some(now);
@@ -219,6 +231,7 @@ pub fn gate(
     if let Some(why) = refused(consent, freq, env, trigger) {
         return Gate::Refused(why);
     }
+    let s = &s.sanitized(now);
     let allowed = Gate::Allowed(Permit {
         trigger,
         seal: Seal,
@@ -538,5 +551,26 @@ mod tests {
             assert!((10..=60).contains(&d));
         }
         assert_eq!(launch_delay(50).as_secs(), 60);
+    }
+
+    #[test]
+    fn a_last_attempt_in_the_future_does_not_block_checks() {
+        let now: Secs = 1_800_000_000;
+        let s = Schedule {
+            last_attempt: Some(now + 30 * DAY),
+            last_success: Some(now + 30 * DAY),
+            ..Schedule::default()
+        };
+        assert!(matches!(
+            gate(
+                Consent::On,
+                Frequency::Daily,
+                &s,
+                Environment::default(),
+                Trigger::Timer,
+                now
+            ),
+            Gate::Allowed(_)
+        ));
     }
 }

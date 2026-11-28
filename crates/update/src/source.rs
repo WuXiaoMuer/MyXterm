@@ -26,9 +26,10 @@ pub const GITHUB_HOSTS: [&str; 4] = [
 /// The releases API listing can be large (every asset of up to 30 releases); it is parsed for three fields.
 pub const RELEASES_API_MAX: usize = 2 * 1024 * 1024;
 
-/// Admin policy for updates (`[updates]` in the machine-wide policy file).
+/// Admin policy for updates (`[updates]` in the machine-wide policy file, [`crate::policy`]). Unknown keys are an
+/// error: a misspelt `mirror =` must not silently drop the mirror restriction.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Policy {
     /// Base URLs (`https://mirror.corp/myxterm/`) serving `latest.json` + `.minisig` and the artifacts.
     pub mirrors: Vec<String>,

@@ -3,17 +3,21 @@
 //! the Windows helper) and keeps the state the Updates page shows. The GPUI parts are in `update_view.rs`.
 //!
 //! Nothing here runs before the first frame except [`early_start`] (file reads only, no network): it finishes an
-//! interrupted swap and rolls back a version that failed to start twice, before the session store is read.
+//! interrupted swap and rolls back a version that failed to start twice, before the session store is read. On
+//! Windows every swap (install, rollback, revert) and the MSI install run from a helper after this process exits,
+//! because a running executable can't be replaced.
 // The Flatpak build (no `update-checker`) keeps the page and the state but has no network or install path.
 #![cfg_attr(not(feature = "update-checker"), allow(dead_code, unused_imports))]
 
 use crate::about;
 use myxterm_update::boot::{self, Layout, Notice, Start};
 use myxterm_update::decision::{self, Offer, Snooze};
+use myxterm_update::policy::{self, Loaded};
 use myxterm_update::schedule::{self, Consent, Environment, Frequency, Trigger};
 use myxterm_update::source::Policy;
 use myxterm_update::state::{self, State};
 use myxterm_update::target::{self, InstallKind, Method, Os, Probe};
+use myxterm_update::verify::KeyRecord;
 use myxterm_update::{Secs, now_secs, version};
 use std::path::{Path, PathBuf};
 
@@ -30,38 +34,14 @@ pub fn layout() -> Option<Layout> {
     dir().map(Layout::new)
 }
 
-/// The machine-wide policy file, `[updates]` table (admin-owned; optional):
-/// macOS `/Library/Application Support/MyXterm/policy.toml`, Windows `%ProgramData%\MyXterm\policy.toml`, Linux
-/// `/etc/myxterm/policy.toml`.
-pub fn policy_path() -> Option<PathBuf> {
-    if crate::platform::IS_MAC {
-        Some("/Library/Application Support/MyXterm/policy.toml".into())
-    } else if crate::platform::IS_WINDOWS {
-        std::env::var_os("ProgramData")
-            .map(|p| PathBuf::from(p).join("MyXterm").join("policy.toml"))
-    } else {
-        Some("/etc/myxterm/policy.toml".into())
-    }
-}
-
-/// Parses the `[updates]` table of a policy file (unknown keys ignored; a damaged file is "no policy").
-pub fn parse_policy(text: &str) -> Policy {
-    #[derive(serde::Deserialize, Default)]
-    struct File {
-        #[serde(default)]
-        updates: Policy,
-    }
-    toml::from_str::<File>(text)
-        .map(|f| f.updates)
-        .unwrap_or_default()
-}
-
-fn load_policy() -> Policy {
-    policy_path()
-        .filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() < 64 * 1024))
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| parse_policy(&t))
-        .unwrap_or_default()
+/// `$APPIMAGE`, only when this executable runs from that image's mount (`$APPDIR`); see
+/// [`target::trusted_appimage`].
+fn own_appimage(exe: &Path) -> Option<PathBuf> {
+    let image = std::env::var_os("APPIMAGE").map(PathBuf::from)?;
+    let appdir = std::env::var_os("APPDIR").and_then(|d| std::fs::canonicalize(d).ok());
+    let exe = std::fs::canonicalize(exe).ok()?;
+    let is_file = std::fs::symlink_metadata(&image).is_ok_and(|m| m.is_file());
+    target::trusted_appimage(Some(&image), appdir.as_deref(), &exe, is_file)
 }
 
 /// [`probe`] without the write test (what start-up uses: no file is created).
@@ -71,9 +51,7 @@ fn probe_paths() -> Probe {
         portable_marker: exe
             .parent()
             .is_some_and(|d| d.join(target::PORTABLE_MARKER).is_file()),
-        appimage: std::env::var_os("APPIMAGE")
-            .map(PathBuf::from)
-            .filter(|p| p.is_file()),
+        appimage: own_appimage(&exe),
         flatpak: Path::new("/.flatpak-info").exists(),
         dpkg_owns: Path::new("/var/lib/dpkg/info/myxterm.list").exists(),
         program_files: crate::platform::program_files(),
@@ -85,9 +63,7 @@ fn probe_paths() -> Probe {
 /// What this process looks like on disk (for [`target::detect`]).
 pub fn probe() -> Probe {
     let exe = std::env::current_exe().unwrap_or_default();
-    let appimage = std::env::var_os("APPIMAGE")
-        .map(PathBuf::from)
-        .filter(|p| p.is_file());
+    let appimage = own_appimage(&exe);
     let replaced: Option<PathBuf> = match (&appimage, target::mac_bundle(&exe)) {
         (Some(a), _) => a.parent().map(Path::to_path_buf),
         (None, Some(b)) => b.parent().map(Path::to_path_buf),
@@ -129,22 +105,58 @@ pub enum Early {
     Exit,
 }
 
+/// This process's claim on the updates folder while a new version is on probation ([`boot::Running`]).
+static RUNNING: std::sync::Mutex<Option<boot::Running>> = std::sync::Mutex::new(None);
+
+/// At a normal quit: this start was not a failed one.
+pub fn clean_exit() {
+    if let Some(r) = RUNNING.lock().ok().and_then(|mut r| r.take()) {
+        r.clean_exit();
+    }
+}
+
 pub fn early_start() -> Early {
     let Some(l) = layout() else {
         return Early::Continue(None);
     };
+    let _ = myxterm_update::swap::private_dir(&l.dir);
     let now = now_secs();
     let mut notice = None;
-    match boot::on_start(&l, about::version()) {
+    let (start, running) = boot::on_start(&l, about::version());
+    if let Ok(mut r) = RUNNING.lock() {
+        *r = running;
+    }
+    match start {
         Start::Rollback(rec) => {
             let data = myxterm_sessions::data_dir().unwrap_or_default();
-            if boot::go_back(&l, &data, &rec, boot::Back::Rollback, now).is_ok() {
-                let mut st = state::load(&l.state());
-                st.decisions.mark_failed(&rec.to);
-                st.offer = None;
-                let _ = state::save(&l.state(), &st);
-                if relaunch().is_ok() {
+            if cfg!(windows) {
+                // This executable is the one to replace: the helper does it after this process has exited.
+                if spawn_helper(
+                    &l,
+                    &data,
+                    HelperTask::GoBack {
+                        why: boot::Back::Rollback,
+                    },
+                    true,
+                )
+                .is_ok()
+                {
                     return Early::Exit;
+                }
+            } else {
+                match boot::go_back(&l, &data, &rec, boot::Back::Rollback, now) {
+                    Ok(()) => {
+                        mark_rolled_back(&l, &rec.to);
+                        if relaunch().is_ok() {
+                            return Early::Exit;
+                        }
+                    }
+                    Err(e) => boot::set_notice(
+                        &l,
+                        &Notice::SwapFailed {
+                            reason: format!("returning to {} failed: {e}", rec.from),
+                        },
+                    ),
                 }
             }
         }
@@ -293,9 +305,12 @@ pub struct Updater {
     pub state: State,
     layout: Option<Layout>,
     pub kind: InstallKind,
+    /// The policy in force (empty when there is none, or when it is ignored or damaged).
     pub policy: Policy,
-    /// Why this build can't check (no checker, no keys, demo, no data dir); `None` = it can.
-    pub unavailable: Option<&'static str>,
+    /// What the policy lookup found (a damaged policy makes updates unavailable; an untrusted one is shown).
+    pub policy_load: Loaded,
+    /// Why this build can't check (no checker, no keys, demo, no data dir, damaged policy); `None` = it can.
+    pub unavailable: Option<String>,
     pub phase: Phase,
     /// The first-run strip is showing (this launch).
     pub strip: bool,
@@ -323,8 +338,12 @@ impl Updater {
             .as_ref()
             .map(|l| state::load(&l.state()))
             .unwrap_or_default();
+        if let Some(l) = &layout {
+            state.keys = state::load_keys(&l.keys());
+        }
         state.count_launch();
-        let policy = load_policy();
+        let policy_load = policy::load();
+        let policy = policy_load.policy();
         let kind = target::detect(
             Os::current(),
             target::PACKAGE_MARKER,
@@ -351,6 +370,7 @@ impl Updater {
             layout,
             kind,
             policy,
+            policy_load,
         };
         u.unavailable = u.why_unavailable();
         match u.policy.checks.as_deref() {
@@ -385,17 +405,39 @@ impl Updater {
         }
     }
 
-    fn why_unavailable(&self) -> Option<&'static str> {
+    fn why_unavailable(&self) -> Option<String> {
         if self.layout.is_none() {
-            return Some("Update checks are off in demo mode and without a home folder.");
+            return Some("Update checks are off in demo mode and without a home folder.".into());
         }
         if !myxterm_update::has_checker() || self.kind == InstallKind::Flatpak {
-            return Some("Updates are delivered by Flatpak.");
+            return Some("Updates are delivered by Flatpak.".into());
         }
         if myxterm_update::keys::compiled().is_err() {
-            return Some("Updates are not configured for this build (no signing keys yet).");
+            return Some("Updates are not configured for this build (no signing keys yet).".into());
+        }
+        if let Loaded::Damaged(why) = &self.policy_load {
+            return Some(format!(
+                "Updates are off: the update policy set by your administrator can't be used ({why})."
+            ));
         }
         None
+    }
+
+    /// Reads the policy again (before a download: an offer found earlier must follow today's policy).
+    pub fn reload_policy(&mut self) {
+        self.policy_load = policy::load();
+        self.policy = self.policy_load.policy();
+        self.unavailable = self.why_unavailable();
+        #[cfg(feature = "update-checker")]
+        {
+            self.ctx = self.context();
+        }
+    }
+
+    /// "Try again" on a version that failed to start here.
+    pub fn retry(&mut self, version: &str) {
+        self.state.decisions.retry(version);
+        self.save();
     }
 
     #[cfg(feature = "update-checker")]
@@ -414,8 +456,14 @@ impl Updater {
         })
     }
 
+    /// Saves the key record first (so a crash between the two never loses a key rotation), then the state.
     pub fn save(&self) {
         if let Some(l) = &self.layout {
+            if let KeyRecord::Known(k) = &self.state.keys
+                && state::load_keys(&l.keys()) != KeyRecord::Known(k.clone())
+            {
+                let _ = state::save_keys(&l.keys(), k);
+            }
             let _ = state::save(&l.state(), &self.state);
         }
     }
@@ -494,12 +542,7 @@ impl Updater {
             Phase::Ready { version } => return Some(Indicator::Ready(version.clone())),
             _ => {}
         }
-        if self
-            .state
-            .last_result
-            .as_ref()
-            .is_some_and(|r| !r.ok && r.text.contains("Do not install"))
-        {
+        if self.state.last_result.as_ref().is_some_and(|r| r.attention) {
             return Some(Indicator::Attention);
         }
         let offer = self.offer()?;
@@ -627,15 +670,38 @@ impl Updater {
 
     /// Runs at quit: installs a staged update (or a revert), then relaunches if asked. Never elevates.
     pub fn apply_at_quit(&mut self) {
+        clean_exit();
         let Some(l) = self.layout.clone() else { return };
         let data = myxterm_sessions::data_dir().unwrap_or_default();
         let now = now_secs();
         if self.revert_on_quit {
-            if let Some(rec) = boot::read_installed(&l)
-                && boot::go_back(&l, &data, &rec, boot::Back::Revert, now).is_ok()
-                && self.restart_after
-            {
-                let _ = relaunch();
+            if cfg!(windows) {
+                let task = HelperTask::GoBack {
+                    why: boot::Back::Revert,
+                };
+                if let Err(e) = spawn_helper(&l, &data, task, self.restart_after) {
+                    boot::set_notice(
+                        &l,
+                        &Notice::SwapFailed {
+                            reason: format!("the revert helper didn't start: {e}"),
+                        },
+                    );
+                }
+                return;
+            }
+            if let Some(rec) = boot::read_installed(&l) {
+                match boot::go_back(&l, &data, &rec, boot::Back::Revert, now) {
+                    Ok(()) if self.restart_after => {
+                        let _ = relaunch();
+                    }
+                    Ok(()) => {}
+                    Err(e) => boot::set_notice(
+                        &l,
+                        &Notice::SwapFailed {
+                            reason: format!("returning to {} failed: {e}", rec.from),
+                        },
+                    ),
+                }
             }
             return;
         }
@@ -648,7 +714,19 @@ impl Updater {
         match prepared {
             Prepared::Swap { pairs } => {
                 if cfg!(windows) {
-                    let _ = spawn_helper(&l, &data, &pairs, &to, self.restart_after);
+                    let task = HelperTask::Install {
+                        pairs,
+                        from: about::version().into(),
+                        to,
+                    };
+                    if let Err(e) = spawn_helper(&l, &data, task, self.restart_after) {
+                        boot::set_notice(
+                            &l,
+                            &Notice::SwapFailed {
+                                reason: format!("the update helper didn't start: {e}"),
+                            },
+                        );
+                    }
                     return;
                 }
                 let Ok(plan) = boot::prepare(&to, &pairs) else {
@@ -661,13 +739,19 @@ impl Updater {
                 }
             }
             Prepared::Msi { file, target } => {
-                // Re-verified right before it runs; Windows shows its own UAC prompt for the per-machine install.
-                if myxterm_update::download::verify_file(&file, &target).is_ok() {
-                    let _ = std::process::Command::new("msiexec.exe")
-                        .arg("/i")
-                        .arg(&file)
-                        .spawn();
+                // A checked helper copy re-verifies the MSI through a write-locked handle after this process has
+                // exited and runs System32\msiexec.exe; Windows shows its own permission prompt.
+                #[cfg(windows)]
+                if let Err(e) = spawn_msi_helper(&l, &file, &target) {
+                    boot::set_notice(
+                        &l,
+                        &Notice::SwapFailed {
+                            reason: format!("the installer helper didn't start: {e}"),
+                        },
+                    );
                 }
+                #[cfg(not(windows))]
+                let _ = (file, target);
             }
         }
     }
@@ -757,89 +841,201 @@ fn find_named(dir: &Path, name: &str, depth: u32) -> Option<PathBuf> {
     None
 }
 
-/// The Windows swap helper's job file.
+/// What the Windows helper does once the app has exited.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum HelperTask {
+    /// Swap the staged new files in.
+    Install {
+        pairs: Vec<(PathBuf, PathBuf)>,
+        from: String,
+        to: String,
+    },
+    /// Rollback or revert: the previous version (read from `installed.json`) comes back.
+    GoBack { why: boot::Back },
+}
+
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
+/// The Windows swap helper's job file (`<updates>/helper/job.json`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct HelperJob {
     pub layout: PathBuf,
     pub data: PathBuf,
-    pub pairs: Vec<(PathBuf, PathBuf)>,
-    pub from: String,
-    pub to: String,
+    pub task: HelperTask,
     /// The executable that must have exited first.
     pub wait_for: PathBuf,
     pub relaunch: bool,
 }
 
-/// Windows: the swap runs after this process exits, from a copy of the new executable, unelevated.
-fn spawn_helper(
-    l: &Layout,
-    data: &Path,
-    pairs: &[(PathBuf, PathBuf)],
-    to: &str,
-    relaunch: bool,
-) -> std::io::Result<()> {
+/// Windows: a file shared for reading only (no writer, no delete or rename) while the handle lives.
+#[cfg(windows)]
+fn open_read_locked(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
+}
+
+/// Copies `src` to `dst` and returns `dst` opened read-only with writes and deletes locked out, after checking it
+/// is byte-for-byte `src`: whatever is started from `dst` while the handle lives is what was checked (another
+/// process of the same user can't swap it in between).
+#[cfg(windows)]
+fn copy_locked(src: &Path, dst: &Path) -> std::io::Result<std::fs::File> {
+    let _ = std::fs::remove_file(dst);
+    std::fs::copy(src, dst)?;
+    let mut held = open_read_locked(dst)?;
+    let want = myxterm_update::download::sha256_file(src)?;
+    let size = std::fs::metadata(src)?.len();
+    myxterm_update::download::verify_open(&mut held, size, &want)
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
+    Ok(held)
+}
+
+/// The helper's folder (fresh each time).
+#[cfg(windows)]
+fn helper_dir(l: &Layout) -> std::io::Result<PathBuf> {
+    let d = l.dir.join("helper");
+    let _ = myxterm_update::swap::remove_tree(&d);
+    myxterm_update::swap::private_dir(&d)?;
+    Ok(d)
+}
+
+/// Windows: the swap (install, rollback or revert) runs after this process exits, unelevated, from a checked copy
+/// of an executable that knows the job: the new one for an install, this one for going back.
+#[cfg(windows)]
+fn spawn_helper(l: &Layout, data: &Path, task: HelperTask, relaunch: bool) -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
-    let new_exe = pairs
-        .iter()
-        .find(|(i, _)| i.file_name() == exe.file_name())
-        .map(|(_, n)| n.clone())
-        .ok_or_else(|| std::io::Error::other("no new executable"))?;
-    let helper_dir = l.staging(to).join("helper");
-    std::fs::create_dir_all(&helper_dir)?;
-    let helper = helper_dir.join("myxterm-update-helper.exe");
-    std::fs::copy(&new_exe, &helper)?;
+    let source = match &task {
+        HelperTask::Install { pairs, .. } => pairs
+            .iter()
+            .find(|(i, _)| i.file_name() == exe.file_name())
+            .map(|(_, n)| n.clone())
+            .ok_or_else(|| std::io::Error::other("no new executable"))?,
+        HelperTask::GoBack { .. } => exe.clone(),
+    };
+    let dir = helper_dir(l)?;
+    let helper = dir.join("myxterm-update-helper.exe");
+    let held = copy_locked(&source, &helper)?;
     let job = HelperJob {
         layout: l.dir.clone(),
         data: data.to_path_buf(),
-        pairs: pairs.to_vec(),
-        from: about::version().into(),
-        to: to.into(),
+        task,
         wait_for: exe,
         relaunch,
     };
-    let job_path = helper_dir.join("job.json");
+    let job_path = dir.join("job.json");
     let text = serde_json::to_vec_pretty(&job).map_err(std::io::Error::other)?;
     myxterm_update::swap::write_atomic(&job_path, &text)?;
-    std::process::Command::new(helper)
+    let spawned = std::process::Command::new(&helper)
         .arg("--apply-update")
-        .arg(job_path)
+        .arg(&job_path)
         .stdin(std::process::Stdio::null())
         .spawn()
-        .map(|_| ())
+        .map(|_| ());
+    drop(held); // the image is mapped by now; a running image can't be changed
+    spawned
 }
 
-/// `myxterm --apply-update <job.json>`: the Windows helper. Waits (≤ 60 s) until the old executable can be opened
-/// exclusively (the app has exited), swaps, relaunches if asked. Returns the exit code.
-pub fn helper_main(job_path: &Path) -> i32 {
-    let Ok(text) = std::fs::read(job_path) else {
-        return 2;
-    };
-    let Ok(job) = serde_json::from_slice::<HelperJob>(&text) else {
-        return 2;
-    };
+#[cfg(not(windows))]
+fn spawn_helper(_l: &Layout, _d: &Path, _t: HelperTask, _r: bool) -> std::io::Result<()> {
+    Err(std::io::Error::other("the swap helper is for Windows"))
+}
+
+/// Windows: the per-machine MSI is installed by a checked helper copy after this process exits. The expected size
+/// and SHA-256 come from this process's verified metadata on the command line (not from a file), and the helper
+/// keeps the MSI open with writes and deletes locked out from its check until `msiexec` has finished.
+#[cfg(windows)]
+fn spawn_msi_helper(
+    l: &Layout,
+    msi: &Path,
+    target: &myxterm_update::metadata::Target,
+) -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    let dir = helper_dir(l)?;
+    let helper = dir.join("myxterm-update-helper.exe");
+    let held = copy_locked(&exe, &helper)?;
+    let spawned = std::process::Command::new(&helper)
+        .arg("--install-msi")
+        .arg(msi)
+        .arg(myxterm_update::metadata::hex(&target.sha256))
+        .arg(target.size.to_string())
+        .arg(&exe)
+        .stdin(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ());
+    drop(held);
+    spawned
+}
+
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
+/// Waits (≤ 60 s) until `exe` is no longer running.
+fn wait_exited(exe: &Path) -> bool {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    while !exited(&job.wait_for) {
+    while !exited(exe) {
         if std::time::Instant::now() > deadline {
-            return 3;
+            return false;
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
-    let l = Layout::new(&job.layout);
-    let Ok(plan) = boot::prepare(&job.to, &job.pairs) else {
-        return 4;
+    true
+}
+
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
+/// The job file must be the one this install writes (`<data dir>/updates/helper/job.json`).
+fn job_allowed(job_path: &Path) -> Option<Layout> {
+    let l = layout()?;
+    let want = std::fs::canonicalize(l.dir.join("helper").join("job.json")).ok()?;
+    (std::fs::canonicalize(job_path).ok()? == want).then_some(l)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
+/// `myxterm --apply-update <job.json>` (Windows): waits until the app has exited, runs the job, relaunches if
+/// asked. Every failure leaves a notice for the next start. Returns the exit code.
+pub fn helper_main(job_path: &Path) -> i32 {
+    let Some(l) = job_allowed(job_path) else {
+        return 2;
     };
-    if boot::apply(
-        &l,
-        &job.data,
-        &job.from,
-        &job.to,
-        plan,
-        now_secs(),
-        &mut |_| false,
-    )
-    .is_err()
-    {
-        return 5;
+    let Some(job) = std::fs::read(job_path)
+        .ok()
+        .and_then(|t| serde_json::from_slice::<HelperJob>(&t).ok())
+    else {
+        return 2;
+    };
+    let fail = |reason: String, code: i32| {
+        boot::set_notice(&l, &Notice::SwapFailed { reason });
+        code
+    };
+    if !wait_exited(&job.wait_for) {
+        return fail(
+            "MyXterm was still running a minute after it quit, so nothing was changed".into(),
+            3,
+        );
+    }
+    let now = now_secs();
+    match &job.task {
+        HelperTask::Install { pairs, from, to } => {
+            let plan = match boot::prepare(to, pairs) {
+                Ok(p) => p,
+                Err(e) => return fail(e.to_string(), 4),
+            };
+            // apply() leaves its own notice when the swap fails.
+            if boot::apply(&l, &job.data, from, to, plan, now, &mut |_| false).is_err() {
+                return 5;
+            }
+        }
+        HelperTask::GoBack { why } => {
+            let Some(rec) = boot::read_installed(&l) else {
+                return fail("there is no previous version to return to".into(), 4);
+            };
+            if let Err(e) = boot::go_back(&l, &job.data, &rec, *why, now) {
+                return fail(format!("returning to {} failed: {e}", rec.from), 5);
+            }
+            if *why == boot::Back::Rollback {
+                mark_rolled_back(&l, &rec.to);
+            }
+        }
     }
     if job.relaunch {
         let _ = std::process::Command::new(&job.wait_for).spawn();
@@ -847,17 +1043,84 @@ pub fn helper_main(job_path: &Path) -> i32 {
     0
 }
 
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
+/// `myxterm --install-msi <msi> <sha256> <size> <exe>` (Windows): waits until the app has exited, opens the MSI
+/// with writes and deletes locked out, checks size and SHA-256 through that handle, runs
+/// `%SystemRoot%\System32\msiexec.exe /i` and keeps the handle until it finishes.
+pub fn msi_helper_main(args: &[std::ffi::OsString]) -> i32 {
+    let (Some(msi), Some(sha), Some(size), Some(exe)) =
+        (args.first(), args.get(1), args.get(2), args.get(3))
+    else {
+        return 2;
+    };
+    let (Some(sha), Some(size)) = (
+        sha.to_str().and_then(myxterm_update::metadata::hex32),
+        size.to_str().and_then(|s| s.parse::<u64>().ok()),
+    ) else {
+        return 2;
+    };
+    let Some(l) = layout() else { return 2 };
+    let msi = Path::new(msi);
+    let inside = std::fs::canonicalize(msi)
+        .ok()
+        .zip(std::fs::canonicalize(l.dir.join("staging")).ok())
+        .is_some_and(|(m, s)| m.starts_with(s));
+    if !inside {
+        return 2;
+    }
+    let fail = |reason: String, code: i32| {
+        boot::set_notice(&l, &Notice::SwapFailed { reason });
+        code
+    };
+    if !wait_exited(Path::new(exe)) {
+        return fail("MyXterm was still running a minute after it quit".into(), 3);
+    }
+    run_msi(msi, size, &sha).unwrap_or_else(|e| fail(e, 4))
+}
+
+#[cfg(windows)]
+fn run_msi(msi: &Path, size: u64, sha: &[u8; 32]) -> Result<i32, String> {
+    let mut held = open_read_locked(msi).map_err(|e| e.to_string())?;
+    myxterm_update::download::verify_open(&mut held, size, sha).map_err(|e| e.to_string())?;
+    let msiexec = crate::platform::system32()
+        .map(|s| s.join("msiexec.exe"))
+        .ok_or("no System32 folder")?;
+    let status = std::process::Command::new(msiexec)
+        .arg("/i")
+        .arg(msi)
+        .status()
+        .map_err(|e| e.to_string())?;
+    drop(held);
+    Ok(status.code().unwrap_or(1))
+}
+
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
+#[cfg(not(windows))]
+fn run_msi(_msi: &Path, _size: u64, _sha: &[u8; 32]) -> Result<i32, String> {
+    Err("MSI installs are for Windows".into())
+}
+
+/// After a rollback: the version is "failed to start here" and its offer goes.
+fn mark_rolled_back(l: &Layout, version: &str) {
+    let mut st = state::load(&l.state());
+    st.decisions.mark_failed(version);
+    st.offer = None;
+    let _ = state::save(&l.state(), &st);
+}
+
 #[cfg(windows)]
 fn exited(exe: &Path) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
-    // A running image can't be opened for writing with no sharing.
+    // A running image is open for reading by the loader; opening it with no sharing at all fails until it exits
+    // (read access, so this also works for a Program Files install the user can't write).
     std::fs::OpenOptions::new()
-        .write(true)
+        .read(true)
         .share_mode(0)
         .open(exe)
         .is_ok()
 }
 
+#[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
 #[cfg(not(windows))]
 fn exited(_exe: &Path) -> bool {
     true
@@ -943,31 +1206,36 @@ mod tests {
     }
 
     #[test]
-    fn the_policy_file_sets_mirrors_and_checks() {
-        let p = parse_policy(
-            "[updates]\nmirrors = [\"https://mirror.corp.test/myxterm/\"]\nchecks = \"manual\"\nallow_previews = false\n[other]\nx = 1\n",
-        );
-        assert_eq!(p.mirrors, ["https://mirror.corp.test/myxterm/"]);
-        assert_eq!(p.checks.as_deref(), Some("manual"));
-        assert_eq!(p.allow_previews, Some(false));
-        assert_eq!(parse_policy("not toml ["), Policy::default());
-        assert_eq!(parse_policy(""), Policy::default());
-    }
-
-    #[test]
-    fn the_helper_job_round_trips() {
-        let job = HelperJob {
-            layout: "C:/Users/me/AppData/Roaming/MyXterm/updates".into(),
-            data: "C:/Users/me/AppData/Roaming/MyXterm".into(),
-            pairs: vec![("D:/MyXterm/myxterm.exe".into(), "D:/s/myxterm.exe".into())],
-            from: "1.2.4".into(),
-            to: "1.3.0".into(),
-            wait_for: "D:/MyXterm/myxterm.exe".into(),
-            relaunch: false,
-        };
-        let back: HelperJob =
-            serde_json::from_str(&serde_json::to_string(&job).expect("ser")).expect("de");
-        assert_eq!(back, job);
+    fn helper_jobs_round_trip_and_foreign_job_files_are_refused() {
+        for task in [
+            HelperTask::Install {
+                pairs: vec![("D:/MyXterm/myxterm.exe".into(), "D:/s/myxterm.exe".into())],
+                from: "1.2.4".into(),
+                to: "1.3.0".into(),
+            },
+            HelperTask::GoBack {
+                why: boot::Back::Rollback,
+            },
+        ] {
+            let job = HelperJob {
+                layout: "C:/Users/me/AppData/Roaming/MyXterm/updates".into(),
+                data: "C:/Users/me/AppData/Roaming/MyXterm".into(),
+                task,
+                wait_for: "D:/MyXterm/myxterm.exe".into(),
+                relaunch: false,
+            };
+            let back: HelperJob =
+                serde_json::from_str(&serde_json::to_string(&job).expect("ser")).expect("de");
+            assert_eq!(back, job);
+        }
+        // Minor 9: only <updates>/helper/job.json is a job; anything else exits before reading it.
+        let d = std::env::temp_dir().join(format!("myxterm-job-test-{}", std::process::id()));
+        std::fs::create_dir_all(&d).expect("d");
+        let elsewhere = d.join("job.json");
+        std::fs::write(&elsewhere, "{}").expect("w");
+        assert_eq!(helper_main(&elsewhere), 2);
+        let _ = std::fs::remove_dir_all(&d);
         assert_eq!(helper_main(Path::new("/nonexistent/job.json")), 2);
+        assert_eq!(msi_helper_main(&[]), 2);
     }
 }

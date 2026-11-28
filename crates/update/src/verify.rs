@@ -27,10 +27,38 @@ pub const ROTATION_HEADER: &str = "myxterm-release-key-rotation-v1";
 pub const CLOCK_SKEW: Secs = 10 * 60;
 
 /// A release key accepted through a root-signed rotation, persisted so the replaced key is never trusted again.
+/// It keeps the root-signed statement itself and is re-verified against the compiled-in root key every time it is
+/// used, so editing the file can't introduce a key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyState {
     pub seq: u32,
     pub release: String,
+    /// The rotation statement and its root signature (minisign text).
+    pub statement: String,
+    pub signature: String,
+}
+
+/// What this client remembers about key rotations (`<data dir>/updates/keys.json`, its own file).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum KeyRecord {
+    /// No rotation was ever accepted: the compiled-in release key signs.
+    #[default]
+    None,
+    Known(KeyState),
+    /// The record exists but can't be read or doesn't verify. Fail closed: the compiled-in key (possibly the
+    /// retired one) is not trusted again; only metadata that carries a root-signed rotation is accepted, and the
+    /// record is re-learnt from it.
+    Damaged,
+}
+
+impl KeyState {
+    /// The statement's (seq, key), if the root key signed it and it says what this record says.
+    fn check(&self, anchors: &Anchors) -> Option<(u32, Key)> {
+        let sig = decode_sig(&self.signature).ok()?;
+        anchors.root.verify(self.statement.as_bytes(), &sig).ok()?;
+        let (seq, key) = parse_statement(&self.statement).ok()?;
+        (seq == self.seq && key.base64() == self.release).then_some((seq, key))
+    }
 }
 
 /// Who signed, for the verification line ("Signed by the MyXterm release key `…1234`").
@@ -63,6 +91,8 @@ pub enum VerifyError {
     BadSignature,
     /// A key rotation was not signed by the root key (for example only by the outgoing release key).
     RotationNotRootSigned,
+    /// The remembered signing-key change is damaged and this data doesn't carry a root-signed one to re-learn from.
+    KeyRecordDamaged,
     RotationMalformed(String),
     Metadata(MetaError),
 }
@@ -80,6 +110,10 @@ impl fmt::Display for VerifyError {
             VerifyError::RotationNotRootSigned => write!(
                 f,
                 "a signing-key change in the update data is not signed by the MyXterm root key"
+            ),
+            VerifyError::KeyRecordDamaged => write!(
+                f,
+                "this computer's record of the update signing key is damaged; checks resume when the update data carries a key statement signed by the MyXterm root key"
             ),
             VerifyError::RotationMalformed(why) => {
                 write!(f, "a signing-key change is malformed: {why}")
@@ -138,26 +172,28 @@ pub fn verify(
     metadata: &[u8],
     signature: Option<&str>,
     anchors: &Anchors,
-    persisted: Option<&KeyState>,
+    record: &KeyRecord,
 ) -> Result<Verified, VerifyError> {
     let sig_text = signature
         .filter(|s| !s.trim().is_empty())
         .ok_or(VerifyError::MissingSignature)?;
     let sig = decode_sig(sig_text)?;
 
-    // 1. The newest key accepted so far.
+    // 1. The newest key accepted so far (a remembered rotation counts only if the root key's signature on it holds).
     let mut current = (anchors.release_seq, anchors.release.clone());
-    if let Some(p) = persisted
-        && p.seq > anchors.release_seq
-        && let Ok(k) = Key::from_base64(&p.release)
-    {
-        current = (p.seq, k);
+    let mut damaged = matches!(record, KeyRecord::Damaged);
+    if let KeyRecord::Known(p) = record {
+        match p.check(anchors) {
+            Some((seq, k)) if seq > anchors.release_seq => current = (seq, k),
+            Some(_) => {} // a newer build has this key (or a later one) compiled in
+            None => damaged = true,
+        }
     }
 
     // 2. Root-signed rotations to a higher sequence number.
     let rotations = metadata::rotations(metadata).map_err(VerifyError::Metadata)?;
     let mut rejected = false;
-    let mut rotated: Option<(u32, Key)> = None;
+    let mut rotated: Option<(u32, Key, &metadata::RawRotation)> = None;
     for r in &rotations {
         let rsig = decode_sig(&r.signature)
             .map_err(|_| VerifyError::RotationMalformed("signature".into()))?;
@@ -166,13 +202,31 @@ pub fn verify(
             continue;
         }
         let (seq, key) = parse_statement(&r.statement).map_err(VerifyError::RotationMalformed)?;
-        if seq > current.0 && rotated.as_ref().is_none_or(|(s, _)| seq > *s) {
-            rotated = Some((seq, key));
+        if key.base64() == anchors.root.base64() {
+            return Err(VerifyError::RotationMalformed(
+                "the root key can't become the release key".into(),
+            ));
         }
+        // With a damaged record any root-signed statement may re-teach the key, but never one older than the
+        // compiled-in key.
+        let floor = if damaged {
+            anchors.release_seq
+        } else {
+            current.0
+        };
+        if seq > floor && rotated.as_ref().is_none_or(|(s, ..)| seq > *s) {
+            rotated = Some((seq, key, r));
+        }
+    }
+    if damaged && rotated.is_none() {
+        return Err(VerifyError::KeyRecordDamaged);
     }
 
     // 3. The metadata signature, by exactly the acceptable key.
-    let (seq, key) = rotated.clone().unwrap_or(current);
+    let (seq, key) = rotated
+        .as_ref()
+        .map(|(s, k, _)| (*s, k.clone()))
+        .unwrap_or(current);
     match key.verify(metadata, &sig) {
         Ok(()) => {}
         Err(SigFailure::Invalid) => return Err(VerifyError::BadSignature),
@@ -187,9 +241,11 @@ pub fn verify(
             short: key.short(),
             seq,
         },
-        new_key_state: rotated.map(|(seq, k)| KeyState {
+        new_key_state: rotated.map(|(seq, k, r)| KeyState {
             seq,
             release: k.base64().to_string(),
+            statement: r.statement.clone(),
+            signature: r.signature.clone(),
         }),
         trusted_comment: sig.trusted_comment().to_string(),
     })
@@ -265,7 +321,7 @@ pub(crate) mod tests {
         let w = world();
         let meta = sample("1.3.0", "stable");
         let sig = w.release.sign(meta.as_bytes());
-        let v = verify(meta.as_bytes(), Some(&sig), &w.anchors, None).expect("valid");
+        let v = verify(meta.as_bytes(), Some(&sig), &w.anchors, &KeyRecord::None).expect("valid");
         assert_eq!(v.release.version.to_string(), "1.3.0");
         assert_eq!(v.signer.fingerprint, w.release.key().fingerprint());
         assert_eq!(v.new_key_state, None);
@@ -279,15 +335,20 @@ pub(crate) mod tests {
         let sig = w.release.sign(meta.as_bytes());
         let tampered = meta.replace("1.3.0", "1.3.1");
         assert_eq!(
-            verify(tampered.as_bytes(), Some(&sig), &w.anchors, None),
+            verify(
+                tampered.as_bytes(),
+                Some(&sig),
+                &w.anchors,
+                &KeyRecord::None
+            ),
             Err(VerifyError::BadSignature)
         );
         assert_eq!(
-            verify(meta.as_bytes(), None, &w.anchors, None),
+            verify(meta.as_bytes(), None, &w.anchors, &KeyRecord::None),
             Err(VerifyError::MissingSignature)
         );
         assert_eq!(
-            verify(meta.as_bytes(), Some("  \n"), &w.anchors, None),
+            verify(meta.as_bytes(), Some("  \n"), &w.anchors, &KeyRecord::None),
             Err(VerifyError::MissingSignature)
         );
         assert_eq!(
@@ -295,26 +356,36 @@ pub(crate) mod tests {
                 meta.as_bytes(),
                 Some("untrusted comment: x\ngarbage\n"),
                 &w.anchors,
-                None
+                &KeyRecord::None
             ),
             Err(VerifyError::MalformedSignature)
         );
         // Signed by a stranger, or by the root key (which signs only rotations).
         let stranger = TestKey::new().sign(meta.as_bytes());
         assert_eq!(
-            verify(meta.as_bytes(), Some(&stranger), &w.anchors, None),
+            verify(
+                meta.as_bytes(),
+                Some(&stranger),
+                &w.anchors,
+                &KeyRecord::None
+            ),
             Err(VerifyError::UnknownKey)
         );
         let by_root = w.root.sign(meta.as_bytes());
         assert_eq!(
-            verify(meta.as_bytes(), Some(&by_root), &w.anchors, None),
+            verify(
+                meta.as_bytes(),
+                Some(&by_root),
+                &w.anchors,
+                &KeyRecord::None
+            ),
             Err(VerifyError::UnknownKey)
         );
         // A correctly signed file that isn't valid metadata is still rejected.
         let junk = b"{\"schema\":1}";
         let sig = w.release.sign(junk);
         assert!(matches!(
-            verify(junk, Some(&sig), &w.anchors, None),
+            verify(junk, Some(&sig), &w.anchors, &KeyRecord::None),
             Err(VerifyError::Metadata(_))
         ));
     }
@@ -328,7 +399,7 @@ pub(crate) mod tests {
         let meta = with_rotations(&[(st.clone(), w.release.sign(st.as_bytes()))]);
         let sig = attacker.sign(meta.as_bytes());
         assert_eq!(
-            verify(meta.as_bytes(), Some(&sig), &w.anchors, None),
+            verify(meta.as_bytes(), Some(&sig), &w.anchors, &KeyRecord::None),
             Err(VerifyError::RotationNotRootSigned)
         );
     }
@@ -343,11 +414,15 @@ pub(crate) mod tests {
             meta.as_bytes(),
             Some(&next.sign(meta.as_bytes())),
             &w.anchors,
-            None,
+            &KeyRecord::None,
         )
         .expect("rotated");
         let state = v.new_key_state.expect("persist");
         assert_eq!(state.seq, 1);
+        assert_eq!(
+            state.statement, st,
+            "the root-signed statement is kept with the key"
+        );
         assert_eq!(v.signer.fingerprint, next.key().fingerprint());
         // With the rotation known, the old release key no longer signs anything acceptable.
         let plain = sample("1.3.1", "stable");
@@ -356,7 +431,7 @@ pub(crate) mod tests {
                 plain.as_bytes(),
                 Some(&w.release.sign(plain.as_bytes())),
                 &w.anchors,
-                Some(&state)
+                &KeyRecord::Known(state.clone())
             ),
             Err(VerifyError::UnknownKey)
         );
@@ -364,7 +439,7 @@ pub(crate) mod tests {
             plain.as_bytes(),
             Some(&next.sign(plain.as_bytes())),
             &w.anchors,
-            Some(&state),
+            &KeyRecord::Known(state.clone()),
         )
         .expect("new key");
         assert_eq!(ok.signer.seq, 1);
@@ -375,7 +450,7 @@ pub(crate) mod tests {
                 meta.as_bytes(),
                 Some(&w.release.sign(meta.as_bytes())),
                 &w.anchors,
-                None
+                &KeyRecord::None
             ),
             Err(VerifyError::UnknownKey)
         );
@@ -396,7 +471,7 @@ pub(crate) mod tests {
             both.as_bytes(),
             Some(&k2.sign(both.as_bytes())),
             &w.anchors,
-            None,
+            &KeyRecord::None,
         )
         .expect("k2");
         assert_eq!(v.new_key_state.as_ref().map(|s| s.seq), Some(2));
@@ -408,7 +483,7 @@ pub(crate) mod tests {
                 old.as_bytes(),
                 Some(&k1.sign(old.as_bytes())),
                 &w.anchors,
-                Some(&state)
+                &KeyRecord::Known(state.clone())
             ),
             Err(VerifyError::UnknownKey)
         );
@@ -420,7 +495,7 @@ pub(crate) mod tests {
                 m.as_bytes(),
                 Some(&w.release.sign(m.as_bytes())),
                 &w.anchors,
-                None
+                &KeyRecord::None
             ),
             Err(VerifyError::RotationMalformed(_))
         ));
@@ -446,5 +521,87 @@ pub(crate) mod tests {
             Freshness::ClockBehind,
             "clock reset to 1970"
         );
+    }
+
+    /// M2: the remembered rotation is checked against the root key; an edited record can't add a key, and a damaged
+    /// one never makes the retired key trusted again.
+    #[test]
+    fn a_remembered_rotation_is_root_checked_and_a_damaged_record_fails_closed() {
+        let w = world();
+        let next = TestKey::new();
+        let st = rotation_statement(1, next.key().base64());
+        let rot = w.root.sign(st.as_bytes());
+        let state = KeyState {
+            seq: 1,
+            release: next.key().base64().to_string(),
+            statement: st.clone(),
+            signature: rot.clone(),
+        };
+        let plain = sample("1.3.1", "stable");
+        let by_old = w.release.sign(plain.as_bytes());
+        let by_next = next.sign(plain.as_bytes());
+        assert!(
+            verify(
+                plain.as_bytes(),
+                Some(&by_next),
+                &w.anchors,
+                &KeyRecord::Known(state.clone())
+            )
+            .is_ok()
+        );
+        // Edited record: an attacker's key with the real statement, or a self-signed statement.
+        let attacker = TestKey::new();
+        let forged = KeyState {
+            release: attacker.key().base64().to_string(),
+            ..state.clone()
+        };
+        let by_attacker = attacker.sign(plain.as_bytes());
+        for rec in [
+            KeyRecord::Known(forged),
+            KeyRecord::Known(KeyState {
+                release: attacker.key().base64().to_string(),
+                statement: rotation_statement(1, attacker.key().base64()),
+                signature: attacker.sign(rotation_statement(1, attacker.key().base64()).as_bytes()),
+                seq: 1,
+            }),
+            KeyRecord::Damaged,
+        ] {
+            assert_eq!(
+                verify(plain.as_bytes(), Some(&by_attacker), &w.anchors, &rec),
+                Err(VerifyError::KeyRecordDamaged),
+                "{rec:?}"
+            );
+            assert_eq!(
+                verify(plain.as_bytes(), Some(&by_old), &w.anchors, &rec),
+                Err(VerifyError::KeyRecordDamaged),
+                "the retired key is not trusted again: {rec:?}"
+            );
+        }
+        // Damaged, but the data carries the root-signed statement: accepted, and the record is re-learnt.
+        let with = with_rotations(&[(st.clone(), rot)]);
+        let v = verify(
+            with.as_bytes(),
+            Some(&next.sign(with.as_bytes())),
+            &w.anchors,
+            &KeyRecord::Damaged,
+        )
+        .expect("re-learn");
+        assert_eq!(v.new_key_state, Some(state));
+    }
+
+    #[test]
+    fn the_root_key_can_never_become_the_release_key() {
+        let w = world();
+        let st = rotation_statement(1, w.root.key().base64());
+        let meta = with_rotations(&[(st.clone(), w.root.sign(st.as_bytes()))]);
+        assert!(matches!(
+            verify(
+                meta.as_bytes(),
+                Some(&w.root.sign(meta.as_bytes())),
+                &w.anchors,
+                &KeyRecord::None
+            ),
+            Err(VerifyError::RotationMalformed(_))
+        ));
     }
 }

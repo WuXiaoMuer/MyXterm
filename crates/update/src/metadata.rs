@@ -274,6 +274,11 @@ pub fn parse(bytes: &[u8]) -> Result<Release, MetaError> {
             return Err(invalid(format!("target id {id:?}")));
         }
         let url = HttpsUrl::parse(&t.url).map_err(|e| invalid(format!("target {id}: {e}")))?;
+        if url.has_query() || url.file_name().is_none() {
+            return Err(invalid(format!(
+                "target {id}: the URL must end in a plain file name, without a query"
+            )));
+        }
         let sha256 = hex32(&t.sha256).ok_or_else(|| invalid(format!("target {id}: sha256")))?;
         if t.size == 0 || t.size > ARTIFACT_MAX {
             return Err(invalid(format!("target {id}: size")));
@@ -329,7 +334,8 @@ pub fn rfc3339(secs: Secs) -> String {
         .unwrap_or_else(|_| secs.to_string())
 }
 
-fn hex32(s: &str) -> Option<[u8; 32]> {
+/// 64 hex digits as 32 bytes.
+pub fn hex32(s: &str) -> Option<[u8; 32]> {
     if s.len() != 64 {
         return None;
     }
@@ -444,6 +450,8 @@ pub(crate) mod tests {
                 "https://github.com/adramelech/MyXterm/releases/download",
                 "http://github.com/x",
             ),
+            base.replace("myxterm_1.3.0_amd64.deb", "x;id.deb"),
+            base.replace("myxterm_1.3.0_amd64.deb", "x.deb?a=1"),
             base.replace("macos-arm64-app", "macOS app"),
             base.replace("Faster SFTP.", "Faster \u{202e}PTFS"),
             base.replace("Faster SFTP.", "Bell\u{7}"),

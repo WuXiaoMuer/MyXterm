@@ -159,9 +159,26 @@ impl Workspace {
             if matches!(self.upd.phase, Phase::Downloading { .. } | Phase::Verifying) {
                 return;
             }
+            // Today's policy decides where the file comes from (a mirror added since the check, a damaged policy).
+            self.upd.reload_policy();
+            if let Some(why) = self.upd.unavailable.clone() {
+                self.upd.phase = Phase::Failed(why);
+                cx.notify();
+                return;
+            }
             let Some(found) = self.upd.found.clone() else {
                 return;
             };
+            if self
+                .upd
+                .state
+                .decisions
+                .failed
+                .contains(&found.version().to_string())
+            {
+                return; // "Try again" first
+            }
+            let policy = self.upd.policy.clone();
             let Some(permit) = myxterm_update::schedule::download_permit(self.upd.env()) else {
                 return;
             };
@@ -204,6 +221,7 @@ impl Workspace {
                             &client,
                             &permit,
                             &found,
+                            &policy,
                             &staging,
                             &mut progress,
                             &cancel,
@@ -243,11 +261,8 @@ impl Workspace {
                             ws.upd.phase = Phase::Ready {
                                 version: version.clone(),
                             };
-                            // A finished download never pops a sheet over other work: only while the Updates page is
-                            // in front; otherwise it just waits ("installs when you quit").
-                            if restart && matches!(ws.tabs.get(ws.active), Some(Tab::Updates)) {
-                                ws.updates_restart_request(cx);
-                            }
+                            // A finished download never opens a sheet, takes focus or quits by itself: it waits as
+                            // "installs when you quit", and "Restart now…" is the user's next click.
                         }
                         Err(e) => ws.upd.phase = Phase::Failed(e),
                     }
@@ -543,11 +558,14 @@ impl Workspace {
 
         // Status.
         let mut status: Vec<gpui::AnyElement> = Vec::new();
-        if let Some(why) = u.unavailable {
+        if let myxterm_update::policy::Loaded::Untrusted(why) = &u.policy_load {
+            status.push(Self::upd_fact("Policy", why.clone()));
+        }
+        if let Some(why) = &u.unavailable {
             status.push(
                 div()
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child(why)
+                    .child(why.clone())
                     .into_any_element(),
             );
         } else {
@@ -949,6 +967,29 @@ impl Workspace {
             "Skip this version"
         };
         let mut actions = div().flex().flex_wrap().items_center().gap_2();
+        let failed_here = u.state.decisions.failed.contains(&r.version.to_string());
+        if failed_here {
+            // M5: rolled back here; reported (security releases keep the indicator), installed only after this click.
+            let v = r.version.to_string();
+            rows.push(
+                div()
+                    .text_color(c(color::WARN))
+                    .child(format!(
+                        "{} failed to start on this computer and was rolled back.",
+                        r.version
+                    ))
+                    .into_any_element(),
+            );
+            actions = actions.child(
+                Self::button_kind("upd-retry", "refresh", "Try again", ButtonKind::Secondary)
+                    .on_click(cx.listener(move |ws, _, _, cx| {
+                        ws.upd.retry(&v);
+                        cx.notify();
+                    })),
+            );
+            rows.push(actions.into_any_element());
+            return rows;
+        }
         match &method {
             Method::SelfReplace | Method::MsiAfterQuit => {
                 let ready = matches!(u.phase, Phase::Ready { .. });
@@ -964,19 +1005,17 @@ impl Workspace {
                             .on_click(cx.listener(|ws, _, _, cx| ws.updates_download(false, cx))),
                         )
                     })
-                    .child(
-                        Self::button_kind(
-                            "upd-restart",
-                            "",
-                            if ready {
-                                "Restart now…"
-                            } else {
-                                "Download and restart…"
-                            },
-                            ButtonKind::Secondary,
+                    .when(ready, |d| {
+                        d.child(
+                            Self::button_kind(
+                                "upd-restart",
+                                "",
+                                "Restart now…",
+                                ButtonKind::Secondary,
+                            )
+                            .on_click(cx.listener(|ws, _, _, cx| ws.updates_download(true, cx))),
                         )
-                        .on_click(cx.listener(|ws, _, _, cx| ws.updates_download(true, cx))),
-                    );
+                    });
             }
             Method::NotifyOnly { .. } => {
                 if let Some(cmd) = myxterm_update::target::notify_command(&u.kind, f.target()) {
@@ -1007,7 +1046,7 @@ impl Workspace {
                             )),
                         );
                 }
-                if let Some((url, _)) = f.download_url() {
+                if let Ok((url, _)) = f.download_url(&u.policy) {
                     let s = url.to_string();
                     actions = actions.child(
                         Self::button_kind(

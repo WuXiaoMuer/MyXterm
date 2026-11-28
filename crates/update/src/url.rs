@@ -76,12 +76,12 @@ impl HttpsUrl {
         self.target.contains('?')
     }
 
-    /// The last path segment (`myxterm_1.3.0_amd64.deb`), for file names and the notify-only command.
+    /// The last path segment (`myxterm_1.3.0_amd64.deb`), for file names and the notify-only command. Only
+    /// `[A-Za-z0-9._+-]`, not starting with `.` or `-`: the name becomes a path in staging and a word in a shell
+    /// command the user copies, so no separator, drive colon, quote or shell character can come through.
     pub fn file_name(&self) -> Option<&str> {
         let path = self.target.split('?').next().unwrap_or("");
-        path.rsplit('/')
-            .next()
-            .filter(|n| !n.is_empty() && *n != "." && *n != "..")
+        path.rsplit('/').next().filter(|n| safe_file_name(n))
     }
 
     /// `Host` header value.
@@ -108,11 +108,25 @@ impl fmt::Display for HttpsUrl {
     }
 }
 
+/// A file name the updater writes or shows: `[A-Za-z0-9._+-]{1,128}`, not starting with `.` or `-`.
+pub fn safe_file_name(n: &str) -> bool {
+    !n.is_empty()
+        && n.len() <= 128
+        && !n.starts_with(['.', '-'])
+        && n.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'+' | b'-'))
+}
+
 fn split_host_port(authority: &str) -> Result<(String, u16), String> {
-    let (host, port) = if let Some(v6) = authority.strip_prefix('[') {
-        let (h, after) = v6.split_once(']').ok_or("unclosed IPv6 address")?;
+    let mut v6 = false;
+    let (host, port) = if let Some(rest) = authority.strip_prefix('[') {
+        let (h, after) = rest.split_once(']').ok_or("unclosed IPv6 address")?;
         h.parse::<std::net::Ipv6Addr>()
             .map_err(|_| "invalid IPv6 address".to_string())?;
+        if !after.is_empty() && !after.starts_with(':') {
+            return Err("invalid characters after an IPv6 address".into());
+        }
+        v6 = true;
         (h.to_string(), after.strip_prefix(':'))
     } else {
         match authority.rsplit_once(':') {
@@ -136,7 +150,8 @@ fn split_host_port(authority: &str) -> Result<(String, u16), String> {
             && !l.ends_with('-')
             && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
     };
-    let ok = host.contains(':') || (host.len() <= 253 && host.split('.').all(label_ok));
+    // Only a bracketed IPv6 literal may contain ':' (`https://a:b:443/` is not host `a:b`).
+    let ok = v6 || (host.len() <= 253 && host.split('.').all(label_ok));
     if !ok {
         return Err("invalid host name".into());
     }
@@ -188,9 +203,42 @@ mod tests {
             "https://exa_mple.com/",
             "https://github.com/\u{e9}",
             "https:/github.com",
+            "https://a:b:443/x",
+            "https://[::1]x/",
             "",
         ] {
             assert!(HttpsUrl::parse(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn file_names_are_limited_to_plain_characters() {
+        let name = |u: &str| {
+            HttpsUrl::parse(u)
+                .expect("url")
+                .file_name()
+                .map(str::to_string)
+        };
+        assert_eq!(
+            name("https://h.test/d/myxterm_1.3.0_amd64.deb").as_deref(),
+            Some("myxterm_1.3.0_amd64.deb")
+        );
+        assert_eq!(
+            name("https://h.test/d/MyXterm-1.3.0+b1-x86_64.AppImage").as_deref(),
+            Some("MyXterm-1.3.0+b1-x86_64.AppImage")
+        );
+        for bad in [
+            "https://h.test/d/..%5C..%5Cx",
+            "https://h.test/d/a\\b.zip",
+            "https://h.test/d/c:x.msi",
+            "https://h.test/d/x;rm.deb",
+            "https://h.test/d/$(id).deb",
+            "https://h.test/d/`id`.deb",
+            "https://h.test/d/.hidden",
+            "https://h.test/d/-rf.deb",
+            "https://h.test/d/",
+        ] {
+            assert_eq!(name(bad), None, "{bad}");
         }
     }
 

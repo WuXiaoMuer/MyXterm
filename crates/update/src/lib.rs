@@ -24,6 +24,7 @@ pub mod decision;
 pub mod download;
 pub mod keys;
 pub mod metadata;
+pub mod policy;
 pub mod proxy;
 pub mod schedule;
 pub mod source;

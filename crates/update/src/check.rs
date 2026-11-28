@@ -12,7 +12,7 @@ use crate::source::{self, Policy, Source};
 use crate::state::{LastResult, SavedOffer, State};
 use crate::target::{self, Arch, InstallKind, Method, Os};
 use crate::url::HttpsUrl;
-use crate::verify::{self, Freshness, Verified, VerifyError};
+use crate::verify::{self, Freshness, KeyRecord, KeyState, Verified, VerifyError};
 use crate::version::{self, Version};
 use crate::{METADATA_MAX, SIGNATURE_MAX, Secs};
 use std::fmt;
@@ -40,8 +40,9 @@ pub struct Found {
     /// Host the metadata came from.
     pub source: String,
     pub target_id: Option<String>,
-    /// Mirror mode: artifacts come from the mirror's folder, never from the URLs in the file.
-    pub mirror_base: Option<HttpsUrl>,
+    /// This version failed to start on this computer and was rolled back. Still reported (a security release must
+    /// not disappear), but installing it again takes an explicit "Try again".
+    pub failed_here: bool,
 }
 
 impl Found {
@@ -57,23 +58,43 @@ impl Found {
         target::method(kind, self.target())
     }
 
-    /// Where to download the target from, and the hosts that download may touch.
-    pub fn download_url(&self) -> Option<(HttpsUrl, Vec<String>)> {
-        let t = self.target()?;
-        match &self.mirror_base {
-            Some(base) => {
-                let name = t.url.file_name()?;
-                let dir = base.to_string();
-                let dir = &dir[..dir.rfind('/')? + 1];
-                let url = HttpsUrl::parse(&format!("{dir}{name}")).ok()?;
-                let host = url.host().to_string();
-                Some((url, vec![host]))
-            }
-            None => Some((
-                t.url.clone(),
-                source::GITHUB_HOSTS.iter().map(|h| h.to_string()).collect(),
-            )),
+    /// Where to download the target from, and the hosts that download may touch, decided from the **current**
+    /// policy (not from where the offer was found: an offer saved before a restart, or before the admin added a
+    /// mirror, must not reach the internet). With a mirror configured the file comes from the mirror's folder under
+    /// its release name, or not at all; without one only from this repository's GitHub releases.
+    pub fn download_url(&self, policy: &Policy) -> Result<(HttpsUrl, Vec<String>), String> {
+        let t = self
+            .target()
+            .ok_or("the release has no download for this system")?;
+        let name = t.url.file_name().ok_or("the release names no plain file")?;
+        if !policy.mirrors.is_empty() {
+            let mirrors: Vec<HttpsUrl> = policy
+                .mirrors
+                .iter()
+                .filter_map(|m| source::mirror_metadata_url(m).ok())
+                .collect();
+            let base = mirrors
+                .iter()
+                .find(|m| m.host() == self.source)
+                .or(mirrors.first())
+                .ok_or("the update mirror address in the policy is invalid")?
+                .to_string();
+            let dir = &base[..base.rfind('/').ok_or("invalid mirror address")? + 1];
+            let url = HttpsUrl::parse(&format!("{dir}{name}"))?;
+            let host = url.host().to_string();
+            return Ok((url, vec![host]));
         }
+        let prefix = format!("/{}/releases/download/", source::REPO);
+        if t.url.host() != "github.com"
+            || t.url.port() != 443
+            || !t.url.target().starts_with(&prefix)
+        {
+            return Err("the release's download address is not a MyXterm release on GitHub".into());
+        }
+        Ok((
+            t.url.clone(),
+            source::GITHUB_HOSTS.iter().map(|h| h.to_string()).collect(),
+        ))
     }
 }
 
@@ -90,6 +111,22 @@ pub enum Failure {
     Expired { source: String },
     /// The clock is earlier than the signing date.
     ClockWrong { source: String },
+    /// Signed and fresh, but older than metadata already seen: a replayed, superseded file.
+    Older { source: String },
+}
+
+impl Failure {
+    /// The "Update check needs attention" state (shown even after automatic checks): signed data refused, expired
+    /// or older than already seen, or a clock that makes it unverifiable. Network failures are not.
+    pub fn needs_attention(&self) -> bool {
+        matches!(
+            self,
+            Failure::Rejected { .. }
+                | Failure::Older { .. }
+                | Failure::Expired { .. }
+                | Failure::ClockWrong { .. }
+        )
+    }
 }
 
 impl fmt::Display for Failure {
@@ -108,6 +145,10 @@ impl fmt::Display for Failure {
                 f,
                 "{source}: the system clock looks wrong (earlier than the update's signing date)."
             ),
+            Failure::Older { source } => write!(
+                f,
+                "{source} serves older update information than already seen here. Do not install from this source."
+            ),
         }
     }
 }
@@ -115,9 +156,27 @@ impl fmt::Display for Failure {
 /// The result of one check.
 #[derive(Debug, Clone)]
 pub enum Outcome {
-    UpToDate { latest: Version, source: String },
+    UpToDate {
+        latest: Version,
+        source: String,
+        /// Root-signed key rotation accepted in this file: persist it even though nothing is offered.
+        key_state: Option<KeyState>,
+        /// The verified signing date (for "newest seen").
+        date: Secs,
+    },
     Available(Box<Found>),
     Failed(Failure),
+}
+
+impl Outcome {
+    /// A key rotation to remember, whatever the outcome.
+    pub fn key_state(&self) -> Option<&KeyState> {
+        match self {
+            Outcome::UpToDate { key_state, .. } => key_state.as_ref(),
+            Outcome::Available(f) => f.verified.new_key_state.as_ref(),
+            Outcome::Failed(_) => None,
+        }
+    }
 }
 
 /// Judges signed bytes (fresh from the network or saved in the state).
@@ -125,17 +184,11 @@ pub fn evaluate(
     metadata: &[u8],
     signature: &str,
     source: &str,
-    mirror_base: Option<HttpsUrl>,
     ctx: &Context,
     state: &State,
     now: Secs,
 ) -> Outcome {
-    let v = match verify::verify(
-        metadata,
-        Some(signature),
-        &ctx.anchors,
-        state.key_state.as_ref(),
-    ) {
+    let v = match verify::verify(metadata, Some(signature), &ctx.anchors, &state.keys) {
         Ok(v) => v,
         Err(error) => {
             return Outcome::Failed(Failure::Rejected {
@@ -157,13 +210,16 @@ pub fn evaluate(
             });
         }
     }
+    if let Some((seen, _)) = &state.newest_seen
+        && v.release.date < *seen
+    {
+        return Outcome::Failed(Failure::Older {
+            source: source.into(),
+        });
+    }
     let channel_ok = v.release.channel == Channel::Stable || ctx.previews;
     let newer = version::is_newer(&ctx.installed, &v.release.version);
-    let failed = state
-        .decisions
-        .failed
-        .contains(&v.release.version.to_string());
-    if !channel_ok || !newer || failed {
+    if !channel_ok || !newer {
         return Outcome::UpToDate {
             latest: if channel_ok {
                 v.release.version.clone()
@@ -171,15 +227,21 @@ pub fn evaluate(
                 ctx.installed.clone()
             },
             source: source.into(),
+            key_state: v.new_key_state,
+            date: v.release.date,
         };
     }
+    let failed_here = state
+        .decisions
+        .failed
+        .contains(&v.release.version.to_string());
     Outcome::Available(Box::new(Found {
         target_id: target::target_id(ctx.os, ctx.arch, &ctx.kind),
         verified: v,
         metadata: metadata.to_vec(),
         signature: signature.to_string(),
         source: source.into(),
-        mirror_base,
+        failed_here,
     }))
 }
 
@@ -257,8 +319,7 @@ pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now
         match fetched {
             Ok((meta, sig)) => {
                 let sig = String::from_utf8_lossy(&sig).into_owned();
-                let mirror = plan.mirror_only.then(|| meta_url.clone());
-                return evaluate(&meta, &sig, &label, mirror, ctx, state, now);
+                return evaluate(&meta, &sig, &label, ctx, state, now);
             }
             Err(error) => {
                 last = Failure::Network {
@@ -286,8 +347,27 @@ pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now
 
 /// UI thread, after the worker: record the result in the state (persist it afterwards).
 pub fn finish(state: &mut State, outcome: &Outcome, now: Secs) {
+    // A root-signed key rotation is remembered whatever else the check found (the app writes `keys.json` first).
+    if let Some(k) = outcome.key_state() {
+        state.keys = KeyRecord::Known(k.clone());
+    }
+    let date = match outcome {
+        Outcome::UpToDate { date, .. } => Some(*date),
+        Outcome::Available(f) => Some(f.verified.release.date),
+        Outcome::Failed(_) => None,
+    };
+    if let Some(d) = date
+        && state.newest_seen.as_ref().is_none_or(|(s, _)| d > *s)
+    {
+        let v = match outcome {
+            Outcome::UpToDate { latest, .. } => latest.to_string(),
+            Outcome::Available(f) => f.version().to_string(),
+            Outcome::Failed(_) => String::new(),
+        };
+        state.newest_seen = Some((d, v));
+    }
     let (text, ok, source) = match outcome {
-        Outcome::UpToDate { latest, source } => (
+        Outcome::UpToDate { latest, source, .. } => (
             format!("Up to date (newest: {latest}). Verified."),
             true,
             source.clone(),
@@ -306,9 +386,6 @@ pub fn finish(state: &mut State, outcome: &Outcome, now: Secs) {
     }
     match outcome {
         Outcome::Available(f) => {
-            if let Some(k) = &f.verified.new_key_state {
-                state.key_state = Some(k.clone());
-            }
             state.offer = Some(SavedOffer {
                 metadata: String::from_utf8_lossy(&f.metadata).into_owned(),
                 signature: f.signature.clone(),
@@ -324,6 +401,7 @@ pub fn finish(state: &mut State, outcome: &Outcome, now: Secs) {
         text,
         ok,
         source,
+        attention: matches!(outcome, Outcome::Failed(f) if f.needs_attention()),
     });
 }
 
@@ -334,7 +412,6 @@ pub fn restore(state: &State, ctx: &Context, now: Secs) -> Option<Found> {
         o.metadata.as_bytes(),
         &o.signature,
         &o.source,
-        None,
         ctx,
         state,
         now,
@@ -344,11 +421,13 @@ pub fn restore(state: &State, ctx: &Context, now: Secs) -> Option<Found> {
     }
 }
 
-/// Downloads and verifies the target of `found` into `dir`.
+/// Downloads and verifies the target of `found` into `dir`. `policy` is the policy in force now.
+#[allow(clippy::too_many_arguments)]
 pub fn download(
     client: &Client,
     permit: &Permit,
     found: &Found,
+    policy: &Policy,
     dir: &Path,
     progress: &mut dyn FnMut(u64),
     cancel: &AtomicBool,
@@ -356,9 +435,7 @@ pub fn download(
     let target = found
         .target()
         .ok_or_else(|| NetError::Url("no download for this system in the release".into()))?;
-    let (url, allow) = found
-        .download_url()
-        .ok_or_else(|| NetError::Url("no download address".into()))?;
+    let (url, allow) = found.download_url(policy).map_err(NetError::Url)?;
     client.download(permit, &url, &allow, target, dir, progress, cancel)
 }
 
@@ -485,21 +562,23 @@ mod tests {
         let sig = w.release.sign(meta.as_bytes());
         let stable_ctx = ctx(&w, "1.3.0", Policy::default(), false);
         assert!(matches!(
-            evaluate(meta.as_bytes(), &sig, "x", None, &stable_ctx, &st, NOW),
+            evaluate(meta.as_bytes(), &sig, "x", &stable_ctx, &st, NOW),
             Outcome::UpToDate { .. }
         ));
         let preview_ctx = ctx(&w, "1.3.0", Policy::default(), true);
         assert!(matches!(
-            evaluate(meta.as_bytes(), &sig, "x", None, &preview_ctx, &st, NOW),
+            evaluate(meta.as_bytes(), &sig, "x", &preview_ctx, &st, NOW),
             Outcome::Available(_)
         ));
-        // A version that failed to start twice is never offered again.
+        // A version that failed to start here is still reported (marked), so a security release can't vanish.
         let mut failed = State::default();
         failed.decisions.mark_failed("1.4.0-rc.1");
-        assert!(matches!(
-            evaluate(meta.as_bytes(), &sig, "x", None, &preview_ctx, &failed, NOW),
-            Outcome::UpToDate { .. }
-        ));
+        let Outcome::Available(f) =
+            evaluate(meta.as_bytes(), &sig, "x", &preview_ctx, &failed, NOW)
+        else {
+            panic!("a failed version is still reported");
+        };
+        assert!(f.failed_here);
     }
 
     #[test]
@@ -511,27 +590,11 @@ mod tests {
         let st = State::default();
         let r = crate::metadata::parse(meta.as_bytes()).expect("r");
         assert!(matches!(
-            evaluate(
-                meta.as_bytes(),
-                &sig,
-                "github.com",
-                None,
-                &cx,
-                &st,
-                r.expires + 1
-            ),
+            evaluate(meta.as_bytes(), &sig, "github.com", &cx, &st, r.expires + 1),
             Outcome::Failed(Failure::Expired { .. })
         ));
         assert!(matches!(
-            evaluate(
-                meta.as_bytes(),
-                &sig,
-                "github.com",
-                None,
-                &cx,
-                &st,
-                1_000_000_000
-            ),
+            evaluate(meta.as_bytes(), &sig, "github.com", &cx, &st, 1_000_000_000),
             Outcome::Failed(Failure::ClockWrong { .. })
         ));
     }
@@ -693,13 +756,134 @@ mod tests {
         ) else {
             panic!("mirror check");
         };
-        let (url, allow) = f.download_url().expect("url");
+        let (url, allow) = f.download_url(&cx_mirror_policy()).expect("url");
         assert_eq!(
             url.to_string(),
             "https://mirror.corp.test/myxterm/myxterm-macos-arm64-v1.3.0.zip"
         );
         assert_eq!(allow, ["mirror.corp.test"]);
         assert!(s.resolved().iter().all(|h| h == "mirror.corp.test"));
+    }
+
+    fn cx_mirror_policy() -> Policy {
+        Policy {
+            mirrors: vec!["https://mirror.corp.test/myxterm/".into()],
+            ..Policy::default()
+        }
+    }
+
+    /// B1: an offer found through the mirror, saved, and restored after a restart still downloads from the mirror;
+    /// and an offer found on GitHub before the admin added a mirror downloads from the mirror too (or not at all).
+    #[test]
+    fn a_restored_offer_downloads_from_the_mirror_in_the_current_policy() {
+        let w = world();
+        let s = signed_server(&w, "1.3.0", |_| None);
+        let c = client(&s, ProxyMode::Direct);
+        let cx = ctx(&w, "1.2.4", cx_mirror_policy(), false);
+        let mut st = State::default();
+        let out = check(&c, &Permit::test(), &cx, &st, NOW);
+        assert!(matches!(out, Outcome::Available(_)), "{out:?}");
+        finish(&mut st, &out, NOW);
+        let back = restore(&st, &cx, NOW + 60).expect("restored after a restart");
+        let (url, allow) = back.download_url(&cx.policy).expect("url");
+        assert_eq!(url.host(), "mirror.corp.test");
+        assert_eq!(allow, ["mirror.corp.test"]);
+        // Found on GitHub, then the policy gained a mirror.
+        let s = signed_server(&w, "1.3.0", |_| None);
+        let c = client(&s, ProxyMode::Direct);
+        let open = ctx(&w, "1.2.4", Policy::default(), false);
+        let Outcome::Available(f) = check(&c, &Permit::test(), &open, &State::default(), NOW)
+        else {
+            panic!("github check");
+        };
+        assert_eq!(
+            f.download_url(&Policy::default()).expect("gh").0.host(),
+            "github.com"
+        );
+        assert_eq!(
+            f.download_url(&cx_mirror_policy())
+                .expect("mirror")
+                .0
+                .host(),
+            "mirror.corp.test"
+        );
+        // A mirror policy whose address is invalid: no download at all, never the internet.
+        let typo = Policy {
+            mirrors: vec!["htp://mirror".into()],
+            ..Policy::default()
+        };
+        assert!(f.download_url(&typo).is_err());
+    }
+
+    /// M2: an up-to-date client still learns a root-signed key rotation, so the retired key stops working for it.
+    #[test]
+    fn a_rotation_is_remembered_even_when_nothing_is_offered() {
+        let w = world();
+        let next = crate::keys::tests::TestKey::new();
+        let st_text = verify::rotation_statement(1, next.key().base64());
+        let rot = w.root.sign(st_text.as_bytes());
+        let meta = sample("1.3.0", "stable").replacen(
+            "\"schema\": 1,",
+            &format!(
+                "\"schema\": 1, \"key_rotations\": [{{\"statement\":{},\"signature\":{}}}],",
+                serde_json::to_string(&st_text).expect("s"),
+                serde_json::to_string(&rot).expect("s")
+            ),
+            1,
+        );
+        let sig = next.sign(meta.as_bytes());
+        let cx = ctx(&w, "1.3.0", Policy::default(), false); // already on the newest version
+        let mut st = State::default();
+        let out = evaluate(meta.as_bytes(), &sig, "github.com", &cx, &st, NOW);
+        assert!(matches!(out, Outcome::UpToDate { .. }), "{out:?}");
+        finish(&mut st, &out, NOW);
+        assert!(matches!(st.keys, KeyRecord::Known(ref k) if k.seq == 1));
+        // Later metadata signed by the retired key is refused.
+        let plain = sample("1.3.1", "stable");
+        let old = w.release.sign(plain.as_bytes());
+        assert!(matches!(
+            evaluate(plain.as_bytes(), &old, "github.com", &cx, &st, NOW),
+            Outcome::Failed(Failure::Rejected {
+                error: VerifyError::UnknownKey,
+                ..
+            })
+        ));
+    }
+
+    /// Minor 1: once newer signed metadata was seen, an older (replayed) file is refused, not offered.
+    #[test]
+    fn an_older_signed_file_than_already_seen_is_refused() {
+        let w = world();
+        let cx = ctx(&w, "1.2.0", Policy::default(), false);
+        let newer = sample("1.3.0", "stable");
+        let older =
+            sample("1.2.5", "stable").replace("2026-12-01T10:00:00Z", "2026-11-20T10:00:00Z");
+        let mut st = State::default();
+        let out = evaluate(
+            newer.as_bytes(),
+            &w.release.sign(newer.as_bytes()),
+            "github.com",
+            &cx,
+            &st,
+            NOW,
+        );
+        finish(&mut st, &out, NOW);
+        let out = evaluate(
+            older.as_bytes(),
+            &w.release.sign(older.as_bytes()),
+            "mirror",
+            &cx,
+            &st,
+            NOW,
+        );
+        assert!(
+            matches!(out, Outcome::Failed(Failure::Older { .. })),
+            "{out:?}"
+        );
+        assert!(match &out {
+            Outcome::Failed(f) => f.needs_attention(),
+            _ => false,
+        });
     }
 
     /// Fresh profile → zero connections before the first-run answer. Every connection the update client could make
@@ -781,6 +965,7 @@ mod tests {
             &c,
             &Permit::test(),
             &f,
+            &Policy::default(),
             dir.path(),
             &mut |_| {},
             &AtomicBool::new(false),
@@ -794,6 +979,7 @@ mod tests {
             &c,
             &Permit::test(),
             &linux,
+            &Policy::default(),
             dir.path(),
             &mut |_| {},
             &AtomicBool::new(false),

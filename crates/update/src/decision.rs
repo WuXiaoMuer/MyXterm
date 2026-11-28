@@ -70,7 +70,8 @@ pub struct Decisions {
     pub skipped: Vec<String>,
     /// Hidden until a time: (version, until).
     pub snoozed: Option<(String, Secs)>,
-    /// Versions that failed to start twice and were rolled back: never offered again.
+    /// Versions that failed to start on this computer and were rolled back: shown as "failed to start here · Try
+    /// again", never installed again without that click; security releases among them still raise the indicator.
     pub failed: Vec<String>,
 }
 
@@ -114,16 +115,21 @@ impl Decisions {
     pub fn mark_failed(&mut self, v: &str) {
         if !self.failed.iter().any(|f| f == v) {
             self.failed.push(v.to_string());
+            if self.failed.len() > SKIP_MAX {
+                self.failed.remove(0);
+            }
         }
     }
 
-    /// Whether this version may be offered at all (not failed; not skipped unless security-relevant).
+    /// "Try again" on a version that failed to start here.
+    pub fn retry(&mut self, v: &str) {
+        self.failed.retain(|f| f != v);
+    }
+
+    /// Whether the indicator may show this version (security-relevant: always; else not skipped and not failed).
     pub fn offerable(&self, offer: &Offer) -> bool {
         let v = offer.version.to_string();
-        if self.failed.contains(&v) {
-            return false;
-        }
-        offer.security_relevant() || !self.skipped.contains(&v)
+        offer.security_relevant() || !(self.skipped.contains(&v) || self.failed.contains(&v))
     }
 
     /// Whether the status-bar indicator shows the offer now.
@@ -231,14 +237,20 @@ mod tests {
         );
     }
 
+    /// M5: a rolled-back ordinary version stays quiet until "Try again", but a security release that failed here
+    /// still raises the indicator.
     #[test]
-    fn failed_versions_are_never_offered_again() {
+    fn failed_versions_stay_quiet_unless_they_fix_a_security_issue() {
         let mut d = Decisions::default();
         d.mark_failed("1.3.0");
         d.mark_failed("1.3.0");
         assert_eq!(d.failed, ["1.3.0"]);
-        assert!(!d.offerable(&o("1.3.0", Severity::Critical, true)));
+        assert!(!d.offerable(&o("1.3.0", Severity::None, false)));
+        assert!(d.offerable(&o("1.3.0", Severity::Critical, false)));
+        assert!(d.offerable(&o("1.3.0", Severity::Low, true)));
         assert!(d.offerable(&o("1.3.1", Severity::None, false)));
+        d.retry("1.3.0");
+        assert!(d.offerable(&o("1.3.0", Severity::None, false)));
     }
 
     #[test]
