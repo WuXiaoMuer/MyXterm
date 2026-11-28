@@ -3161,6 +3161,9 @@ pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     plate(env_label(env), col, filled)
 }
 
+/// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
+const RECENT_SHORTCUT_MIN: usize = 8;
+
 /// A fact in the status bar (address, shell, port, size): mono, secondary. Prose stays in the UI font (R2 D17).
 fn mono_fact(text: impl Into<gpui::SharedString>) -> gpui::Div {
     div()
@@ -3805,7 +3808,8 @@ impl Workspace {
                 .iter()
                 .filter_map(|id| saved.iter().find(|e| &e.id == id).cloned())
                 .collect();
-            if !recent.is_empty() {
+            // With a handful of hosts every card is already on screen: "Recent" would only repeat them.
+            if !recent.is_empty() && saved.len() + self.imported.len() > RECENT_SHORTCUT_MIN {
                 groups.push(("Recent".into(), false, recent));
             }
             for e in saved {

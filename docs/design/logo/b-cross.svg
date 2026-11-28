@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Draft B "Cross": two prompt chevrons meeting in an X (the X of MyXterm). -->
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="#14161B"/>
+  <path d="M300 300 L512 512 L300 724" fill="none" stroke="#8FA6FF" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M724 300 L512 512 L724 724" fill="none" stroke="#35BFAA" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -39,6 +39,10 @@ recommended option for each open decision. The owner can reverse any of these at
 | 12 | cargo-deny vs GPUI (ADR-0002) | Allow exactly the Zed git sources GPUI pins (zed, font-kit, oo7); internal path deps are not wildcards; `unmaintained = "workspace"` (vulnerabilities/unsound/yanked still fail for all crates; transitive unmaintained notices via GPUI reviewed at each re-pin) | Claude (autonomy grant) |
 | 13 | Cross-platform conventions | All OS differences live in `apps/desktop/src/platform.rs`. Shortcuts: ⌘ on macOS, **Ctrl+Shift** on Windows/Linux (plain Ctrl+letter belongs to the shell; matches Windows Terminal / GNOME Terminal), Alt+1…9 for tabs, Shift+Insert / Ctrl+Insert clipboard; local shell = `$SHELL -l` on Unix, PowerShell 7 → Windows PowerShell → `%COMSPEC%` on Windows; ssh = System32\\OpenSSH on Windows | Claude (autonomy grant; owner: "do not forget about windows and linux") |
 | 14 | CI matrix vs private-repo minutes | `ci.yml` (Linux, every PR): fmt, clippy, every test, fast-profile app build + `--version` smoke. `ci-desktop.yml` (main, `ci/**`, `full-ci` label, manual): **macOS arm64** full gate + `MyXterm.app`; **Windows** clippy for all crates, tests for all but the GPUI app (platform-neutral logic, covered on Linux + macOS), app build + smoke. Unsigned 7-day artifacts. Fat-LTO builds only in `release-build.yml` (manual/tags). Linux app enables GPUI `wayland` + `x11`, so deny.toml also allows the wgpu and xim-rs git revisions GPUI pins | Claude (autonomy grant) |
+| 15 | CI billing block (2026-11-28) | **Owner: make the repo public** (free Actions minutes). The owner flips visibility; Claude never does. Pre-public audit below | Owner |
+| 16 | Brand mark (Fable PREMIUM_R2 S4) | Claude drafts three SVG options (`docs/design/logo/`); nothing ships until the owner picks one | Owner |
+| 17 | Next feature after the UI polish | **FTP/FTPS** in the two-panel Commander (FTP_COMMANDER_R1), then the standalone SFTP session kind | Owner |
+| 18 | VNC lab target | Owner named a lab VNC display (address kept out of the repo). Verified 2026-11-28: MyXterm VNC session → Screen Sharing password prompt. Claude never types the VNC password; the owner signs in | Owner |
 
 ## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
 - **2026-11-28: GitHub Actions stopped starting jobs** on `adramelech/MyXterm` (all workflows, from commit 8cda239 on):
@@ -48,11 +52,16 @@ recommended option for each open decision. The owner can reverse any of these at
   CI (Windows/Linux builds, cargo-deny, gitleaks in CI) doesn't run; the local `scripts/gate.sh` (macOS build, tests,
   clippy, fmt, cargo-deny, gitleaks) keeps passing and is run before every commit.
 - Generate and hold the update-signing root and release keys (needed at T4.4 / first release).
-- Make the repository public, when wanted (unlocks free CI minutes).
+- **Make the repository public** (owner chose this on 2026-11-28 to unblock CI): GitHub → Settings → General → Danger Zone →
+  Change visibility. Pre-public audit (Claude, 2026-11-28, all 119 commits): gitleaks finds no leaks; no private key blocks
+  outside build output; no lab addresses (Tailscale 100.64/10), lab host names or tailnet names anywhere in history;
+  author identity is the GitHub noreply address. One privacy nit: the build output in `174c603` (see the history-rewrite
+  item below) contains absolute paths with the macOS account name (`/Users/<name>/…`). Harmless, but visible once public;
+  rewrite history first if that matters.
 - Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
 - Provide a Windows machine or VM (for manual Windows checks and MobaXterm Home Edition comparisons) when available.
 - Keep myxterm.org auto-renew on (expires 2027-11-27).
-- Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets), only repo size. Without approval, it stays.
+- Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets): repo size, plus local paths with the macOS account name. Without approval, it stays.
 - Optional: open Ghostty.app once by hand (Gatekeeper first-launch check), so its baseline can run.
 
 ## Home lab (owner, 2026-11-27)

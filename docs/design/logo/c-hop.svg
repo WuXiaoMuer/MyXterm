@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Draft C "Hop": a prompt, then a chain of hosts to the destination (bastion → host). -->
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="#14161B"/>
+  <path d="M212 392 L332 512 L212 632" fill="none" stroke="#8FA6FF" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="460" y1="512" x2="792" y2="512" stroke="#3A3F4B" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="460" cy="512" r="42" fill="#8FA6FF"/>
+  <circle cx="626" cy="512" r="42" fill="#8FA6FF" opacity="0.7"/>
+  <circle cx="792" cy="512" r="62" fill="#35BFAA"/>
+</svg>
