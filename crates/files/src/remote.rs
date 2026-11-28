@@ -1,0 +1,212 @@
+//! The remote back-end boundary (FTP_COMMANDER_R1 §3 Q1, B5).
+//!
+//! [`RemoteFs`] is **mechanism only**: each method does one thing on the server and reports what the server said. It
+//! never retries by overwriting, never picks a conflict policy, never decides which commit to attempt and never says
+//! "done". All of that is the integrity layer in `lib.rs`/`tree.rs`, written once above this trait: temp names, the
+//! folder walk, `decide`/`same_state`, the conflict protocol, which commit to attempt (from [`Caps`]), verification
+//! policy, cleanup, and the [`crate::Verified`]/[`crate::Commit`] values.
+//!
+//! The trait keeps an associated write [`RemoteFs::Handle`] so a back end that can verify by handle (SFTP: FSTAT and
+//! FSETSTAT on the open file) keeps that guarantee (R1 B5: no lowest-common-denominator path-only interface).
+//! [`Caps`] says honestly what a back end can and cannot guarantee; the integrity layer degrades by it.
+//!
+//! R1 names `commit_free`/`commit_replace` as trait methods: here they are the back end's single **primitive**
+//! (no-clobber link; atomic replace), with a tri-state answer (done / not offered / failed). The fallbacks (checked
+//! rename, aside-and-restore) are built above from [`RemoteFs::lstat`] and [`RemoteFs::rename`], because choosing a
+//! fallback is policy. `set_times`/`set_mode` of an upload are part of [`RemoteFs::seal`] (SFTP sets them on the
+//! handle); `set_mode` on a path is the Chmod operation.
+
+use std::future::Future;
+use tokio::io::{AsyncRead, AsyncWrite};
+
+/// How a temporary file can be committed onto a free name without replacing a file that appeared meanwhile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoclobberCommit {
+    /// A link onto the new name: can't replace anything on any server (SFTP `hardlink@openssh.com`). When the server
+    /// turns out not to offer it, the primitive says so and the checked rename is used.
+    Link,
+    /// Probe the name, then rename: a window remains ("checked just before; not guaranteed").
+    CheckedRename,
+    /// The server can't rename at all: only an explicitly chosen in-place write can upload (R1 B6).
+    None,
+}
+
+/// Content checksum the server can compute.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HashCap {
+    Sha256,
+    None,
+}
+
+/// What a back end can guarantee (R1 §3 Q1). Informational for the UI; the integrity layer degrades by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Caps {
+    /// A temporary file is created with O_EXCL semantics (never opens a file someone planted).
+    pub exclusive_create: bool,
+    /// Size, times and mode of an upload are read and set on the open handle, not by a path someone could swap.
+    pub verify_by_handle: bool,
+    pub noclobber_commit: NoclobberCommit,
+    /// Replacing an existing file is one atomic step.
+    pub atomic_replace: bool,
+    pub hash: HashCap,
+    /// Modification times are exact (not a listing's approximation).
+    pub exact_mtime: bool,
+    pub set_mtime: bool,
+    pub set_mode: bool,
+    /// Can tell a link from what it points to.
+    pub lstat: bool,
+    /// Browsing and a transfer can run at the same time on one connection.
+    pub concurrent_ops: bool,
+    pub utf8_names: bool,
+}
+
+/// What kind of entry a path names (not following links for `lstat`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Dir,
+    File,
+    Symlink,
+    Other,
+}
+
+/// File attributes as a back end reports them. `size`, `mtime`, `permissions`, owner are `None` when not reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Meta {
+    pub kind: Kind,
+    pub size: Option<u64>,
+    pub mtime: Option<u32>,
+    pub permissions: Option<u32>,
+    pub uid: Option<u32>,
+    pub gid: Option<u32>,
+}
+
+impl Meta {
+    pub fn is_dir(&self) -> bool {
+        self.kind == Kind::Dir
+    }
+
+    pub fn is_symlink(&self) -> bool {
+        self.kind == Kind::Symlink
+    }
+
+    /// A regular file (not a folder, link, socket, device or pipe).
+    pub fn is_regular(&self) -> bool {
+        self.kind == Kind::File
+    }
+}
+
+/// One entry of a folder listing.
+#[derive(Clone, Debug)]
+pub(crate) struct DirEntry {
+    pub name: String,
+    pub meta: Meta,
+}
+
+/// Why a back-end operation failed. Displays as the server's message only, so the integrity layer's messages read
+/// exactly as they did before the boundary existed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FsError {
+    pub message: String,
+}
+
+impl FsError {
+    pub fn other(message: impl Into<String>) -> FsError {
+        FsError {
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for FsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<FsError> for String {
+    fn from(e: FsError) -> String {
+        e.message
+    }
+}
+
+/// What [`RemoteFs::seal`] applies to a finished upload.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Seal {
+    /// Modification (and access) time to keep; `None` = the local file had none, so nothing is set.
+    pub mtime: Option<u32>,
+    pub mode: Option<u32>,
+    pub owner: Option<(u32, u32)>,
+}
+
+/// Why a remote checksum wasn't available.
+pub(crate) enum NoHash {
+    /// The server can't compute one at all (SFTP-only account, tools missing, no HASH command): remembered for the
+    /// session.
+    Unavailable(String),
+    /// This file only (unreadable, timed out): the next transfer tries again.
+    ThisFile(String),
+}
+
+/// One remote back end. Every method takes `&self`: browsing and transfers share the back end on one task.
+pub(crate) trait RemoteFs {
+    /// A stream of a remote file's bytes ([`RemoteFs::open_read`]).
+    type Reader: AsyncRead + Unpin;
+    /// An open file being written ([`RemoteFs::create_temp`]).
+    type Handle: AsyncWrite + Unpin;
+
+    fn caps(&self) -> Caps;
+
+    /// The server's canonical form of `path` (SFTP realpath).
+    async fn canonicalize(&self, path: &str) -> Result<String, FsError>;
+    /// The entries of a folder (bounded by the back end's listing cap), names as the server sent them.
+    async fn list(&self, path: &str) -> Result<Vec<DirEntry>, FsError>;
+    /// Attributes, following links.
+    async fn stat(&self, path: &str) -> Result<Meta, FsError>;
+    /// Attributes of the path itself (a link is a link).
+    async fn lstat(&self, path: &str) -> Result<Meta, FsError>;
+    async fn exists(&self, path: &str) -> Result<bool, FsError>;
+
+    async fn open_read(&self, path: &str) -> Result<Self::Reader, FsError>;
+    /// After the reader returned end of file: the server's final word on the download (FTP: the 226 reply). The reader
+    /// is kept by the caller and dropped where it always was.
+    async fn finish_read(&self, reader: &mut Self::Reader) -> Result<(), FsError>;
+
+    /// Creates `path` for writing, exclusively where [`Caps::exclusive_create`] (an existing file is never opened).
+    async fn create_temp(&self, path: &str) -> Result<Self::Handle, FsError>;
+    /// After the last byte was written and flushed: the size the server reports for what this handle wrote.
+    async fn finish(&self, handle: &mut Self::Handle) -> Result<u64, FsError>;
+    /// Applies times, mode and owner (owner may fail silently: it needs privileges), makes the data durable and
+    /// closes the handle. `Ok(true)` when the modification time was set.
+    async fn seal(
+        &self,
+        handle: &mut Self::Handle,
+        path: &str,
+        seal: Seal,
+    ) -> Result<bool, FsError>;
+    /// Stops writing (error or cancel). Never removes anything: cleanup is the caller's.
+    async fn abort(&self, handle: &mut Self::Handle);
+
+    /// The no-clobber primitive: make `to` name the file at `from` without ever replacing an existing `to`.
+    /// `Ok(false)` = not offered by this server; `Err` = it failed (perhaps because `to` exists).
+    async fn commit_free(&self, from: &str, to: &str) -> Result<bool, FsError>;
+    /// The atomic-replace primitive: rename `from` over `to`. `Ok(false)` = not offered by this server.
+    async fn commit_replace(&self, from: &str, to: &str) -> Result<bool, FsError>;
+    /// A plain rename. Whether an existing `to` is replaced depends on the server: callers probe first.
+    async fn rename(&self, from: &str, to: &str) -> Result<(), FsError>;
+    async fn remove(&self, path: &str) -> Result<(), FsError>;
+    async fn rmdir(&self, path: &str) -> Result<(), FsError>;
+    async fn mkdir(&self, path: &str) -> Result<(), FsError>;
+    /// Permission bits of `path` (follows links on SFTP: callers refuse links first).
+    async fn set_mode(&self, path: &str, mode: u32) -> Result<(), FsError>;
+
+    /// Starts a SHA-256 of the remote file at `path` (`size` bounds the time it may take). `Err` = known to be
+    /// unavailable before anything is sent. The caller bounds the time and stops it on cancel.
+    #[allow(clippy::type_complexity)]
+    fn hash<'s>(
+        &'s self,
+        path: &'s str,
+    ) -> Result<impl Future<Output = Result<String, NoHash>> + 's, NoHash>;
+
+    /// Ends the session (best effort).
+    async fn close(&self);
+}
