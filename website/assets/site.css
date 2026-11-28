@@ -736,5 +736,7 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
 .i18n-note { margin: 16px 0 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-2); font-size: .9375rem; }
 .i18n-note + .i18n-note { margin-top: 8px; }
 .site-footer .lang-credits { max-width: 36rem; }
-@media (max-width: 700px) { .lang-link { margin-left: auto; padding: 8px 6px; } .lang-link + .header-download { margin-left: 0; } }
+@media (max-width: 700px) { .lang-link { margin-left: auto; padding: 8px 6px; } .lang-link + .header-download { margin-left: 0; }
+  /* One language link fits next to Download and the menu on a phone; the footer lists every language. */
+  .lang-link + .lang-link { display: none; } }
 .lang-switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
