@@ -291,7 +291,7 @@ The English pages are the templates; `scripts/website/i18n.py` writes `website/<
 builds the translated pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Russian
 (`/ru/`) is the first language: home, download and the three per-system pages, both comparison pages, the SSH client
 page, the alternatives overview, FAQ, privacy and 404. The single-tool alternative pages, news, docs, changelog,
-roadmap and `llms*.txt` stay English.
+roadmap and `llms*.txt` stay English. German (`/de/`) covers the same pages and is noindex until it is reviewed.
 
 ```bash
 python3 scripts/website/i18n.py extract            # after editing an English page: new and changed text gets stale_since
@@ -312,7 +312,8 @@ python3 -m unittest scripts/website/i18n_test.py
 - **Markers.** The ten English template pages carry three empty-by-default blocks (`i18n:alternates`,
   `i18n:lang-header`, `i18n:lang-footer`) that the build fills with hreflang links and the switcher once a language
   is indexable. Keep them when editing the header or footer.
-- **Russian keywords:** `website/i18n/ru-keywords.md`; terms: `website/i18n/glossary.ru.md`. Contributor rules:
+- **Russian keywords:** `website/i18n/ru-keywords.md`; terms: `website/i18n/glossary.ru.md`. **German:**
+  `website/i18n/de-keywords.md` and `website/i18n/glossary.de.md`. Contributor rules:
   `CONTRIBUTING.md`, "Translating and reviewing the website".
 
 ### Russian is noindex until the maintainer approves it
