@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata (installed as usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml).
+     Identity values mirror docs/PROJECT_INFO.md.
+     TODO(logo): no <icon> or screenshots yet; the owner has not chosen a logo (candidates in docs/design/logo/).
+     The desktop file uses the theme icon "utilities-terminal" until then. -->
+<component type="desktop-application">
+  <id>org.myxterm.MyXterm</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>MyXterm</name>
+  <summary>Remote infrastructure workstation: terminals, SSH, SFTP and tunnels</summary>
+  <description>
+    <p>
+      MyXterm is a free, open-source workstation for network, security and operations engineers.
+      Terminals, SSH, SFTP, tunnels, serial consoles, Telnet, RDP/VNC launchers and a network toolbox
+      live in one fast, keyboard-first app, built so you always know which host your keystrokes go to.
+    </p>
+    <p>Free and open source forever. No accounts. No telemetry.</p>
+    <p>
+      Pre-release builds are not signed yet. Verify downloads against the SHA256SUMS file published with each release.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.myxterm.MyXterm.desktop</launchable>
+  <url type="homepage">https://myxterm.org</url>
+  <url type="bugtracker">https://github.com/adramelech/MyXterm/issues</url>
+  <url type="vcs-browser">https://github.com/adramelech/MyXterm</url>
+  <developer id="org.myxterm">
+    <name>Pavel Stegnii</name>
+  </developer>
+  <update_contact>p.s.adramelech@gmail.com</update_contact>
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+    <category>Network</category>
+  </categories>
+  <keywords>
+    <keyword>ssh</keyword>
+    <keyword>sftp</keyword>
+    <keyword>terminal</keyword>
+    <keyword>telnet</keyword>
+    <keyword>serial</keyword>
+  </keywords>
+  <provides>
+    <binary>myxterm</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

@@ -1,7 +1,13 @@
-# Shipping builds (`release` profile: fat LTO, 1 CGU) of the desktop app on Linux, macOS and Windows.
-# Manual or on a version tag only: a cold fat-LTO build is slow and macOS minutes count x10 while the repo is private.
-# Output is UNSIGNED (no Developer ID / Authenticode certificate yet: owner gate). This workflow publishes nothing;
-# a GitHub Release with signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
+# Shipping builds (`release` profile: fat LTO, 1 CGU) of the desktop app on Linux, macOS and Windows, packaged as
+#   Linux:   myxterm-linux-x86_64-<tag>.tar.gz, myxterm_<ver>_amd64.deb, myxterm-<ver>-1.x86_64.rpm, MyXterm-<ver>-x86_64.AppImage
+#   macOS:   myxterm-macos-arm64-<tag>.zip, myxterm-macos-arm64-<tag>.dmg
+#   Windows: myxterm-windows-x86_64-<tag>.zip, myxterm-windows-x86_64-<tag>.msi
+# plus one SHA256SUMS over all of them. The names are what website/assets/releases.js matches (website/README.md).
+# <tag> = the ref name with "/" replaced by "-"; <ver> = a v* tag without the "v", or 0.0.0-dev+<commit> on any other run.
+# Manual or on a version tag only: a cold fat-LTO build is slow.
+# Everything is UNSIGNED (no Developer ID / Authenticode certificate / GPG key yet: owner gate). A v* tag push ends in a
+# DRAFT pre-release (private until the owner publishes it); a manual run only uploads workflow artifacts.
+# Signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
 name: release-build
 
 on:
@@ -19,6 +25,14 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Packaging tools, pinned. appimagetool and its runtime come from their official GitHub releases and are checked
+  # against these SHA-256s (taken from the GitHub release asset digests) before use.
+  CARGO_DEB_VERSION: 3.8.0
+  CARGO_GENERATE_RPM_VERSION: 0.21.1
+  APPIMAGETOOL_VERSION: 1.9.1
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+  APPIMAGE_RUNTIME_VERSION: "20251108"
+  APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
 defaults:
   run:
@@ -38,10 +52,6 @@ jobs:
           - os: windows-latest
             label: windows-x86_64
     runs-on: ${{ matrix.os }}
-    env:
-      # Windows: static C runtime (no VCRUNTIME140.dll needed on the user's machine); mirrors .cargo/config.toml,
-      # which RUSTFLAGS would otherwise override.
-      RUSTFLAGS: ${{ startsWith(matrix.os, 'windows') && '-D warnings -C target-feature=+crt-static' || '-D warnings' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,12 +67,32 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - name: Version and commit
         run: |
-          echo "MYXTERM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-          echo "PKG_DIR=myxterm-${{ matrix.label }}-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
-      # Separate cache from CI (different profile); registry + git still help.
+          commit=$(git rev-parse --short HEAD)
+          tag=${GITHUB_REF_NAME//\//-}
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
+            ver=${GITHUB_REF_NAME#v}
+          else
+            ver="0.0.0-dev+${commit}"
+          fi
+          # SemVer only: the value ends up in file names, package metadata and the MSI version.
+          if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$ver' is not a SemVer version (tag v<major>.<minor>.<patch>[-pre][+build])"; exit 1
+          fi
+          {
+            echo "MYXTERM_COMMIT=$commit"
+            echo "MYXTERM_VERSION=$ver"                  # baked into the binary (`myxterm --version`, About, Info.plist)
+            echo "PKG_TAG=$tag"
+            echo "PKG_DIR=myxterm-${{ matrix.label }}-$tag"
+            echo "PKG_VER=${ver//-/\~}"                  # .deb/.rpm version: "~" sorts a pre-release before its release
+            echo "MSI_VER=${ver%%[-+]*}"                 # Windows Installer: numbers only
+          } >> "$GITHUB_ENV"
+          echo "version $ver, tag $tag, commit $commit"
+      # Separate cache from CI (different profile); registry + git still help. ~/.cargo/bin (cargo-deb, -generate-rpm)
+      # is cached too. Saved on failure so a packaging fix doesn't rebuild every dependency.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           prefix-key: v0-release
+          cache-on-failure: true
       - name: Build (release profile)
         if: runner.os != 'macOS'
         run: cargo build --release -p myxterm-desktop --locked
@@ -71,10 +101,10 @@ jobs:
         run: |
           cargo build --release -p myxterm-desktop --locked
           cargo xtask bundle-macos
-      - name: Launch smoke check and package (unsigned)
+      - name: Launch smoke check and archive (unsigned)
         run: |
           mkdir "$PKG_DIR"
-          note="MyXterm ${MYXTERM_COMMIT} (${{ matrix.label }}, release profile). UNSIGNED: not code-signed or notarized yet."
+          note="MyXterm ${MYXTERM_VERSION} (${MYXTERM_COMMIT}, ${{ matrix.label }}, release profile). UNSIGNED: not code-signed or notarized yet; check the file against SHA256SUMS."
           case "$RUNNER_OS" in
             macOS)
               target/release/MyXterm.app/Contents/MacOS/MyXterm --version
@@ -96,10 +126,249 @@ jobs:
               echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;
           esac
           ls -l "$PKG_DIR"
-      - name: Upload artifact
+
+      # ---------- Linux: .deb, .rpm, AppImage ----------
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        env:
+          RUSTFLAGS: ""   # third-party tools: their warnings are not ours to deny
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends desktop-file-utils appstream tango-icon-theme
+          cargo install --locked --version "$CARGO_DEB_VERSION" cargo-deb
+          cargo install --locked --version "$CARGO_GENERATE_RPM_VERSION" cargo-generate-rpm
+          cargo deb --version
+          cargo generate-rpm --version
+      - name: Linux desktop metadata
+        if: runner.os == 'Linux'
+        run: |
+          desktop-file-validate packaging/linux/org.myxterm.MyXterm.desktop
+          appstreamcli validate --no-net --explain packaging/linux/org.myxterm.MyXterm.metainfo.xml
+          echo "--- libraries the binary links directly:"
+          readelf -d target/release/myxterm | grep NEEDED
+      - name: .deb (unsigned)
+        if: runner.os == 'Linux'
+        run: |
+          deb="myxterm_${MYXTERM_VERSION}_amd64.deb"
+          cargo deb -p myxterm-desktop --no-build --no-strip --deb-version "$PKG_VER" --output "$deb"
+          echo "--- dpkg-deb -I"; dpkg-deb -I "$deb"
+          echo "--- dpkg-deb -c"; dpkg-deb -c "$deb"
+          echo "PKG_DEB=$deb" >> "$GITHUB_ENV"
+      - name: .rpm (unsigned)
+        if: runner.os == 'Linux'
+        run: |
+          rpm="myxterm-${MYXTERM_VERSION}-1.x86_64.rpm"
+          cargo generate-rpm -p apps/desktop --set-metadata "version = \"$PKG_VER\"" -o "$rpm"
+          echo "--- rpm -qip"; rpm -qip "$rpm"
+          echo "--- rpm -qlp"; rpm -qlp "$rpm"
+          echo "--- rpm -qp --requires"; rpm -qp --requires "$rpm"
+          echo "PKG_RPM=$rpm" >> "$GITHUB_ENV"
+      - name: AppImage (unsigned)
+        if: runner.os == 'Linux'
+        run: |
+          tools="$RUNNER_TEMP/appimage-tools"
+          mkdir -p "$tools"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$tools/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$tools/runtime-x86_64" \
+            "https://github.com/AppImage/type2-runtime/releases/download/${APPIMAGE_RUNTIME_VERSION}/runtime-x86_64"
+          echo "${APPIMAGETOOL_SHA256}  $tools/appimagetool" | sha256sum -c -
+          echo "${APPIMAGE_RUNTIME_SHA256}  $tools/runtime-x86_64" | sha256sum -c -
+          chmod +x "$tools/appimagetool"
+
+          # No MyXterm logo yet (owner decision pending, docs/design/logo/): the AppImage format requires an icon file,
+          # so it carries Tango's generic "utilities-terminal" icon (Tango icons are public domain), the same theme icon
+          # the desktop file names.
+          icon=$(find /usr/share/icons/Tango -path '*scalable*' -name 'utilities-terminal.svg' | head -n1)
+          test -n "$icon"
+          echo "icon: $icon"; grep -i -m3 "public domain" /usr/share/doc/tango-icon-theme/copyright
+
+          appdir="$RUNNER_TEMP/MyXterm.AppDir"
+          install -Dm755 target/release/myxterm "$appdir/usr/bin/myxterm"
+          install -Dm644 packaging/linux/org.myxterm.MyXterm.desktop "$appdir/usr/share/applications/org.myxterm.MyXterm.desktop"
+          install -Dm644 packaging/linux/org.myxterm.MyXterm.metainfo.xml "$appdir/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml"
+          install -Dm644 -t "$appdir/usr/share/doc/myxterm" LICENSE NOTICE THIRD_PARTY_LICENSES.md
+          cp packaging/linux/org.myxterm.MyXterm.desktop "$appdir/"
+          install -Dm644 "$icon" "$appdir/utilities-terminal.svg"
+          cp "$appdir/utilities-terminal.svg" "$appdir/.DirIcon"
+          ln -s usr/bin/myxterm "$appdir/AppRun"
+          find "$appdir" | sort
+
+          appimage="MyXterm-${MYXTERM_VERSION}-x86_64.AppImage"
+          # appimagetool is itself an AppImage; the runner has no FUSE for it, so it extracts and runs.
+          ARCH=x86_64 VERSION="$MYXTERM_VERSION" APPIMAGE_EXTRACT_AND_RUN=1 \
+            "$tools/appimagetool" --runtime-file "$tools/runtime-x86_64" "$appdir" "$appimage"
+          chmod +x "$appimage"
+          echo "--- $appimage --version"
+          if ! "./$appimage" --version; then
+            echo "(no FUSE on this runner: running it extracted)"
+            "./$appimage" --appimage-extract-and-run --version
+          fi
+          echo "PKG_APPIMAGE=$appimage" >> "$GITHUB_ENV"
+
+      # ---------- macOS: .dmg ----------
+      - name: .dmg (unsigned)
+        if: runner.os == 'macOS'
+        run: |
+          dmg="myxterm-macos-arm64-${PKG_TAG}.dmg"
+          stage="$RUNNER_TEMP/dmg-stage"
+          mkdir "$stage"
+          ditto target/release/MyXterm.app "$stage/MyXterm.app"
+          ln -s /Applications "$stage/Applications"
+          cp "$PKG_DIR/UNSIGNED.txt" "$stage/"
+          # hdiutil sometimes fails with "Resource busy" on hosted runners: retry a few times.
+          for attempt in 1 2 3 4; do
+            hdiutil create -volname MyXterm -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" && break
+            echo "hdiutil create failed (attempt $attempt)"; sleep 10
+          done
+          test -f "$dmg"
+          mnt="$RUNNER_TEMP/dmg-mount"
+          mkdir "$mnt"
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg"
+          ls -la "$mnt"
+          test -L "$mnt/Applications"
+          echo "--- --version from inside the mounted dmg"
+          "$mnt/MyXterm.app/Contents/MacOS/MyXterm" --version
+          plutil -p "$mnt/MyXterm.app/Contents/Info.plist" | grep -E 'Version|Identifier'
+          hdiutil detach "$mnt"
+          echo "PKG_DMG=$dmg" >> "$GITHUB_ENV"
+
+      # ---------- Windows: .msi ----------
+      # WiX Toolset 3.14 is preinstalled on windows-latest (free, MS-RL; nothing is downloaded here).
+      - name: .msi (unsigned)
+        if: runner.os == 'Windows'
+        run: |
+          msi="myxterm-windows-x86_64-${PKG_TAG}.msi"
+          wixbin="$(cygpath -u "${WIX:-C:\\Program Files (x86)\\WiX Toolset v3.14\\}")/bin"
+          ls -l "$wixbin/candle.exe" "$wixbin/light.exe"
+          mkdir -p target/wix
+          "$wixbin/candle.exe" -nologo -arch x64 -dVersion="$MSI_VER" -dBinDir="$(cygpath -w target/release)" \
+            -dRepoDir="$(cygpath -w .)" -out target/wix/myxterm.wixobj packaging/windows/myxterm.wxs
+          "$wixbin/light.exe" -nologo -spdb -out "$msi" target/wix/myxterm.wixobj
+          ls -l "$msi"
+          echo "PKG_MSI=$msi" >> "$GITHUB_ENV"
+      - name: .msi install, launch check, uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path $env:PKG_MSI).Path
+          $log = Join-Path $env:RUNNER_TEMP 'msi.log'
+          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn', '/l*v', "`"$log`"") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 60; throw "install failed: $($p.ExitCode)" }
+          $exe = Join-Path $env:ProgramFiles 'MyXterm\myxterm.exe'
+          Get-ChildItem (Split-Path $exe) | Format-Table Name, Length
+          $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\MyXterm.lnk'
+          if (-not (Test-Path $lnk)) { throw "no Start menu shortcut at $lnk" }
+          $out = & $exe --version | Out-String
+          Write-Output "--- --version of the installed exe: $out"
+          if ($out -notmatch [regex]::Escape($env:MYXTERM_VERSION)) { throw "unexpected --version output" }
+          $p = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msi`"", '/qn') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+          if (Test-Path $exe) { throw "uninstall left $exe behind" }
+          Write-Output "installed, launched and uninstalled cleanly"
+
+      # ---------- upload: one artifact per file (archive: false keeps the original name) ----------
+      - name: Upload archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ env.PKG }}
           archive: false
           retention-days: 7
           if-no-files-found: error
+      - name: Upload .deb
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG_DEB }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload .rpm
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG_RPM }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload AppImage
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG_APPIMAGE }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload .dmg
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG_DMG }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload .msi
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG_MSI }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+  checksums:
+    name: SHA256SUMS
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+          skip-decompress: true   # the .zip packages are release files, not artifact containers
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          ls -l
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 8   # Linux 4 + macOS 2 + Windows 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/SHA256SUMS
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+  # Opt-in by pushing a v* tag (never on a manual run): a DRAFT pre-release with every package and SHA256SUMS.
+  # Drafts are visible only to the repo's writers until the owner reviews and publishes them.
+  draft-release:
+    name: Draft GitHub Release
+    needs: checksums
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Create draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          (cd dist && sha256sum -c SHA256SUMS)
+          notes="Unsigned pre-release build of ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}).
+
+          None of these files is code-signed, notarized or GPG-signed yet: macOS Gatekeeper and Windows SmartScreen will warn.
+          Check every download against SHA256SUMS (\`sha256sum -c SHA256SUMS\` on Linux, \`shasum -a 256 -c SHA256SUMS\` on macOS)."
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft --prerelease --verify-tag \
+            --title "MyXterm ${GITHUB_REF_NAME} (unsigned pre-release)" \
+            --notes "$notes"

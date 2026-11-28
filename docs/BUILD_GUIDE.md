@@ -26,6 +26,47 @@ Data lives in `~/Library/Application Support/MyXterm` (macOS), `%APPDATA%\MyXter
 - `--profile fast`: optimized with debug info. This is the everyday development build.
 - `--release`: fat LTO, `codegen-units = 1`, `panic = "unwind"`. Slow to build; used for benchmarks and releases.
 
+## Release packages
+`.github/workflows/release-build.yml` builds the `release` profile on ubuntu-24.04, macos-15 and windows-latest and
+packages it. It runs on demand (`gh workflow run release-build.yml --ref <branch>`) and on a `v*` tag push. Don't build
+release packages on a laptop: CI is the build machine.
+
+`<tag>` is the ref name with `/` replaced by `-`; `<ver>` is a `v*` tag without the `v` (`v0.4.0` gives `0.4.0`), or
+`0.0.0-dev+<commit>` on any other run. The workflow sets `MYXTERM_VERSION=<ver>` for the build, so `myxterm --version`,
+the About page and `Info.plist` show the package's version (local builds show the crate version).
+
+| OS | File | How |
+|---|---|---|
+| Linux | `myxterm-linux-x86_64-<tag>.tar.gz` | binary + LICENSE, NOTICE, THIRD_PARTY_LICENSES.md, UNSIGNED.txt |
+| Linux | `myxterm_<ver>_amd64.deb` | `cargo deb --no-build` (cargo-deb 3.8.0), metadata in `apps/desktop/Cargo.toml` `[package.metadata.deb]` |
+| Linux | `myxterm-<ver>-1.x86_64.rpm` | `cargo generate-rpm` (0.21.1), `[package.metadata.generate-rpm]` |
+| Linux | `MyXterm-<ver>-x86_64.AppImage` | AppDir + `appimagetool` 1.9.1 with the type2 runtime 20251108, both downloaded from their GitHub releases and checked against the SHA-256s in the workflow |
+| macOS | `myxterm-macos-arm64-<tag>.zip` | `cargo xtask bundle-macos`, then `ditto` |
+| macOS | `myxterm-macos-arm64-<tag>.dmg` | `hdiutil create` (UDZO) with MyXterm.app and an `/Applications` link |
+| Windows | `myxterm-windows-x86_64-<tag>.zip` | `myxterm.exe` + licence files |
+| Windows | `myxterm-windows-x86_64-<tag>.msi` | WiX 3.14 (preinstalled on the runner) from `packaging/windows/myxterm.wxs`: per-machine install into Program Files, Start menu shortcut |
+| all | `SHA256SUMS` | final job over every file above |
+
+Notes:
+- The `.deb`/`.rpm` package version is `<ver>` with `-` turned into `~` (so `0.4.0~beta.1` sorts before `0.4.0`); the
+  file name keeps `<ver>`. The MSI version is the numeric part only (`0.4.0`; branch builds `0.0.0`).
+- Linux desktop integration lives in `packaging/linux/`: `org.myxterm.MyXterm.desktop` and the AppStream
+  `org.myxterm.MyXterm.metainfo.xml`, both validated in CI. The app id `org.myxterm.MyXterm` is also the window's
+  Wayland app_id / X11 WM_CLASS. There is no logo yet (owner decision, `docs/design/logo/`): the desktop file uses the
+  theme icon `utilities-terminal`, and the AppImage (whose format needs an icon file) carries Tango's public-domain icon
+  of that name.
+- The AppImage holds only the binary and uses the system's graphics, input and font libraries (as the tarball does).
+- CI checks each package: `dpkg-deb -I/-c`, `rpm -qip/-qlp/--requires`, the AppImage's `--version`, the dmg mounted
+  with `hdiutil attach -nobrowse` and `--version` run from inside it, and the MSI installed, launched (`--version`)
+  and uninstalled on the runner.
+- **Everything is unsigned** (no Apple Developer ID, Authenticode certificate or packaging GPG key: owner gate). Each
+  package says so in its description or notes.
+- **Publishing**: a `v*` tag push ends with a job that creates a **draft pre-release** with every file and
+  `SHA256SUMS` (`gh release create --draft --prerelease`; only that job gets `contents: write`). A draft is visible only
+  to people with write access until the owner reviews and publishes it. Manual runs only upload workflow artifacts
+  (kept 7 days).
+- The Windows MSI `UpgradeCode` in `myxterm.wxs` must never change, or upgrades install next to the old version.
+
 ## The gate (run before every commit)
 ```bash
 ./scripts/gate.sh
