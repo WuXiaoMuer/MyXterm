@@ -1,0 +1,295 @@
+//! Release side of the update system (UPD-001):
+//! - `cargo xtask update-metadata`: writes `latest.json` for a release from the built artifacts (every artifact gets
+//!   a target with its URL, SHA-256 and size; `expires` = date + 120 days) and checks the result with the same
+//!   parser the app uses. Signing is a separate, owner-approved step (docs/release/UPDATE_KEYS.md).
+//! - `cargo xtask flatpak-symbols`: the "Flatpak build has no checker symbol" scan.
+
+use myxterm_update::metadata;
+use std::path::Path;
+use std::process::Command;
+
+/// How long signed metadata stays valid.
+pub const VALID_DAYS: i64 = 120;
+
+/// The `targets` id of a release artifact, from its file name (`None`: not an installable artifact).
+pub fn target_id(name: &str, version: &str, tag: &str) -> Option<&'static str> {
+    let table: [(String, &'static str); 8] = [
+        (format!("myxterm-macos-arm64-{tag}.zip"), "macos-arm64-app"),
+        (format!("myxterm-macos-arm64-{tag}.dmg"), "macos-arm64-dmg"),
+        (
+            format!("myxterm-windows-x86_64-{tag}.zip"),
+            "windows-x86_64-zip",
+        ),
+        (
+            format!("myxterm-windows-x86_64-{tag}.msi"),
+            "windows-x86_64-msi",
+        ),
+        (
+            format!("myxterm-linux-x86_64-{tag}.tar.gz"),
+            "linux-x86_64-tar",
+        ),
+        (format!("myxterm_{version}_amd64.deb"), "linux-x86_64-deb"),
+        (
+            format!("myxterm-{version}-1.x86_64.rpm"),
+            "linux-x86_64-rpm",
+        ),
+        (
+            format!("MyXterm-{version}-x86_64.AppImage"),
+            "linux-x86_64-appimage",
+        ),
+    ];
+    table.iter().find(|(n, _)| n == name).map(|(_, id)| *id)
+}
+
+/// Files in the release folder that are not artifacts.
+fn ignored(name: &str) -> bool {
+    matches!(
+        name,
+        "SHA256SUMS" | "latest.json" | "latest.json.minisig" | "SHA256SUMS.minisig"
+    )
+}
+
+/// One artifact: file name, size, SHA-256 (hex).
+pub struct Artifact {
+    pub name: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+pub struct Release<'a> {
+    pub version: &'a str,
+    pub tag: &'a str,
+    pub channel: &'a str,
+    pub notes: &'a str,
+    pub date: i64,
+}
+
+/// Builds and validates `latest.json`.
+pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
+    if !matches!(rel.channel, "stable" | "preview") {
+        return Err(format!(
+            "channel must be stable or preview, not {:?}",
+            rel.channel
+        ));
+    }
+    let mut targets = serde_json::Map::new();
+    for a in artifacts {
+        if ignored(&a.name) {
+            continue;
+        }
+        let id = target_id(&a.name, rel.version, rel.tag).ok_or_else(|| {
+            format!(
+                "{}: no update target for this file name (add it to xtask/src/update_meta.rs)",
+                a.name
+            )
+        })?;
+        targets.insert(
+            id.to_string(),
+            serde_json::json!({
+                "url": format!("https://github.com/adramelech/MyXterm/releases/download/{}/{}", rel.tag, a.name),
+                "sha256": a.sha256,
+                "size": a.size,
+            }),
+        );
+    }
+    if targets.is_empty() {
+        return Err("no artifacts".into());
+    }
+    let notes = metadata::plain_text(rel.notes, metadata::NOTES_MAX)
+        .map_err(|e| format!("release notes: {e}"))?;
+    let doc = serde_json::json!({
+        "schema": metadata::SCHEMA,
+        "channel": rel.channel,
+        "version": rel.version,
+        "date": metadata::rfc3339(rel.date),
+        "expires": metadata::rfc3339(rel.date + VALID_DAYS * 86_400),
+        "notes": notes,
+        "notes_url": format!("https://github.com/adramelech/MyXterm/releases/tag/{}", rel.tag),
+        "security": { "severity": "none", "advisories": [] },
+        "targets": targets,
+        "provenance": "https://github.com/adramelech/MyXterm/attestations",
+    });
+    let text = serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n";
+    // The app's own parser must accept it.
+    metadata::parse(text.as_bytes())
+        .map_err(|e| format!("generated latest.json is invalid: {e}"))?;
+    Ok(text)
+}
+
+/// `cargo xtask update-metadata --dist <dir> --version <v> --tag <t> --channel <c> [--notes-file <f>] [--date <unix>] --out <file>`
+pub fn run(args: &[&str]) -> Result<String, String> {
+    let get = |flag: &str| {
+        args.iter()
+            .position(|a| *a == flag)
+            .and_then(|i| args.get(i + 1))
+            .copied()
+    };
+    let dist = get("--dist").ok_or("--dist <dir> is required")?;
+    let version = get("--version").ok_or("--version is required")?;
+    let tag = get("--tag").ok_or("--tag is required")?;
+    let channel = get("--channel").unwrap_or("preview");
+    let out = get("--out").ok_or("--out <file> is required")?;
+    let notes = match get("--notes-file") {
+        Some(f) => std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?,
+        None => format!("MyXterm {version}. The release page lists the changes."),
+    };
+    let date = match get("--date") {
+        Some(d) => d.parse::<i64>().map_err(|_| "--date is Unix seconds")?,
+        None => myxterm_update::now_secs(),
+    };
+    let mut artifacts = Vec::new();
+    let mut entries: Vec<_> = std::fs::read_dir(dist)
+        .map_err(|e| format!("{dist}: {e}"))?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let path = e.path();
+        let size = e.metadata().map_err(|e| e.to_string())?.len();
+        let sha =
+            myxterm_update::download::sha256_file(&path).map_err(|e| format!("{name}: {e}"))?;
+        artifacts.push(Artifact {
+            name,
+            size,
+            sha256: metadata::hex(&sha),
+        });
+    }
+    let text = build(
+        &Release {
+            version,
+            tag,
+            channel,
+            notes: &notes,
+            date,
+        },
+        &artifacts,
+    )?;
+    std::fs::write(out, &text).map_err(|e| format!("{out}: {e}"))?;
+    Ok(format!(
+        "wrote {out} ({} artifacts)",
+        artifacts.iter().filter(|a| !ignored(&a.name)).count()
+    ))
+}
+
+/// Builds the `probe` example with and without the checker and scans the symbols.
+pub fn flatpak_symbols(root: &Path) -> Result<String, String> {
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| root.join("target"));
+    let probe = target.join("debug/examples/probe");
+    let markers = ["myxterm_update3net", "myxterm_update5check"];
+    let mut found = Vec::new();
+    for features in [&[][..], &["--no-default-features"][..]] {
+        let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+            .args(["build", "-p", "myxterm-update", "--example", "probe"])
+            .args(features)
+            .current_dir(root)
+            .status()
+            .map_err(|e| format!("cargo: {e}"))?;
+        if !status.success() {
+            return Err("building the probe failed".into());
+        }
+        let nm = Command::new("nm")
+            .arg(&probe)
+            .output()
+            .map_err(|e| format!("nm: {e}"))?;
+        let syms = String::from_utf8_lossy(&nm.stdout);
+        found.push(
+            syms.lines()
+                .filter(|l| markers.iter().any(|m| l.contains(m)))
+                .count(),
+        );
+    }
+    match (found[0], found[1]) {
+        (0, _) => Err(
+            "positive control failed: the default build has no checker symbols (scan is broken)"
+                .into(),
+        ),
+        (with, 0) => Ok(format!(
+            "checker symbols: {with} with the checker, 0 in the Flatpak build"
+        )),
+        (_, n) => Err(format!(
+            "the Flatpak build still contains {n} checker symbols"
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn art(name: &str) -> Artifact {
+        Artifact {
+            name: name.into(),
+            size: 1234,
+            sha256: "cd".repeat(32),
+        }
+    }
+
+    #[test]
+    fn every_release_artifact_maps_to_a_target_and_the_app_accepts_the_file() {
+        let (v, t) = ("0.5.0", "v0.5.0");
+        let files = [
+            "MyXterm-0.5.0-x86_64.AppImage",
+            "SHA256SUMS",
+            "myxterm-0.5.0-1.x86_64.rpm",
+            "myxterm-linux-x86_64-v0.5.0.tar.gz",
+            "myxterm-macos-arm64-v0.5.0.dmg",
+            "myxterm-macos-arm64-v0.5.0.zip",
+            "myxterm-windows-x86_64-v0.5.0.msi",
+            "myxterm-windows-x86_64-v0.5.0.zip",
+            "myxterm_0.5.0_amd64.deb",
+        ];
+        let arts: Vec<Artifact> = files.iter().map(|f| art(f)).collect();
+        let rel = Release {
+            version: v,
+            tag: t,
+            channel: "preview",
+            notes: "Line one.\nLine two.",
+            date: 1_796_083_200,
+        };
+        let text = build(&rel, &arts).expect("build");
+        let r = metadata::parse(text.as_bytes()).expect("parse");
+        assert_eq!(r.targets.len(), 8);
+        assert_eq!(r.expires - r.date, VALID_DAYS * 86_400);
+        assert_eq!(
+            r.targets["macos-arm64-app"].url.to_string(),
+            "https://github.com/adramelech/MyXterm/releases/download/v0.5.0/myxterm-macos-arm64-v0.5.0.zip"
+        );
+        for id in [
+            "windows-x86_64-msi",
+            "windows-x86_64-zip",
+            "linux-x86_64-deb",
+            "linux-x86_64-rpm",
+            "linux-x86_64-appimage",
+        ] {
+            assert!(r.targets.contains_key(id), "{id}");
+        }
+    }
+
+    #[test]
+    fn unknown_files_and_bad_input_are_errors() {
+        let rel = Release {
+            version: "0.5.0",
+            tag: "v0.5.0",
+            channel: "preview",
+            notes: "x",
+            date: 1_796_083_200,
+        };
+        assert!(build(&rel, &[art("surprise.exe")]).is_err());
+        assert!(build(&rel, &[art("SHA256SUMS")]).is_err(), "no artifacts");
+        let beta = Release {
+            channel: "beta",
+            ..rel
+        };
+        assert!(build(&beta, &[art("myxterm_0.5.0_amd64.deb")]).is_err());
+        let bidi = Release {
+            notes: "a\u{202e}b",
+            channel: "preview",
+            ..beta
+        };
+        assert!(build(&bidi, &[art("myxterm_0.5.0_amd64.deb")]).is_err());
+    }
+}

@@ -268,6 +268,19 @@ pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now
             }
         }
     }
+    // "Not found" everywhere: name every source, not only the last one tried.
+    if let Failure::Network {
+        error: NetError::NotFound,
+        ..
+    } = &last
+    {
+        let mut hosts: Vec<String> = plan.sources.iter().map(Source::label).collect();
+        hosts.dedup();
+        last = Failure::Network {
+            source: hosts.join(", "),
+            error: NetError::NotFound,
+        };
+    }
     Outcome::Failed(last)
 }
 
