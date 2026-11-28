@@ -38,6 +38,10 @@ jobs:
           - os: windows-latest
             label: windows-x86_64
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows: static C runtime (no VCRUNTIME140.dll needed on the user's machine); mirrors .cargo/config.toml,
+      # which RUSTFLAGS would otherwise override.
+      RUSTFLAGS: ${{ startsWith(matrix.os, 'windows') && '-D warnings -C target-feature=+crt-static' || '-D warnings' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,2 +1,11 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# Windows: link the C runtime statically, so myxterm.exe runs on a clean Windows (no Visual C++ redistributable
+# installed). Found on a lab Windows Server 2022: "VCRUNTIME140.dll was not found". CI sets RUSTFLAGS, which overrides
+# this table, so the Windows CI jobs pass the same flag themselves.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

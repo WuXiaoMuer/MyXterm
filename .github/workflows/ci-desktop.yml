@@ -44,6 +44,10 @@ jobs:
           - os: windows-latest # x86_64
             test-scope: --workspace --exclude myxterm-desktop
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows: static C runtime (no VCRUNTIME140.dll needed on the user's machine); mirrors .cargo/config.toml,
+      # which RUSTFLAGS would otherwise override.
+      RUSTFLAGS: ${{ startsWith(matrix.os, 'windows') && '-D warnings -C target-feature=+crt-static' || '-D warnings' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +104,10 @@ jobs:
         run: |
           target/fast/myxterm.exe --version
           ls -l target/fast/myxterm.exe
+          # The runner has the VC++ redistributable, so a launch here can't catch a dynamic CRT; check the imports.
+          if grep -a -i -q 'vcruntime140\.dll' target/fast/myxterm.exe; then
+            echo "::error::myxterm.exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+          fi
       - name: Package (Windows, unsigned)
         if: runner.os == 'Windows'
         run: |

@@ -1,6 +1,9 @@
 //! MyXterm desktop app (v0.1, macOS first). GPUI shell around `myxterm-terminal` sessions.
 
 #![forbid(unsafe_code)]
+// Windows: a GUI program, so no console window opens beside the app (seen on a lab Windows Server). Debug builds
+// keep the console for logs. `--version` still prints when stdout is redirected (CI, `myxterm --version > f`).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod about;
 mod app_settings;
