@@ -357,12 +357,15 @@ jobs:
           if ($c -ne 0) { throw "upgrade failed: $c" }
           $e = @(Entries)
           if ($e.Count -ne 1) { throw "expected one MyXterm entry after the upgrade, found $($e.Count)" }
-          $e[0] | Format-List DisplayName, DisplayVersion, Publisher, URLInfoAbout, HelpLink, DisplayIcon, InstallLocation
+          $e[0] | Format-List DisplayName, DisplayVersion, Publisher, URLInfoAbout, HelpLink, PSChildName
           if ($e[0].DisplayVersion -ne $env:MSI_VER) { throw "DisplayVersion $($e[0].DisplayVersion), expected $env:MSI_VER" }
           if ($e[0].Publisher -ne 'Pavel Stegnii') { throw "Publisher is '$($e[0].Publisher)'" }
           if ($e[0].URLInfoAbout -ne 'https://myxterm.org') { throw "URLInfoAbout is '$($e[0].URLInfoAbout)'" }
           if ($e[0].HelpLink -ne 'https://github.com/adramelech/MyXterm/issues') { throw "HelpLink is '$($e[0].HelpLink)'" }
-          if (-not $e[0].DisplayIcon) { throw 'no ARP icon' }
+          # ARPPRODUCTICON is not a DisplayIcon value for MSI products: Windows Installer keeps it as ProductIcon.
+          $icon = (New-Object -ComObject WindowsInstaller.Installer).ProductInfo($e[0].PSChildName, 'ProductIcon')
+          Write-Output "ProductIcon: $icon"
+          if (-not $icon -or -not (Test-Path $icon)) { throw "no Installed-apps icon ($icon)" }
           Get-ChildItem $dir | Format-Table Name, Length
           foreach ($f in @('myxterm.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md')) {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "missing $f" }
