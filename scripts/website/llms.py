@@ -38,6 +38,14 @@ INDEX = [
         ("faq.html", "FAQ"),
         ("mobaxterm-alternative.html", "MobaXterm alternative: comparison"),
         ("termius-securecrt-alternative.html", "Termius, SecureCRT, Royal TS, PuTTY and Tabby compared"),
+        ("alternatives.html", "Alternatives: MyXterm next to other SSH clients and connection managers"),
+        ("putty-alternative.html", "PuTTY alternative"),
+        ("termius-alternative.html", "Termius alternative"),
+        ("securecrt-alternative.html", "SecureCRT alternative"),
+        ("xshell-alternative.html", "Xshell alternative"),
+        ("royal-ts-alternative.html", "Royal TS and Royal TSX alternative"),
+        ("remote-desktop-manager-alternative.html", "Remote Desktop Manager alternative"),
+        ("tabby-alternative.html", "Tabby alternative"),
         ("ssh-client-mac-linux.html", "SSH client for Mac and Linux"),
         ("privacy.html", "Privacy"),
     ]),
@@ -56,7 +64,9 @@ INDEX = [
 ]
 # Pages whose main content goes into llms-full.txt, in this order.
 FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.html", "mobaxterm-alternative.html",
-              "termius-securecrt-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
+              "termius-securecrt-alternative.html", "alternatives.html", "putty-alternative.html", "termius-alternative.html",
+              "securecrt-alternative.html", "xshell-alternative.html", "royal-ts-alternative.html",
+              "remote-desktop-manager-alternative.html", "tabby-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
               "docs/getting-started.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}

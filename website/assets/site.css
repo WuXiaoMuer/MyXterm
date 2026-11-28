@@ -640,7 +640,17 @@ table.stack thead th:first-child { width: 20%; }
 table.stack thead th:nth-child(2), table.stack thead th:nth-child(3) { width: 40%; }
 table.stack td .st, table.stack td .id { display: inline-block; margin-top: 5px; }
 table.stack td .st:first-of-type { margin-left: 0; }
-table.stack thead { position: sticky; top: 60px; z-index: 1; }
+/* Sticky column headers under the sticky site header. A sticky element sticks to its nearest scroll container, and
+   .table-wrap (overflow-x: auto, so overflow-y computes to auto) is one: with top: 60px the thead sat 60px down
+   inside the box, over the first row. Comparison tables fit by design (table-layout: fixed, width 100%), so on wide
+   screens their wrapper clips instead of scrolling (overflow: clip makes no scroll container) and the thead sticks
+   to the viewport. Without :has() or overflow: clip the header simply doesn't stick. */
+@supports (overflow: clip) and selector(:has(*)) {
+  @media (min-width: 821px) {
+    .table-wrap:has(> table.stack) { overflow: clip; }
+    table.stack thead { position: sticky; top: 60px; z-index: 1; }
+  }
+}
 @media (max-width: 820px) {
  table.stack { table-layout: auto; }
  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
