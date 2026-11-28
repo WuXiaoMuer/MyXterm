@@ -2,8 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://myxterm.org/</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/download</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/download-windows</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/download-macos</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/download-linux</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/mobaxterm-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/ssh-client-mac-linux</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/termius-securecrt-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/faq</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/news</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/privacy</loc><lastmod>2026-11-28</lastmod></url>

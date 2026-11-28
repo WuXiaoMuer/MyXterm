@@ -27,7 +27,8 @@ then a small Markdown subset: ## and ### headings, paragraphs, - and 1. lists, >
 - website/news/<slug>.html (site header and footer copied from news.html, Article JSON-LD, canonical, OG tags);
 - the block between the news:begin/news:end markers in website/news.html (newest first);
 - the news block of website/news.xml (the devlog block written by devlog.py is kept);
-- the /news/<slug> entries of website/sitemap.xml;
+- website/sitemap.xml: every page in SITEMAP_PAGES (lastmod = the page's "Last updated" footer date), with the
+  /news/<slug> entries right after /news;
 and then re-runs scripts/website/llms.py. Posts that are not due yet appear nowhere under website/, and stale
 pages in website/news/ are removed. A post that links to a post that is not published yet fails the build.
 
@@ -537,18 +538,52 @@ def new_feed(published, all_slugs):
 
 # ---------------------------------------------------------------- sitemap
 
+# Every indexable page outside website/news/, in sitemap order (path under BASE, file under website/). /releases and
+# /404 are left out on purpose: /releases is empty without JavaScript, /404 is not a page.
+SITEMAP_PAGES = [
+    ("", "index.html"),
+    ("download", "download.html"),
+    ("download-windows", "download-windows.html"),
+    ("download-macos", "download-macos.html"),
+    ("download-linux", "download-linux.html"),
+    ("mobaxterm-alternative", "mobaxterm-alternative.html"),
+    ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
+    ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
+    ("faq", "faq.html"),
+    ("news", "news.html"),
+    ("privacy", "privacy.html"),
+    ("docs/", "docs/index.html"),
+    ("docs/getting-started", "docs/getting-started.html"),
+    ("docs/features", "docs/features.html"),
+    ("docs/roadmap", "docs/roadmap.html"),
+    ("docs/security", "docs/security.html"),
+    ("docs/contributing", "docs/contributing.html"),
+    ("docs/changelog", "docs/changelog.html"),
+]
+
+
+def footer_date(page_html, where):
+    m = re.search(r'<p class="updated footer-updated">Last updated <time datetime="(\d{4}-\d{2}-\d{2})">', page_html)
+    if not m:
+        raise NewsError(f"{where}: no 'Last updated' footer date for the sitemap")
+    return m.group(1)
+
+
 def new_sitemap(published, news_page):
-    lines = [l for l in SITEMAP.read_text(encoding="utf-8").splitlines()
-             if f"<loc>{BASE}news/" not in l]
-    try:
-        at = next(i for i, l in enumerate(lines) if f"<loc>{BASE}news</loc>" in l)
-    except StopIteration:
-        raise NewsError("sitemap.xml: no line for https://myxterm.org/news") from None
-    d = page_date(news_page, published)
-    if d:
-        lines[at] = re.sub(r"<lastmod>[^<]*</lastmod>", f"<lastmod>{d.isoformat()}</lastmod>", lines[at])
-    posts = [f"  <url><loc>{p.url}</loc><lastmod>{p.date.isoformat()}</lastmod></url>" for p in published]
-    return "\n".join(lines[:at + 1] + posts + lines[at + 1:]) + "\n"
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for path, file in SITEMAP_PAGES:
+        src = SITE / file
+        if file == "news.html":
+            text = news_page  # the version this build writes
+        elif src.exists():
+            text = src.read_text(encoding="utf-8")
+        else:
+            raise NewsError(f"sitemap: website/{file} is listed in SITEMAP_PAGES but does not exist")
+        lines.append(f"  <url><loc>{BASE}{path}</loc><lastmod>{footer_date(text, file)}</lastmod></url>")
+        if file == "news.html":
+            lines += [f"  <url><loc>{p.url}</loc><lastmod>{p.date.isoformat()}</lastmod></url>" for p in published]
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- build / check
