@@ -107,12 +107,29 @@ pub(crate) struct DirEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FsError {
     pub message: String,
+    pub kind: ErrorKind,
+}
+
+/// What kind of failure an [`FsError`] is, where the integrity layer must tell them apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ErrorKind {
+    Other,
+    /// Known not to exist (not merely "couldn't check"). Back ends without lstat use it so a probe never reads
+    /// "couldn't check" as "free".
+    NotFound,
+    /// The server doesn't implement the command at all (FTP 500/502/504).
+    Unsupported,
 }
 
 impl FsError {
     pub fn other(message: impl Into<String>) -> FsError {
+        FsError::new(ErrorKind::Other, message)
+    }
+
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> FsError {
         FsError {
             message: message.into(),
+            kind,
         }
     }
 }
@@ -173,6 +190,9 @@ pub(crate) trait RemoteFs {
 
     /// Creates `path` for writing, exclusively where [`Caps::exclusive_create`] (an existing file is never opened).
     async fn create_temp(&self, path: &str) -> Result<Self::Handle, FsError>;
+    /// Opens the **final** name for writing, replacing what is there: only for an in-place write the user chose
+    /// explicitly (R1 B6). Back ends that can always write a temporary file first refuse it.
+    async fn create_direct(&self, path: &str) -> Result<Self::Handle, FsError>;
     /// After the last byte was written and flushed: the size the server reports for what this handle wrote.
     async fn finish(&self, handle: &mut Self::Handle) -> Result<u64, FsError>;
     /// Applies times, mode and owner (owner may fail silently: it needs privileges), makes the data durable and
@@ -199,8 +219,8 @@ pub(crate) trait RemoteFs {
     /// Permission bits of `path` (follows links on SFTP: callers refuse links first).
     async fn set_mode(&self, path: &str, mode: u32) -> Result<(), FsError>;
 
-    /// Starts a SHA-256 of the remote file at `path` (`size` bounds the time it may take). `Err` = known to be
-    /// unavailable before anything is sent. The caller bounds the time and stops it on cancel.
+    /// Starts a SHA-256 of the remote file at `path`. `Err` = known to be unavailable before anything is sent. The
+    /// caller bounds the time and stops it on cancel.
     #[allow(clippy::type_complexity)]
     fn hash<'s>(
         &'s self,

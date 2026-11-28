@@ -217,6 +217,9 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
             Err(Stop::Cancelled)
         } else if t.folder().is_none() {
             match self.folder_root(&t).await {
+                Ok(true) if matches!(t, TransferRequest::Upload { direct: true, .. }) => Err(
+                    Stop::Failed("in-place writes are chosen per file, never for a folder".into()),
+                ),
                 Ok(true) => {
                     self.start_tree(t).await;
                     return;
@@ -273,8 +276,16 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 local,
                 remote_dir,
                 answer,
+                direct,
                 ..
-            } => upload(&ctx, local, remote_dir, *id, &name, *answer, strict).await,
+            } => {
+                let kind = match (strict, *direct) {
+                    (true, _) => UploadKind::InFolder,
+                    (false, true) => UploadKind::InPlace,
+                    (false, false) => UploadKind::File,
+                };
+                upload(&ctx, local, remote_dir, *id, &name, *answer, kind).await
+            }
         }
     }
 
@@ -441,6 +452,7 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                                 answer: None,
                                 mode,
                                 folder: Some(tid),
+                                direct: false,
                             }
                         } else {
                             match join_remote(&pair.remote, &name) {
@@ -573,6 +585,12 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 Err(Stop::Failed(message) | Stop::FailedKeep(message)) => {
                     Event::TransferFailed { id, name, message }
                 }
+                Err(Stop::NeedsDirect { target, reason }) => Event::NeedsDirectWrite {
+                    id,
+                    name,
+                    target,
+                    reason,
+                },
                 Err(Stop::Park(_)) => unreachable!("parked transfers are not finished"),
             });
             return;
@@ -609,6 +627,10 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                     Stop::Cancelled => tree.summary.cancelled = true,
                     Stop::Skipped(_) => tree.summary.skipped += 1,
                     Stop::Failed(m) | Stop::FailedKeep(m) => tree.error(format!("{name}: {m}")),
+                    Stop::NeedsDirect { reason, .. } => tree.error(format!(
+                        "{name}: {reason}; nothing was written (in-place writes are chosen per file)"
+                    )),
+
                     Stop::Park(_) => unreachable!("parked transfers are not finished"),
                 }
             }

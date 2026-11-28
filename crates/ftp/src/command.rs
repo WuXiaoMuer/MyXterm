@@ -50,6 +50,12 @@ pub(crate) enum Verb {
     Mkd,
     Rnfr,
     Rnto,
+    /// `HASH <path>` (draft-bryan-ftpext-hash), after `OPTS HASH SHA-256`.
+    Hash,
+    /// The older `XSHA256 <path>`.
+    Xsha256,
+    /// `MFMT <time14> <path>` (draft-somers-ftp-mfxx): set a file's modification time.
+    Mfmt,
     Quit,
 }
 
@@ -87,6 +93,9 @@ impl Verb {
             Verb::Mkd => "MKD",
             Verb::Rnfr => "RNFR",
             Verb::Rnto => "RNTO",
+            Verb::Hash => "HASH",
+            Verb::Xsha256 => "XSHA256",
+            Verb::Mfmt => "MFMT",
             Verb::Quit => "QUIT",
         }
     }

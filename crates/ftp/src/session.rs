@@ -5,7 +5,8 @@ use crate::control::Control;
 use crate::error::Error;
 use crate::feat::{Caps, Features};
 use crate::listing::{
-    Entry, ListSource, Listing, RemoteName, Timestamp, parse_mlst_reply, parse_time14,
+    Entry, ListSource, Listing, RemoteName, Timestamp, format_time14, parse_mlst_reply,
+    parse_time14,
 };
 use crate::passive::{parse_epsv, parse_pasv, pasv_target};
 use crate::reply::{MAX_LINE, Reply};
@@ -48,7 +49,13 @@ pub struct Session {
     epsv_refused: bool,
     last_pasv_reported: Option<SocketAddrV4>,
     poisoned: bool,
+    /// `OPTS HASH SHA-256` was accepted on this connection.
+    hash_selected: bool,
 }
+
+/// A name that is never created: `RNFR` of it tells "rename not implemented" from "implemented" without renaming
+/// anything (R1 B6).
+const RENAME_PROBE: &[u8] = b"/.myxterm-rename-probe-not-a-file";
 
 impl fmt::Debug for Session {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -252,6 +259,7 @@ impl Session {
             epsv_refused: false,
             last_pasv_reported: None,
             poisoned: false,
+            hash_selected: false,
         };
 
         // PBSZ/PROT before USER where the server allows it, so a server that would leave files in clear text is
@@ -510,6 +518,85 @@ impl Session {
                 .find(|c| !c.is_empty())
                 .unwrap_or(b"/".as_slice());
             parse_mlst_reply(&r, name).ok_or(Error::Protocol("malformed MLST reply"))
+        }
+        .await;
+        self.end(r)
+    }
+
+    /// False once an operation was interrupted or left the control connection in an unknown state: reconnect.
+    pub fn is_usable(&self) -> bool {
+        !self.poisoned
+    }
+
+    /// Whether the server implements `RNFR`/`RNTO` at all (R1 B6), found out without renaming anything: `RNFR` of a
+    /// name that does not exist. "Not implemented" (500, 502, 504) means no; anything else (550 "no such file", or a
+    /// lazy 350) means yes. No `RNTO` is sent.
+    pub async fn probe_rename(&mut self) -> Result<bool, Error> {
+        self.begin()?;
+        let r = async {
+            let r = self.ctrl.command(Verb::Rnfr, Some(RENAME_PROBE)).await?;
+            Ok(!matches!(r.code(), 500 | 502 | 504))
+        }
+        .await;
+        self.end(r)
+    }
+
+    /// SHA-256 of `path` computed by the server, as lower-case hex: `HASH` (after selecting SHA-256 with
+    /// `OPTS HASH SHA-256`) or `XSHA256`. [`Error::Unsupported`] when FEAT offered neither; MD5, SHA-1 and CRC are
+    /// never used.
+    pub async fn sha256(&mut self, path: &[u8]) -> Result<String, Error> {
+        self.begin()?;
+        let r = async {
+            let path = absolute(path)?;
+            let (verb, r) = if self.features.hash_sha256 {
+                if !self.hash_selected {
+                    let r = self
+                        .ctrl
+                        .command(Verb::Opts, Some(b"HASH SHA-256".as_slice()))
+                        .await?;
+                    if !r.is_ok() {
+                        return Err(rejected(Verb::Opts, &r));
+                    }
+                    self.hash_selected = true;
+                }
+                (Verb::Hash, self.ctrl.command(Verb::Hash, Some(path)).await?)
+            } else if self.features.xsha256 {
+                (
+                    Verb::Xsha256,
+                    self.ctrl.command(Verb::Xsha256, Some(path)).await?,
+                )
+            } else {
+                return Err(Error::Unsupported("HASH SHA-256 or XSHA256"));
+            };
+            if !r.is_ok() {
+                return Err(rejected(verb, &r));
+            }
+            parse_sha256_reply(verb == Verb::Hash, r.first_line())
+                .ok_or(Error::Protocol("malformed checksum reply"))
+        }
+        .await;
+        self.end(r)
+    }
+
+    /// Sets the modification time of `path` (UTC seconds) with `MFMT`. [`Error::Unsupported`] without the feature.
+    pub async fn mfmt(&mut self, path: &[u8], unix_secs: i64) -> Result<(), Error> {
+        self.begin()?;
+        let r = async {
+            if !self.features.mfmt {
+                return Err(Error::Unsupported("MFMT"));
+            }
+            let path = absolute(path)?;
+            let mut arg = format_time14(unix_secs)
+                .ok_or(Error::Protocol("time out of range"))?
+                .into_bytes();
+            arg.push(b' ');
+            arg.extend_from_slice(path);
+            let r = self.ctrl.command(Verb::Mfmt, Some(&arg)).await?;
+            if r.code() == 213 {
+                Ok(())
+            } else {
+                Err(rejected(Verb::Mfmt, &r))
+            }
         }
         .await;
         self.end(r)
@@ -781,6 +868,23 @@ fn strip_cr(line: &[u8]) -> &[u8] {
     line.strip_suffix(b"\r").unwrap_or(line)
 }
 
+/// The hex digest of a `HASH` reply (`SHA-256 0-<end> <hex> <path>`: the algorithm must be SHA-256 and the range
+/// must start at 0) or of an `XSHA256` reply (the first 64-hex-digit word). Lower-case.
+fn parse_sha256_reply(hash_verb: bool, text: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(text).ok()?;
+    let mut words = text.split_ascii_whitespace();
+    let is_hex64 = |w: &str| w.len() == 64 && w.bytes().all(|b| b.is_ascii_hexdigit());
+    let hex = if hash_verb {
+        if !words.next()?.eq_ignore_ascii_case("SHA-256") || !words.next()?.starts_with("0-") {
+            return None;
+        }
+        words.next().filter(|w| is_hex64(w))?
+    } else {
+        words.find(|w| is_hex64(w))?
+    };
+    Some(hex.to_ascii_lowercase())
+}
+
 /// `257 "/a ""quoted"" dir" is current` → `/a "quoted" dir`.
 fn parse_quoted(text: &[u8]) -> Option<Vec<u8>> {
     let start = text.iter().position(|&b| b == b'"')? + 1;
@@ -814,6 +918,26 @@ mod tests {
         assert_eq!(parse_quoted(b"\"/a \"\"b\"\"\" ok").unwrap(), b"/a \"b\"");
         assert!(parse_quoted(b"\"/unterminated").is_none());
         assert!(parse_quoted(b"no quotes").is_none());
+    }
+
+    #[test]
+    fn checksum_replies() {
+        let h = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855";
+        assert_eq!(
+            parse_sha256_reply(true, format!("SHA-256 0-0 {h} /x").as_bytes()).as_deref(),
+            Some(h.to_ascii_lowercase().as_str())
+        );
+        assert!(parse_sha256_reply(true, format!("MD5 0-0 {h} /x").as_bytes()).is_none());
+        assert!(
+            parse_sha256_reply(true, format!("SHA-256 5-9 {h} /x").as_bytes()).is_none(),
+            "a partial range is not the file's checksum"
+        );
+        assert!(parse_sha256_reply(true, b"SHA-256 0-3 abcd /x").is_none());
+        assert_eq!(
+            parse_sha256_reply(false, format!("{h} /x").as_bytes()).as_deref(),
+            Some(h.to_ascii_lowercase().as_str())
+        );
+        assert!(parse_sha256_reply(false, b"not a hash").is_none());
     }
 
     #[test]

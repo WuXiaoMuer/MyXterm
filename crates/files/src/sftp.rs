@@ -7,7 +7,8 @@
 //! same connection as a constant helper command with the path on stdin (ADR-0006).
 
 use crate::remote::{
-    Caps, DirEntry, FsError, HashCap, Kind, Meta, NoHash, NoclobberCommit, RemoteFs, Seal,
+    Caps, DirEntry, ErrorKind, FsError, HashCap, Kind, Meta, NoHash, NoclobberCommit, RemoteFs,
+    Seal,
 };
 use crate::{CommandOutput, Helper, Transport, parse_sha256, run_helper};
 use russh_sftp::client::SftpSession;
@@ -135,6 +136,13 @@ impl RemoteFs for SftpFs<'_> {
         // No TRUNCATE: on a server that ignored EXCLUDE a planted file must not be emptied.
         let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE;
         self.sftp.open_with_flags(path, flags).await.map_err(err)
+    }
+
+    async fn create_direct(&self, _path: &str) -> Result<File, FsError> {
+        Err(FsError::new(
+            ErrorKind::Unsupported,
+            "SFTP always writes a temporary file first; in-place writes are not offered",
+        ))
     }
 
     async fn finish(&self, handle: &mut File) -> Result<u64, FsError> {

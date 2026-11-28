@@ -17,13 +17,14 @@
 
 #![forbid(unsafe_code)]
 
+mod ftp;
 pub mod local;
 mod remote;
 mod sftp;
 mod tree;
 
 pub use remote::{Caps, HashCap, NoclobberCommit};
-use remote::{Meta, NoHash, RemoteFs, Seal};
+use remote::{ErrorKind, Meta, NoHash, RemoteFs, Seal};
 use russh_sftp::client::SftpSession;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -153,6 +154,17 @@ pub enum Event {
     },
     /// Cancelled by the user; any partial file was removed.
     TransferCancelled { id: u64, name: String },
+    /// The upload can't go through a temporary file on this server (FTP without `RNFR`/`RNTO`, R1 B6), so it
+    /// stopped before anything was written. Writing straight onto `target` is possible with
+    /// [`Files::upload_direct`], but an interrupted in-place write destroys the old file: the UI must ask (a card
+    /// naming host and path, no default button, never remembered for PROD). Never done automatically.
+    NeedsDirectWrite {
+        id: u64,
+        name: String,
+        /// The remote path an in-place write would replace or create.
+        target: String,
+        reason: String,
+    },
     /// The target already exists and the policy is Ask: the transfer waits (browsing goes on) until
     /// [`Files::resolve`] or [`Files::cancel`]. Nothing has been written yet (XFER-102).
     Conflict {
@@ -281,6 +293,13 @@ pub enum Verified {
     Size {
         checksum_unavailable: Option<String>,
     },
+    /// An upload to a back end without file handles (FTP): size (and the SHA-256, where the server has `HASH` or
+    /// `XSHA256`) were checked **by name**, so someone else with write access to the folder could have swapped the
+    /// temporary file between the checks (R1 Q1).
+    ByName {
+        sha256: Option<String>,
+        checksum_unavailable: Option<String>,
+    },
 }
 
 impl Verified {
@@ -289,6 +308,27 @@ impl Verified {
         match self {
             Verified::Sha256(_) => "SHA-256 verified",
             Verified::Size { .. } => "size verified",
+            Verified::ByName {
+                sha256: Some(_), ..
+            } => "SHA-256 verified (checked by name)",
+            Verified::ByName { sha256: None, .. } => "size verified (checked by name)",
+        }
+    }
+
+    /// The same result, checked by name rather than through a handle.
+    fn by_name(self) -> Verified {
+        match self {
+            Verified::Sha256(h) => Verified::ByName {
+                sha256: Some(h),
+                checksum_unavailable: None,
+            },
+            Verified::Size {
+                checksum_unavailable,
+            } => Verified::ByName {
+                sha256: None,
+                checksum_unavailable,
+            },
+            v @ Verified::ByName { .. } => v,
         }
     }
 }
@@ -313,6 +353,12 @@ pub enum Commit {
     /// Local: atomic rename over the old file, or a hard link onto a free name (never clobbers; on file systems without
     /// hard links a checked rename, with the same small window as [`Commit::Rename`]).
     Local,
+    /// Remote, replacing a file on a server that renames over an existing file when asked (FTP `RNTO`): one step,
+    /// but whether it is atomic depends on the server ("replaced by rename; atomic only if the server's rename is").
+    RenameOver,
+    /// Remote, written straight onto the final name because the user chose it for a server that can't take a
+    /// temporary file (R1 B6): "written in place, not atomic". An interrupted write would have destroyed the old file.
+    Direct,
 }
 
 /// Copy, or move (copy, verify, then remove the source).
@@ -493,6 +539,8 @@ enum TransferRequest {
         answer: Option<Given>,
         mode: Mode,
         folder: Option<u64>,
+        /// Write straight onto the final name (R1 B6), only when the user chose it after [`Event::NeedsDirectWrite`].
+        direct: bool,
     },
 }
 
@@ -686,12 +734,22 @@ impl Control {
     }
 }
 
-/// How the worker reaches an SFTP server.
+/// An FTP or FTPS login for [`Files::start_ftp`]: where, how it is protected, and who signs in. The credentials stay
+/// in memory (zeroed on drop) so a broken connection can log in again on the next operation.
+#[derive(Debug)]
+pub struct FtpSource {
+    pub config: myxterm_ftp::Config,
+    pub credentials: myxterm_ftp::Credentials,
+}
+
+/// How the worker reaches the server.
 enum Transport {
     /// Through the terminal's OpenSSH master connection (system ssh tabs).
     Ssh(Remote),
     /// New channels on the built-in engine's connection (built-in-engine tabs).
     Channels(Arc<dyn Channels>),
+    /// An FTP/FTPS login of its own (no SSH, no helper commands).
+    Ftp(Box<FtpSource>),
     /// A local `sftp-server` binary on stdio (unit tests only: no SSH, no network).
     #[cfg(test)]
     Local(PathBuf),
@@ -755,6 +813,11 @@ enum Stop {
     Failed(String),
     /// Failed, and the temporary file must be kept (it may be the only copy of the data; the message says where).
     FailedKeep(String),
+    /// Only an explicitly chosen in-place write could upload this (R1 B6); nothing was written.
+    NeedsDirect {
+        target: String,
+        reason: String,
+    },
 }
 
 impl From<String> for Stop {
@@ -770,6 +833,22 @@ impl From<&str> for Stop {
 }
 
 impl Files {
+    /// Runs the engine over an FTP or FTPS login (PROTO-006). `label` names the host in messages. The integrity
+    /// rules are the same as for SFTP where FTP allows; where it doesn't, the results say so
+    /// ([`Verified::ByName`], [`Commit::Rename`], [`Event::NeedsDirectWrite`]).
+    pub fn start_ftp(
+        source: FtpSource,
+        label: impl Into<String>,
+        notify: impl Fn(Event) + Send + Sync + 'static,
+    ) -> Files {
+        Files::spawn(
+            Transport::Ftp(Box::new(source)),
+            label.into(),
+            Options::default(),
+            notify,
+        )
+    }
+
     pub fn start(remote: Remote, notify: impl Fn(Event) + Send + Sync + 'static) -> Files {
         let label = remote.label.clone();
         Files::spawn(Transport::Ssh(remote), label, Options::default(), notify)
@@ -932,10 +1011,30 @@ impl Files {
                     answer: None,
                     mode,
                     folder: None,
+                    direct: false,
                 }));
                 id
             })
             .collect()
+    }
+
+    /// Uploads one local **file** straight onto its final name in `remote_dir`, without a temporary file: only after
+    /// the user explicitly chose it in answer to [`Event::NeedsDirectWrite`] (R1 B6). The conflict policy still
+    /// applies to an existing file. Reported as [`Commit::Direct`]; if it fails or is cancelled half-way, the file on
+    /// the server may be incomplete and the message says so. Back ends that can always use a temporary file (SFTP)
+    /// refuse it.
+    pub fn upload_direct(&self, local: PathBuf, remote_dir: impl Into<String>) -> u64 {
+        let id = self.next_id(self.next_batch());
+        let _ = self.tx.send(Request::Transfer(TransferRequest::Upload {
+            id,
+            local,
+            remote_dir: remote_dir.into(),
+            answer: None,
+            mode: Mode::Copy,
+            folder: None,
+            direct: true,
+        }));
+        id
     }
 
     /// Cancels a queued or running transfer (or one waiting on a conflict): it ends with `TransferCancelled` and
@@ -1012,6 +1111,8 @@ enum Link {
         closed: BoxFuture<'static, String>,
         eof: tokio::sync::oneshot::Receiver<()>,
     },
+    /// Nothing to watch (FTP: an idle connection is not polled, M12; a dropped one is noticed on the next operation).
+    Never,
 }
 
 impl Link {
@@ -1027,6 +1128,7 @@ impl Link {
                 reason = closed => format!("the SSH connection ended ({reason})"),
                 _ = eof => "the SFTP channel closed; the terminal keeps working".to_string(),
             },
+            Link::Never => std::future::pending().await,
         }
     }
 
@@ -1157,6 +1259,12 @@ async fn open_transport(
                 }
             };
         }
+        Transport::Ftp(_) => {
+            notify(Event::Unavailable {
+                reason: "an FTP login has no SFTP subsystem".into(),
+            });
+            return None;
+        }
         #[cfg(test)]
         Transport::Local(server) => {
             let mut c = tokio::process::Command::new(server);
@@ -1197,6 +1305,10 @@ async fn worker(
     notify: &(dyn Fn(Event) + Send + Sync),
     control: &Control,
 ) {
+    let transport = match transport {
+        Transport::Ftp(source) => return ftp_worker(*source, options, rx, notify, control).await,
+        t => t,
+    };
     let Some((mut link, stream)) = open_transport(&transport, &rx, notify).await else {
         return;
     };
@@ -1235,6 +1347,38 @@ async fn worker(
     .await;
     fs.close().await;
     link.shutdown().await;
+}
+
+/// The FTP/FTPS worker: one login (FTP_COMMANDER_R1 step 3), then the same request loop and integrity layer.
+async fn ftp_worker(
+    source: FtpSource,
+    options: Options,
+    mut rx: mpsc::UnboundedReceiver<Request>,
+    notify: &(dyn Fn(Event) + Send + Sync),
+    control: &Control,
+) {
+    let fs = match ftp::FtpFs::connect(source).await {
+        Ok(fs) => fs,
+        Err(reason) => {
+            notify(Event::Unavailable { reason });
+            return;
+        }
+    };
+    notify(Event::Ready {
+        home: fs.home().to_string(),
+    });
+    let mut link = Link::Never;
+    serve(
+        &fs,
+        options,
+        &mut rx,
+        notify,
+        control,
+        &mut link,
+        std::future::ready(None),
+    )
+    .await;
+    fs.close().await;
 }
 
 /// Step 3: serves requests on back end `fs` until the UI drops the handle or the connection ends. Transfers run in their
@@ -1326,7 +1470,7 @@ async fn serve<F: RemoteFs>(
                     Link::Child(child) => {
                         let _ = child.start_kill();
                     }
-                    Link::Stream { .. } => {
+                    Link::Stream { .. } | Link::Never => {
                         ended.set(true);
                         notify(Event::Unavailable {
                             reason: "the SSH connection ended (killed by the test)".into(),
@@ -1401,6 +1545,7 @@ async fn run_helper(
             };
             c
         }
+        Transport::Ftp(_) => return Err("FTP can't run commands".into()),
         Transport::Channels(ch) => {
             let argv = match helper {
                 Helper::Hostname => vec!["hostname".to_string()],
@@ -2037,13 +2182,21 @@ async fn verify_checksum<F: RemoteFs>(
 
 /// 96 random bits as hex, for temporary names nobody else can predict or share (B1).
 fn random_tag() -> String {
-    let mut b = [0u8; 12];
+    random_hex::<12>()
+}
+
+/// `N` random bytes as hex.
+fn random_hex<const N: usize>() -> String {
+    let mut b = [0u8; N];
     if getrandom::fill(&mut b).is_err() {
         // Uniqueness still holds (exclusive create + retry); only unpredictability is lost.
         let t = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        b[..12].copy_from_slice(&t.to_le_bytes()[..12]);
+            .map_or(0, |d| d.as_nanos())
+            .to_le_bytes();
+        for (i, x) in b.iter_mut().enumerate() {
+            *x = t[i % t.len()];
+        }
     }
     hex(&b)
 }
@@ -2065,8 +2218,11 @@ pub fn is_temp_name(name: &str) -> bool {
     else {
         return false;
     };
+    // 96-bit tags (SFTP, local) and 128-bit tags (FTP, no exclusive create).
     stem.rsplit_once(".myxterm-").is_some_and(|(base, tag)| {
-        !base.is_empty() && tag.len() == 24 && tag.bytes().all(|b| b.is_ascii_hexdigit())
+        !base.is_empty()
+            && (tag.len() == 24 || tag.len() == 32)
+            && tag.bytes().all(|b| b.is_ascii_hexdigit())
     })
 }
 
@@ -2129,6 +2285,9 @@ async fn create_remote_part<F: RemoteFs>(
     dir: &str,
     name: &str,
 ) -> Result<(String, F::Handle), String> {
+    if !fs.caps().exclusive_create {
+        return create_remote_part_probed(fs, dir, name).await;
+    }
     let mut last = String::new();
     for _ in 0..8 {
         let part = join_remote(dir, &part_name(name)).ok_or("invalid file name")?;
@@ -2144,6 +2303,31 @@ async fn create_remote_part<F: RemoteFs>(
                     )),
                 };
             }
+            Err(e) => last = format!("couldn't create {part}: {e}"),
+        }
+    }
+    Err(last)
+}
+
+/// Without exclusive create (FTP): a 128-bit random name, probed free right before the upload starts. Only a "not
+/// found" answer counts as free, never "couldn't check". There is no O_EXCL, so the name's unpredictability is the
+/// protection (R1 Q1: "practically equal"); the file is checked by name once written.
+async fn create_remote_part_probed<F: RemoteFs>(
+    fs: &F,
+    dir: &str,
+    name: &str,
+) -> Result<(String, F::Handle), String> {
+    let mut last = String::new();
+    for _ in 0..8 {
+        let tagged = format!(".{name}.myxterm-{}{PART_SUFFIX}", random_hex::<16>());
+        let part = join_remote(dir, &tagged).ok_or("invalid file name")?;
+        match fs.lstat(&part).await {
+            Ok(_) => continue,
+            Err(e) if e.kind == ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("couldn't check {part}: {e}")),
+        }
+        match fs.create_temp(&part).await {
+            Ok(f) => return Ok((part, f)),
             Err(e) => last = format!("couldn't create {part}: {e}"),
         }
     }
@@ -2279,6 +2463,8 @@ struct CommitError {
     keep_part: bool,
     /// The free name was taken in the meantime (nothing was replaced): the caller decides again.
     appeared: bool,
+    /// The server can't rename at all: only an explicitly chosen in-place write onto this target can upload (B6).
+    direct: Option<String>,
 }
 
 impl CommitError {
@@ -2287,6 +2473,16 @@ impl CommitError {
             message,
             keep_part: false,
             appeared: true,
+            direct: None,
+        }
+    }
+
+    fn needs_direct(target: &str, message: String) -> CommitError {
+        CommitError {
+            message,
+            keep_part: false,
+            appeared: false,
+            direct: Some(target.to_string()),
         }
     }
 }
@@ -2297,13 +2493,19 @@ impl From<String> for CommitError {
             message,
             keep_part: false,
             appeared: false,
+            direct: None,
         }
     }
 }
 
 impl From<CommitError> for Stop {
     fn from(e: CommitError) -> Stop {
-        if e.keep_part {
+        if let Some(target) = e.direct {
+            Stop::NeedsDirect {
+                target,
+                reason: e.message,
+            }
+        } else if e.keep_part {
             Stop::FailedKeep(e.message)
         } else {
             Stop::Failed(e.message)
@@ -2338,15 +2540,52 @@ async fn commit_remote<F: RemoteFs>(
                 }
             }
         }
-        if fs.lstat(target).await.is_ok() {
-            return Err(CommitError::appeared(format!(
-                "{target} appeared during the upload; it was not replaced"
-            )));
+        if caps.lstat {
+            if fs.lstat(target).await.is_ok() {
+                return Err(CommitError::appeared(format!(
+                    "{target} appeared during the upload; it was not replaced"
+                )));
+            }
+        } else {
+            // Without lstat (FTP) only "not found" means free; "couldn't check" never does.
+            match fs.lstat(target).await {
+                Ok(_) => {
+                    return Err(CommitError::appeared(format!(
+                        "{target} appeared during the upload; it was not replaced"
+                    )));
+                }
+                Err(e) if e.kind == ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err(format!(
+                        "couldn't check {target} before moving the upload into place: {e}"
+                    )
+                    .into());
+                }
+            }
         }
-        fs.rename(part, target)
-            .await
-            .map_err(|e| format!("couldn't move the upload into place at {target}: {e}"))?;
+        if let Err(e) = fs.rename(part, target).await {
+            let message = format!("couldn't move the upload into place at {target}: {e}");
+            return Err(if e.kind == ErrorKind::Unsupported {
+                CommitError::needs_direct(target, message)
+            } else {
+                message.into()
+            });
+        }
         return Ok(Commit::Rename);
+    }
+    if !caps.atomic_replace {
+        // One rename over the old file where the server allows it (not claimed atomic).
+        match fs.commit_replace(part, target).await {
+            Ok(true) => return Ok(Commit::RenameOver),
+            Ok(false) => {} // refused over an existing file: the old one is put aside instead
+            Err(e) if e.kind == ErrorKind::Unsupported => {
+                return Err(CommitError::needs_direct(
+                    target,
+                    format!("couldn't replace {target}: {e}"),
+                ));
+            }
+            Err(e) => return Err(format!("couldn't replace {target}: {e}").into()),
+        }
     }
     if ctx.options.posix_rename && caps.atomic_replace {
         match fs.commit_replace(part, target).await {
@@ -2398,6 +2637,7 @@ async fn commit_remote<F: RemoteFs>(
                 .into()),
                 // M2: the real state, and the upload is kept (it may be the only copy of the new data).
                 Err(e2) => Err(CommitError {
+                    direct: None,
                     message: format!(
                         "couldn't replace {target}: {e}; putting the old file back failed too ({e2}). \
                          The old file is at {aside} and the upload at {part}; nothing was deleted"
@@ -2645,6 +2885,17 @@ async fn download<F: RemoteFs>(
     })
 }
 
+/// How an upload is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UploadKind {
+    /// A file the user picked: temporary file, verify, commit.
+    File,
+    /// A file of a folder transfer: the same, and links are never followed (`strict`).
+    InFolder,
+    /// Straight onto the final name, only when the user chose it (R1 B6).
+    InPlace,
+}
+
 async fn upload<F: RemoteFs>(
     ctx: &Ctx<'_, F>,
     local: &Path,
@@ -2652,10 +2903,13 @@ async fn upload<F: RemoteFs>(
     id: u64,
     name: &str,
     answer: Option<Given>,
-    strict: bool,
+    kind: UploadKind,
 ) -> Result<Done, Stop> {
     use sha2::Digest;
     let fs = ctx.fs;
+    let caps = fs.caps();
+    let strict = kind == UploadKind::InFolder;
+    let direct = kind == UploadKind::InPlace;
     let mut target = join_remote(remote_dir, name).ok_or("invalid file name")?;
     let mut dir = remote_dir.to_string();
     let meta = if strict {
@@ -2677,6 +2931,19 @@ async fn upload<F: RemoteFs>(
     };
     if meta.is_dir() {
         return Err("a folder is copied as a folder transfer, not as a file".into());
+    }
+    if direct && caps.exclusive_create {
+        return Err(
+            "in-place writes are only offered for servers that can't take a temporary file; this one can".into(),
+        );
+    }
+    // B6: never fall back to writing over the final name on our own; stop before anything is written.
+    if !direct && caps.noclobber_commit == NoclobberCommit::None {
+        return Err(Stop::NeedsDirect {
+            target,
+            reason: "the server can't rename files, so the upload can't be written to a temporary name first"
+                .into(),
+        });
     }
     let mut replace = false;
     let mut approved: Approved = None;
@@ -2731,6 +2998,15 @@ async fn upload<F: RemoteFs>(
     let mut src = tokio::fs::File::open(local)
         .await
         .map_err(|e| e.to_string())?;
+    if direct {
+        let source = Source {
+            local,
+            total,
+            mtime: local_mtime,
+            mode,
+        };
+        return upload_in_place(ctx, &mut src, source, target, approved, id, name).await;
+    }
     let (part, mut dst) = create_remote_part(fs, &dir, &basename(&target)).await?;
     let result: Result<(Verified, Commit), Stop> = async {
         let mut hasher = ctx
@@ -2778,6 +3054,12 @@ async fn upload<F: RemoteFs>(
         }
         let local_hash = hasher.map(|h| hex(&h.finalize()));
         let verified = verify_checksum(ctx, local_hash, &part, total, id).await?;
+        // Without handles the checks above went by name: say so (R1 Q1).
+        let verified = if caps.verify_by_handle {
+            verified
+        } else {
+            verified.by_name()
+        };
         // M1: replace only the file the user approved; ask again if it changed or appeared meanwhile (also when it
         // appears in the instant before the no-clobber commit, which then refuses).
         for attempt in 0.. {
@@ -2834,6 +3116,91 @@ async fn upload<F: RemoteFs>(
                 let _ = fs.remove(&part).await;
             }
             Err(e)
+        }
+    }
+}
+
+/// The local file of an upload, as it was checked before the transfer started.
+struct Source<'p> {
+    local: &'p Path,
+    total: u64,
+    mtime: Option<u32>,
+    mode: Option<u32>,
+}
+
+/// R1 B6, only when the user chose it: writes straight onto `target` (no temporary file), then verifies by name.
+/// Nothing here ever deletes: if the write fails or is cancelled half-way, `target` may be incomplete and the message
+/// says so (the old file is gone either way).
+async fn upload_in_place<F: RemoteFs>(
+    ctx: &Ctx<'_, F>,
+    src: &mut tokio::fs::File,
+    source: Source<'_>,
+    target: String,
+    approved: Approved,
+    id: u64,
+    name: &str,
+) -> Result<Done, Stop> {
+    use sha2::Digest;
+    let fs = ctx.fs;
+    let total = source.total;
+    // The approved state must still hold right before the old file is overwritten.
+    if !same_state(remote_state(fs, &target).await, approved) {
+        return Err(format!("{target} changed since it was checked; nothing was written").into());
+    }
+    let mut dst = fs
+        .create_direct(&target)
+        .await
+        .map_err(|e| format!("couldn't write {target}: {e}"))?;
+    let result: Result<Verified, Stop> = async {
+        let mut hasher = ctx
+            .control
+            .checksum
+            .load(Ordering::Relaxed)
+            .then(sha2::Sha256::new);
+        let done = pump(ctx, src, &mut dst, id, name, total, hasher.as_mut()).await?;
+        dst.flush().await.map_err(|e| e.to_string())?;
+        let after = tokio::fs::metadata(source.local)
+            .await
+            .map_err(|e| e.to_string())?;
+        if done != total || after.len() != total || mtime_secs(&after) != source.mtime {
+            return Err("the local file changed during the upload".into());
+        }
+        let written = fs.finish(&mut dst).await.map_err(|e| e.to_string())?;
+        if written != total {
+            return Err(format!("size mismatch on the server: {written} of {total} bytes").into());
+        }
+        let seal = Seal {
+            mtime: source.mtime,
+            mode: source.mode,
+            owner: None,
+        };
+        fs.seal(&mut dst, &target, seal)
+            .await
+            .map_err(|e| e.to_string())?;
+        let local_hash = hasher.map(|h| hex(&h.finalize()));
+        Ok(verify_checksum(ctx, local_hash, &target, total, id)
+            .await?
+            .by_name())
+    }
+    .await;
+    match result {
+        Ok(verified) => Ok(Done {
+            at: target,
+            bytes: total,
+            verified,
+            commit: Commit::Direct,
+            source: (total, source.mtime),
+        }),
+        Err(e) => {
+            fs.abort(&mut dst).await;
+            let why = match e {
+                Stop::Cancelled => "cancelled".to_string(),
+                Stop::Failed(m) | Stop::FailedKeep(m) => m,
+                other => return Err(other),
+            };
+            Err(Stop::Failed(format!(
+                "{why}; {target} was being written in place and may now be incomplete"
+            )))
         }
     }
 }

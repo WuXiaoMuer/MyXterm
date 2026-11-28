@@ -39,6 +39,7 @@ pub use error::Error;
 pub use feat::{Caps, Features, HashCap, NoclobberCommit};
 pub use listing::{
     ApproxTime, Entry, EntryKind, ListSource, Listing, Modified, RemoteName, Timestamp,
+    format_time14,
 };
 pub use session::{Session, Transfer, join};
 pub use tls::{CertInfo, CertPin, Trust, fingerprint_hex, sha256_fingerprint};
