@@ -86,7 +86,16 @@ pub struct TextInput {
     masked: bool,
     /// No box of its own: the caller draws the field (search fields with an icon and a clear button).
     bare: bool,
+    /// Text size in px (13 everywhere except the palette's 15 px input row, R3 P2).
+    text_px: f32,
+    /// Focus arrived by keyboard: draw the 2 px ring as well as the accent border (DES-007 §5: the ring is for
+    /// keyboard focus; a click or an automatic focus shows the 1 px accent border only, R3 C5).
+    ring: bool,
+    was_focused: bool,
 }
+
+/// Gap between the caret and the placeholder's first glyph (R3 P9: the caret must not sit on the "T" of "Type").
+const PLACEHOLDER_INSET: f32 = 4.0;
 
 impl TextInput {
     fn left(&mut self, _: &Left, window: &mut Window, cx: &mut Context<Self>) {
@@ -694,8 +703,14 @@ impl Element for TextElement {
         let Some(line) = prepaint.line.take() else {
             return;
         };
+        // The placeholder starts a few px right of the caret so the caret never covers its first glyph (R3 P9).
+        let origin = if self.input.read(cx).content.is_empty() {
+            point(bounds.origin.x + px(PLACEHOLDER_INSET), bounds.origin.y)
+        } else {
+            bounds.origin
+        };
         let _ = line.paint(
-            bounds.origin,
+            origin,
             window.line_height(),
             gpui::TextAlign::Left,
             None,
@@ -735,12 +750,21 @@ impl TextInput {
             first_line_paste: false,
             masked: false,
             bare: false,
+            text_px: size::UI_TEXT,
+            ring: false,
+            was_focused: false,
         }
     }
 
     /// Text, caret and selection only; the parent draws the box and its focus state.
     pub fn bare(mut self) -> Self {
         self.bare = true;
+        self
+    }
+
+    /// Text size in px (default 13).
+    pub fn text_px(mut self, px: f32) -> Self {
+        self.text_px = px;
         self
     }
 
@@ -795,6 +819,11 @@ impl TextInput {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus_handle.is_focused(window);
+        if focused && !self.was_focused {
+            self.ring = window.last_input_was_keyboard();
+        }
+        self.was_focused = focused;
+        let ring = focused && self.ring;
         div()
             .flex()
             .items_center()
@@ -821,9 +850,9 @@ impl Render for TextInput {
             .w_full()
             .when(self.bare, |d| d.h_full())
             // DES-007 §5.6: inset fill, 3:1 border (it's an input), accent border + soft glow when focused.
-            .when(!self.bare, |d| self.boxed(d, focused))
-            .text_size(px(size::UI_TEXT))
-            .line_height(px(18.0))
+            .when(!self.bare, |d| self.boxed(d, focused, ring))
+            .text_size(px(self.text_px))
+            .line_height(px((self.text_px + 5.0).round()))
             .text_color(c(color::TEXT))
             // Placeholders are prose: UI font even in mono fields (a mono placeholder looks like a filled value).
             .when(self.mono && !self.content.is_empty(), |d| {
@@ -835,7 +864,7 @@ impl Render for TextInput {
 }
 
 impl TextInput {
-    fn boxed(&self, d: gpui::Div, focused: bool) -> gpui::Div {
+    fn boxed(&self, d: gpui::Div, focused: bool, ring: bool) -> gpui::Div {
         d.h(px(30.0))
             .px(px(10.0))
             .rounded(px(size::R_MD))
@@ -853,7 +882,7 @@ impl TextInput {
             .when(!focused, |d| {
                 d.hover(|s| s.border_color(c(color::TEXT_TERTIARY)))
             })
-            .when(focused, |d| {
+            .when(ring, |d| {
                 d.shadow(vec![gpui::BoxShadow {
                     color: gpui::Hsla {
                         a: 0.35,
