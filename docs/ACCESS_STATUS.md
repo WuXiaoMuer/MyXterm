@@ -30,7 +30,7 @@ recommended option for each open decision. The owner can reverse any of these at
 | 3 | Screen-reader scope | **Reopened by ARCH-001:** decided after bake-off gate 3. If only one platform passes, **Windows (NVDA) first**, since MobaXterm migrants are Windows users. Design: accessible buffer view + coalesced announcements | Claude (autonomy grant) + Fable |
 | 4 | Update checks | **Ask on first run**; undecided = no network calls | Claude (autonomy grant, Fable DES-002) |
 | 5 | Release signing | **Offline signing of `latest.json` by the owner** (one step per release); isolated-CI fallback documented | Claude (autonomy grant); needs owner action at first release |
-| 6 | Repo visibility | **Stays private** until the owner chooses to publish (publishing is never done autonomously). CI stays lean meanwhile: Linux on every PR, macOS/Windows on `main` and labelled PRs | Claude (autonomy grant) |
+| 6 | Repo visibility | **Public since 2026-11-28** (owner: "do the repo public"). Same day: `main` protected (no force-push, no deletion, PR required, checks `ubuntu-24.04`, `cargo-deny`, `secrets` required, admins not enforced so the owner can still merge alone), GitHub secret scanning + push protection, private vulnerability reporting, Dependabot alerts and security updates. History not rewritten (the `174c603` build-output paths stay visible) | Owner |
 | 7 | Trademark | **Deferred to T13.4**; mitigations in NAME_CHECK.md apply now | Claude (autonomy grant) |
 | 8 | About wording | "Free and open source forever" | Owner |
 | 9 | Palette shortcut / concept method | Ctrl+Shift+K; three configurations of one skeleton | Owner |
@@ -45,19 +45,9 @@ recommended option for each open decision. The owner can reverse any of these at
 | 18 | VNC lab target | Owner named a lab VNC display (address kept out of the repo). Verified 2026-11-28: MyXterm VNC session → Screen Sharing password prompt. Claude never types the VNC password; the owner signs in | Owner |
 
 ## Pending owner actions (Claude can't do these: they cost money, publish, or need the owner's hands)
-- **2026-11-28: GitHub Actions stopped starting jobs** on `adramelech/MyXterm` (all workflows, from commit 8cda239 on):
-  "The job was not started because recent account payments have failed or your spending limit needs to be
-  increased" (Settings → Billing & plans). Private-repo minutes cost money, so this is the owner's call: fix the
-  payment / raise the spending limit, or make the repo public (free minutes; also the owner's decision). Until then
-  CI (Windows/Linux builds, cargo-deny, gitleaks in CI) doesn't run; the local `scripts/gate.sh` (macOS build, tests,
-  clippy, fmt, cargo-deny, gitleaks) keeps passing and is run before every commit.
+- ~~2026-11-28: GitHub Actions stopped starting jobs (billing)~~: resolved the same day by making the repo public (free minutes).
 - Generate and hold the update-signing root and release keys (needed at T4.4 / first release).
-- **Make the repository public** (owner chose this on 2026-11-28 to unblock CI): GitHub → Settings → General → Danger Zone →
-  Change visibility. Pre-public audit (Claude, 2026-11-28, all 119 commits): gitleaks finds no leaks; no private key blocks
-  outside build output; no lab addresses (Tailscale 100.64/10), lab host names or tailnet names anywhere in history;
-  author identity is the GitHub noreply address. One privacy nit: the build output in `174c603` (see the history-rewrite
-  item below) contains absolute paths with the macOS account name (`/Users/<name>/…`). Harmless, but visible once public;
-  rewrite history first if that matters.
+- ~~Make the repository public~~: done 2026-11-28 (see Decision 6). The GitHub Actions billing block no longer applies to a public repo.
 - Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
 - Provide a Windows machine or VM (for manual Windows checks and MobaXterm Home Edition comparisons) when available.
 - Keep myxterm.org auto-renew on (expires 2027-11-27).

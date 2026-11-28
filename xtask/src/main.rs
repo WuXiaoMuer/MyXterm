@@ -71,9 +71,14 @@ fn report(outcome: Result<String, String>) -> ExitCode {
     }
 }
 
-/// The repository root is the parent of the `xtask` crate directory.
+/// The repository root is the parent of the `xtask` crate directory. `cargo run` sets `CARGO_MANIFEST_DIR` for the
+/// process, so the checkout that runs the command wins over the path baked in at compile time (a binary shared
+/// between worktrees through one target directory once read another worktree's files).
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    let manifest = std::env::var_os("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    Path::new(&manifest)
         .parent()
         .expect("xtask lives inside the repository")
         .to_path_buf()
