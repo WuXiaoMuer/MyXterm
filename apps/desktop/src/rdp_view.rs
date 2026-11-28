@@ -544,6 +544,11 @@ impl RdpView {
             }
         });
         let blur = cx.on_blur(&focus, window, |this, _, cx| this.release_keyboard(cx));
+        // Opening the tab, switching to it or clicking the pane focuses the view itself; while the sign-in card is
+        // up, hand that focus to the field the user types next, so typing never goes nowhere (lab finding).
+        let to_field = cx.on_focus(&focus, window, |this, window, cx| {
+            this.focus_card_field(window, cx)
+        });
         RdpView {
             entry: entry.clone(),
             host,
@@ -590,7 +595,7 @@ impl RdpView {
             wake: tx,
             _wake_task: wake_task,
             _drain_task: drain_task,
-            _subs: vec![intercept, blur],
+            _subs: vec![intercept, blur, to_field],
         }
     }
 
@@ -860,6 +865,23 @@ impl RdpView {
     }
 
     /// Whether the card offers "Remember this password": a saved session, NLA, typed password.
+    /// While the card is shown: the password field when a user name is filled in and a typed password is needed,
+    /// else the user name field. With a saved credential ticked nothing needs typing, so focus stays on the
+    /// view and Enter connects.
+    fn focus_card_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !matches!(self.phase, Phase::Card) {
+            return;
+        }
+        let saved = self.use_credential && self.credential.is_some();
+        if self.user.read(cx).text().trim().is_empty() {
+            let h = self.user.read(cx).focus_handle(cx);
+            window.focus(&h, cx);
+        } else if !saved {
+            let h = self.password.read(cx).focus_handle(cx);
+            window.focus(&h, cx);
+        }
+    }
+
     fn can_remember(&self) -> bool {
         self.saved && !self.tls_only && !(self.use_credential && self.credential.is_some())
     }
