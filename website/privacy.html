@@ -74,7 +74,7 @@
         <li><strong>No telemetry, no account, no cloud service.</strong> It works offline.</li>
         <li>It connects only where you tell it to: your SSH, Telnet, serial, mosh, RDP/VNC sessions, tunnels and network tools.</li>
         <li>Your sessions and settings stay in a local folder on your computer; secrets are stored only in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service).</li>
-        <li>A check for new versions is planned. It will ask for your consent first, then read signed release metadata from GitHub with no tracking (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>).</li>
+        <li>The check for new versions asks for your consent first and makes no network connection until you answer. Once on, it reads two small signed files (<code>latest.json</code> and its signature) from GitHub, or from myxterm.org if GitHub has none: no cookies, no identifiers, no version or system details, a generic user agent. GitHub sees your IP address, as with any download. It can be turned off at any time, and organisations can point it at their own mirror (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). Until the project's signing keys exist, released builds make no update check at all.</li>
       </ul>
 
       <h2 id="contact">Questions</h2>

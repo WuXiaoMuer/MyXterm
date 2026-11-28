@@ -1,0 +1,114 @@
+# Signs a release's update metadata (UPD-001, docs/release/UPDATE_KEYS.md). The OWNER decides whether signing
+# happens in CI at all: the recommended path is signing latest.json offline with minisign and uploading
+# latest.json.minisig by hand. This workflow is the fallback the design allows: started by hand only, no build steps,
+# no third-party actions, in the `update-signing` environment (the owner adds a required reviewer to it), with the
+# release key in the repository secrets UPDATE_SIGNING_KEY (the minisign secret key file's text) and
+# UPDATE_SIGNING_PASSWORD. Without those secrets it does nothing and says so.
+name: update-sign
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose latest.json to sign (for example v0.5.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-sign-${{ inputs.tag }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sign:
+    name: Sign latest.json of ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: update-signing
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      HAS_KEY: ${{ secrets.UPDATE_SIGNING_KEY != '' && secrets.UPDATE_SIGNING_PASSWORD != '' }}
+    steps:
+      - name: Signing keys configured?
+        id: keys
+        run: |
+          if [[ "$HAS_KEY" != "true" ]]; then
+            echo "::notice title=Update signing not configured::No UPDATE_SIGNING_KEY / UPDATE_SIGNING_PASSWORD secrets. Nothing was signed. See docs/release/UPDATE_KEYS.md (or sign offline and upload latest.json.minisig by hand)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$TAG' is not a release tag (v<major>.<minor>.<patch>[-pre])"; exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          sparse-checkout: crates/update/keys
+      - name: minisign (Ubuntu archive)
+        if: steps.keys.outputs.ready == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends minisign
+          minisign -v
+      - name: Fetch latest.json and SHA256SUMS of the release
+        if: steps.keys.outputs.ready == 'true'
+        run: |
+          mkdir work
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir work --pattern latest.json --pattern SHA256SUMS
+          ls -l work
+      - name: Cross-check every target hash against SHA256SUMS
+        if: steps.keys.outputs.ready == 'true'
+        run: |
+          cd work
+          # Each target's sha256 + file name must be a line of SHA256SUMS (the files CI built and hashed).
+          python3 -I - <<'PY'
+          import json, sys
+          meta = json.load(open("latest.json"))
+          sums = {}
+          for line in open("SHA256SUMS"):
+              h, name = line.split(None, 1)
+              sums[name.strip().lstrip("*")] = h
+          bad = []
+          for tid, t in meta["targets"].items():
+              name = t["url"].rsplit("/", 1)[-1]
+              if sums.get(name) != t["sha256"]:
+                  bad.append(f"{tid}: {name}")
+          if bad:
+              print("hash mismatch:", *bad, sep="\n  ")
+              sys.exit(1)
+          print(f"{len(meta['targets'])} targets match SHA256SUMS; version {meta['version']}, channel {meta['channel']}")
+          PY
+      - name: Sign
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_PASSWORD: ${{ secrets.UPDATE_SIGNING_PASSWORD }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/release.key"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$UPDATE_SIGNING_PASSWORD" | minisign -S -s "$key" -m work/latest.json \
+            -t "myxterm latest.json $TAG" -x work/latest.json.minisig
+          rm -f "$key"
+      - name: Verify with the public key in the repository
+        if: steps.keys.outputs.ready == 'true'
+        run: |
+          pub=crates/update/keys/release.pub
+          if ! grep -q '^RW' "$pub"; then
+            echo "::error::$pub holds no key yet: add the release public key first (docs/release/UPDATE_KEYS.md)"; exit 1
+          fi
+          minisign -V -p "$pub" -m work/latest.json -x work/latest.json.minisig
+      - name: Upload latest.json.minisig to the release
+        if: steps.keys.outputs.ready == 'true'
+        run: gh release upload "$TAG" work/latest.json.minisig --repo "$GITHUB_REPOSITORY" --clobber

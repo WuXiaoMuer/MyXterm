@@ -118,7 +118,7 @@ area = "app"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3: Hosts tab first-run state with import / ~/.ssh/config / new host / local tiles; no update consent or import auto-detection yet"
+notes = "v0.3: Hosts tab first-run state with import / ~/.ssh/config / new host / local tiles. 2026-11-28: update consent strip (Turn on / Keep off / Details; launches 1 and 5; never takes focus; DEB/RPM/Flatpak/policy never ask). No import auto-detection yet."
 source = "DES-001 R1 §2.45; DES-002 §5.1"
 acceptance = '''
 1. A fresh profile shows the first-run screen with Connect, Local terminal, Import MobaXterm, Import OpenSSH config, Create workspace and Shortcuts; no account, sign-in or e-mail field exists anywhere in the first-run flow (UI tree assertion); the optional tour is skippable in 1 step. [all]
@@ -199,7 +199,7 @@ acceptance = '''
 4. Preset and chrome level are orthogonal: all 5x3 preset/chrome combinations can be applied and render without layout errors (visual-regression matrix). [all]
 Regression requirements: REG-015
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-11-28 (feature/updater): journaled swap (atomic folder exchange on macOS/Linux), kill-at-every-step test, two failed starts -> rollback with session-store snapshot (state-machine test with real files), 14-day revert (clock-mocked), truncated download + Range resume, restart sheet (Enter always = install when I quit; repeat-Enter test), MSI after quit via msiexec, Windows swap helper. Not verified: a real update of an installed app on any OS (no signed release exists), macOS Gatekeeper/translocation on a clean machine, the Windows helper and MSI path (compiled and unit-tested only), AppImage replacement; post-update audit (no services/agents) not automated; sessions restored as cold tabs not implemented (tabs are not restored at all yet)."
 
 [[feature]]
 id = "APP-011"
@@ -223,8 +223,9 @@ id = "UPD-001"
 name = "Update checker: consent, signed metadata (two-key), mirrors, no tracking"
 area = "update"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "2026-11-28 (feature/updater): crates/update + Updates tab. Tested (local HTTPS fake server, macOS): signature valid/invalid/missing, rotation rules, expired/clock, downgrade/channel, wrong-target hash, mirror no-fallback, redirect allow-list + 3 hops, 64 KB cap, 10 s deadline (shortened in test), request headers, rate limit, proxy CONNECT + 407, untrusted cert, 1 h floor under a crash loop, backoff, manual 1/min, consent strip launches 1/5, zero sockets before consent (sentinel proxy socket + connect counter, crate level, not the whole app), Flatpak symbol scan (cargo xtask flatpak-symbols, positive control). Not done: no signing keys yet (owner: docs/release/UPDATE_KEYS.md), so every build reports 'not configured'; cold-start budget with updates on not measured; process-level socket test of the app (strace/dtrace) not done; build-age notice not built; PAC/WPAD/SOCKS proxies unsupported; Windows/Linux checked only by CI, not by hand."
 mobaxterm = "both"
 source = "docs/architecture/UPDATE_SYSTEM.md; M04 T4.4"
 acceptance = '''
@@ -242,8 +243,8 @@ id = "UPD-002"
 name = "Update installer: swap at quit, snapshot + auto-rollback, 14-day revert"
 area = "update"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 source = "docs/architecture/UPDATE_SYSTEM.md; M13 T13.3"
 acceptance = '''
 1. Kill during download, verify, stage and swap: the old install stays intact and launchable; nothing of the old install is removed before the new one's SHA-256 and signature chain verify; a truncated download resumes (REG-052, REG-024). [all]

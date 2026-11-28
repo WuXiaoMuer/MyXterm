@@ -61,6 +61,9 @@ jobs:
         run: cargo nextest run --workspace --locked --no-fail-fast
       - name: Status page is current
         run: cargo xtask status --check
+      # UPD-001: a build without the update checker (the Flatpak build) contains none of its symbols.
+      - name: Flatpak build has no update-checker symbol
+        run: cargo xtask flatpak-symbols
       - name: Build the desktop app (fast profile)
         run: cargo build --profile fast -p myxterm-desktop --locked
       - name: Launch smoke check
