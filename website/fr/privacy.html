@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confidentialité | MyXterm</title>
+  <meta data-i18n="fact" name="description" content="MyXterm&nbsp;: ni télémétrie ni compte. Google Analytics uniquement avec votre accord&nbsp;; sinon, aucun cookie et seule la liste des versions est lue sur GitHub.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/fr/privacy">
+  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Confidentialité | MyXterm">
+  <meta property="og:description" content="MyXterm&nbsp;: ni télémétrie ni compte. Google Analytics uniquement avec votre accord&nbsp;; sinon, aucun cookie et seule la liste des versions est lue sur GitHub.">
+  <meta property="og:url" content="https://myxterm.org/fr/privacy">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="La page Hosts de MyXterm avec des fiches d’hôtes étiquetées PROD, STG et LAB (données de démonstration fictives).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Confidentialité | MyXterm">
+  <meta name="twitter:description" content="MyXterm&nbsp;: ni télémétrie ni compte. Google Analytics uniquement avec votre accord&nbsp;; sinon, aucun cookie et seule la liste des versions est lue sur GitHub.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <meta name="robots" content="noindex">
+  <script type="application/json" id="ui-strings">{"consent_label": "Consentement à l’analyse d’audience", "consent_text": "Ce site peut-il utiliser Google Analytics pour compter les visites ? Cela dépose des cookies et envoie les pages vues à Google. Rien n’est chargé si vous n’acceptez pas.", "consent_privacy": "Confidentialité", "consent_privacy_href": "/fr/privacy#analytics", "consent_accept": "Accepter", "consent_decline": "Refuser"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/fr/">MyXterm</a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul>
+          <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+          <li><a href="/fr/faq">FAQ</a></li>
+          <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><a class="lang-link" href="/privacy" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/privacy" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/fr/download">Télécharger</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais.</p>
+      <article class="doc">
+      <h1>Confidentialité</h1>
+      
+      <p data-i18n="fact" class="lede">En bref&nbsp;: l’application MyXterm n’a ni télémétrie ni compte. Ce site n’utilise Google Analytics que si vous l’acceptez&nbsp;; d’ici là, il ne dépose aucun cookie et ne charge rien depuis d’autres sites.</p>
+
+      <h2 id="site">Ce site</h2>
+      <ul data-i18n="fact">
+        <li><strong>Rien n’est chargé depuis d’autres sites tant que vous n’avez pas choisi.</strong> Chaque page, feuille de style, image et script est servi depuis <code>myxterm.org</code> même. Les seules exceptions sont la liste des versions de GitHub (voir plus bas) et Google Analytics, qui ne se charge qu’après un clic sur Accepter.</li>
+        <li><strong>En dehors de Google Analytics (seulement si vous l’acceptez), la seule requête vers un tiers</strong> est faite par votre navigateur sur la page de <a href="/fr/download">téléchargement</a>, les pages de téléchargement pour <a href="/fr/download-windows">Windows</a>, <a href="/fr/download-macos">macOS</a> et <a href="/fr/download-linux">Linux</a>, et la page des <a href="/releases" hreflang="en">versions&nbsp;<span class="en-mark">(en anglais)</span></a>&nbsp;: il demande à <code>api.github.com</code> la liste publique des versions de MyXterm. GitHub reçoit cette requête comme n’importe quelle autre (votre adresse IP et les informations de votre navigateur)&nbsp;; aucun cookie ni référent n’est envoyé avec elle. Son traitement par GitHub relève de la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>.</li>
+        <li>Ces pages conservent la liste des versions dans le <code>sessionStorage</code> de votre navigateur pendant 10 minutes, pour qu’un rechargement n’interroge pas GitHub à nouveau. Elle ne quitte jamais votre navigateur et disparaît à la fermeture de l’onglet.</li>
+        <li>Le site est hébergé sur Cloudflare Pages. Comme tout hébergeur web, Cloudflare traite les requêtes nécessaires pour servir les pages (par exemple l’adresse IP et l’URL demandée). En dehors de Google Analytics, facultatif et décrit ci-dessous, MyXterm n’ajoute aucun outil d’analyse d’audience.</li>
+        <li>Les liens vers GitHub (code source, tickets, discussions, fichiers des versions) mènent à github.com, où s’appliquent les règles propres à GitHub.</li>
+      </ul>
+
+      <h2 id="analytics">Google Analytics (facultatif)</h2>
+      <ul data-i18n="fact">
+        <li>Lors de votre première visite, un bandeau demande si ce site peut utiliser Google Analytics. <strong>Tant que vous n’avez pas cliqué sur Accepter, rien n’est demandé à Google et aucun cookie n’est déposé.</strong> Si votre navigateur envoie Global Privacy Control, le site le traite comme un refus et ne pose pas la question.</li>
+        <li>Si vous acceptez, votre navigateur charge le script de Google depuis <code>googletagmanager.com</code> et envoie les pages vues à Google Analytics&nbsp;: l’adresse de la page, la page de provenance, votre type de navigateur et d’appareil, la taille de l’écran, la langue et une localisation approximative déduite de votre adresse IP. Google Analytics dépose des cookies propriétaires (<code>_ga</code>, <code>_ga_*</code>) pour distinguer les visites répétées. Les signaux Google et la personnalisation des annonces sont désactivés.</li>
+        <li>Nous utilisons les rapports uniquement pour savoir quelles pages sont lues et comment les visiteurs trouvent le site. Google traite les données selon les <a href="https://policies.google.com/privacy">Règles de confidentialité de Google</a> et les conserve pendant la durée de conservation définie dans Google Analytics.</li>
+        <li>Votre choix est conservé dans le localStorage de votre navigateur, pas dans un cookie. Modifiez-le à tout moment avec les <button type="button" class="linkish" data-analytics-settings>paramètres d’analyse d’audience</button>&nbsp;; choisir Refuser supprime les cookies Google Analytics de ce site.</li>
+      </ul>
+      <h2 id="app">L’application MyXterm</h2>
+      <ul data-i18n="fact">
+        <li><strong>Pas de télémétrie, pas de compte, pas de service cloud.</strong> Elle fonctionne hors ligne.</li>
+        <li>Elle ne se connecte que là où vous le lui demandez&nbsp;: vos sessions SSH, Telnet, série, mosh, RDP/VNC, vos tunnels et vos outils réseau.</li>
+        <li>Vos sessions et réglages restent dans un dossier local de votre ordinateur&nbsp;; les secrets sont stockés uniquement dans le trousseau du système (Trousseau macOS, Gestionnaire d’identification Windows, Secret Service sous Linux).</li>
+        <li>Une vérification des nouvelles versions est prévue. Elle demandera d’abord votre consentement, puis lira sur GitHub des métadonnées de version signées, sans aucun pistage (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">conception du système de mise à jour</a>).</li>
+      </ul>
+
+      <h2 id="contact">Questions</h2>
+      <p data-i18n="fact">Posez vos questions dans <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> ou écrivez à <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuit et open source pour toujours. Sans compte. Sans télémétrie.</strong></p>
+      <div data-i18n="fact" class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/fr/download">Télécharger</a></li>
+            <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+            <li><a href="/fr/alternatives">Alternatives</a></li>
+            <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
+            <li><a href="/fr/faq">FAQ</a></li>
+            <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/docs/roadmap" hreflang="en">Feuille de route&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/docs/security" hreflang="en">Sécurité&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/privacy">Confidentialité</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Dépôt</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Tickets</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Langue">
+          <h2 class="footer-h">Langue</h2>
+          <ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/fr/privacy" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/ru/privacy" hreflang="ru" lang="ru">Русский</a></li></ul>
+          <p class="small lang-credits">Traduction en attente de relecture. Vous pouvez signaler une erreur de traduction dans un ticket sur GitHub : <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Sans votre consentement, ce site ne dépose aucun cookie et ne charge rien depuis d’autres sites. Google Analytics ne s’exécute que si vous l’acceptez&nbsp;; les pages de téléchargement et des versions interrogent l’API publique de GitHub pour obtenir la liste des versions (<a href="/fr/privacy">confidentialité</a>, <button type="button" class="linkish" data-analytics-settings>paramètres d’analyse d’audience</button>).</p>
+      <p>Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0)&nbsp;; l’icône Windows est une fenêtre générique dessinée pour ce site.</p>
+      <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
