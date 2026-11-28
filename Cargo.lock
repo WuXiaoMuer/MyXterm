@@ -3766,15 +3766,13 @@ dependencies = [
 name = "myxterm-ftp"
 version = "0.1.0"
 dependencies = [
+ "myxterm-tlstrust",
  "rcgen",
  "rustls",
- "rustls-platform-verifier",
- "sha2 0.10.9",
  "socket2",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
- "x509-parser",
  "zeroize",
 ]
 
@@ -3798,6 +3796,14 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "polling",
+]
+
+[[package]]
+name = "myxterm-rdp"
+version = "0.1.0"
+dependencies = [
+ "myxterm-tlstrust",
+ "zeroize",
 ]
 
 [[package]]
@@ -3869,6 +3875,17 @@ dependencies = [
  "alacritty_terminal",
  "memchr",
  "myxterm-pty-tap",
+]
+
+[[package]]
+name = "myxterm-tlstrust"
+version = "0.1.0"
+dependencies = [
+ "rcgen",
+ "rustls",
+ "rustls-platform-verifier",
+ "sha2 0.10.9",
+ "x509-parser",
 ]
 
 [[package]]
