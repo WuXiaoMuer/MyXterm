@@ -548,6 +548,7 @@ SITEMAP_PAGES = [
     ("download-linux", "download-linux.html"),
     ("mobaxterm-alternative", "mobaxterm-alternative.html"),
     ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
+    ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
     ("faq", "faq.html"),
     ("news", "news.html"),
     ("privacy", "privacy.html"),

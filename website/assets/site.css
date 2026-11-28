@@ -703,3 +703,8 @@ main > .wrap > h1 { margin-top: 48px; }
 .platforms.platforms-one { grid-template-columns: minmax(0, 1fr); max-width: 52rem; }
 .dl-empty { color: var(--text-2); margin: .6em 0 0; border-top: 1px solid var(--separator); padding-top: 10px; }
 .dl-empty a { white-space: nowrap; }
+/* Four-column stacked table (/termius-securecrt-alternative). */
+table.stack.stack-4 thead th:first-child { width: 14%; }
+table.stack.stack-4 thead th:nth-child(2) { width: 30%; }
+table.stack.stack-4 thead th:nth-child(3) { width: 20%; }
+table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
