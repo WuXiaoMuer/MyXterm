@@ -2,6 +2,21 @@
 
 Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
 
+## 2026-11-28 (evening): RDP in a tab, first slice (PROTO-003) on `ci/rdp-tab`
+Built (experimental, Settings > Remote desktop > "Open RDP sessions in a tab (experimental)", default OFF; per-session
+"Open in" in the editor): `crates/tlstrust` (FTPS verifier moved and shared, RDP_EMBED_R1 B2), `crates/rdp` (pipe
+protocol, helper supervisor, framebuffer, input), `engines/rdp-engine` (helper process per tab on IronRDP, own
+workspace + lockfile + deny.toml), `apps/desktop/src/rdp_view.rs`. CI: engine gate on 3 OSes, `rdp-interop` job (xrdp).
+Verified against xrdp in CI: certificate card, pinned TLS, logon-screen frames, input, clean disconnect. NOT verified:
+NLA against Windows, the pane by hand (no screen access in that session), Windows/Linux rendering, frame cost.
+Next exact actions:
+1. Owner: on the lab Windows Server, run the CI preview of `ci/rdp-tab`, turn the setting on, open an RDP session
+   (NLA), trust the certificate after comparing its SHA-256, type the password in the pane. Report: frames, keyboard,
+   resize, Ctrl+Alt+Del, disconnect.
+2. Inspect the pane on macOS by hand (sign-in, trust, changed, connecting, ended cards; dark/light/HC; small pane).
+3. Fable review of the slice (UI gate + RDP_EMBED_R1 follow-up), then ADR-0008 after P-5..P-10 measurements.
+4. Helper into deb/rpm/AppImage/MSI; shared-memory frames; GPUI patches (BGRA surface, sub-rect upload, key codes).
+
 ## 2026-11-28 (late night): redesign shipped, Windows runtime bugs, website, domain
 Done on `feature/v0.4-tree-polish`: ENV_COLOUR_R1 (quiet env markers, PROD-only edge, Light planes, folder glyph,
 output-colouring profiles Standard/Rich with contrast guard) verified on screen in Dark/Light/HC; 11 new screenshots;
