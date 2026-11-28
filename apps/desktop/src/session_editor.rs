@@ -951,7 +951,7 @@ impl SessionEditor {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            let shown = match (std::env::var_os("HOME"), path.to_str()) {
+            let shown = match (crate::platform::home_dir(), path.to_str()) {
                 (Some(h), Some(p)) => match p.strip_prefix(&*h.to_string_lossy()) {
                     Some(rest) => format!("~{rest}"),
                     None => p.to_string(),

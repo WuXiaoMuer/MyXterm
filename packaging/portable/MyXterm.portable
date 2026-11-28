@@ -1,0 +1,14 @@
+MyXterm portable mode marker.
+
+While this file sits next to the MyXterm program, MyXterm keeps everything in the "data" folder beside it:
+settings, saved sessions, tunnels, session logs and known SSH hosts. Nothing is written to this computer's
+user profile. Copy the whole folder (program, this file and "data") to a USB stick or another PC to take your
+setup with you.
+
+Saved passwords are not in "data": they stay in the system keychain of the computer they were saved on
+(Windows Credential Manager, Secret Service on Linux). Your saved sessions travel; their passwords do not.
+
+If "data" can't be written (read-only medium), MyXterm says so and runs read-only; it never falls back to the
+user profile.
+
+Delete this file to use the normal per-user data folder instead. The contents of this file are ignored.

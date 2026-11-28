@@ -461,12 +461,17 @@ impl Workspace {
         let (store, banner) = match myxterm_sessions::data_dir()
             .map(|d| Store::load(d.join("sessions.toml")))
         {
-            Some(Ok(s)) => {
+            Some(Ok(mut s)) => {
                 // SESSION_TREE_R1 §1.1: a newer file is shown, never written.
-                let note = s.read_only().then(|| {
+                let mut note = s.read_only().then(|| {
                         "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
                             .to_string()
                     });
+                // APP-101: a portable folder on read-only media is loaded, never written, never swapped for the profile.
+                if let Err(why) = myxterm_sessions::data_writable() {
+                    s.lock(why.clone());
+                    note = Some(why);
+                }
                 (Some(s), note)
             }
             Some(Err(e)) => (
@@ -2138,7 +2143,8 @@ impl Workspace {
         if let Identity::Local { shell } = v.identity() {
             return match v.cwd() {
                 Some(d) if !d.path.is_empty() => {
-                    let home = std::env::var("HOME").ok();
+                    let home =
+                        crate::platform::home_dir().map(|h| h.to_string_lossy().into_owned());
                     dir_label(&d.path, home.as_deref())
                 }
                 _ => shell.clone(),
@@ -2651,6 +2657,20 @@ impl Workspace {
                             &[],
                         ))
                         .child(plate("DEMO".into(), color::LOCAL, false)),
+                )
+            })
+            // APP-101: portable mode is always visible; hover says where the data is. Never takes focus.
+            .when(myxterm_paths::is_portable(), |d| {
+                let read_only = myxterm_paths::layout().read_only().is_some();
+                d.child(
+                    div()
+                        .id("portable-plate")
+                        .tooltip(crate::files_panel::tip(crate::about::portable_tooltip(), &[]))
+                        .child(plate(
+                            if read_only { "PORTABLE · READ-ONLY" } else { "PORTABLE" }.into(),
+                            if read_only { color::WARN } else { color::LOCAL },
+                            false,
+                        )),
                 )
             });
         match self.tabs.get(self.active) {

@@ -106,7 +106,7 @@
         <table>
           <thead><tr><th scope="col">Archivo</th><th scope="col">Qué es</th><th scope="col">Conviene si</th></tr></thead>
           <tbody>
-            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Portátil: <code>myxterm.exe</code>, archivos de licencia y una nota <code>UNSIGNED.txt</code> en una carpeta. No se instala nada.</td><td>Se quiere probar, no se tienen derechos de administrador o se va a ejecutar desde una memoria USB o una carpeta de herramientas.</td></tr>
+            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Portátil (.zip): todo queda en su propia carpeta; ideal para memorias USB; las contraseñas guardadas se quedan en el PC. <code>myxterm.exe</code>, un archivo marcador <code>MyXterm.portable</code>, archivos de licencia y una nota <code>UNSIGNED.txt</code>. No se instala nada.</td><td>Se quiere probar, no se tienen derechos de administrador o se va a ejecutar desde una memoria USB o una carpeta de herramientas.</td></tr>
             <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Paquete de Windows Installer: se instala para todos los usuarios en <code>C:\Program Files\MyXterm</code> con un acceso directo en el menú Inicio, y se actualiza sobre la instalación existente.</td><td>Se quiere una aplicación instalada normal. Las versiones preliminares lo incluyen desde <code>preview-3c63417</code> (28/11/2026): instalación por equipo, sin firmar como el .zip.</td></tr>
           </tbody>
         </table>
@@ -120,7 +120,7 @@
         <li>Hacer clic derecho sobre él, elegir <strong>Extraer todo</strong> y seleccionar una carpeta propia, por ejemplo <code>%USERPROFILE%\Apps\MyXterm</code>.</li>
         <li>Abrir la carpeta extraída y ejecutar <code>myxterm.exe</code>. Opcionalmente, anclarlo a Inicio o a la barra de tareas.</li>
       </ol>
-      <p>Portátil significa sin instalador. Las sesiones y los ajustes se siguen guardando en <code>%APPDATA%\MyXterm</code>, no junto al .exe; hay prevista una carpeta de datos portátil.</p>
+      <p>Portátil significa sin instalador y sin nada en tu perfil de usuario: las sesiones, los ajustes, los túneles, los registros y los hosts SSH de confianza se guardan en una carpeta <code>data</code> junto a <code>myxterm.exe</code> (el archivo <code>MyXterm.portable</code> activa este modo). Copia la carpeta entera a una memoria USB o a otro PC para llevártelos. Las contraseñas guardadas se quedan en el PC donde se guardaron, en su Administrador de credenciales. En una memoria protegida contra escritura, MyXterm funciona en modo de solo lectura y lo indica.</p>
       <h3>Instalador .msi</h3>
       <ol>
         <li>Descargar el .msi y comprobar su SHA-256.</li>
@@ -142,15 +142,15 @@
 
       <h2 id="data">Dónde se guardan los ajustes y los datos</h2>
       <ul data-i18n="fact">
-        <li><strong>Sesiones, ajustes, túneles y registros de sesión:</strong> <code>%APPDATA%\MyXterm</code> (por ejemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> y la carpeta <code>logs</code>).</li>
+        <li><strong>Sesiones, ajustes, túneles y registros de sesión:</strong> la carpeta <code>data</code> junto a <code>myxterm.exe</code> en el .zip portátil; <code>%APPDATA%\MyXterm</code> con el .msi (por ejemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> y la carpeta <code>logs</code>).</li>
         <li><strong>Contraseñas y otros secretos:</strong> Administrador de credenciales de Windows, como credenciales genéricas con el nombre <code>org.myxterm.MyXterm/&lt;id&gt;</code>, guardadas para el usuario actual solo en este equipo (no viajan con un perfil de dominio). Los nombres nunca contienen nombres de host. No hay alternativa en archivo.</li>
         <li>El programa en sí: la carpeta descomprimida, o <code>C:\Program Files\MyXterm</code> en el caso del .msi.</li>
       </ul>
 
       <h2 id="uninstall">Desinstalación</h2>
       <ol>
-        <li><strong>.zip:</strong> cerrar MyXterm y eliminar la carpeta.</li>
-        <li><strong>.msi:</strong> Configuración, Aplicaciones, Aplicaciones instaladas (Aplicaciones y características en Windows 10), MyXterm, Desinstalar. O bien <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
+        <li><strong>.zip:</strong> cerrar MyXterm y eliminar la carpeta (su carpeta <code>data</code> se elimina con ella).</li>
+        <li><strong>.msi:</strong> Configuración, Aplicaciones, Aplicaciones instaladas (Aplicaciones y características en Windows 10), MyXterm, Desinstalar. O bien <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>. Esto elimina el programa y su acceso directo y conserva tus datos.</li>
         <li><strong>Los datos (opcional):</strong> eliminar <code>%APPDATA%\MyXterm</code>.</li>
         <li><strong>Secretos guardados (opcional):</strong> Panel de control, Administrador de credenciales, Credenciales de Windows: eliminar las entradas que empiezan por <code>org.myxterm.MyXterm/</code>.</li>
       </ol>

@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 18] = [
+pub(crate) const SETTINGS: [SettingDef; 20] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -201,6 +201,38 @@ pub(crate) const SETTINGS: [SettingDef; 18] = [
         ],
         needs: Needs::Now,
     },
+    // APP-101: where everything is kept, and what portable mode means for passwords. Information rows, no control.
+    SettingDef {
+        id: "data_location",
+        section: "Security",
+        label: "Where MyXterm keeps its files",
+        help: "Settings, saved sessions, tunnels, logs and known hosts. Never passwords.",
+        synonyms: &[
+            "portable",
+            "usb",
+            "data folder",
+            "profile",
+            "appdata",
+            "location",
+            "config",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "saved_passwords",
+        section: "Security",
+        label: "Saved passwords",
+        help: "Kept only in this computer's system keychain, never in a file of MyXterm's.",
+        synonyms: &[
+            "password",
+            "keychain",
+            "credential manager",
+            "secrets",
+            "vault",
+            "portable",
+        ],
+        needs: Needs::Now,
+    },
     // UPD-001: the full page is Tools → Updates; this row is how Settings finds it.
     SettingDef {
         id: "updates",
@@ -221,12 +253,13 @@ pub(crate) const SETTINGS: [SettingDef; 18] = [
 ];
 
 /// Sections in page order.
-const SECTIONS: [&str; 6] = [
+const SECTIONS: [&str; 7] = [
     "Appearance",
     "Terminal",
     "Logging",
     "Files",
     "Hosts",
+    "Security",
     "Updates",
 ];
 
@@ -697,6 +730,47 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "data_location" => div()
+                .w(px(300.0))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .items_center()
+                        .text_color(c(color::TEXT))
+                        .child(crate::about::install_kind()),
+                )
+                .child(
+                    div()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(crate::about::data_location()),
+                )
+                .when_some(myxterm_paths::layout().read_only(), |d, why| {
+                    d.child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::WARN))
+                            .child(why.to_string()),
+                    )
+                })
+                .into_any_element(),
+            "saved_passwords" => div()
+                .w(px(300.0))
+                .text_size(px(size::UI_SECONDARY))
+                .when(myxterm_paths::is_portable(), |d| {
+                    d.text_color(c(color::WARN))
+                        .child(crate::about::PORTABLE_PASSWORDS)
+                })
+                .when(!myxterm_paths::is_portable(), |d| {
+                    d.text_color(c(color::TEXT_SECONDARY))
+                        .child(crate::credentials_view::store_name_title())
+                })
+                .into_any_element(),
             "updates" => div()
                 .flex()
                 .items_center()
@@ -956,7 +1030,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 18] = [
+const SETTING_RESET_IDS: [&str; 20] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -974,6 +1048,8 @@ const SETTING_RESET_IDS: [&str; 18] = [
     "reset-files",
     "reset-recent",
     "reset-tree-lock",
+    "reset-data-location",
+    "reset-saved-passwords",
     "reset-updates",
 ];
 
@@ -1080,5 +1156,21 @@ mod tests {
             .map(|d| d.id)
             .collect();
         assert_eq!(restart, ["ui_font"]);
+    }
+
+    /// APP-101: where the data is and what happens to passwords are found by what people type.
+    #[test]
+    fn portable_and_password_questions_find_the_security_rows() {
+        let hits = |q: &str| -> Vec<&str> {
+            SETTINGS
+                .iter()
+                .filter(|d| matches(d, q))
+                .map(|d| d.id)
+                .collect()
+        };
+        assert_eq!(hits("portable"), ["data_location", "saved_passwords"]);
+        assert!(hits("usb").contains(&"data_location"));
+        assert!(hits("password").contains(&"saved_passwords"));
+        assert!(hits("keychain").contains(&"saved_passwords"));
     }
 }

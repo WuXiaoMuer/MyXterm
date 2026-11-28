@@ -106,7 +106,7 @@
         <table>
           <thead><tr><th scope="col">Файл</th><th scope="col">Що це</th><th scope="col">Оберіть, якщо</th></tr></thead>
           <tbody>
-            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Портативна версія: <code>myxterm.exe</code>, файли ліцензій і примітка <code>UNSIGNED.txt</code> в одній папці. Нічого не встановлюється.</td><td>Ви хочете спробувати, не маєте прав адміністратора або запускаєте з USB-накопичувача чи папки з інструментами.</td></tr>
+            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Портативний .zip: усе зберігається в його власній папці; підходить для флешки; збережені паролі залишаються на цьому ПК. <code>myxterm.exe</code>, файл-позначка <code>MyXterm.portable</code>, файли ліцензій і примітка <code>UNSIGNED.txt</code>. Нічого не встановлюється.</td><td>Ви хочете спробувати, не маєте прав адміністратора або запускаєте з USB-накопичувача чи папки з інструментами.</td></tr>
             <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Пакет Windows Installer: встановлює для всіх користувачів у <code>C:\Program Files\MyXterm</code> з ярликом у меню «Пуск» і оновлюється на місці.</td><td>Вам потрібен звичайний встановлений застосунок. Попередні збірки містять його починаючи з <code>preview-3c63417</code> (28.11.2026): встановлення для всього комп’ютера, без підпису, як і .zip.</td></tr>
           </tbody>
         </table>
@@ -120,7 +120,7 @@
         <li>Клацніть файл правою кнопкою, виберіть <strong>«Видобути все»</strong> (Extract All) і вкажіть папку, яка належить вам, наприклад <code>%USERPROFILE%\Apps\MyXterm</code>.</li>
         <li>Відкрийте розпаковану папку й запустіть <code>myxterm.exe</code>. За бажання закріпіть його в меню «Пуск» або на панелі завдань.</li>
       </ol>
-      <p>Портативна означає лише, що інсталятора немає. Ваші сесії й налаштування все одно зберігаються в <code>%APPDATA%\MyXterm</code>, а не поруч із .exe; портативну папку даних заплановано.</p>
+      <p>Портативна версія не потребує інсталятора й нічого не записує у ваш профіль: сесії, налаштування, тунелі, журнали й довірені SSH-хости зберігаються в папці <code>data</code> поруч із <code>myxterm.exe</code> (цей режим вмикає файл <code>MyXterm.portable</code>). Щоб узяти їх із собою, скопіюйте всю папку на флешку чи інший ПК. Збережені паролі залишаються на тому ПК, де їх зберегли, у його диспетчері облікових даних. На флешці із захистом від запису MyXterm працює лише на читання й повідомляє про це.</p>
       <h3>Інсталятор .msi</h3>
       <ol>
         <li>Завантажте .msi і перевірте його SHA-256.</li>
@@ -142,15 +142,15 @@
 
       <h2 id="data">Де зберігаються налаштування й дані</h2>
       <ul data-i18n="fact">
-        <li><strong>Сесії, налаштування, тунелі й журнали сесій:</strong> <code>%APPDATA%\MyXterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і папка <code>logs</code>).</li>
+        <li><strong>Сесії, налаштування, тунелі й журнали сесій:</strong> для портативного .zip — папка <code>data</code> поруч із <code>myxterm.exe</code>; для .msi — <code>%APPDATA%\MyXterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і папка <code>logs</code>).</li>
         <li><strong>Паролі та інші секрети:</strong> Диспетчер облікових даних Windows, як загальні облікові дані з іменами <code>org.myxterm.MyXterm/&lt;id&gt;</code>, збережені для вашого користувача лише на цьому комп’ютері (вони не переміщуються разом із доменним профілем). Імена ніколи не містять імен хостів. Резервного зберігання у файлі немає.</li>
         <li>Сама програма: папка, яку ви розпакували, або <code>C:\Program Files\MyXterm</code> для .msi.</li>
       </ul>
 
       <h2 id="uninstall">Видалення</h2>
       <ol>
-        <li><strong>.zip:</strong> закрийте MyXterm і видаліть папку.</li>
-        <li><strong>.msi:</strong> «Параметри» → «Програми» → «Інстальовані програми» (Settings, Apps, Installed apps; у Windows 10 «Програми та засоби», Apps &amp; features) → MyXterm → «Видалити» (Uninstall). Або <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
+        <li><strong>.zip:</strong> закрийте MyXterm і видаліть папку (її папка <code>data</code> видалиться разом із нею).</li>
+        <li><strong>.msi:</strong> «Параметри» → «Програми» → «Інстальовані програми» (Settings, Apps, Installed apps; у Windows 10 «Програми та засоби», Apps &amp; features) → MyXterm → «Видалити» (Uninstall). Або <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>. Так видаляються програма та її ярлик, а ваші дані залишаються.</li>
         <li><strong>Ваші дані (необов’язково):</strong> видаліть <code>%APPDATA%\MyXterm</code>.</li>
         <li><strong>Збережені секрети (необов’язково):</strong> «Панель керування» → «Диспетчер облікових даних» → «Облікові дані Windows» (Control Panel, Credential Manager, Windows Credentials): видаліть записи, що починаються з <code>org.myxterm.MyXterm/</code>.</li>
       </ol>
