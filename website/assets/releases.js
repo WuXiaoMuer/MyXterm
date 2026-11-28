@@ -124,7 +124,22 @@
     return /^sha256:[0-9a-f]{64}$/i.test(d) ? d.slice(7).toLowerCase() : "";
   }
 
-  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, SLOTS: SLOTS };
+  // One platform card: which of its slots have a file. kind "error" (couldn't check), "empty" (no file at all: the
+  // card shows one quiet line instead of a "Not released yet" per row), "some" (only the files that exist are shown,
+  // the rest listed in one muted line) or "all".
+  function cardSummary(slotNames, p) {
+    var available = [], missing = [], error = false;
+    (slotNames || []).forEach(function (s) {
+      var k = p && p.slots && p.slots[s] ? p.slots[s].kind : "none";
+      if (k === "error") error = true;
+      else if (k === "stable" || k === "preview") available.push(s);
+      else missing.push(s);
+    });
+    var kind = error ? "error" : !available.length ? "empty" : missing.length ? "some" : "all";
+    return { kind: kind, available: available, missing: missing };
+  }
+
+  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, cardSummary: cardSummary, SLOTS: SLOTS };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (typeof document === "undefined") return;
 
@@ -226,6 +241,36 @@
     }
   }
 
+  // Collapse a card's rows: hide the slots without a file and say what is missing in one line.
+  // The format list comes from the page's own data-formats attribute (static markup, not remote data).
+  function summarizeCard(card, p) {
+    var list = card.querySelector(".dl-list");
+    var lis = card.querySelectorAll("[data-asset]");
+    if (!list || !lis.length) return;
+    var old = card.querySelectorAll(".dl-empty");
+    for (var k = 0; k < old.length; k++) old[k].remove();
+    var names = [], byName = {};
+    for (var i = 0; i < lis.length; i++) { var n = lis[i].getAttribute("data-asset"); names.push(n); byName[n] = lis[i]; }
+    var sum = cardSummary(names, p);
+    var line = el("p", "dl-empty small");
+    if (sum.kind === "error") {
+      put(line, ["Couldn't check GitHub for files. ", link(RELEASES_PAGE, "Open GitHub Releases")]);
+    } else if (sum.kind === "empty") {
+      var formats = card.getAttribute("data-formats");
+      put(line, ["No preview build yet." + (formats ? " Formats when released: " + formats + "." : "") + " ", link("#build", "Build from source")]);
+    } else if (sum.kind === "some") {
+      var labels = sum.missing.map(function (s) {
+        var lab = byName[s].querySelector(".dl-label");
+        return lab ? lab.textContent : s;
+      });
+      put(line, ["Not published yet: " + labels.join(", ") + "."]);
+    }
+    var hideAll = sum.kind === "error" || sum.kind === "empty";
+    list.hidden = hideAll;
+    for (var j = 0; j < names.length; j++) byName[names[j]].hidden = !hideAll && sum.available.indexOf(names[j]) === -1;
+    if (sum.kind !== "all") list.parentNode.insertBefore(line, list.nextSibling);
+  }
+
   function fillPlatforms(root, status) {
     var os = visitorOs();
     var mine = os ? root.querySelector('[data-os="' + os + '"]') : null;
@@ -237,6 +282,8 @@
     var slots = root.querySelectorAll("[data-asset]");
     function apply(p) {
       for (var i = 0; i < slots.length; i++) renderSlot(slots[i], p.slots[slots[i].getAttribute("data-asset")] || { kind: "none" });
+      var cards = root.querySelectorAll(".platform");
+      for (var c = 0; c < cards.length; c++) summarizeCard(cards[c], p);
     }
     load().then(function (list) {
       var p = plan(list);

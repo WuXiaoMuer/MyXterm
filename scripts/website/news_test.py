@@ -175,6 +175,23 @@ class NewsBuild(unittest.TestCase):
         self.assertNotIn("<loc>https://myxterm.org/news/", (self.site / "sitemap.xml").read_text(encoding="utf-8"))
         self.assertEqual(self.run_news("check", "--today", "2026-11-28").returncode, 0)
 
+    def test_sitemap_lists_every_page(self):
+        self.build("2026-12-08")
+        locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
+                for u in ET.parse(self.site / "sitemap.xml").getroot()]
+        static = [l for l in locs if "/news/" not in l]
+        self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
+        for path in ("download-windows", "download-macos", "download-linux"):
+            self.assertIn(news.BASE + path, locs)
+            page = self.site / f"{path}.html"
+            check_html(self, page)
+            self.assertIn(f'<link rel="canonical" href="{news.BASE}{path}">', page.read_text(encoding="utf-8"))
+        # Every top-level page that is meant to be found is in the sitemap (releases: empty without JS; 404: not a page).
+        listed = {file for _, file in news.SITEMAP_PAGES}
+        for f in self.site.glob("*.html"):
+            if f.name not in ("404.html", "releases.html"):
+                self.assertIn(f.name, listed, f"{f.name} is missing from SITEMAP_PAGES")
+
     def test_link_to_a_later_post_fails(self):
         draft = self.tmp / "scripts/website/news/2026-11-30-hosts-page-and-sessions-tree.md"
         draft.write_text(draft.read_text(encoding="utf-8") + "\nSee [later](/news/production-safety).\n",

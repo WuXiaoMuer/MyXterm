@@ -14,6 +14,17 @@ const rel = (tag, date, prerelease, names) => ({
   assets: names.map((n) => asset(tag, n)),
 });
 
+test("card summary: no file, some files, all files, error", () => {
+  const mac = ["mac-arm", "mac-intel"];
+  const win = ["win-zip", "win-msi"];
+  const p = r.plan([rel("preview-abc", "2027-02-01T00:00:00Z", true, ["myxterm-windows-x86_64-abc.zip"])]);
+  assert.deepEqual(r.cardSummary(mac, p), { kind: "empty", available: [], missing: mac });
+  assert.deepEqual(r.cardSummary(win, p), { kind: "some", available: ["win-zip"], missing: ["win-msi"] });
+  const full = r.plan([rel("v0.4.0", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.4.0.zip", "myxterm-windows-x86_64-v0.4.0.msi"])]);
+  assert.equal(r.cardSummary(win, full).kind, "all");
+  assert.equal(r.cardSummary(win, r.plan(null, new Error("x"))).kind, "error");
+});
+
 test("stable plus a newer preview: buttons come from the stable", () => {
   const p = r.plan([
     rel("preview-abc", "2027-02-01T00:00:00Z", true, ["myxterm-windows-x86_64-abc.zip"]),
