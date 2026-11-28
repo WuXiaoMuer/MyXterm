@@ -1,8 +1,8 @@
 # MyXterm
 
-> MyXterm is a free, open-source (Apache-2.0) terminal, SSH and SFTP app for network, security and systems engineers, on macOS, Linux and Windows. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition. It is pre-alpha.
+> One app for terminals, SSH, SFTP, tunnels and serial consoles. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.
 
-Status (as of 2026-11-28): pre-alpha · No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon) · Windows and Linux build in CI, not hand-tested. Developer: Pavel Stegnii. Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
+Status (as of 2026-11-28): pre-alpha · Unsigned preview builds for some platforms, or build from source. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested. Developer: Pavel Stegnii. Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
 
 The full text of the main pages, as one Markdown file: https://myxterm.org/llms-full.txt
 
@@ -18,7 +18,7 @@ The full text of the main pages, as one Markdown file: https://myxterm.org/llms-
 ## Docs
 
 - [Getting started: build from source](https://myxterm.org/docs/getting-started): How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.
-- [Features and status](https://myxterm.org/docs/features): What works in MyXterm today, and the status of every one of the 200 tracked features, from features.toml.
+- [Features and status](https://myxterm.org/docs/features): What works in MyXterm today, with status totals and a tracked feature list from features.toml.
 - [Security model](https://myxterm.org/docs/security): MyXterm security principles, production-safety rules and how to report a vulnerability.
 - [Roadmap](https://myxterm.org/docs/roadmap): MyXterm milestones and the v1.0 scope. No version has been released yet; dates are not promised.
 - [Contributing](https://myxterm.org/docs/contributing): How to contribute to MyXterm: ground rules, DCO sign-off, workflow, licensing.

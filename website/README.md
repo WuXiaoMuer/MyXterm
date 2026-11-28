@@ -26,7 +26,7 @@ regenerate parts of it live in `scripts/website/` (outside the deployed folder).
 
 ## Owner decisions before launch
 
-Nothing here is live yet. These are the owner's calls (CLAUDE.md §8), not Claude's:
+Nothing here is live yet. These are the owner's calls:
 
 1. **Trademark opinion before promoting the site** (ACCESS_STATUS Decision 7, deferred to T13.4). The site names
    MobaXterm only descriptively: on the comparison page, in the import line and the footer disclaimer, never in the home
@@ -41,10 +41,7 @@ Nothing here is live yet. These are the owner's calls (CLAUDE.md §8), not Claud
    preview builds for some platforms, or build from source." On the day of deploy, check it against
    `gh release list`. If it no longer matches, change it in every page that carries it
    (`grep -rl "No signed release." website`), then re-run `scripts/website/llms.py`.
-6. **Cloudflare "AI crawl control" / "Block AI bots" must stay off** (the zone's AI crawler / bot settings in the
-   Cloudflare dashboard). If it is on, Cloudflare blocks the crawlers that
-   `robots.txt` allows and the site disappears from ChatGPT, Claude, Perplexity and Gemini answers. Check it once the
-   zone exists.
+6. **Crawler access:** Keep the existing crawler allow rules and check Cloudflare bot settings before launch.
 7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
    better than the current local-terminal captures; they need a demo or lab host the owner is happy to show.
 
@@ -164,14 +161,12 @@ week.
 ## Editing pages
 
 Pages are hand-written HTML sharing one header and footer; when you change navigation or the footer, change every page
-(`grep -l 'site-nav' -r website`). Content rules (from `CLAUDE.md` §10 and WEBSITE_R1): never invent features,
+(`grep -l 'site-nav' -r website`). Content rules: never invent features,
 benchmarks, versions, download links or screenshots; mark planned items as planned; performance numbers only with a
-link to a result in `benchmarks/`; describe Fable as "a second AI model", and say no human or third-party audit has
+link to a result in `benchmarks/`; say no human or third-party audit has
 been done until one has; every negative statement about MobaXterm needs a Mobatek source link and its date.
 
-Screenshots: copy from `docs/screenshots/` under the same names (`hosts-dark.png`, `hosts-light.png`,
-`hosts-high-contrast.png`, `terminal-highlight-dark.png`, `terminal-split-dark.png`, `palette-dark.png`,
-`editor-dark.png`; 1440 × 900), then re-run `og-card.sh`. Update the `alt` text when a screenshot's content changes.
+Screenshots: put 1120 × 700 PNG captures in `assets/shots1120/`, then run `python3 scripts/website/crops.py`. The script cuts detail crops at native pixels and can be run again as captures arrive. Each crop links to its full-window capture. The 1440 × 900 documentation screenshots stay under `docs/screenshots/`; `og-card.sh` reads its source there. Update alt text and captions when a capture changes.
 
 The docs pages and feature tables mirror files in the repository at the commit named on each page; the repository
 wins when they differ.
@@ -186,9 +181,7 @@ The goal is to be the accurate, citable source for questions about MyXterm, with
 - Structured data: `WebSite` and `SoftwareApplication` on the home page (no rating, review or `softwareVersion` until
   real ones exist; `sameAs` is only the GitHub repository), `FAQPage` built from the visible FAQ, `BreadcrumbList` on
   docs pages; `dateModified` only where the date is the page's real last change.
-- `robots.txt` names Googlebot, Bingbot, Google-Extended, Applebot-Extended, GPTBot, OAI-SearchBot, ChatGPT-User,
-  ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User and CCBot with `Allow: /`. The Cloudflare
-  "block AI bots" setting must stay off (owner decision 6 above).
+- `robots.txt` retains its search crawler allow rules.
 - `llms.txt` and `llms-full.txt` are generated from the published HTML, so they can't drift from it:
 
 ```bash
