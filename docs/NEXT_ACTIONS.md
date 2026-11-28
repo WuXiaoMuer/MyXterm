@@ -2,6 +2,27 @@
 
 Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
 
+## 2026-11-28 (night): PR #1 merged; public interop; colour/Light/folder review; RDP research
+PR #1 (`feature/v0.3-hosts-home`) merged into `main` (da005fb) with CI green on all three OSes. Work continues on
+`feature/v0.4-tree-polish`. Done: FTP public-server interop (docs/testing/FTP_INTEROP_2026-11-28.md: explicit FTPS end to
+end on a real server, plain FTP on 4 servers, refusals close before PASS); clearer server-ended TLS handshake message;
+staggered connect (RFC 8305) in crates/ftp. On screen (screen unlocked): session tree (nested folders, kind glyphs),
+output colouring on a sample log, split, palette with a query, close confirmation, theme picker all work.
+Owner feedback on screen: environment colours are "too poison", Light is "too hard for the eyes", folders need icons
+(macOS-style blue folders?), and RDP should be embedded (own engine on macOS/Linux, Windows like MobaXterm).
+Running: Fable ENV_COLOUR_R1 (env plates, Light tokens, folder icons, output-colour loudness); public interop agent
+(telnet, SSH transport, nettools; worktree branch); RDP embedding research (docs/research/RDP_EMBED_2026-11-28.md).
+Next exact actions:
+1. When Fable reports: implement ENV_COLOUR_R1 (theme.rs tokens, plate(), sidebar/cards roll-up, folder glyphs,
+   highlight role colours) with tests; inspect Dark/Light/HC in the app.
+2. Then retake every documentation/website screenshot as 1440x900 PNG (`screencapture -x -o -l <window id>` of the demo
+   Test.app): hosts dark/light/HC, list view, terminal colouring, split, palette with a query, close confirmation,
+   session editor, Settings, About, PROD identity strip; index in docs/screenshots/README.md; README uses them.
+3. Merge the interop agent's branch after review + gate. Apply its follow-ups (staggered connect for SSH/telnet).
+4. RDP: research report → Fable architecture gate → ADR-0008 → prototype (success criterion from the report).
+5. Earlier queue (below): tree remainder, highlight rules files/vendor sets (Cisco %FAC-SEV-MNEMONIC severities),
+   FTP in the Commander, R3 T7-T13, Royal TSX items.
+
 ## 2026-11-28 (evening): R2 leftovers done, VNC verified, owner answers
 Owner answers (ACCESS_STATUS Decisions 15-18): make the repo public to unblock CI (owner flips it; pre-public audit
 recorded), Claude drafts 3 brand marks (`docs/design/logo/preview.html`, recommendation B "Cross"), FTP/FTPS next, a lab VNC
