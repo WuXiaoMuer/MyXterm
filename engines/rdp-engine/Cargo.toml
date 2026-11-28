@@ -41,6 +41,10 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 x509-parser = { version = "0.18", default-features = false }
 zeroize = "1.7"
 
+# Linux: PR_SET_PDEATHSIG through nix's safe wrapper (no `unsafe` here), so the helper dies with the app (Q2).
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["process", "signal"] }
+
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }
 

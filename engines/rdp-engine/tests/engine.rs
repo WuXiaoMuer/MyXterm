@@ -124,7 +124,21 @@ fn fake_x224(answer: Vec<u8>) -> (u16, std::thread::JoinHandle<u32>) {
 fn asked_password(updates: &[Update]) -> bool {
     updates
         .iter()
-        .any(|u| matches!(u, Update::Event(Event::NeedPassword)))
+        .any(|u| matches!(u, Update::Event(Event::NeedPassword { .. })))
+}
+
+fn nonce_of(updates: &[Update]) -> Option<u64> {
+    updates.iter().find_map(|u| match u {
+        Update::Event(Event::NeedPassword { nonce }) => Some(*nonce),
+        _ => None,
+    })
+}
+
+fn password(nonce: u64) -> Command {
+    Command::Password {
+        nonce,
+        secret: SecretText(Zeroizing::new("not-a-real-password".into())),
+    }
 }
 
 fn failure(updates: &[Update]) -> Option<FailKind> {
@@ -204,13 +218,25 @@ fn self_signed() -> Cert {
 /// Selects HYBRID, then runs a TLS server with `cert`. Returns how many application bytes it read after the
 /// handshake (`None` if the handshake failed) and how many raw bytes arrived after the client's Finished.
 fn fake_tls(cert: Cert) -> (u16, std::thread::JoinHandle<Option<usize>>) {
+    fake_tls_with(cert, PROTOCOL_HYBRID, &[])
+}
+
+/// Like [`fake_tls`], selecting `protocol`, and sending `junk` in clear right after the Connection Confirm (in the
+/// same write), before the TLS handshake.
+fn fake_tls_with(
+    cert: Cert,
+    protocol: u32,
+    junk: &'static [u8],
+) -> (u16, std::thread::JoinHandle<Option<usize>>) {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     let h = std::thread::spawn(move || {
         let (mut s, _) = l.accept().unwrap();
         s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let _ = read_tpkt(&mut s);
-        s.write_all(&confirm(2, PROTOCOL_HYBRID)).unwrap();
+        let mut first = confirm(2, protocol);
+        first.extend_from_slice(junk);
+        s.write_all(&first).unwrap();
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let cfg = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
@@ -284,12 +310,10 @@ fn pinned_certificate_is_accepted_and_credssp_starts() {
     let (client, rx) = start(request(port, Security::Nla, Some(pin)));
     // The certificate is verified, so the helper asks; the answer goes out only now.
     let mut seen = collect(&client, &rx, |u| {
-        is_final(u) || matches!(u, Update::Event(Event::NeedPassword))
+        is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
     });
-    assert!(asked_password(&seen), "{seen:?}");
-    client.send(&Command::Password(SecretText(Zeroizing::new(
-        "not-a-real-password".into(),
-    ))));
+    let nonce = nonce_of(&seen).unwrap_or_else(|| panic!("{seen:?}"));
+    client.send(&password(nonce));
     seen.extend(collect(&client, &rx, is_final));
     let app = server.join().unwrap();
     assert!(
@@ -307,16 +331,146 @@ fn pinned_certificate_is_accepted_and_credssp_starts() {
 }
 
 #[test]
-fn engine_exits_when_the_app_goes_away() {
-    // A listener that never answers: the engine sits in X.224 negotiation until its stdin closes.
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = l.local_addr().unwrap().port();
-    let (client, rx) = start(request(port, Security::Nla, None));
-    let _ = l.accept().unwrap();
-    std::thread::sleep(Duration::from_millis(200));
+fn plaintext_before_tls_is_refused_for_both_securities() {
+    // Bytes in clear between the Connection Confirm and the TLS handshake (STARTTLS injection): never parsed as if
+    // they had come through the verified TLS connection, even with the pinned certificate.
+    for (security, protocol) in [
+        (Security::Nla, PROTOCOL_HYBRID),
+        (Security::TlsOnly, PROTOCOL_SSL),
+    ] {
+        let cert = self_signed();
+        let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
+        let (port, server) = fake_tls_with(cert, protocol, b"\x30\x82\x01\x00injected");
+        let (client, rx) = start(request(port, security, Some(pin)));
+        let seen = collect(&client, &rx, |u| {
+            is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
+        });
+        let _ = server.join();
+        assert!(!asked_password(&seen), "{security:?}: {seen:?}");
+        match seen.iter().find_map(|u| match u {
+            Update::Event(Event::Failed { kind, message }) => Some((*kind, message.clone())),
+            _ => None,
+        }) {
+            Some((FailKind::Protocol, m)) => assert!(m.contains("before the TLS handshake"), "{m}"),
+            other => {
+                panic!("{security:?}: expected the plaintext refusal, got {other:?} / {seen:?}")
+            }
+        }
+    }
+}
+
+#[test]
+fn a_password_sent_before_the_helper_asked_is_discarded() {
+    let cert = self_signed();
+    let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
+    let (port, server) = fake_tls(cert);
+    let (client, rx) = start(request(port, Security::Nla, Some(pin)));
+    // A stale answer (an earlier connection's keychain read) arrives before the certificate check.
+    client.send(&password(0));
+    let seen = collect(&client, &rx, |u| {
+        is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
+    });
+    assert!(asked_password(&seen), "{seen:?}");
+    // Nobody answers the real request: nothing may reach the server.
+    std::thread::sleep(Duration::from_millis(1500));
     client.disconnect();
     drop(client);
-    drop(rx);
-    // Nothing to assert on the process from here without platform APIs: Client's reaper kills it after the grace
-    // period. The test checks that dropping never blocks.
+    let app = server.join().unwrap();
+    assert!(
+        !app.is_some_and(|n| n > 0),
+        "the early password must not be used for CredSSP ({app:?})"
+    );
+}
+
+#[test]
+fn a_password_for_another_request_is_refused() {
+    let cert = self_signed();
+    let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
+    let (port, server) = fake_tls(cert);
+    let (client, rx) = start(request(port, Security::Nla, Some(pin)));
+    let seen = collect(&client, &rx, |u| {
+        is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
+    });
+    let nonce = nonce_of(&seen).unwrap_or_else(|| panic!("{seen:?}"));
+    client.send(&password(nonce.wrapping_add(1)));
+    let seen = collect(&client, &rx, is_final);
+    assert_eq!(failure(&seen), Some(FailKind::Engine), "{seen:?}");
+    let app = server.join().unwrap();
+    assert!(!app.is_some_and(|n| n > 0), "nothing sent ({app:?})");
+}
+
+/// Starts the helper directly (not through `Client`, whose reaper would kill it): Hello + Connect on stdin.
+fn spawn_raw(req: ConnectRequest) -> (std::process::Child, std::process::ChildStdin) {
+    use myxterm_rdp::proto::VERSION;
+    let mut child = std::process::Command::new(ENGINE)
+        .arg("--engine")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin
+        .write_all(&Command::Hello { version: VERSION }.encode())
+        .unwrap();
+    stdin
+        .write_all(&Command::Connect(Box::new(req)).encode())
+        .unwrap();
+    (child, stdin)
+}
+
+fn exits_within(child: &mut std::process::Child, d: Duration) -> bool {
+    let deadline = std::time::Instant::now() + d;
+    while std::time::Instant::now() < deadline {
+        if let Ok(Some(_)) = child.try_wait() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    false
+}
+
+#[test]
+fn engine_exits_when_the_app_goes_away_at_every_connect_stage() {
+    // 1. Waiting for the X.224 Connection Confirm (the server never answers).
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (mut child, stdin) = spawn_raw(request(port, Security::Nla, None));
+    let _held = l.accept().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    drop(stdin);
+    assert!(
+        exits_within(&mut child, Duration::from_secs(6)),
+        "X.224 stage"
+    );
+
+    // 2. In the TLS handshake (the server confirms, then never speaks TLS).
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (mut child, stdin) = spawn_raw(request(port, Security::Nla, None));
+    let (mut s, _) = l.accept().unwrap();
+    let _ = read_tpkt(&mut s);
+    s.write_all(&confirm(2, PROTOCOL_HYBRID)).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    drop(stdin);
+    assert!(
+        exits_within(&mut child, Duration::from_secs(6)),
+        "TLS stage"
+    );
+    drop(s);
+
+    // 3. Waiting for the password (certificate verified, nobody answers).
+    let cert = self_signed();
+    let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
+    let (port, server) = fake_tls(cert);
+    let (mut child, stdin) = spawn_raw(request(port, Security::Nla, Some(pin)));
+    std::thread::sleep(Duration::from_millis(1000));
+    drop(stdin);
+    assert!(
+        exits_within(&mut child, Duration::from_secs(6)),
+        "password stage"
+    );
+    let _ = server.join();
 }

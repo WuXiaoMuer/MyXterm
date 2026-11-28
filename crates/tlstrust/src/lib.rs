@@ -369,9 +369,18 @@ impl TlsTrust {
         self.verifier.failure.lock().ok().and_then(|mut f| f.take())
     }
 
-    /// The end-entity certificate the verifier accepted (DER), after a successful handshake.
+    /// The end-entity certificate the verifier accepted (DER). Meaningful only after the handshake **succeeded**:
+    /// it is recorded before the handshake signature is checked, so after a failed handshake call
+    /// [`TlsTrust::handshake_failed`] (or don't call this).
     pub fn accepted_certificate(&self) -> Option<Vec<u8>> {
         self.verifier.accepted.lock().ok().and_then(|a| a.clone())
+    }
+
+    /// The handshake failed: forget the certificate recorded during it.
+    pub fn handshake_failed(&self) {
+        if let Ok(mut a) = self.verifier.accepted.lock() {
+            *a = None;
+        }
     }
 }
 

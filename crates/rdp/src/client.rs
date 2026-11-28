@@ -14,7 +14,7 @@
 use crate::framebuffer::{Framebuffer, Rect};
 use crate::proto::{self, Command, ConnectRequest, Event, VERSION};
 use std::collections::VecDeque;
-use std::io::{BufReader, BufWriter, Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command as Process, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,15 +30,43 @@ pub const ENGINE_NAME: &str = if cfg!(windows) {
     "myxterm-rdp-engine"
 };
 
-/// Where the helper is: `MYXTERM_RDP_ENGINE` (development and tests), else next to the running executable.
+/// Where the helper is: next to the running executable. Debug builds also honour `MYXTERM_RDP_ENGINE` (development);
+/// release builds never do, so no environment variable can choose the program that receives a password.
 pub fn engine_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("MYXTERM_RDP_ENGINE") {
+    let exe = std::env::current_exe().ok()?;
+    resolve_engine(
+        std::env::var_os("MYXTERM_RDP_ENGINE"),
+        &exe,
+        cfg!(debug_assertions),
+    )
+}
+
+fn resolve_engine(
+    over: Option<std::ffi::OsString>,
+    exe: &Path,
+    allow_override: bool,
+) -> Option<PathBuf> {
+    if allow_override && let Some(p) = over {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    let exe = std::env::current_exe().ok()?;
     let p = exe.parent()?.join(ENGINE_NAME);
     p.is_file().then_some(p)
+}
+
+/// The only environment variables the helper inherits (it gets nothing else from the app's environment). Windows
+/// sockets need the system root; the rest is locale/time zone for messages and certificate validity.
+const ENV_ALLOW: &[&str] = &["SYSTEMROOT", "SystemRoot", "WINDIR", "TZ", "LANG", "LC_ALL"];
+
+fn child_env(
+    vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+    vars.filter(|(k, _)| {
+        ENV_ALLOW
+            .iter()
+            .any(|a| k.as_os_str() == std::ffi::OsStr::new(a))
+    })
+    .collect()
 }
 
 /// Bound of the input queue (keys, mouse moves). Mouse moves beyond it are dropped, never queued without limit.
@@ -59,8 +87,6 @@ pub enum Update {
 struct Shared {
     fb: Framebuffer,
     events: VecDeque<Update>,
-    /// Events dropped because the UI did not keep up (bounded queue).
-    dropped: u64,
 }
 
 pub struct Client {
@@ -69,6 +95,7 @@ pub struct Client {
     pending: Arc<AtomicBool>,
     child: Arc<Mutex<Option<Child>>>,
     closing: Arc<AtomicBool>,
+    pid: u32,
 }
 
 impl std::fmt::Debug for Client {
@@ -77,13 +104,68 @@ impl std::fmt::Debug for Client {
     }
 }
 
-fn push(shared: &Mutex<Shared>, u: Update) {
+/// Queues an update for the UI. A full queue is not a reason to lose state (a dropped `Connected` or `Failed`
+/// would leave the card wrong): it ends the session instead (`false`).
+fn push(shared: &Mutex<Shared>, u: Update) -> bool {
     let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
     if s.events.len() >= EVENT_QUEUE {
-        s.events.pop_front();
-        s.dropped += 1;
+        return false;
     }
     s.events.push_back(u);
+    true
+}
+
+/// The final update always fits: it replaces whatever is left if the queue is full.
+fn push_final(shared: &Mutex<Shared>, u: Update) {
+    let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
+    if s.events.len() >= EVENT_QUEUE {
+        s.events.pop_back();
+    }
+    s.events.push_back(u);
+}
+
+/// Helper text shown in MyXterm's own cards: control and bidi characters escaped, length capped.
+fn clean(s: &str) -> String {
+    const CAP: usize = 300;
+    let mut out = myxterm_tlstrust::escape(s.as_bytes());
+    if out.chars().count() > CAP {
+        out = out.chars().take(CAP).collect::<String>() + "…";
+    }
+    out
+}
+
+fn clean_cert(c: &mut myxterm_tlstrust::CertInfo) {
+    c.subject = clean(&c.subject);
+    c.issuer = clean(&c.issuer);
+    c.error = clean(&c.error);
+    for n in &mut c.sans {
+        *n = clean(n);
+    }
+}
+
+/// Escapes and caps every string the helper sends before the UI sees it (the helper relays server text).
+fn sanitize(ev: Event) -> Event {
+    match ev {
+        Event::Failed { kind, message } => Event::Failed {
+            kind,
+            message: clean(&message),
+        },
+        Event::Closed { reason } => Event::Closed {
+            reason: clean(&reason),
+        },
+        Event::CertUntrusted(mut c) => {
+            clean_cert(&mut c);
+            Event::CertUntrusted(c)
+        }
+        Event::CertChanged {
+            pinned,
+            mut presented,
+        } => {
+            clean_cert(&mut presented);
+            Event::CertChanged { pinned, presented }
+        }
+        other => other,
+    }
 }
 
 impl Client {
@@ -98,10 +180,31 @@ impl Client {
             .arg("--engine")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            // The helper logs nothing with remote content or secrets; its stderr is the app's.
-            .stderr(Stdio::inherit())
-            .env_remove("MYXTERM_RDP_TEST_PASSWORD")
+            // A panic message from the protocol code can carry server bytes or the user name: not into the app's log.
+            .stderr(Stdio::null())
+            .env_clear()
+            .envs(child_env(std::env::vars_os()))
             .spawn()?;
+        // Windows: the helper dies with the job when the app's handle closes, also if the app is killed.
+        #[cfg(windows)]
+        let job = {
+            use std::os::windows::io::AsRawHandle;
+            let mut info = win32job::ExtendedLimitInfo::new();
+            info.limit_kill_on_job_close();
+            match win32job::Job::create_with_limit_info(&info)
+                .and_then(|j| j.assign_process(child.as_raw_handle() as isize).map(|()| j))
+            {
+                Ok(j) => Some(j),
+                Err(e) => {
+                    let _ = child.kill();
+                    return Err(std::io::Error::other(format!(
+                        "couldn't contain the RDP engine in a job object: {e}"
+                    )));
+                }
+            }
+        };
+        // Elsewhere the helper exits on stdin EOF (and, on Linux, with PR_SET_PDEATHSIG set by itself).
+        let pid = child.id();
         let stdin = child
             .stdin
             .take()
@@ -123,7 +226,6 @@ impl Client {
         let shared = Arc::new(Mutex::new(Shared {
             fb: Framebuffer::default(),
             events: VecDeque::new(),
-            dropped: 0,
         }));
         let pending = Arc::new(AtomicBool::new(false));
         let closing = Arc::new(AtomicBool::new(false));
@@ -144,8 +246,17 @@ impl Client {
                     let result =
                         reader(BufReader::with_capacity(256 << 10, stdout), &shared, &wake);
                     // Reap the process so it is not left a zombie; report how it ended. A helper that closed its
-                    // output but keeps running is killed after the grace period.
-                    let status = reap(&child, EXIT_GRACE);
+                    // output but keeps running is killed after the grace period; one that broke the protocol is
+                    // killed at once.
+                    let grace = if result.is_err() {
+                        Duration::ZERO
+                    } else {
+                        EXIT_GRACE
+                    };
+                    let status = reap(&child, grace);
+                    // The job (Windows) closes only now, after the helper is gone.
+                    #[cfg(windows)]
+                    drop(job);
                     let why = match (result, closing.load(Ordering::Acquire)) {
                         (_, true) => None,
                         (Err(e), false) => Some(format!("the RDP engine stopped: {e}")),
@@ -155,7 +266,7 @@ impl Client {
                             None => Some("the RDP engine exited unexpectedly".into()),
                         },
                     };
-                    push(&shared, Update::Exited(why));
+                    push_final(&shared, Update::Exited(why));
                     wake();
                 })?;
         }
@@ -165,7 +276,13 @@ impl Client {
             pending,
             child,
             closing,
+            pid,
         })
+    }
+
+    /// The helper's process id (tests: checking it exits).
+    pub fn pid(&self) -> u32 {
+        self.pid
     }
 
     /// Queues input for the helper. Never blocks: when the queue is full the event is dropped.
@@ -249,19 +366,11 @@ fn reap(child: &Mutex<Option<Child>>, grace: Duration) -> Option<std::process::E
     }
 }
 
-fn writer(stdin: ChildStdin, rx: Receiver<Zeroizing<Vec<u8>>>) {
-    let mut out = BufWriter::new(stdin);
-    while let Ok(first) = rx.recv() {
-        if out.write_all(&first).is_err() {
-            return;
-        }
-        // Batch whatever else is already queued into one flush.
-        while let Ok(more) = rx.try_recv() {
-            if out.write_all(&more).is_err() {
-                return;
-            }
-        }
-        if out.flush().is_err() {
+/// Writes each frame straight to the pipe, unbuffered: a `Password` frame is never copied into a buffer that isn't
+/// wiped (each frame is a zeroizing `Vec`, dropped right after the write).
+fn writer(mut stdin: ChildStdin, rx: Receiver<Zeroizing<Vec<u8>>>) {
+    while let Ok(frame) = rx.recv() {
+        if stdin.write_all(&frame).is_err() {
             return;
         }
     }
@@ -303,7 +412,7 @@ fn reader(mut r: impl Read, shared: &Mutex<Shared>, wake: &dyn Fn()) -> std::io:
             scratch.resize(len, 0);
         }
         r.read_exact(&mut scratch[..len])?;
-        let ev = Event::decode(tag, &scratch[..len])?;
+        let ev = sanitize(Event::decode(tag, &scratch[..len])?);
         match &ev {
             Event::HelloAck { version } => {
                 if *version != VERSION {
@@ -327,7 +436,11 @@ fn reader(mut r: impl Read, shared: &Mutex<Shared>, wake: &dyn Fn()) -> std::io:
             }
             _ => {}
         }
-        push(shared, Update::Event(ev));
+        if !push(shared, Update::Event(ev)) {
+            return Err(std::io::Error::other(
+                "the RDP engine sent more messages than the app can take",
+            ));
+        }
         wake();
     }
     Ok(())
@@ -354,7 +467,6 @@ mod tests {
         Mutex::new(Shared {
             fb: Framebuffer::default(),
             events: VecDeque::new(),
-            dropped: 0,
         })
     }
 
@@ -447,27 +559,88 @@ mod tests {
     }
 
     #[test]
-    fn event_queue_is_bounded() {
+    fn a_full_event_queue_ends_the_session_instead_of_losing_state() {
         let s = shared();
-        for i in 0..(EVENT_QUEUE + 10) {
-            push(
+        for i in 0..EVENT_QUEUE {
+            assert!(push(
                 &s,
                 Update::Event(Event::Closed {
                     reason: i.to_string(),
                 }),
-            );
+            ));
         }
-        let g = s.lock().unwrap();
-        assert_eq!(g.events.len(), EVENT_QUEUE);
-        assert_eq!(g.dropped, 10);
+        assert!(
+            !push(&s, Update::Event(Event::FrameEnd)),
+            "refused, not dropped"
+        );
+        assert_eq!(s.lock().unwrap().events.len(), EVENT_QUEUE);
+        // The reader turns a flood into an error (the session ends).
+        let s = shared();
+        let mut bytes = Event::HelloAck { version: VERSION }.encode().to_vec();
+        for _ in 0..(EVENT_QUEUE + 1) {
+            bytes.extend_from_slice(&Event::Stage(crate::Stage::Tls).encode());
+        }
+        assert!(reader(&bytes[..], &s, &|| {}).is_err());
+        // The final "exited" update still fits.
+        push_final(&s, Update::Exited(None));
+        assert_eq!(s.lock().unwrap().events.back(), Some(&Update::Exited(None)));
     }
 
     #[test]
-    fn engine_path_override_must_exist() {
-        // Only the negative case: setting the variable to a real file would race other tests in this process.
-        if std::env::var_os("MYXTERM_RDP_ENGINE").is_none() {
-            let p = engine_path();
-            assert!(p.is_none_or(|p| p.ends_with(ENGINE_NAME)));
+    fn release_builds_ignore_the_engine_override() {
+        let dir = std::env::temp_dir().join(format!("myxterm-engine-path-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("myxterm");
+        let rogue = dir.join("rogue");
+        std::fs::write(&rogue, b"x").unwrap();
+        // Override not allowed (release): only the sibling counts, and there is none.
+        assert_eq!(
+            resolve_engine(Some(rogue.clone().into_os_string()), &exe, false),
+            None
+        );
+        std::fs::write(dir.join(ENGINE_NAME), b"x").unwrap();
+        assert_eq!(
+            resolve_engine(Some(rogue.clone().into_os_string()), &exe, false),
+            Some(dir.join(ENGINE_NAME))
+        );
+        // Debug builds may point elsewhere (development).
+        assert_eq!(
+            resolve_engine(Some(rogue.clone().into_os_string()), &exe, true),
+            Some(rogue)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_helper_gets_only_allow_listed_environment() {
+        let vars = [
+            ("HOME", "/home/u"),
+            ("SSH_AUTH_SOCK", "/tmp/agent"),
+            ("MYXTERM_RDP_TEST_PASSWORD", "x"),
+            ("AWS_SECRET_ACCESS_KEY", "y"),
+            ("SYSTEMROOT", "C:\\Windows"),
+            ("TZ", "UTC"),
+        ]
+        .map(|(k, v)| (k.into(), v.into()));
+        let kept: Vec<String> = child_env(vars.into_iter())
+            .into_iter()
+            .map(|(k, _)| k.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(kept, vec!["SYSTEMROOT", "TZ"]);
+    }
+
+    #[test]
+    fn helper_text_is_escaped_and_capped_before_the_ui() {
+        let ev = sanitize(Event::Failed {
+            kind: crate::FailKind::Protocol,
+            message: format!("evil\u{202e}txt\n{}", "a".repeat(5000)),
+        });
+        match ev {
+            Event::Failed { message, .. } => {
+                assert!(!message.contains('\u{202e}') && !message.contains('\n'));
+                assert!(message.chars().count() <= 301, "{}", message.len());
+            }
+            other => panic!("{other:?}"),
         }
     }
 }

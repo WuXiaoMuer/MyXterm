@@ -12,12 +12,18 @@
 //! 4. Active stage: graphics decoded into a BGRA image; damaged rects go to the app in strips; input arrives as
 //!    scancode/Unicode/mouse commands; resize over Display Control when the server offers it.
 //!
+//! The password: asked for only after the certificate is verified, answered with this request's nonce (an early or
+//! mismatched answer is discarded or refused), read from an unbuffered stdin into zeroizing buffers, and kept out of
+//! the configuration the session holds for reactivations. During CredSSP it necessarily sits in IronRDP's and sspi's
+//! own `String`s, which are freed afterwards but not zeroized.
+//!
 //! Nothing here logs: no tracing subscriber is installed, so IronRDP's and sspi's logs (which could name users) go
 //! nowhere. No clipboard, drive, audio, printer or smart-card channel is registered.
 
 #![forbid(unsafe_code)]
 
 use ironrdp_async::{FramedWrite, NetworkClient};
+use ironrdp_connector::connection_activation::ConnectionActivationFactory;
 use ironrdp_connector::sspi::generator::NetworkRequest;
 use ironrdp_connector::{
     BitmapConfig, ClientConnector, ClientConnectorState, ConnectionOutcome, ConnectorError,
@@ -140,26 +146,42 @@ fn main() {
         eprintln!("myxterm-rdp-engine is started by MyXterm, not by hand.");
         std::process::exit(2);
     }
+    // Linux: die with the app even if it is killed (the kernel sends SIGKILL when the parent thread exits). If the
+    // app is already gone (we were re-parented to init), stop now.
+    #[cfg(target_os = "linux")]
+    {
+        let _ = nix::sys::prctl::set_pdeathsig(nix::sys::signal::Signal::SIGKILL);
+        if nix::unistd::getppid() == nix::unistd::Pid::from_raw(1) {
+            std::process::exit(0);
+        }
+    }
     let (tx, rx) = mpsc::channel::<Command>(COMMAND_QUEUE);
-    // stdin: commands. EOF (the app closed the pipe or died) ends the session.
-    std::thread::Builder::new()
-        .name("commands".into())
-        .spawn(move || {
-            let mut stdin = std::io::stdin().lock();
-            let mut scratch = Zeroizing::new(Vec::new());
-            loop {
-                match proto::read_command(&mut stdin, &mut scratch) {
-                    Ok(Some(c)) => {
-                        if tx.blocking_send(c).is_err() {
-                            return;
-                        }
+    let gone = std::sync::Arc::new(tokio::sync::Notify::new());
+    // stdin: commands, read unbuffered (no library buffer keeps a copy of a password). EOF means the app closed the
+    // pipe or died: the session ends at every stage, and a stuck runtime can't keep the process alive.
+    {
+        let gone = gone.clone();
+        std::thread::Builder::new()
+            .name("commands".into())
+            .spawn(move || {
+                let mut stdin = unbuffered_stdin();
+                let mut scratch = Zeroizing::new(Vec::new());
+                // Until EOF or garbage.
+                while let Ok(Some(c)) = proto::read_command(&mut stdin, &mut scratch) {
+                    if tx.blocking_send(c).is_err() {
+                        break;
                     }
-                    // EOF or garbage: stop. Dropping `tx` tells the session to disconnect.
-                    Ok(None) | Err(_) => return,
                 }
-            }
-        })
-        .unwrap_or_else(|_| std::process::exit(3));
+                // The session loop sees the closed channel and says goodbye to the server; a connect in progress is
+                // abandoned a moment later; nothing at all survives the backstop.
+                drop(tx);
+                std::thread::sleep(Duration::from_millis(500));
+                gone.notify_one();
+                std::thread::sleep(Duration::from_secs(2));
+                std::process::exit(0);
+            })
+            .unwrap_or_else(|_| std::process::exit(3));
+    }
     let rt = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -170,10 +192,33 @@ fn main() {
     let mut out = Out {
         w: BufWriter::with_capacity(256 << 10, std::io::stdout()),
     };
-    rt.block_on(run(rx, &mut out));
+    rt.block_on(async {
+        tokio::select! {
+            _ = run(rx, &mut out) => {}
+            _ = gone.notified() => {}
+        }
+    });
     let _ = out.flush();
     // Don't wait for the command thread (blocked on stdin): exit now.
     std::process::exit(0);
+}
+
+/// stdin without the standard library's buffer (whose copy of a password frame would never be wiped).
+fn unbuffered_stdin() -> std::fs::File {
+    #[cfg(unix)]
+    let owned = {
+        use std::os::fd::AsFd;
+        std::io::stdin().as_fd().try_clone_to_owned()
+    };
+    #[cfg(windows)]
+    let owned = {
+        use std::os::windows::io::AsHandle;
+        std::io::stdin().as_handle().try_clone_to_owned()
+    };
+    match owned {
+        Ok(o) => std::fs::File::from(o),
+        Err(_) => std::process::exit(3),
+    }
 }
 
 async fn run(mut rx: mpsc::Receiver<Command>, out: &mut Out) {
@@ -302,6 +347,259 @@ async fn connect(
     let nla = req.security == Security::Nla;
     // TLS-only: a password is asked for (and reaches the Client Info PDU) only on an explicit request (Q3.2).
     let wants_password = nla || req.send_password_without_nla;
+    let config = connector_config(req)?;
+    let drdynvc = ironrdp_dvc::DrdynvcClient::new()
+        .with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
+    let mut connector = ClientConnector::new(config, client_addr).with_static_channel(drdynvc);
+
+    let mut framed = ironrdp_tokio::TokioFramed::new(tcp);
+    let should_upgrade = ironrdp_async::connect_begin(&mut framed, &mut connector)
+        .await
+        .map_err(|e| connector_fail(&e, req.security))?;
+    // Belt and braces over the connector's own check: the selected protocol must be the one this session allows.
+    if let ClientConnectorState::EnhancedSecurityUpgrade { selected_protocol } = &connector.state {
+        let hybrid =
+            selected_protocol.intersects(SecurityProtocol::HYBRID | SecurityProtocol::HYBRID_EX);
+        if selected_protocol.is_standard_rdp_security() {
+            return Err((FailKind::StandardSecurityOnly, String::new()));
+        }
+        if nla && !hybrid {
+            return Err((FailKind::NlaNotOffered, String::new()));
+        }
+    }
+
+    let _ = out.event(&Event::Stage(Stage::Tls));
+    let _ = out.flush();
+    let (tcp, leftover) = framed.into_inner();
+    // Nothing may arrive between the X.224 Connection Confirm and the TLS handshake: such bytes are cleartext from
+    // anyone on the path and must never be parsed as if they came through the verified channel.
+    if !leftover.is_empty() {
+        return Err(plaintext_before_tls());
+    }
+    drop(leftover);
+    let trust = TlsTrust::new(&req.server_name, &Trust::Platform, req.pin.map(CertPin))
+        .map_err(|e| (FailKind::Tls, e.0))?;
+    let connector_tls = tokio_rustls::TlsConnector::from(trust.config.clone());
+    let tls = match connector_tls.connect(trust.name.clone(), tcp).await {
+        Ok(s) => s,
+        Err(e) => {
+            trust.handshake_failed();
+            return match trust.take_failure() {
+                Some(CertFailure::Untrusted(info)) => {
+                    let _ = out.event(&Event::CertUntrusted(Box::new(info)));
+                    let _ = out.flush();
+                    Ok(None)
+                }
+                Some(CertFailure::Changed { pinned, presented }) => {
+                    let _ = out.event(&Event::CertChanged {
+                        pinned,
+                        presented: Box::new(presented),
+                    });
+                    let _ = out.flush();
+                    Ok(None)
+                }
+                None => Err((
+                    FailKind::Tls,
+                    myxterm_tlstrust::describe_handshake_io_error(&e),
+                )),
+            };
+        }
+    };
+    let cert = trust
+        .accepted_certificate()
+        .ok_or_else(|| (FailKind::Tls, "no server certificate".to_string()))?;
+    let server_public_key = public_key(&cert).ok_or_else(|| {
+        (
+            FailKind::Tls,
+            "the server certificate has no readable public key".to_string(),
+        )
+    })?;
+
+    // The certificate is verified. Only now does the app read the password (typed, or from the keychain), so a
+    // rogue or changed server never causes a keychain read, let alone a send (RDP_EMBED_R1 P-2, review finding).
+    // The configuration the session keeps for reactivations, taken before any password is in it.
+    let activation_config = password_free(&connector.config);
+    if wants_password {
+        // A password the app sent before this request (a stale keychain read meant for an earlier helper, say) is
+        // discarded unread; only an answer carrying this request's nonce is used.
+        match drain_early(rx) {
+            Drain::Open => {}
+            Drain::Gone => return Ok(None),
+        }
+        let nonce = new_nonce();
+        let _ = out.event(&Event::NeedPassword { nonce });
+        let _ = out.flush();
+        let password = match wait_for_password(rx, nonce).await? {
+            Some(p) => p,
+            None => return Ok(None),
+        };
+        connector.config.credentials = Credentials::UsernamePassword {
+            username: req.username.clone(),
+            password: password.0.to_string(),
+        };
+        connector.config.autologon = !password.0.is_empty();
+        drop(password);
+    }
+
+    let upgraded = ironrdp_async::mark_as_upgraded(should_upgrade, &mut connector);
+    let mut framed = ironrdp_tokio::TokioFramed::new(tls);
+    let _ = out.event(&Event::Stage(if nla {
+        Stage::Authenticating
+    } else {
+        Stage::Negotiating
+    }));
+    let _ = out.flush();
+    let outcome = ironrdp_async::connect_finalize(
+        upgraded,
+        connector,
+        &mut framed,
+        &mut NoNetwork,
+        ironrdp_connector::ServerName::new(req.server_name.clone()),
+        server_public_key,
+        None,
+    )
+    .await
+    .map_err(|e| connector_fail(&e, req.security))?;
+    let result = match outcome {
+        ConnectionOutcome::Connected(r) => r,
+        // Q3.7: a redirect target is a new host with its own pin and card. Not in this slice.
+        ConnectionOutcome::Redirected(_) => {
+            return Err((
+                FailKind::Protocol,
+                "the server redirected the connection to another computer (load balancing), which this \
+                 version doesn't follow yet. Use \"Open in system client\""
+                    .into(),
+            ));
+        }
+    };
+    let (w, h) = (result.desktop_size.width, result.desktop_size.height);
+    check_size(w, h).map_err(|e| (FailKind::Protocol, e.to_string()))?;
+    let image = DecodedImage::new(PixelFormat::BgrA32, w, h);
+    let refresh_rect_support = result.refresh_rect_support;
+    let suppress_output_support = result.suppress_output_support;
+    // Not the result's factory: that one holds a copy of the configuration with the password, for the whole session
+    // (RDP_EMBED_R1 Q3.8). This one was built from the configuration before the password went in. The strings
+    // IronRDP and sspi used during CredSSP are freed with the connector, but not zeroized (they are plain `String`s
+    // inside those crates).
+    let activation = ConnectionActivationFactory::new(
+        activation_config,
+        result.io_channel_id,
+        result.user_channel_id,
+    );
+    drop(result.activation_factory);
+    let stage = ActiveStageBuilder {
+        static_channels: result.static_channels,
+        user_channel_id: result.user_channel_id,
+        io_channel_id: result.io_channel_id,
+        message_channel_id: result.message_channel_id,
+        share_id: result.share_id,
+        compression_type: result.compression_type,
+        enable_server_pointer: false,
+        pointer_software_rendering: false,
+    }
+    .build();
+    let _ = out.event(&Event::Connected {
+        width: w,
+        height: h,
+        nla,
+    });
+    let _ = out.flush();
+    Ok(Some(Session {
+        framed,
+        stage,
+        image,
+        activation,
+        refresh_rect_support,
+        suppress_output_support,
+    }))
+}
+
+fn plaintext_before_tls() -> Fail {
+    (
+        FailKind::Protocol,
+        "the server sent data before the TLS handshake (refused: it could not have come through the verified \
+         connection). No password was sent"
+            .into(),
+    )
+}
+
+/// A copy of `config` with no password in it.
+fn password_free(config: &ironrdp_connector::Config) -> ironrdp_connector::Config {
+    let mut c = config.clone();
+    c.credentials = Credentials::UsernamePassword {
+        username: match &config.credentials {
+            Credentials::UsernamePassword { username, .. } => username.clone(),
+            Credentials::SmartCard { .. } => String::new(),
+        },
+        password: String::new(),
+    };
+    c.autologon = false;
+    c
+}
+
+/// A fresh random nonce for one password request (aws-lc-rs's CSPRNG through rustls).
+fn new_nonce() -> u64 {
+    let mut b = [0u8; 8];
+    // A failing system RNG leaves zeros: the nonce then only protects less, the order check still applies.
+    let _ = rustls::crypto::aws_lc_rs::default_provider()
+        .secure_random
+        .fill(&mut b);
+    u64::from_le_bytes(b)
+}
+
+enum Drain {
+    Open,
+    Gone,
+}
+
+/// Drops every command queued before the password request (early passwords included, wiped on drop).
+fn drain_early(rx: &mut mpsc::Receiver<Command>) -> Drain {
+    loop {
+        match rx.try_recv() {
+            Ok(Command::Disconnect) => return Drain::Gone,
+            Ok(_) => {}
+            Err(mpsc::error::TryRecvError::Empty) => return Drain::Open,
+            Err(mpsc::error::TryRecvError::Disconnected) => return Drain::Gone,
+        }
+    }
+}
+
+/// Waits for the app's [`Command::Password`] answering `nonce`. Input that raced ahead is dropped (nothing is
+/// connected yet). A password with another nonce ends the connection. `Ok(None)`: the app disconnected or went away.
+async fn wait_for_password(
+    rx: &mut mpsc::Receiver<Command>,
+    nonce: u64,
+) -> Result<Option<myxterm_rdp::proto::SecretText>, Fail> {
+    let wait = async {
+        loop {
+            match rx.recv().await {
+                Some(Command::Password { nonce: n, secret }) if n == nonce => {
+                    return Ok(Some(secret));
+                }
+                Some(Command::Password { .. }) => {
+                    return Err((
+                        FailKind::Engine,
+                        "a password arrived for another request; nothing was sent".to_string(),
+                    ));
+                }
+                Some(Command::Disconnect) | None => return Ok(None),
+                Some(_) => {}
+            }
+        }
+    };
+    tokio::time::timeout(PASSWORD_TIMEOUT, wait)
+        .await
+        .map_err(|_| {
+            (
+                FailKind::Engine,
+                "no password arrived from the app".to_string(),
+            )
+        })?
+}
+
+/// The connector configuration for `req`, with no password in it (one is set only after the certificate check).
+fn connector_config(req: &ConnectRequest) -> Result<ironrdp_connector::Config, Fail> {
+    let nla = req.security == Security::Nla;
     let size = desktop_size(req.width, req.height);
     let config = ironrdp_connector::Config {
         desktop_size: size,
@@ -356,169 +654,7 @@ async fn connect(
         multitransport_flags: None,
         support_dyn_vc_gfx_protocol: false,
     };
-    let drdynvc = ironrdp_dvc::DrdynvcClient::new()
-        .with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
-    let mut connector = ClientConnector::new(config, client_addr).with_static_channel(drdynvc);
-
-    let mut framed = ironrdp_tokio::TokioFramed::new(tcp);
-    let should_upgrade = ironrdp_async::connect_begin(&mut framed, &mut connector)
-        .await
-        .map_err(|e| connector_fail(&e, req.security))?;
-    // Belt and braces over the connector's own check: the selected protocol must be the one this session allows.
-    if let ClientConnectorState::EnhancedSecurityUpgrade { selected_protocol } = &connector.state {
-        let hybrid =
-            selected_protocol.intersects(SecurityProtocol::HYBRID | SecurityProtocol::HYBRID_EX);
-        if selected_protocol.is_standard_rdp_security() {
-            return Err((FailKind::StandardSecurityOnly, String::new()));
-        }
-        if nla && !hybrid {
-            return Err((FailKind::NlaNotOffered, String::new()));
-        }
-    }
-
-    let _ = out.event(&Event::Stage(Stage::Tls));
-    let _ = out.flush();
-    let (tcp, leftover) = framed.into_inner();
-    let trust = TlsTrust::new(&req.server_name, &Trust::Platform, req.pin.map(CertPin))
-        .map_err(|e| (FailKind::Tls, e.0))?;
-    let connector_tls = tokio_rustls::TlsConnector::from(trust.config.clone());
-    let tls = match connector_tls.connect(trust.name.clone(), tcp).await {
-        Ok(s) => s,
-        Err(e) => {
-            return match trust.take_failure() {
-                Some(CertFailure::Untrusted(info)) => {
-                    let _ = out.event(&Event::CertUntrusted(Box::new(info)));
-                    let _ = out.flush();
-                    Ok(None)
-                }
-                Some(CertFailure::Changed { pinned, presented }) => {
-                    let _ = out.event(&Event::CertChanged {
-                        pinned,
-                        presented: Box::new(presented),
-                    });
-                    let _ = out.flush();
-                    Ok(None)
-                }
-                None => Err((
-                    FailKind::Tls,
-                    myxterm_tlstrust::describe_handshake_io_error(&e),
-                )),
-            };
-        }
-    };
-    let cert = trust
-        .accepted_certificate()
-        .ok_or_else(|| (FailKind::Tls, "no server certificate".to_string()))?;
-    let server_public_key = public_key(&cert).ok_or_else(|| {
-        (
-            FailKind::Tls,
-            "the server certificate has no readable public key".to_string(),
-        )
-    })?;
-
-    // The certificate is verified. Only now does the app read the password (typed, or from the keychain), so a
-    // rogue or changed server never causes a keychain read, let alone a send (RDP_EMBED_R1 P-2, review finding).
-    if wants_password {
-        let _ = out.event(&Event::NeedPassword);
-        let _ = out.flush();
-        let password = match wait_for_password(rx).await? {
-            Some(p) => p,
-            None => return Ok(None),
-        };
-        connector.config.credentials = Credentials::UsernamePassword {
-            username: req.username.clone(),
-            password: password.0.to_string(),
-        };
-        connector.config.autologon = !password.0.is_empty();
-        drop(password);
-    }
-
-    let upgraded = ironrdp_async::mark_as_upgraded(should_upgrade, &mut connector);
-    let mut framed = ironrdp_tokio::TokioFramed::new_with_leftover(tls, leftover);
-    let _ = out.event(&Event::Stage(if nla {
-        Stage::Authenticating
-    } else {
-        Stage::Negotiating
-    }));
-    let _ = out.flush();
-    let outcome = ironrdp_async::connect_finalize(
-        upgraded,
-        connector,
-        &mut framed,
-        &mut NoNetwork,
-        ironrdp_connector::ServerName::new(req.server_name.clone()),
-        server_public_key,
-        None,
-    )
-    .await
-    .map_err(|e| connector_fail(&e, req.security))?;
-    let result = match outcome {
-        ConnectionOutcome::Connected(r) => r,
-        // Q3.7: a redirect target is a new host with its own pin and card. Not in this slice.
-        ConnectionOutcome::Redirected(_) => {
-            return Err((
-                FailKind::Protocol,
-                "the server redirected the connection to another computer (load balancing), which this \
-                 version doesn't follow yet. Use \"Open in system client\""
-                    .into(),
-            ));
-        }
-    };
-    let (w, h) = (result.desktop_size.width, result.desktop_size.height);
-    check_size(w, h).map_err(|e| (FailKind::Protocol, e.to_string()))?;
-    let image = DecodedImage::new(PixelFormat::BgrA32, w, h);
-    let refresh_rect_support = result.refresh_rect_support;
-    let suppress_output_support = result.suppress_output_support;
-    let activation = result.activation_factory.clone();
-    let stage = ActiveStageBuilder {
-        static_channels: result.static_channels,
-        user_channel_id: result.user_channel_id,
-        io_channel_id: result.io_channel_id,
-        message_channel_id: result.message_channel_id,
-        share_id: result.share_id,
-        compression_type: result.compression_type,
-        enable_server_pointer: false,
-        pointer_software_rendering: false,
-    }
-    .build();
-    let _ = out.event(&Event::Connected {
-        width: w,
-        height: h,
-        nla,
-    });
-    let _ = out.flush();
-    Ok(Some(Session {
-        framed,
-        stage,
-        image,
-        activation,
-        refresh_rect_support,
-        suppress_output_support,
-    }))
-}
-
-/// Waits for the app's [`Command::Password`]. Input that raced ahead is dropped (nothing is connected yet).
-/// `Ok(None)`: the app disconnected or went away.
-async fn wait_for_password(
-    rx: &mut mpsc::Receiver<Command>,
-) -> Result<Option<myxterm_rdp::proto::SecretText>, Fail> {
-    let wait = async {
-        loop {
-            match rx.recv().await {
-                Some(Command::Password(p)) => return Some(p),
-                Some(Command::Disconnect) | None => return None,
-                Some(_) => {}
-            }
-        }
-    };
-    tokio::time::timeout(PASSWORD_TIMEOUT, wait)
-        .await
-        .map_err(|_| {
-            (
-                FailKind::Engine,
-                "no password arrived from the app".to_string(),
-            )
-        })
+    Ok(config)
 }
 
 /// `subjectPublicKey` of the certificate: what CredSSP binds to (MS-CSSP 3.1.5).
@@ -903,6 +1039,63 @@ async fn reactivate(s: &mut Session) -> Result<(), Fail> {
                 ));
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn req(security: Security) -> ConnectRequest {
+        ConnectRequest {
+            address_host: "127.0.0.1".into(),
+            address_port: 3389,
+            server_name: "h".into(),
+            width: 1024,
+            height: 768,
+            scale: 100,
+            security,
+            pin: None,
+            username: "LAB\\alice".into(),
+            domain: String::new(),
+            send_password_without_nla: false,
+        }
+    }
+
+    #[test]
+    fn the_session_keeps_no_password_for_reactivation() {
+        let mut cfg = connector_config(&req(Security::Nla)).unwrap();
+        // What the connection sequence gets once the certificate is verified.
+        cfg.credentials = Credentials::UsernamePassword {
+            username: "LAB\\alice".into(),
+            password: "s3cret-for-credssp".into(),
+        };
+        cfg.autologon = true;
+        // What the activation factory (kept for the whole session) gets.
+        let kept = password_free(&cfg);
+        match &kept.credentials {
+            Credentials::UsernamePassword { username, password } => {
+                assert_eq!(username, "LAB\\alice");
+                assert!(password.is_empty());
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(!kept.autologon);
+        assert!(!format!("{kept:?}").contains("s3cret-for-credssp"));
+    }
+
+    #[test]
+    fn a_fresh_configuration_has_no_password_and_no_standard_security() {
+        for s in [Security::Nla, Security::TlsOnly] {
+            let cfg = connector_config(&req(s)).unwrap();
+            assert!(matches!(
+                &cfg.credentials,
+                Credentials::UsernamePassword { password, .. } if password.is_empty()
+            ));
+            assert!(!cfg.enable_standard_rdp_security);
+            assert_eq!(cfg.enable_credssp, s == Security::Nla);
+            assert_eq!(cfg.enable_tls, s == Security::TlsOnly);
         }
     }
 }

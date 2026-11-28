@@ -226,17 +226,21 @@ fn xrdp_end_to_end() {
         matches!(
             u,
             Update::Exited(_)
-                | Update::Event(Event::NeedPassword)
+                | Update::Event(Event::NeedPassword { .. })
                 | Update::Event(Event::Failed { .. })
         )
     });
-    assert!(
-        asked
-            .iter()
-            .any(|u| matches!(u, Update::Event(Event::NeedPassword))),
-        "the helper asks for the password after TLS: {asked:?}"
-    );
-    c.send(&Command::Password(SecretText(e.password.clone())));
+    let nonce = asked
+        .iter()
+        .find_map(|u| match u {
+            Update::Event(Event::NeedPassword { nonce }) => Some(*nonce),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the helper asks for the password after TLS: {asked:?}"));
+    c.send(&Command::Password {
+        nonce,
+        secret: SecretText(e.password.clone()),
+    });
     let seen = wait(&c, &rx, 30, |u| {
         matches!(
             u,

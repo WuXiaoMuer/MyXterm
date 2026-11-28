@@ -747,6 +747,13 @@ impl Workspace {
     /// a banner notice.
     fn open_remote_desktop(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
         if self.rdp_in_tab(entry) {
+            // Tunnelled sessions can't be dialled from a tab yet (it would reach the host directly): the system
+            // client, which uses the tunnel, opens instead.
+            if let Err(m) = crate::rdp_view::tab_supported(entry) {
+                self.info = Some(m);
+                self.open_in_system_client(entry, cx);
+                return;
+            }
             if let Err(m) = crate::remote_desktop::target(entry) {
                 self.banner = Some(format!(
                     "Can't open \"{}\": {m}. Edit the session.",

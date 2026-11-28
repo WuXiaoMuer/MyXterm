@@ -90,6 +90,27 @@ pub fn split_domain(user: &str) -> (String, String) {
     }
 }
 
+/// Whether a session can open in a tab now. A session set to go through an SSH tunnel can't: dialling its host
+/// directly could reach a different machine than the one behind the bastion (RDP_EMBED_R1 Q3.12).
+pub(crate) fn tab_supported(entry: &Entry) -> Result<(), String> {
+    if entry.desktop.tunnel_via.is_some() {
+        return Err(format!(
+            "\u{201c}{}\u{201d} goes through an SSH tunnel, which RDP in a tab doesn't support yet: opened in the \
+             system client instead.",
+            entry.name
+        ));
+    }
+    Ok(())
+}
+
+/// How long a PROD first press stays armed.
+pub(crate) const PROD_ARM: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// A PROD connect needs a second press within [`PROD_ARM`] of the first.
+pub(crate) fn prod_confirmed(armed: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+    armed.is_some_and(|t| now.saturating_duration_since(t) < PROD_ARM)
+}
+
 /// Where RDP certificate pins live: next to the sessions file. Not secrets.
 fn pins_path() -> Option<std::path::PathBuf> {
     if std::env::var_os("MYXTERM_DEMO").is_some() {
@@ -190,18 +211,27 @@ pub(crate) enum Source {
 /// Decides when a connection's password may be read (security review finding on the first slice): only when the
 /// helper reports a verified certificate (`Event::NeedPassword`), at most once per connection, and never again
 /// after the server rejected the credentials (no automatic retry with the same secret: the user is asked).
+///
+/// Every gate has its own generation (one per connection attempt) and remembers the helper's nonce, so a slow
+/// keychain read that finishes after a cancel or a reconnect is recognised as stale and dropped
+/// ([`PasswordGate::is_current`]).
 pub(crate) struct PasswordGate {
     source: Source,
     supplied: bool,
     rejected: bool,
+    generation: u64,
+    nonce: Option<u64>,
 }
 
 impl PasswordGate {
     pub(crate) fn new(source: Source) -> PasswordGate {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         PasswordGate {
             source,
             supplied: false,
             rejected: false,
+            generation: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            nonce: None,
         }
     }
 
@@ -209,12 +239,23 @@ impl PasswordGate {
         self.source
     }
 
-    /// One helper update: `Some(source)` exactly when the password must be read and sent now.
-    pub(crate) fn on(&mut self, u: &Update) -> Option<Source> {
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Whether a password read for (`generation`, `nonce`) may still be sent: same connection attempt, the helper's
+    /// current request, no rejection since.
+    pub(crate) fn is_current(&self, generation: u64, nonce: u64) -> bool {
+        self.generation == generation && self.nonce == Some(nonce) && !self.rejected
+    }
+
+    /// One helper update: `Some((source, nonce))` exactly when the password must be read and sent now.
+    pub(crate) fn on(&mut self, u: &Update) -> Option<(Source, u64)> {
         match u {
-            Update::Event(Event::NeedPassword) if !self.supplied && !self.rejected => {
+            Update::Event(Event::NeedPassword { nonce }) if !self.supplied && !self.rejected => {
                 self.supplied = true;
-                Some(self.source)
+                self.nonce = Some(*nonce);
+                Some((self.source, *nonce))
             }
             Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::Authentication,
@@ -284,8 +325,8 @@ pub struct RdpView {
     host: String,
     port: u16,
     prod: bool,
-    /// PROD: the first Connect press armed; the second connects (UI_SPEC §5).
-    armed: bool,
+    /// PROD: when the first Connect press armed; a second within [`PROD_ARM`] connects (UI_SPEC §5).
+    armed: Option<std::time::Instant>,
     tls_only: bool,
     user: gpui::Entity<TextInput>,
     password: gpui::Entity<SecureInput>,
@@ -301,8 +342,12 @@ pub struct RdpView {
     gate: PasswordGate,
     /// The user name this connection signs in with (for a remembered credential).
     connect_user: String,
-    /// A keychain read or write running off the UI thread.
+    /// A keychain read running off the UI thread (dropped, so cancelled, with its connection attempt).
     vault_task: Option<Task<()>>,
+    /// A "Remember" keychain write (outlives the connection that triggered it).
+    save_task: Option<Task<()>>,
+    /// The order check for the current connection's helper events (M5).
+    sequence: Option<myxterm_rdp::Sequence>,
     phase: Phase,
     card_error: Option<String>,
     client: Option<Client>,
@@ -376,7 +421,7 @@ impl RdpView {
             host,
             port,
             prod,
-            armed: false,
+            armed: None,
             tls_only: entry.desktop.tls_without_nla,
             user,
             password,
@@ -387,6 +432,8 @@ impl RdpView {
             gate: PasswordGate::new(Source::Typed),
             connect_user: String::new(),
             vault_task: None,
+            save_task: None,
+            sequence: None,
             credential,
             phase: Phase::Card,
             card_error: None,
@@ -469,6 +516,8 @@ impl RdpView {
     }
 
     fn release_keyboard(&mut self, cx: &mut Context<Self>) {
+        // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
+        self.armed = None;
         let out = self.keyboard.release_all();
         if matches!(self.phase, Phase::Connected) {
             self.send(&out);
@@ -525,16 +574,23 @@ impl RdpView {
     fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.card_error = None;
         self.pending_remember = None;
-        if self.prod && !self.armed {
-            self.armed = true;
+        self.vault_task = None;
+        if let Err(e) = tab_supported(&self.entry) {
+            self.card_error = Some(e);
+            cx.notify();
+            return;
+        }
+        if self.prod && !prod_confirmed(self.armed, std::time::Instant::now()) {
+            self.armed = Some(std::time::Instant::now());
             self.card_error = Some(format!(
-                "PROD: press Connect again to connect to {}.",
+                "PROD: press Connect again within {} s to connect to {}.",
+                PROD_ARM.as_secs(),
                 self.address()
             ));
             cx.notify();
             return;
         }
-        self.armed = false;
+        self.armed = None;
         let Some(engine) = myxterm_rdp::engine_path() else {
             self.phase = Phase::Ended {
                 text: format!(
@@ -580,6 +636,8 @@ impl RdpView {
         let (domain, username) = split_domain(&user);
         let (width, height) = self.pane_size();
         self.requested = (width, height);
+        let pin = stored_pin(&self.host, self.port);
+        self.sequence = Some(myxterm_rdp::Sequence::new(security, pin));
         let request = ConnectRequest {
             address_host: self.host.clone(),
             address_port: self.port,
@@ -588,7 +646,7 @@ impl RdpView {
             height,
             scale: 100,
             security,
-            pin: stored_pin(&self.host, self.port),
+            pin,
             username,
             domain,
             // Never from the app: a TLS-only session signs in on the remote logon screen (RDP_EMBED_R1 Q3.2).
@@ -625,12 +683,22 @@ impl RdpView {
     }
 
     /// The helper verified the certificate and asks for the password: read it now (and only now) and send it.
-    fn supply_password(&mut self, source: Source, cx: &mut Context<Self>) {
+    fn supply_password(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
         match source {
             Source::Typed => {
                 let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
                 let password = Zeroizing::new(secret.expose().to_string());
                 drop(secret);
+                if password.len() > myxterm_rdp::proto::MAX_PASSWORD {
+                    return self.vault_failed(
+                        format!(
+                            "The password is longer than {} bytes, which MyXterm doesn't send (it would be cut). \
+                             Nothing was sent.",
+                            myxterm_rdp::proto::MAX_PASSWORD
+                        ),
+                        cx,
+                    );
+                }
                 if self.can_remember() && self.remember && !password.is_empty() {
                     // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
                     self.pending_remember = Some(PendingRemember {
@@ -638,13 +706,14 @@ impl RdpView {
                         password: password.clone(),
                     });
                 }
-                self.send(&[Command::Password(SecretText(password))]);
+                self.send_password(nonce, password, cx);
             }
             Source::Credential => {
                 let Some((id, _, _)) = self.credential.clone() else {
                     return self.vault_failed("the saved credential is gone".into(), cx);
                 };
                 let host = self.host.clone();
+                let generation = self.gate.generation();
                 // The keychain may block (or ask the user): never on the UI thread.
                 let read = cx.background_executor().spawn(async move {
                     crate::ssh_tab::release_for_host(&id, &host).and_then(|rel| {
@@ -655,10 +724,23 @@ impl RdpView {
                 });
                 self.vault_task = Some(cx.spawn(async move |this, cx| {
                     let result = read.await;
-                    let _ = this.update(cx, |v, cx| match result {
-                        Ok(password) => v.send(&[Command::Password(SecretText(password))]),
-                        Err(e) => {
-                            v.vault_failed(format!("The saved credential can't be used: {e}"), cx)
+                    let _ = this.update(cx, |v, cx| {
+                        // A read for an earlier attempt (cancelled, reconnected) is wiped, never sent.
+                        if !v.gate.is_current(generation, nonce) {
+                            return;
+                        }
+                        match result {
+                            Ok(password) if password.len() > myxterm_rdp::proto::MAX_PASSWORD => v
+                                .vault_failed(
+                                    "The saved password is too long to send. Nothing was sent."
+                                        .into(),
+                                    cx,
+                                ),
+                            Ok(password) => v.send_password(nonce, password, cx),
+                            Err(e) => v.vault_failed(
+                                format!("The saved credential can't be used: {e}"),
+                                cx,
+                            ),
                         }
                     });
                 }));
@@ -666,12 +748,33 @@ impl RdpView {
         }
     }
 
+    /// Hands the password to the helper. A full or closed queue is an error, not a silent 120 s wait.
+    fn send_password(&mut self, nonce: u64, password: Zeroizing<String>, cx: &mut Context<Self>) {
+        let sent = self.client.as_ref().is_some_and(|cl| {
+            cl.send(&Command::Password {
+                nonce,
+                secret: SecretText(password),
+            })
+        });
+        if !sent {
+            self.vault_failed("Couldn't hand the password to the RDP engine.".into(), cx);
+        }
+    }
+
+    /// Ends the attempt: the helper is killed, a pending keychain read dropped, the gate replaced (stale reads lose).
     fn vault_failed(&mut self, text: String, cx: &mut Context<Self>) {
+        self.end_attempt();
+        self.phase = Phase::Ended { text, error: true };
+        cx.notify();
+    }
+
+    fn end_attempt(&mut self) {
         if let Some(cl) = self.client.take() {
             cl.kill();
         }
-        self.phase = Phase::Ended { text, error: true };
-        cx.notify();
+        self.vault_task = None;
+        self.sequence = None;
+        self.gate = PasswordGate::new(self.gate.source());
     }
 
     /// The sign-in outcome for a held password: store it (success) or wipe it (anything else).
@@ -689,7 +792,7 @@ impl RdpView {
             });
             (saved, p.username.clone())
         });
-        self.vault_task = Some(cx.spawn(async move |this, cx| {
+        self.save_task = Some(cx.spawn(async move |this, cx| {
             let (saved, username) = write.await;
             let _ = this.update(cx, |v, cx| match saved {
                 Ok((id, label)) => {
@@ -715,9 +818,7 @@ impl RdpView {
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
         self.pending_remember = None;
-        if let Some(cl) = self.client.take() {
-            cl.kill();
-        }
+        self.end_attempt();
         self.phase = Phase::Card;
         cx.notify();
     }
@@ -734,16 +835,27 @@ impl RdpView {
             return;
         };
         let pin = CertPin(info.sha256);
+        // First-use trust only: an existing pin is never replaced from this card (a changed certificate stays a
+        // hard stop, see the changed-certificate card).
         let saved = pins_path()
             .ok_or_else(|| "no data folder".to_string())
             .and_then(|p| {
                 myxterm_tlstrust::pins::PinStore::open(&p)
-                    .and_then(|mut s| s.set(myxterm_rdp::PIN_SCOPE, &self.host, self.port, pin))
+                    .and_then(|mut s| {
+                        s.insert_new(myxterm_rdp::PIN_SCOPE, &self.host, self.port, pin)
+                    })
                     .map_err(|e| e.to_string())
             });
         self.phase = Phase::Card;
         match saved {
-            Ok(()) => {
+            Ok(false) => {
+                self.card_error = Some(format!(
+                    "A certificate is already trusted for {}. MyXterm doesn't replace it from here: connect \
+                     again, and if the certificate changed, follow the changed-certificate card.",
+                    self.address()
+                ));
+            }
+            Ok(true) => {
                 // Connecting again is the user's next, explicit step. No password was read or sent: the typed one
                 // is still in its field, a saved credential was not touched.
                 self.card_error =
@@ -760,8 +872,16 @@ impl RdpView {
         let mut updates = Vec::new();
         cl.poll(&mut updates);
         for u in updates {
-            if let Some(source) = self.gate.on(&u) {
-                self.supply_password(source, cx);
+            // The helper is untrusted: an event out of order ends the connection (M5).
+            if let (Update::Event(ev), Some(seq)) = (&u, self.sequence.as_mut())
+                && let Err(e) = seq.check(ev)
+            {
+                self.pending_remember = None;
+                self.vault_failed(format!("{e}. The connection was closed."), cx);
+                return;
+            }
+            if let Some((source, nonce)) = self.gate.on(&u) {
+                self.supply_password(source, nonce, cx);
             }
             self.settle_remember(&u, cx);
             match u {
@@ -821,6 +941,10 @@ impl RdpView {
                     }
                     self.client = None;
                     self.captured = false;
+                    // A keychain read still running belongs to this finished attempt: drop it.
+                    self.vault_task = None;
+                    self.sequence = None;
+                    self.gate = PasswordGate::new(self.gate.source());
                 }
             }
         }
@@ -1276,30 +1400,31 @@ impl RdpView {
                 ));
             }
         }
-        if self.entry.desktop.tunnel_via.is_some() {
-            body = body.child(Self::note(
-                "This session's SSH tunnel is not used in a tab yet: connecting directly.",
-                color::WARN,
-            ));
+        let tunnel = tab_supported(&self.entry).err();
+        if let Some(t) = &tunnel {
+            body = body.child(Self::note(t.clone(), color::WARN));
         }
         if let Some(e) = &self.card_error {
             body = body.child(Self::note(
                 e.clone(),
-                if self.armed {
+                if self.armed.is_some() {
                     color::PROD_TEXT
                 } else {
                     color::WARN
                 },
             ));
         }
+        // A tunnelled session never gets a Connect button here: it would dial the host directly (M4).
         body = body.child(
             div()
                 .flex()
                 .gap_2()
-                .child(
-                    crate::workspace::Workspace::button("rdp-connect", "plug", "Connect", true)
-                        .on_click(cx.listener(|this, _, window, cx| this.connect(window, cx))),
-                )
+                .when(tunnel.is_none(), |d| {
+                    d.child(
+                        crate::workspace::Workspace::button("rdp-connect", "plug", "Connect", true)
+                            .on_click(cx.listener(|this, _, window, cx| this.connect(window, cx))),
+                    )
+                })
                 .child(self.system_client_button(cx)),
         );
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
@@ -1825,9 +1950,12 @@ mod tests {
             // Only the helper's request after the certificate is verified releases it, once.
             let mut gate = PasswordGate::new(source);
             assert_eq!(gate.on(&Update::Event(Event::Stage(Stage::Tls))), None);
-            assert_eq!(gate.on(&Update::Event(Event::NeedPassword)), Some(source));
             assert_eq!(
-                gate.on(&Update::Event(Event::NeedPassword)),
+                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
+                Some((source, 9))
+            );
+            assert_eq!(
+                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
                 None,
                 "once per connection"
             );
@@ -1838,8 +1966,8 @@ mod tests {
     fn a_rejected_credential_is_never_retried_automatically() {
         let mut gate = PasswordGate::new(Source::Credential);
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword)),
-            Some(Source::Credential)
+            gate.on(&Update::Event(Event::NeedPassword { nonce: 1 })),
+            Some((Source::Credential, 1))
         );
         assert_eq!(
             gate.on(&Update::Event(Event::Failed {
@@ -1850,14 +1978,73 @@ mod tests {
         );
         assert!(gate.rejected());
         // A helper that asks again on the same connection gets nothing: no second keychain read, no resend.
-        assert_eq!(gate.on(&Update::Event(Event::NeedPassword)), None);
+        assert_eq!(
+            gate.on(&Update::Event(Event::NeedPassword { nonce: 2 })),
+            None
+        );
+        // A keychain read still running for it is no longer current: it is dropped, not sent.
+        assert!(!gate.is_current(gate.generation(), 1));
         // A rejection before anything was sent also blocks a later request.
         let mut gate = PasswordGate::new(Source::Typed);
         gate.on(&Update::Event(Event::Failed {
             kind: myxterm_rdp::FailKind::Authentication,
             message: String::new(),
         }));
-        assert_eq!(gate.on(&Update::Event(Event::NeedPassword)), None);
+        assert_eq!(
+            gate.on(&Update::Event(Event::NeedPassword { nonce: 3 })),
+            None
+        );
+    }
+
+    #[test]
+    fn a_stale_keychain_read_is_never_sent_to_a_new_attempt() {
+        // Attempt 1 asks; its keychain read is slow.
+        let mut first = PasswordGate::new(Source::Credential);
+        let (_, nonce) = first
+            .on(&Update::Event(Event::NeedPassword { nonce: 77 }))
+            .unwrap();
+        let generation = first.generation();
+        assert!(first.is_current(generation, nonce));
+        // Cancel + Connect again: a new gate for attempt 2, still before its certificate check.
+        let mut second = PasswordGate::new(Source::Credential);
+        assert!(
+            !second.is_current(generation, nonce),
+            "attempt 1's read must not reach attempt 2"
+        );
+        // Even once attempt 2's helper asks (another nonce), the old read doesn't match.
+        second.on(&Update::Event(Event::NeedPassword { nonce: 78 }));
+        assert!(!second.is_current(generation, nonce));
+        assert!(!second.is_current(second.generation(), nonce));
+        assert!(second.is_current(second.generation(), 78));
+    }
+
+    #[test]
+    fn tunnelled_sessions_never_open_in_a_tab() {
+        let mut e = Entry {
+            name: "behind-bastion".into(),
+            host: "10.0.0.5".into(),
+            kind: myxterm_sessions::Kind::Rdp,
+            ..Entry::default()
+        };
+        assert!(tab_supported(&e).is_ok());
+        e.desktop.tunnel_via = Some("s-bastion".into());
+        let err = tab_supported(&e).unwrap_err();
+        assert!(err.contains("system client"), "{err}");
+    }
+
+    #[test]
+    fn a_prod_first_press_expires() {
+        let t0 = std::time::Instant::now();
+        assert!(!prod_confirmed(None, t0));
+        assert!(prod_confirmed(
+            Some(t0),
+            t0 + std::time::Duration::from_secs(3)
+        ));
+        assert!(!prod_confirmed(Some(t0), t0 + PROD_ARM));
+        assert!(!prod_confirmed(
+            Some(t0),
+            t0 + std::time::Duration::from_secs(24 * 3600)
+        ));
     }
 
     #[test]

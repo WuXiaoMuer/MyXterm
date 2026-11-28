@@ -12,8 +12,11 @@
 //!
 //! Security invariants this slice keeps: Standard RDP Security is never offered; NLA is required unless the session
 //! explicitly chooses TLS-only, and then no password is sent unless the caller explicitly asks for it
-//! ([`proto::ConnectRequest::send_password_without_nla`]); clipboard, drive, audio, printer and smart-card
-//! redirection are not compiled into the helper.
+//! ([`proto::ConnectRequest::send_password_without_nla`]); the helper asks for the password only after the
+//! certificate is verified and the app checks the order of everything the helper says ([`Sequence`]); no clipboard,
+//! drive, audio or printer channel is registered in the helper. Smart-card sign-in code is in the helper's build
+//! (IronRDP's connector enables `sspi`'s `scard` feature) but unreachable: it only runs with smart-card credentials,
+//! which the helper never creates.
 
 #![forbid(unsafe_code)]
 
@@ -21,10 +24,12 @@ pub mod client;
 pub mod framebuffer;
 pub mod input;
 pub mod proto;
+pub mod sequence;
 
 pub use client::{Client, ENGINE_NAME, Update, engine_path};
 pub use framebuffer::{Damage, Framebuffer, Rect};
 pub use proto::{ConnectRequest, Event, FailKind, Security, Stage};
+pub use sequence::Sequence;
 
 /// Scope of RDP pins in the shared pin file (`myxterm_tlstrust::pins`).
 pub const PIN_SCOPE: &str = "rdp";

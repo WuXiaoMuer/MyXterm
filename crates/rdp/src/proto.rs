@@ -16,10 +16,12 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
+/// Longest password the app sends (bytes). Longer ones are refused with a message, never cut.
+pub const MAX_PASSWORD: usize = MAX_STRING;
 /// Largest desktop accepted from a server or requested by the app (RDP_EMBED_R1 Q3.11, proposed numbers).
 pub const MAX_WIDTH: u16 = 8192;
 pub const MAX_HEIGHT: u16 = 8192;
@@ -182,8 +184,12 @@ pub enum Command {
     },
     /// Hidden tab: ask the server to stop sending graphics; shown again: resume and repaint.
     Visible(bool),
-    /// The answer to [`Event::NeedPassword`]: sent once per connection, only after the helper asked.
-    Password(SecretText),
+    /// The answer to [`Event::NeedPassword`]: sent once per connection, only after the helper asked, carrying the
+    /// helper's nonce. The helper discards a password that arrived before it asked or carries another nonce.
+    Password {
+        nonce: u64,
+        secret: SecretText,
+    },
     Disconnect,
 }
 
@@ -230,7 +236,9 @@ pub enum Event {
     ResizeUnavailable,
     /// The certificate is verified (OS trust or the pin): the helper now needs the password for NLA (or for the
     /// explicit TLS-only opt-in). The app answers with [`Command::Password`]; no password exists in the helper before.
-    NeedPassword,
+    NeedPassword {
+        nonce: u64,
+    },
 }
 
 pub mod tag {
@@ -303,6 +311,10 @@ impl Writer {
         self
     }
     fn u32(&mut self, v: u32) -> &mut Self {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+    fn u64(&mut self, v: u64) -> &mut Self {
         self.buf.extend_from_slice(&v.to_le_bytes());
         self
     }
@@ -382,6 +394,11 @@ impl<'a> Reader<'a> {
     fn u32(&mut self) -> Result<u32, DecodeError> {
         Ok(u32::from_le_bytes(
             self.take(4)?.try_into().unwrap_or([0; 4]),
+        ))
+    }
+    fn u64(&mut self) -> Result<u64, DecodeError> {
+        Ok(u64::from_le_bytes(
+            self.take(8)?.try_into().unwrap_or([0; 8]),
         ))
     }
     fn i64(&mut self) -> Result<i64, DecodeError> {
@@ -531,8 +548,9 @@ impl Command {
                 w.bool(*v);
                 w.finish()
             }
-            Command::Password(p) => {
+            Command::Password { nonce, secret: p } => {
                 let mut w = Writer::new(PASSWORD);
+                w.u64(*nonce);
                 w.str(&p.0);
                 w.finish()
             }
@@ -613,7 +631,13 @@ impl Command {
                 scale: r.u16()?,
             },
             tag::VISIBLE => Command::Visible(r.bool()?),
-            tag::PASSWORD => Command::Password(SecretText(Zeroizing::new(r.str()?))),
+            tag::PASSWORD => {
+                let nonce = r.u64()?;
+                Command::Password {
+                    nonce,
+                    secret: SecretText(Zeroizing::new(r.str()?)),
+                }
+            }
             tag::DISCONNECT => Command::Disconnect,
             _ => return Err(DecodeError("unknown command")),
         };
@@ -674,7 +698,11 @@ impl Event {
                 w.finish()
             }
             Event::ResizeUnavailable => Writer::new(RESIZE_UNAVAILABLE).finish(),
-            Event::NeedPassword => Writer::new(NEED_PASSWORD).finish(),
+            Event::NeedPassword { nonce } => {
+                let mut w = Writer::new(NEED_PASSWORD);
+                w.u64(*nonce);
+                w.finish()
+            }
         }
     }
 
@@ -714,7 +742,7 @@ impl Event {
             },
             tag::CLOSED => Event::Closed { reason: r.str()? },
             tag::RESIZE_UNAVAILABLE => Event::ResizeUnavailable,
-            tag::NEED_PASSWORD => Event::NeedPassword,
+            tag::NEED_PASSWORD => Event::NeedPassword { nonce: r.u64()? },
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -878,7 +906,10 @@ mod tests {
         };
         let text = format!("{:?}", Command::Connect(Box::new(req)));
         assert!(!text.contains("password"), "{text}");
-        let pw = Command::Password(SecretText(Zeroizing::new("hunter2".into())));
+        let pw = Command::Password {
+            nonce: 42,
+            secret: SecretText(Zeroizing::new("hunter2".into())),
+        };
         let text = format!("{pw:?}");
         assert!(!text.contains("hunter2"), "{text}");
         assert!(text.contains("<redacted>"));
@@ -886,7 +917,9 @@ mod tests {
         let bytes = pw.encode();
         let (tag, payload) = frame(&bytes);
         match Command::decode(tag, &payload).unwrap() {
-            Command::Password(p) => assert_eq!(p.0.as_str(), "hunter2"),
+            Command::Password { nonce, secret } => {
+                assert_eq!((nonce, secret.0.as_str()), (42, "hunter2"))
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -928,7 +961,7 @@ mod tests {
                 reason: "bye".into(),
             },
             Event::ResizeUnavailable,
-            Event::NeedPassword,
+            Event::NeedPassword { nonce: u64::MAX },
         ];
         for e in all {
             let bytes = e.encode();
