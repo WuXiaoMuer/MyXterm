@@ -217,9 +217,26 @@ fn xrdp_end_to_end() {
     send_input_and_disconnect(&c, &rx, size);
     drop(c);
 
-    // 2. TLS-only with the explicit per-session opt-in to send the throwaway user's password.
+    // 2. TLS-only with the explicit per-session opt-in to send the throwaway user's password. xrdp then skips its
+    //    logon screen and starts an X session; the runner has no X server, so no pixels may follow. What this
+    //    checks: the connection sequence with credentials completes and the session ends cleanly. That xrdp
+    //    accepted the password is checked by the CI job in xrdp's log ("login successful for user ...").
     let (c, rx) = start(request(&e, Security::TlsOnly, Some(pin), true));
-    let size = wait_for_frame(&c, &rx);
+    let seen = wait(&c, &rx, 30, |u| {
+        matches!(
+            u,
+            Update::Exited(_)
+                | Update::Event(Event::Connected { .. })
+                | Update::Event(Event::Failed { .. })
+        )
+    });
+    let size = seen
+        .iter()
+        .find_map(|u| match u {
+            Update::Event(Event::Connected { width, height, .. }) => Some((*width, *height)),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the signed-in connection must complete: {seen:?}"));
     eprintln!("signed-in connection: {}x{}", size.0, size.1);
     send_input_and_disconnect(&c, &rx, size);
     drop(c);
