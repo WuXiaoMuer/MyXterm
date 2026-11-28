@@ -61,6 +61,9 @@ jobs:
         run: cargo nextest run --workspace --locked --no-fail-fast
       - name: Status page is current
         run: cargo xtask status --check
+      - name: Vault KDF timings (informational, never a gate)
+        continue-on-error: true
+        run: cargo run --profile fast -p vault-kdf --locked -- --quick
       - name: Build the desktop app (fast profile)
         run: cargo build --profile fast -p myxterm-desktop --locked
       - name: Launch smoke check

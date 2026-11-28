@@ -3,8 +3,9 @@
 useDefault = true
 
 [allowlist]
-description = "git-ignored build output and locally generated test-fixture keys (never committed)"
+description = "git-ignored build output, locally generated test-fixture keys (never committed), and the published vault-format test vector (fixed, public test keys)"
 paths = [
   '''(^|/)target/''',
   '''(^|/)test-infrastructure/ssh/\.generated/''',
+  '''^crates/vault-format/tests/vectors/v1\.json$''',
 ]

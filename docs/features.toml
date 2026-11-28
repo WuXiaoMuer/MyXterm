@@ -954,11 +954,11 @@ notes = "crates/vault (ADR-0003): SecretStore trait, no file fallback on any OS.
 
 [[feature]]
 id = "VAULT-002"
-name = "Opt-in encrypted vault file fallback (never plaintext)"
+name = "Opt-in encrypted vault file as an alternative to the OS keychain (never plaintext, never an automatic fallback)"
 area = "vault"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.3; REG-022"
 acceptance = '''
@@ -968,7 +968,7 @@ acceptance = '''
 4. The vault threat-model section and the security review are recorded (M06 T6.3 gate). [all]
 Regression requirements: REG-013, REG-022, REG-032
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-11-28, format only (phases 0 and 1): ADR-0008 (opt-in vault file; rule reworded in ENGINEERING_RULES §5, REG-032, VAULT-101, criterion 2 here), docs/security/VAULT_THREAT_MODEL.md, docs/security/VAULT_FORMAT.md (byte-exact v1). New pure crate crates/vault-format (no IO, no clock, forbid(unsafe_code), RNG injected): Argon2id (RustCrypto argon2 0.6, own zeroizing block buffer) + XChaCha20-Poly1305 (chacha20poly1305 0.11), NFC passwords, whole-table AEAD with the full header as AAD, 4 KiB padding, password slot + up to 3 device slots, generation counter, rekey = new DK + salt + key_id with device slots dropped; error classes NotAVault/Damaged/WrongPassword/WrongDeviceKey/NewerFormat/ParamsOutOfRange/TooLarge. Tests on macOS: RFC 9106 + XChaCha draft KATs; full-file vector rebuilt byte for byte by an independent Python script (argon2-cffi + libsodium); every header byte flipped, sampled payload bytes, every truncation, tampering with a recomputed CRC; 4 GiB KDF claim refused with no allocation over 64 KiB (tracking allocator); old password and old DK cannot open a re-keyed file; proptest on random/mutated input; libFuzzer targets (peek 73M runs, open 9.3M runs, no crash, 27 MB peak RSS). KDF timings: docs/performance/VAULT_KDF.md (M1 Pro measured; Windows/Linux not measured, CI prints them). Criterion 2 met for the format; criteria 1, 3, 4 not started (file store, opt-in, atomic writes, scan tests are phase 2-3). Windows/Linux runs: CI only, not verified locally. Not wired into crates/vault or the app."
 
 [[feature]]
 id = "VAULT-003"

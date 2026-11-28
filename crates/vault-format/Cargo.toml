@@ -1,0 +1,25 @@
+[package]
+name = "myxterm-vault-format"
+version = "0.1.0"
+publish = false
+description = "MyXterm encrypted vault file, format v1: Argon2id + XChaCha20-Poly1305 container (pure: no file IO, no clock)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# Test-only: KDF parameters below the creation floor and read access to the data key. Never enabled by the app; only
+# this crate's own tests and the KDF benchmark turn it on.
+insecure-test-hooks = []
+
+[dependencies]
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["zeroize"] }
+crc32fast = "1.5"
+getrandom = "0.3"
+unicode-normalization = "0.1.25"
+zeroize = { version = "1.9", features = ["alloc"] }
+
+[dev-dependencies]
+myxterm-vault-format = { path = ".", features = ["insecure-test-hooks"] }
+proptest = { version = "1", default-features = false, features = ["std"] }

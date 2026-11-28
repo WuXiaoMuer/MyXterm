@@ -1,0 +1,41 @@
+# cargo-fuzz targets for the vault file parser. Excluded from the workspace (root Cargo.toml `exclude`), so normal
+# builds, tests and `cargo deny` never see libfuzzer-sys. Seeds (committed): `seeds/` (a valid small-parameter file
+# with password "fuzz" and the v1 test vector). Working corpora go to `corpus/<target>` (git-ignored).
+#
+# With cargo-fuzz and a nightly toolchain (from this directory):
+#   cargo +nightly fuzz run open corpus/open seeds -- -max_total_time=300 -rss_limit_mb=512
+# On the stable toolchain, without a sanitizer (what CI's security workflow does; use your host triple):
+#   RUSTFLAGS="-Cpasses=sancov-module -Cllvm-args=-sanitizer-coverage-level=4 \
+#     -Cllvm-args=-sanitizer-coverage-inline-8bit-counters -Cllvm-args=-sanitizer-coverage-pc-table \
+#     -Cllvm-args=-sanitizer-coverage-trace-compares --cfg fuzzing -Cdebug-assertions -Coverflow-checks" \
+#     cargo build --release --target aarch64-apple-darwin
+#   target/aarch64-apple-darwin/release/open corpus/open seeds -max_total_time=300 -rss_limit_mb=512
+[package]
+name = "myxterm-vault-format-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+myxterm-vault-format = { path = ".." }
+
+[[bin]]
+name = "open"
+path = "fuzz_targets/open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "peek"
+path = "fuzz_targets/peek.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

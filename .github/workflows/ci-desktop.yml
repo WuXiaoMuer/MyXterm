@@ -68,6 +68,9 @@ jobs:
         run: cargo nextest run ${{ matrix.test-scope }} --locked --no-fail-fast
       - name: Status page is current
         run: cargo xtask status --check
+      - name: Vault KDF timings (informational, never a gate)
+        continue-on-error: true
+        run: cargo run --profile fast -p vault-kdf --locked -- --quick
 
       # macOS: MyXterm.app via the same xtask developers use.
       - name: Build MyXterm.app (fast profile)
