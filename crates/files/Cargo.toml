@@ -8,6 +8,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+myxterm-paths = { path = "../paths" }
 russh-sftp = "4"
 sha2 = "0.10"
 # Unpredictable per-transfer temporary names (already in the lockfile).

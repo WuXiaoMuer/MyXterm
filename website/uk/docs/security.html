@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Модель безпеки SSH-клієнта | Документація MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Принципи безпеки MyXterm, правила безпеки продакшну та як повідомити про вразливість.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/docs/security">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/security">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/security">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/security">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/security">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/security">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/security">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/security">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/security">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Модель безпеки SSH-клієнта | Документація MyXterm">
+  <meta property="og:description" content="Принципи безпеки MyXterm, правила безпеки продакшну та як повідомити про вразливість.">
+  <meta property="og:url" content="https://myxterm.org/uk/docs/security">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Модель безпеки SSH-клієнта | Документація MyXterm">
+  <meta name="twitter:description" content="Принципи безпеки MyXterm, правила безпеки продакшну та як повідомити про вразливість.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Документація", "item": "https://myxterm.org/uk/docs/"}, {"@type": "ListItem", "position": 2, "name": "Модель безпеки", "item": "https://myxterm.org/uk/docs/security"}]}</script>
+  <script type="application/json" id="ui-strings">{"consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/" aria-current="true">Документація</a></li>
+          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/docs/security" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/security" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/security" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/security" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/security" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/security" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p data-i18n="fact" class="breadcrumbs"><a href="/uk/docs/">Документація</a> / Модель безпеки</p>
+      <details class="docs-mobile"><summary>Меню документації</summary>      <nav class="docs-nav" aria-label="Сторінки документації (мобільне меню)"><ul><li><a href="/uk/docs/">Огляд</a></li><li><a href="/uk/docs/getting-started">Початок роботи</a></li><li><a href="/uk/docs/features">Функції та стан</a></li><li><a href="/uk/docs/roadmap">Дорожня карта</a></li><li><a href="/uk/docs/security" aria-current="page">Модель безпеки</a></li><li><a href="/uk/docs/contributing">Участь у проєкті</a></li><li><a href="/uk/docs/changelog">Список змін</a></li></ul></nav></details>
+      <div data-i18n="fact" class="docs-layout">
+      <nav class="docs-nav" aria-label="Сторінки документації"><ul><li><a href="/uk/docs/">Огляд</a></li><li><a href="/uk/docs/getting-started">Початок роботи</a></li><li><a href="/uk/docs/features">Функції та стан</a></li><li><a href="/uk/docs/roadmap">Дорожня карта</a></li><li><a href="/uk/docs/security" aria-current="page">Модель безпеки</a></li><li><a href="/uk/docs/contributing">Участь у проєкті</a></li><li><a href="/uk/docs/changelog">Список змін</a></li></ul></nav>
+      <article class="doc">
+<nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#priorities">Пріоритети</a></li><li><a href="#rules">Інженерні правила</a></li><li><a href="#production">Безпека продакшну (специфікація)</a></li><li><a href="#today">У застосунку сьогодні</a></li><li><a href="#process">Як це перевіряється</a></li><li><a href="#report">Як повідомити про вразливість</a></li></ul></nav>
+      <h1>Модель безпеки</h1>
+      
+      <p data-i18n="fact" class="doc-meta">Джерела: інженерний посібник проєкту (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 і §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> і <a href="/uk/docs/changelog">список змін</a>, згенеровано на коміті <code>6fb53aa</code>.</p>
+      <p data-i18n="fact" class="lede">MyXterm зберігає секрети лише в сховищі ключів ОС, ніколи мовчки не приймає змінений ключ хоста, за замовчуванням прив’язує слухачі до loopback і позначає продакшн-хости словами. Це пре-альфа, і аудиту безпеки людьми чи третьою стороною ще не було.</p>
+      <p data-i18n="fact" class="callout" role="note">MyXterm на стадії пре-альфа, і аудиту безпеки ще не проводили (заплановано на етап M13). Ця сторінка відокремлює <strong>правила</strong>, яких має дотримуватися кожна функція, від того, що <strong>є в застосунку сьогодні</strong>. Безпеку продакшну визначено як набір тестів, що блокує реліз; цей набір заплановано (<span class="id">SAFE-001</span>), тож сьогоднішній захист частковий.</p>
+
+      <h2 id="priorities">Пріоритети</h2>
+      <p data-i18n="fact">Коли цілі суперечать одна одній, <strong>безпека й цілісність даних передусім</strong>: ніколи не пошкоджувати файли, не допускати витоку секретів і не діяти на не тому хості. Далі за порядком: швидкість, коректність, зручність і широта функцій.</p>
+
+      <h2 id="rules">Інженерні правила</h2>
+      <ul data-i18n="fact">
+        <li><strong>Секрети лише в сховищі ключів ОС</strong> (В’язка ключів macOS, Диспетчер облікових даних Windows, Secret Service у Linux). Жодного резерву відкритим текстом, ніколи.</li>
+        <li><strong>Ніколи мовчки не приймати</strong> змінений ключ хоста чи недійсний сертифікат.</li>
+        <li><strong>Віддалені дані недовірені.</strong> IPC типізований і перевіряється; зовнішні програми отримують лише структуровані аргументи, ніколи рядки з інтерполяцією оболонки.</li>
+        <li><strong>Слухачі за замовчуванням прив’язані до loopback.</strong></li>
+        <li><strong>Файловий браузер прив’язаний до явного хоста й ідентичності</strong> і ніколи не вгадує їх із тексту запрошення.</li>
+        <li><strong>Один брокер автентифікації на підключення</strong>: запити з’являються один раз, у панелі, і ніколи не забирають фокус.</li>
+        <li><strong>Ізоляція:</strong> збій однієї сесії ніколи не зачіпає іншу; збій SFTP ніколи не блокує свій SSH-термінал; жодних осиротілих процесів чи сокетів.</li>
+        <li><strong>Ніколи не винаходити власну криптографію.</strong></li>
+        <li><strong>Без телеметрії, без облікових записів, без обов’язкової хмари.</strong> Майбутня перевірка оновлень використовує підписані метадані, без відстеження, і вимикається в офлайн-режимі.</li>
+      </ul>
+
+      <h2 id="production">Безпека продакшну (специфікація)</h2>
+      <p data-i18n="fact">З UI_SPEC §5. Завжди для панелі PROD: текстова мітка <code>PROD</code> у смузі, вкладці, дереві, рядку стану, результатах пошуку й кожному підтвердженні, а також суцільна смуга; середовища розрізняються не лише кольором. Значення за замовчуванням, кожне з яких можна налаштувати й заблокувати:</p>
+      <ul data-i18n="fact">
+        <li>багаторядкове вставлення завжди підтверджується; вставлення правою кнопкою вимкнено</li>
+        <li>виключено з трансляції введення, якщо не позначено; без автоматичного перепідключення; без автопідключення під час відновлення</li>
+        <li>закриття підтверджується з назвою хоста; збереження, видалення, перезапис і chmod підтверджуються з хостом і шляхом</li>
+        <li>сніпети проходять через попередній перегляд; моніторинг вимкнено, якщо його не ввімкнено для теки</li>
+        <li>перше використання ключа хоста не має кнопки за замовчуванням</li>
+        <li>необов’язкове блокування введення / режим спостереження</li>
+      </ul>
+      <p data-i18n="fact">Перехоплювача <q>небезпечних команд</q> за шаблонами за замовчуванням навмисно немає, бо він дає хибне відчуття безпеки. Доки немає файлу політики, безпечні значення за замовчуванням налаштовуються для кожного користувача.</p>
+
+      <h2 id="today">У застосунку сьогодні</h2>
+      <p data-i18n="fact">Зі списку змін; більшість із цього реалізовано частково щодо повної специфікації.</p>
+      <ul data-i18n="fact">
+        <li>Картка ключа хоста з відбитком; змінений, відкликаний або нечитабельний ключ хоста&nbsp;— жорстка зупинка лише з Disconnect, і нічого не надсилається.</li>
+        <li>Запитання під час входу (пароль, парольна фраза, keyboard-interactive) з’являються картками всередині панелі; картка у фоновій вкладці чекає й ніколи не забирає фокус.</li>
+        <li>Поля секретів використовують фіксований буфер, що обнуляється, без копіювання і без доступу методу введення; збережені паролі надсилаються не більше одного разу на підключення і лише на власне запрошення цільового хоста.</li>
+        <li>Захист вставлення для багаторядкового тексту і прихованих символів, для PROD увімкнений завжди.</li>
+        <li>Закриття вкладок з активними сесіями спершу запитує підтвердження; на PROD Enter ніколи не підтверджує. Підтвердження віддаленого копіювання, переміщення, видалення, перезапису і chmod називають хост і шлях і на PROD потребують повторного натискання.</li>
+        <li>Коли вибрано продакшн-хост, червоним показується <q>Connect to PROD</q>; один клік лише вибирає хост, а для підключення потрібен подвійний клік або Enter.</li>
+        <li>Одночасне введення за замовчуванням виключає панелі PROD.</li>
+        <li>Передавання записують у приватний тимчасовий файл, перевіряють, потім перейменовують; наявний файл ніколи не перезаписується мовчки.</li>
+        <li>Тунелі за замовчуванням слухають loopback; прив’язка до LAN потребує явної згоди.</li>
+        <li>Запуск RDP і VNC ніколи не передає пароль у командному рядку.</li>
+        <li>Журнали сесій приватні (0600), ніколи не записуються через посилання, і журналюється лише отриманий вивід.</li>
+      </ul>
+
+      <h2 id="process">Як це перевіряється</h2>
+      <p data-i18n="fact">Кожна зміна проходить <code>scripts/gate.sh</code>: fmt, clippy з попередженнями як помилками, тести, <code>cargo deny</code> (ліцензії, бюлетені безпеки, джерела) і gitleaks (секрети). Аудиту безпеки людьми чи третьою стороною ще не проводили.</p>
+
+      <h2 id="report">Як повідомити про вразливість</h2>
+      <ul data-i18n="fact">
+        <li><strong>Бажано:</strong> приватне повідомлення про вразливість на GitHub (<q>Report a vulnerability</q> на <a href="https://github.com/adramelech/MyXterm/security">вкладці Security</a> репозиторію).</li>
+        <li><strong>Альтернатива:</strong> лист на <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a> з темою <code>SECURITY: &lt;short summary&gt;</code>.</li>
+        <li>Будь ласка, не відкривайте публічне завдання щодо проблем безпеки. Ніколи не надсилайте справжні облікові дані, приватні ключі чи дані клієнтів; використовуйте вигадані значення.</li>
+      </ul>
+      <p data-i18n="fact">Підтвердження отримання протягом <strong>3 робочих днів</strong>, первинна оцінка протягом <strong>10 робочих днів</strong>, скоординоване розкриття (зазвичай ≤ 90 днів) з GitHub Security Advisory і постійний регресійний тест для кожного виправлення. SECURITY.md: <q>Pre-alpha: nothing is released yet.</q> Коли з’являться релізи, виправлення безпеки отримуватимуть останній стабільний реліз і попередній мінорний.</p>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/docs/security" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/security" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/security" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/security" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/security" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/security" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/security" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

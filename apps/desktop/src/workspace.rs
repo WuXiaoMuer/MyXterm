@@ -42,6 +42,14 @@ mod settings_page;
 mod sidebar_tree;
 #[path = "toasts.rs"]
 pub(crate) mod toasts;
+#[path = "update_view.rs"]
+mod update_view;
+
+/// The restart sheet's Cancel kind (for the contrast / opacity test in `updates.rs`).
+#[cfg(test)]
+pub(crate) fn update_view_sheet_cancel() -> ButtonKind {
+    update_view::SHEET_CANCEL
+}
 use command_bar::MENU_IDS;
 
 struct PaletteState {
@@ -131,6 +139,8 @@ enum Tab {
     Commander(Entity<CommanderView>),
     /// A remote desktop in a tab (PROTO-003, experimental): one helper process per tab.
     Rdp(Entity<crate::rdp_view::RdpView>),
+    /// The Updates page (UPD-001/002), rendered by the workspace (it owns the updater).
+    Updates,
 }
 
 /// The last component of a working directory for a tab title: `~` for the home directory, `/` for the root.
@@ -151,6 +161,7 @@ impl Tab {
         match self {
             Tab::Home => 0,
             Tab::Settings => 1,
+            Tab::Updates => 2,
             Tab::Terminal(t) => t.uid,
             Tab::About(v) => v.entity_id().as_u64(),
             Tab::Credentials(v) => v.entity_id().as_u64(),
@@ -170,6 +181,7 @@ impl Tab {
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
             Tab::Settings => "Settings".into(),
+            Tab::Updates => "Updates".into(),
             Tab::Commander(v) => v.read(cx).title(),
             Tab::Rdp(v) => v.read(cx).title(),
             Tab::Home => "Hosts".into(),
@@ -182,7 +194,7 @@ impl Tab {
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
-            Tab::Settings => None,
+            Tab::Settings | Tab::Updates => None,
             Tab::Commander(v) => Some(v.clone().into()),
             Tab::Rdp(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
@@ -197,6 +209,7 @@ impl Tab {
             Tab::Tunnels(_) => "link",
             Tab::NetTools(_) => "globe",
             Tab::Settings => "gear",
+            Tab::Updates => "arrow-down",
             Tab::Commander(_) => "columns",
             Tab::Rdp(_) => kind_icon(Kind::Rdp),
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
@@ -345,6 +358,18 @@ pub struct Workspace {
     selected: Option<String>,
     /// The Sessions tree: index, visible rows, cursor, collapse state (sidebar_tree.rs).
     tree: sidebar_tree::TreeState,
+    /// Update checker and installer state (UPD-001/002).
+    upd: crate::updates::Updater,
+    /// The next scheduled check (one OS timer; replaced when re-armed, dropped = cancelled).
+    upd_timer: Option<gpui::Task<()>>,
+    /// The running check or download (its result comes back through a channel).
+    #[cfg_attr(not(feature = "update-checker"), allow(dead_code))]
+    upd_job: Option<gpui::Task<()>>,
+    /// The first-frame timers are armed.
+    upd_started: bool,
+    upd_sheet: Option<update_view::UpdateSheet>,
+    /// The sheet just opened from the Updates page: give it the keyboard on the next frame.
+    upd_sheet_focus: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -446,12 +471,17 @@ impl Workspace {
         let (store, banner) = match myxterm_sessions::data_dir()
             .map(|d| Store::load(d.join("sessions.toml")))
         {
-            Some(Ok(s)) => {
+            Some(Ok(mut s)) => {
                 // SESSION_TREE_R1 §1.1: a newer file is shown, never written.
-                let note = s.read_only().then(|| {
+                let mut note = s.read_only().then(|| {
                         "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
                             .to_string()
                     });
+                // APP-101: a portable folder on read-only media is loaded, never written, never swapped for the profile.
+                if let Err(why) = myxterm_sessions::data_writable() {
+                    s.lock(why.clone());
+                    note = Some(why);
+                }
                 (Some(s), note)
             }
             Some(Err(e)) => (
@@ -535,8 +565,33 @@ impl Workspace {
             home_filter: home_filter.clone(),
             selected: None,
             tree: sidebar_tree::TreeState::new(&settings, cx),
+            upd: crate::updates::Updater::new(
+                crate::EARLY_NOTICE.lock().ok().and_then(|mut n| n.take()),
+            ),
+            upd_timer: None,
+            upd_job: None,
+            upd_started: false,
+            upd_sheet: None,
+            upd_sheet_focus: false,
             _subs: Vec::new(),
         };
+        // An update notice from this start: warnings stay as a banner, "Updated to …" is a toast.
+        if let Some(n) = ws.upd.notice.take() {
+            if n.is_warning() {
+                ws.banner = Some(n.text());
+            } else {
+                ws.info = Some(format!(
+                    "{} See Tools → Updates for what changed.",
+                    n.text()
+                ));
+            }
+        }
+        // A staged update installs when the app quits (Unix: renames; Windows: the helper after exit).
+        let quit = cx.on_app_quit(|ws, _cx| {
+            ws.upd.apply_at_quit();
+            async {}
+        });
+        ws._subs.push(quit);
         apply_theme(ws.theme_choice, window);
         // "Follow system": re-apply when the OS switches between light and dark.
         let appearance = window.observe_window_appearance(|window, _cx| {
@@ -565,6 +620,19 @@ impl Workspace {
         });
         ws.tabs.push(Tab::Home);
         ws.activate(0, window, cx);
+        // Layout checks (like MYXTERM_WINDOW): MYXTERM_OPEN=updates opens the Updates tab at start, and
+        // MYXTERM_OPEN=updates-sheet also its restart sheet. UI only: nothing is checked, downloaded or installed.
+        match std::env::var("MYXTERM_OPEN").as_deref() {
+            Ok("updates") => ws.open_updates(window, cx),
+            Ok("updates-sheet") => {
+                ws.open_updates(window, cx);
+                ws.upd_sheet = Some(update_view::UpdateSheet {
+                    mode: update_view::SheetMode::Install,
+                    focus: crate::updates::SheetButton::InstallOnQuit,
+                });
+            }
+            _ => {}
+        }
         ws
     }
 
@@ -1595,6 +1663,7 @@ impl Workspace {
             },
             Tab::Commander(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Rdp(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Updates => window.focus(&self.focus, cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10).
@@ -2186,7 +2255,8 @@ impl Workspace {
         if let Identity::Local { shell } = v.identity() {
             return match v.cwd() {
                 Some(d) if !d.path.is_empty() => {
-                    let home = std::env::var("HOME").ok();
+                    let home =
+                        crate::platform::home_dir().map(|h| h.to_string_lossy().into_owned());
                     dir_label(&d.path, home.as_deref())
                 }
                 _ => shell.clone(),
@@ -2683,7 +2753,9 @@ impl Workspace {
         .child(self.tab_bar_tail(window, cx))
     }
 
-    fn status_bar(&self, window: &Window, cx: &App) -> impl IntoElement {
+    fn status_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // DES-002 §5.2: right side, leftmost of the application segments; nothing when there is no update.
+        let update = self.updates_indicator(cx);
         let mut left = div()
             .flex()
             .items_center()
@@ -2697,6 +2769,20 @@ impl Workspace {
                             &[],
                         ))
                         .child(plate("DEMO".into(), color::LOCAL, false)),
+                )
+            })
+            // APP-101: portable mode is always visible; hover says where the data is. Never takes focus.
+            .when(myxterm_paths::is_portable(), |d| {
+                let read_only = myxterm_paths::layout().read_only().is_some();
+                d.child(
+                    div()
+                        .id("portable-plate")
+                        .tooltip(crate::files_panel::tip(crate::about::portable_tooltip(), &[]))
+                        .child(plate(
+                            if read_only { "PORTABLE · READ-ONLY" } else { "PORTABLE" }.into(),
+                            if read_only { color::WARN } else { color::LOCAL },
+                            false,
+                        )),
                 )
             });
         match self.tabs.get(self.active) {
@@ -2756,6 +2842,7 @@ impl Workspace {
                 | Tab::Tunnels(_)
                 | Tab::NetTools(_)
                 | Tab::Settings
+                | Tab::Updates
                 | Tab::Commander(_)
                 | Tab::Rdp(_),
             ) => {}
@@ -2799,7 +2886,10 @@ impl Workspace {
             .border_color(c(color::SEPARATOR))
             .text_size(px(size::UI_SECONDARY))
             .text_color(c(color::TEXT_TERTIARY))
+            .gap_3()
             .child(left)
+            .child(div().flex_1())
+            .children(update)
             .when(self.main_width(window, cx) >= 760.0, |d| {
                 // A selected host on Hosts: the keys for it, with "Connect to PROD" said out loud (R2 S1).
                 let sel = matches!(self.tabs.get(self.active), Some(Tab::Home))
@@ -2889,6 +2979,10 @@ impl Render for Workspace {
         if let Some(text) = self.info.take() {
             self.push_toast(text, cx);
         }
+        self.updates_after_first_frame(cx);
+        if std::mem::take(&mut self.upd_sheet_focus) && self.upd_sheet.is_some() {
+            window.focus(&self.close_focus, cx);
+        }
         self.refresh_tree();
         if self.tree.drag.is_some() && !cx.has_active_drag() {
             self.tree.drag = None; // dropped outside the tree
@@ -2896,6 +2990,7 @@ impl Render for Workspace {
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
             Some(Tab::Settings) => Some(self.settings_page(cx)),
+            Some(Tab::Updates) => Some(self.updates_page(cx)),
             Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
             Some(t) => t.view().map(|v| v.into_any_element()),
             None => None,
@@ -3009,6 +3104,11 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenSettings, window, cx| ws.open_settings(window, cx)))
+            .on_action(cx.listener(|ws, _: &OpenUpdates, window, cx| ws.open_updates(window, cx)))
+            .on_action(cx.listener(|ws, _: &CheckForUpdates, window, cx| {
+                ws.open_updates(window, cx);
+                ws.updates_run(myxterm_update::schedule::Trigger::Manual, cx)
+            }))
             .on_action(
                 cx.listener(|ws, _: &OpenCommander, window, cx| ws.open_commander(window, cx)),
             )
@@ -3121,6 +3221,7 @@ impl Render for Workspace {
                             .flex_col()
                             .child(self.tab_bar(window, cx))
                             .when_some(self.banner.clone(), |d, b| d.child(self.banner_bar(b, cx)))
+                            .children(self.updates_strip(cx))
                             .child(
                                 div()
                                     .flex_1()
@@ -3146,6 +3247,7 @@ impl Render for Workspace {
             .children(edges)
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.close_box(cx), |d, b| d.child(b))
+            .children(self.updates_sheet(cx))
             .children(self.tree_confirm_box(cx))
             .children(self.move_picker_box(cx))
             .when_some(self.palette_box(window, cx), |d, b| d.child(b))
@@ -3707,9 +3809,10 @@ impl Workspace {
     pub(crate) fn button_kind(
         id: &'static str,
         icon_name: &'static str,
-        label: &'static str,
+        label: impl Into<gpui::SharedString>,
         kind: ButtonKind,
     ) -> gpui::Stateful<gpui::Div> {
+        let label: gpui::SharedString = label.into();
         let (icon_col, text_col) = match kind {
             ButtonKind::Primary => (color::ON_ACCENT, color::ON_ACCENT),
             ButtonKind::Secondary => (color::TEXT_SECONDARY, color::TEXT),
@@ -3891,10 +3994,13 @@ impl Workspace {
         sub: String,
         enabled: bool,
     ) -> gpui::Stateful<gpui::Div> {
+        // The text column wraps inside the tile and the tile grows (lab finding: text ran past the border).
         focusable(div().id(id))
             .w(px(284.0))
-            .h(px(72.0))
+            .max_w_full()
+            .min_h(px(72.0))
             .px_4()
+            .py_3()
             .flex()
             .items_center()
             .gap_3()
@@ -3906,17 +4012,24 @@ impl Workspace {
                 d.cursor_pointer()
                     .hover(|s| s.bg(c(color::RAISED)).border_color(c(color::BORDER)))
             })
-            .child(icon(
-                icon_name,
-                24.0,
-                if enabled {
-                    color::TEXT_SECONDARY
-                } else {
-                    color::TEXT_TERTIARY
-                },
-            ))
+            .child(
+                icon(
+                    icon_name,
+                    24.0,
+                    if enabled {
+                        color::TEXT_SECONDARY
+                    } else {
+                        color::TEXT_TERTIARY
+                    },
+                )
+                .flex_none(),
+            )
+            // The text column may shrink below its text's width, so the subtitle wraps inside the tile (it spilled
+            // past the right edge at ~700 px, owner report); two lines at most, the rest ends in "…".
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .gap(px(2.0))
@@ -3935,6 +4048,8 @@ impl Workspace {
                         div()
                             .text_size(px(12.0))
                             .text_color(c(color::TEXT_TERTIARY))
+                            .line_clamp(2)
+                            .text_ellipsis()
                             .child(sub),
                     ),
             )
@@ -4334,9 +4449,10 @@ impl Workspace {
                                     cx.notify();
                                 }),
                             )
-                            // R3 C6: at most 420 wide; a spacer then pushes the actions flush with the grid.
+                            // R3 C6: at most 420 wide; a spacer then pushes the actions flush with the grid. At least
+                            // wide enough for the whole placeholder (it was cut to "Search saved sessio").
                             .flex_1()
-                            .min_w(px(180.0))
+                            .min_w(px(232.0))
                             .max_w(px(420.0))
                             .h(px(32.0))
                             .px_3()

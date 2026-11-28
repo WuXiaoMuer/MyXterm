@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentación | MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Documentación de MyXterm: guía de compilación, estado de las funciones, hoja de ruta, modelo de seguridad, cómo contribuir y registro de cambios.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/es/docs/">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Documentación | MyXterm">
+  <meta property="og:description" content="Documentación de MyXterm: guía de compilación, estado de las funciones, hoja de ruta, modelo de seguridad, cómo contribuir y registro de cambios.">
+  <meta property="og:url" content="https://myxterm.org/es/docs/">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="La página Hosts de MyXterm con tarjetas de hosts etiquetadas como PROD, STG y LAB (datos de demostración ficticios).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Documentación | MyXterm">
+  <meta name="twitter:description" content="Documentación de MyXterm: guía de compilación, estado de las funciones, hoja de ruta, modelo de seguridad, cómo contribuir y registro de cambios.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Documentación", "item": "https://myxterm.org/es/docs/"}]}</script>
+  <script type="application/json" id="ui-strings">{"consent_label": "Consentimiento de analítica", "consent_text": "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte.", "consent_privacy": "Privacidad", "consent_privacy_href": "/es/privacy#analytics", "consent_accept": "Aceptar", "consent_decline": "Rechazar"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/es/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/es/docs/" aria-current="page">Documentación</a></li>
+          <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+          <li><a href="/es/faq">Preguntas frecuentes</a></li>
+          <li><a href="/es/news">Noticias</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/docs/" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/es/download">Descargar</a>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés. Las incidencias se leen en inglés (también se aceptan en ruso).</p>
+      <nav class="docs-nav" aria-label="Páginas de documentación"><ul><li><a href="/es/docs/" aria-current="page">Resumen</a></li><li><a href="/es/docs/getting-started">Primeros pasos</a></li><li><a href="/es/docs/features">Funciones y estado</a></li><li><a href="/es/docs/roadmap">Hoja de ruta</a></li><li><a href="/es/docs/security">Modelo de seguridad</a></li><li><a href="/es/docs/contributing">Cómo contribuir</a></li><li><a href="/es/docs/changelog">Registro de cambios</a></li></ul></nav>
+      <h1>Documentación</h1>
+      <details class="docs-mobile"><summary>Menú de documentación</summary>      <nav class="docs-nav" aria-label="Páginas de documentación (móvil)"><ul><li><a href="/es/docs/" aria-current="page">Resumen</a></li><li><a href="/es/docs/getting-started">Primeros pasos</a></li><li><a href="/es/docs/features">Funciones y estado</a></li><li><a href="/es/docs/roadmap">Hoja de ruta</a></li><li><a href="/es/docs/security">Modelo de seguridad</a></li><li><a href="/es/docs/contributing">Cómo contribuir</a></li><li><a href="/es/docs/changelog">Registro de cambios</a></li></ul></nav></details>
+      
+      <p data-i18n="fact" class="lede">Estas páginas se generan a partir de los archivos Markdown del repositorio. Cada una enlaza a su fuente; si no coinciden, manda el repositorio.</p>
+      <ul data-i18n="fact" class="doc-list">
+        <li class="card"><a href="/es/docs/getting-started">Primeros pasos</a><br><span class="muted small">Compilar y ejecutar desde el código fuente en macOS, Linux y Windows; modo demo; dónde se guardan los datos; las comprobaciones para desarrolladores.</span></li>
+        <li class="card"><a href="/es/docs/features">Funciones y estado</a><br><span class="muted small">Qué funciona hoy, los totales por estado y la lista de funciones con seguimiento.</span></li>
+        <li class="card"><a href="/es/docs/roadmap">Hoja de ruta</a><br><span class="muted small">Hitos M00 a M14 y el alcance de la v1.0. Sin fechas prometidas.</span></li>
+        <li class="card"><a href="/es/docs/security">Modelo de seguridad</a><br><span class="muted small">Reglas de ingeniería, seguridad en producción y cómo informar de una vulnerabilidad.</span></li>
+        <li class="card"><a href="/es/docs/contributing">Cómo contribuir</a><br><span class="muted small">Normas básicas, firma DCO, flujo de trabajo y licencias.</span></li>
+        <li class="card"><a href="/es/docs/changelog">Registro de cambios</a><br><span class="muted small">Cada cambio relevante, a partir de CHANGELOG.md.</span></li>
+      </ul>
+      <p data-i18n="fact" class="small muted">Más en el repositorio: <a href="https://github.com/adramelech/MyXterm/tree/main/docs/architecture/adr">decisiones de arquitectura (ADR)</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">especificación de la interfaz</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/PERFORMANCE_BUDGET.md">presupuesto de rendimiento</a>.</p>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuito y de código abierto para siempre. Sin cuentas. Sin telemetría.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Sitio">
+          <h2 class="footer-h">Sitio</h2>
+          <ul>
+            <li><a href="/es/download">Descargar</a></li>
+            <li><a href="/es/docs/">Documentación</a></li>
+            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
+            <li><a href="/es/faq">Preguntas frecuentes</a></li>
+            <li><a href="/es/news">Noticias</a></li>
+            <li><a href="/es/docs/roadmap">Hoja de ruta</a></li>
+            <li><a href="/es/docs/security">Seguridad</a></li>
+            <li><a href="/es/privacy">Privacidad</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositorio</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Incidencias (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discusiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de seguridad</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/docs/" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/" hreflang="es" lang="es" aria-current="true">Español</a></li><li><a href="/fr/docs/" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Ningún hablante nativo ha revisado aún esta traducción. Ayude a mejorarla en GitHub: <a href="/es/docs/contributing#translations">cómo ayudar con la traducción</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

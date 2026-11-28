@@ -1,7 +1,26 @@
 // MyXterm website: makes the download button for the visitor's own system the primary one and puts it first.
 // Without JavaScript, or on a system we don't build for (phones, tablets), all three buttons stay equal.
+// The one visible sentence comes from STRINGS; a translated page overrides it with the JSON data block
+// <script type="application/json" id="ui-strings"> written by scripts/website/i18n.py.
 (function () {
   "use strict";
+
+  // i18n:strings:begin
+  var STRINGS = {
+    "os_detected": "Matches the system you are browsing from."
+  };
+  // i18n:strings:end
+
+  function text(key) {
+    var node = document.getElementById("ui-strings");
+    if (node) {
+      try {
+        var page = JSON.parse(node.textContent);
+        if (page && typeof page[key] === "string") return page[key];
+      } catch (e) { /* keep English */ }
+    }
+    return STRINGS[key];
+  }
 
   function visitorOs() {
     var p = "";
@@ -30,7 +49,7 @@
     var note = document.createElement("span");
     note.id = "os-detected";
     note.hidden = true;
-    note.textContent = "Matches the system you are browsing from.";
+    note.textContent = text("os_detected");
     document.body.appendChild(note);
   }
 })();

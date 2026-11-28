@@ -341,10 +341,7 @@ fn remove_tree(p: &Path, depth: usize, removed: &mut u64) -> Result<(), String> 
 
 /// The user's home folder (where the local panel starts).
 pub fn home() -> Option<PathBuf> {
-    let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(var)
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from)
+    myxterm_paths::home_dir()
 }
 
 #[cfg(test)]

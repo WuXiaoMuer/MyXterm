@@ -387,7 +387,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 | Platforms | A Windows application; its changelog mentions running it on macOS or Linux through Wine, PlayOnMac or CrossOver. [changelog v20.4, v21.0](https://mobaxterm.mobatek.net/download-home-edition.html) | Native on macOS, Windows and Linux. Developed and run on macOS (Apple silicon); a Windows preview started on a clean Windows Server 2022; Linux builds in CI, not tested by hand yet [partial] `APP-001` |
 | Price and editions | Free Home edition with stated limits (12 saved sessions, 2 SSH tunnels, 4 macros); paid Professional edition per user. [download page](https://mobaxterm.mobatek.net/download.html) | Free for everyone, forever. One edition, no caps, no license keys, no account |
 | Licence | Mobatek's licence terms; Home edition for one user per copy. [licence page](https://mobaxterm.mobatek.net/license.html) | Open source, Apache-2.0 |
-| Releases | Installer and portable editions. [download page](https://mobaxterm.mobatek.net/download.html) | No signed release. Unsigned preview builds for some platforms, or build from source. Installers and packages [partial] `APP-102`; portable mode [planned] `APP-101` |
+| Releases | Installer and portable editions. [download page](https://mobaxterm.mobatek.net/download.html) | No signed release. Unsigned preview builds for some platforms, or build from source. Installers and packages [partial] `APP-102`; portable mode [implemented] `APP-101` |
 | Import sessions | Not applicable | Imports MobaXterm SSH sessions and folders, never reads passwords [partial] `SESS-005`; also PuTTY `SESS-006`, SecureCRT `SESS-008` (Royal TS planned), OpenSSH config `SSH-011` |
 | Session types | SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. [documentation §1.2](https://mobaxterm.mobatek.net/documentation.html#1_2) | SSH `SSH-013`, Telnet `PROTO-001`, serial `SER-001`, mosh `PROTO-002`, local shells `TERM-111` [partial]; RDP and VNC open in the system client `SESS-111` [partial]; FTP/FTPS engine only, not in the app yet `PROTO-006`; S3 [planned] `PROTO-007` |
 | Split panes | Split into 2 terminals (vertical or horizontal) or 4. [documentation §2.1](https://mobaxterm.mobatek.net/documentation.html#2_1) | Up to 9 panes per tab in columns, rows or grid [partial] `TERM-004` |
@@ -1134,7 +1134,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 | Secrets | Integrated encrypted container for SSH secrets and configuration [1] | OS keychain only, no file fallback [partial] `VAULT-001` |
 | Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [planned] `XFER-101` |
 | Serial and Telnet | Integrated serial terminal; Telnet client [1] | Serial with vendor presets and BREAK; Telnet [partial] `SER-001` `PROTO-001` |
-| Extending it | Plugins and themes installed from Settings; portable on Windows; also a web app [1] | Plugins [planned] `PLUG-001`; themes [in_progress] `APP-002`; portable mode [planned] `APP-101`; no web app |
+| Extending it | Plugins and themes installed from Settings; portable on Windows; also a web app [1] | Plugins [planned] `PLUG-001`; themes [in progress] `APP-002`; portable mode [implemented] `APP-101`; no web app |
 
 ### Who should stay with Tabby
 
@@ -1277,8 +1277,8 @@ The result must equal the value on this page or the file's line in `SHA256SUMS`.
 
 | File | What it is | Pick it if |
 |---|---|---|
-| `myxterm-windows-x86_64-<tag>.zip` | Portable: `myxterm.exe`, licence files and an `UNSIGNED.txt` note in one folder. Nothing is installed. | You want to try it, have no administrator rights, or run it from a USB stick or a tools folder. |
-| `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. The release workflow builds it; as of 28 November 2026 no published preview includes one yet, so its button may say “Not released yet”. |
+| `myxterm-windows-x86_64-<tag>.zip` | Portable .zip: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. `myxterm.exe`, a `MyXterm.portable` marker, licence files and an `UNSIGNED.txt` note. Nothing is installed. | You want to try it, have no administrator rights, or run it from a USB stick or a tools folder. |
+| `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. Preview builds include it since `preview-3c63417` (28 November 2026): a per-machine install, unsigned like the .zip. |
 
 Microsoft Store and `winget` packages are planned once builds are signed.
 
@@ -1290,7 +1290,7 @@ Microsoft Store and `winget` packages are planned once builds are signed.
 2. Right-click it, choose **Extract All**, and pick a folder you own, for example `%USERPROFILE%\Apps\MyXterm`.
 3. Open the extracted folder and run `myxterm.exe`. Pin it to Start or the taskbar if you like.
 
-Portable means no installer. Your sessions and settings are still saved under `%APPDATA%\MyXterm`, not next to the .exe; a portable data folder is planned.
+Portable means no installer and nothing in your user profile: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a `data` folder next to `myxterm.exe` (the `MyXterm.portable` file switches this on). Copy the whole folder to a USB stick or another PC to take them along. Saved passwords stay on the PC they were saved on, in its Credential Manager. On a write-protected stick MyXterm runs read-only and says so.
 
 #### Installer .msi
 
@@ -1312,14 +1312,14 @@ MyXterm opens on the Hosts page. To look around without touching your own data, 
 
 ### Where settings and data live
 
-- **Sessions, settings, tunnels and session logs:** `%APPDATA%\MyXterm` (for example `sessions.toml`, `settings.toml`, `tunnels.toml` and the `logs` folder).
+- **Sessions, settings, tunnels and session logs:** the `data` folder next to `myxterm.exe` for the portable .zip; `%APPDATA%\MyXterm` for the .msi (for example `sessions.toml`, `settings.toml`, `tunnels.toml` and the `logs` folder).
 - **Passwords and other secrets:** Windows Credential Manager, as generic credentials named `org.myxterm.MyXterm/<id>`, stored for your user on this computer only (they don't roam with a domain profile). Names never contain host names. There is no file fallback.
 - The program itself: the folder you unpacked, or `C:\Program Files\MyXterm` for the .msi.
 
 ### Uninstall
 
-1. **.zip:** quit MyXterm and delete the folder.
-2. **.msi:** Settings, Apps, Installed apps (Apps & features on Windows 10), MyXterm, Uninstall. Or `msiexec /x .\myxterm-windows-x86_64-<tag>.msi /qn`.
+1. **.zip:** quit MyXterm and delete the folder (its `data` folder goes with it).
+2. **.msi:** Settings, Apps, Installed apps (Apps & features on Windows 10), MyXterm, Uninstall. Or `msiexec /x .\myxterm-windows-x86_64-<tag>.msi /qn`. This removes the program and its shortcut and keeps your data.
 3. **Your data (optional):** delete `%APPDATA%\MyXterm`.
 4. **Saved secrets (optional):** Control Panel, Credential Manager, Windows Credentials: remove the entries that start with `org.myxterm.MyXterm/`.
 
@@ -1554,7 +1554,7 @@ It must print `OK` for your file. For one file: `sha256sum myxterm_<ver>_amd64.d
 | `myxterm_<ver>_amd64.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS and other Debian-based systems | Installs `/usr/bin/myxterm` and a menu entry; apt installs the dependencies. |
 | `myxterm-<ver>-1.x86_64.rpm` | Fedora, RHEL and compatible, openSUSE | Same files as the .deb; dnf or zypper installs the dependencies. |
 | `MyXterm-<ver>-x86_64.AppImage` | Any distribution | One file, nothing installed. Uses the system's graphics, input and font libraries. No menu entry. |
-| `myxterm-linux-x86_64-<tag>.tar.gz` | Any distribution, or a tools folder | The `myxterm` binary, licence files and an `UNSIGNED.txt` note. No menu entry. |
+| `myxterm-linux-x86_64-<tag>.tar.gz` | Any distribution, or a tools folder | Portable: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. The `myxterm` binary, a `MyXterm.portable` marker, licence files and an `UNSIGNED.txt` note. No menu entry. |
 
 Flatpak and a signed apt/dnf repository are possible later.
 
@@ -1593,6 +1593,8 @@ cd myxterm-linux-x86_64-<tag>
 ./myxterm
 ```
 
+The .tar.gz is portable: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a `data` folder next to `myxterm`, not in `~/.config`. Delete `MyXterm.portable` to use `~/.config/myxterm` instead. Saved passwords stay in this computer's Secret Service.
+
 Missing libraries on Debian or Ubuntu: `sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers`.
 
 ### First run
@@ -1603,7 +1605,7 @@ Start **MyXterm** from your application menu (after the .deb or .rpm) or run `my
 
 ### Where settings and data live
 
-- **Sessions, settings, tunnels and session logs:** `$XDG_CONFIG_HOME/myxterm`, which is `~/.config/myxterm` by default (for example `sessions.toml`, `settings.toml`, `tunnels.toml` and the `logs` folder).
+- **Sessions, settings, tunnels and session logs:** the `data` folder next to the program for the .tar.gz; otherwise `$XDG_CONFIG_HOME/myxterm`, which is `~/.config/myxterm` by default (for example `sessions.toml`, `settings.toml`, `tunnels.toml` and the `logs` folder).
 - **Passwords and other secrets:** the Secret Service over D-Bus, in its default collection, labelled `MyXterm credential <id>` with the attribute `application` = `org.myxterm.MyXterm`. Labels never contain host or user names. With no Secret Service (a headless box, no session bus), MyXterm says so and does not save the secret; it never falls back to a file.
 
 ### Uninstall
@@ -1641,7 +1643,7 @@ As of 28 November 2026:
 
 - Every push to `main` and every pull request is built and tested in CI on Ubuntu 24.04. The release workflow builds the four packages, validates the desktop file and AppStream metadata, inspects the .deb and .rpm, and runs the AppImage with `--version`.
 - Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked.
-- When this page was written, no Linux file had been published on GitHub Releases yet; the card above shows the current state.
+- Since `preview-3c63417` (28 November 2026) the preview builds on GitHub Releases include the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above shows the current state.
 
 Reports from real Linux machines are very welcome: please [open an issue](https://github.com/adramelech/MyXterm/issues).
 

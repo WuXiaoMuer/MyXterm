@@ -62,7 +62,8 @@ def check_html(test, path):
     test.assertEqual(p.stack, [], f"{path.name}: unclosed {p.stack}")
     # CSP (website/_headers): no inline script except JSON-LD data, no inline style, no event handlers.
     for a in p.scripts:
-        test.assertTrue("src" in a or a.get("type") == "application/ld+json", f"{path.name}: inline script {a}")
+        test.assertTrue("src" in a or a.get("type") in ("application/ld+json", "application/json"),
+                        f"{path.name}: inline script {a}")
         if "src" in a:
             test.assertTrue(a["src"].startswith("/assets/"), f"{path.name}: script from {a['src']}")
     test.assertNotIn("<style", text, path.name)
@@ -72,7 +73,7 @@ def check_html(test, path):
         if tag in ("img", "link", "source") and a.get("rel") not in ("canonical", "alternate"):
             src = a.get("src") or a.get("href") or ""
             test.assertTrue(src.startswith("/"), f"{path.name}: <{tag}> loads {src} from another origin")
-    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S):
+    for block in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', text, re.S):
         json.loads(block)
 
 
@@ -102,6 +103,7 @@ class NewsBuild(unittest.TestCase):
 
     def test_schedule_is_twenty_mondays(self):
         posts = sorted(news.load_posts(), key=lambda p: p.date)
+        posts = [p for p in posts if p.kind == "weekly"]
         self.assertEqual(len(posts), 20)
         first = datetime.date(2026, 11, 30)
         self.assertEqual([p.date for p in posts], [first + datetime.timedelta(weeks=i) for i in range(20)])
@@ -109,9 +111,9 @@ class NewsBuild(unittest.TestCase):
     def test_two_posts_on_2026_12_08(self):
         self.build("2026-12-08")
         pages = sorted(p.name for p in (self.site / "news").glob("*"))
-        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html"])
+        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html", "rdp-in-a-tab.html"])
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 2)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 3)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -119,14 +121,40 @@ class NewsBuild(unittest.TestCase):
         ids = [e.find("a:id", ns).text for e in feed.findall("a:entry", ns)]
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
-                          "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree"])
+                          "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree",
+                          "tag:myxterm.org,2026-11-28:news/rdp-in-a-tab"])
         self.assertTrue(ids[0].endswith("news/production-safety"), "posts come first in the feed")
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
+        posts = ["production-safety", "hosts-page-and-sessions-tree", "rdp-in-a-tab"]
+        langs = sorted(l.folder for l in news.news_languages() if l.indexable)
+        self.assertIn("ru", langs)
         self.assertEqual([l for l in locs if "/news/" in l],
-                         ["https://myxterm.org/news/production-safety",
-                          "https://myxterm.org/news/hosts-page-and-sessions-tree"])
+                         [f"https://myxterm.org/news/{p}" for p in posts]
+                         + [f"https://myxterm.org/{f}/news/{p}" for f in langs for p in posts])
+        ru = (self.site / "ru/news/production-safety.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="ru">', ru)
+        self.assertIn('<link rel="canonical" href="https://myxterm.org/ru/news/production-safety">', ru)
+        alts = ['<link rel="alternate" hreflang="en" href="https://myxterm.org/news/production-safety">',
+                '<link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/production-safety">',
+                '<link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/production-safety">']
+        en = (self.site / "news/production-safety.html").read_text(encoding="utf-8")
+        for a in alts:
+            self.assertIn(a, ru)
+            self.assertIn(a, en)
+        self.assertIn('<link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/production-safety">', en)
+        self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
+        self.assertIn('href="/ru/news/hosts-page-and-sessions-tree" rel="prev"', ru)
+        self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
+        self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
+        self.assertNotIn('class="en-mark"', ru)
+        index = (self.site / "ru/news.html").read_text(encoding="utf-8")
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 3)
+        feed = ET.parse(self.site / "ru/news.xml").getroot()
+        self.assertEqual(len(feed.findall("a:entry", ns)), 3)
+        self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
+        check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))
         llms = (self.site / "llms.txt").read_text(encoding="utf-8")
         self.assertIn("https://myxterm.org/news/production-safety", llms)
@@ -154,7 +182,7 @@ class NewsBuild(unittest.TestCase):
 
     def test_html_well_formed_and_csp_safe(self):
         self.build("2027-04-12")  # every post
-        self.assertEqual(len(list((self.site / "news").glob("*.html"))), 20)
+        self.assertEqual(len(list((self.site / "news").glob("*.html"))), len(news.load_posts()))
         for f in self.generated():
             check_html(self, f)
         ET.parse(self.site / "news.xml")
@@ -168,18 +196,19 @@ class NewsBuild(unittest.TestCase):
 
     def test_moving_back_in_time_removes_pages(self):
         self.build("2027-04-12")
-        self.build("2026-11-28")
+        self.build("2026-11-27")
         self.assertFalse((self.site / "news").exists())
         index = (self.site / "news.html").read_text(encoding="utf-8")
         self.assertIn("No posts yet.", index)
         self.assertNotIn("<loc>https://myxterm.org/news/", (self.site / "sitemap.xml").read_text(encoding="utf-8"))
-        self.assertEqual(self.run_news("check", "--today", "2026-11-28").returncode, 0)
+        self.assertEqual(self.run_news("check", "--today", "2026-11-27").returncode, 0)
 
     def test_sitemap_lists_every_page(self):
         self.build("2026-12-08")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        static = [l for l in locs if "/news/" not in l]
+        folders = tuple(f"{news.BASE}{l.folder}/" for l in news.news_languages())
+        static = [l for l in locs if "/news/" not in l and not l.startswith(folders)]
         self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
         for path in ("download-windows", "download-macos", "download-linux"):
             self.assertIn(news.BASE + path, locs)
@@ -224,3 +253,24 @@ class Drafts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicDevlogWording(unittest.TestCase):
+    """The generated devlog never names the review process (local rule files may be missing)."""
+
+    def test_generated_pages_have_no_process_names(self):
+        import re
+        banned = re.compile(r"\b(?:Fable|Astra|Codex|Claude|Anthropic)\b")
+        root = pathlib.Path(__file__).resolve().parents[2] / "website"
+        for name in ("news.html", "news.xml"):
+            text = (root / name).read_text(encoding="utf-8").replace(".claude/", "")
+            self.assertIsNone(banned.search(text), f"{name}: {banned.search(text)}")
+
+    def test_clean_drops_names_and_empty_lines(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("devlog", pathlib.Path(__file__).with_name("devlog.py"))
+        devlog = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(devlog)
+        self.assertEqual(devlog.clean("Finalize UI_SPEC after Fable; align tiers"), "Finalize UI_SPEC; align tiers")
+        self.assertEqual(devlog.clean("Fable UI blockers: close guard"), "UI blockers: close guard")
+        self.assertEqual(devlog.clean("LLM search pass"), "")

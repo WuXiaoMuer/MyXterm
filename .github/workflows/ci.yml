@@ -67,6 +67,38 @@ jobs:
           cargo fmt --manifest-path engines/rdp-engine/Cargo.toml --check
           cargo clippy --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
           cargo nextest run --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked --no-fail-fast
+      # UPD-001: a build without the update checker (the Flatpak build) contains none of its symbols.
+      - name: Flatpak build has no update-checker symbol
+        run: cargo xtask flatpak-symbols
+      # UPD-001 release gate, process level: the app's start-up path (early_start, Updater::new) and the call its launch
+      # and daily timers make run in one test process under strace, with a fresh HOME and HTTPS_PROXY at a closed
+      # loopback port. No connect() of any kind (DNS included) may happen before the consent marker; at least one must
+      # happen after "Turn on" (positive control), and none ever leaves the machine.
+      - name: Zero network before consent (strace)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends strace
+          bin=$(cargo test -p myxterm-desktop --locked --no-run --message-format=json 2>/dev/null \
+            | jq -r 'select(.reason == "compiler-artifact" and .executable != null and .target.name == "myxterm" and .profile.test) | .executable' \
+            | head -1)
+          test -x "$bin"
+          home=$(mktemp -d)
+          env -i PATH=/usr/bin:/bin HOME="$home" MYXTERM_ZERO_NET_HOME="$home" HTTPS_PROXY=http://127.0.0.1:9 \
+            strace -f -qq -e trace=connect,mkdir,mkdirat -o "$RUNNER_TEMP/zero-net.strace" \
+            "$bin" updates::tests::startup_makes_no_connection_before_consent --exact --ignored --test-threads=1
+          python3 -I - "$RUNNER_TEMP/zero-net.strace" <<'PY'
+          import sys
+          lines = open(sys.argv[1]).read().splitlines()
+          mark = next((i for i, l in enumerate(lines) if "CONSENT-MARKER" in l and "mkdir" in l), None)
+          inet = [(i, l) for i, l in enumerate(lines) if "connect(" in l and "AF_INET" in l]
+          before = [l for i, l in inet if mark is None or i < mark]
+          after = [l for i, l in inet if mark is not None and i > mark]
+          away = [l for _, l in inet if "127.0.0.1" not in l and "::1" not in l]
+          print(f"marker at line {mark}; connects before: {len(before)}, after: {len(after)}, non-loopback: {len(away)}")
+          for l in before + away:
+              print("  " + l)
+          if mark is None or before or not after or away:
+              sys.exit("zero-network gate failed")
+          PY
       - name: Vault KDF floor without test hooks
         # Run on its own so no other package's dev-dependency turns `insecure-test-hooks` on.
         env:
@@ -164,3 +196,31 @@ jobs:
       - name: xrdp logs (on failure)
         if: failure()
         run: sudo journalctl -u xrdp -u xrdp-sesman --no-pager | tail -150 || true
+
+  # UPD-001: a PR that changes what installed copies trust (the public keys, RELEASE_KEY_SEQ, the update source
+  # constants) must carry the `update-keys` label, set by the owner (CODEOWNERS also requires the owner's review).
+  update-keys-guard:
+    name: Update trust anchors need the update-keys label
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'update-keys') }}
+        run: |
+          keys=$(git diff --name-only "$BASE"...HEAD -- crates/update/keys/)
+          seq=$(git diff "$BASE"...HEAD -- crates/update/src/keys.rs | grep -E '^[+-].*RELEASE_KEY_SEQ' || true)
+          src=$(git diff "$BASE"...HEAD -- crates/update/src/source.rs | grep -E '^[+-]pub const' || true)
+          if [[ -z "$keys$seq$src" ]]; then echo "no trust-anchor change"; exit 0; fi
+          printf '%s\n' "$keys" "$seq" "$src"
+          if [[ "$LABELED" != "true" ]]; then
+            echo "::error::This PR changes update trust anchors: the owner must add the update-keys label (docs/release/UPDATE_KEYS.md)."
+            exit 1
+          fi
+          echo "trust-anchor change, labelled update-keys"

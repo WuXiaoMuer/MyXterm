@@ -356,6 +356,24 @@ mod tests {
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
     }
 
+    /// Button labels on their own fill (DES-007 §5.1): Secondary (and the update sheet's Cancel) = TEXT on RAISED,
+    /// and on HOVER; Primary = ON_ACCENT on ACCENT_FILL; Danger = PROD_TEXT on RAISED. AA 4.5 in every theme.
+    #[test]
+    fn button_labels_meet_contrast_on_their_fills() {
+        for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
+            let r = |role| resolve(t, role);
+            for (fg, bg, what) in [
+                (TEXT, RAISED, "secondary"),
+                (TEXT, HOVER, "secondary hovered"),
+                (ON_ACCENT, ACCENT_FILL, "primary"),
+                (PROD_TEXT, RAISED, "danger"),
+            ] {
+                let v = ratio(r(fg), r(bg));
+                assert!(v >= 4.5, "{t:?} {what}: {v:.2}");
+            }
+        }
+    }
+
     #[test]
     fn every_theme_meets_contrast_on_every_plane() {
         let roles = [

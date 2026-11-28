@@ -517,6 +517,8 @@ pub struct Store {
     folders: Vec<Vec<String>>,
     /// The file was written by a newer MyXterm: shown, never overwritten.
     read_only: bool,
+    /// Every change is refused with this reason (a portable data folder on read-only media, APP-101).
+    locked: Option<String>,
     /// Changes on every mutation (process-wide unique), so views can cache what they derive from the store.
     revision: u64,
 }
@@ -611,20 +613,16 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Per-user data directory: macOS `~/Library/Application Support/MyXterm`, Windows `%APPDATA%\MyXterm`,
-/// Linux `$XDG_CONFIG_HOME/myxterm` (default `~/.config/myxterm`).
+/// The directory of `sessions.toml`, `settings.toml`, `tunnels.toml`, `credentials.toml` and certificate pins:
+/// macOS `~/Library/Application Support/MyXterm`, Windows `%APPDATA%\MyXterm`, Linux `$XDG_CONFIG_HOME/myxterm`,
+/// or `<exe dir>/data/config` in portable mode. Resolved by `myxterm-paths` (APP-101), the only place that knows.
 pub fn data_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    if cfg!(target_os = "macos") {
-        home.map(|h| h.join("Library/Application Support/MyXterm"))
-    } else if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("MyXterm"))
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| home.map(|h| h.join(".config")))
-            .map(|c| c.join("myxterm"))
-    }
+    myxterm_paths::config_dir()
+}
+
+/// Whether the data directory may be written (`Err(reason)`: a portable folder on read-only media).
+pub fn data_writable() -> Result<(), String> {
+    myxterm_paths::ensure_writable()
 }
 
 fn new_id() -> String {
@@ -660,8 +658,30 @@ impl Store {
             entries: file.sessions,
             folders,
             read_only: file.version > FILE_VERSION,
+            locked: None,
             revision: next_revision(),
         })
+    }
+
+    /// Refuses every later change with `why` ([`Error::Invalid`]); nothing is written. For a data folder that
+    /// can't be written (portable mode on read-only media).
+    pub fn lock(&mut self, why: impl Into<String>) {
+        self.locked = Some(why.into());
+    }
+
+    /// The reason given to [`Store::lock`], if any.
+    pub fn locked(&self) -> Option<&str> {
+        self.locked.as_deref()
+    }
+
+    fn writable(&self) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        match &self.locked {
+            Some(why) => Err(Error::Invalid(why.clone())),
+            None => Ok(()),
+        }
     }
 
     /// Whether the file came from a newer MyXterm (every change is refused with [`Error::ReadOnly`]).
@@ -684,9 +704,7 @@ impl Store {
 
     /// Adds a session (a fresh id is assigned) and saves. Returns the id.
     pub fn add(&mut self, mut entry: Entry) -> Result<String, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         entry.id = new_id();
         entry.origin = Origin::Saved;
         let id = entry.id.clone();
@@ -699,9 +717,7 @@ impl Store {
     /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
     /// Returns (added, already_present).
     pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let mut added = 0;
         let mut dup = 0;
         for mut e in entries {
@@ -729,9 +745,7 @@ impl Store {
 
     /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown.
     pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
             return Ok(false);
         };
@@ -812,9 +826,7 @@ impl Store {
 
     /// Applies one operation and saves once. `Ok(None)`: nothing to do (no write). `Ok(Some(undo))`: done.
     pub fn apply(&mut self, op: Op) -> Result<Option<Undo>, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let undo = Undo {
             entries: self.entries.clone(),
             folders: self.folders.clone(),
@@ -1007,9 +1019,7 @@ impl Store {
 
     /// Restores the state before an operation, in one write.
     pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let redo = (
             std::mem::replace(&mut self.entries, undo.entries),
             std::mem::replace(&mut self.folders, undo.folders),
@@ -1032,9 +1042,7 @@ impl Store {
     }
 
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let before = self.entries.len();
         self.entries.retain(|e| e.id != id);
         let removed = self.entries.len() != before;
@@ -1047,9 +1055,7 @@ impl Store {
 
     /// Atomic write: temp file in the same directory, then rename; the previous file is kept as `.bak`.
     pub fn save(&self) -> Result<(), Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let io = |e| Error::Io(self.path.clone(), e);
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
@@ -1372,6 +1378,18 @@ mod tests {
                 path(&["B", "x", "y"])
             ]
         );
+    }
+
+    #[test]
+    fn a_locked_store_refuses_every_change_and_writes_nothing() {
+        let path = tmp("locked");
+        let mut s = Store::load(&path).expect("load");
+        s.lock("portable folder is read-only");
+        assert_eq!(s.locked(), Some("portable folder is read-only"));
+        assert!(!s.read_only(), "not the newer-file case");
+        assert!(matches!(s.save(), Err(Error::Invalid(ref w)) if w.contains("read-only")));
+        assert!(s.add(entry("y", "h", None, None)).is_err());
+        assert!(!path.exists(), "nothing written");
     }
 
     #[test]
