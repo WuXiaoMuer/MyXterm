@@ -10,6 +10,8 @@ Free and open source · Pre-alpha
 
 One app for terminals, SSH, SFTP, tunnels and serial consoles. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.
 
+[View on GitHub](https://github.com/adramelech/MyXterm) · [Build from source](https://myxterm.org/download#build)
+
 PRE-ALPHA Unsigned preview builds for some platforms, or build from source. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested.
 
 Inside the app
@@ -109,6 +111,8 @@ Progress is tracked per feature with acceptance criteria. Of 200 tracked feature
 ### Try the preview
 
 MyXterm is pre-alpha. There is no signed release; unsigned preview builds are available for some platforms, or you can build from source.
+
+[Build from source](https://myxterm.org/download#build) · [All files on GitHub Releases](https://github.com/adramelech/MyXterm/releases)
 
 ### Short answers
 

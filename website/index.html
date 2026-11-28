@@ -28,8 +28,9 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/lightbox.js" defer></script>
+  <script src="/assets/os.js" defer></script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "MyXterm", "url": "https://myxterm.org/", "inLanguage": "en", "dateModified": "2026-11-28"}</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Free, open-source remote-infrastructure workstation: terminal, SSH, SFTP, tunnels, serial consoles and network tools for macOS, Windows and Linux.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "url": "https://myxterm.org/", "downloadUrl": "https://myxterm.org/download", "screenshot": "https://myxterm.org/assets/hosts-dark.png", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Free, open-source remote-infrastructure workstation: terminal, SSH, SFTP, tunnels, serial consoles and network tools for macOS, Windows and Linux.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "url": "https://myxterm.org/", "downloadUrl": "https://myxterm.org/download", "screenshot": "https://myxterm.org/assets/shots1120/hosts-dark.png", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -55,7 +56,7 @@
         <p class="eyebrow">Free and open source · Pre-alpha</p>
         <h1 id="title">Free, open-source SSH and SFTP client for macOS, Linux and Windows</h1>
         <p class="lede">One app for terminals, SSH, SFTP, tunnels and serial consoles. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.</p>
-        <div class="actions"><a class="btn btn-primary" href="/download">Download</a><a class="text-action" href="https://github.com/adramelech/MyXterm">View on GitHub</a></div>
+        <div class="actions os-downloads" data-os-downloads><a class="btn btn-os" data-os="windows" href="/download#p-windows">Download for Windows<span class="os-formats">Windows 10/11 x64 · .zip, .msi</span></a><a class="btn btn-os" data-os="macos" href="/download#p-macos">Download for macOS<span class="os-formats">Apple silicon, Intel · .dmg</span></a><a class="btn btn-os" data-os="linux" href="/download#p-linux">Download for Linux<span class="os-formats">x64 · .deb, .rpm, AppImage</span></a></div><p class="os-more"><a class="text-action" href="https://github.com/adramelech/MyXterm">View on GitHub</a> · <a href="/download#build">Build from source</a></p>
         <p class="hero-status"><span class="plate plate-warn">PRE-ALPHA</span> Unsigned preview builds for some platforms, or build from source. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not hand-tested.</p>
         <figure class="hero-shot">
           <a class="zoom hero-window hero-dark" href="/assets/shots1120/hosts-dark.png" aria-label="View full dark Hosts window"><img src="/assets/shots1120/hosts-dark.png" width="1120" height="700" fetchpriority="high" alt="Dark Hosts window with Sessions sidebar and cards tagged PROD, STG and LAB."></a>
@@ -141,7 +142,7 @@
         </ul>
         <p class="progress-note">Progress is tracked per feature with acceptance criteria. Of 200 tracked features, 53 are partial, 1 is in progress and 146 are planned; none is counted as implemented or verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a></p>
       </section>
-      <section class="download-band" aria-labelledby="get-it"><div><h2 id="get-it">Try the preview</h2><p>MyXterm is pre-alpha. There is no signed release; unsigned preview builds are available for some platforms, or you can build from source.</p></div><div class="actions"><a class="btn btn-primary" href="/download">Download</a><a href="/download#build">Build from source</a></div></section>
+      <section class="download-band" aria-labelledby="get-it"><div><h2 id="get-it">Try the preview</h2><p>MyXterm is pre-alpha. There is no signed release; unsigned preview builds are available for some platforms, or you can build from source.</p></div><div><div class="actions os-downloads" data-os-downloads><a class="btn btn-os" data-os="windows" href="/download#p-windows">Download for Windows<span class="os-formats">Windows 10/11 x64 · .zip, .msi</span></a><a class="btn btn-os" data-os="macos" href="/download#p-macos">Download for macOS<span class="os-formats">Apple silicon, Intel · .dmg</span></a><a class="btn btn-os" data-os="linux" href="/download#p-linux">Download for Linux<span class="os-formats">x64 · .deb, .rpm, AppImage</span></a></div><p class="os-more"><a href="/download#build">Build from source</a> · <a href="https://github.com/adramelech/MyXterm/releases">All files on GitHub Releases</a></p></div></section>
       <section aria-labelledby="faq-short">
         <h2 id="faq-short">Short answers</h2>
         <dl class="qa">

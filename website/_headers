@@ -12,7 +12,28 @@
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000
 
-/assets/*
+# Stylesheet and scripts change with the pages that use them and have no version in their URL: browsers must
+# revalidate them (a cheap 304 via ETag), or a cached old stylesheet breaks a new page's layout.
+/assets/site.css
+  Cache-Control: no-cache
+
+/assets/os.js
+  Cache-Control: no-cache
+
+/assets/releases.js
+  Cache-Control: no-cache
+
+/assets/lightbox.js
+  Cache-Control: no-cache
+
+# Images may be cached for an hour.
+/assets/shots1120/*
+  Cache-Control: public, max-age=3600
+
+/assets/crops/*
+  Cache-Control: public, max-age=3600
+
+/assets/og-card.png
   Cache-Control: public, max-age=3600
 
 /news.xml
