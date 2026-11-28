@@ -13,7 +13,7 @@ Checked 2026-11-27 (T0.1). No tokens or secrets recorded here, ever.
 | Docker / containers | ⚠ CLI present, colima context **not running** | needed from T2.4 (`colima start`) |
 | Windows test machine | ❌ none | CI runners only; manual Windows checks need a PC/VM |
 | Linux desktop (Wayland/X11, GPU) | ❌ none native | CI + VMs (functional only) |
-| Apple Developer ID / notarization | ❌ (paid $99/yr; owner gate; buy near the first real release) | steps + CI plan in `docs/release/SIGNING.md` |
+| Apple Developer ID / notarization | ⏳ **Apple Developer Program purchased by the owner 2026-11-28** (individual; activation within 2 business days); next: Developer ID Application certificate + notarization secrets | steps + CI plan in `docs/release/SIGNING.md` |
 | Windows code signing | ⏳ **SignPath Foundation application submitted 2026-11-28** (owner; honest reputation: new project, may be asked to reapply after first releases) · Microsoft Partner Center (Store/winget, free): not yet | SmartScreen seen on the lab VM 2026-11-28; steps + application text in `docs/release/SIGNING.md` |
 | Update signing key (minisign root + release) | ❌ not generated (owner gate) | T4.4 |
 | Perf lab hardware | ❌ (optional; costs money) | PERFORMANCE_BUDGET open decision 4 |
