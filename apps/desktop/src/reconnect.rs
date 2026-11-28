@@ -366,35 +366,37 @@ pub fn plan(
     Ok(relaunch)
 }
 
+/// A launch for [`crate::terminal_view::TerminalView::restart`], plus, for built-in-engine sessions, the seat of the
+/// new connection (the pane's Files follow it).
+pub type Planned = (Launch, Identity, Option<myxterm_sshterm::EngineLink>);
+
 /// Turns a plan into a launch for [`crate::terminal_view::TerminalView::restart`]. `size` is the pane's grid.
 pub fn launch(
     relaunch: Relaunch,
     entry: Option<&Entry>,
     prod: bool,
     size: (u16, u16),
-) -> Result<(Launch, Identity), String> {
+) -> Result<Planned, String> {
     Ok(match relaunch {
-        Relaunch::Pty { cmd, identity } => (Launch::Pty(cmd), identity),
+        Relaunch::Pty { cmd, identity } => (Launch::Pty(cmd), identity, None),
         Relaunch::Telnet { host, port } => (
             Launch::Stream(crate::backends::telnet_spec(&host, port, size)),
             Identity::Telnet { host, port },
+            None,
         ),
         Relaunch::Serial(e) => {
             let identity = Relaunch::Serial(e.clone()).identity();
             (
                 Launch::Stream(crate::backends::serial_spec(&e.serial)),
                 identity,
+                None,
             )
         }
         Relaunch::Engine { target } => {
-            // A fresh connection seat: the pane's Files panel stays bound to the ended one until it is reopened
-            // (follow-up: hand the new seat to the panel so Files follows a reconnect).
-            let (target, spec, requests) = crate::ssh_tab::prepare(
-                &target,
-                entry,
-                size,
-                myxterm_sshterm::EngineLink::default(),
-            )?;
+            // A fresh connection seat; the workspace hands it to the pane's Files connection.
+            let link = myxterm_sshterm::EngineLink::default();
+            let (target, spec, requests) =
+                crate::ssh_tab::prepare(&target, entry, size, link.clone())?;
             (
                 Launch::Engine {
                     spec,
@@ -402,6 +404,7 @@ pub fn launch(
                     prod,
                 },
                 Identity::Ssh(target),
+                Some(link),
             )
         }
     })
@@ -684,6 +687,37 @@ mod tests {
         )
         .expect("plan");
         assert!(matches!(saved, Relaunch::Engine { .. }));
+    }
+
+    #[test]
+    fn only_builtin_engine_launches_hand_files_a_new_seat() {
+        let never = |_: &Entry| -> SshTarget { unreachable!() };
+        let engine = plan(
+            &Identity::Ssh(ssh("db1.example", true)),
+            None,
+            None,
+            never,
+            Command::default,
+        )
+        .expect("plan");
+        let (_, _, link) = launch(engine, None, false, (80, 24)).expect("launch");
+        assert!(
+            link.is_some(),
+            "Files must follow the new engine connection"
+        );
+        let telnet = plan(
+            &Identity::Telnet {
+                host: "sw1".into(),
+                port: 23,
+            },
+            None,
+            None,
+            never,
+            Command::default,
+        )
+        .expect("plan");
+        let (_, _, link) = launch(telnet, None, false, (80, 24)).expect("launch");
+        assert!(link.is_none());
     }
 
     #[test]

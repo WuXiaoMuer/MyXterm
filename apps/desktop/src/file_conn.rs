@@ -399,6 +399,12 @@ impl FileConn {
         c
     }
 
+    /// The pane's built-in-engine connection was replaced (reconnect): SFTP moves to the new one.
+    pub(crate) fn rebind(&mut self, link: myxterm_sshterm::EngineLink, cx: &mut Context<Self>) {
+        self.source = Some(Source::Engine(std::sync::Arc::new(link)));
+        self.connect(cx);
+    }
+
     pub(crate) fn can_reconnect(&self) -> bool {
         self.source.is_some()
     }

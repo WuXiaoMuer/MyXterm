@@ -5681,15 +5681,49 @@ impl Workspace {
             || local_command(None),
         )
         .and_then(|r| crate::reconnect::launch(r, entry.as_ref(), bound_prod, size));
-        view.update(cx, |v, cx| {
-            let started = planned.and_then(|(launch, identity)| {
-                v.restart(launch, identity, cx).map_err(|e| e.to_string())
+        let new_link = view.update(cx, |v, cx| {
+            let started = planned.and_then(|(launch, identity, link)| {
+                v.restart(launch, identity, cx)
+                    .map(|_| link)
+                    .map_err(|e| e.to_string())
             });
-            if let Err(e) = started {
-                v.reconnect_failed(e, cx);
+            match started {
+                Ok(link) => link,
+                Err(e) => {
+                    v.reconnect_failed(e, cx);
+                    None
+                }
             }
         });
+        if let Some(link) = new_link {
+            self.rebind_files(view, link, cx);
+        }
         cx.notify();
+    }
+
+    /// A built-in-engine pane reconnected: its Files connection (the dock and any Commander tab share it) moves to
+    /// the new connection once its shell is up, instead of staying bound to the ended one.
+    fn rebind_files(
+        &mut self,
+        view: &Entity<TerminalView>,
+        link: myxterm_sshterm::EngineLink,
+        cx: &mut Context<Self>,
+    ) {
+        let pane = self.tabs.iter_mut().find_map(|t| match t {
+            Tab::Terminal(tt) => tt.panes.iter_mut().find(|p| &p.view == view),
+            _ => None,
+        });
+        let Some(pane) = pane else { return };
+        pane.link = Some(link.clone());
+        let Some(conn) = pane.conn.as_ref().map(|c| c.downgrade()) else {
+            return; // Files never opened on this pane: it will use the new seat when it does.
+        };
+        cx.spawn(async move |_, cx| {
+            if link.up().await {
+                let _ = conn.update(cx, |c, cx| c.rebind(link, cx));
+            }
+        })
+        .detach();
     }
 
     /// "Duplicate as new tab" on a pane's reconnect bar: the same destination in a new tab (this pane stays).
