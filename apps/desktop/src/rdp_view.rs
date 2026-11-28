@@ -455,6 +455,8 @@ pub struct RdpView {
     notice: Option<(String, bool)>,
     /// The ended card's raw error is expanded ("Details").
     details_open: bool,
+    /// The ended card leads with "Open in system client" (the server needs something the tab can't do).
+    ended_system_first: bool,
     wheel: Wheel,
     buttons: u8,
     remote: (u16, u16),
@@ -545,6 +547,7 @@ impl RdpView {
             marked: None,
             notice: None,
             details_open: false,
+            ended_system_first: false,
             wheel: Wheel::default(),
             buttons: 0,
             remote: (0, 0),
@@ -690,6 +693,7 @@ impl RdpView {
     fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.card_error = None;
         self.notice = None;
+        self.ended_system_first = false;
         self.pending_remember = None;
         self.vault_task = None;
         if let Err(e) = tab_supported(&self.entry) {
@@ -1046,6 +1050,7 @@ impl RdpView {
                         }
                     }
                     self.details_open = false;
+                    self.ended_system_first = myxterm_rdp::prefers_system_client(kind);
                     self.phase = Phase::Ended {
                         text,
                         error: true,
@@ -1611,7 +1616,15 @@ impl RdpView {
     }
 
     fn system_client_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        crate::workspace::Workspace::button("rdp-system", "", "Open in system client", false)
+        self.system_client_button_styled(false, cx)
+    }
+
+    fn system_client_button_styled(
+        &self,
+        primary: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        crate::workspace::Workspace::button("rdp-system", "", "Open in system client", primary)
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.emit(RdpEvent::OpenInSystemClient(Box::new(this.entry.clone())))
             }))
@@ -1800,26 +1813,26 @@ impl RdpView {
                     })
             }
         };
-        let body = body.child(
-            div()
-                .flex()
-                .gap_2()
-                .child(
-                    crate::workspace::Workspace::button(
-                        "rdp-reconnect",
-                        "refresh",
-                        "Reconnect",
-                        true,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        // Back to the card: credentials are asked again (none were kept).
-                        this.phase = Phase::Card;
-                        this.card_error = None;
-                        cx.notify();
-                    })),
-                )
-                .child(self.system_client_button(cx)),
-        );
+        // A server that needs what the tab can't do (the graphics pipeline): the system client is the way forward.
+        let system_first = self.ended_system_first;
+        let reconnect = crate::workspace::Workspace::button(
+            "rdp-reconnect",
+            "refresh",
+            "Reconnect",
+            !system_first,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            // Back to the card: credentials are asked again (none were kept).
+            this.phase = Phase::Card;
+            this.card_error = None;
+            cx.notify();
+        }));
+        let system = self.system_client_button_styled(system_first, cx);
+        let body = body.child(if system_first {
+            div().flex().gap_2().child(system).child(reconnect)
+        } else {
+            div().flex().gap_2().child(reconnect).child(system)
+        });
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
     }
 }

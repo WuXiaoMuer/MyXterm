@@ -36,8 +36,14 @@ pub const PIN_SCOPE: &str = "rdp";
 
 /// The plain-language line a card shows above the raw error, when the failure has a well-known cause. NTSTATUS
 /// codes from CredSSP: logon failure, wrong password, no such user all mean "wrong user name or password" to the
-/// user (the server doesn't say which, on purpose).
+/// user (the server doesn't say which, on purpose). A server that needs the graphics pipeline gets the way out.
 pub fn friendly_failure(kind: FailKind, detail: &str) -> Option<&'static str> {
+    if kind == FailKind::GraphicsPipelineRequired {
+        return Some(
+            "This server requires the RDP graphics pipeline (GFX), which MyXterm's RDP tab doesn't support yet. \
+             Open it in the system client instead.",
+        );
+    }
     if kind != FailKind::Authentication {
         return None;
     }
@@ -56,6 +62,11 @@ pub fn friendly_failure(kind: FailKind, detail: &str) -> Option<&'static str> {
         .then_some("Wrong user name or password. Check the keyboard layout and Caps Lock.")
 }
 
+/// Whether the ended card's first button is "Open in system client" (the tab can't do what this server needs).
+pub fn prefers_system_client(kind: FailKind) -> bool {
+    kind == FailKind::GraphicsPipelineRequired
+}
+
 /// The error text a card shows for a typed failure.
 pub fn fail_text(kind: FailKind, detail: &str) -> String {
     let head = match kind {
@@ -72,6 +83,7 @@ pub fn fail_text(kind: FailKind, detail: &str) -> String {
         FailKind::Tls => "The secure connection failed",
         FailKind::Protocol => "The server sent something MyXterm can't use",
         FailKind::Engine => "The RDP engine failed",
+        FailKind::GraphicsPipelineRequired => "The server ended the connection during setup",
     };
     if detail.is_empty() {
         format!("{head}.")
@@ -124,10 +136,34 @@ mod tests {
         ] {
             assert_eq!(friendly_failure(FailKind::Authentication, d), None, "{d}");
         }
+        assert!(!prefers_system_client(FailKind::Authentication));
         // The same words under another kind (a network error quoting a code) are not a sign-in verdict.
         assert_eq!(
             friendly_failure(FailKind::Network, "STATUS_LOGON_FAILURE"),
             None
         );
+    }
+
+    #[test]
+    fn a_server_that_needs_the_graphics_pipeline_is_sent_to_the_system_client() {
+        let detail =
+            "[decode error] decode_send_data_indication: received disconnect provider ultimatum";
+        let kind = FailKind::GraphicsPipelineRequired;
+        assert_eq!(
+            friendly_failure(kind, detail),
+            Some(
+                "This server requires the RDP graphics pipeline (GFX), which MyXterm's RDP tab doesn't support \
+                 yet. Open it in the system client instead."
+            )
+        );
+        assert!(prefers_system_client(kind));
+        // The raw error stays available (shown under Details).
+        assert_eq!(
+            fail_text(kind, detail),
+            format!("The server ended the connection during setup: {detail}")
+        );
+        // The same ultimatum text under another kind is not this verdict.
+        assert_eq!(friendly_failure(FailKind::Protocol, detail), None);
+        assert!(!prefers_system_client(FailKind::Protocol));
     }
 }

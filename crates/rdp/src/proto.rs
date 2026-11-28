@@ -16,7 +16,7 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
@@ -66,6 +66,10 @@ pub enum FailKind {
     Protocol,
     /// The helper itself failed (version mismatch, bad request).
     Engine,
+    /// The server ended the connection during setup, after sign-in, when it was told the client has no graphics
+    /// pipeline (MS-RDPEGFX): GNOME Remote Desktop closes with a Disconnect Provider Ultimatum then. Inferred from
+    /// where the ultimatum arrives (the client never advertises GFX), so the card keeps the raw error as details.
+    GraphicsPipelineRequired,
 }
 
 impl FailKind {
@@ -78,6 +82,7 @@ impl FailKind {
             FailKind::Tls => 4,
             FailKind::Protocol => 5,
             FailKind::Engine => 6,
+            FailKind::GraphicsPipelineRequired => 7,
         }
     }
 
@@ -90,6 +95,7 @@ impl FailKind {
             4 => FailKind::Tls,
             5 => FailKind::Protocol,
             6 => FailKind::Engine,
+            7 => FailKind::GraphicsPipelineRequired,
             _ => return None,
         })
     }
@@ -944,6 +950,24 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn every_failure_kind_has_its_own_code() {
+        let all = [
+            FailKind::Network,
+            FailKind::NlaNotOffered,
+            FailKind::StandardSecurityOnly,
+            FailKind::Authentication,
+            FailKind::Tls,
+            FailKind::Protocol,
+            FailKind::Engine,
+            FailKind::GraphicsPipelineRequired,
+        ];
+        for k in all {
+            assert_eq!(FailKind::from_code(k.code()), Some(k));
+        }
+        assert_eq!(FailKind::from_code(all.len() as u8), None);
     }
 
     #[test]

@@ -317,6 +317,13 @@ fn connector_fail(e: &ConnectorError, security: Security) -> Fail {
         ConnectorErrorKind::Credssp(_) | ConnectorErrorKind::AccessDenied => {
             FailKind::Authentication
         }
+        // The server hung up (MCS Disconnect Provider Ultimatum) in the middle of the connection sequence, after
+        // the security exchange. GNOME Remote Desktop does exactly this when the client data has no graphics
+        // pipeline flag ("Client did not advertise support for the Graphics Pipeline"), and this client never
+        // advertises it. Inferred, not stated by the server: the card keeps the raw text.
+        ConnectorErrorKind::Decode(_) if text.contains("disconnect provider ultimatum") => {
+            FailKind::GraphicsPipelineRequired
+        }
         ConnectorErrorKind::Custom if text.contains("read") || text.contains("write") => {
             FailKind::Network
         }
@@ -1084,6 +1091,35 @@ async fn reactivate(s: &mut Session) -> Result<(), Fail> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_ultimatum_during_setup_means_the_server_wants_the_graphics_pipeline() {
+        use ironrdp_connector::ConnectorErrorExt as _;
+        use ironrdp_pdu::mcs::{DisconnectProviderUltimatum, DisconnectReason, McsMessage};
+        use ironrdp_pdu::x224::X224;
+        // What GNOME Remote Desktop sends, decoded exactly where the connector decodes it.
+        let bytes = ironrdp_core::encode_vec(&X224(McsMessage::DisconnectProviderUltimatum(
+            DisconnectProviderUltimatum::from_reason(DisconnectReason::ProviderInitiated),
+        )))
+        .unwrap();
+        let Err(err) = ironrdp_pdu::mcs::decode_send_data_indication(&bytes) else {
+            panic!("an ultimatum is not a send-data indication");
+        };
+        let e = ironrdp_connector::ConnectorError::decode(err);
+        let (kind, text) = super::connector_fail(&e, super::Security::Nla);
+        assert_eq!(kind, super::FailKind::GraphicsPipelineRequired);
+        assert!(text.contains("disconnect provider ultimatum"), "{text}");
+        // Any other decode failure stays a protocol error.
+        let Err(other) = ironrdp_pdu::mcs::decode_send_data_indication(&[0x03, 0x00, 0x00, 0x04])
+        else {
+            panic!("four bytes are no PDU");
+        };
+        let (kind, _) = super::connector_fail(
+            &ironrdp_connector::ConnectorError::decode(other),
+            super::Security::Nla,
+        );
+        assert_eq!(kind, super::FailKind::Protocol);
+    }
+
     use super::*;
 
     fn req(security: Security) -> ConnectRequest {
