@@ -2,7 +2,8 @@
 # The site loads nothing from other origins. The only cross-origin request is the Releases API call
 # made by assets/releases.js (/download, /download-windows, /download-macos, /download-linux, /releases) to
 # api.github.com.
-# JSON-LD blocks (<script type="application/ld+json">) are data, not executed, so script-src stays 'self'.
+# JSON-LD blocks (<script type="application/ld+json">) and the UI strings of translated pages
+# (<script type="application/json" id="ui-strings">) are data, not executed, so script-src stays 'self'.
 
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
@@ -44,6 +45,11 @@
   Content-Type: text/plain; charset=utf-8
 
 /llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+
+# Translation catalogs, glossaries and keyword briefs (website/i18n/) are sources for the build, not pages.
+/i18n/*
+  X-Robots-Tag: noindex
   Content-Type: text/plain; charset=utf-8
 
 # Preview deployments (<hash>.<project>.pages.dev) and the default pages.dev name: keep them out of search

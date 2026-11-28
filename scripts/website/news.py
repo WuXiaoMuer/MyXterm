@@ -28,7 +28,8 @@ then a small Markdown subset: ## and ### headings, paragraphs, - and 1. lists, >
 - the block between the news:begin/news:end markers in website/news.html (newest first);
 - the news block of website/news.xml (the devlog block written by devlog.py is kept);
 - website/sitemap.xml: every page in SITEMAP_PAGES (lastmod = the page's "Last updated" footer date), with the
-  /news/<slug> entries right after /news;
+  /news/<slug> entries right after /news and the translated URLs of indexable languages right after their English page;
+- the translated pages and language blocks written by scripts/website/i18n.py (website/<lang>/, website/_redirects);
 and then re-runs scripts/website/llms.py. Posts that are not due yet appear nowhere under website/, and stale
 pages in website/news/ are removed. A post that links to a post that is not published yet fails the build.
 
@@ -44,6 +45,9 @@ import shutil
 import struct
 import subprocess
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import i18n  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE = ROOT / "website"
@@ -569,7 +573,9 @@ def footer_date(page_html, where):
     return m.group(1)
 
 
-def new_sitemap(published, news_page):
+def new_sitemap(published, news_page, translated=None):
+    """translated: {English path: [localized path]} of indexable translations (lastmod: the English page's date)."""
+    translated = translated or {}
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for path, file in SITEMAP_PAGES:
         src = SITE / file
@@ -580,6 +586,8 @@ def new_sitemap(published, news_page):
         else:
             raise NewsError(f"sitemap: website/{file} is listed in SITEMAP_PAGES but does not exist")
         lines.append(f"  <url><loc>{BASE}{path}</loc><lastmod>{footer_date(text, file)}</lastmod></url>")
+        lines += [f"  <url><loc>{BASE}{t}</loc><lastmod>{footer_date(text, file)}</lastmod></url>"
+                  for t in translated.get(path, [])]
         if file == "news.html":
             lines += [f"  <url><loc>{p.url}</loc><lastmod>{p.date.isoformat()}</lastmod></url>" for p in published]
     lines.append("</urlset>")
@@ -595,16 +603,25 @@ def plan(today):
     chrome = site_chrome()
     pages = {OUT / f"{p.slug}.html": render_post(p, published, all_slugs, chrome) for p in published}
     news_page = new_news_page(published)
+    try:
+        translations = i18n.plan_files(SITE)
+    except i18n.I18nError as e:
+        raise NewsError(f"translations: {e}") from None
     files = dict(pages)
+    files.update(translations.files)
     files[NEWS] = news_page
     files[FEED] = new_feed(published, all_slugs)
-    files[SITEMAP] = new_sitemap(published, news_page)
+    files[SITEMAP] = new_sitemap(published, news_page, i18n.sitemap_entries(SITE, translations))
     return posts, published, files
 
 
 def stale_outputs(files):
     stale = [p for p, new in files.items() if not p.exists() or p.read_text(encoding="utf-8") != new]
     extra = [p for p in OUT.glob("*") if p not in files] if OUT.exists() else []
+    for lang in i18n.languages(SITE / "i18n"):
+        d = SITE / lang.code
+        if d.exists():
+            extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in files]
     return stale, extra
 
 
@@ -623,8 +640,13 @@ def cmd_build(today):
         OUT.mkdir(exist_ok=True)
     elif OUT.exists():
         OUT.rmdir()
+    _, extra = stale_outputs(files)
+    for p in extra:
+        if p.is_file():
+            p.unlink()
     for p, new in files.items():
         if not p.exists() or p.read_text(encoding="utf-8") != new:
+            p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(new, encoding="utf-8")
     print(f"news: {len(published)} of {len(posts)} posts published as of {today.isoformat()}"
           + (f" (newest: {published[0].slug})" if published else ""))

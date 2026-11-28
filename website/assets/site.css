@@ -708,3 +708,12 @@ table.stack.stack-4 thead th:first-child { width: 14%; }
 table.stack.stack-4 thead th:nth-child(2) { width: 30%; }
 table.stack.stack-4 thead th:nth-child(3) { width: 20%; }
 table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
+/* Translated pages (scripts/website/i18n.py): language links, notes, the mark on links to English-only pages */
+.lang-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; font-size: .9375rem; color: var(--text-2); white-space: nowrap; }
+.lang-link:hover { color: var(--text); }
+.en-mark { font-size: .8em; font-weight: 400; color: var(--text-2); white-space: nowrap; }
+.i18n-note { margin: 16px 0 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-2); font-size: .9375rem; }
+.i18n-note + .i18n-note { margin-top: 8px; }
+.site-footer .lang-credits { max-width: 36rem; }
+@media (max-width: 700px) { .lang-link { margin-left: auto; padding: 8px 6px; } .lang-link + .header-download { margin-left: 0; } }
+.lang-switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
