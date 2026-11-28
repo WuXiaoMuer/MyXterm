@@ -91,7 +91,7 @@
         <table>
           <thead><tr><th scope="col">File</th><th scope="col">What it is</th><th scope="col">Pick it if</th></tr></thead>
           <tbody>
-            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Portable: <code>myxterm.exe</code>, licence files and an <code>UNSIGNED.txt</code> note in one folder. Nothing is installed.</td><td>You want to try it, have no administrator rights, or run it from a USB stick or a tools folder.</td></tr>
+            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Portable .zip: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. <code>myxterm.exe</code>, a <code>MyXterm.portable</code> marker, licence files and an <code>UNSIGNED.txt</code> note. Nothing is installed.</td><td>You want to try it, have no administrator rights, or run it from a USB stick or a tools folder.</td></tr>
             <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Windows Installer package: installs for all users into <code>C:\Program Files\MyXterm</code> with a Start menu shortcut, and upgrades in place.</td><td>You want a normal installed app. The release workflow builds it; as of 28 November 2026 no published preview includes one yet, so its button may say <q>Not released yet</q>.</td></tr>
           </tbody>
         </table>
@@ -105,7 +105,7 @@
         <li>Right-click it, choose <strong>Extract All</strong>, and pick a folder you own, for example <code>%USERPROFILE%\Apps\MyXterm</code>.</li>
         <li>Open the extracted folder and run <code>myxterm.exe</code>. Pin it to Start or the taskbar if you like.</li>
       </ol>
-      <p>Portable means no installer. Your sessions and settings are still saved under <code>%APPDATA%\MyXterm</code>, not next to the .exe; a portable data folder is planned.</p>
+      <p>Portable means no installer and nothing in your user profile: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a <code>data</code> folder next to <code>myxterm.exe</code> (the <code>MyXterm.portable</code> file switches this on). Copy the whole folder to a USB stick or another PC to take them along. Saved passwords stay on the PC they were saved on, in its Credential Manager. On a write-protected stick MyXterm runs read-only and says so.</p>
       <h3>Installer .msi</h3>
       <ol>
         <li>Download the .msi and check its SHA-256.</li>
@@ -127,15 +127,15 @@
 
       <h2 id="data">Where settings and data live</h2>
       <ul>
-        <li><strong>Sessions, settings, tunnels and session logs:</strong> <code>%APPDATA%\MyXterm</code> (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).</li>
+        <li><strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to <code>myxterm.exe</code> for the portable .zip; <code>%APPDATA%\MyXterm</code> for the .msi (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).</li>
         <li><strong>Passwords and other secrets:</strong> Windows Credential Manager, as generic credentials named <code>org.myxterm.MyXterm/&lt;id&gt;</code>, stored for your user on this computer only (they don't roam with a domain profile). Names never contain host names. There is no file fallback.</li>
         <li>The program itself: the folder you unpacked, or <code>C:\Program Files\MyXterm</code> for the .msi.</li>
       </ul>
 
       <h2 id="uninstall">Uninstall</h2>
       <ol>
-        <li><strong>.zip:</strong> quit MyXterm and delete the folder.</li>
-        <li><strong>.msi:</strong> Settings, Apps, Installed apps (Apps &amp; features on Windows 10), MyXterm, Uninstall. Or <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
+        <li><strong>.zip:</strong> quit MyXterm and delete the folder (its <code>data</code> folder goes with it).</li>
+        <li><strong>.msi:</strong> Settings, Apps, Installed apps (Apps &amp; features on Windows 10), MyXterm, Uninstall. Or <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>. This removes the program and its shortcut and keeps your data.</li>
         <li><strong>Your data (optional):</strong> delete <code>%APPDATA%\MyXterm</code>.</li>
         <li><strong>Saved secrets (optional):</strong> Control Panel, Credential Manager, Windows Credentials: remove the entries that start with <code>org.myxterm.MyXterm/</code>.</li>
       </ol>

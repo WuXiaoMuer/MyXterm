@@ -1339,10 +1339,7 @@ impl FilesPanel {
 /// The user's Downloads folder (`%USERPROFILE%\Downloads` on Windows, `~/Downloads` elsewhere). Local paths are only
 /// ever built with `Path::join`, never by string concatenation; remote paths stay POSIX.
 fn downloads_dir() -> PathBuf {
-    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(home)
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from)
+    crate::platform::home_dir()
         .map(|h| h.join("Downloads"))
         .unwrap_or_else(std::env::temp_dir)
 }

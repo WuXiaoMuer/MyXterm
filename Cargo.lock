@@ -3727,6 +3727,7 @@ dependencies = [
 name = "myxterm-desktop"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "futures",
  "gpui",
  "gpui_platform",
@@ -3734,6 +3735,7 @@ dependencies = [
  "myxterm-files",
  "myxterm-highlight",
  "myxterm-nettools",
+ "myxterm-paths",
  "myxterm-serial",
  "myxterm-sessionlog",
  "myxterm-sessions",
@@ -3757,6 +3759,7 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "myxterm-ftp",
+ "myxterm-paths",
  "russh-sftp",
  "sha2 0.10.9",
  "tokio",
@@ -3793,6 +3796,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-paths"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "myxterm-pty-tap"
 version = "0.1.0"
 dependencies = [
@@ -3822,6 +3832,7 @@ dependencies = [
 name = "myxterm-sessions"
 version = "0.1.0"
 dependencies = [
+ "myxterm-paths",
  "quick-xml",
  "serde",
  "toml 0.9.12+spec-1.1.0",
@@ -3835,6 +3846,7 @@ dependencies = [
  "data-encoding",
  "getrandom 0.4.3",
  "hmac 0.13.0",
+ "myxterm-paths",
  "russh",
  "russh-sftp",
  "sha1",
@@ -3875,6 +3887,7 @@ dependencies = [
 name = "myxterm-tunnels"
 version = "0.1.0"
 dependencies = [
+ "myxterm-paths",
  "myxterm-sessions",
  "nix 0.31.4",
  "serde",
@@ -3887,11 +3900,13 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "keyring-core",
+ "myxterm-paths",
  "nix 0.31.4",
  "secret-service",
  "security-framework",
  "serde",
  "subtle",
+ "tempfile",
  "toml 0.9.12+spec-1.1.0",
  "windows-native-keyring-store",
  "zeroize",

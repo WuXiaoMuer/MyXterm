@@ -99,7 +99,7 @@
             <tr><td><code>myxterm_&lt;ver&gt;_amd64.deb</code></td><td>Debian, Ubuntu, Linux Mint, Pop!_OS and other Debian-based systems</td><td>Installs <code>/usr/bin/myxterm</code> and a menu entry; apt installs the dependencies.</td></tr>
             <tr><td><code>myxterm-&lt;ver&gt;-1.x86_64.rpm</code></td><td>Fedora, RHEL and compatible, openSUSE</td><td>Same files as the .deb; dnf or zypper installs the dependencies.</td></tr>
             <tr><td><code>MyXterm-&lt;ver&gt;-x86_64.AppImage</code></td><td>Any distribution</td><td>One file, nothing installed. Uses the system's graphics, input and font libraries. No menu entry.</td></tr>
-            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Any distribution, or a tools folder</td><td>The <code>myxterm</code> binary, licence files and an <code>UNSIGNED.txt</code> note. No menu entry.</td></tr>
+            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Any distribution, or a tools folder</td><td>Portable: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. The <code>myxterm</code> binary, a <code>MyXterm.portable</code> marker, licence files and an <code>UNSIGNED.txt</code> note. No menu entry.</td></tr>
           </tbody>
         </table>
       </div>
@@ -120,6 +120,7 @@
 <pre><code>tar -xzf myxterm-linux-x86_64-&lt;tag&gt;.tar.gz
 cd myxterm-linux-x86_64-&lt;tag&gt;
 ./myxterm</code></pre>
+      <p>The .tar.gz is portable: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a <code>data</code> folder next to <code>myxterm</code>, not in <code>~/.config</code>. Delete <code>MyXterm.portable</code> to use <code>~/.config/myxterm</code> instead. Saved passwords stay in this computer's Secret Service.</p>
       <p>Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>.</p>
 
       <h2 id="first-run">First run</h2>
@@ -130,7 +131,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="data">Where settings and data live</h2>
       <ul>
-        <li><strong>Sessions, settings, tunnels and session logs:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).</li>
+        <li><strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to the program for the .tar.gz; otherwise <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).</li>
         <li><strong>Passwords and other secrets:</strong> the Secret Service over D-Bus, in its default collection, labelled <code>MyXterm credential &lt;id&gt;</code> with the attribute <code>application</code> = <code>org.myxterm.MyXterm</code>. Labels never contain host or user names. With no Secret Service (a headless box, no session bus), MyXterm says so and does not save the secret; it never falls back to a file.</li>
       </ul>
 

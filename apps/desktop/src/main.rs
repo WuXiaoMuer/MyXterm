@@ -276,6 +276,34 @@ fn main() {
         println!("{} {} ({})", about::NAME, about::version(), about::commit());
         return;
     }
+    // Where this copy keeps its files (APP-101): CI checks the portable zip and tarball with it on every OS.
+    if std::env::args().nth(1).as_deref() == Some("--paths") {
+        let l = myxterm_paths::layout();
+        let show =
+            |p: Option<&std::path::Path>| p.map_or_else(|| "-".into(), |p| p.display().to_string());
+        println!(
+            "mode: {}",
+            if l.is_portable() {
+                "portable"
+            } else {
+                "installed"
+            }
+        );
+        if let Some(why) = l.read_only() {
+            println!("read-only: {why}");
+        }
+        println!("config: {}", show(l.config_dir()));
+        println!("logs: {}", show(l.logs_dir()));
+        println!("cache: {}", show(l.cache_dir()));
+        println!(
+            "known_hosts: {}",
+            l.known_hosts().map_or_else(
+                || show(myxterm_ssh::default_known_hosts().as_deref()),
+                |p| p.display().to_string()
+            )
+        );
+        return;
+    }
     application()
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {

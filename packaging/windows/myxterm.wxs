@@ -2,34 +2,61 @@
 <!--
   MyXterm Windows installer (WiX Toolset 3.x, preinstalled on the GitHub windows-latest runner; free, MS-RL).
   Built by .github/workflows/release-build.yml:
-    candle -arch x64 -dVersion=<major.minor.patch> -dBinDir=<dir with myxterm.exe> -dRepoDir=<repo root>
-    light  -out myxterm-windows-x86_64-<tag>.msi
-  Per-machine install into "Program Files\MyXterm" with a Start menu shortcut; no UI wizard, no custom actions.
-  Identity values mirror docs/PROJECT_INFO.md.
+    candle -arch x64 -dVersion=<MSI version> -dBinDir=<dir with myxterm.exe> -dRepoDir=<repo root> [-dRdpEngine=yes]
+    light  -sice:ICE61 -out myxterm-windows-x86_64-<tag>.msi
+  Per-machine install into "Program Files\MyXterm" (owner decision: per-machine scope) with a Start menu shortcut;
+  no UI wizard, no custom actions. Identity values mirror docs/PROJECT_INFO.md.
+
+  Version (docs/release/WINDOWS_INSTALLER.md): Windows Installer compares only major.minor.build (255.255.65535).
+    tag vX.Y.Z        -> X.Y.Z
+    tag vX.Y.Z-pre    -> X.Y.Z (the same as its release; AllowSameVersionUpgrades lets the release replace it)
+    any other build   -> 0.0.<run number>, so a later CI build upgrades an earlier one
+  The binary itself still reports the full SemVer (myxterm.exe -\-version, About).
+
+  Upgrades: MajorUpgrade removes any older MyXterm before installing (one entry in Installed apps, always), and refuses
+  a downgrade with a message. ICE61 (same-version upgrades) is suppressed on purpose, see above.
+  Uninstall removes the program files and the shortcut only. Settings, sessions, logs (%APPDATA%\MyXterm), the cache
+  (%LOCALAPPDATA%\MyXterm), known hosts (%USERPROFILE%\.ssh) and saved passwords (Windows Credential Manager) are the
+  user's and are never touched: the installer never wrote them.
+  No desktop shortcut: without a UI wizard it could only be a command-line property, and a per-machine desktop shortcut
+  needs ICE43/ICE57 suppressions; pin MyXterm from Start instead.
+
   UNSIGNED: no Authenticode signature yet (owner gate); SmartScreen warns until it is signed.
-  TODO(logo): no ARPPRODUCTICON / shortcut icon until the owner chooses a logo (candidates in docs/design/logo/).
+  TODO(logo): myxterm.ico is the interim "M" monogram (scripts/release/app_icon.py); the final logo is the owner's decision.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?ifndef RdpEngine ?>
+    <?define RdpEngine = "no" ?>
+  <?endif ?>
+
   <!-- UpgradeCode identifies "MyXterm" for Windows Installer forever: never change it, or upgrades install side by side. -->
   <Product Id="*"
            Name="MyXterm"
            Language="1033"
            Version="$(var.Version)"
-           Manufacturer="Pavel Stegnii and MyXterm contributors"
+           Manufacturer="Pavel Stegnii"
            UpgradeCode="70EE062F-82F1-440E-A881-C6160ED1F069">
     <Package InstallerVersion="500"
              Compressed="yes"
              InstallScope="perMachine"
              Platform="x64"
-             Description="MyXterm $(var.Version) (unsigned pre-release)"
+             Manufacturer="Pavel Stegnii"
+             Description="MyXterm $(var.Version) installer"
              Comments="Free and open source forever. No accounts. No telemetry. UNSIGNED: not Authenticode-signed yet." />
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of MyXterm is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of MyXterm is already installed. To install this older version, first uninstall MyXterm in Settings &gt; Apps (your sessions and settings are kept)." />
     <MediaTemplate EmbedCab="yes" />
 
+    <!-- Installed apps / Add or Remove Programs. -->
+    <Icon Id="MyXterm.ico" SourceFile="$(var.RepoDir)\packaging\windows\myxterm.ico" />
+    <Property Id="ARPPRODUCTICON" Value="MyXterm.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://myxterm.org" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/adramelech/MyXterm" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/adramelech/MyXterm/issues" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://myxterm.org/download-windows.html" />
     <Property Id="ARPCONTACT" Value="Pavel Stegnii" />
+    <Property Id="ARPCOMMENTS" Value="Remote infrastructure workstation. Uninstalling keeps your sessions, settings and saved passwords." />
+    <Property Id="ARPNOMODIFY" Value="1" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
@@ -40,15 +67,15 @@
 
     <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
       <Component Id="MyXtermExe" Guid="*" Win64="yes">
-        <File Id="MyXtermExeFile" Source="$(var.BinDir)\myxterm.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut"
-                    Directory="ProgramMenuFolder"
-                    Name="MyXterm"
-                    Description="Remote infrastructure workstation"
-                    WorkingDirectory="INSTALLFOLDER"
-                    Advertise="yes" />
-        </File>
+        <File Id="MyXtermExeFile" Source="$(var.BinDir)\myxterm.exe" KeyPath="yes" />
       </Component>
+      <!-- RDP helper (PROTO-003, PR #5): included automatically when the release build produced it
+           (the workflow passes -dRdpEngine=yes when target\release\myxterm-rdp-engine.exe exists). -->
+      <?if $(var.RdpEngine) = "yes" ?>
+        <Component Id="RdpEngineExe" Guid="*" Win64="yes">
+          <File Id="RdpEngineExeFile" Source="$(var.BinDir)\myxterm-rdp-engine.exe" KeyPath="yes" />
+        </Component>
+      <?endif ?>
       <Component Id="License" Guid="*" Win64="yes">
         <File Id="LicenseFile" Source="$(var.RepoDir)\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
       </Component>
@@ -60,8 +87,23 @@
       </Component>
     </ComponentGroup>
 
+    <!-- Start menu (All Users, per-machine). Not advertised, so it shows the icon embedded in myxterm.exe and Explorer's
+         "Open file location" works. The HKCU value is only this component's key path (the WiX-documented pattern that
+         keeps ICE43/ICE57 clean); it is removed again on uninstall. -->
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="0B6C1F7A-7E35-4C59-9A1E-5D0B3C2A9E41">
+        <Shortcut Id="StartMenuShortcut"
+                  Name="MyXterm"
+                  Description="Remote infrastructure workstation"
+                  Target="[#MyXtermExeFile]"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\MyXterm\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
     <Feature Id="Main" Title="MyXterm" Level="1">
       <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="StartMenuShortcut" />
     </Feature>
   </Product>
 </Wix>

@@ -1,0 +1,148 @@
+//! APP-101: every file MyXterm writes goes through `myxterm-paths`, so portable mode can't be bypassed by a new
+//! writer. This scans the workspace sources and fails on a direct look-up of a profile directory outside this crate.
+//! Comment lines are skipped (docs may name `%APPDATA%`); the few legitimate readers are listed with their reason.
+
+use std::path::{Path, PathBuf};
+
+/// Patterns that resolve a per-user profile directory by hand.
+const FORBIDDEN: &[&str] = &[
+    "dirs::",
+    "directories::",
+    "dirs_next::",
+    "home::home_dir",
+    "\"APPDATA\"",
+    "\"LOCALAPPDATA\"",
+    "\"USERPROFILE\"",
+    "\"XDG_CONFIG_HOME\"",
+    "\"XDG_DATA_HOME\"",
+    "\"XDG_CACHE_HOME\"",
+    "\"XDG_STATE_HOME\"",
+    "var_os(\"HOME\")",
+    "var(\"HOME\")",
+    "Library/Application Support",
+    "Library/Caches",
+];
+
+/// (file, pattern, why it is not a MyXterm data location).
+const ALLOWED: &[(&str, &str, &str)] = &[
+    (
+        "crates/vault/src/external.rs",
+        "\"XDG_",
+        "names of variables passed through to password-manager CLIs; MyXterm writes nothing there",
+    ),
+    (
+        "crates/sessions/src/putty.rs",
+        "\"XDG_CONFIG_HOME\"",
+        "reads PuTTY's own session folder for import (read-only, another program's files)",
+    ),
+    (
+        "apps/desktop/src/shells.rs",
+        "\"LOCALAPPDATA\"",
+        "finds per-user installed programs (Git Bash, WSL) to offer as local shells; read-only",
+    ),
+];
+
+fn workspace() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("workspace root")
+}
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        let name = e.file_name();
+        if name == "target" || name == ".git" {
+            continue;
+        }
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+fn hits(pattern: &str, line: &str) -> bool {
+    line.match_indices(pattern).any(|(i, _)| {
+        // `dirs::` must be the crate, not `program_dirs::` or similar.
+        !pattern.ends_with("::")
+            || line[..i]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+    })
+}
+
+#[test]
+fn profile_directories_are_resolved_only_by_myxterm_paths() {
+    let root = workspace();
+    let mut files = Vec::new();
+    for top in ["crates", "apps", "engines", "xtask"] {
+        rust_files(&root.join(top), &mut files);
+    }
+    assert!(files.len() > 50, "scanned only {} files", files.len());
+    let own = root.join("crates/paths");
+    let mut bad = Vec::new();
+    for f in &files {
+        if f.starts_with(&own) {
+            continue;
+        }
+        let rel = f
+            .strip_prefix(&root)
+            .expect("inside")
+            .to_string_lossy()
+            .replace('\\', "/");
+        // Test code (integration tests, examples, `#[cfg(test)] mod` at the end of a file) may build fixture paths.
+        if ["/tests/", "/examples/", "/benches/"]
+            .iter()
+            .any(|d| rel.contains(d))
+        {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        for (n, line) in lines.iter().enumerate() {
+            let code = line.trim_start();
+            if code == "#[cfg(test)]"
+                && lines
+                    .get(n + 1)
+                    .is_some_and(|l| l.trim_start().starts_with("mod "))
+            {
+                break;
+            }
+            if code.starts_with("//") {
+                continue;
+            }
+            for pat in FORBIDDEN {
+                if !hits(pat, code) {
+                    continue;
+                }
+                let allowed = ALLOWED
+                    .iter()
+                    .any(|(file, p, _)| *file == rel && code.contains(p));
+                if !allowed {
+                    bad.push(format!("{rel}:{}: {pat}: {}", n + 1, code.trim()));
+                }
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "profile directories must come from myxterm_paths (portable mode, APP-101):\n{}",
+        bad.join("\n")
+    );
+}
+
+#[test]
+fn the_check_catches_what_it_should() {
+    assert!(hits("dirs::", "let d = dirs::config_dir();"));
+    assert!(!hits("dirs::", "crate::platform::program_dirs::x"));
+    assert!(hits("\"APPDATA\"", "std::env::var_os(\"APPDATA\")"));
+}

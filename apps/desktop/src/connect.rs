@@ -158,15 +158,21 @@ pub fn control_dir() -> Option<std::path::PathBuf> {
     use std::sync::OnceLock;
     static DIR: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        let home = std::path::PathBuf::from(std::env::var_os("HOME")?);
+        let home = myxterm_paths::home_dir()?;
         let uid = std::fs::metadata(&home).ok()?.uid();
         // A long home or temp path (macOS $TMPDIR is ~50 bytes) would overflow the socket path: the first candidate
         // short enough wins. /tmp is shared, but the ownership and mode checks below refuse a directory someone else made.
-        let dir = pick_control_dir([
-            home.join("Library/Caches/MyXterm/cm"),
+        // Sockets are runtime files: a portable copy keeps them out of its data folder (a FAT/exFAT stick can't hold a
+        // socket) and out of the profile, in the temp directory only (APP-101).
+        let layout = myxterm_paths::layout();
+        let cache = layout
+            .cache_dir()
+            .filter(|_| !layout.is_portable())
+            .map(|c| c.join("cm"));
+        let dir = pick_control_dir(cache.into_iter().chain([
             std::env::temp_dir().join(format!("myxterm-cm-{uid}")),
             std::path::PathBuf::from(format!("/tmp/myxterm-cm-{uid}")),
-        ])?;
+        ]))?;
         std::fs::create_dir_all(&dir).ok()?;
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).ok()?;
         let m = std::fs::symlink_metadata(&dir).ok()?;
@@ -610,8 +616,20 @@ impl SshTarget {
             hop.identity_files.push(expand_home(i));
         }
         hop.identity_files.extend(defaults.iter().cloned());
-        let known = myxterm_ssh::default_known_hosts()
-            .ok_or("no home directory, so there is no known_hosts file to verify host keys")?;
+        // Portable mode: MyXterm's own data/ssh/known_hosts only, never the host computer's (APP-101, ADR-0009).
+        let known = match myxterm_paths::known_hosts_override() {
+            Some(own) => {
+                if let Some(dir) = own.parent()
+                    && myxterm_paths::ensure_writable().is_ok()
+                {
+                    // "Trust and save" appends to the file, whose folder must exist.
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                own
+            }
+            None => myxterm_ssh::default_known_hosts()
+                .ok_or("no home directory, so there is no known_hosts file to verify host keys")?,
+        };
         let mut t = myxterm_sshterm::Target::new(hop, vec![known]);
         if let Some(j) = &self.jump {
             for spec in j.split(',').map(str::trim).filter(|s| !s.is_empty()) {
