@@ -748,7 +748,7 @@ mod tests {
 
     #[test]
     fn the_guard_falls_back_then_gives_up() {
-        // Night: the spec's mapping as is (Fable §4.3 table).
+        // Night: the spec's mapping as is (ENV_COLOUR_R1 §4.3 table).
         let night = RoleColours::resolve(&NIGHT, 0xDCE2EA, 0x0E0F12);
         assert_eq!(night.get(Role::Error), Some(0xFF9C91));
         assert_eq!(night.get(Role::Warning), Some(0xE3BE6C));

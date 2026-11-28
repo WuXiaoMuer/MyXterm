@@ -1,7 +1,7 @@
 //! Saved sessions and OpenSSH config import.
 //!
 //! v0.2 storage is a single TOML file in the platform's app-data directory (written atomically). It holds no secrets:
-//! passwords and keys stay in the OS keychain / ssh-agent / key files (CLAUDE.md §5). The SQLite store and linked TOML
+//! passwords and keys stay in the OS keychain / ssh-agent / key files (ENGINEERING_RULES §5). The SQLite store and linked TOML
 //! folders of UI_SPEC §7 replace this file in M07 without changing the `Entry` model.
 
 #![forbid(unsafe_code)]
@@ -434,7 +434,7 @@ struct File {
     #[serde(default)]
     version: u32,
     /// Explicit folders (empty ones included); every folder implied by a session path exists as well
-    /// (Fable SESSION_TREE_R1 §1.1). Absent in version-1 files.
+    /// (SESSION_TREE_R1 §1.1). Absent in version-1 files.
     #[serde(default, rename = "folder", skip_serializing_if = "Vec::is_empty")]
     folders: Vec<FolderRecord>,
     #[serde(default, rename = "session")]

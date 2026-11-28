@@ -1,4 +1,4 @@
-//! A masked field for secrets: passwords, key passphrases, masked keyboard-interactive answers (Fable VAULT_102_R1
+//! A masked field for secrets: passwords, key passphrases, masked keyboard-interactive answers (VAULT_102_R1
 //! F3, DES-005 §9.2).
 //!
 //! Unlike [`crate::text_input::TextInput`]:

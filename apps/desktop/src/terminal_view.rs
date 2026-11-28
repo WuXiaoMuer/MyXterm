@@ -21,7 +21,7 @@ use unicode_width::UnicodeWidthChar;
 #[path = "find_bar.rs"]
 mod find_bar;
 
-/// Inner padding of the terminal pane in logical px (Fable VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
+/// Inner padding of the terminal pane in logical px (VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
 const PAD_X: f32 = 8.0;
 const PAD_Y: f32 = 6.0;
 
@@ -359,7 +359,7 @@ impl TerminalView {
     }
 
     /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
-    /// (Fable PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
     pub fn bind_session(
         &mut self,
         session: Option<String>,
@@ -1058,11 +1058,13 @@ impl TerminalView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    // R3 T4: which pane has the keyboard is told three ways (plane, text, the accent line on top).
+                    // R3 T4, APP_REVIEW_R1 #3: which pane has the keyboard is told four ways: the RAISED plane,
+                    // primary text, the accent line on top and a keyboard glyph at the right edge. The environment
+                    // plate is never dimmed (it is the same filled plate focused or not).
                     .bg(c(if focused { color::RAISED } else { color::APP }))
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(if focused {
-                        color::TEXT_SECONDARY
+                        color::TEXT
                     } else {
                         color::TEXT_TERTIARY
                     }))
@@ -1188,7 +1190,25 @@ impl TerminalView {
                                         .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
                                 ),
                         )
-                    }),
+                    })
+                    // The keyboard-focus glyph: drawn only on the pane that receives keystrokes. Its slot is
+                    // always reserved so the strip text never shifts when focus moves.
+                    .child(
+                        div()
+                            .id("strip-focus")
+                            .w(px(14.0))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_end()
+                            .when(focused, |d| {
+                                d.child(crate::assets::icon("keyboard", 12.0, color::ACCENT))
+                                    .tooltip(crate::files_panel::tip(
+                                        "Keyboard input goes to this pane",
+                                        &[],
+                                    ))
+                            }),
+                    ),
             )
             .child(match spec.band {
                 StripBand::Env => crate::workspace::band(self.environment.as_deref(), false)
@@ -2015,7 +2035,7 @@ fn paint_text(
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
 }
 
-/// What the identity strip leads with, and its band (Fable PREMIUM_R3 T1, T3).
+/// What the identity strip leads with, and its band (PREMIUM_R3 T1, T3).
 #[derive(Debug, PartialEq)]
 pub(crate) struct StripSpec {
     /// The environment plate, filled, first on the strip (remote panes of a classified session).

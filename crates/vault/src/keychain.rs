@@ -7,7 +7,7 @@
 //! apps listing items learn nothing about the user's infrastructure; the scope lives inside the item's value.
 //!
 //! No `userPresence` access control: that needs the data-protection keychain, which needs a keychain-access-group
-//! entitlement and a real signing identity (Fable DES-005 B5). `Credential::require_presence` is an app-level gate.
+//! entitlement and a real signing identity (DES-005 B5). `Credential::require_presence` is an app-level gate.
 //!
 //! Items go to the user's default (login) keychain. Its ACL lets the creating application read the item without a
 //! prompt; another binary (or a rebuilt, differently signed one) gets the system "allow access" prompt. The bytes

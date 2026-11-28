@@ -14,7 +14,7 @@ pub struct Cmd {
     pub action: fn() -> Box<dyn gpui::Action>,
 }
 
-/// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (Fable DES-006).
+/// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
 pub const MENUS: [&str; 6] = ["Session", "Edit", "View", "Pane", "Tools", "Help"];
 
 /// Every app command, grouped by `section` (one of [`MENUS`]) in menu order. The command bar, the menus, the macOS
@@ -325,6 +325,14 @@ pub fn commands() -> Vec<Cmd> {
             PrevTab
         ),
         c!(
+            "a-tabs",
+            "Pane",
+            "list",
+            "Go to open tab…",
+            "",
+            ShowOpenTabs
+        ),
+        c!(
             "a-creds",
             "Tools",
             "key",
@@ -438,7 +446,7 @@ pub struct Sources<'a> {
     pub hidden: &'a dyn Fn(&str) -> bool,
 }
 
-/// The curated commands of the empty state (Fable R3 P1), in this order.
+/// The curated commands of the empty state (design review R3 P1), in this order.
 pub const EMPTY_COMMANDS: [&str; 6] = [
     "a-new",
     "a-local",
@@ -549,7 +557,37 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
     (out, total)
 }
 
-/// The row Enter acts on right after the list changes (Fable R3 P3). A tab, a command or a typed `user@host` is
+/// The open-tab list behind the tab bar's "N open" button (APP_REVIEW_R1 #6): only tabs, never hosts or commands,
+/// so Enter can only switch tabs. Empty query: every tab in tab-bar order. Typed: the tabs whose title, host or
+/// environment match, best first (ties keep tab-bar order). Uncapped: the list scrolls with the selection.
+pub fn tab_inventory(query: &str, tabs: &[TabRow]) -> (Vec<Item>, usize) {
+    let mut rows: Vec<&TabRow> = tabs.iter().collect();
+    rows.sort_by_key(|t| t.index);
+    let out: Vec<Item> = if query.trim().is_empty() {
+        rows.iter().map(|t| Item::Tab(t.index)).collect()
+    } else {
+        let mut scored: Vec<(i32, usize)> = rows
+            .iter()
+            .filter_map(|t| {
+                [
+                    fuzzy_score(query, &t.title).map(|s| s + 4),
+                    fuzzy_score(query, &t.host).map(|s| s + 2),
+                    t.env.as_deref().and_then(|e| fuzzy_score(query, e)),
+                ]
+                .into_iter()
+                .flatten()
+                .max()
+                .map(|s| (s, t.index))
+            })
+            .collect();
+        scored.sort_by_key(|a| std::cmp::Reverse(a.0));
+        scored.into_iter().map(|(_, i)| Item::Tab(i)).collect()
+    };
+    let n = out.len();
+    (out, n)
+}
+
+/// The row Enter acts on right after the list changes (design review R3 P3). A tab, a command or a typed `user@host` is
 /// preselected; a saved host never is (UI_SPEC §5: Enter right after opening must never connect anywhere, and the
 /// first host can be PROD), so then nothing is selected and the footer says only "↓ Choose".
 pub fn preselect(items: &[Item]) -> Option<usize> {
@@ -612,6 +650,29 @@ mod tests {
                 Item::Connect(t) => format!("connect:{t}"),
             })
             .collect()
+    }
+
+    #[test]
+    fn tab_inventory_lists_every_tab_in_bar_order_and_filters_only_tabs() {
+        let mut tabs: Vec<TabRow> = (1..=30)
+            .rev()
+            .map(|i| tab(i, &format!("host{i:02}"), i))
+            .collect();
+        tabs[3].env = Some("prod".into()); // host27
+        let (all, n) = tab_inventory("", &tabs);
+        assert_eq!(n, 30, "uncapped: 100 tabs stay reachable");
+        assert_eq!(all.first(), Some(&Item::Tab(1)));
+        assert_eq!(all.last(), Some(&Item::Tab(30)));
+        let (hit, n) = tab_inventory("host27", &tabs);
+        assert_eq!(n, 1);
+        assert_eq!(hit, [Item::Tab(27)]);
+        // The environment matches too; nothing but tabs is ever listed.
+        let (prod, _) = tab_inventory("prod", &tabs);
+        assert_eq!(prod, [Item::Tab(27)]);
+        let (none, n) = tab_inventory("zzzz", &tabs);
+        assert!(none.is_empty() && n == 0);
+        // Enter on the first row switches tabs; it never connects.
+        assert_eq!(preselect(&hit), Some(0));
     }
 
     #[test]
@@ -825,7 +886,7 @@ mod tests {
 
     #[test]
     fn every_tool_tab_is_reachable_without_a_native_menu_bar() {
-        // Windows/Linux have no native menu bar: the ☰ menu and the palette are the only way in (Fable R2 F2.1).
+        // Windows/Linux have no native menu bar: the ☰ menu and the palette are the only way in (design review R2 F2.1).
         let ids: Vec<&str> = commands().iter().map(|c| c.id).collect();
         for id in [
             "a-creds",
@@ -869,7 +930,7 @@ mod tests {
         }
     }
 
-    /// Fable DES-006: short menus that never scroll, every command in exactly one of them, in menu order.
+    /// DES-006: short menus that never scroll, every command in exactly one of them, in menu order.
     #[test]
     fn menus_are_short_contiguous_and_cover_every_command() {
         let cmds = commands();

@@ -38,12 +38,12 @@ off; "More info → Run anyway" / "Open Anyway" is acceptable for preview builds
 3. When approved, SignPath gives an organisation ID, a project slug and a CI user API token. Add them as GitHub
    repository secrets (Settings → Secrets and variables → Actions):
    `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_API_TOKEN` (and the signing-policy slug they name).
-   Claude never sees or handles the token.
+   Only the owner sees or handles the token.
 
 ### 2. Microsoft Partner Center (Store + winget, free)
 1. Create an individual developer account at Microsoft Partner Center with your Microsoft account.
 2. Reserve the app name (MyXterm is subject to the trademark decision, T13.4).
-3. Tell Claude the publisher identity string the account shows (`CN=…`); it goes into the MSIX manifest.
+3. Note the publisher identity string the account shows (`CN=…`); it goes into the MSIX manifest.
 
 ### 3. Apple Developer Program (macOS, $99 / year)
 Not urgent: buy it when the first real release is close.
@@ -54,7 +54,7 @@ Not urgent: buy it when the first real release is close.
 4. Add GitHub secrets: `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `APPLE_TEAM_ID`, `APPLE_ID`,
    `APPLE_APP_PASSWORD` (or `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`).
 
-## What CI does once the secrets exist (Claude's side)
+## What CI does once the secrets exist
 
 - **Windows**: after the release build, upload `myxterm.exe` (and the MSI when it exists) to SignPath through its
   GitHub action, wait for the signed artifact, verify the signature (`Get-AuthenticodeSignature` must be `Valid`),

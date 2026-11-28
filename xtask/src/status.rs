@@ -1,7 +1,7 @@
 //! `cargo xtask status`: validates the feature matrix and bug database and renders
 //! the generated numbers block of `docs/PROJECT_STATUS.md`.
 //!
-//! Progress numbers are only ever computed from the TOML data, never typed by hand (CLAUDE.md §10).
+//! Progress numbers are only ever computed from the TOML data, never typed by hand (ENGINEERING_RULES §10).
 
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};

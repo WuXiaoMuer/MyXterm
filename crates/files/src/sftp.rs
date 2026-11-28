@@ -234,7 +234,7 @@ impl RemoteFs for SftpFs<'_> {
                 return Ok(h);
             }
             // Only "command not found" (or a shell that isn't one: an SFTP-only account answers with SFTP noise and
-            // no exit code 0) turns checksums off for the session; a per-file failure doesn't (Fable R1 minor 8).
+            // no exit code 0) turns checksums off for the session; a per-file failure doesn't (design review R1 minor 8).
             let missing = exit_status == Some(127) || out.contains(&0);
             if missing {
                 let reason = "the server can't run sha256sum or shasum (SFTP only?)".to_string();

@@ -3,30 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyXterm features and status | MyXterm docs</title>
-  <meta name="description" content="What works in MyXterm today, and the status of every one of the 200 tracked features, from features.toml.">
+  <title>SSH client features and status | MyXterm docs</title>
+  <meta name="description" content="What works in MyXterm today, with status totals and a tracked feature list from features.toml.">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/features">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="MyXterm features and status | MyXterm docs">
-  <meta property="og:description" content="What works in MyXterm today, and the status of every one of the 200 tracked features, from features.toml.">
+  <meta property="og:title" content="SSH client features and status | MyXterm docs">
+  <meta property="og:description" content="What works in MyXterm today, with status totals and a tracked feature list from features.toml.">
   <meta property="og:url" content="https://myxterm.org/docs/features">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="MyXterm features and status | MyXterm docs">
-  <meta name="twitter:description" content="What works in MyXterm today, and the status of every one of the 200 tracked features, from features.toml.">
+  <meta name="twitter:title" content="SSH client features and status | MyXterm docs">
+  <meta name="twitter:description" content="What works in MyXterm today, with status totals and a tracked feature list from features.toml.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Features and status", "item": "https://myxterm.org/docs/features"}]}</script>
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Features and status", "item": "https://myxterm.org/docs/features"}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -35,23 +36,27 @@
       <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-          <li><a href="/">Overview</a></li>
-          <li><a href="/download">Download</a></li>
           <li><a href="/docs/" aria-current="true">Docs</a></li>
           <li><a href="/mobaxterm-alternative">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
-          <li><a href="/news">Devlog</a></li>
+          <li><a href="/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="breadcrumbs"><a href="/docs/">Docs</a> / Features and status</p>
+      <details class="docs-mobile"><summary>Docs menu</summary>      <nav class="docs-nav" aria-label="Mobile documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features" aria-current="page">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav></details>
+      <div class="docs-layout">
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features" aria-current="page">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
       <article>
+<nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#numbers">Numbers</a></li><li><a href="#today">What works today</a></li><li><a href="#all">All tracked features</a></li></ul></nav>
       <h1>Features and status</h1>
-      <p class="updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+      
       <p class="doc-meta">Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>6fb53aa</code>. The repository is always more current than this page.</p>
 
       <p class="lede">MyXterm tracks 200 features with acceptance criteria. At the commit below, 53 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 146 are planned; none is counted as implemented or verified yet.</p>
@@ -92,7 +97,7 @@
         <div class="card"><h3>Sessions</h3><ul>
           <li>A session store designed for 10,000+ hosts: folders, environments (PROD / STG / LAB / custom), favourites, recent (<a href="https://github.com/adramelech/MyXterm/blob/main/benchmarks/results/2026-11-28-session-tree-index/README.md">sidebar index measured at 10,000 sessions</a>; the in-app frame is not measured yet).</li>
           <li>Grid and list views. Quick connect and paste-to-connect.</li>
-          <li>Import from MobaXterm, PuTTY, SecureCRT, Royal TS and OpenSSH config.</li>
+          <li>Import from MobaXterm, PuTTY, SecureCRT and OpenSSH config (Royal TS planned).</li>
         </ul></div>
         <div class="card"><h3>Credentials</h3><ul>
           <li>Named credentials in the OS keychain; one change updates every session that uses one.</li>
@@ -116,16 +121,6 @@
       <h2 id="all">All tracked features</h2>
       <p>Every row of <code>features.toml</code>, grouped by area. Tier P0 is the v1.0 scope; P1 and P2 come later (<a href="/docs/roadmap">roadmap</a>). Acceptance criteria and notes for each ID are in the source file.</p>
 <p class="small muted">Open an area to see its features.</p>
-<details class="area" id="area-ai"><summary><h3>ai <span class="muted small">(1: 1 planned)</span></h3></summary>
-<div class="table-wrap" role="region" aria-label="Features in area ai" tabindex="0">
-<table>
-<thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Tier</th><th scope="col">Status</th></tr></thead>
-<tbody>
-<tr><td class="id">AI-001</td><td>Optional local AI assistant (off by default, no affordances when off)</td><td>P2</td><td><span class="st st-planned">planned</span></td></tr>
-</tbody>
-</table>
-</div>
-</details>
 <details class="area" id="area-app"><summary><h3>app <span class="muted small">(22: 1 in progress, 5 partial, 16 planned)</span></h3></summary>
 <div class="table-wrap" role="region" aria-label="Features in area app" tabindex="0">
 <table>
@@ -533,7 +528,8 @@
 </div>
 </details>
       </article>
-      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features" aria-current="page">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
+      </div>
+
     </div>
   </main>
   <footer class="site-footer">
@@ -546,8 +542,10 @@
             <li><a href="/download">Download</a></li>
             <li><a href="/docs/">Docs</a></li>
             <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/alternatives">Alternatives</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
-            <li><a href="/news">Devlog</a></li>
+            <li><a href="/news">News</a></li>
             <li><a href="/docs/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
@@ -566,7 +564,9 @@
         </nav>
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>
   </footer>
 </body>

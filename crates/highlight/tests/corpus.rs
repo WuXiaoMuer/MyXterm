@@ -46,7 +46,7 @@ fn standard_colours_far_less_than_rich() {
     assert!(s_roles.iter().all(|(role, _)| !role.rich_only()));
 }
 
-/// The sample log of the before-shot (docs/design/fable/env-colour-r1-before/terminal-highlight-dark.png): in
+/// The sample log of the ENV_COLOUR_R1 before-shot (terminal-highlight-dark.png): in
 /// Standard the problem lines carry the alarm colours and the healthy lines carry none.
 #[test]
 fn problem_lines_stand_out_in_standard() {

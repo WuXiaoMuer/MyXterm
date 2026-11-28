@@ -2,23 +2,27 @@
 
 # MyXterm
 
-**A free, open-source remote-infrastructure workstation for macOS, Windows and Linux.**
-Terminals, SSH, SFTP, tunnels, serial consoles, Telnet, RDP/VNC launchers and a network toolbox in one fast,
-keyboard-first app, built so you always know which host your keystrokes go to.
+**A free, open-source SSH client and connection manager for macOS, Windows and Linux.**
+Saved sessions, tabbed terminals, SFTP, tunnels, serial consoles, Telnet, RDP/VNC launchers and a network toolbox in
+one keyboard-first app, built so you always know which host your keystrokes go to. An open-source MobaXterm
+alternative that also runs natively on Mac and Linux.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![CI](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml)
 [![Security](https://github.com/adramelech/MyXterm/actions/workflows/security.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/security.yml)
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
 ![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
-![MyXterm Hosts page, dark theme](docs/screenshots/hosts-dark.png)
+![MyXterm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: pre-alpha.** MyXterm runs day to day on macOS (Apple Silicon), but there are no releases or installers yet.
-> You build it from source. Windows and Linux builds compile in CI and have not been tested by hand yet. Everything
-> shown here is synthetic demo data (RFC 5737 documentation addresses).
+> **Status: pre-alpha.** MyXterm runs day to day on macOS (Apple Silicon). No signed release. Unsigned preview builds
+> for some platforms ([GitHub Releases](https://github.com/adramelech/MyXterm/releases),
+> [download page](https://myxterm.org/download)), or build from source. Windows and Linux builds compile in CI; one
+> Windows preview has been started by hand on a clean Windows Server 2022, Linux has not been tested by hand yet.
+> Everything shown here is synthetic demo data (RFC 5737 documentation addresses).
 
 ## Why MyXterm
 
@@ -81,7 +85,7 @@ Each item works on macOS today. Most are partial against their full spec
 **Sessions**
 - A session store built for 10,000+ hosts: folders, environments (PROD / STG / LAB / custom), favourites, recent.
 - Grid and list views. Quick connect and paste-to-connect.
-- Import from MobaXterm, PuTTY, SecureCRT, Royal TS and OpenSSH config.
+- Import from MobaXterm, PuTTY, SecureCRT and OpenSSH config (Royal TS planned).
 
 **Credentials**
 - Named credentials in the OS keychain; one change updates every session that uses one.
@@ -128,11 +132,10 @@ saves nothing. More detail, including the developer gate, is in [docs/BUILD_GUID
   network tools.
 - Explicit state machines, cancellable async, bounded queues. One session's crash never affects another.
 - Architecture decisions are recorded as ADRs in [`docs/architecture/adr/`](docs/architecture/adr/). Design rules are in
-  [`docs/design/UI_SPEC.md`](docs/design/UI_SPEC.md). The engineering constitution is [`CLAUDE.md`](CLAUDE.md).
-- **How development works:** Claude Code (Anthropic) writes the code, and an independent AI reviewer, Fable, reviews
-  design, architecture, security and performance at fixed gates. Its reviews are kept word for word in
-  [`docs/reviews/`](docs/reviews/) and [`docs/design/fable/`](docs/design/fable/). Every change passes
-  `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, `cargo deny` and gitleaks.
+  [`docs/design/UI_SPEC.md`](docs/design/UI_SPEC.md). The engineering rules are in
+  [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md).
+- **How development works:** design, architecture, security and performance are reviewed at fixed gates, and the
+  decisions are recorded as ADRs. Every change passes `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, `cargo deny` and gitleaks.
 
 ## Contributing
 

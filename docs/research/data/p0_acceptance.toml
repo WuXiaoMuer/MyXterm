@@ -1,7 +1,7 @@
 # P0 acceptance criteria (draft) — one [[acceptance]] entry per tier = "P0" feature in docs/features.toml.
-# Status: DRAFT, not reviewed by Fable, nothing here is implemented or measured.
+# Status: DRAFT, not design-reviewed, nothing here is implemented or measured.
 # Sources: docs/design/UI_SPEC.md v1.1 (§n), docs/performance/PERFORMANCE_BUDGET.md (budget rows quoted by name),
-#          docs/architecture/UPDATE_SYSTEM.md, prompts/tasks/M04–M09, M13, docs/research/MOBAXTERM_FEATURE_MATRIX.md, docs/bugs.toml.
+#          docs/architecture/UPDATE_SYSTEM.md, milestones M04–M09, M13, docs/research/MOBAXTERM_FEATURE_MATRIX.md, docs/bugs.toml.
 # Platform tag at the end of each criterion: [all] = macOS + Windows + Linux (Linux = X11 and Wayland unless stated).
 # "budget:" = a named row of the PERFORMANCE_BUDGET headline/secondary table; frame-time and latency rows are measured on
 # local hardware (not on hosted runners, per the budget's CI-gates section); hosted-runner results are "not verified".
@@ -295,7 +295,7 @@ regressions = ["REG-023", "REG-029", "REG-042"]
 [[acceptance]]
 id = "TERM-015"
 criteria = """
-1. Each shipped built-in rule set (Generic, Cisco-like, Junos-like, FortiOS, PAN-OS, Check Point, Linux syslog per Fable R2 §2c) highlights its fixture transcript as expected (golden test); a rules text file with a bad line reports the line number, skips that rule and does not crash (REG-025). [all]
+1. Each shipped built-in rule set (Generic, Cisco-like, Junos-like, FortiOS, PAN-OS, Check Point, Linux syslog per design review R2 §2c) highlights its fixture transcript as expected (golden test); a rules text file with a bad line reports the line number, skips that rule and does not crash (REG-025). [all]
 2. On/off per session and per folder; a session override never leaks into its folder or siblings (REG-055). [all]
 3. Highlighting is a decoration only: grid content, copy output and log files are byte-identical with it on and off; it is off in alternate-screen apps (vim/htop fixtures show no highlights). [all]
 4. On the flood corpus with highlighting on, budget "Frame build+submit under streaming" p99 <= 8.3 ms and 0 allocations per frame. [all; measured locally]
@@ -523,7 +523,7 @@ criteria = """
 1. The encrypted vault file is created only after an explicit opt-in; with no keyring and no opt-in, secret storage fails and no file is created. [all]
 2. Format uses Argon2id + XChaCha20-Poly1305 from audited crates; flipping any byte makes decryption fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032). [all]
 3. A scan of the vault file and temp directories finds no fixture secret in plaintext (REG-022); killing the app during a vault write leaves the old or new vault readable (REG-013). [all]
-4. The vault threat-model section and the Fable security review are recorded (M06 T6.3 gate). [all]
+4. The vault threat-model section and the security review are recorded (M06 T6.3 gate). [all]
 """
 regressions = ["REG-013", "REG-022", "REG-032"]
 

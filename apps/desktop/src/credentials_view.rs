@@ -3,7 +3,7 @@
 //! Named credentials (a login name plus a password or key passphrase) are shared by many sessions; rotating one
 //! updates every session that uses it. Secrets live only in the OS store (macOS Keychain, Windows Credential Manager,
 //! Linux Secret Service) through `myxterm-vault`. This view never shows a secret: it can add, rotate, rename and
-//! delete. Fable DES-005: no reveal, the scope (which hosts may receive the secret) is stored with the secret, and
+//! delete. DES-005: no reveal, the scope (which hosts may receive the secret) is stored with the secret, and
 //! listing never reads the keychain.
 //!
 //! VAULT-102: a credential's secret may instead live in 1Password, Bitwarden or KeePassXC. The form then takes a

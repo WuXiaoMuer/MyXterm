@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Tests for scripts/website/news.py. Run from the repository root:
+
+    python3 -m unittest scripts/website/news_test.py
+
+Each test builds into a temporary copy of website/ and scripts/website/, so the working tree is never touched.
+Standard library only.
+"""
+import datetime
+import html.parser
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import news  # noqa: E402
+
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class Balance(html.parser.HTMLParser):
+    """Strict well-formedness: every non-void element closed, in order."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack, self.errors, self.scripts, self.attrs = [], [], [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        self.attrs.append((tag, a))
+        if tag == "script":
+            self.scripts.append(a)
+        if tag not in VOID:
+            self.stack.append((tag, self.getpos()))
+
+    def handle_startendtag(self, tag, attrs):
+        self.attrs.append((tag, dict(attrs)))
+
+    def handle_endtag(self, tag):
+        if tag in VOID:
+            return
+        if not self.stack or self.stack[-1][0] != tag:
+            self.errors.append(f"line {self.getpos()[0]}: </{tag}> but open is {self.stack[-1] if self.stack else None}")
+            return
+        self.stack.pop()
+
+
+def check_html(test, path):
+    text = path.read_text(encoding="utf-8")
+    p = Balance()
+    p.feed(text)
+    p.close()
+    test.assertEqual(p.errors, [], path.name)
+    test.assertEqual(p.stack, [], f"{path.name}: unclosed {p.stack}")
+    # CSP (website/_headers): no inline script except JSON-LD data, no inline style, no event handlers.
+    for a in p.scripts:
+        test.assertTrue("src" in a or a.get("type") == "application/ld+json", f"{path.name}: inline script {a}")
+        if "src" in a:
+            test.assertTrue(a["src"].startswith("/assets/"), f"{path.name}: script from {a['src']}")
+    test.assertNotIn("<style", text, path.name)
+    for tag, a in p.attrs:
+        test.assertNotIn("style", a, f"{path.name}: style attribute on <{tag}>")
+        test.assertFalse([k for k in a if k.startswith("on")], f"{path.name}: event handler on <{tag}>")
+        if tag in ("img", "link", "source") and a.get("rel") not in ("canonical", "alternate"):
+            src = a.get("src") or a.get("href") or ""
+            test.assertTrue(src.startswith("/"), f"{path.name}: <{tag}> loads {src} from another origin")
+    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S):
+        json.loads(block)
+
+
+class NewsBuild(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="news-test-"))
+        shutil.copytree(ROOT / "website", self.tmp / "website")
+        shutil.copytree(HERE, self.tmp / "scripts" / "website", ignore=shutil.ignore_patterns("__pycache__"))
+        self.site = self.tmp / "website"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_news(self, *args):
+        return subprocess.run([sys.executable, str(self.tmp / "scripts/website/news.py"), *args],
+                              cwd=self.tmp, capture_output=True, text=True)
+
+    def build(self, day):
+        r = self.run_news("build", "--today", day)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        return r
+
+    def generated(self):
+        files = [self.site / "news.html", *sorted((self.site / "news").glob("*.html"))] \
+            if (self.site / "news").exists() else [self.site / "news.html"]
+        return files
+
+    def test_schedule_is_twenty_mondays(self):
+        posts = sorted(news.load_posts(), key=lambda p: p.date)
+        self.assertEqual(len(posts), 20)
+        first = datetime.date(2026, 11, 30)
+        self.assertEqual([p.date for p in posts], [first + datetime.timedelta(weeks=i) for i in range(20)])
+
+    def test_two_posts_on_2026_12_08(self):
+        self.build("2026-12-08")
+        pages = sorted(p.name for p in (self.site / "news").glob("*"))
+        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html"])
+        index = (self.site / "news.html").read_text(encoding="utf-8")
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 2)
+        self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
+        self.assertIn("Full development log", index)
+        feed = ET.parse(self.site / "news.xml").getroot()
+        ns = {"a": "http://www.w3.org/2005/Atom"}
+        ids = [e.find("a:id", ns).text for e in feed.findall("a:entry", ns)]
+        self.assertEqual([i for i in ids if ":news/" in i],
+                         ["tag:myxterm.org,2026-12-07:news/production-safety",
+                          "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree"])
+        self.assertTrue(ids[0].endswith("news/production-safety"), "posts come first in the feed")
+        self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
+        locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
+                for u in ET.parse(self.site / "sitemap.xml").getroot()]
+        self.assertEqual([l for l in locs if "/news/" in l],
+                         ["https://myxterm.org/news/production-safety",
+                          "https://myxterm.org/news/hosts-page-and-sessions-tree"])
+        self.assertEqual(len(locs), len(set(locs)))
+        llms = (self.site / "llms.txt").read_text(encoding="utf-8")
+        self.assertIn("https://myxterm.org/news/production-safety", llms)
+        self.assertEqual(self.run_news("check", "--today", "2026-12-08").returncode, 0)
+        self.assertNotEqual(self.run_news("check", "--today", "2026-12-14").returncode, 0, "a due post is missing")
+
+    def test_build_is_idempotent(self):
+        self.build("2026-12-08")
+        before = {p: p.read_bytes() for p in self.site.rglob("*") if p.is_file()}
+        self.build("2026-12-08")
+        after = {p: p.read_bytes() for p in self.site.rglob("*") if p.is_file()}
+        self.assertEqual(before, after)
+
+    def test_unpublished_posts_appear_nowhere(self):
+        self.build("2026-12-08")
+        later = [p for p in news.load_posts() if p.date > datetime.date(2026, 12, 8)]
+        self.assertEqual(len(later), 18)
+        for f in self.site.rglob("*"):
+            if not f.is_file() or f.suffix.lower() in (".png", ".ico"):
+                continue
+            text = f.read_text(encoding="utf-8")
+            for p in later:
+                self.assertNotIn(f"/news/{p.slug}", text, f"{f.relative_to(self.site)} links to draft {p.slug}")
+                self.assertNotIn(p.title, text, f"{f.relative_to(self.site)} names draft {p.slug}")
+
+    def test_html_well_formed_and_csp_safe(self):
+        self.build("2027-04-12")  # every post
+        self.assertEqual(len(list((self.site / "news").glob("*.html"))), 20)
+        for f in self.generated():
+            check_html(self, f)
+        ET.parse(self.site / "news.xml")
+        ET.parse(self.site / "sitemap.xml")
+        for f in (self.site / "news").glob("*.html"):
+            text = f.read_text(encoding="utf-8")
+            self.assertIn(f'<link rel="canonical" href="https://myxterm.org/news/{f.stem}">', text)
+            self.assertIn('"@type": "Article"', text)
+            self.assertIn('"datePublished": "', text)
+            self.assertIn('<meta property="og:image" content="https://myxterm.org/assets/', text)
+
+    def test_moving_back_in_time_removes_pages(self):
+        self.build("2027-04-12")
+        self.build("2026-11-28")
+        self.assertFalse((self.site / "news").exists())
+        index = (self.site / "news.html").read_text(encoding="utf-8")
+        self.assertIn("No posts yet.", index)
+        self.assertNotIn("<loc>https://myxterm.org/news/", (self.site / "sitemap.xml").read_text(encoding="utf-8"))
+        self.assertEqual(self.run_news("check", "--today", "2026-11-28").returncode, 0)
+
+    def test_sitemap_lists_every_page(self):
+        self.build("2026-12-08")
+        locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
+                for u in ET.parse(self.site / "sitemap.xml").getroot()]
+        static = [l for l in locs if "/news/" not in l]
+        self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
+        for path in ("download-windows", "download-macos", "download-linux"):
+            self.assertIn(news.BASE + path, locs)
+            page = self.site / f"{path}.html"
+            check_html(self, page)
+            self.assertIn(f'<link rel="canonical" href="{news.BASE}{path}">', page.read_text(encoding="utf-8"))
+        # Every top-level page that is meant to be found is in the sitemap (releases: empty without JS; 404: not a page).
+        listed = {file for _, file in news.SITEMAP_PAGES}
+        for f in self.site.glob("*.html"):
+            if f.name not in ("404.html", "releases.html"):
+                self.assertIn(f.name, listed, f"{f.name} is missing from SITEMAP_PAGES")
+
+    def test_link_to_a_later_post_fails(self):
+        draft = self.tmp / "scripts/website/news/2026-11-30-hosts-page-and-sessions-tree.md"
+        draft.write_text(draft.read_text(encoding="utf-8") + "\nSee [later](/news/production-safety).\n",
+                         encoding="utf-8")
+        r = self.run_news("build", "--today", "2026-11-30")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not published yet", r.stderr)
+
+
+class Drafts(unittest.TestCase):
+    def test_lint(self):
+        r = subprocess.run([sys.executable, str(HERE / "news.py"), "lint"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+
+    def test_markdown_subset(self):
+        r = news.Renderer("t", {"a"}, {"a", "b"})
+        out = r.render("## Head\n\nText with `x<y` and **bold** and [a link](/news/a).\n\n- one\n- two\n\n"
+                       "| A | B |\n|---|---|\n| 1 | 2 |\n\n```\n<raw>\n```")
+        self.assertIn('<h2 id="head">Head</h2>', out)
+        self.assertIn("<code>x&lt;y</code>", out)
+        self.assertIn('<a href="/news/a">a link</a>', out)
+        self.assertIn("<ul>\n<li>one</li>\n<li>two</li>\n</ul>", out)
+        self.assertIn('<th scope="col">A</th>', out)
+        self.assertIn("<pre><code>&lt;raw&gt;</code></pre>", out)
+        with self.assertRaises(news.NewsError):
+            news.Renderer("t", {"a"}, {"a", "b"}).render("[x](/news/b)")
+        with self.assertRaises(news.NewsError):
+            news.Renderer("t", set(), set()).render("[x](javascript:alert(1))")
+
+
+if __name__ == "__main__":
+    unittest.main()

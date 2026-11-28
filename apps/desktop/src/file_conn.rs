@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// Finished/failed transfers kept for the strip (bounded: CLAUDE.md §4).
+/// Finished/failed transfers kept for the strip (bounded: ENGINEERING_RULES §4).
 pub(crate) const HISTORY_CAP: usize = 50;
 
 #[derive(Debug, Clone, PartialEq)]

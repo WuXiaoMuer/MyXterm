@@ -210,7 +210,7 @@ status = "not_implemented"
 [[regression]]
 id = "REG-032"
 title = "Secret hygiene in memory and at rest"
-expected = "Keys and passwords are zeroized after use; anything stored is in the OS keychain only, with no deterministic ciphertext and no reversible app-level encryption."
+expected = "Keys and passwords are zeroized after use; anything stored is only in the OS keychain or in the user's own opt-in encrypted vault file (key derived from a master password that is never stored; ADR-0008), never in plaintext, never with the key stored beside the data, never with deterministic ciphertext, and never by silent fallback from one store to the other."
 status = "not_implemented"
 
 [[regression]]

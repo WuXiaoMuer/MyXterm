@@ -39,7 +39,7 @@ feature-depth = 1
 ignore = []
 # Vulnerabilities and unsound/yanked notices still fail for every crate. "Unmaintained" fails only for our
 # direct dependencies: the transitive ones (chrono, ttf-parser, zbus_names, zvariant*) all arrive through GPUI
-# (ADR-0002) and are tracked upstream; review when GPUI is re-pinned. Decision recorded in ACCESS_STATUS.
+# (ADR-0002) and are tracked upstream; review when GPUI is re-pinned. Maintainer decision.
 unmaintained = "workspace"
 
 [licenses]

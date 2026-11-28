@@ -105,7 +105,7 @@ impl SshTarget {
 
     /// The terminal command for "Open terminal here" (SFTP-105): the same connection options (so it reuses the
     /// control master: no second sign-in), a TTY, and a constant remote command that `cd`s into `dir` (sent as base64
-    /// data, never quoted into the command line: Fable R1 B2) and starts the login shell. A saved session's own remote
+    /// data, never quoted into the command line: design review R1 B2) and starts the login shell. A saved session's own remote
     /// command is left out for this pane, and `RemoteCommand=none` overrides one from the user's ssh config (minor 14).
     pub fn command_in_dir(&self, dir: &str) -> Option<Command> {
         let remote = myxterm_files::terminal_here_command(dir)?;

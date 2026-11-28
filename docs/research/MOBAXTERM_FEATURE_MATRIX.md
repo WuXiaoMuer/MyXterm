@@ -1,6 +1,6 @@
 # MobaXterm feature matrix (T1.1)
 
-**Research date:** 2026-11-27 · **Task card:** `prompts/tasks/M01_research.md` T1.1 · **Machine-readable fragment:** `docs/research/data/mobaxterm_features.toml`
+**Research date:** 2026-11-27 · **Task card:** M01 T1.1 · **Machine-readable fragment:** `docs/research/data/mobaxterm_features.toml`
 
 ## Versions found
 
@@ -432,7 +432,7 @@ Existing IDs with **no MobaXterm counterpart** (21, where MyXterm already plans 
 ## Notable MobaXterm gaps and limitations to beat
 
 1. **Windows-only.** macOS/Linux only through Wine or CrossOver (changelog v20.4). MyXterm is native on all three (APP-001).
-2. **Paywalled caps and licence limits.** Home allows 12 sessions, 2 tunnels and 4 macros, and the daemons stop after 360 s (download.html). Company deployment needs Pro (license.html). MyXterm is free with no caps (CLAUDE.md §3).
+2. **Paywalled caps and licence limits.** Home allows 12 sessions, 2 tunnels and 4 macros, and the daemons stop after 360 s (download.html). Company deployment needs Pro (license.html). MyXterm is free with no caps (ENGINEERING_RULES §3).
 3. **Host-key change handling.** The official FAQ tells users to delete the whole `~/.ssh/known_hosts` when a host key changes (documentation.html#6_8). We stop hard and offer a per-host review/replace flow (SSH-008).
 4. **Auth workarounds that weaken servers.** The FAQ suggests re-enabling `PasswordAuthentication` on the server so that the SSH browser and saved passwords work with keyboard-interactive servers (documentation.html#6_8). With our auth broker and shared transport, the user signs in once per connection (SSH-013).
 5. **File browser follows the terminal by guessing.** "Follow SSH path" is labelled experimental and fails on old Unix systems (documentation.html#4_1). We bind the browser to an explicit identity and track the path via OSC 7 (SFTP-003, TERM-011).

@@ -1,6 +1,6 @@
 # ADR-0007: FTP/FTPS is our own small tokio + rustls client, not `suppaftp`
 
-Status: accepted (2026-11-28). Context: Fable review `docs/reviews/files/FTP_COMMANDER_R1.md` (B1-B4, M6, M7, m1-m4,
+Status: accepted (2026-11-28). Context: design review FTP_COMMANDER_R1 (B1-B4, M6, M7, m1-m4,
 Q2, Q5, Q6). Feature: PROTO-006.
 
 ## Context

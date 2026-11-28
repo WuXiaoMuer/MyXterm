@@ -7,7 +7,8 @@ Usage (from the repository root):
 
 Both files are derived from the published HTML, so they cannot say anything the pages don't:
 - llms.txt: the home page's opening paragraph and status line, then links to the key pages, each described by
-  that page's own <meta name="description">.
+  that page's own <meta name="description">, and the published news posts (website/news/*.html, written by
+  news.py), newest first.
 - llms-full.txt: the main content of the overview, FAQ, feature status, security model, comparison, download and
   build pages converted to Markdown (navigation, scripts, screenshots, the live download buttons and the per-area
   feature tables are left out; links become absolute https://myxterm.org/... URLs).
@@ -31,9 +32,21 @@ INDEX = [
     ("Product", [
         ("index.html", "Overview"),
         ("download.html", "Download and build"),
+        ("download-windows.html", "MyXterm for Windows"),
+        ("download-macos.html", "MyXterm for macOS"),
+        ("download-linux.html", "MyXterm for Linux"),
         ("faq.html", "FAQ"),
-        ("mobaxterm-alternative.html", "Comparison with MobaXterm"),
-        ("ssh-client-mac-linux.html", "SSH and SFTP client for macOS and Linux"),
+        ("mobaxterm-alternative.html", "MobaXterm alternative: comparison"),
+        ("termius-securecrt-alternative.html", "Termius, SecureCRT, Royal TS, PuTTY and Tabby compared"),
+        ("alternatives.html", "Alternatives: MyXterm next to other SSH clients and connection managers"),
+        ("putty-alternative.html", "PuTTY alternative"),
+        ("termius-alternative.html", "Termius alternative"),
+        ("securecrt-alternative.html", "SecureCRT alternative"),
+        ("xshell-alternative.html", "Xshell alternative"),
+        ("royal-ts-alternative.html", "Royal TS and Royal TSX alternative"),
+        ("remote-desktop-manager-alternative.html", "Remote Desktop Manager alternative"),
+        ("tabby-alternative.html", "Tabby alternative"),
+        ("ssh-client-mac-linux.html", "SSH client for Mac and Linux"),
         ("privacy.html", "Privacy"),
     ]),
     ("Docs", [
@@ -45,13 +58,16 @@ INDEX = [
         ("docs/changelog.html", "Changelog"),
     ]),
     ("Optional", [
-        ("news.html", "Development log"),
+        ("news.html", "News and development log"),
         ("releases.html", "Releases (read live from GitHub)"),
     ]),
 ]
 # Pages whose main content goes into llms-full.txt, in this order.
 FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.html", "mobaxterm-alternative.html",
-              "download.html", "docs/getting-started.html"]
+              "termius-securecrt-alternative.html", "alternatives.html", "putty-alternative.html", "termius-alternative.html",
+              "securecrt-alternative.html", "xshell-alternative.html", "royal-ts-alternative.html",
+              "remote-desktop-manager-alternative.html", "tabby-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
+              "docs/getting-started.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}
 SKIP_IDS = {"release-status", "platforms", "release-list"}
@@ -297,9 +313,9 @@ def updated(wrap):
 def build_llms():
     t, wrap = load("index.html")
     lede = text(find(wrap, lambda n: "lede" in n.attrs.get("class", "").split()))
-    strip = strip_text(find(wrap, lambda n: "strip" in n.attrs.get("class", "").split()))
+    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("PRE-ALPHA ")
     out = ["# MyXterm", "", "> " + lede, "",
-           f"Status (as of {updated(wrap)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
+           f"Status (as of {updated(t.root)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
            "affiliated with Mobatek or MobaXterm.", "",
            f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", ""]
@@ -310,11 +326,29 @@ def build_llms():
             pt, _ = load(page)
             out.append(f"- [{label}]({url_of(page)}): {pt.meta.get('description', '').strip()}")
         out.append("")
+    posts = published_posts()
+    if posts:
+        out += ["## News", ""]
+        out += [f"- [{title}]({url}) ({date}): {desc}" for date, title, url, desc in posts]
+        out.append("")
     out += ["## Source", "",
             "- [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases",
             "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): unsigned preview builds; no signed release yet",
             ""]
     return "\n".join(out)
+
+
+def published_posts():
+    """(date, title, url, description) of every page in website/news/, newest first."""
+    posts = []
+    for path in sorted((SITE / "news").glob("*.html")):
+        t = Tree()
+        t.feed(path.read_text(encoding="utf-8"))
+        h1 = find(t.root, lambda n: n.tag == "h1")
+        date = find(t.root, lambda n: n.tag == "time" and n.attrs.get("datetime"))
+        posts.append((date.attrs["datetime"] if date else "", text(h1) if h1 else t.title.strip(),
+                      BASE + "news/" + path.stem, t.meta.get("description", "").strip()))
+    return sorted(posts, key=lambda p: (p[0], p[2]), reverse=True)
 
 
 def build_full():

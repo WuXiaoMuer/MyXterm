@@ -7,7 +7,8 @@ Usage (from the repository root):
     python3 scripts/website/devlog.py --check        # exit 1 if news.html or news.xml is out of date
 
 Only the block between the `devlog:begin` and `devlog:end` markers in news.html is replaced; the
-rest of the page is edited by hand. Nothing here invents data: dates, subjects and hashes come
+rest of the page is edited by hand (the news posts above it come from news.py). In news.xml only the devlog
+block is rewritten; the posts block written by news.py is kept. Nothing here invents data: dates, subjects and hashes come
 straight from `git log`. The per-day summaries in DAY_NOTES are hand-written from that day's commits
 and must stay that way (no claims beyond what the commits contain). A milestone is the first commit
 whose subject names a version listed in MILESTONES; those versions have no git tag or GitHub
@@ -25,6 +26,8 @@ import re
 import subprocess
 import sys
 import tomllib
+
+import news  # scripts/website/news.py: the feed layout shared with the news posts
 
 REPO_URL = "https://github.com/adramelech/MyXterm"
 SITE_URL = "https://myxterm.org/"
@@ -77,22 +80,19 @@ SUBJECT_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?!?:\s*(?P<re
 BRACKETS_RE = re.compile(r"\s*\[([^\]]+)\]")
 # "v0.3" as a word, but not inside a branch name such as feature/v0.3-hosts-home
 VERSION_RE = re.compile(r"(?<![\w/.-])v(\d+\.\d+)(?![\w.-])")
-REVIEW_TOKEN = r"(?:Fable|DES-\d+|ARCH-\d+|PERF-\d+|R\d+|[BM]\d+(?:-[BM]?\d+)?|#\d+)"
-CLEANUPS = [
-    (re.compile(r"\s*\([^()]*\b" + REVIEW_TOKEN + r"\b[^()]*\)"), ""),          # "(Fable UI R2 #3)", "(B1-B4, M1-M4 …)"
-    (re.compile(r"\bFable (?:UI )?R\d+ blockers\b"), "review fixes"),
-    (re.compile(r"\bFable R\d+ signature pieces\s*-\s*"), ""),
-    (re.compile(r",?\s*Fable (?:UI )?R\d+ fixes \d+-\d+"), ""),
-    (re.compile(r"\baddress Fable ([\w ]+?) review R\d+", re.I), r"fixes from the \1 review"),
+# Extra project-specific rewrites for old commit subjects live in an optional local file (not in the repository):
+# one Python tuple per line, e.g. (re.compile(r"\bword\b ?"), ""), applied before the generic rules below.
+_LOCAL_RULES = pathlib.Path(__file__).with_name("devlog-local-rules.txt")
+LOCAL_CLEANUPS = [eval(l.strip().rstrip(","), {"re": re}) for l in _LOCAL_RULES.read_text().splitlines() if l.strip().startswith("(")] \
+    if _LOCAL_RULES.exists() else []
+REVIEW_TOKEN = r"(?:DES-\d+|ARCH-\d+|PERF-\d+|R\d+|[BM]\d+(?:-[BM]?\d+)?|#\d+)"
+CLEANUPS = LOCAL_CLEANUPS + [
+    (re.compile(r"\s*\([^()]*\b" + REVIEW_TOKEN + r"\b[^()]*\)"), ""),          # "(UI R2 #3)", "(B1-B4, M1-M4 …)"
     (re.compile(r"\bphase A - finish DES-\d+:\s*"), ""),
     (re.compile(r"\bDES-\d+ (visual pass|round \d+)\b"), r"\1"),
     (re.compile(r"\bR\d+ leftovers\b"), "polish"),
     (re.compile(r"\bR\d+ response\b"), "review response"),
-    (re.compile(r"\bFable [A-Z]+-\d+ R\d+ review\b"), "design review"),
-    (re.compile(r"\bFable ([\w /+.-]+?) review R\d+\b"), r"\1 review"),
-    (re.compile(r"\b(?:with|after|from) Fable(?: [A-Z]+-\d+)?(?: review)?\b"), "after review"),
     (re.compile(r"\b(?:DES|ARCH|PERF)-\d+(?: [A-Z]\d+(?: and [A-Z]\d+)?)?\b"), ""),
-    (re.compile(r"\bFable\b ?"), ""),
     (re.compile(r"\bB\d+\s+"), ""),
     (re.compile(r"\bround \d+\b ?"), ""),
     (re.compile(r"\bT\d+\.\d+\b ?"), ""),
@@ -135,6 +135,7 @@ def feature_ids():
 def clean(text):
     for rx, rep in CLEANUPS:
         text = rx.sub(rep, text)
+    text = text.replace(".claude/worktrees", "agent worktrees")
     text = text.strip(" ,;:-")
     if not text or re.match(r"^[a-z]+[A-Z]", text):  # keep "macOS", "iPhone" as written
         return text
@@ -165,13 +166,13 @@ def render(commits, ref, known_ids):
     for c in commits:  # git log order: newest first
         days.setdefault(c["date"], []).append(c)
     shown = sum(1 for c in commits if not c["merge"])
-    out = [f'<p class="strip"><span>Last commit <strong>{commits[0]["date"]}</strong></span>'
-           f'<span><strong>{shown}</strong> commits since {commits[-1]["date"]} (merges not listed)</span>'
-           f'<span><a href="{REPO_URL}/commits/main">All commits on GitHub</a></span></p>']
+    out = [f'<p class="devlog-meta">Last commit <strong>{commits[0]["date"]}</strong> · '
+           f'<strong>{shown}</strong> commits since {commits[-1]["date"]} (merges not listed) · '
+           f'<a href="{REPO_URL}/commits/main">All commits on GitHub</a></p>']
     for date, items in days.items():
         n = sum(1 for c in items if not c["merge"])
         out.append(f'<section class="devlog-day" aria-labelledby="d-{date}">')
-        out.append(f'<h2 id="d-{date}"><time datetime="{date}">{date}</time></h2>')
+        out.append(f'<h3 id="d-{date}"><time datetime="{date}">{date}</time></h3>')
         if date in DAY_NOTES:
             out.append(f'<p class="devlog-summary">{html.escape(DAY_NOTES[date])}</p>')
         for c in reversed(items):  # milestones in the order they happened
@@ -179,8 +180,7 @@ def render(commits, ref, known_ids):
             if v:
                 num, note = MILESTONES[v]
                 out.append(
-                    f'<div class="card card-band milestone"><h3>Internal milestone {num} '
-                    f'<span class="plate plate-muted">INTERNAL</span></h3>'
+                    f'<div class="card milestone"><h4>Internal milestone {num}</h4>'
                     f'<p>{html.escape(note)}</p>'
                     f'<p class="small muted">The commit calls it {html.escape(v)}; there is no tag, release or download for it. '
                     f'<a href="{REPO_URL}/commit/{c["sha"]}">Commit {c["sha"][:7]}</a></p></div>')
@@ -202,7 +202,7 @@ def render(commits, ref, known_ids):
                 lis.append(f'<li>{scope_html}{html.escape(text)}{ids_html} '
                            f'<a class="devlog-sha mono" href="{REPO_URL}/commit/{c["sha"]}" '
                            f'aria-label="Commit {c["sha"][:7]} on GitHub">{c["sha"][:7]}</a></li>')
-            parts.append(f'<h3>{title} <span class="muted small">({len(rows)})</span></h3>\n<ul class="devlog-list">\n'
+            parts.append(f'<h4>{title} <span class="muted small">({len(rows)})</span></h4>\n<ul class="devlog-list">\n'
                          + "\n".join(lis) + "\n</ul>")
         out.append(f'<details class="devlog-more"><summary>Every commit of {date} ({n})</summary>\n'
                    + "\n".join(parts) + "\n</details>")
@@ -218,7 +218,6 @@ def atom(commits):
     def iso(t):
         return datetime.datetime.fromisoformat(t).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    updated = iso(max(c["ctime"] for c in commits))
     entries = []
     for date, items in days.items():
         n = sum(1 for c in items if not c["merge"])
@@ -231,18 +230,7 @@ def atom(commits):
     <updated>{last}</updated>
     <summary>{html.escape(summary)} ({n} commits)</summary>
   </entry>""")
-    return f"""<?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom">
-  <title>MyXterm development log</title>
-  <subtitle>What landed in MyXterm, day by day, from the git history.</subtitle>
-  <id>tag:myxterm.org,2026:devlog</id>
-  <link rel="self" type="application/atom+xml" href="{SITE_URL}news.xml"/>
-  <link rel="alternate" type="text/html" href="{SITE_URL}news"/>
-  <updated>{updated}</updated>
-  <author><name>Pavel Stegnii</name></author>
-{chr(10).join(entries)}
-</feed>
-"""
+    return "\n".join(entries)
 
 
 def main():
@@ -258,7 +246,8 @@ def main():
     head, rest = page.split(BEGIN, 1)
     _, tail = rest.split(END, 1)
     new_page = head + BEGIN + "\n" + render(commits, ref, feature_ids()) + "\n" + END + tail
-    new_feed = atom(commits)
+    old_feed = FEED.read_text(encoding="utf-8") if FEED.exists() else ""
+    new_feed = news.compose_feed(news.read_feed_blocks(old_feed)["news"], atom(commits))
     if args.check:
         stale = [p.name for p, new in ((NEWS, new_page), (FEED, new_feed)) if not p.exists() or p.read_text(encoding="utf-8") != new]
         if stale:

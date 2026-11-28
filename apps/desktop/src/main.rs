@@ -10,6 +10,7 @@ mod app_settings;
 mod assets;
 mod auth_card;
 mod backends;
+mod close_sheet;
 mod commander;
 mod connect;
 mod credentials_view;
@@ -30,6 +31,7 @@ mod session_log;
 mod session_tree;
 mod shells;
 mod ssh_tab;
+mod tab_overflow;
 mod terminal_view;
 mod text_input;
 mod theme;
@@ -80,6 +82,7 @@ actions!(
         Find,
         OpenCredentials,
         OpenPalette,
+        ShowOpenTabs,
         OpenTunnels,
         SendBreak,
         OpenNetTools,
@@ -130,7 +133,7 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-[", "ctrl-pageup"), PrevTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
-        // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O and ⌘⇧P stay as aliases (Fable R3 P4: one box).
+        // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O and ⌘⇧P stay as aliases (design review R3 P4: one box).
         KeyBinding::new(k("cmd-k", "ctrl-shift-k"), OpenPalette, None),
         KeyBinding::new(k("cmd-o", "ctrl-shift-o"), OpenPalette, None),
         KeyBinding::new(k("cmd-c", "ctrl-shift-c"), Copy, None),
@@ -212,7 +215,7 @@ fn key_bindings() -> Vec<KeyBinding> {
 
 fn menus(cx: &mut App) {
     // The macOS menu bar is generated from the same command table as the command bar, the in-window menus and the
-    // palette (Fable DES-006 F: one table, so they can never disagree).
+    // palette (DES-006 F: one table, so they can never disagree).
     let cmds = palette::commands();
     let mut menus = vec![Menu::new("MyXterm").items([
         MenuItem::action("About MyXterm", OpenAbout),
@@ -299,7 +302,7 @@ fn main() {
                 titlebar: Some(TitlebarOptions {
                     title: Some("MyXterm".into()),
                     // macOS: content under a transparent title bar, traffic lights in the command bar row. Windows
-                    // and Linux keep the OS title bar (Fable DES-006 B1: a hidden one has no caption buttons and no
+                    // and Linux keep the OS title bar (DES-006 B1: a hidden one has no caption buttons and no
                     // drag region unless the app draws them).
                     appears_transparent: platform::IS_MAC,
                     traffic_light_position: Some(point(px(12.0), px(10.0))),

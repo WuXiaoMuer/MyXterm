@@ -1,0 +1,316 @@
+//! The text of the close confirmation (TERM-105 close guard; UI_SPEC §5 "close confirms with host name";
+//! APP_REVIEW_R1 #14). Pure, so every wording is tested without a window: the sheet that is the last check before
+//! a disconnect names the hosts it disconnects, their environment and how many sessions end.
+
+use crate::workspace::{env_label, env_style, most_severe_env};
+
+/// At most this many host lines; the rest are counted ("and 3 more"). Quitting with 100 tabs stays one sheet.
+pub(crate) const MAX_HOST_LINES: usize = 6;
+
+/// A remote connection a close ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Remote {
+    /// What the title calls it: the saved session's name, else the host.
+    pub name: String,
+    /// `user@host[:port]` (or the port / host the connection uses for serial and Telnet).
+    pub address: String,
+    /// The jump chain (`a,b`), nearest first, when there is one.
+    pub jump: Option<String>,
+}
+
+/// One live (not exited) pane that the close ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LivePane {
+    /// `None`: a local shell.
+    pub remote: Option<Remote>,
+    /// The environment of *this pane's* session (`prod`, `staging`, ...), never the tab's aggregate.
+    pub env: Option<String>,
+}
+
+/// What is being closed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Scope {
+    Pane,
+    /// One tab, with its title.
+    Tab(String),
+    /// Several tabs.
+    Tabs(usize),
+    /// Quitting the app.
+    Quit,
+}
+
+/// One line of the host list: environment, `user@host`, jump chain, and how many of the closing panes use it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct HostLine {
+    pub env: Option<String>,
+    pub address: String,
+    pub jump: Option<String>,
+    pub panes: usize,
+}
+
+impl HostLine {
+    /// `user@host via a,b (2 panes)` as plain text (the sheet draws the same facts with the hop-chain component).
+    #[cfg(test)]
+    pub fn text(&self) -> String {
+        let mut s = self.address.clone();
+        if let Some(j) = &self.jump {
+            s.push_str(" via ");
+            s.push_str(j);
+        }
+        if self.panes > 1 {
+            s.push_str(&format!(" ({} panes)", self.panes));
+        }
+        s
+    }
+}
+
+/// The sheet's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Sheet {
+    pub title: String,
+    pub body: String,
+    /// Every distinct remote target, in pane order (empty for a local-only close).
+    pub hosts: Vec<HostLine>,
+    /// Host lines not shown (beyond [`MAX_HOST_LINES`]).
+    pub more: usize,
+    /// After the list: local shells closing too, and what stops.
+    pub tail: String,
+    /// A PROD session is among the live panes (filled PROD plate, red border and confirm button, no keyboard default).
+    pub prod: bool,
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+pub(crate) fn is_prod(env: Option<&str>) -> bool {
+    env_style(env).is_some_and(|(col, _)| col == crate::theme::color::PROD)
+}
+
+/// Builds the confirmation for closing `scope`, which holds the live panes `live` (at least one; a close with
+/// nothing live doesn't ask). A local-only close keeps the original wording; a close that disconnects remote
+/// sessions names them.
+pub(crate) fn sheet(scope: &Scope, live: &[LivePane]) -> Sheet {
+    let prod = live.iter().any(|p| is_prod(p.env.as_deref()));
+    let remotes: Vec<(&Remote, Option<&str>)> = live
+        .iter()
+        .filter_map(|p| p.remote.as_ref().map(|r| (r, p.env.as_deref())))
+        .collect();
+    let locals = live.len() - remotes.len();
+
+    if remotes.is_empty() {
+        let what = match scope {
+            Scope::Pane => "this pane".to_string(),
+            Scope::Tab(t) => format!("\u{201c}{t}\u{201d}"),
+            Scope::Tabs(n) => format!("{n} tabs"),
+            Scope::Quit => "MyXterm".to_string(),
+        };
+        return Sheet {
+            title: format!("Close {what}?"),
+            body: format!(
+                "{} will be disconnected. Anything still running there stops.",
+                plural(live.len(), "live session", "live sessions")
+            ),
+            hosts: Vec::new(),
+            more: 0,
+            tail: String::new(),
+            prod,
+        };
+    }
+
+    // Distinct targets in pane order; two panes on one host are one line ("2 panes").
+    let mut hosts: Vec<HostLine> = Vec::new();
+    let mut names: Vec<&str> = Vec::new();
+    for (r, env) in &remotes {
+        if !names.contains(&r.name.as_str()) {
+            names.push(&r.name);
+        }
+        match hosts
+            .iter_mut()
+            .find(|h| h.address == r.address && h.jump == r.jump && h.env.as_deref() == *env)
+        {
+            Some(h) => h.panes += 1,
+            None => hosts.push(HostLine {
+                env: env.map(str::to_string),
+                address: r.address.clone(),
+                jump: r.jump.clone(),
+                panes: 1,
+            }),
+        }
+    }
+    let env = most_severe_env(remotes.iter().map(|(_, e)| e.map(str::to_string)))
+        .map(|e| format!(" ({})", env_label(&e)))
+        .unwrap_or_default();
+    let named = match names.len() {
+        1 => format!("\u{201c}{}\u{201d}", names[0]),
+        n => format!(
+            "\u{201c}{}\u{201d} and {}",
+            names[0],
+            plural(n - 1, "other host", "other hosts")
+        ),
+    };
+    let title = match scope {
+        Scope::Pane | Scope::Tab(_) => format!("Close {named}{env}?"),
+        Scope::Tabs(n) => format!("Close {n} tabs{env}?"),
+        Scope::Quit => format!("Close MyXterm{env}?"),
+    };
+    let body = format!(
+        "{} will be disconnected:",
+        plural(remotes.len(), "live remote session", "live remote sessions")
+    );
+    let more = hosts.len().saturating_sub(MAX_HOST_LINES);
+    hosts.truncate(MAX_HOST_LINES);
+    let tail = if locals > 0 {
+        format!(
+            "{} also {}. Anything still running stops.",
+            plural(locals, "local shell", "local shells"),
+            if locals == 1 { "closes" } else { "close" }
+        )
+    } else {
+        "Anything still running there stops.".to_string()
+    };
+    Sheet {
+        title,
+        body,
+        hosts,
+        more,
+        tail,
+        prod,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ssh(name: &str, address: &str, jump: Option<&str>, env: Option<&str>) -> LivePane {
+        LivePane {
+            remote: Some(Remote {
+                name: name.into(),
+                address: address.into(),
+                jump: jump.map(str::to_string),
+            }),
+            env: env.map(str::to_string),
+        }
+    }
+
+    fn local() -> LivePane {
+        LivePane {
+            remote: None,
+            env: None,
+        }
+    }
+
+    #[test]
+    fn one_prod_pane_names_host_environment_and_address() {
+        let s = sheet(
+            &Scope::Pane,
+            &[ssh("fw-edge-01", "admin@192.0.2.1", None, Some("prod"))],
+        );
+        assert_eq!(s.title, "Close \u{201c}fw-edge-01\u{201d} (PROD)?");
+        assert_eq!(s.body, "1 live remote session will be disconnected:");
+        assert_eq!(s.hosts.len(), 1);
+        assert_eq!(s.hosts[0].text(), "admin@192.0.2.1");
+        assert_eq!(s.hosts[0].env.as_deref(), Some("prod"));
+        assert!(s.prod);
+        assert_eq!(s.more, 0);
+    }
+
+    #[test]
+    fn hop_chain_is_listed() {
+        let s = sheet(
+            &Scope::Tab("core".into()),
+            &[ssh(
+                "core-sw",
+                "netops@10.0.0.2",
+                Some("bastion,dmz-jump"),
+                Some("staging"),
+            )],
+        );
+        assert_eq!(s.title, "Close \u{201c}core-sw\u{201d} (STG)?");
+        assert_eq!(s.hosts[0].text(), "netops@10.0.0.2 via bastion,dmz-jump");
+        assert!(!s.prod);
+    }
+
+    #[test]
+    fn mixed_split_names_every_host_and_the_most_severe_environment() {
+        let s = sheet(
+            &Scope::Tab("fw-edge-01".into()),
+            &[
+                ssh("lab-1", "root@lab-1", None, Some("lab")),
+                ssh("fw-edge-01", "admin@192.0.2.1", None, Some("prod")),
+                local(),
+            ],
+        );
+        assert_eq!(
+            s.title,
+            "Close \u{201c}lab-1\u{201d} and 1 other host (PROD)?"
+        );
+        assert_eq!(s.body, "2 live remote sessions will be disconnected:");
+        let lines: Vec<String> = s.hosts.iter().map(HostLine::text).collect();
+        assert_eq!(lines, ["root@lab-1", "admin@192.0.2.1"]);
+        // Each line keeps its own pane's environment, never the tab's.
+        assert_eq!(s.hosts[0].env.as_deref(), Some("lab"));
+        assert_eq!(s.hosts[1].env.as_deref(), Some("prod"));
+        assert_eq!(
+            s.tail,
+            "1 local shell also closes. Anything still running stops."
+        );
+        assert!(s.prod);
+    }
+
+    #[test]
+    fn two_panes_on_one_host_are_one_line_with_a_count() {
+        let s = sheet(
+            &Scope::Tab("db".into()),
+            &[
+                ssh("db", "pg@db1", None, Some("prod")),
+                ssh("db", "pg@db1", None, Some("prod")),
+            ],
+        );
+        assert_eq!(s.title, "Close \u{201c}db\u{201d} (PROD)?");
+        assert_eq!(s.body, "2 live remote sessions will be disconnected:");
+        assert_eq!(s.hosts.len(), 1);
+        assert_eq!(s.hosts[0].text(), "pg@db1 (2 panes)");
+    }
+
+    #[test]
+    fn unclassified_hosts_have_no_environment_suffix() {
+        let s = sheet(&Scope::Pane, &[ssh("box", "me@box", None, None)]);
+        assert_eq!(s.title, "Close \u{201c}box\u{201d}?");
+        assert!(!s.prod);
+    }
+
+    #[test]
+    fn many_tabs_and_quit_are_bounded() {
+        let live: Vec<LivePane> = (0..10)
+            .map(|i| ssh(&format!("h{i}"), &format!("u@h{i}"), None, None))
+            .collect();
+        let s = sheet(&Scope::Tabs(10), &live);
+        assert_eq!(s.title, "Close 10 tabs?");
+        assert_eq!(s.hosts.len(), MAX_HOST_LINES);
+        assert_eq!(s.more, 10 - MAX_HOST_LINES);
+        let mut live = live;
+        live.push(ssh("p", "u@p", None, Some("production")));
+        let s = sheet(&Scope::Quit, &live);
+        assert_eq!(s.title, "Close MyXterm (PROD)?");
+        assert!(s.prod);
+        assert_eq!(s.body, "11 live remote sessions will be disconnected:");
+    }
+
+    #[test]
+    fn local_only_closes_keep_the_original_wording() {
+        let s = sheet(&Scope::Pane, &[local()]);
+        assert_eq!(s.title, "Close this pane?");
+        assert_eq!(
+            s.body,
+            "1 live session will be disconnected. Anything still running there stops."
+        );
+        assert!(s.hosts.is_empty() && s.tail.is_empty());
+        let s = sheet(&Scope::Tab("zsh".into()), &[local(), local()]);
+        assert_eq!(s.title, "Close \u{201c}zsh\u{201d}?");
+        assert!(s.body.starts_with("2 live sessions will be disconnected."));
+        assert_eq!(sheet(&Scope::Tabs(3), &[local()]).title, "Close 3 tabs?");
+        assert_eq!(sheet(&Scope::Quit, &[local()]).title, "Close MyXterm?");
+    }
+}

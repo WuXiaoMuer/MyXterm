@@ -1,6 +1,6 @@
 # ADR-0001: Terminal engine = `vte` parser + our own compact grid
 
-Status: **Proposed** (M02 gate 2), Fable review at T2.5 · Date 2026-11-27
+Status: **Proposed** (M02 gate 2), design review at T2.5 · Date 2026-11-27
 
 ## Context
 Budget rows 9 (parser-only ≥ 400 MB/s ASCII, ≥ 120 SGR-dense, ≥ 100 CJK/emoji) and 19 (≤ 25 MB per 100k lines of scrollback, fail > 60 MB) are hard requirements

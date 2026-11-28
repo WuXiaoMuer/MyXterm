@@ -1,8 +1,8 @@
 # Update system: design
 
-Status: **v1.0, agreed with Fable (DES-002 R1, `docs/design/fable/UPDATE_REVIEW_R1.md`)**. Two items need the owner (see the end of this file).
+Status: **v1.0, agreed in design review (DES-002 R1, UPDATE_REVIEW_R1)**. Two items need the owner (see the end of this file).
 Owner request (2026-11-27): "every run, the application can check for a new version on the website or git".
-UI element specs (first-run choice, indicator, Updates tab, restart sheet, rollback/revert, build-age notice, settings): Fable DES-002 §5.
+UI element specs (first-run choice, indicator, Updates tab, restart sheet, rollback/revert, build-age notice, settings): DES-002 §5.
 
 ## Goals
 1. Users learn about new versions, especially security fixes, without any account, tracking or nagging.
@@ -65,5 +65,5 @@ truncated download + resume · kill during swap · crash-at-start → rollback w
 mirror configured + unreachable → no public fallback · redirect outside allow-list rejected · 1 h hard floor under a crash loop · Flatpak build has no checker symbol · repeat-Enter safety test on the restart sheet.
 
 ## Owner decisions
-1. Consent model: ask on first run (Fable; adopted) vs. default on. The owner asked for "every run". This design does that once the user turns checks on.
+1. Consent model: ask on first run (DES-002; adopted) vs. default on. The owner asked for "every run". This design does that once the user turns checks on.
 2. Release signing: one manual offline signing step per release (recommended) vs. the isolated CI fallback.

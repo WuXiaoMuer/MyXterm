@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyXterm changelog | MyXterm docs</title>
+  <title>Changelog | MyXterm docs</title>
   <meta name="description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/changelog">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="MyXterm changelog | MyXterm docs">
+  <meta property="og:title" content="Changelog | MyXterm docs">
   <meta property="og:description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
   <meta property="og:url" content="https://myxterm.org/docs/changelog">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
@@ -22,11 +22,12 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="MyXterm changelog | MyXterm docs">
+  <meta name="twitter:title" content="Changelog | MyXterm docs">
   <meta name="twitter:description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Changelog", "item": "https://myxterm.org/docs/changelog"}]}</script>
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Changelog", "item": "https://myxterm.org/docs/changelog"}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -35,29 +36,32 @@
       <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-          <li><a href="/">Overview</a></li>
-          <li><a href="/download">Download</a></li>
           <li><a href="/docs/" aria-current="true">Docs</a></li>
           <li><a href="/mobaxterm-alternative">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
-          <li><a href="/news">Devlog</a></li>
+          <li><a href="/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="breadcrumbs"><a href="/docs/">Docs</a> / Changelog</p>
+      <details class="docs-mobile"><summary>Docs menu</summary>      <nav class="docs-nav" aria-label="Mobile documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog" aria-current="page">Changelog</a></li></ul></nav></details>
+      <div class="docs-layout">
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog" aria-current="page">Changelog</a></li></ul></nav>
       <article class="doc changelog">
       <h1>Changelog</h1>
-      <p class="updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+      
       <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>6fb53aa</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.</p>
 <p>All notable changes are documented here. Format: <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>; versioning: <a href="https://semver.org/">SemVer</a>.</p>
 <h2 id="unreleased">[Unreleased]</h2>
 <h3 id="added">Added</h3>
 <ul>
-<li><strong>Quieter environment colour, softer Light theme, folder icons (Fable ENV_COLOUR_R1)</strong>: in lists (sidebar, Hosts cards and list view, tunnels) only PROD keeps its red tag; staging and lab are a small coloured square plus a grey label, right-aligned in one column; a collapsed folder that holds production says "N prod". Only PROD cards have the red edge, group summaries list prod first, cards no longer repeat the connection icon, and an open session is a small ring instead of a green dot. Sidebar rows now span the full width (the local row was a pill), the address column shows only in a sidebar at least 320 px wide, section labels are small caps, and folders have a filled slate folder icon in the same column as the session icons. The Light theme is about 5 % darker with no pure white and borderless cards; the status bar no longer repeats LOCAL. The identity strip, tab, palette, confirmations and editor header are unchanged.
+<li><strong>Quieter environment colour, softer Light theme, folder icons</strong>: in lists (sidebar, Hosts cards and list view, tunnels) only PROD keeps its red tag; staging and lab are a small coloured square plus a grey label, right-aligned in one column; a collapsed folder that holds production says "N prod". Only PROD cards have the red edge, group summaries list prod first, cards no longer repeat the connection icon, and an open session is a small ring instead of a green dot. Sidebar rows now span the full width (the local row was a pill), the address column shows only in a sidebar at least 320 px wide, section labels are small caps, and folders have a filled slate folder icon in the same column as the session icons. The Light theme is about 5 % darker with no pure white and borderless cards; the status bar no longer repeats LOCAL. The identity strip, tab, palette, confirmations and editor header are unchanged.
 </li>
 <li><strong>Output highlighting (TERM-015, first slice)</strong>: terminal output is coloured by meaning: errors and failures red, warnings amber, success / up / established green, IPv4/IPv6 addresses, MAC addresses, interface names (Gi0/1, eth0, ae1.100), URLs and syslog timestamps marked. Settings &gt; Terminal &gt; Highlight output (on by default). Only text the server left uncoloured is touched, nothing in full-screen apps, and copied text and logs are unchanged.
 </li>
@@ -67,11 +71,11 @@
 </li>
 <li><strong>FTP/FTPS protocol core (PROTO-006, first slice; not in the app yet)</strong>: new <code>myxterm-ftp</code> crate. Explicit FTPS (AUTH TLS with mandatory PBSZ 0 + PROT P; no fallback to unencrypted, CCC never sent), certificates checked by the OS, a self-signed certificate reported with its subject, names, validity and SHA-256 so it can be trusted for that one host:port (a changed certificate is a hard stop), data connections that reuse the control TLS session and must show the same certificate. Plain FTP only as an explicit "unencrypted" mode. File names with line breaks are refused instead of being sent as extra commands, LIST never gets a path (MLSD, or CWD + LIST), the data address in PASV replies is ignored in favour of the server you connected to (EPSV first, IPv6 EPSV only), listings are bounded and keep non-UTF-8 names intact, passwords never appear in errors or logs. ADR-0007.
 </li>
-<li><strong>Fable review round 2, signature pieces</strong>: the host grid resolves to the page edge (columns from the width); group headers are ruled with the environment summary at the right; one "hop chain" drawing (<code>bastion01 › ops@192.0.2.30</code>, user dim, host bright) on cards and in the status bar; SSH cards drop the repeated server icon; <strong>selecting a host shows its identity in the status bar with its keys — "↩ Connect to PROD" in red for production</strong>; the sidebar has one text edge, tighter child indents and folder counts; the search field is wider with its keycaps; light cards lift on hover; high-contrast plates use a 1 px outline; light PROD tags are a little stronger.
+<li><strong>Host grid and identity details</strong>: the host grid resolves to the page edge (columns from the width); group headers are ruled with the environment summary at the right; one "hop chain" drawing (<code>bastion01 › ops@192.0.2.30</code>, user dim, host bright) on cards and in the status bar; SSH cards drop the repeated server icon; <strong>selecting a host shows its identity in the status bar with its keys — "↩ Connect to PROD" in red for production</strong>; the sidebar has one text edge, tighter child indents and folder counts; the search field is wider with its keycaps; light cards lift on hover; high-contrast plates use a 1 px outline; light PROD tags are a little stronger.
 </li>
 <li><strong>Toasts (APP-005, partial)</strong>: confirmations such as "Moved to …" or "Opened … in Windows App" appear bottom-right and go away after 4 s (at most three, each with one timer, no polling); warnings stay banners until dismissed. Which is which is decided at each call site, not guessed from the wording.
 </li>
-<li><strong>Fable review round 2 fixes (DES-007 R2 1-4)</strong>: the whole window now has a 13 px base size (the Hosts page fell back to ~16 px); the list view header is sentence case with a rule; environment edges and bands use brighter mark colours that pass 3:1 in every theme (no more brown edges in Light); the session editor is 680 px with a subtle border, "required" spelled out, 12 px hints, and text-only Cancel / Save so the primary button stands out.
+<li><strong>Interface readability fixes</strong>: the whole window now has a 13 px base size (the Hosts page fell back to ~16 px); the list view header is sentence case with a rule; environment edges and bands use brighter mark colours that pass 3:1 in every theme (no more brown edges in Light); the session editor is 680 px with a subtle border, "required" spelled out, 12 px hints, and text-only Cancel / Save so the primary button stands out.
 </li>
 <li><strong>Settings tab (APP-007, partial)</strong>: Tools → Settings… (⌘, / Ctrl+Shift+,): every preference in one page with sections (Appearance, Terminal, Files, Hosts), search that understands synonyms ("font" finds both fonts, "sftp" finds Files), on/off switches and a theme selector, a Reset next to anything changed from its default, and "applies to new sessions" / "needs a restart" markers. Rows can show a policy lock (padlock and reason) once policy files exist.
 </li>
@@ -85,13 +89,13 @@
 </li>
 <li>Command palette: an empty query lists open and favourite hosts, then the commands (not the whole inventory); when the highlighted row is a production host the footer says <strong>↩ Connect to PROD</strong> in red.
 </li>
-<li><strong>New look, part 4 (Fable DES-007)</strong>: the About page is a proper product page; terminal identity strips use the shared plates (filled for remote sessions, a soft tag for local) and the focused pane of a split gets an accent line instead of a box; empty Tunnels and Credentials pages carry their own primary button.
+<li><strong>New look, part 4</strong>: the About page is a proper product page; terminal identity strips use the shared plates (filled for remote sessions, a soft tag for local) and the focused pane of a split gets an accent line instead of a box; empty Tunnels and Credentials pages carry their own primary button.
 </li>
-<li><strong>New look, part 3 (Fable DES-007)</strong>: the session editor's seven type tiles became one segmented control with a one-line description, the inner "Basic settings" box is gone, and the footer has a clear Cancel / Save / Save &amp; connect order. Tool pages lose the stray header icon and use the 20 px page title. The theme picker reads "Appearance" with System / Dark / Light / High contrast and proper icons.
+<li><strong>New look, part 3</strong>: the session editor's seven type tiles became one segmented control with a one-line description, the inner "Basic settings" box is gone, and the footer has a clear Cancel / Save / Save &amp; connect order. Tool pages lose the stray header icon and use the 20 px page title. The theme picker reads "Appearance" with System / Dark / Light / High contrast and proper icons.
 </li>
-<li><strong>New look, part 2 (Fable DES-007)</strong>: Hosts cards are compact (264 × 68) with one environment mark (a coloured left edge plus a soft tag), and <strong>a single click now selects a card; double-click or Enter connects</strong> (a stray click can no longer open a production session). Group headers show "5 prod · 1 staging". The sidebar shows the host count in its header, sentence-case labels, no folder icons and no cut-off addresses. Tabs are pills. Banners are quiet (info) or tinted (warnings) and can be dismissed; demo mode is a DEMO plate in the status bar instead of an orange bar. The command bar uses quiet ghost buttons and "Search or connect".
+<li><strong>New look, part 2</strong>: Hosts cards are compact (264 × 68) with one environment mark (a coloured left edge plus a soft tag), and <strong>a single click now selects a card; double-click or Enter connects</strong> (a stray click can no longer open a production session). Group headers show "5 prod · 1 staging". The sidebar shows the host count in its header, sentence-case labels, no folder icons and no cut-off addresses. Tabs are pills. Banners are quiet (info) or tinted (warnings) and can be dismissed; demo mode is a DEMO plate in the status bar instead of an orange bar. The command bar uses quiet ghost buttons and "Search or connect".
 </li>
-<li><strong>New look, part 1 (Fable DES-007)</strong>: neutral graphite dark theme and warm-paper light theme, a real indigo primary button with white text, soft tinted environment tags instead of outlines, borderless keycaps, a focus ring that no longer shifts controls, three shadow levels for menus and sheets, a darker backdrop behind dialogs, and bolder icons.
+<li><strong>New look, part 1</strong>: neutral graphite dark theme and warm-paper light theme, a real indigo primary button with white text, soft tinted environment tags instead of outlines, borderless keycaps, a focus ring that no longer shifts controls, three shadow levels for menus and sheets, a darker backdrop behind dialogs, and bolder icons.
 </li>
 <li><strong>Reconnect bar (SSH-012, partial)</strong>: when a pane's session ends (SSH, telnet, serial, mosh or local shell), a bar inside the pane shows why (the stream's disconnect reason, or the process's exit code) with Reconnect (R or Enter), Duplicate as new tab (N) and Close. It never opens a dialog and never moves focus. Reconnect opens the same saved session again in the same pane, looked up by its stored id (unsaved tabs: the destination they were opened with); if the saved session now points to another host, user, port or jump host it refuses and says so. The earlier scrollback stays (as plain text) above a dim "— reconnected HH:MM · new shell, previous process lost —" line. PROD panes need a second press (Enter alone never confirms on PROD). Built-in-engine tabs get a new connection and sign in again in the pane; nothing typed earlier is resent and stored passwords follow the usual release rules. Session menu / palette: "Reconnect dropped in tab" (PROD panes arm first, then reconnect on the second run). No automatic reconnect yet. Enter in an ended tab used to close it; Close or ⌘W / Ctrl+Shift+W does that now.
 </li>
@@ -99,7 +103,7 @@
 </li>
 <li><strong>Files open automatically on SSH tabs (MobaXterm behaviour)</strong>: once an SSH tab's shell is up, Files quietly tries SFTP on that connection; where it works (Linux/Unix servers) the Files dock opens and lists the home folder. Devices without SFTP (switches, routers, firewalls) keep the dock closed with no error; opening Files there by hand shows "This device has no SFTP" with Try again. The dock follows the active tab and stays closed on local, telnet, serial and tool tabs unless you toggle it there. View &gt; "Open Files automatically" (on by default, saved in settings.toml) turns this off.
 </li>
-<li><strong>Command bar (APP-003, Fable DES-006)</strong>: one 34 px row at the top on every OS: menu titles Session · Edit · View · Pane · Tools · Help (Windows/Linux; the macOS menu bar is generated from the same command list), ten labelled buttons (Session, Connect, Local | Split, Multi-input | Files, Find | Tunnels, Network, Credentials), command search and a pin button. Pinned by default; unpinned it takes no space and ☰ in the tab bar shows it as an overlay. View menu: pin/unpin and labels on/off, saved in settings.toml. Narrow windows drop text and labels, fold the menus into ☰ and move buttons into », never wrapping or clipping.
+<li><strong>Command bar (APP-003)</strong>: one 34 px row at the top on every OS: menu titles Session · Edit · View · Pane · Tools · Help (Windows/Linux; the macOS menu bar is generated from the same command list), ten labelled buttons (Session, Connect, Local | Split, Multi-input | Files, Find | Tunnels, Network, Credentials), command search and a pin button. Pinned by default; unpinned it takes no space and ☰ in the tab bar shows it as an overlay. View menu: pin/unpin and labels on/off, saved in settings.toml. Narrow windows drop text and labels, fold the menus into ☰ and move buttons into », never wrapping or clipping.
 </li>
 </ul>
 <h3 id="fixed">Fixed</h3>
@@ -134,7 +138,7 @@
 </li>
 <li>Windows CI: the Files crate's file-identity check no longer uses a unit value on Windows (clippy <code>unit_cmp</code>); behaviour unchanged (no identity check there, exclusive create of a random temp name).
 </li>
-<li>Files transfers (Fable review PTY_TAP_AND_FILES_R1): every transfer now uses its own random hidden temporary file and never deletes an existing one, so two tabs downloading the same name can't commit each other's bytes; verification goes through the open file; SHA-256 is on by default. Overwrite replaces only the version the card showed (it asks again if the file changed), new names can't clobber (hard link), a failed replace says where both files are, and replaced files keep their permissions and symlinks.
+<li>Files transfers: every transfer now uses its own random hidden temporary file and never deletes an existing one, so two tabs downloading the same name can't commit each other's bytes; verification goes through the open file; SHA-256 is on by default. Overwrite replaces only the version the card showed (it asks again if the file changed), new names can't clobber (hard link), a failed replace says where both files are, and replaced files keep their permissions and symlinks.
 </li>
 <li>Conflict, delete and new chmod confirmations work from the keyboard (Tab/arrows, Enter/Space, Esc = safe choice); on PROD they show the PROD plate, have no Enter default and need a second press for Overwrite/Delete/chmod. A pending question no longer stalls the rest of the transfer queue.
 </li>
@@ -147,23 +151,23 @@
 </ul>
 <h3 id="added-2">Added</h3>
 <ul>
-<li>Themes (Fable UI R2 #2): Dark, Light, High contrast and Follow system (View menu, palette); the choice is saved in settings.toml; the terminal scheme switches with it (Night / Day / High contrast). Colour constants are roles mapped per theme in one place, with a test that every theme meets 4.5:1 text (7:1 in high contrast) and 3:1 control borders on every plane. Control borders and the LOCAL band were raised to &gt;= 3:1 in dark too.
+<li>Themes: Dark, Light, High contrast and Follow system (View menu, palette); the choice is saved in settings.toml; the terminal scheme switches with it (Night / Day / High contrast). Colour constants are roles mapped per theme in one place, with a test that every theme meets 4.5:1 text (7:1 in high contrast) and 3:1 control borders on every plane. Control borders and the LOCAL band were raised to &gt;= 3:1 in dark too.
 </li>
 <li><strong>SSH tabs on the built-in engine with in-pane sign-in (SSH-013, SSH-003, SSH-001, partial)</strong>: Advanced SSH has a "Built-in SSH engine" checkbox (default off on macOS/Linux, on on Windows, whose OpenSSH can't share connections). Such a tab connects on its own thread and shows its progress in the pane (connecting, verifying host key, signing in, opening shell). Questions appear as cards inside the pane, never as windows: new host key (fingerprint, hop; Trust and save / Trust once / Cancel, no Enter default on PROD), password, key passphrase (Skip key) and keyboard-interactive (the server's text framed as "from the server, not verified"). A changed, revoked or unreadable host key is a hard stop with Disconnect only; nothing is sent. A card in a background tab waits and badges the tab; it never takes focus from another tab. Keys typed into the terminal before the shell opens are dropped, never sent later. Failures leave the tab disconnected with the engine's error naming the hop.
 </li>
 <li><strong>Stored passwords at sign-in (VAULT-101, partial)</strong>: on built-in-engine tabs a session's credential is sent for you, at most once per connection, only at the target host's own password prompt (never to a jump host, never to keyboard-interactive), only inside the credential's host scope and user, and not on the first connection to a new host key. A rejected stored password is marked, never re-sent, and you get the password card with "Stored password for &lt;label&gt; was rejected; enter it manually or update it in Credentials". Credentials from 1Password/Bitwarden/KeePassXC are not used at sign-in yet and the card says so. "Confirm before use" credentials ask in the pane first.
 </li>
-<li>Secret fields (Fable VAULT_102_R1 F3): passwords, passphrases and masked keyboard-interactive answers use a new <code>SecureInput</code>: one fixed zeroizing buffer edited in place, bullets only, no input-method or accessibility text access, no copy, paste takes the first line and wipes its copy.
+<li>Secret fields: passwords, passphrases and masked keyboard-interactive answers use a new <code>SecureInput</code>: one fixed zeroizing buffer edited in place, bullets only, no input-method or accessibility text access, no copy, paste takes the first line and wipes its copy.
 </li>
 <li>Hosts list view: Cards / List switch on the Hosts tab; the list is virtualized (name, address, folder, environment, open dot, band) and is the default above 200 hosts.
 </li>
-<li>Type floor (UI_SPEC §9, Fable UI R2 #4): <code>size::CAPTION</code> 12 px for hints and captions, <code>size::TAG</code> 11 px (12 px on Windows) for tags and keycaps; no 10 px text left in the workspace, Tunnels and Network tools (Credentials, Files, editor follow after their open work merges).
+<li>Type floor: <code>size::CAPTION</code> 12 px for hints and captions, <code>size::TAG</code> 11 px (12 px on Windows) for tags and keycaps; no 10 px text left in the workspace, Tunnels and Network tools (Credentials, Files, editor follow after their open work merges).
 </li>
-<li>Tunnels: the SSH server is chosen with a search over saved sessions (environment shown) or an explicit user@host; nothing is preselected, so a tunnel never silently rides a PROD host (Fable UI R2 #3).
+<li>Tunnels: the SSH server is chosen with a search over saved sessions (environment shown) or an explicit user@host; nothing is preselected, so a tunnel never silently rides a PROD host.
 </li>
-<li>Keyboard: Tab / Shift-Tab move between buttons, toolbar, tabs, host cards, tiles, menu rows and tool chips (not inside terminals or text fields); a visible ring shows the keyboard focus; Enter / Space press the focused control (Fable UI R2 #1).
+<li>Keyboard: Tab / Shift-Tab move between buttons, toolbar, tabs, host cards, tiles, menu rows and tool chips (not inside terminals or text fields); a visible ring shows the keyboard focus; Enter / Space press the focused control.
 </li>
-<li>Multi-input safety (Fable UI R2 B1): PROD panes excluded by default (badge), include them only via a second click in the persistent MULTI-INPUT strip (N of M panes, Stop); focus ring separate from the participation ring.
+<li>Multi-input safety: PROD panes excluded by default (badge), include them only via a second click in the persistent MULTI-INPUT strip (N of M panes, Stop); focus ring separate from the participation ring.
 </li>
 <li>Close guard keyboard path (B2/B3): Cancel selected by default, Tab/arrows switch, Enter/Space press, Esc cancels; closing one live pane of a split asks too.
 </li>
@@ -177,7 +181,7 @@
 </li>
 <li><strong>Password managers as credential sources (VAULT-102, partial)</strong>: a named credential's secret can live in 1Password (<code>op://</code> reference, unlocked by the 1Password app), Bitwarden (item id, needs an existing <code>bw unlock</code> session) or KeePassXC (.kdbx + entry; the database password is asked once and goes only to keepassxc-cli's stdin). The secret is fetched through the vendor CLI only when it is released, after the host-scope check, and never cached; failures never fall back to another secret. Credentials tab: "Secret comes from" chips, reference fields and a Test button that shows the CLI's path and version and the secret's length, never the value. Not yet verified against the real CLIs or on Windows/Linux.
 <ul>
-<li>Hardened after Fable's review (VAULT-102-R1): the CLI program is checked (owner, permissions of the file and its folders), shown and confirmed once before it first runs, and blocked if it changes; fetches run on a per-provider worker thread, never the UI thread; external credentials need an allowed-hosts list; the CLI's messages are kept apart from MyXterm's own and withheld if they contain a secret; multi-line values are rejected; a Bitwarden session key from the launch environment is never inherited by shells, ssh or tools. Test now says only "OK, a secret was received". Not available on Windows yet.
+<li>Credential tool hardening: the CLI program is checked (owner, permissions of the file and its folders), shown and confirmed once before it first runs, and blocked if it changes; fetches run on a per-provider worker thread, never the UI thread; external credentials need an allowed-hosts list; the CLI's messages are kept apart from MyXterm's own and withheld if they contain a secret; multi-line values are rejected; a Bitwarden session key from the launch environment is never inherited by shells, ssh or tools. Test now says only "OK, a secret was received". Not available on Windows yet.
 </li>
 </ul>
 </li>
@@ -195,7 +199,7 @@
 </li>
 <li>Close guard: closing tabs that still hold live sessions asks first ("N live sessions will be disconnected"); PROD needs a click, Enter never confirms there. Tab right-click: Duplicate tab (SSH reuses the connection), Split right, Close, Close other tabs, Close tabs to the right.
 </li>
-<li>SSH engine, Fable review R1 fixes (<code>docs/reviews/ssh/SSH_ENGINE_R1_response.md</code>):
+<li>SSH engine fixes (<code>docs/reviews/ssh/SSH_ENGINE_R1_response.md</code>):
 <ul>
 <li><strong>Flow control:</strong> per-channel byte-capped pump, so one unread channel closes only itself and never stalls the shell, keepalives or disconnect.
 </li>
@@ -269,7 +273,7 @@
  zipped <code>MyXterm.app</code>, <code>myxterm.exe</code>); <code>myxterm --version</code> launch smoke check; Linux enables GPUI's Wayland + X11 backends;
  <code>release-build.yml</code> (fat LTO, manual or on tags); <code>.gitattributes</code> keeps LF on Windows checkouts.
 </li>
-<li><strong>v0.3 visual pass (Fable DES-004)</strong>: pinned <strong>Hosts</strong> start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
+<li><strong>v0.3 visual pass</strong>: pinned <strong>Hosts</strong> start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
  <code>user@host › via jump</code>, open state), folder sections with environment mix, search with flat results, first-run tiles; 28 original SVG icons;
  restyled tab bar (environment strip, type icons, hover close), single-line Sessions tree with outlined plates, keycap hints, demo inventory (<code>MYXTERM_DEMO=1</code>).
 </li>
@@ -305,10 +309,9 @@
 <li><strong>v0.1 macOS app</strong> (<code>apps/desktop</code>, <code>crates/terminal</code>, <code>cargo xtask bundle-macos</code>): GPUI window, local shell tabs, colours, scrollback, selection and copy,
  paste guard (multi-line + hidden characters), zoom, identity strip, status bar, About tab, ⌘K quick connect via system OpenSSH. 42 tests.
 </li>
-<li>Engineering constitution (<code>CLAUDE.md</code>), task-card plan (<code>prompts/</code>), performance budget, UI/UX specification v1.1, update-system design.
+<li>Engineering constitution (the engineering guide), task-card plan (<code>prompts/</code>), performance budget, UI/UX specification v1.1, update-system design.
 </li>
-<li>Independent Fable reviews: PERF-001, DES-001 (R1–R2), DES-002, DES-003.
-</li>
+
 <li>Environment audit and access status (T0.1).
 </li>
 <li>Apache-2.0 license, NOTICE, README, security policy, contribution guide (DCO), code of conduct, governance, roadmap, GitHub templates (T0.2).
@@ -317,7 +320,8 @@
 </li>
 </ul>
       </article>
-      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog" aria-current="page">Changelog</a></li></ul></nav>
+      </div>
+
     </div>
   </main>
   <footer class="site-footer">
@@ -330,8 +334,10 @@
             <li><a href="/download">Download</a></li>
             <li><a href="/docs/">Docs</a></li>
             <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/alternatives">Alternatives</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
-            <li><a href="/news">Devlog</a></li>
+            <li><a href="/news">News</a></li>
             <li><a href="/docs/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
@@ -350,7 +356,9 @@
         </nav>
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>
   </footer>
 </body>

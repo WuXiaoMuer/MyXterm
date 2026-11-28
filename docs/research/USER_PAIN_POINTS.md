@@ -38,7 +38,7 @@ This is a judgement-based ranking, not a survey. No vote or download counts were
 | 19 | **X11 forwarding friction** (xauth under sudo, Snap apps, DISPLAY unset, proxy) | 3 | 2 | **6** | MOBA-114…117 | REG-046 |
 | 20 | **Serial consoles** (USB replug, break signal, settings display) | 2 | 2 | **4** | MOBA-133…135 | REG-047 |
 
-Rows 1–5 tie at 20. They are ordered by how directly they hit the daily workflow. Rows 1–3 share one root cause: **MobaXterm runs the file browser as a separate, loosely coupled SSH connection**. One authenticated transport per session, with SFTP as a channel on it, removes three top pain points at once (ADR candidate for the SSH/SFTP Fable gate).
+Rows 1–5 tie at 20. They are ordered by how directly they hit the daily workflow. Rows 1–3 share one root cause: **MobaXterm runs the file browser as a separate, loosely coupled SSH connection**. One authenticated transport per session, with SFTP as a channel on it, removes three top pain points at once (ADR candidate for the SSH/SFTP review gate).
 
 ## Evidence highlights
 

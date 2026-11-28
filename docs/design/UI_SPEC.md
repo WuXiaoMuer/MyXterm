@@ -1,11 +1,11 @@
 # MyXterm UI/UX Specification
 
-Version 1.2 · 2026-11-27 · Status: **agreed with Fable (DES-001 R1–R2, DES-002, DES-003, ARCH-001 §4 design-research items)** · not yet user-tested
-Sources (reasoning + full element specs, authored by Fable, never edited by Claude):
-- R1 `docs/design/fable/UI_REVIEW_R1.md` — layouts, wireframes, 47 element specs (§2.x), tokens (§3), keyboard (§4), risks (§5)
-- R2 `docs/design/fable/UI_REVIEW_R2.md` — resolutions, 9 new element specs (§2a–2i), step-count gate (§3)
-- DES-002 `docs/design/fable/UPDATE_REVIEW_R1.md` — update system + About screen (§5, §9)
-- DES-003 `docs/design/fable/MANDATE_REVIEW_R1.md` — owner's 2027 UI/UX mandate reconciled (C1–C12; final palette, densities, type, presets, paste-to-connect, identity)
+Version 1.2 · 2026-11-27 · Status: **agreed in design review (DES-001 R1–R2, DES-002, DES-003, ARCH-001 §4 design-research items)** · not yet user-tested
+Sources (design reviews with the reasoning and full element specs):
+- R1 UI_REVIEW_R1 — layouts, wireframes, 47 element specs (§2.x), tokens (§3), keyboard (§4), risks (§5)
+- R2 UI_REVIEW_R2 — resolutions, 9 new element specs (§2a–2i), step-count gate (§3)
+- DES-002 UPDATE_REVIEW_R1 — update system + About screen (§5, §9)
+- DES-003 MANDATE_REVIEW_R1 — owner's 2027 UI/UX mandate reconciled (C1–C12; final palette, densities, type, presets, paste-to-connect, identity)
 This file holds the **decisions**. Tokens are proposals until the automated contrast check passes.
 
 ## 1. Product stance
@@ -14,7 +14,7 @@ the file browser showing the wrong host, duplicate prompts, frozen sessions, tab
 model for production. It also has to be visibly faster at everything. Breadth comes in tiers; the design language is proven on P0 first.
 
 ## 2. Layout: one skeleton, a chrome dial (R1 §1.3)
-Regions (**one command bar row**, amended by Fable DES-006 / MENUBAR_R1: 36 px (DES-007), menu titles on Windows/Linux, ten labelled buttons in four groups, command search, pin; pinned by default on every OS; unpinned it takes no space and shows as an overlay only on an explicit act (☰ in the tab bar, palette, View menu), never on hover; narrow windows drop the search text, then labels group by group, then fold the menus into ☰, then move buttons into »: never wrap or clip. Contextual actions still live at the right end of each identity strip, in tool-tab headers and in sidebar headers; DES-003 C2): **title row** (workspace switcher · the box · indicators: alerts / transfers / tunnels / broadcast / offline / policy) ·
+Regions (**one command bar row**, amended by DES-006 / MENUBAR_R1: 36 px (DES-007), menu titles on Windows/Linux, ten labelled buttons in four groups, command search, pin; pinned by default on every OS; unpinned it takes no space and shows as an overlay only on an explicit act (☰ in the tab bar, palette, View menu), never on hover; narrow windows drop the search text, then labels group by group, then fold the menus into ☰, then move buttons into »: never wrap or clip. Contextual actions still live at the right end of each identity strip, in tool-tab headers and in sidebar headers; DES-003 C2): **title row** (workspace switcher · the box · indicators: alerts / transfers / tunnels / broadcast / offline / policy) ·
 **rail** 40 px (Sessions, Open, Files, Tunnels, Snippets, Tools, Incident · Settings at the bottom) · **sidebar** (one view, 220–420 px, default 260) ·
 **work area** (tab bar → split tree of panes; each pane has an identity strip) · **docks** (right: Files; bottom: Transfers/Diagnostics/Search; closed by default) ·
 **status bar** 22 px.
@@ -112,7 +112,7 @@ procedural box-drawing; tabular numerals for all changing numbers; hosts/ports/I
 Nothing below 11 px; 11 px only in Compact for tags, badges and the status bar, never in tertiary colour, **and never on Windows, where the floor is 12 px everywhere** (RF-2). Status-bar segment widths come from text metrics, not fixed pixels.
 **OS text scaling** (RF-3): token sizes are at OS text scale 1.0; rows and controls grow with the OS factor and never clip (gallery + VR at 150 % and 200 %; nothing clips at 225 %); chrome-level thresholds are evaluated after scaling. The terminal font doesn't follow a *runtime* change of OS text scale (that would resize every remote session); the factor only sets the first-run default terminal size. (The identity strip grew 20 → 24 px for the WCAG 2.2 target size.)
 
-**Final dark palette (DES-003 C7, contrast computed by Fable)**: terminal `#101319` (deepest plane) · app chrome `#151920` · surface `#191E26` · raised `#202630` · hover `#272E39` ·
+**Final dark palette (DES-003 C7, contrast computed in review)**: terminal `#101319` (deepest plane) · app chrome `#151920` · surface `#191E26` · raised `#202630` · hover `#272E39` ·
 separators `#2B333F` / `#3A4452` · **control border `#737F92`** (≥ 3:1, for inputs/checkboxes) · text `#E5E9F0` / `#AAB4C3` / **tertiary `#8A96A8`** · accent `#8DAAFF` (dark text on fills) ·
 ok `#5DD3A1` · warn `#F0BC69` · error `#F07878` · info = accent hue with its own glyph · PROD `#E5484D` fill with dark text (`#FF6B70` as plain text) · staging `#E6A700` hatch · lab `#2BB5A0` dotted ·
 **broadcast `#F06FC6`** (replaces violet, which merged with the accent under deuteranopia). **No secondary accent** (it collided with lab teal).
@@ -154,7 +154,7 @@ Scope for v1.0 per platform = owner decision O-1.
 ## 13. Open items
 | # | Item | Owner |
 |---|---|---|
-| O-1 | Screen-reader support scope in v1.0 (both Fable reviews flag it as the criterion that could flip the stack choice) | Owner |
+| O-1 | Screen-reader support scope in v1.0 (both design reviews flag it as the criterion that could flip the stack choice) | Owner |
 | T-1 | Two-stack spike results (terminal pane + strip + overlay; 10k tree + filter; session form with inheritance — report build effort too) | M02 |
 | T-2 | Font + icon licence verification | T1.4 |
 

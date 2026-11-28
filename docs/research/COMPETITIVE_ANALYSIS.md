@@ -1,7 +1,7 @@
 # Competitive analysis (T1.3)
 
 - **Date:** 2026-11-27.
-- **Author:** Claude Code. Desk research only: four parallel web-research passes over official docs, changelogs, issue trackers, vendor forums and HN, then spot checks with the GitHub API.
+- Desk research only: four parallel web-research passes over official docs, changelogs, issue trackers, vendor forums and HN, then spot checks with the GitHub API.
 - **Status:** research input for T1.5 (`docs/REQUIREMENTS.md`). Nothing here is a decision. Any feature ID marked "NEW" is a *proposal* until T1.5 accepts it into `docs/features.toml`.
 - **Design baseline:** `docs/design/UI_SPEC.md` v1.1. Ideas are mapped *onto* it; they do not re-decide it.
 
@@ -13,7 +13,7 @@
   - **[vendor]** = published by the product's own maker.
   - **[anecdote]** = a single user report.
 
-**Limits of this research (honesty, CLAUDE.md §10)**
+**Limits of this research (honesty, ENGINEERING_RULES §10)**
 - Reddit, G2, Capterra and TrustRadius blocked automated fetching (403). User complaints therefore come mainly from GitHub/GitLab trackers, vendor forums, HN, Trustpilot and AlternativeTo. Reddit sentiment is under-represented.
 - The research passes hit their web-search quota late in the work. Items that could not be confirmed are marked *unverified*.
 - Prices change often. Every price below is "as seen on the cited page in Nov 2026".
@@ -721,29 +721,29 @@ Our budget's "within +2 ms of the fastest reference terminal" therefore needs ou
 | 27 | **Network activity log**: every outbound connection the app itself makes (update checks etc.) | Warp network log | Trust; makes offline mode checkable | APP-011 (already planned: "Where is my data?" page; add a live log) | no |
 | 28 | **Local audit log** of app actions: connect, host-key decisions, transfers, policy loads, input-lock changes; tamper-evident; exportable | RDM activity logs, PAM audit | SOC/NOC compliance; feeds the incident timeline | NEW: **SAFE-101** Local audit log (append-only, hash-chained, no terminal content by default) **P1** | no. Same "loud failure" rule as logging (§8) |
 | 29 | **Reproducible, signed builds + SBOM; never bundled offers** | Lessons from the Xshell ShadowPad compromise and FileZilla's bundled offers | Supply-chain trust is a procurement gate for our users | NEW: **REL-101** Reproducible builds, SBOM, signed artifacts, provenance attestations **P0** | no. Fits UPD-001 |
-| 30 | **Publish neutral, reproducible benchmarks**: latency rig, vtebench, SFTP over emulated RTT, memory at 100 tabs, 24 h leak soak | Gap: no neutral SSH/SFTP benchmark exists; WindTerm publishes only vendor numbers | Turns "faster" into evidence; finds leaks before users do | NEW: **PERF-101** Public benchmark suite + results page vs named tools **P1** | no. Required by CLAUDE.md §4 and §10 |
+| 30 | **Publish neutral, reproducible benchmarks**: latency rig, vtebench, SFTP over emulated RTT, memory at 100 tabs, 24 h leak soak | Gap: no neutral SSH/SFTP benchmark exists; WindTerm publishes only vendor numbers | Turns "faster" into evidence; finds leaks before users do | NEW: **PERF-101** Public benchmark suite + results page vs named tools **P1** | no. Required by ENGINEERING_RULES §4 and §10 |
 | 31 | **Serial**: hex view and hex send, per-line timestamps, auto-reopen on replug | Tabby, WindTerm | Console work on switches and embedded devices | SER-001 (already planned; add to acceptance) | no |
-| 32 | **In-band transfers**: X/Y/ZMODEM (and trzsz) over serial, telnet and jump chains without SFTP | WindTerm, Tabby, Electerm (whose bug count shows it must be done carefully) | Firmware and config transfer to devices without SFTP or SCP | NEW: **XFER-101** X/Y/ZMODEM transfers (explicit start, never auto-triggered by remote bytes, integrity-checked) **P1**. Check the T1.1 matrix for MobaXterm parity | no. Remote data is untrusted (CLAUDE.md §5) |
+| 32 | **In-band transfers**: X/Y/ZMODEM (and trzsz) over serial, telnet and jump chains without SFTP | WindTerm, Tabby, Electerm (whose bug count shows it must be done carefully) | Firmware and config transfer to devices without SFTP or SCP | NEW: **XFER-101** X/Y/ZMODEM transfers (explicit start, never auto-triggered by remote bytes, integrity-checked) **P1**. Check the T1.1 matrix for MobaXterm parity | no. Remote data is untrusted (ENGINEERING_RULES §5) |
 | 33 | **Host-key rotation** support (`hostkeys-00@openssh.com` / UpdateHostKeys), several accepted keys per host | Bitvise host-key sync, WinSCP multiple fingerprints | Avoids scary "changed key" cards after planned rotations | NEW: **SSH-102** Host-key rotation (accept server-announced new keys only over an already-verified session; card shows the change) **P1** | no. §3.6 "no accept once" is unchanged; this applies only to keys proven by the current verified key |
 | 34 | Abort on host-key mismatch **before** any credential is sent; admin can ban saving passwords | WinSCP | Prevents credential theft through MITM | SSH-008, POL-001 (already planned) | no |
 | 35 | **Post-login secret sends** (enable / `sudo` passwords) stored as keychain refs, sent only when a prompt matches, never echoed into logs | Lesson from WindTerm's plaintext post-login commands; KiTTY auto-login | Network gear needs enable passwords; plaintext storage is a known failure | APPL-001 (already planned; uses VAULT-101) | no. Must not count as a second auth prompt under §3.6 |
 | 36 | **Container / cluster shells as session types**: `docker`/`podman exec`, `kubectl exec`, LXD/incus, with the hop chain showing host › container | XPipe, Wave | SREs reach most workloads through containers, not SSH | NEW: **PROTO-101** Container and Kubernetes exec sessions (structured args, identity strip shows context/namespace) **P2** | no. §17 hop chains extend naturally |
-| 37 | **Mounted remote drive** (SFTP as a local filesystem) | Bitvise SFTP drive, Mountain Duck | Edit with any app | NEW: **SFTP-103** SFTP mount **P2, parked**. Needs system-level drivers (macFUSE/WinFsp), which is an owner-gated install (CLAUDE.md §8) | no; parked for dependency reasons |
+| 37 | **Mounted remote drive** (SFTP as a local filesystem) | Bitvise SFTP drive, Mountain Duck | Edit with any app | NEW: **SFTP-103** SFTP mount **P2, parked**. Needs system-level drivers (macFUSE/WinFsp), which is an owner-gated install (ENGINEERING_RULES §8) | no; parked for dependency reasons |
 | 38 | **Session notes** per host | iTerm2 3.7, RDM | Runbook links, quirks of a device | SESS-002 / SRCH-001 (notes are already in unified search) | no |
 | 39 | **Instant replay** of recent screen states | iTerm2 | "What did that screen show 2 minutes ago?" | REC-001 (P2, already planned) | no |
 | 40 | Sysadmin **server panels** (process list, disk usage, log tail) beside the terminal | Muon, Wave widgets | Day-to-day triage without typing commands | MON-001, TOOL-002 (already planned) | no. Tools are tabs (§3.7) |
 | 41 | Export everything, downgrade-safe storage | Lesson from Termius (no export; storage wiped on downgrade) | Data ownership; trust in updates | SESS-007, UPD-002 (already planned; add "older version never wipes newer data" to acceptance) | no |
 | 42 | RDP: dynamic resolution, multi-monitor, Wayland-safe clipboard | Windows App, Remmina's failures | RDP is where Linux users are worst served | PROTO-003 (P2, already planned; acceptance) | no |
 
-### Considered and rejected (or kept as-is) because of UI_SPEC or the constitution
+### Considered and rejected (or kept as-is) because of UI_SPEC or the engineering rules
 | Idea | From | Reason |
 |---|---|---|
 | Team secret sharing via encrypted vault files (keys wrapped per member) | Termius, RDM | **Conflicts with UI_SPEC §7** ("no secrets in files") and with the keychain-only rule. Use VAULT-102 providers (bring your own vault) instead |
-| Mandatory account / cloud sync | Termius, Warp (historic) | Constitution §3. Sync happens through the user's own folder or git via SESS-003 |
+| Mandatory account / cloud sync | Termius, Warp (historic) | ENGINEERING_RULES §3. Sync happens through the user's own folder or git via SESS-003 |
 | Command auto-completion / IDE input editor | WindTerm, Warp | **Conflicts with §16** ("no input editor between the keyboard and the shell"); breaks appliances. Shell-native completion only |
 | Blocks as the default view | Warp | §16: classic stream is the default; blocks stay optional (TERM-010) |
-| Built-in AI / MCP on by default | Warp, iTerm2 3.5, Electerm, XPipe, RDM 2026.3 | Constitution plus AI-001: off by default with no affordances when off. iTerm2's backlash confirms this. An MCP endpoint, if any, belongs to API-001 under its per-user local-only rule |
-| Telemetry on by default | Wave, Tabby, Warp | Constitution §3 |
+| Built-in AI / MCP on by default | Warp, iTerm2 3.5, Electerm, XPipe, RDM 2026.3 | Engineering rules plus AI-001: off by default with no affordances when off. iTerm2's backlash confirms this. An MCP endpoint, if any, belongs to API-001 under its per-user local-only rule |
+| Telemetry on by default | Wave, Tabby, Warp | ENGINEERING_RULES §3 |
 | Custom per-app `TERM` value by default | Ghostty, kitty | Breaks SSH; see row 17 |
 | Multi-row tab bars | various | §3.3 Open view |
 

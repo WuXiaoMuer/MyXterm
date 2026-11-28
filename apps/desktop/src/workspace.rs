@@ -28,6 +28,9 @@ fn sidebar_w(window: &Window) -> f32 {
     (f32::from(window.viewport_size().width) * 0.3).clamp(200.0, SIDEBAR_W)
 }
 const ROW_H: f32 = 28.0;
+/// APP_REVIEW_R1 #9: room under the Hosts page's last card row or list row, so the fixed 24 px status bar never
+/// cuts it (16-24 px asked; one spacer element, so it counts in the scroll extent whatever the padding rules).
+const HOME_SCROLL_END: f32 = 24.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
@@ -44,8 +47,10 @@ use command_bar::MENU_IDS;
 struct PaletteState {
     input: Entity<TextInput>,
     /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
-    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, Fable R3 P3).
+    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
+    /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
+    tabs_only: bool,
 }
 
 // One palette row (shared with the pure ranking in `palette.rs`, where it is tested).
@@ -98,7 +103,7 @@ struct TermTab {
     layout: Layout,
     /// Multi-input: keystrokes and pastes in the focused pane go to every pane of this tab.
     broadcast: bool,
-    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; Fable UI R2 B1).
+    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; UI review R2 B1).
     broadcast_prod: bool,
 }
 
@@ -279,7 +284,7 @@ pub struct Workspace {
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
     theme_choice: crate::app_settings::ThemeChoice,
-    /// Command bar (Fable DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
+    /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
     bar_pinned: bool,
     bar_labels: bool,
@@ -293,7 +298,7 @@ pub struct Workspace {
     /// Tab keys (`Tab::key`), most recently activated first: the palette's "Open tabs" order.
     tab_mru: Vec<u64>,
     /// The last focus move was Tab / Shift+Tab: inputs then show the full focus ring, not only the accent border
-    /// (Fable R3 C5: an input focused automatically on tab activation stays quiet).
+    /// (design review R3 C5: an input focused automatically on tab activation stays quiet).
     tab_nav: bool,
     /// The Settings page's search field (created when the page first opens).
     settings_search: Option<Entity<TextInput>>,
@@ -425,20 +430,17 @@ fn target_of(e: &Entry) -> SshTarget {
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         let side_filter = cx.new(|cx| {
-            TextInput::new("Filter hosts", "", cx)
+            TextInput::new("Filter this tree", "", cx)
                 .bare()
                 .first_line_paste()
                 .max_len(256)
         });
         let home_filter = cx.new(|cx| {
-            TextInput::new(
-                "Search hosts by name, address, user, folder or environment",
-                "",
-                cx,
-            )
-            .bare()
-            .first_line_paste()
-            .max_len(256)
+            // APP_REVIEW_R1 #7: each search names its scope (the tree, saved sessions, the one box).
+            TextInput::new("Search saved sessions", "", cx)
+                .bare()
+                .first_line_paste()
+                .max_len(256)
         });
         let settings = crate::app_settings::load();
         let (store, banner) = match myxterm_sessions::data_dir()
@@ -1197,41 +1199,93 @@ impl Workspace {
         self.open_terminal(cmd, identity, session, window, cx);
     }
 
+    /// What the close sheet says about one live pane: its remote target (none for a local shell) and its own
+    /// session's environment (APP_REVIEW_R1 #14).
+    fn closing_pane(&self, p: &Pane, cx: &App) -> crate::close_sheet::LivePane {
+        use crate::close_sheet::{LivePane, Remote};
+        let saved = p
+            .session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .map(|e| e.name.clone());
+        let remote = match p.view.read(cx).identity() {
+            Identity::Local { .. } => None,
+            Identity::Ssh(t) => Some(Remote {
+                name: saved.unwrap_or_else(|| t.host.clone()),
+                address: t.label(),
+                jump: t.jump.clone(),
+            }),
+            Identity::Mosh { label, .. } => Some(Remote {
+                name: saved.unwrap_or_else(|| label.clone()),
+                address: format!("{label} (mosh)"),
+                jump: None,
+            }),
+            Identity::Telnet { host, port } => Some(Remote {
+                name: saved.unwrap_or_else(|| host.clone()),
+                address: if *port == myxterm_sessions::TELNET_PORT {
+                    format!("{host} (Telnet)")
+                } else {
+                    format!("{host}:{port} (Telnet)")
+                },
+                jump: None,
+            }),
+            Identity::Serial { port, settings, .. } => Some(Remote {
+                name: saved.unwrap_or_else(|| port.clone()),
+                address: format!("{port} {settings}"),
+                jump: None,
+            }),
+        };
+        LivePane {
+            remote,
+            env: self.session_env(p.session.as_deref()),
+        }
+    }
+
+    /// The close sheet's words for the pending close: every live pane it ends (APP_REVIEW_R1 #14).
+    fn close_sheet_text(&self, tabs: &[usize], cx: &App) -> crate::close_sheet::Sheet {
+        use crate::close_sheet::Scope;
+        let panes = |i: &usize| match self.tabs.get(*i) {
+            Some(Tab::Terminal(t)) => t.panes.as_slice(),
+            _ => &[],
+        };
+        let (scope, live): (Scope, Vec<_>) = match &self.pending_pane {
+            Some(v) => (
+                Scope::Pane,
+                (0..self.tabs.len())
+                    .flat_map(|i| panes(&i).iter())
+                    .filter(|p| &p.view == v)
+                    .map(|p| self.closing_pane(p, cx))
+                    .collect(),
+            ),
+            None => (
+                if self.pending_quit {
+                    Scope::Quit
+                } else if tabs.len() == 1 {
+                    Scope::Tab(
+                        self.tabs
+                            .get(tabs[0])
+                            .map(|t| self.tab_title(t, cx))
+                            .unwrap_or_default(),
+                    )
+                } else {
+                    Scope::Tabs(tabs.len())
+                },
+                tabs.iter()
+                    .flat_map(|i| panes(i).iter())
+                    .filter(|p| !p.view.read(cx).exited())
+                    .map(|p| self.closing_pane(p, cx))
+                    .collect(),
+            ),
+        };
+        crate::close_sheet::sheet(&scope, &live)
+    }
+
     /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
+    /// Remote closes name every host they disconnect (UI_SPEC §5, APP_REVIEW_R1 #14); Cancel is selected first.
     fn close_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let tabs = self.pending_close.as_ref()?;
-        let pane_prod = self.pending_pane.as_ref().is_some_and(|v| {
-            self.tabs.iter().any(|t| match t {
-                Tab::Terminal(tt) => tt
-                    .panes
-                    .iter()
-                    .any(|p| &p.view == v && self.pane_is_prod(p)),
-                _ => false,
-            })
-        });
-        let (live, prod) = if self.pending_pane.is_some() {
-            (1, pane_prod)
-        } else {
-            tabs.iter().fold((0, false), |(n, p), &i| {
-                let (l, pr) = self.live_panes(i, cx);
-                (n + l, p || pr)
-            })
-        };
-        let what = if self.pending_pane.is_some() {
-            "this pane".to_string()
-        } else if self.pending_quit {
-            "MyXterm".to_string()
-        } else if tabs.len() == 1 {
-            format!(
-                "\u{201c}{}\u{201d}",
-                self.tabs
-                    .get(tabs[0])
-                    .map(|t| self.tab_title(t, cx))
-                    .unwrap_or_default()
-            )
-        } else {
-            format!("{} tabs", tabs.len())
-        };
+        let sheet = self.close_sheet_text(tabs, cx);
+        let prod = sheet.prod;
         Some(
             div()
                 .absolute()
@@ -1245,7 +1299,7 @@ impl Workspace {
                     div()
                         .track_focus(&self.close_focus)
                         .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
-                            // Keyboard path (Fable UI R2 B2/B3): Cancel is selected first; Tab / arrows move between
+                            // Keyboard path (UI review R2 B2/B3): Cancel is selected first; Tab / arrows move between
                             // the two buttons; Enter or Space presses the selected one. Enter alone never disconnects.
                             match ev.keystroke.key.as_str() {
                                 "escape" => {
@@ -1281,7 +1335,11 @@ impl Workspace {
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
-                        .border_color(c(if prod { color::PROD } else { color::SEPARATOR_STRONG }))
+                        .border_color(c(if prod {
+                            color::PROD
+                        } else {
+                            color::SEPARATOR_STRONG
+                        }))
                         .rounded(px(size::R_XL))
                         .shadow(theme::elevation(3))
                         .flex()
@@ -1296,16 +1354,61 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .when(prod, |d| d.child(env_plate("prod", true)))
-                                .child(format!("Close {what}?")),
+                                .child(sheet.title.clone()),
                         )
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(format!(
-                                    "{live} live session{} will be disconnected. Anything still running there stops.",
-                                    if live == 1 { "" } else { "s" }
-                                )),
+                                .child(sheet.body.clone()),
                         )
+                        // One line per remote target: its own environment plate, then the hop chain to `user@host`.
+                        .when(!sheet.hosts.is_empty(), |d| {
+                            let mut list = div().flex().flex_col().gap_1();
+                            for h in &sheet.hosts {
+                                list = list.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .min_w_0()
+                                        .child(
+                                            div()
+                                                .w(px(44.0))
+                                                .flex_none()
+                                                .when_some(h.env.as_deref(), |d, e| {
+                                                    d.child(env_plate(e, true))
+                                                }),
+                                        )
+                                        .child(hop_chain(&h.address, h.jump.as_deref()))
+                                        .when(h.panes > 1, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_none()
+                                                    .text_size(px(size::UI_SECONDARY))
+                                                    .text_color(c(color::TEXT_TERTIARY))
+                                                    .child(format!("{} panes", h.panes)),
+                                            )
+                                        }),
+                                );
+                            }
+                            if sheet.more > 0 {
+                                list = list.child(
+                                    div()
+                                        .pl(px(52.0))
+                                        .text_size(px(size::UI_SECONDARY))
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(format!("and {} more", sheet.more)),
+                                );
+                            }
+                            d.child(list)
+                        })
+                        .when(!sheet.tail.is_empty(), |d| {
+                            d.child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(sheet.tail.clone()),
+                            )
+                        })
                         .child(
                             div()
                                 .text_size(px(size::CAPTION))
@@ -1323,26 +1426,37 @@ impl Workspace {
                                 .justify_end()
                                 .items_center()
                                 .gap_3()
-                                .child(Self::button("close-cancel", "close", "Cancel", false)
-                                    .when(!self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
-                                    .on_click(cx.listener(
-                                    |ws, _, window, cx| {
-                                        ws.pending_close = None;
-                                        ws.pending_quit = false;
-                                        ws.pending_pane = None;
-                                        ws.activate(ws.active, window, cx);
-                                    },
-                                )))
                                 .child(
-                                    Self::button_kind("close-confirm", "close", "Close and disconnect", ButtonKind::Danger)
-                                        // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
-                                        .when(prod, |d| d.bg(c(color::PROD)).text_color(c(color::ON_FILL)))
-                                        .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
+                                    Self::button("close-cancel", "close", "Cancel", false)
+                                        .when(!self.close_on_confirm, |d| {
+                                            d.shadow(theme::focus_ring())
+                                        })
                                         .on_click(cx.listener(|ws, _, window, cx| {
+                                            ws.pending_close = None;
+                                            ws.pending_quit = false;
+                                            ws.pending_pane = None;
+                                            ws.activate(ws.active, window, cx);
+                                        })),
+                                )
+                                .child(
+                                    Self::button_kind(
+                                        "close-confirm",
+                                        "close",
+                                        "Close and disconnect",
+                                        ButtonKind::Danger,
+                                    )
+                                    // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
+                                    .when(prod, |d| {
+                                        d.bg(c(color::PROD)).text_color(c(color::ON_FILL))
+                                    })
+                                    .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
+                                    .on_click(cx.listener(
+                                        |ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
                                                 ws.close_now(t, window, cx);
                                             }
-                                        })),
+                                        },
+                                    )),
                                 ),
                         ),
                 ),
@@ -1522,8 +1636,17 @@ impl Workspace {
         else {
             return; // the tab closed meanwhile
         };
-        // The environment is looked up before the tab is borrowed mutably.
-        let env = self.tab_env(&self.tabs[ti], cx);
+        // The environment of *this pane's* session, looked up before the tab is borrowed mutably. Never the tab's
+        // (the most severe across its panes): in a LAB + PROD split, Files opened from the LAB pane must not say PROD,
+        // nor the PROD pane's say LAB (APP_REVIEW_R1 #1).
+        let env = match &self.tabs[ti] {
+            Tab::Terminal(t) => t
+                .panes
+                .iter()
+                .find(|p| &p.view == view)
+                .and_then(|p| self.session_env(p.session.as_deref())),
+            _ => None,
+        };
         let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
             return;
         };
@@ -2041,7 +2164,7 @@ impl Workspace {
     }
 
     /// The tab's environment: the most severe one across all its panes, so a split with an unfocused PROD pane still
-    /// carries PROD in the tab bar (Fable PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
+    /// carries PROD in the tab bar (PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
     fn tab_env(&self, tab: &Tab, cx: &App) -> Option<String> {
         match tab {
             Tab::Terminal(t) => most_severe_env(
@@ -2055,7 +2178,7 @@ impl Workspace {
         }
     }
 
-    /// A pane's stable title (Fable R3 T6): local = the last component of its OSC 7 directory, else the shell;
+    /// A pane's stable title (design review R3 T6): local = the last component of its OSC 7 directory, else the shell;
     /// remote = the saved session's name, else what it was opened with (`user@host`). Never the remote-set title,
     /// which changes with every prompt.
     fn pane_title(&self, p: &Pane, cx: &App) -> String {
@@ -2323,7 +2446,40 @@ impl Workspace {
             .border_b_1()
             .border_color(c(color::SEPARATOR))
             .when(!self.sidebar_open, |d| d.pl(px(self.top_inset().max(4.0))));
-        for (i, tab) in self.tabs.iter().enumerate() {
+        // APP_REVIEW_R1 #6: when the tabs don't fit at their minimum width, draw the ones that do (always the active
+        // tab and Hosts) and a trailing "N open" button that lists them all.
+        let order: Vec<usize> = {
+            use crate::tab_overflow as ov;
+            let side = if self.sidebar_open {
+                sidebar_w(window)
+            } else {
+                0.0
+            };
+            let avail = f32::from(window.viewport_size().width) - side;
+            let lead = if self.sidebar_open {
+                4.0
+            } else {
+                self.top_inset().max(4.0)
+            };
+            let home = self.tabs.iter().position(|t| matches!(t, Tab::Home));
+            let fixed = lead
+                + home.map_or(0.0, |_| ov::HOME_W + ov::TAB_GAP)
+                + ov::NEW_TAB_W
+                + self.tab_bar_tail_w(window);
+            ov::plan(n_tabs, home, self.active, avail, fixed)
+                .unwrap_or_else(|| (0..n_tabs).collect())
+        };
+        let open_tabs = self.tabs.iter().filter(|t| !matches!(t, Tab::Home)).count();
+        let shown_tabs = order
+            .iter()
+            .filter(|i| !matches!(self.tabs.get(**i), Some(Tab::Home)))
+            .count();
+        let overflow = shown_tabs < open_tabs;
+        for (k, &i) in order.iter().enumerate() {
+            let Some(tab) = self.tabs.get(i) else {
+                continue;
+            };
+            let next = order.get(k + 1).copied();
             let active = i == self.active;
             let exited =
                 matches!(tab, Tab::Terminal(t) if t.panes.iter().all(|p| p.view.read(cx).exited()));
@@ -2454,8 +2610,8 @@ impl Workspace {
             bar = bar.child(t);
             // The 4 px gap after this tab; between two tabs it carries the divider, which hides while either tab is
             // active or hovered (each level of the slot hides on one neighbour's hover).
-            let next_active = i + 1 == self.active;
-            let divider = i + 1 < n_tabs && !active && !next_active;
+            let next_active = next == Some(self.active);
+            let divider = next.is_some() && !active && !next_active;
             bar = bar.child(
                 div()
                     .w(px(4.0))
@@ -2469,9 +2625,40 @@ impl Workspace {
                                 .w(px(1.0))
                                 .h_full()
                                 .bg(c(color::SEPARATOR))
-                                .group_hover(format!("tab-{}", i + 1), |s| s.opacity(0.0)),
+                                .group_hover(format!("tab-{}", next.unwrap_or(i + 1)), |s| {
+                                    s.opacity(0.0)
+                                }),
                         )
                     }),
+            );
+        }
+        if overflow {
+            let listing = self.palette.as_ref().is_some_and(|p| p.tabs_only);
+            bar = bar.child(
+                focusable(div().id("tab-overflow"))
+                    .flex_none()
+                    .h(px(28.0))
+                    .px(px(8.0))
+                    .mr(px(4.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .when(listing, |d| d.bg(c(color::SELECTED)))
+                    .when(!listing, |d| {
+                        d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                    })
+                    .tooltip(crate::files_panel::tip(
+                        crate::tab_overflow::tooltip(open_tabs, shown_tabs),
+                        &[],
+                    ))
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_tab_list(window, cx)))
+                    .child(crate::tab_overflow::label(open_tabs))
+                    .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY)),
             );
         }
         bar.child(
@@ -2775,6 +2962,7 @@ impl Render for Workspace {
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
+            .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
             .on_action(cx.listener(|ws, _: &FocusNextControl, window, cx| {
                 ws.tab_nav = true;
                 window.focus_next(cx)
@@ -3106,7 +3294,7 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
     })
 }
 
-/// Keyboard focus ring (Fable UI R2 #1): every clickable control is a Tab stop and shows this ring only when it
+/// Keyboard focus ring (UI review R2 #1): every clickable control is a Tab stop and shows this ring only when it
 /// was reached with the keyboard. Enter / Space activate it (GPUI keyboard click).
 pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Styled>(e: E) -> E {
     // DES-007 §5: a 2 px accent ring drawn as a shadow, so focusing never changes the control's size or reads as
@@ -3153,7 +3341,7 @@ pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     plate(env_label(env), col, filled)
 }
 
-/// How an environment is drawn in a list (Fable ENV_COLOUR_R1 §2.1): colour in lists belongs to PROD.
+/// How an environment is drawn in a list (ENV_COLOUR_R1 §2.1): colour in lists belongs to PROD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ListMark {
     /// PROD: the tinted plate (2 px outline in high contrast).
@@ -3297,7 +3485,7 @@ pub(crate) fn keycap(k: &'static str) -> gpui::Div {
         .child(k)
 }
 
-/// A split tab's pane count (Fable R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
+/// A split tab's pane count (design review R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
 pub(crate) fn count_chip(n: usize) -> gpui::Div {
     div()
         .h(px(16.0))
@@ -3958,7 +4146,6 @@ impl Workspace {
             .min_h_0()
             .overflow_y_scroll()
             .px_6()
-            .pb_8()
             .flex()
             .flex_col();
         if total == 0 {
@@ -3998,7 +4185,7 @@ impl Workspace {
         }
         let list_mode = self.home_list.unwrap_or(total > 200);
         if list_mode && !groups.is_empty() {
-            // Dense, virtualized list (CLAUDE.md §4: virtualize every list; 10k sessions stay smooth).
+            // Dense, virtualized list (ENGINEERING_RULES §4: virtualize every list; 10k sessions stay smooth).
             let n = self.home_flat().len();
             // R2 #2: capped at 960 px so a wide window doesn't stretch the address column across the screen.
             let list = div()
@@ -4007,7 +4194,7 @@ impl Workspace {
                 .w_full()
                 .max_w(px(960.0))
                 .px_6()
-                .pb_4()
+                .pb(px(HOME_SCROLL_END))
                 .pt_3()
                 .flex()
                 .flex_col()
@@ -4066,6 +4253,9 @@ impl Workspace {
             body = body.child(
                 div()
                     .pt(px(ROW_H))
+                    // A section in a scrolling column never shrinks under its cards (they would overflow it and
+                    // the scroll extent would stop short of the last row).
+                    .flex_none()
                     .flex()
                     .flex_col()
                     .gap_3()
@@ -4073,8 +4263,8 @@ impl Workspace {
                     .child(grid),
             );
         }
-        // ENV_COLOUR_R1 §5.6: one grid gap of scroll room under the last row, so the status bar never clips it.
-        body = body.child(div().h(px(12.0)).flex_none());
+        // ENV_COLOUR_R1 §5.6, APP_REVIEW_R1 #9: scroll room under the last row, so the status bar never clips it.
+        body = body.child(div().h(px(HOME_SCROLL_END)).flex_none());
 
         self.home_frame(body.into_any_element(), total, focused, &f, cx)
             .into_any_element()
@@ -4131,6 +4321,10 @@ impl Workspace {
                     .child(
                         div()
                             .id("home-search")
+                            .tooltip(crate::files_panel::tip(
+                                "Search saved sessions by name, address, user, folder or environment",
+                                &[],
+                            ))
                             .on_key_down(cx.listener(Self::filter_key))
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -4640,6 +4834,10 @@ impl Workspace {
             {
                 Some("Select a saved session first")
             }
+            // APP_REVIEW_R1 #11: Files needs a focused SSH pane; an open panel can still be closed.
+            "a-files" if self.focused_ssh_target(cx).is_none() && !self.dock_visible(cx) => {
+                Some(command_bar::FILES_NEEDS_SSH)
+            }
             _ => None,
         }
     }
@@ -4997,7 +5195,7 @@ impl Workspace {
             MenuTarget::Menu(which) => {
                 let which = *which;
                 let name = crate::palette::MENUS.get(which).copied().unwrap_or("");
-                // Pane-scoped commands act on the focused pane: say which one (Fable DES-006 Q7).
+                // Pane-scoped commands act on the focused pane: say which one (DES-006 Q7).
                 if name == "Pane"
                     && let Some(Tab::Terminal(t)) = self.tabs.get(self.active)
                 {
@@ -5357,6 +5555,37 @@ impl Workspace {
         self.open_palette_with(PALETTE_PLACEHOLDER, "", window, cx)
     }
 
+    /// The open-tab list (APP_REVIEW_R1 #6): the palette restricted to open tabs, every one of them in tab-bar
+    /// order, the current tab selected. Enter or a click switches to the tab; Esc closes it.
+    fn open_tab_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette_with("Filter open tabs", "", window, cx);
+        let current = self
+            .tab_list_rows(cx)
+            .iter()
+            .position(|t| t.index == self.active);
+        if let Some(p) = self.palette.as_mut() {
+            p.tabs_only = true;
+            p.selected = current.or(Some(0)).filter(|_| self.tabs.len() > 1);
+        }
+        cx.notify();
+    }
+
+    /// Every open tab but Hosts, for the open-tab list (the current one included).
+    fn tab_list_rows(&self, cx: &App) -> Vec<crate::palette::TabRow> {
+        self.tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !matches!(t, Tab::Home))
+            .map(|(i, t)| crate::palette::TabRow {
+                index: i,
+                title: self.tab_title(t, cx),
+                host: self.tab_host(t, cx),
+                env: self.tab_env(t, cx),
+                recency: 0,
+            })
+            .collect()
+    }
+
     /// Opens the one box (UI_SPEC §3.2, §6: ⌘K / Ctrl+Shift+K) with a placeholder and optional starting text.
     fn open_palette_with(
         &mut self,
@@ -5386,12 +5615,19 @@ impl Workspace {
             },
         ));
         let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
-        self.palette = Some(PaletteState { input, selected });
+        self.palette = Some(PaletteState {
+            input,
+            selected,
+            tabs_only: false,
+        });
         cx.notify();
     }
 
     /// Ranked palette rows for `query` and the number that matched (see `palette::items`).
     fn palette_items(&self, query: &str, cx: &App) -> (Vec<PaletteItem>, usize) {
+        if self.palette.as_ref().is_some_and(|p| p.tabs_only) {
+            return crate::palette::tab_inventory(query, &self.tab_list_rows(cx));
+        }
         let tabs = self.palette_tabs(cx);
         let hosts: Vec<&Entry> = self
             .store
@@ -5522,7 +5758,8 @@ impl Workspace {
             .max_h(px(440.0))
             .overflow_hidden();
         // A typed destination that doesn't parse says why, where the connect row would be.
-        if crate::palette::looks_like_connect(&query)
+        if !p.tabs_only
+            && crate::palette::looks_like_connect(&query)
             && let Err(e) = connect::parse(&query)
         {
             list = list.child(
@@ -5653,7 +5890,7 @@ impl Workspace {
                             .child(label),
                     )
                     .when(pane_count > 1, |d| d.child(count_chip(pane_count)))
-                    // An open host focuses its tab: say so (Fable R3 P1).
+                    // An open host focuses its tab: say so (design review R3 P1).
                     .when(open, |d| {
                         d.child(
                             div()
@@ -5691,7 +5928,11 @@ impl Workspace {
                     .px(px(14.0))
                     .py_2()
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child("Nothing matches. Type user@host to connect."),
+                    .child(if p.tabs_only {
+                        "No open tab matches."
+                    } else {
+                        "Nothing matches. Type user@host to connect."
+                    }),
             );
         }
         // R3 P3/P8: hints say only what the keys do now, capitalised like the status bar.
@@ -6005,7 +6246,7 @@ mod tests {
     #[test]
     fn a_split_tab_carries_its_most_severe_environment() {
         let envs = |v: &[Option<&str>]| v.iter().map(|e| e.map(str::to_string)).collect::<Vec<_>>();
-        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (Fable PREMIUM_R3 T2).
+        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (PREMIUM_R3 T2).
         assert_eq!(
             most_severe_env(envs(&[Some("lab"), Some("prod")]).into_iter()).as_deref(),
             Some("prod")
@@ -6022,6 +6263,25 @@ mod tests {
         assert_eq!(
             most_severe_env(envs(&[Some("production")]).into_iter()).as_deref(),
             Some("production")
+        );
+    }
+
+    #[test]
+    fn files_take_the_environment_of_their_own_pane_not_the_tab() {
+        // APP_REVIEW_R1 #1: the tab's environment is the most severe across its panes, which is right for the tab bar
+        // and wrong for one pane's Files connection.
+        let src = code(include_str!("workspace.rs"));
+        let start = src
+            .find("fn ensure_files_for(")
+            .expect("ensure_files_for exists");
+        let body = &src[start..start + src[start..].find("\n    }\n").expect("end of fn")];
+        assert!(
+            !body.contains("tab_env("),
+            "Files must not use the tab's aggregate environment"
+        );
+        assert!(
+            body.contains("session_env(p.session"),
+            "Files use the matching pane's own session"
         );
     }
 

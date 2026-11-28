@@ -1,8 +1,8 @@
 # MyXterm Performance Budget
 
-Status: **APPROVED 2026-11-27** under the owner's autonomy grant (see `docs/ACCESS_STATUS.md` → Decisions). Changing a target requires an ADR with measurements.
-Source: Fable review PERF-001 (`docs/reviews/performance/FABLE_PERF_REVIEW_R1.md`, §3 has full methodology per row)
-+ Claude assessment below. Nothing here is measured yet. Measured baselines replace "target" columns after M02.
+Status: **APPROVED 2026-11-27** (maintainer decision). Changing a target requires an ADR with measurements.
+Source: design review PERF-001 (§3 has full methodology per row)
++ the assessment below. Nothing here is measured yet. Measured baselines replace "target" columns after M02.
 
 "Target" = goal. "Fail" = blocks a release. Relative targets are measured on the same machine, same day.
 
@@ -33,6 +33,8 @@ Source: Fable review PERF-001 (`docs/reviews/performance/FABLE_PERF_REVIEW_R1.md
 | Scrollback per 100k lines | ≤ 25 MB (stretch ≤ 10 MB compressed cold tier) | > 60 MB |
 | Session filter per keystroke, 10k sessions | p50 ≤ 3 ms · p99 ≤ 10 ms, same frame | p99 > 16 ms |
 | Session tree load 10k (off main thread) | ≤ 30 ms | > 100 ms |
+| Vault unlock: one Argon2id derivation, worker thread (proposed; `VAULT_KDF.md`) | ≥ 500 ms by design, ≤ 1.5 s on the dev host | any time on the UI thread |
+| Vault payload decrypt per credential release, 1 MiB vault (proposed) | ≤ 2 ms, off the UI thread | > 10 ms |
 | Frame build+submit under streaming | p50 ≤ 3 ms · p99 ≤ 8.3 ms · ≤ 0.5 % frames > 16.7 ms | p99 > 16.7 ms |
 | Throughput local `cat` 1 GB | ≥ 0.8× Alacritty (floors: Linux 100, macOS 60, Win 20 MB/s) | < 0.5× |
 | Parser-only | ≥ 400 MB/s ASCII · 120 MB/s SGR-dense · 100 MB/s CJK | −30 % |
@@ -44,9 +46,9 @@ Source: Fable review PERF-001 (`docs/reviews/performance/FABLE_PERF_REVIEW_R1.md
 | Heap allocations per steady-state frame and per parsed byte | **0** | any |
 
 NOGPU: starts on all 3 OSes · typing frames ≤ 16 ms p99 (fail > 33 ms) · idle ≤ 0.2 %.
-Secondary rows (new tab ≤ 30 ms, SSH connect overhead ≤ 30 ms CPU, resize with 100k scrollback ≤ 16 ms, RDP 1080p ≥ 30 fps ≤ 25 % core): see Fable §3.3.
+Secondary rows (new tab ≤ 30 ms, SSH connect overhead ≤ 30 ms CPU, resize with 100k scrollback ≤ 16 ms, RDP 1080p ≥ 30 fps ≤ 25 % core): see PERF-001 §3.3.
 
-## The rules that get us there (summary; details Fable §4)
+## The rules that get us there (summary; details PERF-001 §4)
 1. **Event-driven, vsync-paced frames** — first damage after quiet draws immediately; ≤ 1 frame/refresh; background tabs parse but never shape/render; occluded windows present nothing.
 2. **Per-row damage + cached shaped rows**; ASCII bypasses the shaper; procedural box-drawing; glyph atlas prewarmed for ASCII.
 3. **Parser fast path**: SIMD scan for control bytes, bulk-insert ASCII runs, `simdutf8`; reader and parser are the same task, reusable 1 MiB buffer; parser yields every 64 KiB / 2 ms when the renderer waits.
@@ -58,20 +60,20 @@ Secondary rows (new tab ≤ 30 ms, SSH connect overhead ≤ 30 ms CPU, resize wi
 9. **Session filter = in-memory fuzzy index**; SQLite FTS5 only for notes/history/logs.
 10. **Build**: `lto=fat`, `codegen-units=1`, `opt-level=3`, line-table debuginfo split, **`panic=unwind`** (one bad task costs one tab, not 100), x86-64-v2 baseline + runtime SIMD dispatch, mimalloc (measured), PGO before releases, BOLT on Linux if it pays.
 
-## CI gates (Fable §5.2)
+## CI gates (PERF-001 §5.2)
 Hard per-PR (deterministic): iai-callgrind instruction counts (> 3 % fail), allocation counters (any increase on zero-alloc paths), binary size (> +1 % / +300 KiB), headless peak RSS (> 8 %), idle frames/wakeups (any frame), VT conformance.
 Soft per-PR: same-job interleaved A/B criterion runs, fail at median ratio > 1.15 with p < 0.01.
 Not on hosted runners: real latency, frame times, cold start, power → local Mac trace + Typometer now; perf lab later (**owner gate — costs money**).
 
-## Claude assessment of PERF-001 (Claude's own analysis, not Fable's)
-| Fable point | Assessment | Action |
+## Assessment of PERF-001
+| Review point | Assessment | Action |
 |---|---|---|
-| Rank B (GPUI native) > D (Qt) > A (Tauri) > C | **Agree**, conditional on the bake-off. C struck. | M02 cards updated to P0–P5 + Fable's decision gates. |
+| Rank B (GPUI native) > D (Qt) > A (Tauri) > C | **Agree**, conditional on the bake-off. C struck. | M02 cards updated to P0–P5 + the review's decision gates. |
 | Approve numbers first | Agree | Owner question below. |
 | Throughput least important | Agree; parity with Alacritty is enough | Weighted in table order. |
 | russh + per-session OpenSSH fallback, no ControlMaster | Agree (matches T2.4 intent) | T2.4/T6.1 wording updated. |
 | FTS5 wrong for session filter | Agree | T7.1 updated. |
-| `panic=unwind` | Agree — my CLAUDE.md said abort | CLAUDE.md fixed. |
+| `panic=unwind` | Agree — the engineering rules said abort | Engineering rules fixed. |
 | portable-pty thread-per-PTY | Agree; reactor on Unix, bundled ConPTY/OpenConsole on Windows | T5.1 updated. |
 | License decides deps | Apache-2.0 recommended: enterprise-friendly, all planned core deps (alacritty_terminal, GPUI crate, russh, IronRDP) are compatible; we don't need GPL Zed app crates | Owner decision. |
 | Six targets ≠ six perf tiers | Agree: 3 tier-1, 3 tier-2 | Reflected above. |

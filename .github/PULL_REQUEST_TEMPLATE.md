@@ -14,6 +14,6 @@
 - Before / after screenshots: dark ☐ · light ☐ · small screen (1280×800 or less) ☐, **synthetic data only**
 - Keyboard-only path ☐ · focus behaviour ☐ · screen reader ☐ · empty/loading/error states ☐
 - Visual-regression results ☐ (changed baselines need a human review)
-- Fable review (link) if this is a significant UI change
+- Design review (link) if this is a significant UI change
 
 ## Benchmarks / notes

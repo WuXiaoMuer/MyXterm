@@ -16,7 +16,7 @@
 //! Security (REG-025, untrusted input): never panics; lines over [`MAX_LINE_BYTES`] are ignored; hosts and users are
 //! validated (no empty values, control characters, or leading `-` that ssh would read as an option). Passwords are
 //! never imported: MobaXterm keeps them encrypted in other sections (`[Passwords]`, `[Credentials]`), which this
-//! parser doesn't read, and nothing here tries to decrypt anything (CLAUDE.md §5).
+//! parser doesn't read, and nothing here tries to decrypt anything (ENGINEERING_RULES §5).
 
 use crate::{Entry, Origin};
 use std::collections::{BTreeMap, HashSet};

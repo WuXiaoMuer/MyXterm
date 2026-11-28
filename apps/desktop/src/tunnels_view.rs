@@ -26,7 +26,7 @@ struct Form {
     target_host: Entity<TextInput>,
     target_port: Entity<TextInput>,
     destination: Entity<TextInput>,
-    /// Search over saved SSH sessions for the carrier (Fable UI R2: no chip wall, no preselection).
+    /// Search over saved SSH sessions for the carrier (UI review R2: no chip wall, no preselection).
     carrier_query: Entity<TextInput>,
     /// The user chose an explicit user@host instead of a saved session.
     other: bool,

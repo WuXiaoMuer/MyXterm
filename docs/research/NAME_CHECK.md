@@ -9,7 +9,7 @@ Date: 2026-11-27 (T0.2). Not legal advice; a trademark attorney should confirm b
 - **"xterm"** is the decades-old, MIT-licensed X11 terminal emulator; the word is widely used descriptively (xterm.js, xterm-256color). It's a weak, shared element.
 - `myxterm.org` is registered by the owner (2026-11-27).
 
-## Risk assessment (Claude's, not legal advice)
+## Risk assessment (not legal advice)
 **Low to moderate.** The distinguishing parts differ ("My" vs "Moba"), and "xterm" is generic. But the two marks share structure, length and the same goods,
 and MyXterm is positioned as a MobaXterm alternative, which is the classic setup for a likelihood-of-confusion complaint.
 
