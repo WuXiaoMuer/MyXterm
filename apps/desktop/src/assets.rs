@@ -49,6 +49,7 @@ icons!(
     "import",
     "info",
     "key",
+    "keyboard",
     "link",
     "maximize",
     "list",
