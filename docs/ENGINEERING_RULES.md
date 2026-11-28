@@ -62,20 +62,20 @@ approval. Disagreement is settled with a prototype, benchmark or test (max two r
 in an ADR (`docs/architecture/adr/`). Never put secrets, real hostnames, customer data or private keys into a review.
 
 ## §7 How a change is made
-1. Read `docs/PROJECT_STATUS.md` and `docs/NEXT_ACTIONS.md`.
+1. Read `docs/PROJECT_STATUS.md` and the maintainer's task list.
 2. `git status`, recent log, CI state. Re-run the baseline tests for the area you touch.
 3. One increment at a time: the smallest complete production-quality change; tests first where practical.
 4. Gate: build + tests + clippy/fmt + perf benchmarks for touched hot paths + security self-review (`scripts/gate.sh`).
 5. Update status files, `features.toml`/`bugs.toml`, changelog; commit on a feature branch; push; check CI.
-6. Write the next action in `docs/NEXT_ACTIONS.md`.
+6. Write the next action in the maintainer's task list.
 
 If a test fails: stop, find the root cause, fix, re-run the affected regression tests. Never disable or skip tests to go green.
 
 ## §8 Owner decisions
 Only the owner decides: repo name/visibility or making anything public · license · installing system-level software · anything
 costing money (CI minutes beyond the free tier, certificates, developer accounts) · touching real production hosts ·
-deleting/rewriting history · signing keys. Everything else is decided by the maintainer and documented (`docs/ACCESS_STATUS.md`
-→ Decisions, ADRs in `docs/architecture/adr/`).
+deleting/rewriting history · signing keys. Everything else is decided by the maintainer and documented (the maintainer's decision log,
+ADRs in `docs/architecture/adr/`).
 
 ## §9 Git
 Branches `feature/…`, `fix/…`, `perf/…`, `security/…`. Conventional commits with IDs: `feat(ssh): host-key store [SSH-004]`.
@@ -86,7 +86,7 @@ Never fabricate test results, benchmarks, CI runs, reviews, platform verificatio
 Untested platform = "not verified". Unmeasured target = "proposed". Progress % only computed from `features.toml`.
 
 ## §11 Environment
-Dev host, toolchain and verification setup: `docs/ENVIRONMENT.md`, `docs/ACCESS_STATUS.md`. Windows/Linux verification runs on
+Dev host, toolchain and verification setup: the maintainer's notes. Windows/Linux verification runs on
 GitHub Actions and Docker/VMs.
 
 # Coding standards and mechanics

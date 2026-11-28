@@ -1,6 +1,6 @@
-# CI on macOS + Windows. Private repo: macOS minutes count x10 and Windows x2 (docs/ACCESS_STATUS.md), so this runs
+# CI on macOS + Windows. Private repo: macOS minutes count x10 and Windows x2 (maintainer decision), so this runs
 # only when Rust code changes on main or a ci/** branch, on PRs labelled `full-ci`, or on demand.
-# Minutes trade-off (ACCESS_STATUS decision 13): macOS runs the full gate (clippy, every test, the app bundle). Windows runs
+# Minutes trade-off (decision 13): macOS runs the full gate (clippy, every test, the app bundle). Windows runs
 # clippy for the whole workspace and the tests of every crate except the GPUI app (whose tests are platform-neutral
 # logic, run on Linux and macOS), then builds the app and launch-checks it.
 # Builds use the `fast` profile (no LTO, 16 CGUs); the shipping `release` profile runs only in release.yml.

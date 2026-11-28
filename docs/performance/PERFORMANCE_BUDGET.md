@@ -1,6 +1,6 @@
 # MyXterm Performance Budget
 
-Status: **APPROVED 2026-11-27** (see `docs/ACCESS_STATUS.md` → Decisions). Changing a target requires an ADR with measurements.
+Status: **APPROVED 2026-11-27** (maintainer decision). Changing a target requires an ADR with measurements.
 Source: design review PERF-001 (§3 has full methodology per row)
 + the assessment below. Nothing here is measured yet. Measured baselines replace "target" columns after M02.
 

@@ -1,9 +1,9 @@
 # Gap analysis: MobaXterm parity, competitors, user requests, 2-week plan
 
 - **Date:** 2026-11-27. Product-analyst pass. Desk research, no build or run.
-- **Inputs:** `docs/ENGINEERING_RULES.md`, `ROADMAP.md`, `docs/research/{MOBAXTERM_FEATURE_MATRIX, COMPETITIVE_ANALYSIS, USER_PAIN_POINTS, MOBAXTERM_BUG_DATABASE, PLATFORM_GAPS}.md`, `docs/design/UI_SPEC.md`, `CHANGELOG.md`, `docs/NEXT_ACTIONS.md`, and `git log` up to `bdfa64d` (vault merge).
+- **Inputs:** `docs/ENGINEERING_RULES.md`, `ROADMAP.md`, `docs/research/{MOBAXTERM_FEATURE_MATRIX, COMPETITIVE_ANALYSIS, USER_PAIN_POINTS, MOBAXTERM_BUG_DATABASE, PLATFORM_GAPS}.md`, `docs/design/UI_SPEC.md`, `CHANGELOG.md`, the maintainer's task list, and `git log` up to `bdfa64d` (vault merge).
 - **Status source:** `docs/features.toml` as of `bdfa64d`: 180 features, **0 implemented/verified, 23 partial, 157 planned**. So no row below says "done". **Missing** means there is no features.toml row.
-- **Not a decision.** Tier changes and new IDs are proposals. The lead decides them and records them in `docs/ACCESS_STATUS.md` → Decisions. features.toml was not edited.
+- **Not a decision.** Tier changes and new IDs are proposals. The lead decides them and records them in the maintainer's decision log. features.toml was not edited.
 
 ## 0. Legend and sources
 
@@ -316,7 +316,7 @@ Requests are from `USER_PAIN_POINTS.md` "Top requested features" (sources there)
 | WP-0.2 | Split `workspace.rs` into `workspace/{mod,sidebar,tabs,home,menus}.rs`, behaviour unchanged | Lets WP-A, WP-B and WP-G work in parallel |
 | WP-0.3 | Add two extension points with no behaviour change: `InputRouter` hook in `terminal_view.rs` (key/paste → router → sink[s]) and a `ByteBackend` trait in `crates/terminal` (PTY today; serial/telnet/russh channels later) | WP-B and WP-F then add files and don't edit the core |
 | WP-0.4 | Add `Kind::{Serial, Telnet}` + `serial: Option<SerialOptions>`, `telnet: Option<TelnetOptions>` to `crates/sessions` `Entry` | WP-F and WP-G would otherwise both edit `Entry` |
-| WP-0.5 | Rule: only the lead edits `docs/features.toml`, `CHANGELOG.md`, `docs/NEXT_ACTIONS.md`, `docs/PROJECT_STATUS.md` and workspace `Cargo.toml` members. Work packages put status deltas in the PR body | Removes the most frequent merge conflicts |
+| WP-0.5 | Rule: only the lead edits `docs/features.toml`, `CHANGELOG.md`, the maintainer's task list, `docs/PROJECT_STATUS.md` and workspace `Cargo.toml` members. Work packages put status deltas in the PR body | Removes the most frequent merge conflicts |
 
 ### 4.1 Work packages
 **Review gate** marks ENGINEERING_RULES §6: **M** = mandatory gate area (SSH, SFTP/transfer, vault, UI design, threat model, terminal engine); **L** = UI-design gate, light review of screenshots and flow.

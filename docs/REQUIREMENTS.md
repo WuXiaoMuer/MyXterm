@@ -37,7 +37,7 @@ if the schedule slips. Wave 1 must be verified on all three platforms before wav
 | Speed | Every row of PERFORMANCE_BUDGET (approved); perf CI gates | `docs/performance/PERFORMANCE_BUDGET.md` |
 | Security | ENGINEERING_RULES §5 rules; threat model (T13.1); REG-014/022/025/026–057 security requirements; no plaintext secrets ever | ENGINEERING_RULES, bugs.toml |
 | Safety | UI_SPEC §5 production policy, release-gating test suite; step-count floors (UI_SPEC §11) | UI_SPEC |
-| Accessibility | WCAG 2.2 AA by analogy; UI_SPEC §12 pass/fail flows; v1.0 macOS VoiceOver; Windows/Linux in v1.x | UI_SPEC, ACCESS_STATUS |
+| Accessibility | WCAG 2.2 AA by analogy; UI_SPEC §12 pass/fail flows; v1.0 macOS VoiceOver; Windows/Linux in v1.x | UI_SPEC, maintainer decision log |
 | Privacy | zero network calls a user didn't ask for (fresh install, undecided update consent, offline mode) | UPDATE_SYSTEM.md |
 | Platforms | tier-1: macOS arm64, Windows x64, Linux x64 (Wayland + X11); tier-2 build+functional: macOS x64, Windows arm64, Linux arm64 | PERFORMANCE_BUDGET |
 | No caps | no limits on sessions, tunnels, macros or anything else (MobaXterm Home caps at 12/2/4) | MOBAXTERM_FEATURE_MATRIX |
