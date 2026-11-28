@@ -89,20 +89,41 @@ mirror configured + unreachable → no public fallback · redirect outside allow
   URLs).
 - **Client**: a small blocking HTTP/1.1 client over rustls (aws-lc-rs, OS trust store through rustls-platform-verifier, no
   pinning) on a worker thread started only for a check or a download; DNS bounded by the same 10 s deadline. Proxy: `HTTPS_PROXY`
-  / `ALL_PROXY` / `NO_PROXY`, else macOS `scutil --proxy` or the Windows per-user Internet Settings; HTTP CONNECT only. PAC/WPAD
-  and SOCKS are not supported (use a mirror or `HTTPS_PROXY`); a 407 is reported, never prompted for.
+  / `ALL_PROXY` / `NO_PROXY`, else macOS `scutil --proxy` or the Windows per-user Internet Settings; HTTP CONNECT only. SOCKS,
+  `https://` and credentialed proxies and PAC are **refused with the reason, never replaced by a direct connection**; Windows
+  "Automatically detect settings" (WPAD) is not evaluated; a 407 is reported, never prompted for. Downloads have a time budget
+  (2 min + 1 s per 32 KiB) on top of the 30 s idle limit.
+- **Download source** is decided from the policy in force when the download starts (never from where the offer was found):
+  with a mirror configured, the mirror's folder or nothing; otherwise only `https://github.com/adramelech/MyXterm/releases/download/…`.
+- **Policy** fails closed: unreadable, oversized, not TOML, an unknown `[updates]` key or an invalid value → updates off, with the
+  reason. macOS/Linux: the file and its folder must be root-owned and not group/world-writable, else ignored with a notice.
+  Windows: `HKLM\SOFTWARE\Policies\MyXterm\Updates` only; a `%ProgramData%` file is ignored with a notice.
+- **Replay**: the newest signing date seen is remembered; an older signed file from any source is refused ("older information"),
+  never offered.
 - **Package kind**: the compile-time marker `MYXTERM_PACKAGE` wins when a build sets it (distro and Flatpak builds); the
   official release workflow builds one binary per OS and packs it several ways, so official builds are told apart by
   location: `$APPIMAGE`, dpkg's database, `/usr/…`, `%ProgramFiles%` (MSI), the portable marker, a `.app` bundle.
 - **Swap**: journaled. Files: copy/hard-link the old one to a backup, then rename the new one over it (atomic). Folders
   (`.app`): atomic exchange (`renamex_np(RENAME_SWAP)` / `renameat2(RENAME_EXCHANGE)` through rustix, safe API), so the install
   path always holds one whole version. An uncommitted swap is always rolled back at the next start (never rolled forward).
-  Unix swaps at quit in-process; Windows uses the helper (`myxterm --apply-update <job>`, a copy of the new exe, waits until
-  the old exe can be opened exclusively).
+  Unix swaps at quit in-process. Windows runs every swap (install, rollback, revert) in a helper after the app has exited
+  (`myxterm --apply-update <updates>/helper/job.json`, Windows only, from a copy of the new exe for an install or of the current
+  one for going back; the copy is opened write-locked and checked against its source before it is started). Going back copies
+  the kept version (never moves it) and removes nothing before the swap commits, so a failed attempt can be retried.
+- **MSI**: a checked helper copy (`--install-msi`) waits for the app to exit, opens the MSI write- and delete-locked, checks
+  size and SHA-256 (passed on the command line from the verified metadata) through that handle, and runs
+  `%SystemRoot%\System32\msiexec.exe /i` while holding it. A read-only folder outside Program Files is not an MSI install.
 - **Snapshot** = copies of `sessions.toml` and `settings.toml`, taken by the old version at quit before the swap; restored on
-  rollback (two failed starts; "started" = first frame + 10 s) and on user revert (14 days).
-- **Key rotation state** (the highest accepted root-signed rotation) is persisted so the replaced release key is never trusted
-  again by that client.
+  rollback and on user revert (14 days); the files a restore replaces are kept as `snapshot/<version>-replaced` for 14 days.
+- **Failed start** = a start of the new version that neither reached "started" (first frame + 10 s) nor quit cleanly; only the
+  instance holding `updates/instance.lock` (an OS file lock) counts. Two failed starts → rollback. A rolled-back version is
+  shown as "failed to start on this computer · Try again"; a security release among them keeps the indicator.
+- **Key rotation state** (the highest accepted root-signed rotation, with the statement and its root signature) is persisted in
+  its own `keys.json` from every verified check, re-verified against the compiled-in root key on use; a damaged record fails
+  closed (only metadata carrying a root-signed rotation is accepted, and the record is re-learnt from it).
+- **AppImage**: `$APPIMAGE` is used only when this executable runs from inside `$APPDIR`.
 - **Not yet built**: the build-age notice (needs a build date baked into release builds), rate limit for downloads,
   "installed by Homebrew/WinGet" detection, the "Activity" log of the last 20 update events, the pre-swap snapshot taken by a
-  helper for 10k-session stores, OS code signing (owner gate).
+  helper for 10k-session stores, OS code signing (owner gate), "no check while the OS reports no network" (the offline flag is
+  always false today), a quiet notice for endless network failures or 30+ days without a verified check, Windows updates of
+  sub-folders and removed files (the zip's top-level files only), macOS quarantine/code-signature checks of the new bundle.

@@ -36,8 +36,10 @@ places; keep `release.key` where you sign releases.
 ## 2. Put the public keys in the repository
 
 Replace the placeholder text of `crates/update/keys/root.pub` and `crates/update/keys/release.pub` with the two lines
-of each `.pub` file (the files may keep `#` comment lines above them). Commit through a PR as usual. From that
-build on, the app:
+of each `.pub` file (the files may keep `#` comment lines above them). Commit through a PR as usual; that PR needs
+the **`update-keys` label** (CI job "Update trust anchors need the update-keys label" fails without it, and
+CODEOWNERS requires the owner's review of `crates/update/keys/`, `keys.rs`, `verify.rs`, `source.rs` and both update
+workflows). The same applies to any later change of these files or of `RELEASE_KEY_SEQ`. From that build on, the app:
 - verifies `latest.json` against `release.pub`, and rotation statements against `root.pub`;
 - shows both fingerprints on the Updates page (Signing keys). Publish the same fingerprints on the website and in
   the release notes so users can compare them.
@@ -49,13 +51,23 @@ checks that the app trusts exactly what the files hold.
 
 `release-build.yml` attaches an **unsigned** `latest.json` to every draft release (and as a workflow artifact on
 manual runs). It lists every package with its URL, SHA-256 and size, and expires 120 days after the build. Apps
-ignore it until `latest.json.minisig` exists next to it.
+ignore it until `latest.json.minisig` exists next to it. The same workflow records **build provenance** for every
+package (GitHub artifact attestations, Sigstore): proof that the file was built by `release-build.yml` in this
+repository at that tag. `latest.json` itself is written by a job with a read-only token and attached by a separate
+job that builds nothing.
 
 **Recommended: sign offline (one manual step per release).**
 
 ```sh
-gh release download v0.5.0 --repo adramelech/MyXterm --pattern latest.json --pattern SHA256SUMS
-# Check what you sign: every target's sha256 must match SHA256SUMS (the files CI built).
+mkdir v0.5.0 && cd v0.5.0
+gh release download v0.5.0 --repo adramelech/MyXterm      # every package, SHA256SUMS and latest.json
+# Check what you sign: each package was built by release-build.yml at this tag ...
+for f in myxterm* MyXterm*; do
+  gh attestation verify "$f" --repo adramelech/MyXterm \
+    --signer-workflow adramelech/MyXterm/.github/workflows/release-build.yml --source-ref refs/tags/v0.5.0
+done
+# ... and latest.json names exactly these files with their SHA-256 and size, version 0.5.0, this tag's URLs.
+# (update-sign.yml's prepare job does these checks automatically; run it without the secrets to get the report.)
 minisign -S -s ~/myxterm-keys/release.key -m latest.json -t "myxterm latest.json v0.5.0"
 minisign -V -p crates/update/keys/release.pub -m latest.json      # verify before uploading
 gh release upload v0.5.0 latest.json.minisig --repo adramelech/MyXterm
@@ -66,11 +78,20 @@ a pre-release); clients with "Include preview builds" on read the newest release
 pre-release tag (`v1.3.0-rc.1`) produces `"channel": "preview"`, a plain one `"stable"`.
 
 **Fallback: sign in CI** (`.github/workflows/update-sign.yml`, started by hand with the tag). It has no build steps
-and no third-party actions; it cross-checks every target hash against `SHA256SUMS`, signs with minisign from the
-Ubuntu archive, verifies with the committed `release.pub`, and uploads `latest.json.minisig`. To enable it:
+and no third-party actions besides checkout. Its `prepare` job (no secrets) verifies every package's build
+provenance, checks that `latest.json` names exactly those files with their real SHA-256 and size, that its version
+equals the tag, its channel matches it, every URL is a file of this tag's release and its dates are sane, and writes
+all of it, **with the SHA-256 of `latest.json`**, to the run's summary. The `sign` job then waits for your approval
+in the `update-signing` environment: **read the summary before approving.** It signs only a `latest.json` with that
+digest, with minisign from the Ubuntu archive, verifies with the committed `release.pub`, and uploads
+`latest.json.minisig`. To enable it (all three are requirements, not suggestions):
 1. Settings → Environments → New environment `update-signing`; add yourself as a **required reviewer** (every run
-   then waits for your approval) and limit it to protected branches/tags.
-2. Settings → Secrets and variables → Actions → in that environment, add
+   then waits for your approval), and under "Deployment branches and tags" choose **Selected** and allow only
+   `main` and the tag pattern `v*`. Without this restriction a run from any branch a collaborator pushes can ask
+   for the secrets (fork pull requests never get secrets; accounts with write access do).
+2. Add the secrets **to that environment**, not to the repository (Settings → Environments → `update-signing` →
+   Environment secrets). A repository secret is readable by every workflow run on any branch; an environment secret
+   only by jobs the reviewer approved:
    - `UPDATE_SIGNING_KEY`: the full text of `release.key`,
    - `UPDATE_SIGNING_PASSWORD`: its password.
 3. Actions → update-sign → Run workflow → tag `v0.5.0`.
@@ -86,10 +107,19 @@ MyXterm-Update`) from `github.com`, following redirects only to `objects.githubu
 read first. Downloads come from the same hosts.
 
 Organisations can serve the identical signed files from a mirror: `[updates] mirrors = ["https://mirror.corp/myxterm/"]`
-in the machine policy file (macOS `/Library/Application Support/MyXterm/policy.toml`, Windows
-`%ProgramData%\MyXterm\policy.toml`, Linux `/etc/myxterm/policy.toml`). The mirror folder holds `latest.json`,
+in the machine policy file (macOS `/Library/Application Support/MyXterm/policy.toml`, Linux `/etc/myxterm/policy.toml`;
+the file and its folder must be **owned by root and not writable by group or others**, or the file is ignored with a
+notice on the Updates page). On Windows the policy is read from the registry, `HKLM\SOFTWARE\Policies\MyXterm\Updates`
+(what Group Policy writes; only administrators can change it): `Mirrors` (multi-string, or one string separated by
+`;`), `Checks` (string), `AllowPreviews` (DWORD 0/1), `Contact` (string). A `%ProgramData%\MyXterm\policy.toml` is
+ignored there (standard users can create it) and the Updates page says so. The mirror folder holds `latest.json`,
 `latest.json.minisig` and the package files under their release names. **A configured mirror never falls back to the
-public internet.** Other keys: `checks = "off" | "manual" | "on"`, `allow_previews = false`, `contact = "…"`.
+public internet**, for checks and for downloads (the download address is decided from the policy in force when the
+download starts). Other keys: `checks = "off" | "manual" | "on"`, `allow_previews = false`, `contact = "…"`. **A
+policy that can't be used (unreadable, over 64 KB, not TOML, an unknown key such as `mirror =`, or an invalid
+`checks` value) turns update checks off** with a message naming the problem; it never means "no policy".
+SOCKS, `https://` and password proxies and proxy auto-configuration (PAC) are not supported: a check then fails
+with that reason and never connects directly. Use `HTTPS_PROXY=http://host:port` or a mirror.
 
 ## 5. Rotating the release key (planned)
 
@@ -112,8 +142,12 @@ owner-only): edit the generated file before signing.
 
 - **Release key lost**: rotate (section 5) with the root key. Nothing else changes.
 - **Release key stolen**: rotate at once (section 5), publish an advisory with the old and new fingerprints, and
-  ship a release with the new key compiled in. Until users have seen the rotation, the thief could sign metadata;
-  it can't change the root key, and every download is still checked against the signed SHA-256.
+  ship a release with the new key compiled in. Until a client has seen the rotation, the thief can sign metadata it
+  accepts, **including the SHA-256 of a file of the thief's choosing**: the download check then proves nothing. It
+  can't change the root key, and a client that has seen the rotation (from any check, also one that found nothing
+  new) never trusts the stolen key again. A fresh install of an old build (from before the rotation) trusts the old
+  key until its first check that carries the rotation: keep the statement in `latest.json` for as long as such
+  builds can be downloaded, and remove old builds from download pages.
 - **Root key lost** (both copies): the app can't accept a rotation any more. Ship a new app version with a new root key
   and release key compiled in; users on old versions must update by hand once (announce it on the website and in the
   release notes).

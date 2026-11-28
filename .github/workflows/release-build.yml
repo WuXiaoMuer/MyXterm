@@ -320,6 +320,10 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write      # Sigstore certificate for the build provenance below
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -334,6 +338,11 @@ jobs:
           cat SHA256SUMS
           sha256sum -c SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 8   # Linux 4 + macOS 2 + Windows 2
+      # UPD-001: build provenance for every package. update-sign.yml checks it, so only hashes of files this
+      # workflow built (from this repository, at the release tag) are ever signed into latest.json.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/SHA256SUMS
@@ -376,7 +385,8 @@ jobs:
   # UPD-001: the update metadata of this build, `latest.json` (every artifact with its URL, SHA-256 and size;
   # expires = date + 120 days). UNSIGNED here: the signature comes from the separate, manually started and
   # owner-approved update-sign.yml (docs/release/UPDATE_KEYS.md). Apps only trust signed metadata, so an unsigned
-  # latest.json on a release is inert. Runs after draft-release (when there is one) so it never races its download.
+  # latest.json on a release is inert. This job compiles xtask, so it has a read-only token and keeps no credentials;
+  # attaching the file to the draft release is the next, build-free job.
   update-metadata:
     name: latest.json (unsigned)
     needs: [checksums, draft-release]
@@ -384,9 +394,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -409,10 +421,11 @@ jobs:
           echo "version $ver, tag $tag, channel $channel"
       - name: Release notes (plain text, signed together with the metadata)
         run: |
-          # The annotated tag's message if there is one, else a pointer to the release page.
+          # The annotated tag's message if there is one, else a pointer to the release page. The tag object comes
+          # from the public repository (no token needed).
           notes=""
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            git fetch --quiet --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" || true
+            git fetch --quiet --force "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" || true
             notes=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | head -c 12000)
           fi
           if [[ -z "${notes//[[:space:]]/}" ]]; then
@@ -429,12 +442,29 @@ jobs:
           cat latest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: latest-json
           path: latest.json
-          archive: false
           retention-days: 7
           if-no-files-found: error
+
+  # Attaches latest.json to the draft release: no checkout, no build, the only job here with a write token besides
+  # draft-release.
+  publish-metadata:
+    name: Attach latest.json (unsigned)
+    needs: update-metadata
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latest-json
+          path: meta
       - name: Attach latest.json to the draft release
-        if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" latest.json --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          python3 -I -c 'import json,sys; json.load(open("meta/latest.json"))'
+          gh release upload "$GITHUB_REF_NAME" meta/latest.json --repo "$GITHUB_REPOSITORY" --clobber
