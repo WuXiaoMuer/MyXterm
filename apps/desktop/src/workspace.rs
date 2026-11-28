@@ -2368,6 +2368,11 @@ impl Workspace {
                 .cursor_pointer()
                 .hover(|s| s.bg(c(color::HOVER)))
                 .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx)))
+                // It opens a new local shell, not a copy of the current tab or a host picker: say so.
+                .tooltip(crate::files_panel::tip(
+                    "New local terminal",
+                    crate::platform::keys(&["⌘", "T"], &["Ctrl", "Shift", "T"]),
+                ))
                 .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
         )
         .child(self.tab_bar_tail(window, cx))
