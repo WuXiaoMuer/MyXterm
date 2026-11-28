@@ -6,15 +6,17 @@
 //!
 //! The app treats the helper as untrusted (it relays server data): [`Event::decode`] rejects anything malformed,
 //! and every rect and size is checked again against the framebuffer before use ([`crate::Framebuffer`]).
-//! The password travels once, in [`Command::Connect`], after the helper has started (never argv or environment);
-//! the encoded message is a zeroizing buffer.
+//! The password is never in [`Command::Connect`] (never argv or environment either): the helper asks for it with
+//! [`Event::NeedPassword`] only after the TLS handshake verified the server's certificate (OS trust or pin), and the
+//! app answers once with [`Command::Password`]. So nothing reads a password, typed or from the keychain, before the
+//! certificate decision. The encoded message is a zeroizing buffer.
 
 use myxterm_tlstrust::CertInfo;
 use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
@@ -91,7 +93,7 @@ impl FailKind {
     }
 }
 
-/// What the app asks the helper to connect to. `Debug` never prints the password.
+/// What the app asks the helper to connect to. Holds no password (see [`Command::Password`]).
 #[derive(Clone)]
 pub struct ConnectRequest {
     /// Where the TCP connection goes (the tunnel's loopback end when tunnelled).
@@ -107,10 +109,9 @@ pub struct ConnectRequest {
     pub pin: Option<[u8; 32]>,
     pub username: String,
     pub domain: String,
-    pub password: Zeroizing<String>,
-    /// TLS-only sessions only: put `password` in the Client Info PDU. Off unless a caller sets it explicitly; the
-    /// app never does (the user signs in on the remote logon screen, RDP_EMBED_R1 Q3.2). A TLS-only connect with
-    /// this off sends an empty password whatever `password` holds.
+    /// TLS-only sessions only: ask for a password after TLS and put it in the Client Info PDU. Off unless a caller
+    /// sets it explicitly; the app never does (the user signs in on the remote logon screen, RDP_EMBED_R1 Q3.2). A
+    /// TLS-only connect with this off never asks for a password and sends an empty one.
     pub send_password_without_nla: bool,
 }
 
@@ -123,8 +124,16 @@ impl std::fmt::Debug for ConnectRequest {
             .field("security", &self.security)
             .field("pinned", &self.pin.is_some())
             .field("username", &self.username)
-            .field("password", &"<redacted>")
             .finish()
+    }
+}
+
+/// A password on its way to the helper: zeroized on drop, never printed.
+pub struct SecretText(pub Zeroizing<String>);
+
+impl std::fmt::Debug for SecretText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
     }
 }
 
@@ -173,6 +182,8 @@ pub enum Command {
     },
     /// Hidden tab: ask the server to stop sending graphics; shown again: resume and repaint.
     Visible(bool),
+    /// The answer to [`Event::NeedPassword`]: sent once per connection, only after the helper asked.
+    Password(SecretText),
     Disconnect,
 }
 
@@ -217,6 +228,9 @@ pub enum Event {
     },
     /// Dynamic resize is not available on this server: the pane scales locally.
     ResizeUnavailable,
+    /// The certificate is verified (OS trust or the pin): the helper now needs the password for NLA (or for the
+    /// explicit TLS-only opt-in). The app answers with [`Command::Password`]; no password exists in the helper before.
+    NeedPassword,
 }
 
 pub mod tag {
@@ -231,6 +245,7 @@ pub mod tag {
     pub const SYNC_LOCKS: u8 = 0x16;
     pub const RESIZE: u8 = 0x20;
     pub const VISIBLE: u8 = 0x21;
+    pub const PASSWORD: u8 = 0x17;
     pub const DISCONNECT: u8 = 0x30;
 
     pub const HELLO_ACK: u8 = 0x81;
@@ -244,6 +259,7 @@ pub mod tag {
     pub const FAILED: u8 = 0x89;
     pub const CLOSED: u8 = 0x8A;
     pub const RESIZE_UNAVAILABLE: u8 = 0x8B;
+    pub const NEED_PASSWORD: u8 = 0x8C;
 }
 
 #[derive(Debug)]
@@ -263,7 +279,7 @@ impl From<DecodeError> for io::Error {
     }
 }
 
-/// Little-endian writer into a zeroizing buffer (a Connect carries the password).
+/// Little-endian writer into a zeroizing buffer (a Password command carries a secret).
 pub struct Writer {
     buf: Zeroizing<Vec<u8>>,
 }
@@ -467,7 +483,6 @@ impl Command {
                     .bytes(&r.pin.unwrap_or([0; 32]))
                     .str(&r.username)
                     .str(&r.domain)
-                    .str(&r.password)
                     .bool(r.send_password_without_nla);
                 w.finish()
             }
@@ -516,6 +531,11 @@ impl Command {
                 w.bool(*v);
                 w.finish()
             }
+            Command::Password(p) => {
+                let mut w = Writer::new(PASSWORD);
+                w.str(&p.0);
+                w.finish()
+            }
             Command::Disconnect => Writer::new(DISCONNECT).finish(),
         }
     }
@@ -540,7 +560,6 @@ impl Command {
                 let pin = r.fp()?;
                 let username = r.str()?;
                 let domain = r.str()?;
-                let password = Zeroizing::new(r.str()?);
                 let send_password_without_nla = r.bool()?;
                 Command::Connect(Box::new(ConnectRequest {
                     address_host,
@@ -553,7 +572,6 @@ impl Command {
                     pin: has_pin.then_some(pin),
                     username,
                     domain,
-                    password,
                     send_password_without_nla,
                 }))
             }
@@ -595,6 +613,7 @@ impl Command {
                 scale: r.u16()?,
             },
             tag::VISIBLE => Command::Visible(r.bool()?),
+            tag::PASSWORD => Command::Password(SecretText(Zeroizing::new(r.str()?))),
             tag::DISCONNECT => Command::Disconnect,
             _ => return Err(DecodeError("unknown command")),
         };
@@ -655,6 +674,7 @@ impl Event {
                 w.finish()
             }
             Event::ResizeUnavailable => Writer::new(RESIZE_UNAVAILABLE).finish(),
+            Event::NeedPassword => Writer::new(NEED_PASSWORD).finish(),
         }
     }
 
@@ -694,6 +714,7 @@ impl Event {
             },
             tag::CLOSED => Event::Closed { reason: r.str()? },
             tag::RESIZE_UNAVAILABLE => Event::ResizeUnavailable,
+            tag::NEED_PASSWORD => Event::NeedPassword,
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -796,7 +817,6 @@ mod tests {
             pin: Some([9; 32]),
             username: "alice".into(),
             domain: "LAB".into(),
-            password: Zeroizing::new("s3cret".into()),
             send_password_without_nla: false,
         };
         let all = [
@@ -854,12 +874,21 @@ mod tests {
             pin: None,
             username: "u".into(),
             domain: String::new(),
-            password: Zeroizing::new("hunter2".into()),
             send_password_without_nla: false,
         };
         let text = format!("{:?}", Command::Connect(Box::new(req)));
+        assert!(!text.contains("password"), "{text}");
+        let pw = Command::Password(SecretText(Zeroizing::new("hunter2".into())));
+        let text = format!("{pw:?}");
         assert!(!text.contains("hunter2"), "{text}");
         assert!(text.contains("<redacted>"));
+        // It round-trips intact on the wire.
+        let bytes = pw.encode();
+        let (tag, payload) = frame(&bytes);
+        match Command::decode(tag, &payload).unwrap() {
+            Command::Password(p) => assert_eq!(p.0.as_str(), "hunter2"),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
@@ -899,6 +928,7 @@ mod tests {
                 reason: "bye".into(),
             },
             Event::ResizeUnavailable,
+            Event::NeedPassword,
         ];
         for e in all {
             let bytes = e.encode();

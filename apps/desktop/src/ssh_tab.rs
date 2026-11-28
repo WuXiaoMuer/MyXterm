@@ -17,6 +17,12 @@ fn rejected() -> &'static Mutex<HashSet<String>> {
     R.get_or_init(Mutex::default)
 }
 
+/// A server refused the secret of `id`: it is not released again in this app run until it is rotated (no
+/// automatic retry with a rejected secret).
+pub fn mark_rejected(id: &str) {
+    AppVault.mark_rejected(id);
+}
+
 /// The user rotated or replaced the secret of `id`: it may be released again.
 pub fn clear_rejected(id: &str) {
     rejected()

@@ -47,6 +47,8 @@ use zeroize::Zeroizing;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 /// The whole sign-in (TLS + CredSSP + capability exchange).
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(45);
+/// How long the helper waits for the app's password after asking (a keychain may ask the user first).
+const PASSWORD_TIMEOUT: Duration = Duration::from_secs(120);
 /// Input commands waiting for the session loop.
 const COMMAND_QUEUE: usize = 1024;
 
@@ -191,7 +193,12 @@ async fn run(mut rx: mpsc::Receiver<Command>, out: &mut Out) {
     if let Err(e) = validate(&req) {
         return out.fail(FailKind::Engine, e);
     }
-    match tokio::time::timeout(HANDSHAKE_TIMEOUT + CONNECT_TIMEOUT, connect(&req, out)).await {
+    match tokio::time::timeout(
+        HANDSHAKE_TIMEOUT + CONNECT_TIMEOUT + PASSWORD_TIMEOUT,
+        connect(&req, &mut rx, out),
+    )
+    .await
+    {
         Ok(Ok(Some(session))) => {
             drop(req);
             session_loop(session, &mut rx, out).await;
@@ -273,7 +280,11 @@ fn connector_fail(e: &ConnectorError, security: Security) -> Fail {
 }
 
 /// The full connection sequence. `Ok(None)` = ended with a certificate card (already sent).
-async fn connect(req: &ConnectRequest, out: &mut Out) -> Result<Option<Session>, Fail> {
+async fn connect(
+    req: &ConnectRequest,
+    rx: &mut mpsc::Receiver<Command>,
+    out: &mut Out,
+) -> Result<Option<Session>, Fail> {
     let _ = out.event(&Event::Stage(Stage::Connecting));
     let _ = out.flush();
     let tcp = tokio::time::timeout(
@@ -289,12 +300,8 @@ async fn connect(req: &ConnectRequest, out: &mut Out) -> Result<Option<Session>,
         .map_err(|e| (FailKind::Network, e.to_string()))?;
 
     let nla = req.security == Security::Nla;
-    // TLS-only: the password reaches the Client Info PDU only on an explicit request (RDP_EMBED_R1 Q3.2).
-    let password = if nla || req.send_password_without_nla {
-        req.password.to_string()
-    } else {
-        String::new()
-    };
+    // TLS-only: a password is asked for (and reaches the Client Info PDU) only on an explicit request (Q3.2).
+    let wants_password = nla || req.send_password_without_nla;
     let size = desktop_size(req.width, req.height);
     let config = ironrdp_connector::Config {
         desktop_size: size,
@@ -310,7 +317,8 @@ async fn connect(req: &ConnectRequest, out: &mut Out) -> Result<Option<Session>,
         enable_standard_rdp_security: false,
         credentials: Credentials::UsernamePassword {
             username: req.username.clone(),
-            password,
+            // No password yet: it is asked for after the certificate is verified (see below).
+            password: String::new(),
         },
         domain: (!req.domain.is_empty()).then(|| req.domain.clone()),
         client_build: 0,
@@ -336,7 +344,7 @@ async fn connect(req: &ConnectRequest, out: &mut Out) -> Result<Option<Session>,
         platform: ironrdp_pdu::rdp::capability_sets::MajorPlatformType::UNSPECIFIED,
         hardware_id: None,
         request_data: None,
-        autologon: !req.password.is_empty() && (nla || req.send_password_without_nla),
+        autologon: false,
         enable_audio_playback: false,
         enable_audio_capture: false,
         performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
@@ -408,6 +416,23 @@ async fn connect(req: &ConnectRequest, out: &mut Out) -> Result<Option<Session>,
         )
     })?;
 
+    // The certificate is verified. Only now does the app read the password (typed, or from the keychain), so a
+    // rogue or changed server never causes a keychain read, let alone a send (RDP_EMBED_R1 P-2, review finding).
+    if wants_password {
+        let _ = out.event(&Event::NeedPassword);
+        let _ = out.flush();
+        let password = match wait_for_password(rx).await? {
+            Some(p) => p,
+            None => return Ok(None),
+        };
+        connector.config.credentials = Credentials::UsernamePassword {
+            username: req.username.clone(),
+            password: password.0.to_string(),
+        };
+        connector.config.autologon = !password.0.is_empty();
+        drop(password);
+    }
+
     let upgraded = ironrdp_async::mark_as_upgraded(should_upgrade, &mut connector);
     let mut framed = ironrdp_tokio::TokioFramed::new_with_leftover(tls, leftover);
     let _ = out.event(&Event::Stage(if nla {
@@ -470,6 +495,30 @@ async fn connect(req: &ConnectRequest, out: &mut Out) -> Result<Option<Session>,
         refresh_rect_support,
         suppress_output_support,
     }))
+}
+
+/// Waits for the app's [`Command::Password`]. Input that raced ahead is dropped (nothing is connected yet).
+/// `Ok(None)`: the app disconnected or went away.
+async fn wait_for_password(
+    rx: &mut mpsc::Receiver<Command>,
+) -> Result<Option<myxterm_rdp::proto::SecretText>, Fail> {
+    let wait = async {
+        loop {
+            match rx.recv().await {
+                Some(Command::Password(p)) => return Some(p),
+                Some(Command::Disconnect) | None => return None,
+                Some(_) => {}
+            }
+        }
+    };
+    tokio::time::timeout(PASSWORD_TIMEOUT, wait)
+        .await
+        .map_err(|_| {
+            (
+                FailKind::Engine,
+                "no password arrived from the app".to_string(),
+            )
+        })
 }
 
 /// `subjectPublicKey` of the certificate: what CredSSP binds to (MS-CSSP 3.1.5).

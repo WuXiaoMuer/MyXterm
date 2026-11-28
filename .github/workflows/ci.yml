@@ -123,10 +123,13 @@ jobs:
           # xrdp reads the snakeoil key through the ssl-cert group (Ubuntu's packaging note).
           sudo adduser xrdp ssl-cert
           sudo systemctl restart xrdp
+          # Wait for the listener without connecting to it (a probe connection shows up in xrdp's log as a failed
+          # X.224 Connection Request).
           for i in $(seq 1 30); do
-            if (exec 3<>/dev/tcp/127.0.0.1/3389) 2>/dev/null; then echo "xrdp is listening"; break; fi
+            if ss -ltn | grep -q ':3389 '; then echo "xrdp is listening"; break; fi
             sleep 1
           done
+          systemctl is-active xrdp xrdp-sesman
           xrdp --version || true
           ss -ltnp | grep 3389
       - name: RDP integration test against xrdp

@@ -6,7 +6,7 @@
 //!   the TLS handshake attempt: no CredSSP message leaves the client.
 //! - A pinned certificate is accepted and the client proceeds to CredSSP.
 
-use myxterm_rdp::proto::{ConnectRequest, Event, FailKind, Security};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, SecretText, Security};
 use myxterm_rdp::{Client, Update};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::io::{Read, Write};
@@ -31,7 +31,6 @@ fn request(port: u16, security: Security, pin: Option<[u8; 32]>) -> ConnectReque
         pin,
         username: "tester".into(),
         domain: String::new(),
-        password: Zeroizing::new("not-a-real-password".into()),
         send_password_without_nla: false,
     }
 }
@@ -121,6 +120,13 @@ fn fake_x224(answer: Vec<u8>) -> (u16, std::thread::JoinHandle<u32>) {
     (port, h)
 }
 
+/// The helper asked for the password (it does only after a verified certificate).
+fn asked_password(updates: &[Update]) -> bool {
+    updates
+        .iter()
+        .any(|u| matches!(u, Update::Event(Event::NeedPassword)))
+}
+
 fn failure(updates: &[Update]) -> Option<FailKind> {
     updates.iter().find_map(|u| match u {
         Update::Event(Event::Failed { kind, .. }) => Some(*kind),
@@ -141,6 +147,7 @@ fn nla_session_offers_only_nla_and_refuses_a_tls_only_server() {
     );
     assert_ne!(asked & (PROTOCOL_HYBRID | PROTOCOL_HYBRID_EX), 0);
     assert_eq!(failure(&seen), Some(FailKind::NlaNotOffered), "{seen:?}");
+    assert!(!asked_password(&seen), "{seen:?}");
 }
 
 #[test]
@@ -229,6 +236,10 @@ fn unknown_certificate_stops_before_credssp_and_shows_its_fingerprint() {
     let seen = collect(&client, &rx, is_final);
     let app_bytes = server.join().unwrap();
     assert_eq!(app_bytes, None, "the handshake must fail: no CredSSP bytes");
+    assert!(
+        !asked_password(&seen),
+        "no password is asked for (no keychain read) before the certificate decision: {seen:?}"
+    );
     match seen.iter().find_map(|u| match u {
         Update::Event(Event::CertUntrusted(info)) => Some(info.clone()),
         _ => None,
@@ -254,6 +265,10 @@ fn changed_certificate_on_a_pinned_host_is_a_hard_stop() {
         "no CredSSP bytes after a refused certificate"
     );
     assert!(
+        !asked_password(&seen),
+        "no password for a changed certificate: {seen:?}"
+    );
+    assert!(
         seen.iter().any(|u| matches!(u,
             Update::Event(Event::CertChanged { pinned, presented: p })
                 if *pinned == [0x11; 32] && p.sha256 == presented)),
@@ -267,7 +282,15 @@ fn pinned_certificate_is_accepted_and_credssp_starts() {
     let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
     let (client, rx) = start(request(port, Security::Nla, Some(pin)));
-    let seen = collect(&client, &rx, is_final);
+    // The certificate is verified, so the helper asks; the answer goes out only now.
+    let mut seen = collect(&client, &rx, |u| {
+        is_final(u) || matches!(u, Update::Event(Event::NeedPassword))
+    });
+    assert!(asked_password(&seen), "{seen:?}");
+    client.send(&Command::Password(SecretText(Zeroizing::new(
+        "not-a-real-password".into(),
+    ))));
+    seen.extend(collect(&client, &rx, is_final));
     let app = server.join().unwrap();
     assert!(
         app.is_some_and(|n| n > 0),

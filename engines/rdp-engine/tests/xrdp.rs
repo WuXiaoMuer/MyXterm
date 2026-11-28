@@ -6,7 +6,7 @@
 //! connection gets frames, takes input and disconnects cleanly; a wrong pin is a hard stop; an NLA-only session is
 //! refused by a server without NLA (xrdp) instead of falling back.
 
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, Security};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, SecretText, Security};
 use myxterm_rdp::{Client, Update};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
@@ -52,7 +52,6 @@ fn request(e: &Env, security: Security, pin: Option<[u8; 32]>, send_pw: bool) ->
         pin,
         username: e.user.clone(),
         domain: String::new(),
-        password: e.password.clone(),
         send_password_without_nla: send_pw,
     }
 }
@@ -222,6 +221,22 @@ fn xrdp_end_to_end() {
     //    checks: the connection sequence with credentials completes and the session ends cleanly. That xrdp
     //    accepted the password is checked by the CI job in xrdp's log ("login successful for user ...").
     let (c, rx) = start(request(&e, Security::TlsOnly, Some(pin), true));
+    // The helper asks only after the pinned certificate is verified; the password goes out only then.
+    let asked = wait(&c, &rx, 30, |u| {
+        matches!(
+            u,
+            Update::Exited(_)
+                | Update::Event(Event::NeedPassword)
+                | Update::Event(Event::Failed { .. })
+        )
+    });
+    assert!(
+        asked
+            .iter()
+            .any(|u| matches!(u, Update::Event(Event::NeedPassword))),
+        "the helper asks for the password after TLS: {asked:?}"
+    );
+    c.send(&Command::Password(SecretText(e.password.clone())));
     let seen = wait(&c, &rx, 30, |u| {
         matches!(
             u,

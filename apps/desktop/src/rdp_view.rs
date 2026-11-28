@@ -29,7 +29,7 @@ use gpui::{
     prelude::*, px, size as gsize,
 };
 use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel};
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, Security, Stage};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, SecretText, Security, Stage};
 use myxterm_rdp::{Client, Rect, Update};
 use myxterm_sessions::{Entry, RDP_PORT};
 use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
@@ -178,6 +178,61 @@ pub(crate) fn assign_credential(
     store.update(e).map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Where a connection's password comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// The card's password field (read only when the helper asks).
+    Typed,
+    /// The session's named credential, released from the keychain (only when the helper asks, off the UI thread).
+    Credential,
+}
+
+/// Decides when a connection's password may be read (security review finding on the first slice): only when the
+/// helper reports a verified certificate (`Event::NeedPassword`), at most once per connection, and never again
+/// after the server rejected the credentials (no automatic retry with the same secret: the user is asked).
+pub(crate) struct PasswordGate {
+    source: Source,
+    supplied: bool,
+    rejected: bool,
+}
+
+impl PasswordGate {
+    pub(crate) fn new(source: Source) -> PasswordGate {
+        PasswordGate {
+            source,
+            supplied: false,
+            rejected: false,
+        }
+    }
+
+    pub(crate) fn source(&self) -> Source {
+        self.source
+    }
+
+    /// One helper update: `Some(source)` exactly when the password must be read and sent now.
+    pub(crate) fn on(&mut self, u: &Update) -> Option<Source> {
+        match u {
+            Update::Event(Event::NeedPassword) if !self.supplied && !self.rejected => {
+                self.supplied = true;
+                Some(self.source)
+            }
+            Update::Event(Event::Failed {
+                kind: myxterm_rdp::FailKind::Authentication,
+                ..
+            }) => {
+                self.rejected = true;
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// The server refused this connection's credentials.
+    pub(crate) fn rejected(&self) -> bool {
+        self.rejected
+    }
+}
+
 /// The typed password held for "Remember this password" until the sign-in outcome is known (zeroized on drop).
 pub(crate) struct PendingRemember {
     pub(crate) username: String,
@@ -242,6 +297,12 @@ pub struct RdpView {
     /// "Remember this password in the keychain" (off by default; typed passwords on NLA sessions only).
     remember: bool,
     pending_remember: Option<PendingRemember>,
+    /// When this connection's password may be read (see [`PasswordGate`]).
+    gate: PasswordGate,
+    /// The user name this connection signs in with (for a remembered credential).
+    connect_user: String,
+    /// A keychain read or write running off the UI thread.
+    vault_task: Option<Task<()>>,
     phase: Phase,
     card_error: Option<String>,
     client: Option<Client>,
@@ -323,6 +384,9 @@ impl RdpView {
             saved,
             remember: false,
             pending_remember: None,
+            gate: PasswordGate::new(Source::Typed),
+            connect_user: String::new(),
+            vault_task: None,
             credential,
             phase: Phase::Card,
             card_error: None,
@@ -483,57 +547,36 @@ impl RdpView {
             return;
         };
         let typed_user = self.user.read(cx).text().trim().to_string();
-        let mut user = typed_user.clone();
-        let mut password = Zeroizing::new(String::new());
         let security = if self.tls_only {
             Security::TlsOnly
         } else {
             Security::Nla
         };
+        // Nothing secret is read here: the typed password stays in its field and the keychain is not touched
+        // until the helper reports a verified certificate (`Event::NeedPassword`, see `supply_password`).
+        let use_credential = security == Security::Nla && self.use_credential;
+        let user = match (&self.credential, use_credential) {
+            (Some((_, _, Some(cred_user))), true) if typed_user.is_empty() => cred_user.clone(),
+            _ => typed_user,
+        };
         if security == Security::Nla {
-            if self.use_credential
-                && let Some((id, _, _)) = &self.credential
-            {
-                match crate::ssh_tab::release_for_host(id, &self.host) {
-                    Ok(rel) => {
-                        if user.is_empty()
-                            && let Some(u) = rel.username.clone()
-                        {
-                            user = u;
-                        }
-                        match std::str::from_utf8(rel.secret.expose()) {
-                            Ok(s) => password.push_str(s),
-                            Err(_) => {
-                                self.card_error =
-                                    Some("The saved password isn't valid text.".into());
-                                cx.notify();
-                                return;
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        self.card_error = Some(format!("The saved credential can't be used: {e}"));
-                        cx.notify();
-                        return;
-                    }
-                }
+            let have_secret = if use_credential {
+                self.credential.is_some()
             } else {
-                let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
-                password.push_str(secret.expose());
-                if self.can_remember() && self.remember && !password.is_empty() {
-                    // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
-                    self.pending_remember = Some(PendingRemember {
-                        username: user.clone(),
-                        password: password.clone(),
-                    });
-                }
-            }
-            if user.is_empty() || password.is_empty() {
+                !self.password.read(cx).is_empty()
+            };
+            if user.is_empty() || !have_secret {
                 self.card_error = Some("Type the user name and password.".into());
                 cx.notify();
                 return;
             }
         }
+        self.gate = PasswordGate::new(if use_credential {
+            Source::Credential
+        } else {
+            Source::Typed
+        });
+        self.connect_user = user.clone();
         let (domain, username) = split_domain(&user);
         let (width, height) = self.pane_size();
         self.requested = (width, height);
@@ -548,7 +591,6 @@ impl RdpView {
             pin: stored_pin(&self.host, self.port),
             username,
             domain,
-            password,
             // Never from the app: a TLS-only session signs in on the remote logon screen (RDP_EMBED_R1 Q3.2).
             send_password_without_nla: false,
         };
@@ -582,36 +624,93 @@ impl RdpView {
         self.saved && !self.tls_only && !(self.use_credential && self.credential.is_some())
     }
 
+    /// The helper verified the certificate and asks for the password: read it now (and only now) and send it.
+    fn supply_password(&mut self, source: Source, cx: &mut Context<Self>) {
+        match source {
+            Source::Typed => {
+                let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
+                let password = Zeroizing::new(secret.expose().to_string());
+                drop(secret);
+                if self.can_remember() && self.remember && !password.is_empty() {
+                    // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
+                    self.pending_remember = Some(PendingRemember {
+                        username: self.connect_user.clone(),
+                        password: password.clone(),
+                    });
+                }
+                self.send(&[Command::Password(SecretText(password))]);
+            }
+            Source::Credential => {
+                let Some((id, _, _)) = self.credential.clone() else {
+                    return self.vault_failed("the saved credential is gone".into(), cx);
+                };
+                let host = self.host.clone();
+                // The keychain may block (or ask the user): never on the UI thread.
+                let read = cx.background_executor().spawn(async move {
+                    crate::ssh_tab::release_for_host(&id, &host).and_then(|rel| {
+                        String::from_utf8(rel.secret.expose().to_vec())
+                            .map(Zeroizing::new)
+                            .map_err(|_| "the saved password isn't valid text".to_string())
+                    })
+                });
+                self.vault_task = Some(cx.spawn(async move |this, cx| {
+                    let result = read.await;
+                    let _ = this.update(cx, |v, cx| match result {
+                        Ok(password) => v.send(&[Command::Password(SecretText(password))]),
+                        Err(e) => {
+                            v.vault_failed(format!("The saved credential can't be used: {e}"), cx)
+                        }
+                    });
+                }));
+            }
+        }
+    }
+
+    fn vault_failed(&mut self, text: String, cx: &mut Context<Self>) {
+        if let Some(cl) = self.client.take() {
+            cl.kill();
+        }
+        self.phase = Phase::Ended { text, error: true };
+        cx.notify();
+    }
+
     /// The sign-in outcome for a held password: store it (success) or wipe it (anything else).
     fn settle_remember(&mut self, u: &Update, cx: &mut Context<Self>) {
         if self.pending_remember.is_none() {
             return;
         }
+        let Some(p) = settle(&mut self.pending_remember, u, |p| p) else {
+            return;
+        };
         let (name, host) = (self.entry.name.clone(), self.host.clone());
-        let outcome = settle(&mut self.pending_remember, u, |p| {
+        let write = cx.background_executor().spawn(async move {
             let saved = crate::credentials_view::open_store().and_then(|mut store| {
                 save_rdp_credential(&mut store, &name, &host, &p.username, &p.password)
             });
             (saved, p.username.clone())
         });
-        match outcome {
-            Some((Ok((id, label)), username)) => {
-                self.credential = Some((id.clone(), label.clone(), Some(username)));
-                self.use_credential = true;
-                self.remember = false;
-                cx.emit(RdpEvent::AssignCredential {
-                    session: self.entry.id.clone(),
-                    credential: id,
-                    label,
-                });
-            }
-            Some((Err(e), _)) => {
-                self.card_error = Some(format!(
-                    "Signed in, but the password couldn't be remembered: {e}"
-                ));
-            }
-            None => {}
-        }
+        self.vault_task = Some(cx.spawn(async move |this, cx| {
+            let (saved, username) = write.await;
+            let _ = this.update(cx, |v, cx| match saved {
+                Ok((id, label)) => {
+                    v.credential = Some((id.clone(), label.clone(), Some(username)));
+                    v.use_credential = true;
+                    v.remember = false;
+                    cx.emit(RdpEvent::AssignCredential {
+                        session: v.entry.id.clone(),
+                        credential: id,
+                        label,
+                    });
+                    cx.notify();
+                }
+                Err(e) => {
+                    v.card_error = Some(format!(
+                        "Signed in, but the password couldn't be remembered: {e}"
+                    ));
+                    cx.notify();
+                }
+            });
+        }));
     }
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
@@ -645,14 +744,10 @@ impl RdpView {
         self.phase = Phase::Card;
         match saved {
             Ok(()) => {
-                // Connecting again is the user's next, explicit step (a credential release is never automatic).
-                self.card_error = Some(if self.use_credential && self.credential.is_some() {
-                    "Certificate trusted for this host and port. Press Connect.".into()
-                } else {
-                    "Certificate trusted for this host and port. The password was not sent: type it again and \
-                     press Connect."
-                        .into()
-                });
+                // Connecting again is the user's next, explicit step. No password was read or sent: the typed one
+                // is still in its field, a saved credential was not touched.
+                self.card_error =
+                    Some("Certificate trusted for this host and port. Press Connect.".into());
             }
             Err(e) => self.card_error = Some(format!("Couldn't save the trusted certificate: {e}")),
         }
@@ -665,6 +760,9 @@ impl RdpView {
         let mut updates = Vec::new();
         cl.poll(&mut updates);
         for u in updates {
+            if let Some(source) = self.gate.on(&u) {
+                self.supply_password(source, cx);
+            }
             self.settle_remember(&u, cx);
             match u {
                 Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
@@ -686,10 +784,21 @@ impl RdpView {
                     self.phase = Phase::Changed { pinned, presented }
                 }
                 Update::Event(Event::Failed { kind, message }) => {
-                    self.phase = Phase::Ended {
-                        text: myxterm_rdp::fail_text(kind, &message),
-                        error: true,
+                    let mut text = myxterm_rdp::fail_text(kind, &message);
+                    // A rejected stored secret is never sent again by itself: it is marked rejected (the vault
+                    // refuses to release it until it is updated in Credentials) and the card asks for a password.
+                    if self.gate.rejected()
+                        && self.gate.source() == Source::Credential
+                        && let Some((id, label, _)) = &self.credential
+                    {
+                        crate::ssh_tab::mark_rejected(id);
+                        self.use_credential = false;
+                        text.push_str(&format!(
+                            " The server rejected the saved credential \u{201c}{label}\u{201d}: it won't be \
+                             used again until you update it in Credentials. Reconnect to type the password."
+                        ));
                     }
+                    self.phase = Phase::Ended { text, error: true }
                 }
                 Update::Event(Event::Closed { reason }) => {
                     self.phase = Phase::Ended {
@@ -1679,6 +1788,76 @@ mod tests {
         );
         // Assigning to a session that's gone is an error, not a new entry.
         assert!(assign_credential(&mut sessions, "s-missing", "c").is_err());
+    }
+
+    #[test]
+    fn no_password_or_keychain_read_before_the_certificate_decision() {
+        use myxterm_tlstrust::CertInfo;
+        let cert = || CertInfo {
+            subject: String::new(),
+            issuer: String::new(),
+            sans: vec![],
+            not_before: None,
+            not_after: None,
+            sha256: [0; 32],
+            error: String::new(),
+        };
+        // Everything the helper can say before (or instead of) a verified certificate: nothing reads a secret.
+        let before = [
+            Update::Event(Event::Stage(Stage::Connecting)),
+            Update::Event(Event::Stage(Stage::Tls)),
+            Update::Event(Event::CertUntrusted(Box::new(cert()))),
+            Update::Event(Event::CertChanged {
+                pinned: [1; 32],
+                presented: Box::new(cert()),
+            }),
+            Update::Event(Event::Failed {
+                kind: myxterm_rdp::FailKind::NlaNotOffered,
+                message: String::new(),
+            }),
+            Update::Exited(None),
+        ];
+        for source in [Source::Typed, Source::Credential] {
+            let mut gate = PasswordGate::new(source);
+            for u in &before {
+                assert_eq!(gate.on(u), None, "{u:?}");
+            }
+            // Only the helper's request after the certificate is verified releases it, once.
+            let mut gate = PasswordGate::new(source);
+            assert_eq!(gate.on(&Update::Event(Event::Stage(Stage::Tls))), None);
+            assert_eq!(gate.on(&Update::Event(Event::NeedPassword)), Some(source));
+            assert_eq!(
+                gate.on(&Update::Event(Event::NeedPassword)),
+                None,
+                "once per connection"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rejected_credential_is_never_retried_automatically() {
+        let mut gate = PasswordGate::new(Source::Credential);
+        assert_eq!(
+            gate.on(&Update::Event(Event::NeedPassword)),
+            Some(Source::Credential)
+        );
+        assert_eq!(
+            gate.on(&Update::Event(Event::Failed {
+                kind: myxterm_rdp::FailKind::Authentication,
+                message: "logon failure".into(),
+            })),
+            None
+        );
+        assert!(gate.rejected());
+        // A helper that asks again on the same connection gets nothing: no second keychain read, no resend.
+        assert_eq!(gate.on(&Update::Event(Event::NeedPassword)), None);
+        // A rejection before anything was sent also blocks a later request.
+        let mut gate = PasswordGate::new(Source::Typed);
+        gate.on(&Update::Event(Event::Failed {
+            kind: myxterm_rdp::FailKind::Authentication,
+            message: String::new(),
+        }));
+        assert_eq!(gate.on(&Update::Event(Event::NeedPassword)), None);
     }
 
     #[test]
