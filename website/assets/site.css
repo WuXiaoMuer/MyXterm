@@ -737,4 +737,6 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
 .i18n-note + .i18n-note { margin-top: 8px; }
 .site-footer .lang-credits { max-width: 36rem; }
 @media (max-width: 700px) { .lang-link { margin-left: auto; padding: 8px 6px; } .lang-link + .header-download { margin-left: 0; } }
+/* Phones: the header keeps one language link (the first: English on translated pages); the footer lists them all. */
+@media (max-width: 480px) { .lang-link + .lang-link { display: none; } }
 .lang-switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
