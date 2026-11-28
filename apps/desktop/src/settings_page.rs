@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 16] = [
+pub(crate) const SETTINGS: [SettingDef; 17] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -142,7 +142,7 @@ pub(crate) const SETTINGS: [SettingDef; 16] = [
         id: "highlight_output",
         section: "Terminal",
         label: "Highlight output",
-        help: "Colours errors red, warnings amber, success green, and marks addresses, interfaces and URLs. Only text the server left uncoloured; off in full-screen apps; copied text and logs are unchanged.",
+        help: "Colours errors, warnings and state changes (a link going down or up), and dims timestamps. Only text the server left uncoloured; off in full-screen apps; copied text and logs are unchanged.",
         synonyms: &[
             "syntax",
             "keywords",
@@ -151,6 +151,22 @@ pub(crate) const SETTINGS: [SettingDef; 16] = [
             "errors",
             "warnings",
             "highlighting",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "highlight_rich",
+        section: "Terminal",
+        label: "Rich colouring",
+        help: "Also colours IP and MAC addresses, interface names, URLs and words like ok or running, as MobaXterm does. Busier: every line of network output gets several colours.",
+        synonyms: &[
+            "rich",
+            "mobaxterm",
+            "addresses",
+            "interfaces",
+            "urls",
+            "colour",
+            "color",
         ],
         needs: Needs::Now,
     },
@@ -295,6 +311,7 @@ impl Workspace {
             "command_bar_labels" => self.bar_labels != d.command_bar_labels,
             "files_auto_open" => self.files_auto != d.files_auto_open,
             "highlight_output" => self.highlight != d.highlight_output,
+            "highlight_rich" => self.highlight_rich != d.highlight_rich,
             "recent" => !self.recent.is_empty(),
             "log_sessions" => self.log_settings.enabled != d.logging.enabled,
             "log_folder" => self.log_settings.folder != d.logging.folder,
@@ -318,6 +335,11 @@ impl Workspace {
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
+                window.refresh();
+            }
+            "highlight_rich" => {
+                self.highlight_rich = d.highlight_rich;
+                crate::terminal_view::set_highlight_rich(self.highlight_rich);
                 window.refresh();
             }
             "recent" => self.recent.clear(),
@@ -496,6 +518,21 @@ impl Workspace {
                     |ws, w, cx| {
                         ws.highlight = !ws.highlight;
                         crate::terminal_view::set_highlight(ws.highlight);
+                        ws.save_settings();
+                        w.refresh();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "highlight_rich" => self
+                .switch(
+                    "set-highlight-rich",
+                    self.highlight_rich,
+                    locked.is_none() && self.highlight,
+                    cx,
+                    |ws, w, cx| {
+                        ws.highlight_rich = !ws.highlight_rich;
+                        crate::terminal_view::set_highlight_rich(ws.highlight_rich);
                         ws.save_settings();
                         w.refresh();
                         cx.notify();
@@ -875,7 +912,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 16] = [
+const SETTING_RESET_IDS: [&str; 17] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -889,6 +926,7 @@ const SETTING_RESET_IDS: [&str; 16] = [
     "reset-log-rotate",
     "reset-log-lock",
     "reset-highlight",
+    "reset-highlight-rich",
     "reset-files",
     "reset-recent",
     "reset-tree-lock",

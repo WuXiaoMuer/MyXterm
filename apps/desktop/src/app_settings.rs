@@ -32,9 +32,12 @@ pub struct Settings {
     /// without SFTP (switches, routers) keep it closed and quiet.
     #[serde(default = "yes")]
     pub files_auto_open: bool,
-    /// Keyword highlighting of terminal output (TERM-015): errors red, warnings amber, success green, addresses.
+    /// Keyword highlighting of terminal output (TERM-015): errors, warnings, state changes, quiet timestamps.
     #[serde(default = "yes")]
     pub highlight_output: bool,
+    /// The Rich profile (ENV_COLOUR_R1 §4.2): also addresses, interface names, URLs and generic success words.
+    #[serde(default)]
+    pub highlight_rich: bool,
     /// Session logging (TERM-014), the `[logging]` table.
     #[serde(default)]
     pub logging: LogSettings,
@@ -184,6 +187,7 @@ impl Default for Settings {
             command_bar_labels: true,
             files_auto_open: true,
             highlight_output: true,
+            highlight_rich: false,
             recent: Vec::new(),
             logging: LogSettings::default(),
             collapsed_folders: None,

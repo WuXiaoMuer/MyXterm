@@ -313,6 +313,8 @@ pub struct Workspace {
     files_auto: bool,
     /// Keyword highlighting of terminal output (TERM-015), app-wide.
     highlight: bool,
+    /// The Rich highlighting profile (ENV_COLOUR_R1 §4.2), app-wide.
+    highlight_rich: bool,
     /// Session logging preferences (TERM-014).
     log_settings: crate::app_settings::LogSettings,
     /// The Settings page's log folder and file name fields (created with the page).
@@ -503,6 +505,10 @@ impl Workspace {
             highlight: {
                 crate::terminal_view::set_highlight(settings.highlight_output);
                 settings.highlight_output
+            },
+            highlight_rich: {
+                crate::terminal_view::set_highlight_rich(settings.highlight_rich);
+                settings.highlight_rich
             },
             log_settings: settings.logging.clone(),
             log_inputs: None,
@@ -4380,6 +4386,7 @@ impl Workspace {
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
             highlight_output: self.highlight,
+            highlight_rich: self.highlight_rich,
             recent: self.recent.clone(),
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
