@@ -1069,7 +1069,10 @@ impl Workspace {
             - if env.is_some() { 44.0 } else { 0.0 }
             - if open_dot { 14.0 } else { 0.0 };
         let show_detail = room >= 96.0 && detail.chars().count() as f32 * 7.2 <= room;
-        let tip = format!("{name}  {detail}");
+        let tip = match kind_note(kind) {
+            Some(note) => format!("{name}  {detail}  ·  {note}"),
+            None => format!("{name}  {detail}"),
+        };
         let (k_menu, k_click) = (key.clone(), key);
         let menu_id = id.clone();
         div()

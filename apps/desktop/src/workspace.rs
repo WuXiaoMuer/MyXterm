@@ -160,12 +160,13 @@ impl Tab {
             Tab::Settings => "gear",
             Tab::Commander(_) => "columns",
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
+            // The focused pane's kind, in the same glyph family as the sidebar (SESSION_TREE_R1 §3.3).
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
-                Identity::Local { .. } => "terminal",
-                Identity::Ssh(_) => "server",
-                Identity::Serial { .. } => "plug",
-                Identity::Telnet { .. } => "globe",
-                Identity::Mosh { .. } => "server",
+                Identity::Local { .. } => kind_icon(Kind::Local),
+                Identity::Ssh(_) => kind_icon(Kind::Ssh),
+                Identity::Serial { .. } => kind_icon(Kind::Serial),
+                Identity::Telnet { .. } => kind_icon(Kind::Telnet),
+                Identity::Mosh { .. } => kind_icon(Kind::Mosh),
             },
         }
     }
@@ -355,15 +356,26 @@ fn shell_name() -> String {
     crate::platform::local_shell().2
 }
 
-/// Sidebar, card and palette icon of a session type.
+/// Sidebar, list, card and palette glyph of a session type (SESSION_TREE_R1 §3). No wildcard arm: a new `Kind`
+/// does not compile until it has its own glyph (it must never fall back to a generic server).
+/// The glyph is never a security indicator: "not encrypted" is said in words (tooltip, editor, strip).
 pub(crate) fn kind_icon(k: Kind) -> &'static str {
     match k {
-        Kind::Ssh | Kind::Mosh => "server",
-        Kind::Local => "terminal",
-        Kind::Serial => "plug",
-        Kind::Telnet => "globe",
-        Kind::Rdp => "desktop",
-        Kind::Vnc => "monitor",
+        Kind::Ssh => "kind-ssh",
+        Kind::Mosh => "kind-mosh",
+        Kind::Telnet => "kind-telnet",
+        Kind::Local => "kind-local",
+        Kind::Serial => "kind-serial",
+        Kind::Rdp => "kind-rdp",
+        Kind::Vnc => "kind-vnc",
+    }
+}
+
+/// The row tooltip's protocol note for kinds that send everything in clear text (R1 §3.1 rule 3).
+pub(crate) fn kind_note(k: Kind) -> Option<&'static str> {
+    match k {
+        Kind::Telnet => Some("Telnet · not encrypted"),
+        Kind::Ssh | Kind::Mosh | Kind::Local | Kind::Serial | Kind::Rdp | Kind::Vnc => None,
     }
 }
 
@@ -3893,9 +3905,8 @@ impl Workspace {
                             .items_center()
                             .gap_2()
                             .overflow_hidden()
-                            .when(e.kind != Kind::Ssh, |d| {
-                                d.child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
-                            })
+                            // Every list row has its glyph (R1 §3.3: a column with holes reads as missing data).
+                            .child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
                             .child(
                                 div()
                                     .min_w_0()
@@ -5493,6 +5504,36 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_has_its_own_embedded_glyph() {
+        use gpui::AssetSource;
+        use myxterm_sessions::Kind::*;
+        // Listing every variant through a match keeps this test exhaustive when a kind is added.
+        let all = [Ssh, Local, Serial, Telnet, Rdp, Vnc, Mosh];
+        for k in all {
+            match k {
+                Ssh | Local | Serial | Telnet | Rdp | Vnc | Mosh => {}
+            }
+        }
+        let names: Vec<&str> = all.iter().map(|k| kind_icon(*k)).collect();
+        for (i, n) in names.iter().enumerate() {
+            assert!(
+                n.starts_with("kind-"),
+                "{n}: kind glyphs are their own family"
+            );
+            assert!(!names[..i].contains(n), "{n} is shared by two kinds");
+            assert!(
+                crate::assets::Assets
+                    .load(&format!("icons/{n}.svg"))
+                    .expect("load")
+                    .is_some(),
+                "{n} is not embedded"
+            );
+        }
+        assert_eq!(kind_note(Telnet), Some("Telnet · not encrypted"));
+        assert_eq!(kind_note(Ssh), None);
+    }
 
     #[test]
     fn a_split_tab_carries_its_most_severe_environment() {
