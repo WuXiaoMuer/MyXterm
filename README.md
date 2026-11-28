@@ -12,7 +12,7 @@ keyboard-first app, built so you always know which host your keystrokes go to.
 ![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
-![MyXterm Hosts page, dark theme](docs/screenshots/hosts-dark.jpg)
+![MyXterm Hosts page, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
@@ -46,12 +46,16 @@ feature, enterprise ones included.
 
 | | |
 |---|---|
-| ![Split local terminals with identity strips](docs/screenshots/terminal-split-dark.jpg) | ![Command palette](docs/screenshots/palette-dark.jpg) |
-| **Split panes**, each with its own identity strip | **Command palette**: every command and host, one keystroke away |
-| ![Hosts page, light theme](docs/screenshots/hosts-light.jpg) | ![Session editor](docs/screenshots/editor-dark.jpg) |
-| **Light theme**, with environments marked by plate, colour and pattern | **Session editor** with environment and type controls |
-| ![High-contrast theme](docs/screenshots/hosts-high-contrast.jpg) | ![About page](docs/screenshots/about-light.jpg) |
-| **High contrast**: outlines instead of tints | **About**, with version info to copy into bug reports |
+| ![Terminal output colouring](docs/screenshots/terminal-highlight-dark.png) | ![Split local terminals](docs/screenshots/terminal-split-dark.png) |
+| **Output colouring**: errors, warnings and state changes stand out; addresses stay plain unless you switch on Rich | **Split panes**, each with its own identity strip |
+| ![Command palette with a PROD host highlighted](docs/screenshots/palette-dark.png) | ![Session editor for a PROD host](docs/screenshots/editor-dark.png) |
+| **Command palette**: hosts and commands; Enter on a PROD host says "Connect to PROD" | **Session editor**: SSH, Mosh, Telnet, Serial, RDP, VNC, Local; the equivalent `ssh` command as you type |
+| ![Hosts page, light theme](docs/screenshots/hosts-light.png) | ![Hosts list view](docs/screenshots/hosts-list-dark.png) |
+| **Light theme**: soft paper planes, colour reserved for production | **List view** with folder paths and environments |
+| ![High-contrast theme](docs/screenshots/hosts-high-contrast.png) | ![Settings](docs/screenshots/settings-dark.png) |
+| **High contrast**: outlines instead of tints | **Settings**: searchable, local only, nothing synced |
+| ![Close confirmation for a live session](docs/screenshots/close-confirm-dark.png) | ![About page](docs/screenshots/about-dark.png) |
+| **No accidental closes**: live sessions ask first | **About**, with version info to copy into bug reports |
 
 ## What works today
 
