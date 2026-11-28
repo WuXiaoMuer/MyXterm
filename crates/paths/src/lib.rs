@@ -363,17 +363,26 @@ mod tests {
             Some(Path::new("/home/u/.config/myxterm"))
         );
         assert_eq!(linux.cache_dir(), Some(Path::new("/home/u/.cache/myxterm")));
+        // "Absolute" is judged by the host's path rules (a drive letter on Windows).
+        let root = if cfg!(windows) { r"C:\" } else { "/" };
+        let (cfg, cache) = (format!("{root}cfg"), format!("{root}cache"));
         let xdg = resolve(
             Os::Linux,
             None,
             &env(&[
                 ("HOME", "/home/u"),
-                ("XDG_CONFIG_HOME", "/cfg"),
-                ("XDG_CACHE_HOME", "/cache"),
+                ("XDG_CONFIG_HOME", &cfg),
+                ("XDG_CACHE_HOME", &cache),
             ]),
         );
-        assert_eq!(xdg.config_dir(), Some(Path::new("/cfg/myxterm")));
-        assert_eq!(xdg.cache_dir(), Some(Path::new("/cache/myxterm")));
+        assert_eq!(
+            xdg.config_dir(),
+            Some(Path::new(&cfg).join("myxterm").as_path())
+        );
+        assert_eq!(
+            xdg.cache_dir(),
+            Some(Path::new(&cache).join("myxterm").as_path())
+        );
         let relative = resolve(
             Os::Linux,
             None,

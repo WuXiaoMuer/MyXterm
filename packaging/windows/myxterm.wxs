@@ -95,7 +95,7 @@
         <Shortcut Id="StartMenuShortcut"
                   Name="MyXterm"
                   Description="Remote infrastructure workstation"
-                  Target="[#MyXtermExeFile]"
+                  Target="[INSTALLFOLDER]myxterm.exe"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\MyXterm\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
