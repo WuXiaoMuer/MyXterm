@@ -4541,6 +4541,10 @@ impl Workspace {
             {
                 Some("Select a saved session first")
             }
+            // APP_REVIEW_R1 #11: Files needs a focused SSH pane; an open panel can still be closed.
+            "a-files" if self.focused_ssh_target(cx).is_none() && !self.dock_visible(cx) => {
+                Some(command_bar::FILES_NEEDS_SSH)
+            }
             _ => None,
         }
     }

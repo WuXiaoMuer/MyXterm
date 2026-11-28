@@ -209,7 +209,54 @@ pub(crate) fn fit(i: &FitInput) -> Fit {
     f
 }
 
+/// Why the Files button is greyed (and the menus' / palette's reason for the same command).
+pub(crate) const FILES_NEEDS_SSH: &str = "Select an SSH pane to open its files";
+
+/// The Files button's state (APP_REVIEW_R1 #11): enabled and naming the bound target when the focused pane is an
+/// SSH pane; greyed with the reason otherwise. An open panel can always be closed, so the button stays enabled
+/// while the dock shows even without an SSH pane. `target`: the focused pane's `user@host` (and hop chain) and
+/// whether it is PROD (UI_SPEC §5: PROD is named wherever the target is).
+pub(crate) fn files_button(
+    target: Option<(&str, bool)>,
+    dock_open: bool,
+    keys: &str,
+) -> (bool, String) {
+    match (target, dock_open) {
+        (Some((label, prod)), _) => (
+            true,
+            format!(
+                "Files for {label}{}  {keys}",
+                if prod { " (PROD)" } else { "" }
+            ),
+        ),
+        (None, true) => (
+            true,
+            format!("Hide the Files panel. {FILES_NEEDS_SSH}  {keys}"),
+        ),
+        (None, false) => (false, FILES_NEEDS_SSH.to_string()),
+    }
+}
+
 impl Workspace {
+    /// The focused pane's SSH target as shown to the user (`user@host[:port]`, plus `via jump`), and whether that
+    /// pane is PROD; `None` when the active tab isn't a terminal or its focused pane isn't SSH.
+    pub(super) fn focused_ssh_target(&self, cx: &App) -> Option<(String, bool)> {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            return None;
+        };
+        let pane = t.pane();
+        match pane.view.read(cx).identity() {
+            Identity::Ssh(target) => {
+                let mut label = target.label();
+                if let Some(j) = &target.jump {
+                    label.push_str(" via ");
+                    label.push_str(j);
+                }
+                Some((label, self.pane_is_prod(pane)))
+            }
+            _ => None,
+        }
+    }
     /// Height of the pinned bar (0 when unpinned).
     pub(super) fn bar_height(&self) -> f32 {
         if self.bar_pinned {
@@ -388,30 +435,36 @@ impl Workspace {
             }
             let Some(cmd) = find(b.cmd) else { continue };
             // One rule for "can't act now" with the menus and the palette (command_blocked), and its reason is the
-            // tooltip (R3 C4). Files stays enabled: it is a window-level toggle that follows you across tabs and
-            // shows the focused SSH pane's files (its panel says so on a local tab).
+            // tooltip (R3 C4). Files (APP_REVIEW_R1 #11) is greyed unless the focused pane is SSH or the panel is
+            // open (so it can always be closed); its tooltip names the focused pane's own target.
             let blocked = self.command_blocked(b.cmd, cx);
-            let enabled = blocked.is_none();
-            let multi_on = b.cmd == "a-multi" && broadcast;
-            let active = match b.cmd {
-                "a-files" => self.files_open,
-                _ => false,
+            let dock_open = b.cmd == "a-files" && self.dock_visible(cx);
+            let files = (b.cmd == "a-files").then(|| {
+                let target = self.focused_ssh_target(cx);
+                files_button(
+                    target.as_ref().map(|(l, prod)| (l.as_str(), *prod)),
+                    dock_open,
+                    cmd.shortcut,
+                )
+            });
+            let enabled = match &files {
+                Some((on, _)) => *on,
+                None => blocked.is_none(),
             };
+            let multi_on = b.cmd == "a-multi" && broadcast;
+            let active = dock_open;
             let label: SharedString = if multi_on {
                 format!("Multi-input · {receiving}").into()
             } else {
                 b.label.into()
             };
             // Tooltips name what the button acts on (DES-006 Q7).
-            let keys = cmd.shortcut;
             let tip_text: SharedString = match (b.cmd, blocked) {
+                ("a-files", _) => files.map(|(_, tip)| tip).unwrap_or_default(),
                 (_, Some(why)) => format!("{}: {}", b.label, why.to_lowercase()),
                 ("a-connect", _) => format!(
                     "Connect: user@host, an ssh command, or a saved name  {}",
                     crate::platform::key("⌘K", "Ctrl+Shift+K")
-                ),
-                ("a-files", _) => format!(
-                    "Files panel: the files of the focused SSH pane, over its connection  {keys}"
                 ),
                 ("a-split-r", _) => match &focused_label {
                     Some(l) => format!(
@@ -851,6 +904,27 @@ mod tests {
             trailing: ICON_BTN,
             labels_on,
         })
+    }
+
+    #[test]
+    fn files_button_names_the_focused_ssh_target() {
+        let (on, tip) = files_button(Some(("admin@192.0.2.1", false)), false, "⌘⇧L");
+        assert!(on);
+        assert_eq!(tip, "Files for admin@192.0.2.1  ⌘⇧L");
+        let (on, tip) = files_button(Some(("admin@fw via bastion", true)), true, "⌘⇧L");
+        assert!(on);
+        assert_eq!(tip, "Files for admin@fw via bastion (PROD)  ⌘⇧L");
+    }
+
+    #[test]
+    fn files_button_is_greyed_without_an_ssh_pane_unless_the_panel_is_open() {
+        let (on, tip) = files_button(None, false, "⌘⇧L");
+        assert!(!on);
+        assert_eq!(tip, "Select an SSH pane to open its files");
+        // An open panel can always be closed.
+        let (on, tip) = files_button(None, true, "⌘⇧L");
+        assert!(on);
+        assert!(tip.starts_with("Hide the Files panel. Select an SSH pane"));
     }
 
     #[test]
