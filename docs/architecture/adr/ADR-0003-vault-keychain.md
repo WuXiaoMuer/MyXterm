@@ -73,6 +73,8 @@ Status: **Accepted for P0** · 2026-11-27 · design review: DES-005 (VAULT_SESSI
 ## Consequences
 Secrets and their scope never touch a file on any OS. Editing `sessions.toml` or `credentials.toml` can't redirect a stored password to another host. `CredentialStore` and askpass are independent of the backend.
 
+Update (2026-11-28): ADR-0008 adds an **opt-in** encrypted vault file as a second store a user can choose per profile. It is never a fallback: with no keyring and no opt-in, storage still fails and no file is written.
+
 ## Addendum (2026-11-27): external password managers as credential sources (VAULT-102)
 
 Status: **Accepted for P0**, partial; revised after design review VAULT-102-R1 (VAULT_102_R1, with a written response). Code: `crates/vault/src/external.rs`.

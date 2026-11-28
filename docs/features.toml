@@ -963,7 +963,7 @@ mobaxterm = "both"
 source = "M06 T6.3; REG-022"
 acceptance = '''
 1. The encrypted vault file is created only after an explicit opt-in; with no keyring and no opt-in, secret storage fails and no file is created. [all]
-2. Format uses Argon2id + XChaCha20-Poly1305 from audited crates; flipping any byte makes decryption fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032). [all]
+2. Format uses Argon2id + XChaCha20-Poly1305 from widely used, reviewed RustCrypto crates (an earlier `chacha20poly1305` release had an NCC Group security review in 2020; `argon2` has no public audit); the key is derived from a master password that is never stored and never sits beside the data; flipping any byte makes opening fail with an integrity error; encrypting the same secret twice yields different ciphertext (REG-032, ADR-0008). [all]
 3. A scan of the vault file and temp directories finds no fixture secret in plaintext (REG-022); killing the app during a vault write leaves the old or new vault readable (REG-013). [all]
 4. The vault threat-model section and the security review are recorded (M06 T6.3 gate). [all]
 Regression requirements: REG-013, REG-022, REG-032
@@ -2250,7 +2250,7 @@ acceptance = '''
 1. A named credential referenced by 100 sessions: one update changes the secret every one of them uses on next connect (fixture verifies). [all]
 2. Per-user values on shared/linked sessions live in the local override layer and are never written to the shared file (file hash unchanged). [all]
 3. Deleting a referenced credential asks for confirmation showing the reference count; affected sessions show "missing credential" and never fall back silently. [all]
-4. Credential values are stored only in the OS keychain (scan test, REG-032). [all]
+4. Credential values are stored only in the OS keychain or in the user's own opt-in encrypted vault file (key derived from a master password that is never stored; no plaintext, no key beside the data, no silent fallback between stores; ADR-0008) (scan test, REG-032). [all]
 Regression requirements: REG-032, REG-055
 '''
 wave = 2

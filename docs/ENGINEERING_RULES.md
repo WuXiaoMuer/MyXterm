@@ -44,8 +44,9 @@ UI ⟂ protocols ⟂ session management ⟂ credentials ⟂ transfers ⟂ monito
 Explicit state machines; cancellable async; deterministic cleanup; no orphan processes/sockets; one session's crash never affects
 another; SFTP failure never blocks its SSH terminal; the file browser is bound to an explicit host+identity, never inferred from
 prompt text. Typed, validated IPC; remote data is untrusted; structured process args only (never shell-interpolate). Listeners
-bind loopback by default. Never silently accept changed host keys or invalid certs. Never store secrets outside the OS keychain
-(no plaintext fallback, ever). Never reinvent crypto.
+bind loopback by default. Never silently accept changed host keys or invalid certs. Secrets are stored only in the OS keychain
+or in the user's own encrypted vault file (opt-in, key derived from a master password that is never stored). No plaintext, no
+key stored beside the data, no silent fallback between stores (ADR-0008). Never reinvent crypto.
 
 **UI rules** (full spec `docs/design/UI_SPEC.md`): every remote pane shows a non-hideable identity strip; one auth broker per
 connection (prompt once, in-pane, never steal focus); no background event ever moves keyboard focus; overlays never resize
