@@ -153,35 +153,38 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
     match t {
         Theme::Dark => role,
         Theme::Light => match role {
-            TERMINAL => 0xFCFCFA,
-            APP => 0xEDECE8,
-            SURFACE => 0xF5F4F1,
-            RAISED => 0xFFFFFF,
-            HOVER => 0xE8E6E1,
-            SEPARATOR => 0xE3E1DB,
-            BORDER => 0xD6D3CC,
-            SEPARATOR_STRONG => 0x85827B,
-            CONTROL_BORDER => 0x7D7A73,
-            TEXT => 0x1B1A18,
-            TEXT_SECONDARY => 0x4E4B46,
-            TEXT_TERTIARY => 0x66635D,
-            ACCENT => 0x3451C7,
+            // Fable ENV_COLOUR_R1 §6.3: every plane about 5 % lower, no pure white, the page-to-card step widened so
+            // cards separate by tone; primary text softer and tertiary darker (it must hold 4.5:1 on hover/selected).
+            TERMINAL => 0xF0EFEB,
+            APP => 0xE1E0DA,
+            SURFACE => 0xE8E7E2,
+            RAISED => 0xFCFBF9,
+            HOVER => 0xDBD9D2,
+            SEPARATOR => 0xD8D6CF,
+            BORDER => 0xCBC8C0,
+            SEPARATOR_STRONG => 0x777469,
+            CONTROL_BORDER => 0x75726B,
+            TEXT => 0x26251F,
+            TEXT_SECONDARY => 0x4F4C46,
+            TEXT_TERTIARY => 0x5C5953,
+            ACCENT => 0x2F49B8,
             ACCENT_FILL => 0x3B5BDB,
             ON_ACCENT => 0xFFFFFF,
-            SELECTED => 0xDFE5FA,
-            OK => 0x146C36,
-            WARN => 0x815400,
-            ERROR => 0xB3261E,
-            LOCAL => 0x77746D,
+            SELECTED => 0xD3DCF6,
+            OK => 0x11612F,
+            WARN => 0x744B00,
+            ERROR => 0xA8231B,
+            LOCAL => 0x6B6862,
             PROD => 0xC62F35,
-            PROD_TEXT => 0xB3271E,
-            STG => 0x855800,
-            LAB => 0x0A6B5F,
-            BROADCAST => 0xA3166F,
+            PROD_TEXT => 0x961E17,
+            STG => 0x754D00,
+            LAB => 0x096055,
+            BROADCAST => 0x981467,
             ON_FILL => 0xFFFFFF,
-            PROD_MARK => 0xD9363C,
-            STG_MARK => 0xB87A00,
-            LAB_MARK => 0x0E8A7A,
+            PROD_MARK => 0xCF2F35,
+            STG_MARK => 0xA36B00,
+            LAB_MARK => 0x0C7A6C,
+            FOLDER => 0x66738F,
             other => other,
         },
         Theme::HighContrast => match role {
@@ -214,6 +217,7 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             PROD_MARK => 0xFF5A5F,
             STG_MARK => 0xFFC233,
             LAB_MARK => 0x6FF0F0,
+            FOLDER => 0xEDEDED,
             other => other,
         },
     }
@@ -257,6 +261,9 @@ pub mod color {
     pub const STG_MARK: u32 = 0xE9A23C;
     pub const LAB_MARK: u32 = 0x35BFAB;
     pub const ON_FILL: u32 = 0x0B0C0F; // text on env/status fills
+    /// The folder glyph in the session tree (Fable ENV_COLOUR_R1 §7): one fixed low-chroma slate with a blue cast,
+    /// never an environment or status colour, never user-set. A non-text mark: >= 3:1 on every row plane.
+    pub const FOLDER: u32 = 0x8793AE;
 }
 
 /// Comfortable density (UI_SPEC §9), in logical pixels.
@@ -381,6 +388,7 @@ mod tests {
             PROD_MARK,
             STG_MARK,
             LAB_MARK,
+            FOLDER,
         ];
         let mut sorted = roles.to_vec();
         sorted.sort_unstable();
@@ -393,7 +401,26 @@ mod tests {
         for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
             let r = |role| resolve(t, role);
             let text_min = if t == Theme::HighContrast { 7.0 } else { 4.5 };
-            for plane in [TERMINAL, APP, SURFACE, RAISED] {
+            // Rows hover and select (Fable ENV_COLOUR_R1 §8.1): text roles, env marks and plates are checked on
+            // HOVER and SELECTED too. A pair that is exempt is named here, with what it is held to instead.
+            let text_floor = |fg: u32, plane: u32| -> f64 {
+                match (t, fg, plane) {
+                    // Known Dark gap (4.43): the count on a selected folder row. Dark tokens are unchanged by
+                    // ENV_COLOUR_R1 §2.4; held to 4.4 so it cannot get worse.
+                    (Theme::Dark, TEXT_TERTIARY, SELECTED) => 4.4,
+                    // HC coloured roles on a hovered / selected row (lowest: ERROR / PROD_TEXT on SELECTED 4.85):
+                    // held to AA (4.5) instead of AAA. HC tokens are unchanged by ENV_COLOUR_R1 §2.4; quiet
+                    // markers draw their label in TEXT there, so only PROD plates carry a coloured label.
+                    (
+                        Theme::HighContrast,
+                        ACCENT | OK | WARN | ERROR | PROD_TEXT | LAB | BROADCAST | STG,
+                        HOVER | SELECTED,
+                    ) => 4.5,
+                    _ => text_min,
+                }
+            };
+            for plane in [TERMINAL, APP, SURFACE, RAISED, HOVER, SELECTED] {
+                let row_plane = plane == HOVER || plane == SELECTED;
                 for fg in [
                     TEXT,
                     TEXT_SECONDARY,
@@ -408,15 +435,19 @@ mod tests {
                     STG,
                 ] {
                     let v = ratio(r(fg), r(plane));
-                    assert!(v >= text_min, "{t:?}: {fg:06X} on {plane:06X} = {v:.2}");
+                    let min = text_floor(fg, plane);
+                    assert!(v >= min, "{t:?}: {fg:06X} on {plane:06X} = {v:.2}");
                 }
-                for mark in [PROD_MARK, STG_MARK, LAB_MARK, PROD, LAB] {
+                for mark in [PROD_MARK, STG_MARK, LAB_MARK, PROD, LAB, FOLDER] {
                     let v = ratio(r(mark), r(plane));
                     assert!(v >= 3.0, "{t:?}: mark {mark:06X} on {plane:06X} = {v:.2}");
                 }
                 for border in [SEPARATOR_STRONG, CONTROL_BORDER] {
                     if plane == APP && t != Theme::HighContrast {
                         continue; // controls never sit on the title/status plane
+                    }
+                    if row_plane {
+                        continue; // drag handles and inputs never sit inside a list row
                     }
                     let v = ratio(r(border), r(plane));
                     assert!(
@@ -429,27 +460,15 @@ mod tests {
                 let v = ratio(r(ON_FILL), r(fill));
                 assert!(v >= 4.0, "{t:?}: text on {fill:06X} fill = {v:.2}");
             }
-            assert!(
-                ratio(r(TEXT), r(SELECTED)) >= text_min,
-                "{t:?}: text on selection"
-            );
             let accent = ratio(r(ON_ACCENT), r(ACCENT_FILL));
             assert!(
                 accent >= 4.5,
                 "{t:?}: text on the primary button = {accent:.2}"
             );
-            for bg in [SELECTED, HOVER] {
-                for fg in [TEXT, TEXT_SECONDARY] {
-                    let v = ratio(r(fg), r(bg));
-                    assert!(v >= text_min, "{t:?}: {fg:06X} on {bg:06X} = {v:.2}");
-                }
+            // Tinted plates: env/status text on its own tint, over every plane (DES-007 §3), rows included.
+            if t == Theme::HighContrast {
+                continue; // no tints in HC: plates are a 2 px outline with TEXT inside
             }
-            // Tinted plates: env/status text on its own tint, over every plane (DES-007 §3).
-            let alpha = match t {
-                Theme::Dark => 0.16,
-                Theme::Light => 0.10,
-                Theme::HighContrast => 0.0,
-            };
             for (fg, tint) in [
                 (PROD_TEXT, PROD),
                 (STG, STG),
@@ -458,15 +477,21 @@ mod tests {
                 (ERROR, ERROR),
                 (ACCENT, ACCENT),
             ] {
-                let alpha = if t == Theme::Light && tint == PROD {
-                    0.14
-                } else {
-                    alpha
+                let alpha = match (t, tint) {
+                    (Theme::Light, PROD) => 0.14,
+                    (Theme::Light, _) => 0.10,
+                    _ => 0.16,
                 };
-                for plane in [TERMINAL, APP, SURFACE, RAISED] {
+                for plane in [TERMINAL, APP, SURFACE, RAISED, HOVER, SELECTED] {
                     let v = ratio(r(fg), blend(r(tint), alpha, r(plane)));
+                    let min = match (t, tint, plane) {
+                        // No ERROR- or ACCENT-tinted plate sits in a hoverable / selectable row today (Fable §6.4:
+                        // Light ERROR on HOVER 4.38; Dark ERROR 4.13 / 4.05, ACCENT on SELECTED 4.45). Held to 4.0.
+                        (_, ERROR, HOVER | SELECTED) | (Theme::Dark, ACCENT, SELECTED) => 4.0,
+                        _ => text_min,
+                    };
                     assert!(
-                        v >= text_min,
+                        v >= min,
                         "{t:?}: {fg:06X} on its tint over {plane:06X} = {v:.2}"
                     );
                 }
