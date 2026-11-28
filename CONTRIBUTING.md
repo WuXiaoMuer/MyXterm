@@ -1,7 +1,8 @@
 # Contributing to MyXterm
 
-Thanks for your interest! MyXterm is in its design phase; the most useful contributions right now are issues, workflow
-descriptions from real infrastructure work, and reviews of the design documents in `docs/`.
+Thanks for your interest! MyXterm is pre-alpha: it runs on macOS and builds on Windows and Linux. The most useful
+contributions right now are bug reports, workflow descriptions from real infrastructure work, testing on Windows and
+Linux, and reviews of the design documents in `docs/`.
 
 ## Ground rules
 - **Free forever.** Contributions must not add paid features, license checks, mandatory accounts, ads or telemetry.
@@ -24,7 +25,8 @@ This adds `Signed-off-by: Your Name <you@example.com>`, certifying you have the 
 5. CI must pass on macOS, Windows and Linux, including performance and visual-regression gates once they exist. Tests are never disabled to get green CI.
 
 ## Building
-Build instructions arrive with the first code (milestone M04, `docs/BUILD_GUIDE.md`). Toolchain: Rust stable (see `docs/ENVIRONMENT.md`).
+See [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md). In short: Rust 1.100, then `cargo run -p myxterm-desktop`; run
+`./scripts/gate.sh` before every commit.
 
 ## Licensing of contributions
 By contributing, you agree that your contributions are licensed under the [Apache License 2.0](LICENSE).

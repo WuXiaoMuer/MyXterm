@@ -188,6 +188,9 @@ fn menus(cx: &mut App) {
     let mut menus = vec![Menu::new("MyXterm").items([
         MenuItem::action("About MyXterm", OpenAbout),
         MenuItem::separator(),
+        // macOS convention: Settings… (⌘,) lives in the app menu, too (it stays in Tools for the other OSes' menus).
+        MenuItem::action("Settings…", OpenSettings),
+        MenuItem::separator(),
         MenuItem::os_submenu("Services", SystemMenuType::Services),
         MenuItem::separator(),
         MenuItem::action("Quit MyXterm", Quit),
