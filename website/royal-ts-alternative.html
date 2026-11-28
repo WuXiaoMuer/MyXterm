@@ -87,7 +87,7 @@
 
       <h2 id="stay">Who should stay with Royal TS</h2>
       <ul data-i18n="fact">
-        <li><strong>Most of your day is RDP or VNC.</strong> Royal TS embeds those sessions; MyXterm hands them to the system client.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Most of your day is RDP or VNC.</strong> Royal TS embeds those sessions; MyXterm hands them to the system client.</li>
         <li><strong>You manage Windows servers from one place.</strong> Hyper-V, services, events, processes and PowerShell connection types have no counterpart in MyXterm.</li>
         <li><strong>Your team shares documents</strong> through a file share, cloud storage or Royal Server.</li>
         <li><strong>You need the mobile apps.</strong> MyXterm has none.</li>
@@ -104,7 +104,7 @@
 
       <h2 id="behind">Where MyXterm is behind today</h2>
       <ul data-i18n="fact">
-        <li><strong>Remote desktop:</strong> embedded RDP <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span> are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Remote desktop:</strong> embedded RDP <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span> are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.</li>
         <li><strong>Breadth:</strong> no web, TeamViewer, VMware, Hyper-V or Windows-management connection types, and container exec sessions are <span class="st st-planned">planned</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Teams:</strong> no shared documents and no server component.</li>
         <li><strong>Credential inheritance from folders:</strong> not built yet.</li>
@@ -112,7 +112,7 @@
       </ul>
 
       <h2 id="move">Moving your connections from Royal TS</h2>
-      <p data-i18n="fact">A Royal TS importer is <span class="st st-planned">planned</span> <span class="id">SESS-008</span>, not built. When it lands it will bring connections and credential names only, never passwords; you enter secrets again and they go to the OS keychain. Until then:</p>
+      <p data-i18n="fact">A Royal TS importer is <span class="st st-planned" data-scope="part">planned</span> <span class="id">SESS-008</span>, not built. When it lands it will bring connections and credential names only, never passwords; you enter secrets again and they go to the OS keychain. Until then:</p>
       <ul data-i18n="fact">
         <li>SSH hosts in <code>~/.ssh/config</code> import today <span class="st st-partial">partial</span> <span class="id">SSH-011</span>, and so do MobaXterm, PuTTY and SecureCRT sessions if you keep any there.</li>
         <li>RDP and VNC sessions can be created in MyXterm and launched in the system client, optionally through an SSH tunnel via a saved SSH session.</li>

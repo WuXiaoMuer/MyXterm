@@ -97,7 +97,7 @@ banned = [
 reviewers = []
 
 [language.strings]
-app_note = "Інтерфейс застосунку та трекер завдань (issues) на GitHub — англійською. Завдання можна писати й українською."
+app_note = "Інтерфейс застосунку та трекер завдань (issues) на GitHub — англійською. Завдання ми читаємо англійською (також приймаємо російською)."
 partial_note = "Частину тексту на цій сторінці ще не перекладено, її показано англійською."
 partial_link = "Англійська версія"
 en_marker = "(англ.)"
@@ -7246,10 +7246,10 @@ fact = true
 src = '''Plugins and themes installed from Settings; portable on Windows; also a web app <a href="#s-tabby" class="src">[1]</a>'''
 tgt = '''Плагіни й теми встановлюються з налаштувань; переносна версія для Windows; також вебзастосунок <a href="#s-tabby" class="src">[1]</a>'''
 
-[segments.8d90e5ea1c87]
+[segments.fde188ad0b01]
 pages = ["tabby-alternative"]
 fact = true
-src = '''Plugins <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>; themes <span class="st st-in_progress">in_progress</span> <span class="id">APP-002</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span>; no web app'''
+src = '''Plugins <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>; themes <span class="st st-in_progress">in progress</span> <span class="id">APP-002</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span>; no web app'''
 tgt = '''Плагіни <span class="st st-planned">заплановано</span> <span class="id">PLUG-001</span>; теми <span class="st st-in_progress">у роботі</span> <span class="id">APP-002</span>; переносний режим <span class="st st-planned">заплановано</span> <span class="id">APP-101</span>; вебзастосунку немає'''
 
 [segments.3889b28cce4f]

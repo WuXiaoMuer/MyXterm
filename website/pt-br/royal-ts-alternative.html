@@ -64,7 +64,7 @@
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">A interface do aplicativo e o rastreador de issues no GitHub estão em inglês. Você pode abrir issues em português.</p>
+      <p class="i18n-note" role="note">A interface do aplicativo e o rastreador de issues no GitHub estão em inglês. As issues são lidas em inglês (em russo também são aceitas).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/pt-br/">Início</a> / <a href="/pt-br/alternatives">Alternativas</a> / Alternativa ao Royal TS</p>
       <h1>Uma alternativa ao Royal TS e ao Royal TSX para quem trabalha principalmente com SSH</h1>
 
@@ -91,7 +91,7 @@
 
       <h2 id="stay">Quem deve continuar com o Royal TS</h2>
       <ul data-i18n="fact">
-        <li><strong>A maior parte do seu dia é RDP ou VNC.</strong> O Royal TS embute essas sessões; o MyXterm as entrega ao cliente do sistema.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>A maior parte do seu dia é RDP ou VNC.</strong> O Royal TS embute essas sessões; o MyXterm as entrega ao cliente do sistema.</li>
         <li><strong>Você gerencia servidores Windows a partir de um só lugar.</strong> Tipos de conexão para Hyper-V, serviços, eventos, processos e PowerShell não têm equivalente no MyXterm.</li>
         <li><strong>Sua equipe compartilha documentos</strong> por um compartilhamento de arquivos, armazenamento em nuvem ou Royal Server.</li>
         <li><strong>Você precisa dos apps para celular.</strong> O MyXterm não tem nenhum.</li>
@@ -108,7 +108,7 @@
 
       <h2 id="behind">Onde o MyXterm está atrás hoje</h2>
       <ul data-i18n="fact">
-        <li><strong>Área de trabalho remota:</strong> RDP embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-003</span> e VNC <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span> estão planejados; hoje eles abrem no Windows App ou na Conexão de Área de Trabalho Remota, no Remmina, no FreeRDP ou no Compartilhamento de Tela.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Área de trabalho remota:</strong> RDP embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-003</span> e VNC <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span> estão planejados; hoje eles abrem no Windows App ou na Conexão de Área de Trabalho Remota, no Remmina, no FreeRDP ou no Compartilhamento de Tela.</li>
         <li><strong>Abrangência:</strong> sem tipos de conexão para web, TeamViewer, VMware, Hyper-V ou gerenciamento do Windows, e as sessões exec em contêineres estão <span class="st st-planned">planejado</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Equipes:</strong> sem documentos compartilhados e sem componente de servidor.</li>
         <li><strong>Herança de credenciais por pastas:</strong> ainda não implementada.</li>
@@ -116,7 +116,7 @@
       </ul>
 
       <h2 id="move">Como trazer suas conexões do Royal TS</h2>
-      <p data-i18n="fact">Um importador do Royal TS está <span class="st st-planned">planejado</span> <span class="id">SESS-008</span>, não implementado. Quando chegar, ele trará conexões e nomes de credenciais, nunca senhas; você digita os segredos de novo e eles vão para o chaveiro do sistema. Até lá:</p>
+      <p data-i18n="fact">Um importador do Royal TS está <span class="st st-planned" data-scope="part">planejado</span> <span class="id">SESS-008</span>, não implementado. Quando chegar, ele trará conexões e nomes de credenciais, nunca senhas; você digita os segredos de novo e eles vão para o chaveiro do sistema. Até lá:</p>
       <ul data-i18n="fact">
         <li>Hosts SSH no <code>~/.ssh/config</code> já podem ser importados <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>, assim como sessões do MobaXterm, PuTTY e SecureCRT, se você tiver alguma lá.</li>
         <li>Sessões RDP e VNC podem ser criadas no MyXterm e abertas no cliente do sistema, opcionalmente por um túnel SSH através de uma sessão SSH salva.</li>

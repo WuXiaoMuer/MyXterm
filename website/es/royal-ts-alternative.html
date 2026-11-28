@@ -64,7 +64,7 @@
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés.</p>
+      <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés. Las incidencias se leen en inglés (también se aceptan en ruso).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/es/">Inicio</a> / <a href="/es/alternatives">Alternativas</a> / Alternativa a Royal TS</p>
       <h1>Una alternativa a Royal TS y Royal TSX para trabajar sobre todo con SSH</h1>
 
@@ -91,7 +91,7 @@
 
       <h2 id="stay">Quién debería quedarse con Royal TS</h2>
       <ul data-i18n="fact">
-        <li><strong>La mayor parte de su jornada es RDP o VNC.</strong> Royal TS integra esas sesiones; MyXterm las pasa al cliente del sistema.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>La mayor parte de su jornada es RDP o VNC.</strong> Royal TS integra esas sesiones; MyXterm las pasa al cliente del sistema.</li>
         <li><strong>Administra servidores Windows desde un solo lugar.</strong> Los tipos de conexión Hyper-V, servicios, eventos, procesos y PowerShell no tienen equivalente en MyXterm.</li>
         <li><strong>Su equipo comparte documentos</strong> mediante un recurso compartido, almacenamiento en la nube o Royal Server.</li>
         <li><strong>Necesita las aplicaciones móviles.</strong> MyXterm no tiene ninguna.</li>
@@ -108,7 +108,7 @@
 
       <h2 id="behind">En qué va por detrás MyXterm hoy</h2>
       <ul data-i18n="fact">
-        <li><strong>Escritorio remoto:</strong> el RDP integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> y el VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span> están previstos; hoy se abren en Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP o Compartir Pantalla.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Escritorio remoto:</strong> el RDP integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> y el VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span> están previstos; hoy se abren en Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP o Compartir Pantalla.</li>
         <li><strong>Amplitud:</strong> no hay tipos de conexión web, TeamViewer, VMware, Hyper-V ni de administración de Windows, y las sesiones exec en contenedores están <span class="st st-planned">previstas</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Equipos:</strong> no hay documentos compartidos ni componente de servidor.</li>
         <li><strong>Herencia de credenciales desde carpetas:</strong> todavía no implementada.</li>
@@ -116,7 +116,7 @@
       </ul>
 
       <h2 id="move">Trasladar las conexiones desde Royal TS</h2>
-      <p data-i18n="fact">Un importador de Royal TS está <span class="st st-planned">previsto</span> <span class="id">SESS-008</span>, no implementado. Cuando llegue, traerá solo las conexiones y los nombres de las credenciales, nunca contraseñas; los secretos se vuelven a introducir y van al llavero del sistema operativo. Mientras tanto:</p>
+      <p data-i18n="fact">Un importador de Royal TS está <span class="st st-planned" data-scope="part">previsto</span> <span class="id">SESS-008</span>, no implementado. Cuando llegue, traerá solo las conexiones y los nombres de las credenciales, nunca contraseñas; los secretos se vuelven a introducir y van al llavero del sistema operativo. Mientras tanto:</p>
       <ul data-i18n="fact">
         <li>Los hosts SSH de <code>~/.ssh/config</code> ya se importan <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>, y también las sesiones de MobaXterm, PuTTY y SecureCRT si tiene alguna allí.</li>
         <li>Las sesiones RDP y VNC se pueden crear en MyXterm y abrir en el cliente del sistema, opcionalmente a través de un túnel SSH mediante una sesión SSH guardada.</li>

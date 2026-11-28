@@ -96,7 +96,7 @@ banned = [
 reviewers = []
 
 [language.strings]
-app_note = "L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais."
+app_note = "L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais. Les tickets sont lus en anglais (le russe est aussi accepté)."
 partial_note = "Une partie de cette page n’est pas encore traduite et s’affiche en anglais."
 partial_link = "Version anglaise"
 en_marker = "(en anglais)"
@@ -7245,10 +7245,10 @@ fact = true
 src = '''Plugins and themes installed from Settings; portable on Windows; also a web app <a href="#s-tabby" class="src">[1]</a>'''
 tgt = '''Plugins et thèmes installés depuis les réglages&nbsp;; portable sous Windows&nbsp;; existe aussi en application web <a href="#s-tabby" class="src">[1]</a>'''
 
-[segments.8d90e5ea1c87]
+[segments.fde188ad0b01]
 pages = ["tabby-alternative"]
 fact = true
-src = '''Plugins <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>; themes <span class="st st-in_progress">in_progress</span> <span class="id">APP-002</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span>; no web app'''
+src = '''Plugins <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>; themes <span class="st st-in_progress">in progress</span> <span class="id">APP-002</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span>; no web app'''
 tgt = '''Plugins <span class="st st-planned">prévu</span> <span class="id">PLUG-001</span>&nbsp;; thèmes <span class="st st-in_progress">en cours</span> <span class="id">APP-002</span>&nbsp;; mode portable <span class="st st-planned">prévu</span> <span class="id">APP-101</span>&nbsp;; pas d’application web'''
 
 [segments.3889b28cce4f]

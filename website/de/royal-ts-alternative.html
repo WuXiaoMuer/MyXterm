@@ -64,7 +64,7 @@
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues können Sie auch auf Deutsch schreiben.</p>
+      <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/de/">Start</a> / <a href="/de/alternatives">Alternativen</a> / Royal-TS-Alternative</p>
       <h1>Eine Alternative zu Royal TS und Royal TSX für die Arbeit mit SSH</h1>
 
@@ -91,7 +91,7 @@
 
       <h2 id="stay">Wer bei Royal TS bleiben sollte</h2>
       <ul data-i18n="fact">
-        <li><strong>Ihr Tag besteht vor allem aus RDP oder VNC.</strong> Royal TS bettet diese Sessions ein; MyXterm übergibt sie an den System-Client.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Ihr Tag besteht vor allem aus RDP oder VNC.</strong> Royal TS bettet diese Sessions ein; MyXterm übergibt sie an den System-Client.</li>
         <li><strong>Sie verwalten Windows-Server von einer Stelle aus.</strong> Für die Verbindungstypen Hyper-V, Dienste, Ereignisse, Prozesse und PowerShell gibt es in MyXterm keine Entsprechung.</li>
         <li><strong>Ihr Team teilt Dokumente</strong> über eine Dateifreigabe, Cloud-Speicher oder Royal Server.</li>
         <li><strong>Sie brauchen die mobilen Apps.</strong> MyXterm hat keine.</li>
@@ -108,7 +108,7 @@
 
       <h2 id="behind">Wo MyXterm heute zurückliegt</h2>
       <ul data-i18n="fact">
-        <li><strong>Remotedesktop:</strong> eingebettetes RDP <span class="st st-planned">geplant</span> <span class="id">PROTO-003</span> und VNC <span class="st st-planned">geplant</span> <span class="id">PROTO-004</span> sind geplant; heute öffnen sie sich in Windows App oder der Remotedesktopverbindung, Remmina, FreeRDP oder der Bildschirmfreigabe.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Remotedesktop:</strong> eingebettetes RDP <span class="st st-planned">geplant</span> <span class="id">PROTO-003</span> und VNC <span class="st st-planned">geplant</span> <span class="id">PROTO-004</span> sind geplant; heute öffnen sie sich in Windows App oder der Remotedesktopverbindung, Remmina, FreeRDP oder der Bildschirmfreigabe.</li>
         <li><strong>Breite:</strong> keine Verbindungstypen für Web, TeamViewer, VMware, Hyper-V oder Windows-Verwaltung, und Exec-Sessions in Containern sind <span class="st st-planned">geplant</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Teams:</strong> keine geteilten Dokumente und keine Serverkomponente.</li>
         <li><strong>Vererbung von Zugangsdaten aus Ordnern:</strong> noch nicht gebaut.</li>
@@ -116,7 +116,7 @@
       </ul>
 
       <h2 id="move">Verbindungen aus Royal TS übernehmen</h2>
-      <p data-i18n="fact">Ein Royal-TS-Import ist <span class="st st-planned">geplant</span> <span class="id">SESS-008</span>, nicht gebaut. Wenn er kommt, übernimmt er nur Verbindungen und Namen von Zugangsdaten, nie Passwörter; Geheimnisse geben Sie neu ein, und sie landen im Schlüsselbund des Betriebssystems. Bis dahin:</p>
+      <p data-i18n="fact">Ein Royal-TS-Import ist <span class="st st-planned" data-scope="part">geplant</span> <span class="id">SESS-008</span>, nicht gebaut. Wenn er kommt, übernimmt er nur Verbindungen und Namen von Zugangsdaten, nie Passwörter; Geheimnisse geben Sie neu ein, und sie landen im Schlüsselbund des Betriebssystems. Bis dahin:</p>
       <ul data-i18n="fact">
         <li>SSH-Hosts in <code>~/.ssh/config</code> lassen sich heute importieren <span class="st st-partial">teilweise</span> <span class="id">SSH-011</span>, ebenso Sessions aus MobaXterm, PuTTY und SecureCRT, falls Sie dort welche haben.</li>
         <li>RDP- und VNC-Sessions lassen sich in MyXterm anlegen und im System-Client starten, auf Wunsch durch einen SSH-Tunnel über eine gespeicherte SSH-Session.</li>
