@@ -39,4 +39,6 @@ jobs:
           curl -sSfL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -
           tar -xzf gl.tgz gitleaks
-          ./gitleaks git . --config .gitleaks.toml --redact --no-banner
+          # Scan the history of the commit under test only. A full clone also fetches every other branch, and
+          # without --log-opts their commits would decide this branch's result.
+          ./gitleaks git . --log-opts="HEAD" --config .gitleaks.toml --redact --no-banner
