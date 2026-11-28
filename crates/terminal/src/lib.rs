@@ -43,7 +43,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-/// What to run in the session. Arguments are passed as a vector, never through a shell (CLAUDE.md §5).
+/// What to run in the session. Arguments are passed as a vector, never through a shell (ENGINEERING_RULES §5).
 #[derive(Debug, Clone, Default)]
 pub struct Command {
     /// `None` = the user's login shell.

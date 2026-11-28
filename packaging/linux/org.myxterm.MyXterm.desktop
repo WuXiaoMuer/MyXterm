@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=MyXterm
+GenericName=Remote Infrastructure Workstation
+Comment=Terminals, SSH, SFTP, tunnels and serial consoles in one keyboard-first app
+Exec=myxterm
+# TODO(logo): the owner has not chosen a logo yet (candidates in docs/design/logo/). Until then this is the
+# desktop theme's generic terminal icon; switch to Icon=org.myxterm.MyXterm once a logo is installed under
+# usr/share/icons/hicolor/.
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;Network;
+Keywords=ssh;sftp;terminal;telnet;serial;tunnel;console;
+StartupNotify=true
+StartupWMClass=org.myxterm.MyXterm

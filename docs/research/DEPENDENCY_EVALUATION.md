@@ -1,6 +1,6 @@
 # Dependency & License Evaluation (T1.4)
 
-Status: research output for milestone M01, card T1.4. Collected 2026-11-27 by Claude Code (implementer), not by Fable.
+Status: research output for milestone M01, card T1.4. Collected 2026-11-27.
 Input to the M02 bake-off and to the stack ADRs. Platform limitations are in `PLATFORM_GAPS.md`; the license policy is enforced by `/deny.toml`.
 
 ## How to read this
@@ -282,7 +282,7 @@ See §2.5. MIT. No RustSec relevance. Throughput ceiling and the 50 MB discard l
   - `dbus-secret-service-keyring-store` / `zbus-secret-service-keyring-store` 1.0.1;
   - `linux-keyutils-keyring-store` 1.0.0;
   - all MIT OR Apache-2.0.
-  - On headless Linux (no Secret Service daemon on the session bus), the Secret Service stores cannot work. keyutils is per-session/kernel and not persistent across reboots (**unverified**). The constitution forbids a plaintext fallback, so headless Linux = prompt every time, or the user runs a Secret Service. See PLATFORM_GAPS §3.
+  - On headless Linux (no Secret Service daemon on the session bus), the Secret Service stores cannot work. keyutils is per-session/kernel and not persistent across reboots (**unverified**). The engineering rules forbid a plaintext fallback, so headless Linux = prompt every time, or the user runs a Secret Service. See PLATFORM_GAPS §3.
   - Use the `zbus` variant (pure Rust) to avoid libdbus.
 - **serialport** 4.10.1 (2026-09-08), **MPL-2.0** (verified, crates.io and the repo `LICENSE.txt`). The default feature `libudev` pulls in the libudev C library on Linux (verified, src:serialport-rs `Cargo.toml`). Consider `default-features = false` and a sysfs-based enumeration fallback for musl/Flatpak builds.
 
@@ -340,7 +340,7 @@ No other candidate in §1 carries a copyleft license. Everything else is MIT, Ap
 
 ## 4. Claims from PERF-001 checked
 
-PERF-001 = `docs/reviews/performance/FABLE_PERF_REVIEW_R1.md`. "Confirmed" = primary source agrees; "Wrong/outdated" = primary source disagrees; "Unverified" = no primary source checked this session.
+PERF-001 = the performance design review. "Confirmed" = primary source agrees; "Wrong/outdated" = primary source disagrees; "Unverified" = no primary source checked this session.
 
 | # | PERF-001 claim (tag in PERF-001) | Verdict | Source |
 |---|---|---|---|

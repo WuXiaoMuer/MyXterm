@@ -1,0 +1,37 @@
+$ systemctl status nginx
+● nginx.service - A high performance web server and a reverse proxy server
+     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; vendor preset: enabled)
+     Active: active (running) since Fri 2026-11-28 09:14:02 UTC; 5min ago
+   Main PID: 812 (nginx)
+      Tasks: 3 (limit: 4557)
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+eth0             UP             192.0.2.20/24 2001:db8::20/64
+eth1             DOWN
+$ ip route
+default via 192.0.2.1 dev eth0 proto static
+192.0.2.0/24 dev eth0 proto kernel scope link src 192.0.2.20
+$ docker ps
+CONTAINER ID   IMAGE          STATUS         PORTS                    NAMES
+3f2a1b0c9d8e   nginx:1.27     Up 2 hours     0.0.0.0:443->443/tcp     web
+7a6b5c4d3e2f   postgres:16    Up 2 hours     5432/tcp                 db
+$ kubectl get pods
+NAME                     READY   STATUS             RESTARTS   AGE
+api-7d9f8b6c5-abcde      1/1     Running            0          2d
+api-7d9f8b6c5-fghij      0/1     CrashLoopBackOff   12         2d
+worker-5c4b3a2-klmno     1/1     Running            1          5h
+$ df -h
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        40G   31G  7.2G  82% /
+tmpfs           2.0G     0  2.0G   0% /dev/shm
+$ top -bn1 | head -5
+top - 09:20:01 up 12 days,  3:04,  2 users,  load average: 0.31, 0.28, 0.25
+Tasks: 142 total,   1 running, 141 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.3 us,  1.0 sy,  0.0 ni, 96.5 id,  0.0 wa,  0.0 hi,  0.2 si,  0.0 st
+$ ping -c 2 192.0.2.1
+64 bytes from 192.0.2.1: icmp_seq=1 ttl=64 time=0.412 ms
+64 bytes from 192.0.2.1: icmp_seq=2 ttl=64 time=0.398 ms
+--- 192.0.2.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+$ curl -sS https://api.example/v1/health
+curl: (7) Failed to connect to api.example port 443 after 3 ms: Connection refused

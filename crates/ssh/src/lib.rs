@@ -7,7 +7,7 @@
 //!   └─ Connection: open_shell(Pty) · exec(argv) · exec_output · open_sftp / open_sftp_stream · forward_local
 //! ```
 //!
-//! Security policy (CLAUDE.md §5, VAULT_SESSION_EDITOR_R1):
+//! Security policy (ENGINEERING_RULES §5, VAULT_SESSION_EDITOR_R1):
 //! - **Host keys:** `Known` connects; `Unknown` asks the broker (connect once; persisting is the separate
 //!   [`KnownHosts::add`]); `Changed`, `@revoked` and `@cert-authority`-only hosts are always refused, before any credential
 //!   is sent. Every jump hop is verified the same way.
@@ -42,7 +42,7 @@ pub use channel::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelStream, ChannelWriter, Exec,
     ExecOutput, Pty, Shell, shell_quote,
 };
-pub use client::{HopInfo, Negotiated};
+pub use client::{HopInfo, IMPLICIT_MAC, Negotiated};
 pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};
 pub use connection::{Connection, SftpStream, connect};
 pub use error::{Error, Result};

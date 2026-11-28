@@ -1,8 +1,8 @@
 # Platform Gaps (T1.4)
 
 Status: research output for M01 / T1.4, collected 2026-11-27. These are per-platform limitations that constrain the architecture, the bake-off, CI and packaging.
-Labels and source codes are the same as in `DEPENDENCY_EVALUATION.md`: **verified (source)** or **unverified**. "Impact" is Claude's engineering reading, not a measurement.
-Nothing in this file has been tested on a real machine yet. Every platform is **not verified** in the constitution's sense.
+Labels and source codes are the same as in `DEPENDENCY_EVALUATION.md`: **verified (source)** or **unverified**. "Impact" is an engineering reading, not a measurement.
+Nothing in this file has been tested on a real machine yet. Every platform is **not verified** in the sense of the engineering rules (ENGINEERING_RULES §10).
 
 ## 1. Linux: Wayland and X11
 
@@ -31,14 +31,14 @@ Nothing in this file has been tested on a real machine yet. Every platform is **
 
 | Gap | Evidence | Impact | Mitigation |
 |---|---|---|---|
-| With no Secret Service daemon on the session bus (SSH-into-box, minimal WM, some kiosk/VDI images), the dbus/zbus keyring stores have nothing to talk to. `linux-keyutils-keyring-store` exists as an alternative | store crates verified (crates.io); runtime behaviour and keyutils persistence unverified | The constitution forbids a plaintext fallback, so secrets can't be saved there | UI states "no OS keychain available: secrets will be asked each time"; offer keyutils for the session only, if M04 confirms its semantics |
+| With no Secret Service daemon on the session bus (SSH-into-box, minimal WM, some kiosk/VDI images), the dbus/zbus keyring stores have nothing to talk to. `linux-keyutils-keyring-store` exists as an alternative | store crates verified (crates.io); runtime behaviour and keyutils persistence unverified | The engineering rules forbid a plaintext fallback, so secrets can't be saved there | UI states "no OS keychain available: secrets will be asked each time"; offer keyutils for the session only, if M04 confirms its semantics |
 | GPU-less VMs (llvmpipe/lavapipe) | GPUI GL path verified in source; performance unverified | NOGPU budget is a v1.0 requirement | P1 NOGPU gate |
 
 ## 4. macOS
 
 | Gap | Evidence | Impact | Mitigation |
 |---|---|---|---|
-| Gatekeeper: apps outside the App Store must be Developer ID-signed and notarized (hardened runtime, stapled ticket), or users get blocking dialogs. A Developer ID requires the paid Apple Developer Program | **unverified** (the Apple page did not render for automated fetch) | **Owner gate: costs money** (constitution §8). Unsigned builds also add first-launch delay (PERF-001 §4.8) | Keep "Pending owner action: Apple Developer account". Until then, document `xattr`/right-click-Open for testers |
+| Gatekeeper: apps outside the App Store must be Developer ID-signed and notarized (hardened runtime, stapled ticket), or users get blocking dialogs. A Developer ID requires the paid Apple Developer Program | **unverified** (the Apple page did not render for automated fetch) | **Owner gate: costs money** (ENGINEERING_RULES §8). Unsigned builds also add first-launch delay (PERF-001 §4.8) | Keep "Pending owner action: Apple Developer account". Until then, document `xattr`/right-click-Open for testers |
 | App Translocation: an app launched from a quarantined download location runs from a randomised read-only path until the user moves it | unverified (from memory) | The self-updater can't replace the bundle in place; relative paths to helpers break | Updater detects translocation and asks the user to move the app to /Applications; never write next to the bundle |
 | Local Network privacy prompt (macOS 15+) on first connection to LAN hosts | unverified (from memory) | First SSH to a 10.x/192.168.x host may trigger a system prompt; denial silently breaks LAN connections | Add `NSLocalNetworkUsageDescription`; detect the error and explain |
 | GPUI custom surfaces are macOS-only (`CVPixelBuffer`) | verified (src:zed `elements/surface.rs`) | Not a gap on macOS. It is the gap on Win/Linux for RDP/VNC frames | P4d |
@@ -66,7 +66,7 @@ Nothing in this file has been tested on a real machine yet. Every platform is **
 |---|---|
 | Hosted labels exist for Linux arm64 (`ubuntu-24.04-arm`, `ubuntu-22.04-arm`, `ubuntu-26.04-arm`), Windows arm64 (`windows-11-arm`, `windows-11-vs2026-arm`), macOS arm64 (`macos-15`, `macos-26`, `macos-latest`), macOS Intel (`macos-15-intel`, `macos-26-intel`) | verified (web:docs.github.com/actions/reference/runners/github-hosted-runners) |
 | Standard hosted runners are free and unlimited on **public** repos. On **private** repos they draw from the account's included minutes, then bill per minute | verified (same) |
-| The MyXterm repo is currently **private** (constitution §11), so all six-target CI consumes included minutes. macOS minutes are billed at a multiplier | private status from CLAUDE.md; multiplier **unverified** |
+| The MyXterm repo is currently **private** (ENGINEERING_RULES §11), so all six-target CI consumes included minutes. macOS minutes are billed at a multiplier | private status from the project docs; multiplier **unverified** |
 | Hosted runners have no real GPU: WARP / llvmpipe / paravirtual Metal, so latency and frame-time gates can't run there | PERF-001 §5.2; unverified here |
 
 **Impact:** a full matrix (6 targets × PR) on a private repo can exceed free minutes. That is an owner gate under "anything costing money". Until the repo is public: Linux x64 on every PR, the full matrix nightly or on a label.

@@ -382,8 +382,10 @@ pub fn plan(os: Os, t: &Target, probe: &Probe, rdp_path: &Path) -> Result<Launch
     }
 }
 
-/// A fresh, unguessable-enough file name in the private directory.
-pub fn rdp_path(dir: &Path) -> PathBuf {
+/// Where one launch's `.rdp` file goes: its own fresh folder in the private directory, and the file named after the
+/// session, because Windows App and mstsc title the remote window with the file name ("win-lab", not
+/// "myxterm-18ec…-0"). The folder is created by [`write_private`].
+pub fn rdp_path(dir: &Path, session_name: &str) -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now()
@@ -391,14 +393,55 @@ pub fn rdp_path(dir: &Path) -> PathBuf {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     dir.join(format!(
-        "myxterm-{nanos:x}-{}-{}.rdp",
+        "myxterm-{nanos:x}-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ))
+    .join(format!("{}.rdp", rdp_file_stem(session_name)))
+}
+
+/// A session name as one plain file name on every OS: letters, digits, space, `.`, `_`, `-`; anything else becomes
+/// `-`; no leading dot or dash; at most 64 characters; "Remote desktop" when nothing is left.
+fn rdp_file_stem(name: &str) -> String {
+    let mapped: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, ' ' | '.' | '_' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .take(64)
+        .collect();
+    let stem = mapped
+        .trim_start_matches(['.', '-', ' '])
+        .trim_end_matches(['.', ' ']);
+    if stem.is_empty() {
+        "Remote desktop".into()
+    } else {
+        stem.into()
+    }
 }
 
 /// Creates `path` (never overwrites; 0600 on Unix) with `content`.
 pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        #[cfg(unix)]
+        let b = {
+            use std::os::unix::fs::DirBuilderExt;
+            let mut b = std::fs::DirBuilder::new();
+            b.mode(0o700);
+            b
+        };
+        #[cfg(not(unix))]
+        let b = std::fs::DirBuilder::new();
+        match b.create(parent) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
     use std::io::Write;
     let mut o = std::fs::OpenOptions::new();
     o.write(true).create_new(true);
@@ -419,20 +462,46 @@ pub fn sweep(dir: &Path, age: std::time::Duration) {
     };
     for e in entries.flatten() {
         let p = e.path();
-        let ours = p
-            .file_name()
-            .and_then(|f| f.to_str())
-            .is_some_and(|f| f.starts_with("myxterm-") && f.ends_with(".rdp"));
+        let Some(name) = p.file_name().and_then(|f| f.to_str()) else {
+            continue;
+        };
+        if !name.starts_with("myxterm-") {
+            continue;
+        }
         let old = e
             .metadata()
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|el| el >= age);
-        if ours && old {
-            let _ = std::fs::remove_file(p);
+        if !old {
+            continue;
+        }
+        match e.file_type() {
+            // A launch folder: only its .rdp files, then the folder if that left it empty.
+            Ok(t) if t.is_dir() => remove_launch_folder(&p),
+            // Files from before launch folders existed.
+            Ok(t) if t.is_file() && name.ends_with(".rdp") => {
+                let _ = std::fs::remove_file(&p);
+            }
+            _ => {}
         }
     }
+}
+
+/// Removes the `.rdp` files in one launch folder, then the folder itself if it is empty. Never follows links and
+/// never removes anything else.
+fn remove_launch_folder(folder: &Path) {
+    if let Ok(files) = std::fs::read_dir(folder) {
+        for f in files.flatten() {
+            let is_rdp = f.file_type().is_ok_and(|t| t.is_file())
+                && f.path().extension().is_some_and(|x| x == "rdp");
+            if is_rdp {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(folder);
 }
 
 /// Seconds after launch at which the `.rdp` file is deleted (the client has read it by then).
@@ -742,7 +811,10 @@ impl Launcher {
         cx.spawn(async move |this, cx| {
             let port = t.port;
             let id = tunnel_id.clone();
-            let res = cx.background_spawn(async move { run(&t, id, tx) }).await;
+            let file_name = name.clone();
+            let res = cx
+                .background_spawn(async move { run(&t, &file_name, id, tx) })
+                .await;
             let _ = this.update(cx, |l, cx| match res {
                 Ok(client) => {
                     let how = match &tunnel {
@@ -768,6 +840,7 @@ impl Launcher {
 /// Plans, writes the `.rdp` file if needed, and starts the client (blocking; runs on a background thread).
 fn run(
     t: &Target,
+    session_name: &str,
     tunnel: Option<String>,
     tx: futures::channel::mpsc::UnboundedSender<Msg>,
 ) -> Result<String, String> {
@@ -778,7 +851,10 @@ fn run(
     if let Some(d) = &dir {
         sweep(d, std::time::Duration::from_secs(600));
     }
-    let path = dir.as_deref().map(rdp_path).unwrap_or_default();
+    let path = dir
+        .as_deref()
+        .map(|d| rdp_path(d, session_name))
+        .unwrap_or_default();
     let l = plan(os, t, &Probe::system(), &path)?;
     let file = match &l.rdp_file {
         Some(content) => {
@@ -841,6 +917,10 @@ fn delete_later(file: Option<PathBuf>) {
             if std::fs::remove_file(&f).is_err() && f.exists() {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 let _ = std::fs::remove_file(&f);
+            }
+            // The launch folder it lived in (empty now).
+            if let Some(parent) = f.parent() {
+                let _ = std::fs::remove_dir(parent);
             }
         });
 }
@@ -1109,16 +1189,17 @@ mod tests {
     }
 
     #[test]
-    fn the_rdp_file_is_private_and_swept() {
+    fn the_rdp_file_is_private_named_after_the_session_and_swept() {
         let dir = std::env::temp_dir().join(format!("myxterm-rdp-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
-        let p = rdp_path(&dir);
-        assert!(
-            p.file_name()
-                .and_then(|f| f.to_str())
-                .is_some_and(|f| f.ends_with(".rdp"))
-        );
+        let p = rdp_path(&dir, "win-lab");
+        // The client titles its window with the file name.
+        assert_eq!(p.file_name().and_then(|f| f.to_str()), Some("win-lab.rdp"));
+        let launch = p.parent().expect("launch folder").to_path_buf();
+        assert_eq!(launch.parent(), Some(dir.as_path()));
+        // Two launches of one session never share a folder or a file.
+        assert_ne!(rdp_path(&dir, "win-lab"), p);
         write_private(&p, "full address:s:h:3389\r\n").expect("write");
         assert!(write_private(&p, "x").is_err(), "never overwrites");
         #[cfg(unix)]
@@ -1126,17 +1207,36 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             let mode = std::fs::metadata(&p).expect("meta").permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
+            let mode = std::fs::metadata(&launch)
+                .expect("meta")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o700);
         }
         let other = dir.join("keep.txt");
         std::fs::write(&other, "x").expect("write");
+        let old_style = dir.join("myxterm-1-2-3.rdp");
+        write_private(&old_style, "x").expect("write");
         sweep(&dir, std::time::Duration::from_secs(3600));
         assert!(p.exists(), "fresh files stay");
         sweep(&dir, std::time::Duration::ZERO);
         assert!(
-            !p.exists() && other.exists(),
-            "only our .rdp files are swept"
+            !p.exists() && !launch.exists() && !old_style.exists() && other.exists(),
+            "only our .rdp files and launch folders are swept"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_names_become_one_plain_file_name() {
+        assert_eq!(rdp_file_stem("win-lab"), "win-lab");
+        assert_eq!(rdp_file_stem("DC-East/Firewalls"), "DC-East-Firewalls");
+        assert_eq!(rdp_file_stem("../../etc/passwd"), "etc-passwd");
+        assert_eq!(rdp_file_stem("..."), "Remote desktop");
+        assert_eq!(rdp_file_stem("a:b*c?\"<>|\u{7}"), "a-b-c------");
+        assert_eq!(rdp_file_stem("Сервер 1"), "Сервер 1");
+        assert!(rdp_file_stem(&"x".repeat(300)).chars().count() <= 64);
+        assert!(!rdp_file_stem("win-lab").contains(std::path::MAIN_SEPARATOR));
     }
 
     /// Manual check on a desktop session: really launches this OS's clients at an address nothing listens on
@@ -1151,13 +1251,13 @@ mod tests {
         let (tx, _rx) = futures::channel::mpsc::unbounded::<Msg>();
         let mut e = myxterm_sessions::entry("launch test", "127.0.0.1", None, Some(59001));
         e.kind = Kind::Vnc;
-        let vnc = run(&target(&e).expect("valid"), None, tx.clone());
+        let vnc = run(&target(&e).expect("valid"), "launch test", None, tx.clone());
         eprintln!("VNC: {vnc:?}");
         assert!(vnc.is_ok(), "{vnc:?}");
         e.kind = Kind::Rdp;
         e.user = Some("launch-test".into());
         e.port = Some(59002);
-        let rdp = run(&target(&e).expect("valid"), None, tx);
+        let rdp = run(&target(&e).expect("valid"), "launch test", None, tx);
         eprintln!("RDP: {rdp:?}");
         assert!(rdp.is_ok(), "{rdp:?}");
         if let Some(dir) = crate::platform::private_cache_dir("rdp") {

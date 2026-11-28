@@ -1,10 +1,10 @@
 # ADR-0005: Tunnels run on the system OpenSSH client, one supervised `ssh -N` per tunnel
 
-Status: **Accepted for P0 (engine)** · 2026-11-27 · Fable review: pending (tunnel UI and the russh transport go through the SSH gate)
+Status: **Accepted for P0 (engine)** · 2026-11-27 · design review: pending (tunnel UI and the russh transport go through the SSH gate)
 
 ## Context
 TUN-001 needs local, remote and dynamic tunnels now. The terminal already uses the system OpenSSH client (`apps/desktop/src/connect.rs`);
-the built-in russh transport arrives in M06. CLAUDE.md rules that apply: loopback by default, structured process args, no orphan
+the built-in russh transport arrives in M06. Engineering rules that apply: loopback by default, structured process args, no orphan
 processes, bounded everything, idle means 0 %, never store secrets.
 
 ## Decision

@@ -1,6 +1,6 @@
 # MyXterm design research: reference sources
 
-Card T3.0 · version 1.0 · author: Claude Code (Opus 5.5)
+Card T3.0 · version 1.0
 
 **Access date.** Every external source below was accessed on **2026-11-27**. All sources are the versions current on that date.
 
@@ -14,9 +14,8 @@ Card T3.0 · version 1.0 · author: Claude Code (Opus 5.5)
 
 ## Internal sources (repository)
 - `docs/design/UI_SPEC.md` v1.1
-- `prompts/tasks/M03_design_system.md` (card T3.0)
-- `prompts/UI_MANDATE_REVIEW.md`
-- Fable files: `docs/design/fable/UI_REVIEW_R1.md`, `UI_REVIEW_R2.md`, `UPDATE_REVIEW_R1.md`, `MANDATE_REVIEW_R1.md`
+- Card T3.0 (M03 design system) and the owner's UI/UX mandate
+- Design reviews UI_REVIEW_R1, UI_REVIEW_R2, UPDATE_REVIEW_R1, MANDATE_REVIEW_R1
 - M01 defect database (in progress, parallel): `docs/research/USER_PAIN_POINTS.md`
 
 ## Platform guidelines

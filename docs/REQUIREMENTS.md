@@ -1,6 +1,6 @@
 # MyXterm requirements (T1.5 freeze)
 
-Status: **FROZEN 2026-11-27** after Fable review ARCH-001 (`docs/reviews/architecture/FABLE_ARCH-001_R1.md`); all its recommendations adopted (§6).
+Status: **FROZEN 2026-11-27** after design review ARCH-001; all its recommendations adopted (§6).
 Machine-readable truth: `docs/features.toml` (200 features, each P0 row with acceptance criteria and a delivery wave) and `docs/bugs.toml` (59 regression requirements, 140 MobaXterm defects).
 Counts and progress: `docs/PROJECT_STATUS.md` (generated). This document explains scope and decisions; it doesn't duplicate the rows.
 
@@ -35,9 +35,9 @@ if the schedule slips. Wave 1 must be verified on all three platforms before wav
 | Area | Requirement | Source |
 |---|---|---|
 | Speed | Every row of PERFORMANCE_BUDGET (approved); perf CI gates | `docs/performance/PERFORMANCE_BUDGET.md` |
-| Security | CLAUDE.md §5 rules; threat model (T13.1); REG-014/022/025/026–057 security requirements; no plaintext secrets ever | CLAUDE.md, bugs.toml |
+| Security | ENGINEERING_RULES §5 rules; threat model (T13.1); REG-014/022/025/026–057 security requirements; no plaintext secrets ever | ENGINEERING_RULES, bugs.toml |
 | Safety | UI_SPEC §5 production policy, release-gating test suite; step-count floors (UI_SPEC §11) | UI_SPEC |
-| Accessibility | WCAG 2.2 AA by analogy; UI_SPEC §12 pass/fail flows; v1.0 macOS VoiceOver; Windows/Linux in v1.x | UI_SPEC, ACCESS_STATUS |
+| Accessibility | WCAG 2.2 AA by analogy; UI_SPEC §12 pass/fail flows; v1.0 macOS VoiceOver; Windows/Linux in v1.x | UI_SPEC, maintainer decision log |
 | Privacy | zero network calls a user didn't ask for (fresh install, undecided update consent, offline mode) | UPDATE_SYSTEM.md |
 | Platforms | tier-1: macOS arm64, Windows x64, Linux x64 (Wayland + X11); tier-2 build+functional: macOS x64, Windows arm64, Linux arm64 | PERFORMANCE_BUDGET |
 | No caps | no limits on sessions, tunnels, macros or anything else (MobaXterm Home caps at 12/2/4) | MOBAXTERM_FEATURE_MATRIX |
@@ -62,9 +62,9 @@ output triggers that send text obey the PROD defaults.
 - GPUI on crates.io is stale (0.2.2): pin a Zed git revision. libghostty-vt 1.0.0 exists, but needs Zig 0.17, is GNU-ABI-only on Windows, and its types aren't `Send`.
 - Licence red flags: Slint (rejected), Qt (LGPL-3.0, ADR needed if considered), `libssh-rs-sys` (statically links LGPL libssh: banned by name in `deny.toml`).
   Never copy or bundle: Zed's terminal crates (GPL), cosmic-term, mosh, VcXsrv.
-**From design research (T3.0):** the spec holds. 11 questions go to Fable (below).
+**From design research (T3.0):** the spec holds. 11 questions go to design review (below).
 
-## 5. Open questions for the Fable gate (ARCH-001)
+## 5. Open questions for the review gate (ARCH-001)
 1. Is the P0 list (91) achievable at the UI_SPEC quality bar, or which P0 rows should drop to P1?
 2. Are any P1/P2 rows actually migration blockers (RDP, monitoring, X11)?
 3. Do the PERF-001 corrections change the bake-off design or ranking?

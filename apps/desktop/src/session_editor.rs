@@ -94,7 +94,7 @@ pub struct SessionEditor {
     tunnel_via: Option<String>,
     /// Saved SSH sessions (id, name) offered as tunnel carriers.
     tunnel_hosts: Vec<(String, String)>,
-    /// Search over saved SSH sessions for the RDP/VNC tunnel (no chip wall, no preselection: Fable UI R2).
+    /// Search over saved SSH sessions for the RDP/VNC tunnel (no chip wall, no preselection: UI review R2).
     via_query: Entity<TextInput>,
     /// Local shell: detected shells (`None` while detecting), and the chosen shell path or WSL distribution.
     shells: Option<Vec<crate::shells::Profile>>,
@@ -1146,7 +1146,7 @@ impl SessionEditor {
         }
     }
 
-    /// Environment chips. They live in Basic settings (Fable DES-005): the environment is part of what the host is.
+    /// Environment chips. They live in Basic settings (DES-005): the environment is part of what the host is.
     /// Environment as a segmented control (DES-007 §5.7): the chosen environment takes its own tint, so picking
     /// PROD visibly turns the control red.
     fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {

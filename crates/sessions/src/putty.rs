@@ -15,7 +15,7 @@
 //! [`MAX_LINE_BYTES`] and values over [`MAX_FIELD_BYTES`] are ignored; at most [`MAX_SESSIONS`] sessions are read.
 //! Hosts and users are validated like the MobaXterm importer (no control characters, no leading `-`). A session
 //! whose host, port, user or protocol appears twice with different values is skipped rather than guessed.
-//! PuTTY stores no passwords; nothing here decrypts anything (CLAUDE.md §5). Proxy settings are reported, not
+//! PuTTY stores no passwords; nothing here decrypts anything (ENGINEERING_RULES §5). Proxy settings are reported, not
 //! applied. `.ppk` key paths are kept and flagged for conversion; Windows key paths seen on another OS are flagged
 //! for re-linking (REG-023).
 //!

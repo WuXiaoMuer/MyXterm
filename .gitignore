@@ -15,9 +15,7 @@ Thumbs.db
 .env.*
 *.pem
 *.key
-.claude/settings.local.json
 # Benchmarks raw output (results JSON is committed separately)
 benchmarks/tmp/
 
-# Agent worktrees (local only)
-.claude/worktrees/
+packaging/winget/out/

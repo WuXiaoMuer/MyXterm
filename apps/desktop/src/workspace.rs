@@ -28,6 +28,9 @@ fn sidebar_w(window: &Window) -> f32 {
     (f32::from(window.viewport_size().width) * 0.3).clamp(200.0, SIDEBAR_W)
 }
 const ROW_H: f32 = 28.0;
+/// APP_REVIEW_R1 #9: room under the Hosts page's last card row or list row, so the fixed 24 px status bar never
+/// cuts it (16-24 px asked; one spacer element, so it counts in the scroll extent whatever the padding rules).
+const HOME_SCROLL_END: f32 = 24.0;
 /// Room for the macOS traffic lights in the transparent title bar.
 const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
@@ -44,8 +47,10 @@ use command_bar::MENU_IDS;
 struct PaletteState {
     input: Entity<TextInput>,
     /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
-    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, Fable R3 P3).
+    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
+    /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
+    tabs_only: bool,
 }
 
 // One palette row (shared with the pure ranking in `palette.rs`, where it is tested).
@@ -98,7 +103,7 @@ struct TermTab {
     layout: Layout,
     /// Multi-input: keystrokes and pastes in the focused pane go to every pane of this tab.
     broadcast: bool,
-    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; Fable UI R2 B1).
+    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; UI review R2 B1).
     broadcast_prod: bool,
 }
 
@@ -269,7 +274,7 @@ pub struct Workspace {
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
     theme_choice: crate::app_settings::ThemeChoice,
-    /// Command bar (Fable DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
+    /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
     bar_pinned: bool,
     bar_labels: bool,
@@ -283,7 +288,7 @@ pub struct Workspace {
     /// Tab keys (`Tab::key`), most recently activated first: the palette's "Open tabs" order.
     tab_mru: Vec<u64>,
     /// The last focus move was Tab / Shift+Tab: inputs then show the full focus ring, not only the accent border
-    /// (Fable R3 C5: an input focused automatically on tab activation stays quiet).
+    /// (design review R3 C5: an input focused automatically on tab activation stays quiet).
     tab_nav: bool,
     /// The Settings page's search field (created when the page first opens).
     settings_search: Option<Entity<TextInput>>,
@@ -313,6 +318,8 @@ pub struct Workspace {
     files_auto: bool,
     /// Keyword highlighting of terminal output (TERM-015), app-wide.
     highlight: bool,
+    /// The Rich highlighting profile (ENV_COLOUR_R1 §4.2), app-wide.
+    highlight_rich: bool,
     /// Session logging preferences (TERM-014).
     log_settings: crate::app_settings::LogSettings,
     /// The Settings page's log folder and file name fields (created with the page).
@@ -413,20 +420,17 @@ fn target_of(e: &Entry) -> SshTarget {
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         let side_filter = cx.new(|cx| {
-            TextInput::new("Filter hosts", "", cx)
+            TextInput::new("Filter this tree", "", cx)
                 .bare()
                 .first_line_paste()
                 .max_len(256)
         });
         let home_filter = cx.new(|cx| {
-            TextInput::new(
-                "Search hosts by name, address, user, folder or environment",
-                "",
-                cx,
-            )
-            .bare()
-            .first_line_paste()
-            .max_len(256)
+            // APP_REVIEW_R1 #7: each search names its scope (the tree, saved sessions, the one box).
+            TextInput::new("Search saved sessions", "", cx)
+                .bare()
+                .first_line_paste()
+                .max_len(256)
         });
         let settings = crate::app_settings::load();
         let (store, banner) = match myxterm_sessions::data_dir()
@@ -503,6 +507,10 @@ impl Workspace {
             highlight: {
                 crate::terminal_view::set_highlight(settings.highlight_output);
                 settings.highlight_output
+            },
+            highlight_rich: {
+                crate::terminal_view::set_highlight_rich(settings.highlight_rich);
+                settings.highlight_rich
             },
             log_settings: settings.logging.clone(),
             log_inputs: None,
@@ -1101,41 +1109,93 @@ impl Workspace {
         self.open_terminal(cmd, identity, session, window, cx);
     }
 
+    /// What the close sheet says about one live pane: its remote target (none for a local shell) and its own
+    /// session's environment (APP_REVIEW_R1 #14).
+    fn closing_pane(&self, p: &Pane, cx: &App) -> crate::close_sheet::LivePane {
+        use crate::close_sheet::{LivePane, Remote};
+        let saved = p
+            .session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .map(|e| e.name.clone());
+        let remote = match p.view.read(cx).identity() {
+            Identity::Local { .. } => None,
+            Identity::Ssh(t) => Some(Remote {
+                name: saved.unwrap_or_else(|| t.host.clone()),
+                address: t.label(),
+                jump: t.jump.clone(),
+            }),
+            Identity::Mosh { label, .. } => Some(Remote {
+                name: saved.unwrap_or_else(|| label.clone()),
+                address: format!("{label} (mosh)"),
+                jump: None,
+            }),
+            Identity::Telnet { host, port } => Some(Remote {
+                name: saved.unwrap_or_else(|| host.clone()),
+                address: if *port == myxterm_sessions::TELNET_PORT {
+                    format!("{host} (Telnet)")
+                } else {
+                    format!("{host}:{port} (Telnet)")
+                },
+                jump: None,
+            }),
+            Identity::Serial { port, settings, .. } => Some(Remote {
+                name: saved.unwrap_or_else(|| port.clone()),
+                address: format!("{port} {settings}"),
+                jump: None,
+            }),
+        };
+        LivePane {
+            remote,
+            env: self.session_env(p.session.as_deref()),
+        }
+    }
+
+    /// The close sheet's words for the pending close: every live pane it ends (APP_REVIEW_R1 #14).
+    fn close_sheet_text(&self, tabs: &[usize], cx: &App) -> crate::close_sheet::Sheet {
+        use crate::close_sheet::Scope;
+        let panes = |i: &usize| match self.tabs.get(*i) {
+            Some(Tab::Terminal(t)) => t.panes.as_slice(),
+            _ => &[],
+        };
+        let (scope, live): (Scope, Vec<_>) = match &self.pending_pane {
+            Some(v) => (
+                Scope::Pane,
+                (0..self.tabs.len())
+                    .flat_map(|i| panes(&i).iter())
+                    .filter(|p| &p.view == v)
+                    .map(|p| self.closing_pane(p, cx))
+                    .collect(),
+            ),
+            None => (
+                if self.pending_quit {
+                    Scope::Quit
+                } else if tabs.len() == 1 {
+                    Scope::Tab(
+                        self.tabs
+                            .get(tabs[0])
+                            .map(|t| self.tab_title(t, cx))
+                            .unwrap_or_default(),
+                    )
+                } else {
+                    Scope::Tabs(tabs.len())
+                },
+                tabs.iter()
+                    .flat_map(|i| panes(i).iter())
+                    .filter(|p| !p.view.read(cx).exited())
+                    .map(|p| self.closing_pane(p, cx))
+                    .collect(),
+            ),
+        };
+        crate::close_sheet::sheet(&scope, &live)
+    }
+
     /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
+    /// Remote closes name every host they disconnect (UI_SPEC §5, APP_REVIEW_R1 #14); Cancel is selected first.
     fn close_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let tabs = self.pending_close.as_ref()?;
-        let pane_prod = self.pending_pane.as_ref().is_some_and(|v| {
-            self.tabs.iter().any(|t| match t {
-                Tab::Terminal(tt) => tt
-                    .panes
-                    .iter()
-                    .any(|p| &p.view == v && self.pane_is_prod(p)),
-                _ => false,
-            })
-        });
-        let (live, prod) = if self.pending_pane.is_some() {
-            (1, pane_prod)
-        } else {
-            tabs.iter().fold((0, false), |(n, p), &i| {
-                let (l, pr) = self.live_panes(i, cx);
-                (n + l, p || pr)
-            })
-        };
-        let what = if self.pending_pane.is_some() {
-            "this pane".to_string()
-        } else if self.pending_quit {
-            "MyXterm".to_string()
-        } else if tabs.len() == 1 {
-            format!(
-                "\u{201c}{}\u{201d}",
-                self.tabs
-                    .get(tabs[0])
-                    .map(|t| self.tab_title(t, cx))
-                    .unwrap_or_default()
-            )
-        } else {
-            format!("{} tabs", tabs.len())
-        };
+        let sheet = self.close_sheet_text(tabs, cx);
+        let prod = sheet.prod;
         Some(
             div()
                 .absolute()
@@ -1149,7 +1209,7 @@ impl Workspace {
                     div()
                         .track_focus(&self.close_focus)
                         .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
-                            // Keyboard path (Fable UI R2 B2/B3): Cancel is selected first; Tab / arrows move between
+                            // Keyboard path (UI review R2 B2/B3): Cancel is selected first; Tab / arrows move between
                             // the two buttons; Enter or Space presses the selected one. Enter alone never disconnects.
                             match ev.keystroke.key.as_str() {
                                 "escape" => {
@@ -1185,7 +1245,11 @@ impl Workspace {
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
-                        .border_color(c(if prod { color::PROD } else { color::SEPARATOR_STRONG }))
+                        .border_color(c(if prod {
+                            color::PROD
+                        } else {
+                            color::SEPARATOR_STRONG
+                        }))
                         .rounded(px(size::R_XL))
                         .shadow(theme::elevation(3))
                         .flex()
@@ -1200,16 +1264,61 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .when(prod, |d| d.child(env_plate("prod", true)))
-                                .child(format!("Close {what}?")),
+                                .child(sheet.title.clone()),
                         )
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(format!(
-                                    "{live} live session{} will be disconnected. Anything still running there stops.",
-                                    if live == 1 { "" } else { "s" }
-                                )),
+                                .child(sheet.body.clone()),
                         )
+                        // One line per remote target: its own environment plate, then the hop chain to `user@host`.
+                        .when(!sheet.hosts.is_empty(), |d| {
+                            let mut list = div().flex().flex_col().gap_1();
+                            for h in &sheet.hosts {
+                                list = list.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .min_w_0()
+                                        .child(
+                                            div()
+                                                .w(px(44.0))
+                                                .flex_none()
+                                                .when_some(h.env.as_deref(), |d, e| {
+                                                    d.child(env_plate(e, true))
+                                                }),
+                                        )
+                                        .child(hop_chain(&h.address, h.jump.as_deref()))
+                                        .when(h.panes > 1, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_none()
+                                                    .text_size(px(size::UI_SECONDARY))
+                                                    .text_color(c(color::TEXT_TERTIARY))
+                                                    .child(format!("{} panes", h.panes)),
+                                            )
+                                        }),
+                                );
+                            }
+                            if sheet.more > 0 {
+                                list = list.child(
+                                    div()
+                                        .pl(px(52.0))
+                                        .text_size(px(size::UI_SECONDARY))
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(format!("and {} more", sheet.more)),
+                                );
+                            }
+                            d.child(list)
+                        })
+                        .when(!sheet.tail.is_empty(), |d| {
+                            d.child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(sheet.tail.clone()),
+                            )
+                        })
                         .child(
                             div()
                                 .text_size(px(size::CAPTION))
@@ -1227,26 +1336,37 @@ impl Workspace {
                                 .justify_end()
                                 .items_center()
                                 .gap_3()
-                                .child(Self::button("close-cancel", "close", "Cancel", false)
-                                    .when(!self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
-                                    .on_click(cx.listener(
-                                    |ws, _, window, cx| {
-                                        ws.pending_close = None;
-                                        ws.pending_quit = false;
-                                        ws.pending_pane = None;
-                                        ws.activate(ws.active, window, cx);
-                                    },
-                                )))
                                 .child(
-                                    Self::button_kind("close-confirm", "close", "Close and disconnect", ButtonKind::Danger)
-                                        // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
-                                        .when(prod, |d| d.bg(c(color::PROD)).text_color(c(color::ON_FILL)))
-                                        .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
+                                    Self::button("close-cancel", "close", "Cancel", false)
+                                        .when(!self.close_on_confirm, |d| {
+                                            d.shadow(theme::focus_ring())
+                                        })
                                         .on_click(cx.listener(|ws, _, window, cx| {
+                                            ws.pending_close = None;
+                                            ws.pending_quit = false;
+                                            ws.pending_pane = None;
+                                            ws.activate(ws.active, window, cx);
+                                        })),
+                                )
+                                .child(
+                                    Self::button_kind(
+                                        "close-confirm",
+                                        "close",
+                                        "Close and disconnect",
+                                        ButtonKind::Danger,
+                                    )
+                                    // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
+                                    .when(prod, |d| {
+                                        d.bg(c(color::PROD)).text_color(c(color::ON_FILL))
+                                    })
+                                    .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
+                                    .on_click(cx.listener(
+                                        |ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
                                                 ws.close_now(t, window, cx);
                                             }
-                                        })),
+                                        },
+                                    )),
                                 ),
                         ),
                 ),
@@ -1411,8 +1531,17 @@ impl Workspace {
         else {
             return; // the tab closed meanwhile
         };
-        // The environment is looked up before the tab is borrowed mutably.
-        let env = self.tab_env(&self.tabs[ti], cx);
+        // The environment of *this pane's* session, looked up before the tab is borrowed mutably. Never the tab's
+        // (the most severe across its panes): in a LAB + PROD split, Files opened from the LAB pane must not say PROD,
+        // nor the PROD pane's say LAB (APP_REVIEW_R1 #1).
+        let env = match &self.tabs[ti] {
+            Tab::Terminal(t) => t
+                .panes
+                .iter()
+                .find(|p| &p.view == view)
+                .and_then(|p| self.session_env(p.session.as_deref())),
+            _ => None,
+        };
         let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
             return;
         };
@@ -1924,7 +2053,7 @@ impl Workspace {
     }
 
     /// The tab's environment: the most severe one across all its panes, so a split with an unfocused PROD pane still
-    /// carries PROD in the tab bar (Fable PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
+    /// carries PROD in the tab bar (PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
     fn tab_env(&self, tab: &Tab, cx: &App) -> Option<String> {
         match tab {
             Tab::Terminal(t) => most_severe_env(
@@ -1937,7 +2066,7 @@ impl Workspace {
         }
     }
 
-    /// A pane's stable title (Fable R3 T6): local = the last component of its OSC 7 directory, else the shell;
+    /// A pane's stable title (design review R3 T6): local = the last component of its OSC 7 directory, else the shell;
     /// remote = the saved session's name, else what it was opened with (`user@host`). Never the remote-set title,
     /// which changes with every prompt.
     fn pane_title(&self, p: &Pane, cx: &App) -> String {
@@ -2205,7 +2334,40 @@ impl Workspace {
             .border_b_1()
             .border_color(c(color::SEPARATOR))
             .when(!self.sidebar_open, |d| d.pl(px(self.top_inset().max(4.0))));
-        for (i, tab) in self.tabs.iter().enumerate() {
+        // APP_REVIEW_R1 #6: when the tabs don't fit at their minimum width, draw the ones that do (always the active
+        // tab and Hosts) and a trailing "N open" button that lists them all.
+        let order: Vec<usize> = {
+            use crate::tab_overflow as ov;
+            let side = if self.sidebar_open {
+                sidebar_w(window)
+            } else {
+                0.0
+            };
+            let avail = f32::from(window.viewport_size().width) - side;
+            let lead = if self.sidebar_open {
+                4.0
+            } else {
+                self.top_inset().max(4.0)
+            };
+            let home = self.tabs.iter().position(|t| matches!(t, Tab::Home));
+            let fixed = lead
+                + home.map_or(0.0, |_| ov::HOME_W + ov::TAB_GAP)
+                + ov::NEW_TAB_W
+                + self.tab_bar_tail_w(window);
+            ov::plan(n_tabs, home, self.active, avail, fixed)
+                .unwrap_or_else(|| (0..n_tabs).collect())
+        };
+        let open_tabs = self.tabs.iter().filter(|t| !matches!(t, Tab::Home)).count();
+        let shown_tabs = order
+            .iter()
+            .filter(|i| !matches!(self.tabs.get(**i), Some(Tab::Home)))
+            .count();
+        let overflow = shown_tabs < open_tabs;
+        for (k, &i) in order.iter().enumerate() {
+            let Some(tab) = self.tabs.get(i) else {
+                continue;
+            };
+            let next = order.get(k + 1).copied();
             let active = i == self.active;
             let exited =
                 matches!(tab, Tab::Terminal(t) if t.panes.iter().all(|p| p.view.read(cx).exited()));
@@ -2336,8 +2498,8 @@ impl Workspace {
             bar = bar.child(t);
             // The 4 px gap after this tab; between two tabs it carries the divider, which hides while either tab is
             // active or hovered (each level of the slot hides on one neighbour's hover).
-            let next_active = i + 1 == self.active;
-            let divider = i + 1 < n_tabs && !active && !next_active;
+            let next_active = next == Some(self.active);
+            let divider = next.is_some() && !active && !next_active;
             bar = bar.child(
                 div()
                     .w(px(4.0))
@@ -2351,9 +2513,40 @@ impl Workspace {
                                 .w(px(1.0))
                                 .h_full()
                                 .bg(c(color::SEPARATOR))
-                                .group_hover(format!("tab-{}", i + 1), |s| s.opacity(0.0)),
+                                .group_hover(format!("tab-{}", next.unwrap_or(i + 1)), |s| {
+                                    s.opacity(0.0)
+                                }),
                         )
                     }),
+            );
+        }
+        if overflow {
+            let listing = self.palette.as_ref().is_some_and(|p| p.tabs_only);
+            bar = bar.child(
+                focusable(div().id("tab-overflow"))
+                    .flex_none()
+                    .h(px(28.0))
+                    .px(px(8.0))
+                    .mr(px(4.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .when(listing, |d| d.bg(c(color::SELECTED)))
+                    .when(!listing, |d| {
+                        d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                    })
+                    .tooltip(crate::files_panel::tip(
+                        crate::tab_overflow::tooltip(open_tabs, shown_tabs),
+                        &[],
+                    ))
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_tab_list(window, cx)))
+                    .child(crate::tab_overflow::label(open_tabs))
+                    .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY)),
             );
         }
         bar.child(
@@ -2368,6 +2561,11 @@ impl Workspace {
                 .cursor_pointer()
                 .hover(|s| s.bg(c(color::HOVER)))
                 .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx)))
+                // It opens a new local shell, not a copy of the current tab or a host picker: say so.
+                .tooltip(crate::files_panel::tip(
+                    "New local terminal",
+                    crate::platform::keys(&["⌘", "T"], &["Ctrl", "Shift", "T"]),
+                ))
                 .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
         )
         .child(self.tab_bar_tail(window, cx))
@@ -2396,10 +2594,8 @@ impl Workspace {
                 let focused_env = self.session_env(t.pane().session.as_deref());
                 match v.identity() {
                     Identity::Local { shell } => {
-                        left = left
-                            // R3 T11: filled plates in the status bar are for environments only.
-                            .child(plate("LOCAL".into(), color::LOCAL, false))
-                            .child(mono_fact(shell.clone()));
+                        // ENV_COLOUR_R1 §5.2: no LOCAL plate here; the identity strip already says it.
+                        left = left.child(mono_fact(shell.clone()));
                     }
                     Identity::Ssh(t) => {
                         if let Some(env) = focused_env.clone() {
@@ -2653,6 +2849,7 @@ impl Render for Workspace {
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
+            .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
             .on_action(cx.listener(|ws, _: &FocusNextControl, window, cx| {
                 ws.tab_nav = true;
                 window.focus_next(cx)
@@ -2877,6 +3074,11 @@ pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
 /// One drawing of "how you get there" (DES-007 R2 S2): jump hosts, then `user@host`, mono 12 — `user@` tertiary,
 /// hops secondary with a small chevron, the final host bright. Used on cards and in the selection line.
 pub(crate) fn hop_chain(label: &str, jump: Option<&str>) -> gpui::Div {
+    hop_chain_in(label, jump, color::TEXT)
+}
+
+/// [`hop_chain`] with the final host in `host_col`: cards draw it secondary so the name leads (ENV_COLOUR_R1 §3).
+pub(crate) fn hop_chain_in(label: &str, jump: Option<&str>, host_col: u32) -> gpui::Div {
     let mut d = div()
         .flex()
         .items_center()
@@ -2913,14 +3115,14 @@ pub(crate) fn hop_chain(label: &str, jump: Option<&str>) -> gpui::Div {
                 div()
                     .min_w_0()
                     .text_ellipsis()
-                    .text_color(c(color::TEXT))
+                    .text_color(c(host_col))
                     .child(host.to_string()),
             ),
         None => d.child(
             div()
                 .min_w_0()
                 .text_ellipsis()
-                .text_color(c(color::TEXT))
+                .text_color(c(host_col))
                 .child(label.to_string()),
         ),
     }
@@ -2979,7 +3181,7 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
     })
 }
 
-/// Keyboard focus ring (Fable UI R2 #1): every clickable control is a Tab stop and shows this ring only when it
+/// Keyboard focus ring (UI review R2 #1): every clickable control is a Tab stop and shows this ring only when it
 /// was reached with the keyboard. Enter / Space activate it (GPUI keyboard click).
 pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Styled>(e: E) -> E {
     // DES-007 §5: a 2 px accent ring drawn as a shadow, so focusing never changes the control's size or reads as
@@ -2989,8 +3191,9 @@ pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Sty
 }
 
 /// The one plate component for every tag (DES-007 §2.3): **filled** where a keystroke can hurt (identity strips,
-/// palette rows, confirmations), **tinted** everywhere else (sidebar, cards). High contrast has no tints: the
-/// tinted plate becomes a 2 px outline.
+/// palette rows, confirmations), **tinted** for PROD in lists and for status chips. Lists draw STG / LAB / custom
+/// tags with [`env_marker`] instead (ENV_COLOUR_R1 §2.1). High contrast has no tints: the tinted plate becomes a
+/// 2 px outline.
 pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
     let text_col = if col == color::PROD {
         color::PROD_TEXT
@@ -3015,7 +3218,7 @@ pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
             d.bg(theme::tint(col)).text_color(c(text_col))
         })
         .when(!filled && !theme::tints(), |d| {
-            d.border_1().border_color(c(col)).text_color(c(text_col))
+            d.border_2().border_color(c(col)).text_color(c(text_col))
         })
         .child(text)
 }
@@ -3025,15 +3228,119 @@ pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     plate(env_label(env), col, filled)
 }
 
-/// Severity order for a tab holding several panes: PROD, then staging, then lab, then any custom tag.
-pub(crate) fn most_severe_env(envs: impl Iterator<Item = Option<String>>) -> Option<String> {
-    let rank = |e: &str| match env_style(Some(e)).map(|(col, _)| col) {
+/// How an environment is drawn in a list (ENV_COLOUR_R1 §2.1): colour in lists belongs to PROD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ListMark {
+    /// PROD: the tinted plate (2 px outline in high contrast).
+    Plate,
+    /// STG / LAB: the quiet marker, a 6 px square in this mark colour, then the label.
+    Square(u32),
+    /// A custom tag: the label only, no square.
+    Label,
+    /// Unclassified: nothing (absence keeps one meaning, §2.5).
+    Nothing,
+}
+
+/// The list form for an environment. One rule for every list: sidebar tree, Hosts cards and list view, tunnels.
+pub(crate) fn list_mark(env: Option<&str>) -> ListMark {
+    match env_style(env.map(str::trim).filter(|e| !e.is_empty())) {
+        None => ListMark::Nothing,
+        Some((color::PROD, _)) => ListMark::Plate,
+        Some((col, _)) if col == color::STG || col == color::LAB => ListMark::Square(mark_of(col)),
+        Some(_) => ListMark::Label,
+    }
+}
+
+/// The environment in a list row or a card (§2.1): PROD keeps its tinted plate; STG / LAB get the quiet marker
+/// (18 px tall, square and label centred, gap 5, right padding 5 so the label ends where a plate's text does);
+/// a custom tag is the label alone. No fill, no border, no hover state of its own.
+pub(crate) fn env_marker(env: Option<&str>) -> Option<gpui::Div> {
+    let form = list_mark(env);
+    let env = env?.trim();
+    let quiet = |square: Option<u32>| {
+        div()
+            .h(px(18.0))
+            .pr(px(5.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(5.0))
+            .text_size(px(size::TAG))
+            .font_family(theme::UI_FONT)
+            .font_weight(FontWeight::MEDIUM)
+            // UI_SPEC §9: never 11 px in the tertiary colour. HC: the label in TEXT.
+            .text_color(c(if theme::tints() {
+                color::TEXT_SECONDARY
+            } else {
+                color::TEXT
+            }))
+            .when_some(square, |d, col| {
+                d.child(div().size(px(6.0)).flex_none().rounded(px(1.0)).bg(c(col)))
+            })
+            .child(env_label(env))
+    };
+    match form {
+        ListMark::Nothing => None,
+        ListMark::Plate => Some(plate(env_label(env), color::PROD, false)),
+        ListMark::Square(col) => Some(quiet(Some(col))),
+        ListMark::Label => Some(quiet(None)),
+    }
+}
+
+/// A card's or list row's 3 px left edge (ENV_COLOUR_R1 §3): PROD only, so a red edge means exactly one thing.
+pub(crate) fn card_edge(env: Option<&str>) -> Option<u32> {
+    (list_mark(env) == ListMark::Plate).then_some(color::PROD_MARK)
+}
+
+/// "This session is open" in a list (ENV_COLOUR_R1 §2.8): a 6 px ring, 1.5 px stroke, secondary. Green stays for
+/// "connected ok" in the identity strip.
+pub(crate) fn open_mark() -> gpui::Div {
+    div()
+        .size(px(6.0))
+        .flex_none()
+        .rounded_full()
+        .border(px(1.5))
+        .border_color(c(color::TEXT_SECONDARY))
+}
+
+/// Severity rank of an environment: PROD 4, staging 3, lab 2, any custom tag 1.
+fn env_rank(e: &str) -> u8 {
+    match env_style(Some(e)).map(|(col, _)| col) {
         Some(col) if col == color::PROD => 4,
         Some(col) if col == color::STG => 3,
         Some(col) if col == color::LAB => 2,
         _ => 1,
-    };
-    envs.flatten().max_by_key(|e| rank(e))
+    }
+}
+
+/// Severity order for a tab holding several panes: PROD, then staging, then lab, then any custom tag.
+pub(crate) fn most_severe_env(envs: impl Iterator<Item = Option<String>>) -> Option<String> {
+    envs.flatten().max_by_key(|e| env_rank(e))
+}
+
+/// A Hosts group's environment summary: (word, colour, count), most severe first (ENV_COLOUR_R1 §3: PROD first),
+/// then in order of appearance. Plain lower-case words ("prod", "staging", "lab", custom tags).
+pub(crate) fn env_summary(entries: &[Entry]) -> Vec<(String, u32, usize)> {
+    let mut mix: Vec<(String, u32, usize, u8)> = Vec::new();
+    for env in entries.iter().filter_map(|e| e.environment.as_deref()) {
+        let env = env.trim();
+        if env.is_empty() {
+            continue;
+        }
+        let (col, _) = env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
+        let word = match env_label(env).as_str() {
+            "PROD" => "prod".to_string(),
+            "STG" => "staging".to_string(),
+            other => other.to_lowercase(),
+        };
+        match mix.iter_mut().find(|(k, ..)| *k == word) {
+            Some((_, _, n, _)) => *n += 1,
+            None => mix.push((word, col, 1, env_rank(env))),
+        }
+    }
+    // Stable: equal ranks keep their order of appearance.
+    mix.sort_by_key(|(.., rank)| std::cmp::Reverse(*rank));
+    mix.into_iter().map(|(w, col, n, _)| (w, col, n)).collect()
 }
 
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
@@ -3045,10 +3352,6 @@ fn mono_fact(text: impl Into<gpui::SharedString>) -> gpui::Div {
         .font_family(theme::MONO_FONT)
         .text_color(c(color::TEXT_SECONDARY))
         .child(text.into())
-}
-
-fn dot(col: u32) -> gpui::Div {
-    div().size(px(6.0)).flex_none().rounded_full().bg(c(col))
 }
 
 pub(crate) fn keycap(k: &'static str) -> gpui::Div {
@@ -3069,7 +3372,7 @@ pub(crate) fn keycap(k: &'static str) -> gpui::Div {
         .child(k)
 }
 
-/// A split tab's pane count (Fable R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
+/// A split tab's pane count (design review R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
 pub(crate) fn count_chip(n: usize) -> gpui::Div {
     div()
         .h(px(16.0))
@@ -3329,7 +3632,8 @@ impl Workspace {
             .child(label)
     }
 
-    /// A Hosts card (DES-007 §5.5): 264 × 68, one environment mark (3 px solid left edge + tinted plate).
+    /// A Hosts card (DES-007 §5.5): 264 × 68. Environment (ENV_COLOUR_R1 §3): PROD has the 3 px left edge and the
+    /// tinted plate; STG / LAB the quiet marker only; a custom tag its label. No kind glyph: line 2 names the kind.
     /// Click selects; double-click or Enter connects; Shift connects in a new tab (owner decision D2: a stray
     /// click must never open a production session).
     fn host_card(
@@ -3344,7 +3648,7 @@ impl Workspace {
         let selected = self.selected.as_deref() == Some(e.id.as_str());
         let light = theme::theme() == theme::Theme::Light;
         let entry = e.clone();
-        let edge = env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col));
+        let edge = card_edge(e.environment.as_deref());
         focusable(div().id(("host-card", key)))
             .w(px(width))
             .h(px(68.0))
@@ -3359,12 +3663,16 @@ impl Workspace {
             } else {
                 color::SURFACE
             }))
+            // ENV_COLOUR_R1 §6.2: Light cards separate by tone and the e1 shadow, no border at rest (a transparent
+            // one keeps the size when selection draws the accent); Dark and HC keep BORDER.
             .border_1()
-            .border_color(c(if selected {
-                color::ACCENT
+            .border_color(if selected {
+                c(color::ACCENT)
+            } else if light {
+                gpui::transparent_black()
             } else {
-                color::BORDER
-            }))
+                c(color::BORDER)
+            })
             .shadow(theme::elevation(1))
             .cursor_pointer()
             .when(!selected, |d| {
@@ -3417,9 +3725,6 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .when(e.kind != Kind::Ssh, |d| {
-                                d.child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
-                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -3434,20 +3739,21 @@ impl Workspace {
                             .when(e.origin == myxterm_sessions::Origin::SshConfig, |d| {
                                 d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
                             })
-                            .when_some(e.environment.clone(), |d, env| {
-                                d.child(env_plate(&env, false))
-                            })
-                            .when(open, |d| d.child(dot(color::OK))),
+                            .children(env_marker(e.environment.as_deref()))
+                            .when(open, |d| d.child(open_mark())),
                     )
                     .child(
                         div()
-                            .when(e.kind != Kind::Ssh, |d| d.pl(px(24.0)))
                             .flex()
                             .items_center()
                             .gap_2()
                             .min_w_0()
                             .overflow_hidden()
-                            .child(hop_chain(&e.label(), e.jump.as_deref()))
+                            .child(hop_chain_in(
+                                &e.label(),
+                                e.jump.as_deref(),
+                                color::TEXT_SECONDARY,
+                            ))
                             .when(show_folder && !e.folder.is_empty(), |d| {
                                 d.child(
                                     div()
@@ -3605,24 +3911,10 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// Group header (DES-007 §5.5): name, count, and a plain-text environment summary ("5 prod · 1 staging").
+    /// Group header (DES-007 §5.5): name, count, and a plain-text environment summary ("1 prod · 4 staging"),
+    /// most severe first (ENV_COLOUR_R1 §3).
     fn section_header(title: String, lock: bool, entries: &[Entry]) -> gpui::Div {
-        let mut mix: Vec<(String, u32, usize)> = Vec::new();
-        for e in entries {
-            if let Some(env) = &e.environment {
-                let (col, _) =
-                    env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
-                let word = match env_label(env).as_str() {
-                    "PROD" => "prod".to_string(),
-                    "STG" => "staging".to_string(),
-                    other => other.to_lowercase(),
-                };
-                match mix.iter_mut().find(|(k, _, _)| *k == word) {
-                    Some((_, _, n)) => *n += 1,
-                    None => mix.push((word, col, 1)),
-                }
-            }
-        }
+        let mix = env_summary(entries);
         let mut d = div()
             .flex()
             .items_center()
@@ -3741,7 +4033,6 @@ impl Workspace {
             .min_h_0()
             .overflow_y_scroll()
             .px_6()
-            .pb_8()
             .flex()
             .flex_col();
         if total == 0 {
@@ -3781,7 +4072,7 @@ impl Workspace {
         }
         let list_mode = self.home_list.unwrap_or(total > 200);
         if list_mode && !groups.is_empty() {
-            // Dense, virtualized list (CLAUDE.md §4: virtualize every list; 10k sessions stay smooth).
+            // Dense, virtualized list (ENGINEERING_RULES §4: virtualize every list; 10k sessions stay smooth).
             let n = self.home_flat().len();
             // R2 #2: capped at 960 px so a wide window doesn't stretch the address column across the screen.
             let list = div()
@@ -3790,7 +4081,7 @@ impl Workspace {
                 .w_full()
                 .max_w(px(960.0))
                 .px_6()
-                .pb_4()
+                .pb(px(HOME_SCROLL_END))
                 .pt_3()
                 .flex()
                 .flex_col()
@@ -3811,7 +4102,14 @@ impl Workspace {
                         .child(div().w(px(244.0)).flex_none().child("Name"))
                         .child(div().flex_1().min_w_0().child("Address"))
                         .child(div().w(px(200.0)).flex_none().child("Folder"))
-                        .child(div().w(px(84.0)).flex_none().child("Environment")),
+                        .child(
+                            div()
+                                .w(px(84.0))
+                                .flex_none()
+                                .flex()
+                                .justify_end()
+                                .child("Environment"),
+                        ),
                 )
                 .child(
                     gpui::uniform_list(
@@ -3842,6 +4140,9 @@ impl Workspace {
             body = body.child(
                 div()
                     .pt(px(ROW_H))
+                    // A section in a scrolling column never shrinks under its cards (they would overflow it and
+                    // the scroll extent would stop short of the last row).
+                    .flex_none()
                     .flex()
                     .flex_col()
                     .gap_3()
@@ -3849,6 +4150,8 @@ impl Workspace {
                     .child(grid),
             );
         }
+        // ENV_COLOUR_R1 §5.6, APP_REVIEW_R1 #9: scroll room under the last row, so the status bar never clips it.
+        body = body.child(div().h(px(HOME_SCROLL_END)).flex_none());
 
         self.home_frame(body.into_any_element(), total, focused, &f, cx)
             .into_any_element()
@@ -3905,6 +4208,10 @@ impl Workspace {
                     .child(
                         div()
                             .id("home-search")
+                            .tooltip(crate::files_panel::tip(
+                                "Search saved sessions by name, address, user, folder or environment",
+                                &[],
+                            ))
                             .on_key_down(cx.listener(Self::filter_key))
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -4077,18 +4384,15 @@ impl Workspace {
                             ws.open_menu(MenuTarget::Session(id2.clone()), ev.position, cx)
                         }),
                     )
-                    // Always reserve the band slot so rows with and without an environment line up.
-                    // A solid 3 px edge in the mark colour, like the cards (no dashes in a list: R2 #2).
+                    // Always reserve the band slot so rows with and without an environment line up. A solid 3 px
+                    // edge for PROD rows only, like the cards (ENV_COLOUR_R1 §3).
                     .child(
                         div()
                             .w(px(size::BAND))
                             .h(px(20.0))
                             .flex_none()
                             .rounded(px(1.0))
-                            .when_some(
-                                env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col)),
-                                |d, col| d.bg(c(col)),
-                            ),
+                            .when_some(card_edge(e.environment.as_deref()), |d, col| d.bg(c(col))),
                     )
                     .child(
                         div()
@@ -4110,7 +4414,7 @@ impl Workspace {
                                     .text_color(c(color::TEXT))
                                     .child(e.name.clone()),
                             )
-                            .when(open, |d| d.child(dot(color::OK))),
+                            .when(open, |d| d.child(open_mark())),
                     )
                     .child(
                         div()
@@ -4138,7 +4442,8 @@ impl Workspace {
                             .w(px(84.0))
                             .flex_none()
                             .flex()
-                            .children(e.environment.as_deref().map(|env| env_plate(env, false))),
+                            .justify_end()
+                            .children(env_marker(e.environment.as_deref())),
                     )
                     .into_any_element()
             })
@@ -4375,6 +4680,7 @@ impl Workspace {
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
             highlight_output: self.highlight,
+            highlight_rich: self.highlight_rich,
             recent: self.recent.clone(),
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
@@ -4413,6 +4719,10 @@ impl Workspace {
                 if self.selected.as_deref().is_none_or(|s| s == "local") =>
             {
                 Some("Select a saved session first")
+            }
+            // APP_REVIEW_R1 #11: Files needs a focused SSH pane; an open panel can still be closed.
+            "a-files" if self.focused_ssh_target(cx).is_none() && !self.dock_visible(cx) => {
+                Some(command_bar::FILES_NEEDS_SSH)
             }
             _ => None,
         }
@@ -4771,7 +5081,7 @@ impl Workspace {
             MenuTarget::Menu(which) => {
                 let which = *which;
                 let name = crate::palette::MENUS.get(which).copied().unwrap_or("");
-                // Pane-scoped commands act on the focused pane: say which one (Fable DES-006 Q7).
+                // Pane-scoped commands act on the focused pane: say which one (DES-006 Q7).
                 if name == "Pane"
                     && let Some(Tab::Terminal(t)) = self.tabs.get(self.active)
                 {
@@ -5131,6 +5441,37 @@ impl Workspace {
         self.open_palette_with(PALETTE_PLACEHOLDER, "", window, cx)
     }
 
+    /// The open-tab list (APP_REVIEW_R1 #6): the palette restricted to open tabs, every one of them in tab-bar
+    /// order, the current tab selected. Enter or a click switches to the tab; Esc closes it.
+    fn open_tab_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette_with("Filter open tabs", "", window, cx);
+        let current = self
+            .tab_list_rows(cx)
+            .iter()
+            .position(|t| t.index == self.active);
+        if let Some(p) = self.palette.as_mut() {
+            p.tabs_only = true;
+            p.selected = current.or(Some(0)).filter(|_| self.tabs.len() > 1);
+        }
+        cx.notify();
+    }
+
+    /// Every open tab but Hosts, for the open-tab list (the current one included).
+    fn tab_list_rows(&self, cx: &App) -> Vec<crate::palette::TabRow> {
+        self.tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !matches!(t, Tab::Home))
+            .map(|(i, t)| crate::palette::TabRow {
+                index: i,
+                title: self.tab_title(t, cx),
+                host: self.tab_host(t, cx),
+                env: self.tab_env(t, cx),
+                recency: 0,
+            })
+            .collect()
+    }
+
     /// Opens the one box (UI_SPEC §3.2, §6: ⌘K / Ctrl+Shift+K) with a placeholder and optional starting text.
     fn open_palette_with(
         &mut self,
@@ -5160,12 +5501,19 @@ impl Workspace {
             },
         ));
         let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
-        self.palette = Some(PaletteState { input, selected });
+        self.palette = Some(PaletteState {
+            input,
+            selected,
+            tabs_only: false,
+        });
         cx.notify();
     }
 
     /// Ranked palette rows for `query` and the number that matched (see `palette::items`).
     fn palette_items(&self, query: &str, cx: &App) -> (Vec<PaletteItem>, usize) {
+        if self.palette.as_ref().is_some_and(|p| p.tabs_only) {
+            return crate::palette::tab_inventory(query, &self.tab_list_rows(cx));
+        }
         let tabs = self.palette_tabs(cx);
         let hosts: Vec<&Entry> = self
             .store
@@ -5296,7 +5644,8 @@ impl Workspace {
             .max_h(px(440.0))
             .overflow_hidden();
         // A typed destination that doesn't parse says why, where the connect row would be.
-        if crate::palette::looks_like_connect(&query)
+        if !p.tabs_only
+            && crate::palette::looks_like_connect(&query)
             && let Err(e) = connect::parse(&query)
         {
             list = list.child(
@@ -5427,7 +5776,7 @@ impl Workspace {
                             .child(label),
                     )
                     .when(pane_count > 1, |d| d.child(count_chip(pane_count)))
-                    // An open host focuses its tab: say so (Fable R3 P1).
+                    // An open host focuses its tab: say so (design review R3 P1).
                     .when(open, |d| {
                         d.child(
                             div()
@@ -5465,7 +5814,11 @@ impl Workspace {
                     .px(px(14.0))
                     .py_2()
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child("Nothing matches. Type user@host to connect."),
+                    .child(if p.tabs_only {
+                        "No open tab matches."
+                    } else {
+                        "Nothing matches. Type user@host to connect."
+                    }),
             );
         }
         // R3 P3/P8: hints say only what the keys do now, capitalised like the status bar.
@@ -5779,7 +6132,7 @@ mod tests {
     #[test]
     fn a_split_tab_carries_its_most_severe_environment() {
         let envs = |v: &[Option<&str>]| v.iter().map(|e| e.map(str::to_string)).collect::<Vec<_>>();
-        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (Fable PREMIUM_R3 T2).
+        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (PREMIUM_R3 T2).
         assert_eq!(
             most_severe_env(envs(&[Some("lab"), Some("prod")]).into_iter()).as_deref(),
             Some("prod")
@@ -5796,6 +6149,175 @@ mod tests {
         assert_eq!(
             most_severe_env(envs(&[Some("production")]).into_iter()).as_deref(),
             Some("production")
+        );
+    }
+
+    #[test]
+    fn files_take_the_environment_of_their_own_pane_not_the_tab() {
+        // APP_REVIEW_R1 #1: the tab's environment is the most severe across its panes, which is right for the tab bar
+        // and wrong for one pane's Files connection.
+        let src = code(include_str!("workspace.rs"));
+        let start = src
+            .find("fn ensure_files_for(")
+            .expect("ensure_files_for exists");
+        let body = &src[start..start + src[start..].find("\n    }\n").expect("end of fn")];
+        assert!(
+            !body.contains("tab_env("),
+            "Files must not use the tab's aggregate environment"
+        );
+        assert!(
+            body.contains("session_env(p.session"),
+            "Files use the matching pane's own session"
+        );
+    }
+
+    /// A source file without its test module (so a needle in a test never matches itself).
+    fn code(src: &'static str) -> &'static str {
+        src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src)
+    }
+
+    /// The argument lists of every `env_plate(` call in `src`.
+    fn env_plate_calls(src: &str) -> Vec<&str> {
+        src.match_indices("env_plate(")
+            .filter_map(|(at, _)| {
+                let rest = &src[at + "env_plate(".len()..];
+                rest.find(')').map(|end| &rest[..end])
+            })
+            .collect()
+    }
+
+    /// ENV_COLOUR_R1 §8.2: one list form per environment, chosen by one function every list uses.
+    #[test]
+    fn lists_draw_prod_as_a_plate_and_everything_else_quietly() {
+        for v in ["prod", "production", "PROD", " Production "] {
+            assert_eq!(list_mark(Some(v)), ListMark::Plate, "{v}");
+        }
+        for v in ["staging", "stage", "stg"] {
+            assert_eq!(list_mark(Some(v)), ListMark::Square(color::STG_MARK), "{v}");
+        }
+        for v in ["lab", "dev", "test", "LAB"] {
+            assert_eq!(list_mark(Some(v)), ListMark::Square(color::LAB_MARK), "{v}");
+        }
+        for v in ["dmz", "customer-a"] {
+            assert_eq!(list_mark(Some(v)), ListMark::Label, "{v}");
+        }
+        assert_eq!(list_mark(None), ListMark::Nothing);
+        assert_eq!(
+            list_mark(Some("  ")),
+            ListMark::Nothing,
+            "blank = unclassified"
+        );
+
+        // Every list goes through `env_marker`; no list draws a tinted `env_plate` any more.
+        let lists = [
+            ("sidebar_tree.rs", code(include_str!("sidebar_tree.rs"))),
+            ("tunnels_view.rs", code(include_str!("tunnels_view.rs"))),
+            ("workspace.rs", code(include_str!("workspace.rs"))),
+        ];
+        for (file, src) in lists {
+            assert!(src.contains("env_marker("), "{file} lists use env_marker");
+            for args in env_plate_calls(src) {
+                assert!(
+                    !args.trim_end().ends_with("false"),
+                    "{file}: tinted env_plate({args}) in a list; use env_marker"
+                );
+            }
+        }
+    }
+
+    /// ENV_COLOUR_R1 §8.3: the filled PROD surfaces are unchanged (strip, tab, palette, confirmations, auth card,
+    /// editor header, status bar).
+    #[test]
+    fn filled_environment_surfaces_are_unchanged() {
+        let sites: [(&str, &str, &str); 9] = [
+            (
+                "identity strip",
+                code(include_str!("terminal_view.rs")),
+                "crate::workspace::env_plate(&env, true)",
+            ),
+            (
+                "reconnect card",
+                code(include_str!("terminal_view.rs")),
+                "crate::workspace::env_plate(\"prod\", true)",
+            ),
+            // The tab's PROD plate was tinted before ENV_COLOUR_R1 and stays exactly as it was.
+            (
+                "tab",
+                code(include_str!("workspace.rs")),
+                ".when(prod, |d| d.child(plate(\"PROD\".into(), color::PROD, false)))",
+            ),
+            // Palette rows: filled for PROD (Enter would connect there).
+            (
+                "palette",
+                code(include_str!("workspace.rs")),
+                "env_plate(e, prod)",
+            ),
+            (
+                "close confirmation",
+                code(include_str!("workspace.rs")),
+                ".when(prod, |d| d.child(env_plate(\"prod\", true)))",
+            ),
+            (
+                "status bar",
+                code(include_str!("workspace.rs")),
+                "left.child(env_plate(&env, true))",
+            ),
+            (
+                "tree confirmation",
+                code(include_str!("sidebar_tree.rs")),
+                ".when(prod, |d| d.child(env_plate(\"prod\", true)))",
+            ),
+            (
+                "auth card",
+                code(include_str!("auth_card.rs")),
+                "crate::workspace::env_plate(\"prod\", true)",
+            ),
+            (
+                "editor header",
+                code(include_str!("session_editor.rs")),
+                "self.env.as_deref().map(|e| env_plate(e, true))",
+            ),
+        ];
+        for (what, src, needle) in sites {
+            assert!(src.contains(needle), "{what}: expected `{needle}`");
+        }
+    }
+
+    /// ENV_COLOUR_R1 §8.5: the card edge is PROD-only; the group summary lists PROD first.
+    #[test]
+    fn only_prod_cards_have_an_edge_and_the_summary_leads_with_prod() {
+        assert_eq!(card_edge(Some("prod")), Some(color::PROD_MARK));
+        assert_eq!(card_edge(Some("production")), Some(color::PROD_MARK));
+        for v in [Some("staging"), Some("lab"), Some("dmz"), None] {
+            assert_eq!(card_edge(v), None, "{v:?}");
+        }
+        let host = |name: &str, env: Option<&str>| {
+            let mut e = myxterm_sessions::entry(name, "192.0.2.1", None, None);
+            e.environment = env.map(str::to_string);
+            e
+        };
+        // DC-West read "4 staging · 1 prod" before.
+        let west = [
+            host("api-gw-1", Some("staging")),
+            host("api-gw-2", Some("staging")),
+            host("dmz-1", Some("dmz")),
+            host("k8s-node-04", Some("prod")),
+            host("lab-1", Some("lab")),
+            host("mosh-edge", Some("stg")),
+            host("plain", None),
+        ];
+        let words: Vec<(String, usize)> = env_summary(&west)
+            .into_iter()
+            .map(|(w, _, n)| (w, n))
+            .collect();
+        assert_eq!(
+            words,
+            [
+                ("prod".to_string(), 1),
+                ("staging".to_string(), 3),
+                ("lab".to_string(), 1),
+                ("dmz".to_string(), 1)
+            ]
         );
     }
 }

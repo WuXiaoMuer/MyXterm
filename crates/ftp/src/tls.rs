@@ -288,14 +288,50 @@ impl TlsContext {
                 pinned,
                 presented: Box::new(presented),
             },
-            None => Error::Tls(e.to_string()),
+            None => Error::Tls(describe_handshake_io_error(&e)),
         }
+    }
+}
+
+/// Plain words for a handshake the server ended. A bare "received fatal alert: HandshakeFailure" reads like a
+/// client bug; in practice (seen on a public server) it means the server offers nothing MyXterm accepts: TLS 1.2+
+/// with a modern cipher, or no certificate is set up at all.
+pub(crate) fn describe_handshake_io_error(e: &std::io::Error) -> String {
+    use rustls::AlertDescription as A;
+    match e
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+    {
+        Some(rustls::Error::AlertReceived(
+            alert @ (A::HandshakeFailure | A::ProtocolVersion | A::InsufficientSecurity),
+        )) => format!(
+            "the server ended the TLS handshake ({alert:?}). It offers no TLS version or cipher MyXterm accepts \
+             (TLS 1.2 or newer with a current cipher), or it has no certificate set up. No password was sent"
+        ),
+        _ => e.to_string(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_that_ends_the_handshake_is_named_as_the_cause() {
+        let alert = std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            rustls::Error::AlertReceived(rustls::AlertDescription::HandshakeFailure),
+        );
+        let text = describe_handshake_io_error(&alert);
+        assert!(
+            text.starts_with("the server ended the TLS handshake (HandshakeFailure)"),
+            "{text}"
+        );
+        assert!(text.contains("TLS 1.2 or newer"), "{text}");
+        // Anything else keeps its own wording.
+        let other = std::io::Error::new(std::io::ErrorKind::ConnectionReset, "reset by peer");
+        assert_eq!(describe_handshake_io_error(&other), "reset by peer");
+    }
 
     #[test]
     fn fingerprint_format() {

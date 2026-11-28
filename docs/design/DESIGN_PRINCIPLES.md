@@ -1,8 +1,8 @@
 # MyXterm design principles
 
-Card T3.0 · version 1.0 · 2026-11-27 · author: Claude Code (Opus 5.5) · status: **proposed** (for Fable review alongside T3.1)
+Card T3.0 · version 1.0 · 2026-11-27 · status: **proposed** (for design review alongside T3.1)
 
-**What these principles are for.** They resolve trade-offs that the spec does not settle. They restate the *reasons* behind UI_SPEC v1.1; they do not override it. Each principle cites its evidence and the UI_SPEC section it supports. Evidence IDs refer to [USER_PAIN_POINTS.md](USER_PAIN_POINTS.md) (PP-xx), [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) and [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md). Full URLs are in [REFERENCE_SOURCES.md](REFERENCE_SOURCES.md). Where research pulls against the spec, the item is marked **→RF-n** and waits for Fable ([DESIGN_RESEARCH §9](DESIGN_RESEARCH.md#9-raise-with-fable)).
+**What these principles are for.** They resolve trade-offs that the spec does not settle. They restate the *reasons* behind UI_SPEC v1.1; they do not override it. Each principle cites its evidence and the UI_SPEC section it supports. Evidence IDs refer to [USER_PAIN_POINTS.md](USER_PAIN_POINTS.md) (PP-xx), [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) and [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md). Full URLs are in [REFERENCE_SOURCES.md](REFERENCE_SOURCES.md). Where research pulls against the spec, the item is marked **→RF-n** and waits for design review ([DESIGN_RESEARCH §9](DESIGN_RESEARCH.md#9-raise-in-design-review)).
 
 **Order of precedence when principles conflict:** P-3/P-4 (safety) > P-12 (access) > P-2 (focus) > P-1 (keyboard) > P-7 (speed) > the rest.
 
@@ -112,7 +112,7 @@ The default is a terminal that behaves like a terminal. Blocks, AI, monitoring, 
   - VS Code and Warp remote agents fail on old glibc and leak memory (PP-07).
   - Warp's per-host "never install" list is the good counter-pattern.
 - **Supports:** UI_SPEC §16 (classic stream + marks default), §8 P2 ("optional AI: no affordances at all when off"), §5 (monitoring/AI off unless opted in per folder), §4 (no automatic re-collapse).
-- **Proposed hardening:** the "no remote footprint without explicit action" sentence isn't yet explicit in UI_SPEC. Offered to Fable as a clarification, not a conflict.
+- **Proposed hardening:** the "no remote footprint without explicit action" sentence isn't yet explicit in UI_SPEC. Offered to design review as a clarification, not a conflict.
 
 ### P-10 Local, plain, exportable; no account, no lock-in
 The user's data is files they can read, diff, version and take elsewhere. Telemetry is off and verifiably so. No feature requires an account.

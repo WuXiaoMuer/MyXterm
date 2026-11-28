@@ -798,7 +798,7 @@ pub struct Files {
 const SFTP_INIT_TIMEOUT: Duration = Duration::from_secs(5);
 const MASTER_WAIT: Duration = Duration::from_secs(120);
 const CHUNK: usize = 256 * 1024;
-/// Hard cap on queued transfers (bounded queues, CLAUDE.md §4). More are reported as failed, never dropped silently.
+/// Hard cap on queued transfers (bounded queues, ENGINEERING_RULES §4). More are reported as failed, never dropped silently.
 pub const MAX_QUEUED_TRANSFERS: usize = 1000;
 
 /// Why a transfer stopped early.
@@ -1598,7 +1598,7 @@ fn parse_hostname(out: &[u8]) -> Option<String> {
     .then(|| line.to_ascii_lowercase())
 }
 
-/// The constant part of "Open terminal here" (SFTP-105, Fable R1 B2). SSH has no remote argv: the command string is
+/// The constant part of "Open terminal here" (SFTP-105, design review R1 B2). SSH has no remote argv: the command string is
 /// parsed by the user's login shell, which may be bash, zsh, dash, busybox sh, fish or tcsh, and no single quoting
 /// scheme is data-safe in all of them (fish reads `\'` inside single quotes). So the command is a constant with no
 /// `'`, `\`, `!` or newline inside the quotes, and the folder travels as base64 (`[A-Za-z0-9+/=]`, inert in every

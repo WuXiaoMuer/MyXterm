@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyXterm changelog | MyXterm docs</title>
+  <meta name="description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/docs/changelog">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="MyXterm changelog | MyXterm docs">
+  <meta property="og:description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
+  <meta property="og:url" content="https://myxterm.org/docs/changelog">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyXterm changelog | MyXterm docs">
+  <meta name="twitter:description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Changelog", "item": "https://myxterm.org/docs/changelog"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/docs/">Docs</a> / Changelog</p>
+      <details class="docs-mobile"><summary>Docs menu</summary>      <nav class="docs-nav" aria-label="Mobile documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog" aria-current="page">Changelog</a></li></ul></nav></details>
+      <div class="docs-layout">
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog" aria-current="page">Changelog</a></li></ul></nav>
+      <article class="doc changelog">
+      <h1>Changelog</h1>
+      
+      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>6fb53aa</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.</p>
+<p>All notable changes are documented here. Format: <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>; versioning: <a href="https://semver.org/">SemVer</a>.</p>
+<h2 id="unreleased">[Unreleased]</h2>
+<h3 id="added">Added</h3>
+<ul>
+<li><strong>Quieter environment colour, softer Light theme, folder icons</strong>: in lists (sidebar, Hosts cards and list view, tunnels) only PROD keeps its red tag; staging and lab are a small coloured square plus a grey label, right-aligned in one column; a collapsed folder that holds production says "N prod". Only PROD cards have the red edge, group summaries list prod first, cards no longer repeat the connection icon, and an open session is a small ring instead of a green dot. Sidebar rows now span the full width (the local row was a pill), the address column shows only in a sidebar at least 320 px wide, section labels are small caps, and folders have a filled slate folder icon in the same column as the session icons. The Light theme is about 5 % darker with no pure white and borderless cards; the status bar no longer repeats LOCAL. The identity strip, tab, palette, confirmations and editor header are unchanged.
+</li>
+<li><strong>Output highlighting (TERM-015, first slice)</strong>: terminal output is coloured by meaning: errors and failures red, warnings amber, success / up / established green, IPv4/IPv6 addresses, MAC addresses, interface names (Gi0/1, eth0, ae1.100), URLs and syslog timestamps marked. Settings &gt; Terminal &gt; Highlight output (on by default). Only text the server left uncoloured is touched, nothing in full-screen apps, and copied text and logs are unchanged.
+</li>
+<li><strong>FTP/FTPS in the transfer engine (PROTO-006, engine only; not in the app yet)</strong>: the Files engine can run over an FTP or FTPS login with the same temp files, conflict questions, folder copy and verification as SFTP, and says honestly where FTP is weaker: uploads are "checked by name", "SHA-256 verified" only on servers with HASH SHA-256 or XSHA256 (never MD5/CRC), otherwise "size verified"; a commit onto a free name is probed just before the rename; a replace renames over the old file where the server allows it, else puts the old file aside and back on failure. On servers that can't rename at all, an upload stops before writing anything and asks for an explicit in-place write (never automatic). Under the hood the SFTP code now sits behind one back-end boundary with no change in behaviour (all existing engine tests unchanged and passing).
+</li>
+<li><strong>Session logging (TERM-014, partial)</strong>: Pane → "Start or stop logging" (also in the palette) writes what a terminal pane receives to a file; Settings → Logging turns it on for every new pane (off by default) and sets the folder (default: the MyXterm data folder's <code>logs</code>), the file name (<code>{folder}/{session}_{date}_{time}.log</code>; also <code>{host}</code> <code>{user}</code> <code>{pid}</code>, characters the OS can't use become <code>_</code>, non-ASCII kept, nothing can point outside the folder), Plain (text as shown) or Raw (every byte), ISO 8601 timestamps per line (local or UTC), a new file after 10 MB / 100 MB / 1 GB (never mid-line), and "Lock input if logging fails". The identity strip shows <strong>LOG</strong>; if writing fails (disk full, no permission, folder removed, disk too slow) it shows <strong>LOG FAILED</strong> with Retry and Stop and a warning that stays until dismissed; with the lock on, nothing typed reaches the session until then. Only received output is logged, so a password typed at a prompt that doesn't echo it is never in a log. Files are private (0600) and never written through a link. Demo mode never logs. Not yet for local shells on Windows.
+</li>
+<li><strong>FTP/FTPS protocol core (PROTO-006, first slice; not in the app yet)</strong>: new <code>myxterm-ftp</code> crate. Explicit FTPS (AUTH TLS with mandatory PBSZ 0 + PROT P; no fallback to unencrypted, CCC never sent), certificates checked by the OS, a self-signed certificate reported with its subject, names, validity and SHA-256 so it can be trusted for that one host:port (a changed certificate is a hard stop), data connections that reuse the control TLS session and must show the same certificate. Plain FTP only as an explicit "unencrypted" mode. File names with line breaks are refused instead of being sent as extra commands, LIST never gets a path (MLSD, or CWD + LIST), the data address in PASV replies is ignored in favour of the server you connected to (EPSV first, IPv6 EPSV only), listings are bounded and keep non-UTF-8 names intact, passwords never appear in errors or logs. ADR-0007.
+</li>
+<li><strong>Host grid and identity details</strong>: the host grid resolves to the page edge (columns from the width); group headers are ruled with the environment summary at the right; one "hop chain" drawing (<code>bastion01 › ops@192.0.2.30</code>, user dim, host bright) on cards and in the status bar; SSH cards drop the repeated server icon; <strong>selecting a host shows its identity in the status bar with its keys — "↩ Connect to PROD" in red for production</strong>; the sidebar has one text edge, tighter child indents and folder counts; the search field is wider with its keycaps; light cards lift on hover; high-contrast plates use a 1 px outline; light PROD tags are a little stronger.
+</li>
+<li><strong>Toasts (APP-005, partial)</strong>: confirmations such as "Moved to …" or "Opened … in Windows App" appear bottom-right and go away after 4 s (at most three, each with one timer, no polling); warnings stay banners until dismissed. Which is which is decided at each call site, not guessed from the wording.
+</li>
+<li><strong>Interface readability fixes</strong>: the whole window now has a 13 px base size (the Hosts page fell back to ~16 px); the list view header is sentence case with a rule; environment edges and bands use brighter mark colours that pass 3:1 in every theme (no more brown edges in Light); the session editor is 680 px with a subtle border, "required" spelled out, 12 px hints, and text-only Cancel / Save so the primary button stands out.
+</li>
+<li><strong>Settings tab (APP-007, partial)</strong>: Tools → Settings… (⌘, / Ctrl+Shift+,): every preference in one page with sections (Appearance, Terminal, Files, Hosts), search that understands synonyms ("font" finds both fonts, "sftp" finds Files), on/off switches and a theme selector, a Reset next to anything changed from its default, and "applies to new sessions" / "needs a restart" markers. Rows can show a policy lock (padlock and reason) once policy files exist.
+</li>
+<li><strong>New look, phase A (finishing DES-007)</strong>: redrawn server, multi-input and pin icons and a distinct warning triangle; menus put check marks in the left column and grey out commands that can't run with the reason ("Needs a terminal tab"); the editor has a real close button, hints under their fields and plain wording for the SSH engine switch; text fields are 30 px with an accent glow when focused and UI-font placeholders; the palette groups Hosts and Commands with roomier rows; Network tools uses a segmented picker; the Hosts page shows a <strong>Recent</strong> group.
+</li>
+<li><strong>Commander: two panels, this computer and the server (SFTP-005, first slice)</strong>: from an SSH tab, Tools &gt; "Open in Commander" (also in the palette and as a button in the Files dock header) opens a tab with your local files on the left and the host's files on the right, over the tab's existing connection (no second sign-in). Total Commander keys: Tab switches panel, Enter opens, Backspace goes up, Space/Insert mark, F5 copy, F6 move, F7 new folder, F8 delete, F2 rename (each also has a ⌘⇧/Alt+Shift chord and a button in the function bar); you can also drag files from one panel to the other. Every copy, move and delete shows a card naming both sides (host and path); on PROD it has no Enter default and needs a second press. A move removes each original only after its copy is verified. Local delete goes to the Trash (macOS 15+, Linux with gio; elsewhere it says the delete is permanent). The Files dock and the Commander share one transfer queue: a question answered in one disappears from the other. Narrow windows show one panel with a switcher.
+</li>
+<li><strong>Folder copy (Files and Commander)</strong>: folders can be uploaded and downloaded with everything inside (empty folders included). Links are never followed, the walk is bounded (100,000 items, 64 levels) and says where it stopped, each existing file is asked about (with "apply to all" for the folder), and cancelling leaves no half-written files. The strip shows one summary line per folder ("12 files, 3 folders · 2 links not followed").
+</li>
+<li><strong>JetBrains Mono bundled</strong> (OFL-1.1, v2.304 from the official release) as the terminal and mono font on macOS, Windows and Linux, with ligatures always off; per-OS fallbacks (SF Mono/Menlo, Cascadia Mono/Consolas, DejaVu/Noto Sans Mono) if it can't load.
+</li>
+<li>Command palette: an empty query lists open and favourite hosts, then the commands (not the whole inventory); when the highlighted row is a production host the footer says <strong>↩ Connect to PROD</strong> in red.
+</li>
+<li><strong>New look, part 4</strong>: the About page is a proper product page; terminal identity strips use the shared plates (filled for remote sessions, a soft tag for local) and the focused pane of a split gets an accent line instead of a box; empty Tunnels and Credentials pages carry their own primary button.
+</li>
+<li><strong>New look, part 3</strong>: the session editor's seven type tiles became one segmented control with a one-line description, the inner "Basic settings" box is gone, and the footer has a clear Cancel / Save / Save &amp; connect order. Tool pages lose the stray header icon and use the 20 px page title. The theme picker reads "Appearance" with System / Dark / Light / High contrast and proper icons.
+</li>
+<li><strong>New look, part 2</strong>: Hosts cards are compact (264 × 68) with one environment mark (a coloured left edge plus a soft tag), and <strong>a single click now selects a card; double-click or Enter connects</strong> (a stray click can no longer open a production session). Group headers show "5 prod · 1 staging". The sidebar shows the host count in its header, sentence-case labels, no folder icons and no cut-off addresses. Tabs are pills. Banners are quiet (info) or tinted (warnings) and can be dismissed; demo mode is a DEMO plate in the status bar instead of an orange bar. The command bar uses quiet ghost buttons and "Search or connect".
+</li>
+<li><strong>New look, part 1</strong>: neutral graphite dark theme and warm-paper light theme, a real indigo primary button with white text, soft tinted environment tags instead of outlines, borderless keycaps, a focus ring that no longer shifts controls, three shadow levels for menus and sheets, a darker backdrop behind dialogs, and bolder icons.
+</li>
+<li><strong>Reconnect bar (SSH-012, partial)</strong>: when a pane's session ends (SSH, telnet, serial, mosh or local shell), a bar inside the pane shows why (the stream's disconnect reason, or the process's exit code) with Reconnect (R or Enter), Duplicate as new tab (N) and Close. It never opens a dialog and never moves focus. Reconnect opens the same saved session again in the same pane, looked up by its stored id (unsaved tabs: the destination they were opened with); if the saved session now points to another host, user, port or jump host it refuses and says so. The earlier scrollback stays (as plain text) above a dim "— reconnected HH:MM · new shell, previous process lost —" line. PROD panes need a second press (Enter alone never confirms on PROD). Built-in-engine tabs get a new connection and sign in again in the pane; nothing typed earlier is resent and stored passwords follow the usual release rules. Session menu / palette: "Reconnect dropped in tab" (PROD panes arm first, then reconnect on the second run). No automatic reconnect yet. Enter in an ended tab used to close it; Close or ⌘W / Ctrl+Shift+W does that now.
+</li>
+<li><strong>Files on built-in-engine SSH tabs (SFTP-001, SSH-013)</strong>: the Files panel now works on tabs that use the built-in SSH engine. It opens SFTP as a new channel on the tab's own connection, so there is no second sign-in and no second host-key question; uploads and downloads use the same temp files, SHA-256 verification and conflict questions as before. If the SFTP channel fails, only Files says so (with Reconnect); the terminal keeps working. Closing the tab closes both.
+</li>
+<li><strong>Files open automatically on SSH tabs (MobaXterm behaviour)</strong>: once an SSH tab's shell is up, Files quietly tries SFTP on that connection; where it works (Linux/Unix servers) the Files dock opens and lists the home folder. Devices without SFTP (switches, routers, firewalls) keep the dock closed with no error; opening Files there by hand shows "This device has no SFTP" with Try again. The dock follows the active tab and stays closed on local, telnet, serial and tool tabs unless you toggle it there. View &gt; "Open Files automatically" (on by default, saved in settings.toml) turns this off.
+</li>
+<li><strong>Command bar (APP-003)</strong>: one 34 px row at the top on every OS: menu titles Session · Edit · View · Pane · Tools · Help (Windows/Linux; the macOS menu bar is generated from the same command list), ten labelled buttons (Session, Connect, Local | Split, Multi-input | Files, Find | Tunnels, Network, Credentials), command search and a pin button. Pinned by default; unpinned it takes no space and ☰ in the tab bar shows it as an overlay. View menu: pin/unpin and labels on/off, saved in settings.toml. Narrow windows drop text and labels, fold the menus into ☰ and move buttons into », never wrapping or clipping.
+</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Telnet: a server that asks for the terminal type before it has formally accepted our offer (seen on a public BBS) now gets <code>xterm-256color</code>; the request used to be ignored, so the server never learnt the terminal type.
+</li>
+<li>Built-in SSH engine: with chacha20-poly1305 or AES-GCM the negotiated MAC is reported as <code>&lt;implicit&gt;</code> (as <code>ssh -v</code> does) instead of naming an HMAC that isn't used.
+</li>
+<li>Hosts list view: a single click selects a row; double-click or Enter connects (it connected on one click, unlike the cards).
+</li>
+<li>The command palette no longer stays on screen without keyboard focus after a tab opens behind it.
+</li>
+<li>The built-in SSH engine's hint no longer says Files isn't available.
+</li>
+<li>Tunnels (found in a real-server test): typing <code>user@host</code> as the carrier is enough (no extra click), the tunnel type labels no longer run past the form, and the untrusted-host-key error says what to do.
+</li>
+<li>The window's own close button (red button / title-bar X) closed MyXterm without asking even with live sessions; it now uses the same confirmation as Quit.
+</li>
+<li>Windows/Linux: the OS title bar (minimize, maximize, close, drag) is back; it was hidden by a macOS-only setting. GNOME Wayland gets drawn window controls and resize edges.
+</li>
+<li>Multi-input uses its own colour instead of the staging amber.
+</li>
+<li>Small windows: the sidebar narrows (down to 200 px), the Hosts header wraps instead of running off the edge, status-bar shortcut hints hide when they don't fit, and unavailable command-bar buttons are dimmed in every theme.
+</li>
+<li>Command palette: nothing is selected until you type or press an arrow, so Enter right after opening it can never connect to a host (the first row could be PROD).
+</li>
+<li>Session editor: the type tiles no longer clip their icons (fixed line heights; sub-labels at the 11 px minimum).
+</li>
+<li>Command bar: a theme button (follow system, dark, light, high contrast) next to the search.
+</li>
+<li>Windows CI: <code>/etc/shells</code> parsing is Unix-only; the PTY tap crate pulls in no dependencies on Windows.
+</li>
+<li>Windows CI: the Files crate's file-identity check no longer uses a unit value on Windows (clippy <code>unit_cmp</code>); behaviour unchanged (no identity check there, exclusive create of a random temp name).
+</li>
+<li>Files transfers: every transfer now uses its own random hidden temporary file and never deletes an existing one, so two tabs downloading the same name can't commit each other's bytes; verification goes through the open file; SHA-256 is on by default. Overwrite replaces only the version the card showed (it asks again if the file changed), new names can't clobber (hard link), a failed replace says where both files are, and replaced files keep their permissions and symlinks.
+</li>
+<li>Conflict, delete and new chmod confirmations work from the keyboard (Tab/arrows, Enter/Space, Esc = safe choice); on PROD they show the PROD plate, have no Enter default and need a second press for Overwrite/Delete/chmod. A pending question no longer stalls the rest of the transfer queue.
+</li>
+<li>Open terminal here sends the folder as data (base64) to a constant script, safe under every login shell (tested with sh, bash, zsh, dash, tcsh).
+</li>
+<li>OSC 7: exact host matching only (no short-name or first-octet matches), invisible Unicode format characters refused, reports coalesced (no allocation, no queue growth under a flood). The PTY tap moved to its own crate; the terminal crate forbids <code>unsafe</code> again.
+</li>
+<li>Recursive delete refuses a folder that turned into a link while deleting and keeps its 10,000-item cap while deleting; chmod refuses symlinks.
+</li>
+</ul>
+<h3 id="added-2">Added</h3>
+<ul>
+<li>Themes: Dark, Light, High contrast and Follow system (View menu, palette); the choice is saved in settings.toml; the terminal scheme switches with it (Night / Day / High contrast). Colour constants are roles mapped per theme in one place, with a test that every theme meets 4.5:1 text (7:1 in high contrast) and 3:1 control borders on every plane. Control borders and the LOCAL band were raised to &gt;= 3:1 in dark too.
+</li>
+<li><strong>SSH tabs on the built-in engine with in-pane sign-in (SSH-013, SSH-003, SSH-001, partial)</strong>: Advanced SSH has a "Built-in SSH engine" checkbox (default off on macOS/Linux, on on Windows, whose OpenSSH can't share connections). Such a tab connects on its own thread and shows its progress in the pane (connecting, verifying host key, signing in, opening shell). Questions appear as cards inside the pane, never as windows: new host key (fingerprint, hop; Trust and save / Trust once / Cancel, no Enter default on PROD), password, key passphrase (Skip key) and keyboard-interactive (the server's text framed as "from the server, not verified"). A changed, revoked or unreadable host key is a hard stop with Disconnect only; nothing is sent. A card in a background tab waits and badges the tab; it never takes focus from another tab. Keys typed into the terminal before the shell opens are dropped, never sent later. Failures leave the tab disconnected with the engine's error naming the hop.
+</li>
+<li><strong>Stored passwords at sign-in (VAULT-101, partial)</strong>: on built-in-engine tabs a session's credential is sent for you, at most once per connection, only at the target host's own password prompt (never to a jump host, never to keyboard-interactive), only inside the credential's host scope and user, and not on the first connection to a new host key. A rejected stored password is marked, never re-sent, and you get the password card with "Stored password for &lt;label&gt; was rejected; enter it manually or update it in Credentials". Credentials from 1Password/Bitwarden/KeePassXC are not used at sign-in yet and the card says so. "Confirm before use" credentials ask in the pane first.
+</li>
+<li>Secret fields: passwords, passphrases and masked keyboard-interactive answers use a new <code>SecureInput</code>: one fixed zeroizing buffer edited in place, bullets only, no input-method or accessibility text access, no copy, paste takes the first line and wipes its copy.
+</li>
+<li>Hosts list view: Cards / List switch on the Hosts tab; the list is virtualized (name, address, folder, environment, open dot, band) and is the default above 200 hosts.
+</li>
+<li>Type floor: <code>size::CAPTION</code> 12 px for hints and captions, <code>size::TAG</code> 11 px (12 px on Windows) for tags and keycaps; no 10 px text left in the workspace, Tunnels and Network tools (Credentials, Files, editor follow after their open work merges).
+</li>
+<li>Tunnels: the SSH server is chosen with a search over saved sessions (environment shown) or an explicit user@host; nothing is preselected, so a tunnel never silently rides a PROD host.
+</li>
+<li>Keyboard: Tab / Shift-Tab move between buttons, toolbar, tabs, host cards, tiles, menu rows and tool chips (not inside terminals or text fields); a visible ring shows the keyboard focus; Enter / Space press the focused control.
+</li>
+<li>Multi-input safety: PROD panes excluded by default (badge), include them only via a second click in the persistent MULTI-INPUT strip (N of M panes, Stop); focus ring separate from the participation ring.
+</li>
+<li>Close guard keyboard path (B2/B3): Cancel selected by default, Tab/arrows switch, Enter/Space press, Esc cancels; closing one live pane of a split asks too.
+</li>
+<li>Tunnels and Network tools in the ☰ menu and palette (reachable on Windows/Linux); test guards it.
+</li>
+<li><strong>RDP and VNC sessions in the system client (SESS-111, partial)</strong>: new RDP and VNC tiles in the session editor (host, port, RDP user name, full screen, FreeRDP trust-on-first-use) with their own icons on cards, rows and the palette. Opening one starts the platform client and opens no tab: macOS Windows App through a temporary <code>.rdp</code> file (FreeRDP from Homebrew when no Microsoft app is installed) and Screen Sharing for <code>vnc://</code>; Windows <code>mstsc.exe</code>, or TigerVNC / RealVNC / TightVNC / UltraVNC; Linux Remmina, FreeRDP or <code>vncviewer</code>. The banner says "Opened … in &lt;client&gt;" or exactly why not (with what to install). No password is ever written or passed: the <code>.rdp</code> file holds address, user and screen mode, sits in a private folder (0600) and is deleted after launch. PROD sessions need a second open. Optional "via SSH": a local forward through a saved SSH session (tunnel engine, keys/agent), then the client connects to 127.0.0.1.
+</li>
+<li><strong>Mosh sessions (PROTO-002, partial)</strong>: runs the system <code>mosh</code> in a tab (<code>mosh --ssh="ssh -p N" -- user@host</code>, the <code>--ssh</code> value built only from validated fields), MOSH identity strip; when mosh is missing the banner gives the install command for the OS (WSL on Windows). Finds Homebrew/MacPorts mosh even when the app starts with a minimal PATH.
+</li>
+<li><strong>Local shell profiles (TERM-111, partial)</strong>: the Local shell type has a Shell picker: the default, every shell in <code>/etc/shells</code> and on PATH (zsh, bash, fish, nushell, pwsh), and on Windows PowerShell 7/5, cmd, Git Bash, MSYS2, Cygwin and WSL distributions (<code>wsl.exe -d &lt;name&gt;</code>). Detected on demand, off the UI thread; saved per session and re-checked when it opens (a missing shell falls back to the default with a notice). Splits and duplicated tabs keep the session's shell.
+</li>
+<li><strong>Password managers as credential sources (VAULT-102, partial)</strong>: a named credential's secret can live in 1Password (<code>op://</code> reference, unlocked by the 1Password app), Bitwarden (item id, needs an existing <code>bw unlock</code> session) or KeePassXC (.kdbx + entry; the database password is asked once and goes only to keepassxc-cli's stdin). The secret is fetched through the vendor CLI only when it is released, after the host-scope check, and never cached; failures never fall back to another secret. Credentials tab: "Secret comes from" chips, reference fields and a Test button that shows the CLI's path and version and the secret's length, never the value. Not yet verified against the real CLIs or on Windows/Linux.
+<ul>
+<li>Credential tool hardening: the CLI program is checked (owner, permissions of the file and its folders), shown and confirmed once before it first runs, and blocked if it changes; fetches run on a per-provider worker thread, never the UI thread; external credentials need an allowed-hosts list; the CLI's messages are kept apart from MyXterm's own and withheld if they contain a secret; multi-line values are rejected; a Bitwarden session key from the launch environment is never inherited by shells, ssh or tools. Test now says only "OK, a secret was received". Not available on Windows yet.
+</li>
+</ul>
+</li>
+<li>Files transfer integrity (XFER-002, partial): every upload and download writes <code>&lt;name&gt;.myxterm-part</code> first (created exclusively; a symlink there is never followed), keeps the modification time, checks size and date, then moves the file into place: posix-rename when replacing (or a rename-aside fallback that puts the old file back on failure, reported as such), a no-clobber hard link for new local files. Success is shown only after verification ("size verified" or, with the new SHA-256 toggle in the Files toolbar, "SHA-256 verified" by running <code>sha256sum</code>/<code>shasum</code> through the same connection); partial files are removed on failure and cancel.
+</li>
+<li>Files conflict policy (XFER-102, partial): an existing target is never overwritten silently. An inline card in the transfers strip names the host and full path with size and date on both sides and offers Skip, Rename ("name (1).ext"), Newer only and Overwrite, with "apply to the other N in this batch" (one drop or one upload dialog is one batch).
+</li>
+<li>Follow terminal folder (SFTP-003, TERM-011, partial): the terminal now reads OSC 7 working-directory reports (strictly validated). The Files panel can follow them (toggle, off by default) or jump once ("Go to terminal folder"), only when the report names the bound host; after a nested ssh it shows "The terminal is on a different host" and stays put. Shell snippets: <code>docs/user/OSC7.md</code>.
+</li>
+<li>Files operations (SFTP-004, partial): F2 rename (never replaces), delete with a confirmation naming host and path (folders are counted first: "Delete, including N items"; Enter never confirms; at most 10,000 items; symlinks removed, not followed), permissions (⌘I / Ctrl+I: octal or checkboxes), copy path; "Open a terminal here" (SFTP-105) opens a pane on the same connection that starts in the selected or current folder (the path is quoted, never interpreted).
+</li>
+<li>Tunnels tab (Shell &gt; Tunnels, palette): saved local / remote / SOCKS forwards through a saved session or user@host; Start/Stop, live state (Up, reconnecting, failed with reason), conflict warnings, Open in browser for web targets, autostart (never for PROD). Tunnels keep running when the tab is closed. Verified against a lab VM: banner read through the forward, no ssh left after Stop.
+</li>
+<li>Command palette (⌘⇧P / Ctrl+Shift+P, Shell &gt; Command Palette…): one fuzzy list of every command and every saved or ~/.ssh/config host; typing user@host offers "Connect to …"; ↑↓ ↩ esc. The main menu and the palette share one command list (unit-tested: unique ids, no ⌘ shortcuts off macOS). Quit asks first when sessions are live.
+</li>
+<li>Close guard: closing tabs that still hold live sessions asks first ("N live sessions will be disconnected"); PROD needs a click, Enter never confirms there. Tab right-click: Duplicate tab (SSH reuses the connection), Split right, Close, Close other tabs, Close tabs to the right.
+</li>
+<li>SSH engine fixes (<code>docs/reviews/ssh/SSH_ENGINE_R1_response.md</code>):
+<ul>
+<li><strong>Flow control:</strong> per-channel byte-capped pump, so one unread channel closes only itself and never stalls the shell, keepalives or disconnect.
+</li>
+<li><strong>known_hosts:</strong> unreadable entries still pin their host, and a BOM is stripped. <code>KnownHosts::add</code> appends like OpenSSH (follows symlinks, takes a file lock) and only for unknown hosts.
+</li>
+<li><strong>Cleanup:</strong> works without an ambient runtime, and a cancelled connect closes its socket.
+</li>
+<li><strong>Broker:</strong> outcome and notice callbacks, verified host key in prompts, <code>SkipKey</code>, and the stored-secret release rule.
+</li>
+<li><strong>Keyboard-interactive:</strong> fixed attempt ledger, sanitised server text, prompt cap.
+</li>
+<li><strong>Auth:</strong> agent timeouts and touch pause, one public-key offer budget and fingerprint pick, SHA-1 RSA signatures only with a per-hop legacy flag.
+</li>
+<li><strong>Connection state:</strong> <code>Connection::closed()</code>, and negotiated algorithms in <code>HopInfo</code>.
+</li>
+<li><strong>Tests:</strong> 14 in-process regression tests and 1 new Docker fixture test.
+</li>
+</ul>
+</li>
+<li>Network tools tab (Tools &gt; Network tools, TOOL-001): ping with per-reply RTT bars, summary and sparkline; TCP port check (up to 64 ports, 16 at a time: open, closed or filtered; a reachability check, not a scanner); DNS A/AAAA lookup through the system resolver with timing; traceroute (30 hops); Wake-on-LAN (<code>:</code>/<code>-</code>/Cisco MAC formats). Every run is explicit, cancellable and time-limited on its own thread; system <code>ping</code>/<code>traceroute</code>/<code>tracert</code> get structured arguments, never a shell. Copy results; the target is prefilled from the active SSH tab or selected session. Windows/Linux parsers are tested on sample output only.
+</li>
+<li>Command toolbar in the tab bar (MobaXterm's ribbon, compact): Split right, Split down, Change layout, Multi-input (highlighted while on), Find, Files panel, Credentials, each with a tooltip showing its shortcut; and a main menu (☰) listing every command by section with shortcuts. It is the menu on Windows/Linux, where GPUI has no native menu bar.
+</li>
+<li><strong>Serial and Telnet sessions (SER-001, PROTO-001, partial)</strong>: new session types in the editor. Serial: port chips from on-demand discovery (USB VID:PID and product name, Refresh; macOS lists <code>/dev/cu.*</code> only), baud chips 9600–115200 plus custom, data bits, parity, stop bits, flow control (none, RTS/CTS, XON/XOFF), vendor presets (Cisco, Juniper, Arista, FortiGate: 9600 8N1, with their doc links), BREAK length; Send BREAK in the identity strip (⌘⌥B / Ctrl+Shift+Alt+B); busy, permission (Linux <code>dialout</code> hint) and unplug errors end in a clear DISCONNECTED state. Telnet: host and port (23), option negotiation (SGA, ECHO, TTYPE, NAWS, BINARY) without loops, and a TELNET · unencrypted identity strip. Terminal sessions can now run on any byte stream (<code>Session::spawn_stream</code>), with bounded input and connecting off the UI thread.
+</li>
+<li>Credentials tab (Shell &gt; Credentials): named logins stored only in the macOS Keychain / Windows Credential Manager / Linux Secret Service; add, change secret, delete (confirm), usage count per credential; secrets typed into masked fields that are cleared right after use and never shown again. Demo mode uses a throw-away memory store.
+</li>
+<li>Session editor: "Sign in with" picker (SSH keys / agent or a named credential); the credential's login name is used when Username is empty. Automatic password entry waits for the sign-in broker (DES-005 B4).
+</li>
+<li>SSH tunnel engine (<code>crates/tunnels</code>, TUN-001, no UI yet): local, remote and dynamic (SOCKS) tunnels with groups, autostart (never a PROD carrier) and a <code>tunnels.toml</code> store; loopback by default, a LAN bind needs explicit consent and is reported as a risk; duplicate listen addresses are flagged; a busy local port fails before start ("port 8080 on 127.0.0.1 is already in use"). Runs the system <code>ssh -N</code> with structured arguments (key/agent auth only for now), reconnects with bounded backoff (max 60 s), and stops ssh with its whole process group; leftovers from a crash are closed through a private per-tunnel control socket.
+</li>
+<li>Split view: Split Right (⌘D) / Split Down (⌘⇧D), Alt+Shift+= / Alt+Shift+- on Windows/Linux; up to 9 panes per tab in columns, rows or grid (Change Split Layout); next/previous pane (⌘] / ⌘[), click to focus, ⌘W closes the focused pane. SSH splits reuse the tab's connection: no second login.
+</li>
+<li>Multi-input (MobaXterm's MultiExec): type once into every pane of a tab (⌘⌥I / Ctrl+Shift+I); amber outline and MULTI-INPUT badge on each pane; PROD tabs need a second toggle.
+</li>
+<li>Favorites: Add to / Remove from favorites in the session menu; a FAVORITES group at the top of the sidebar and the Hosts tab.
+</li>
+<li>Drag a saved session onto a sidebar folder (or onto SAVED for the top level) to move it.
+</li>
+<li>PROD safety: editing where/how a PROD session connects (host, user, port, jump, key, remote command, credential, agent forwarding on) or lowering its environment shows the exact changes and needs a second Save (DES-005 M9).
+</li>
+<li>Windows/Linux conventions: Ctrl+Shift app shortcuts (⌘ on macOS), Alt+1…9 tabs, Shift+Insert/Ctrl+Insert clipboard, PowerShell local shell and System32 OpenSSH on Windows, platform-correct key hints and labels; a test parses every shortcut so a bad binding can't crash startup.
+</li>
+<li>File &gt; Import PuTTY Sessions… / Import SecureCRT Sessions…, and an Import source picker on the Hosts tab.
+</li>
+<li>Session editor (⌘N, Shell &gt; New Session…, "New host", sidebar +): SSH or Local shell; Basic settings (host, user, port, name,
+ environment); Advanced SSH (key file picker, remote command, keepalive, compression, X11, agent forwarding with a warning),
+ Network (jump hosts, connect timeout), Bookmark (folder with existing-folder chips, notes, favorite); live copyable <code>ssh</code> preview;
+ validation; ⌘↩ save, ⇧⌘↩ save &amp; connect.
+</li>
+<li>Session actions: right-click on a session row or host card, Shell &gt; Session Actions… (⇧F10), Edit (⌘E), Duplicate (⌘D),
+ Copy as ssh command, Delete with a second-click confirmation. Folder menu: New session here, Open all, Rename, Remove folder
+ (sessions move up one level).
+</li>
+<li>Saved Local-shell sessions with a start directory.
+</li>
+<li>Reusable text field (selection, clipboard, IME) adapted from GPUI's input example.
+</li>
+<li><code>cargo xtask run</code> and the <code>fast</code> build profile (one-file rebuild ~2 s); <code>MYXTERM_TRACE_STARTUP=1</code>.
+</li>
+<li><strong>Files panel restyle (DES-004 §3.3, SFTP-001)</strong>: binding header (<code>user@host</code> in mono, environment band and plate), clickable breadcrumbs that collapse
+ the middle plus an editable path field (Enter navigates, Esc reverts, <code>~</code> and relative paths), icon toolbar with tooltips (up, refresh, new folder,
+ upload, download, hidden files), virtualized 24 px list with sortable Name/Size/Modified columns (folders first), middle-ellipsis names, human sizes,
+ relative times under 7 days, <code>rwxr-xr-x</code> permissions; keyboard (arrows, Enter, Backspace/⌘↑ or Alt+↑, F5/⌘R or Ctrl+R, ⌘L/Ctrl+L, ⇧⌘N, ⇧⌘.);
+ loading line, empty, permission-denied/error (Retry) and disconnected (Reconnect) states; Windows shows a clear "needs the built-in engine (M06)" state;
+ drag-and-drop upload onto the list or a folder row; transfers strip with progress bars, cancel and a 50-entry history.
+ Engine (<code>crates/files</code>): <code>mkdir</code>, <code>cancel</code> (no partial files left), <code>NotADirectory</code> / <code>TransferCancelled</code> / <code>OperationFailed</code> events, disconnect
+ detection, browsing served concurrently with a bounded FIFO transfer queue; 6 new engine tests against the local <code>sftp-server</code> (no SSH needed).
+</li>
+<li><strong>CI builds the desktop app on Linux, macOS and Windows</strong> (<code>fast</code> profile) and uploads unsigned 7-day preview artifacts (Linux binary,
+ zipped <code>MyXterm.app</code>, <code>myxterm.exe</code>); <code>myxterm --version</code> launch smoke check; Linux enables GPUI's Wayland + X11 backends;
+ <code>release-build.yml</code> (fat LTO, manual or on tags); <code>.gitattributes</code> keeps LF on Windows checkouts.
+</li>
+<li><strong>v0.3 visual pass</strong>: pinned <strong>Hosts</strong> start tab with host cards (environment band: solid PROD / dashed STG / dotted LAB, kind tile,
+ <code>user@host › via jump</code>, open state), folder sections with environment mix, search with flat results, first-run tiles; 28 original SVG icons;
+ restyled tab bar (environment strip, type icons, hover close), single-line Sessions tree with outlined plates, keycap hints, demo inventory (<code>MYXTERM_DEMO=1</code>).
+</li>
+<li><strong>PuTTY and SecureCRT session parsers</strong> (<code>crates/sessions</code>: <code>putty::parse_reg</code> / <code>parse_unix_dir</code>, <code>securecrt::parse_xml</code> / <code>parse_ini_dir</code>): SSH sessions, folders and SSH options, stable ids (idempotent re-import), bounded and fuzz-tested; saved SecureCRT passwords are counted, never read; proxy/firewall settings reported. Import menu not wired yet (SESS-006, SESS-008).
+</li>
+<li><strong>MobaXterm import</strong> (File → Import MobaXterm Sessions…, Hosts → Import): SSH sessions and folders, idempotent, never reads passwords; summary banner.
+</li>
+<li>Files panel engine tested on a real host (opt-in <code>crates/files/tests/lab.rs</code>): 1 MiB round trip byte-exact over the session's ControlMaster.
+</li>
+<li><strong>Scrollback search</strong> (TERM-006, partial): ⌘F / Ctrl+Shift+F find bar overlaid at the top right of the terminal (never resizes it), plain or regex,
+ case toggle (⌥C / Alt+C) and regex toggle (⌥R / Alt+R), "3 of 41" count capped at 1000+, Enter / ⇧Enter for older / newer match, Esc back to the terminal;
+ all matches near the view highlighted, the current one emphasised and scrolled into view. <code>Session::search</code> / <code>find</code> / <code>find_step</code> in <code>crates/terminal</code>.
+</li>
+<li><strong>Default terminal scheme "MyXterm Night"</strong> on the <code>#101319</code> terminal plane, plus light and high-contrast variants (<code>Palette::dark/light/high_contrast</code>),
+ with a WCAG contrast test (ANSI ≥ 4.5:1, bright black ≥ 3:1, high contrast ≥ 7:1). Terminal padding 8 px × 6 px, snapped to device pixels at any scale.
+</li>
+<li>Windows/Linux: Ctrl+Shift+C / Ctrl+Insert copy and Ctrl+Shift+V / Shift+Insert paste in the terminal (plain Ctrl+letter stays with the shell).
+</li>
+<li><strong>Native SSH engine</strong> <code>crates/ssh</code> (<code>myxterm-ssh</code>, russh 0.65.4, ADR-0004; not wired into the app yet): <code>connect(config, broker)</code> with
+ known_hosts verification for every hop (plain, hashed, <code>[host]:port</code>, wildcards; changed / <code>@revoked</code> / <code>@cert-authority</code>-only refused before
+ any credential; unknown asks the broker; separate atomic <code>KnownHosts::add</code>), transport-neutral auth broker (agent → key files → password →
+ keyboard-interactive, each asked once per hop, never auto-retried), ProxyJump chains, PTY shell with resize, exec with quoted argv, SFTP
+ with a no-hang missing-subsystem error, loopback-only local forwards that stop on drop, keepalive, drop disconnects every hop.
+ Tests: 22 unit + 17 in-process server tests; 9 Docker-fixture interop tests (<code>MYXTERM_SSH_FIXTURES=1</code>) incl. OpenSSH known_hosts interop
+ both ways; opt-in lab test (<code>MYXTERM_LAB_SSH</code>).
+</li>
+<li><strong>v0.2 workstation layout</strong>: Sessions sidebar (Local, Saved with nested folders and environment tags, read-only <code>~/.ssh/config</code> import), filter box with keyboard navigation,
+ double-click/Enter to connect, open-state dots, ⌘B toggle, ⌘Enter in quick connect saves; <code>crates/sessions</code> (TOML store + ssh_config import, 6 tests).
+</li>
+<li>Terminal: text input through the macOS input system (correct for all layouts, dead keys, dictation; IME pre-edit drawn at the cursor), wide-character (CJK/emoji) rendering,
+ session-ended bar that never hides the last output.
+</li>
+<li><strong>v0.1 macOS app</strong> (<code>apps/desktop</code>, <code>crates/terminal</code>, <code>cargo xtask bundle-macos</code>): GPUI window, local shell tabs, colours, scrollback, selection and copy,
+ paste guard (multi-line + hidden characters), zoom, identity strip, status bar, About tab, ⌘K quick connect via system OpenSSH. 42 tests.
+</li>
+<li>Engineering constitution (the engineering guide), task-card plan (<code>prompts/</code>), performance budget, UI/UX specification v1.1, update-system design.
+</li>
+
+<li>Environment audit and access status (T0.1).
+</li>
+<li>Apache-2.0 license, NOTICE, README, security policy, contribution guide (DCO), code of conduct, governance, roadmap, GitHub templates (T0.2).
+</li>
+<li>Cargo workspace with pinned toolchain (Rust 1.100.0) and <code>cargo xtask status [--check]</code>; machine-readable <code>docs/features.toml</code> (102 features) and <code>docs/bugs.toml</code> (REG-001…025); generated <code>docs/PROJECT_STATUS.md</code>; <code>docs/ENGINEERING_RULES.md</code> (T0.3).
+</li>
+</ul>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+    </div>
+  </footer>
+</body>
+</html>

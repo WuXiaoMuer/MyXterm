@@ -21,7 +21,7 @@ use unicode_width::UnicodeWidthChar;
 #[path = "find_bar.rs"]
 mod find_bar;
 
-/// Inner padding of the terminal pane in logical px (Fable VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
+/// Inner padding of the terminal pane in logical px (VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
 const PAD_X: f32 = 8.0;
 const PAD_Y: f32 = 6.0;
 
@@ -359,7 +359,7 @@ impl TerminalView {
     }
 
     /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
-    /// (Fable PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
     pub fn bind_session(
         &mut self,
         session: Option<String>,
@@ -1058,11 +1058,13 @@ impl TerminalView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    // R3 T4: which pane has the keyboard is told three ways (plane, text, the accent line on top).
+                    // R3 T4, APP_REVIEW_R1 #3: which pane has the keyboard is told four ways: the RAISED plane,
+                    // primary text, the accent line on top and a keyboard glyph at the right edge. The environment
+                    // plate is never dimmed (it is the same filled plate focused or not).
                     .bg(c(if focused { color::RAISED } else { color::APP }))
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(if focused {
-                        color::TEXT_SECONDARY
+                        color::TEXT
                     } else {
                         color::TEXT_TERTIARY
                     }))
@@ -1188,7 +1190,25 @@ impl TerminalView {
                                         .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
                                 ),
                         )
-                    }),
+                    })
+                    // The keyboard-focus glyph: drawn only on the pane that receives keystrokes. Its slot is
+                    // always reserved so the strip text never shifts when focus moves.
+                    .child(
+                        div()
+                            .id("strip-focus")
+                            .w(px(14.0))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_end()
+                            .when(focused, |d| {
+                                d.child(crate::assets::icon("keyboard", 12.0, color::ACCENT))
+                                    .tooltip(crate::files_panel::tip(
+                                        "Keyboard input goes to this pane",
+                                        &[],
+                                    ))
+                            }),
+                    ),
             )
             .child(match spec.band {
                 StripBand::Env => crate::workspace::band(self.environment.as_deref(), false)
@@ -1514,38 +1534,54 @@ impl TerminalView {
     }
 }
 
-/// Keyword highlighting (TERM-015) is app-wide: the Settings switch flips this and windows repaint.
+/// Keyword highlighting (TERM-015) is app-wide: the Settings switches flip these and windows repaint.
 static HIGHLIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// The Rich profile (ENV_COLOUR_R1 §4.2): also addresses, interfaces, URLs and the generic success words.
+static HIGHLIGHT_RICH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub(crate) fn set_highlight(on: bool) {
     HIGHLIGHT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The built-in rules: the network-devices set (it includes the generic errors / warnings / success words and
-/// addresses) plus quiet timestamps. Compiled once.
-fn highlighter() -> &'static myxterm_highlight::Highlighter {
-    static H: std::sync::OnceLock<myxterm_highlight::Highlighter> = std::sync::OnceLock::new();
-    H.get_or_init(|| {
-        myxterm_highlight::Highlighter::new([
-            myxterm_highlight::RuleSet::network(),
-            myxterm_highlight::RuleSet::syslog(),
-        ])
-    })
+pub(crate) fn set_highlight_rich(on: bool) {
+    HIGHLIGHT_RICH.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The ANSI colour a highlight role is drawn in: the bright half of the terminal palette, so every theme's
-/// scheme decides the hue and highlights match what servers themselves print in colour.
-fn role_colour(palette: &Palette, role: myxterm_highlight::Role) -> u32 {
-    use myxterm_highlight::Role;
-    palette.ansi[match role {
-        Role::Error => 9,
-        Role::Warning => 11,
-        Role::Success => 10,
-        Role::Address => 14,
-        Role::Interface => 13,
-        Role::Url => 12,
-        Role::Muted => 8,
-    }]
+/// The built-in rules (network devices, which include the generic words and addresses, plus syslog), for one
+/// profile. Each profile is compiled once.
+fn highlighter(rich: bool) -> &'static myxterm_highlight::Highlighter {
+    use myxterm_highlight::{Highlighter, Profile, RuleSet};
+    static STANDARD: std::sync::OnceLock<Highlighter> = std::sync::OnceLock::new();
+    static RICH: std::sync::OnceLock<Highlighter> = std::sync::OnceLock::new();
+    let (cell, profile) = if rich {
+        (&RICH, Profile::Rich)
+    } else {
+        (&STANDARD, Profile::Standard)
+    };
+    cell.get_or_init(|| Highlighter::with_profile([RuleSet::network(), RuleSet::syslog()], profile))
+}
+
+/// The colour of each highlight role for `palette`: its ANSI colours with the contrast guard and a derived muted
+/// colour (ENV_COLOUR_R1 §4.3-4.5). Resolved once per palette and kept, so painting a frame computes nothing.
+fn role_colours(palette: &Palette) -> myxterm_highlight::RoleColours {
+    type Key = ([u32; 16], u32, u32);
+    thread_local! {
+        static LAST: std::cell::Cell<Option<(Key, myxterm_highlight::RoleColours)>> =
+            const { std::cell::Cell::new(None) };
+    }
+    let key = (palette.ansi, palette.foreground, palette.background);
+    LAST.with(|last| match last.get() {
+        Some((k, t)) if k == key => t,
+        _ => {
+            let t = myxterm_highlight::RoleColours::resolve(
+                &palette.ansi,
+                palette.foreground,
+                palette.background,
+            );
+            last.set(Some((key, t)));
+            t
+        }
+    })
 }
 
 /// Splits text runs at highlight spans and recolours only the parts still in the default foreground: colours the
@@ -1613,6 +1649,8 @@ fn paint_grid(
     let selection_bg = c(palette.selection);
     // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
     let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
+    let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
+    let roles = role_colours(palette);
     let mut spans = Vec::new();
     let default_fg = c(palette.foreground);
     for (row, line) in snap.lines.iter().enumerate() {
@@ -1669,9 +1707,10 @@ fn paint_grid(
             byte += run.len;
         }
         if highlight {
-            highlighter().spans(&line.text, &mut spans);
+            highlighter(rich).spans(&line.text, &mut spans);
+            // A role the scheme can't show readably keeps the default colour (contrast guard).
             runs = apply_highlight(runs, &spans, default_fg, |role| {
-                c(role_colour(palette, role))
+                roles.get(role).map(c).unwrap_or(default_fg)
             });
         }
         paint_text(
@@ -1996,7 +2035,7 @@ fn paint_text(
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
 }
 
-/// What the identity strip leads with, and its band (Fable PREMIUM_R3 T1, T3).
+/// What the identity strip leads with, and its band (PREMIUM_R3 T1, T3).
 #[derive(Debug, PartialEq)]
 pub(crate) struct StripSpec {
     /// The environment plate, filled, first on the strip (remote panes of a classified session).

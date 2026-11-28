@@ -1,6 +1,6 @@
 //! Named, reusable credentials (VAULT-101).
 //!
-//! Storage is split (Fable DES-005 B1):
+//! Storage is split (DES-005 B1):
 //! - **The keychain item is authoritative.** Its value is a small versioned record: kind, user name, host scope and
 //!   the secret ([`Record`] encoding below). Release decisions ([`CredentialStore::allows_host`],
 //!   [`CredentialStore::release_for_host`]) read the scope from there, never from a file.
@@ -15,7 +15,7 @@
 //! is fetched by [`CredentialStore::release_for_host`] after the scope check, never cached, and a provider failure
 //! is an error (there is no other secret to fall back to).
 //!
-//! A credential whose secret a server rejected (askpass saw a second password prompt, Fable DES-005 B3) can be marked
+//! A credential whose secret a server rejected (askpass saw a second password prompt, DES-005 B3) can be marked
 //! with [`CredentialStore::mark_rejected`]; it is then not auto-released by any connection until it is rotated or
 //! the user confirms it ([`CredentialStore::confirm`]). The mark lives in memory only.
 
@@ -54,7 +54,7 @@ pub struct Credential {
     /// Empty = any host (a deliberate, labelled choice in the UI, never the default there).
     pub hosts: Vec<String>,
     /// "Confirm with Touch ID before use": enforced by an app-level LocalAuthentication gate (not implemented yet),
-    /// not by a keychain access-control list (that needs a signed build, Fable DES-005 B5).
+    /// not by a keychain access-control list (that needs a signed build, DES-005 B5).
     pub require_presence: bool,
     /// Where the secret lives when it isn't in the keychain record (fetched at release time, never cached).
     pub source: Option<ExternalRef>,
@@ -160,7 +160,7 @@ pub struct Release {
 /// now be fetched ([`CredentialStore::fetch`]) and finished ([`CredentialStore::finish_release`]).
 ///
 /// Before an external fetch starts, the sign-in card shows [`PendingRelease::card_text`]: provider, reference, user
-/// and target host (Fable VAULT-102-R1 F4). The user-initiated connect is the consent; restore and auto-reconnect
+/// and target host (VAULT-102-R1 F4). The user-initiated connect is the consent; restore and auto-reconnect
 /// wait for a key press.
 #[derive(Debug)]
 pub struct PendingRelease {
@@ -722,7 +722,7 @@ impl<S: SecretStore> CredentialStore<S> {
 
     /// A stored key passphrase, without a host check (it never leaves the machine). Refused for login passwords,
     /// which are released only for a host ([`CredentialStore::release_for_host`]), and for external sources, which
-    /// are never fetched without a scope check (Fable VAULT-102-R1 F19).
+    /// are never fetched without a scope check (VAULT-102-R1 F19).
     pub fn secret(&self, id: &str) -> Result<Secret> {
         let (_, rec) = self.record(id)?;
         if rec.kind != Kind::KeyPassphrase {

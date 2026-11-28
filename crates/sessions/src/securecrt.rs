@@ -11,7 +11,7 @@
 //! [`crate::putty`]. The XML reader never expands entities: a DOCTYPE is rejected and only the five predefined
 //! entities and character references are accepted. Multi-line `Z:` values are consumed by their declared line count,
 //! so text inside a description can't pose as a `S:"Hostname"` line. Saved passwords (`Password`, `Password V2`, …)
-//! are encrypted by SecureCRT; they are never stored, decoded or decrypted here (CLAUDE.md §5), only counted so the
+//! are encrypted by SecureCRT; they are never stored, decoded or decrypted here (ENGINEERING_RULES §5), only counted so the
 //! summary can say they must be entered again. Firewall/jump settings and key paths are reported, not applied.
 
 use crate::putty::{

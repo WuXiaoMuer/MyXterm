@@ -1,6 +1,6 @@
 # ADR-0003: Vault: OS secret stores on macOS, Windows and Linux; credentials index; askpass adapter
 
-Status: **Accepted for P0** · 2026-11-27 · Fable review: DES-005 (`docs/design/fable/VAULT_SESSION_EDITOR_R1.md`)
+Status: **Accepted for P0** · 2026-11-27 · design review: DES-005 (VAULT_SESSION_EDITOR_R1)
 
 ## Decision
 - New crate `crates/vault` (`myxterm-vault`, `#![forbid(unsafe_code)]`). It has a `SecretStore` trait with one real backend per OS and **no file fallback anywhere**.
@@ -75,7 +75,7 @@ Secrets and their scope never touch a file on any OS. Editing `sessions.toml` or
 
 ## Addendum (2026-11-27): external password managers as credential sources (VAULT-102)
 
-Status: **Accepted for P0**, partial; revised after Fable review VAULT-102-R1 (`docs/reviews/vault/VAULT_102_R1.md`, response in `VAULT_102_R1_response.md`). Code: `crates/vault/src/external.rs`.
+Status: **Accepted for P0**, partial; revised after design review VAULT-102-R1 (VAULT_102_R1, with a written response). Code: `crates/vault/src/external.rs`.
 
 ### Decision
 - **Reference, not secret.** A named credential may name an `ExternalRef` instead of holding a secret:

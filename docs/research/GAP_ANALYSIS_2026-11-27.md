@@ -1,9 +1,9 @@
 # Gap analysis: MobaXterm parity, competitors, user requests, 2-week plan
 
-- **Date:** 2026-11-27. **Author:** Claude Code (product-analyst pass). Desk research, no build or run.
-- **Inputs:** `CLAUDE.md`, `ROADMAP.md`, `docs/research/{MOBAXTERM_FEATURE_MATRIX, COMPETITIVE_ANALYSIS, USER_PAIN_POINTS, MOBAXTERM_BUG_DATABASE, PLATFORM_GAPS}.md`, `docs/design/UI_SPEC.md`, `CHANGELOG.md`, `docs/NEXT_ACTIONS.md`, and `git log` up to `bdfa64d` (vault merge).
+- **Date:** 2026-11-27. Product-analyst pass. Desk research, no build or run.
+- **Inputs:** `docs/ENGINEERING_RULES.md`, `ROADMAP.md`, `docs/research/{MOBAXTERM_FEATURE_MATRIX, COMPETITIVE_ANALYSIS, USER_PAIN_POINTS, MOBAXTERM_BUG_DATABASE, PLATFORM_GAPS}.md`, `docs/design/UI_SPEC.md`, `CHANGELOG.md`, the maintainer's task list, and `git log` up to `bdfa64d` (vault merge).
 - **Status source:** `docs/features.toml` as of `bdfa64d`: 180 features, **0 implemented/verified, 23 partial, 157 planned**. So no row below says "done". **Missing** means there is no features.toml row.
-- **Not a decision.** Tier changes and new IDs are proposals. The lead decides them and records them in `docs/ACCESS_STATUS.md` → Decisions. features.toml was not edited.
+- **Not a decision.** Tier changes and new IDs are proposals. The lead decides them and records them in the maintainer's decision log. features.toml was not edited.
 
 ## 0. Legend and sources
 
@@ -23,7 +23,7 @@
 ### 1.1 Session types
 | # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
-| 1 | SSH session | MX-D#4_1 | SESS-001 partial · SESS-004 partial · SSH-001 planned (P0) | E2 | **P0 now** | Today: system OpenSSH. Native russh engine (`crates/ssh`) is on an agent worktree, not merged |
+| 1 | SSH session | MX-D#4_1 | SESS-001 partial · SESS-004 partial · SSH-001 planned (P0) | E2 | **P0 now** | Today: system OpenSSH. Native russh engine (`crates/ssh`) is on a feature branch, not merged |
 | 2 | Telnet (+ ^M on Return, passive negotiation) | MX-D#1_2, M#144–145 | PROTO-001 planned (P0) | I | **P0 now** (WP-F) | Console servers and lab gear |
 | 3 | Rlogin / Rsh | M#146 | PROTO-101 planned (P2) | I | P2 | Clear-text; disabled unless enabled |
 | 4 | XDMCP | MX-F, M#147 | PROTO-102 planned (P2) | I | P2 | Launcher for the system X server only |
@@ -79,8 +79,8 @@
 | 42 | xterm emulation, truecolor, mouse, alt screen | M#35 | TERM-102 partial (P0) | I | P0 | |
 | 43 | Fonts, ligatures, Unicode 16 widths | M#36–37 | TERM-019 planned (P0) | I | P0 | Wide characters already render (CHANGELOG) |
 | 44 | Font zoom, cols×rows tooltip | M#38 | TERM-103 partial (P0) | I | P0 | |
-| 45 | Colour schemes with import/export | M#39 | APP-002 planned (P0) | I | P0 | Scheme work is on an agent worktree |
-| 46 | Scrollback size; find in terminal | M#45, M#47 | TERM-005, TERM-006 planned (P0) | I | P0 | Search is on an agent worktree |
+| 45 | Colour schemes with import/export | M#39 | APP-002 planned (P0) | I | P0 | Scheme work is on a feature branch |
+| 46 | Scrollback size; find in terminal | M#45, M#47 | TERM-005, TERM-006 planned (P0) | I | P0 | Search is on a feature branch |
 | 47 | Selection, rectangular, auto-copy | M#48–49 | TERM-007 partial (P0) | I | P0 | |
 | 48 | Multi-line paste warning; malicious-paste detection (26.2) | M#50–51 | TERM-009, SAFE-101 partial (P0) | I | P0 | |
 | 49 | Paste line delay | M#52 | TERM-104 planned (P0) | I | **P0 now** (WP-F) | Needed for serial |
@@ -225,7 +225,7 @@ Adopt = **Y** (makes MyXterm better than MobaXterm), **=** (already planned), **
 | | KeePass / LastPass credential sources | same | Y ↑ | VAULT-102 |
 | | Secure gateway (SSH tunnelling) | same | = | TUN-101 |
 | | Hyper-V, VMware, TeamViewer connection types | same | N | Out of scope (vendor consoles) |
-| **Termius** | E2E-encrypted vault sync across devices; team vaults | [termius.com](https://termius.com/) | N | No cloud (constitution §3). Sync through the user's own folder or git (SESS-003) |
+| **Termius** | E2E-encrypted vault sync across devices; team vaults | [termius.com](https://termius.com/) | N | No cloud (ENGINEERING_RULES §3). Sync through the user's own folder or git (SESS-003) |
 | | FIDO2 keys, Touch ID / Face ID / Windows Hello | same | = | SSH-007 · VAULT-003 |
 | | Key generator | same | Y | **SSH-111 new** |
 | | Real-time shared sessions ("multiplayer") | same | N (v1) | Needs a relay or listener. Conflicts with loopback-only and no-mandatory-cloud |
@@ -262,7 +262,7 @@ Adopt = **Y** (makes MyXterm better than MobaXterm), **=** (already planned), **
 | | Warp Drive cloud, AI, session sharing | same | N | No cloud; AI-001 off by default; sharing as Termius above |
 | **Devolutions RDM** | Many entry types (RDP, SSH, VNC, Citrix, VMware…) | [devolutions.net features](https://devolutions.net/remote-desktop-manager/features/) | partly | SESS-111 · PROTO-003/004; Citrix/VMware N |
 | | Credential injection (user never sees the secret) | same | = | SSH-013 auth broker + VAULT-101 |
-| | RBAC, shared team vault | same | N | No team server (constitution §3); bring your own vault (VAULT-102) |
+| | RBAC, shared team vault | same | N | No team server (ENGINEERING_RULES §3); bring your own vault (VAULT-102) |
 | | **Integrated VPN management** | same | Y (P2) | **SESS-114 new** |
 | | Audits and reports | same | = | SAFE-102 (P1) |
 | | MSI/GPO deployment, preset data source | CA §3.1 | = | ENT-001 · ENT-102 |
@@ -277,7 +277,7 @@ Adopt = **Y** (makes MyXterm better than MobaXterm), **=** (already planned), **
 | | Session and layout restore | same | = | WS-001 |
 | | Focus mode | same | = | APP-003 (Focus chrome) |
 | | **Lock screen** | same | Y (P2) | **APP-110 new** |
-| | Free for commercial use, no limits | same | = | Constitution §3 |
+| | Free for commercial use, no limits | same | = | ENGINEERING_RULES §3 |
 | | Lesson: post-login commands stored in plaintext (#3579) | CA §3.3 | = | APPL-001 + VAULT-101 |
 
 Unverified: iTerm2's broadcast input and Xshell's "send to all sessions" exist in those products, but the fetched pages did not mention them, so they are not cited. The Warp synchronized-inputs doc URL returned 404.
@@ -289,7 +289,7 @@ Requests are from `USER_PAIN_POINTS.md` "Top requested features" (sources there)
 |---|---|---|---|
 | 1 | Native macOS and Linux (Setapp; MOBA-140) + owner E5 | APP-001 partial, TERM-001 partial | **Windows and Linux app never run.** CI branch only. ConPTY, shell detection and packaging are missing (WP-I) |
 | 2 | No caps (FileHorse, FitGap) | REG-050 in TUN-001, SESS-001 | None (design) |
-| 3 | Import MobaXterm / PuTTY / SecureCRT (5 alternative trackers) | SESS-005/006/008 partial | MobaXterm **saved passwords** are never imported (by design). Users will have to re-enter them. Proposed **VAULT-103** (P2, Fable vault gate) |
+| 3 | Import MobaXterm / PuTTY / SecureCRT (5 alternative trackers) | SESS-005/006/008 partial | MobaXterm **saved passwords** are never imported (by design). Users will have to re-enter them. Proposed **VAULT-103** (P2, vault review gate) |
 | 4 | MultiExec / broadcast (Tabby #9321, motty #174, Submarine #226) + owner E4 | AUTO-003 planned **P1** | **Tier gap**: owner-explicit and a MobaXterm headline (MX-F). Propose P0 |
 | 5 | SFTP browser follows the terminal without extra MFA (Submarine #226, NodeDesk #9) | SFTP-003, SSH-013 planned | ControlMaster gives one sign-in on macOS/Linux. **Windows has no ControlMaster** (PLATFORM_GAPS §5), so it needs WP-C |
 | 6 | X server out of the box (Netcatty #4415, rmx #23, kero #269) | SSH-018 P1, PROTO-005 P2 | Detection and setup help are only P2. Propose P1 together with SSH-018 |
@@ -308,20 +308,20 @@ Requests are from `USER_PAIN_POINTS.md` "Top requested features" (sources there)
 
 ## 4. Recommended build order: next 2 weeks (2026-11-30 → 2026-12-11)
 
-### 4.0 Pre-work by the lead (day 1–2, sequential, before parallel agents)
+### 4.0 Pre-work by the lead (day 1–2, sequential, before parallel work)
 `apps/desktop/src/workspace.rs` (2,718 lines) is the one file every UI package would touch. Shared docs (features.toml, CHANGELOG) already conflicted during today's merges.
 | Step | Change | Why |
 |---|---|---|
-| WP-0.1 | Merge the in-flight worktrees: `crates/ssh` (russh), terminal search + scheme (`find_bar.rs`, `search.rs`, `palette.rs`), CI desktop on all OSes | Unblocks WP-C, WP-H and WP-I |
+| WP-0.1 | Merge the in-flight branches: `crates/ssh` (russh), terminal search + scheme (`find_bar.rs`, `search.rs`, `palette.rs`), CI desktop on all OSes | Unblocks WP-C, WP-H and WP-I |
 | WP-0.2 | Split `workspace.rs` into `workspace/{mod,sidebar,tabs,home,menus}.rs`, behaviour unchanged | Lets WP-A, WP-B and WP-G work in parallel |
 | WP-0.3 | Add two extension points with no behaviour change: `InputRouter` hook in `terminal_view.rs` (key/paste → router → sink[s]) and a `ByteBackend` trait in `crates/terminal` (PTY today; serial/telnet/russh channels later) | WP-B and WP-F then add files and don't edit the core |
 | WP-0.4 | Add `Kind::{Serial, Telnet}` + `serial: Option<SerialOptions>`, `telnet: Option<TelnetOptions>` to `crates/sessions` `Entry` | WP-F and WP-G would otherwise both edit `Entry` |
-| WP-0.5 | Rule: only the lead edits `docs/features.toml`, `CHANGELOG.md`, `docs/NEXT_ACTIONS.md`, `docs/PROJECT_STATUS.md` and workspace `Cargo.toml` members. Agents put status deltas in the PR body | Removes the most frequent merge conflicts |
+| WP-0.5 | Rule: only the lead edits `docs/features.toml`, `CHANGELOG.md`, the maintainer's task list, `docs/PROJECT_STATUS.md` and workspace `Cargo.toml` members. Work packages put status deltas in the PR body | Removes the most frequent merge conflicts |
 
 ### 4.1 Work packages
-**Fable gate** marks CLAUDE.md §6: **M** = mandatory gate area (SSH, SFTP/transfer, vault, UI design, threat model, terminal engine); **L** = UI-design gate, light review of screenshots and flow.
+**Review gate** marks ENGINEERING_RULES §6: **M** = mandatory gate area (SSH, SFTP/transfer, vault, UI design, threat model, terminal engine); **L** = UI-design gate, light review of screenshots and flow.
 
-| WP | Scope (feature IDs) | Owns files (exclusive) | Acceptance tests | Windows / Linux notes | Risk | Fable | Start |
+| WP | Scope (feature IDs) | Owns files (exclusive) | Acceptance tests | Windows / Linux notes | Risk | Review | Start |
 |---|---|---|---|---|---|---|---|
 | **A Split view** | TERM-004 nested splits; zoom pane, swap, move pane to tab, duplicate pane, dim inactive (amendment); **TERM-120** 2/4/N tile presets | new `apps/desktop/src/panes.rs`, `workspace/tabs.rs`, binding table in `keys.rs` | TERM-004 acc 1–4 (≥4-level tree round-trips; directional focus; resize under vim/tmux/`yes` with no corruption, REG-005; closing gives space to the sibling). New: identity strip on **every** pane; Files panel shows the focused pane's binding and never another pane's; zoom never resizes other PTYs | ConPTY `ResizePseudoConsole` reflow differs: CI snapshot test. Default chords through the platform module (Ctrl+Shift on Win/Linux, ⌘ on macOS). Wayland fractional-scale hit-test | Med | **M** (UI design + terminal engine resize) | Day 3 |
 | **B Multi-input** | AUTO-002 slice (Run-on-N: preview → canary → continue, per-host exit status), then AUTO-003 broadcast (scope: panes in a tab / selected tabs / tile view; sync scrolling) | new `apps/desktop/src/broadcast.rs`, `run_on_n.rs`; router sink from WP-0.3 | Bytes from one keystroke are identical in 3 local fixture panes. PROD pane excluded unless ticked (UI_SPEC §5). Input-locked or read-only pane never receives. `#F06FC6` BROADCAST plate on every receiving pane + title-row indicator. Paste into a group confirms once and shows the target count. IME pre-edit is never sent; only committed text. Run-on-N: plain Enter never executes, +1 tick per PROD host (UI_SPEC §11 step table) | TSF (Win) / IBus-Fcitx (Linux) commit semantics in CI where possible, else manual. Win/Linux key for "toggle broadcast" must not take a terminal Ctrl chord (APP-009) | **High** (wrong-target input R1/R4) | **M** (UI design + production safety + tier change) | Day 5 (after A's tree API) |
@@ -336,11 +336,11 @@ Requests are from `USER_PAIN_POINTS.md` "Top requested features" (sources there)
 | **K Snippets (stretch)** | AUTO-001 slice: saved snippets with variables, send via paste guard to a pane or a broadcast group; no keystroke recording | new `crates/automation/**`, new `apps/desktop/src/snippets.rs` | Snippet with `${host}` expands per target. Secrets never stored (keychain refs only). Paste guard applies | Same as B | Low | **L** | Day 8, by B's agent |
 
 ### 4.2 Calendar and parallelism
-| Days | Parallel agents (max 6) | Merge gate |
+| Days | Parallel work packages (max 6) | Merge gate |
 |---|---|---|
-| 1–2 | Lead: WP-0 · agents: C (continue), I | build + tests + clippy + fmt after each merge |
-| 3–7 | A, C, D, E, F, G, H, I, J (run at most 6 at once: A, C, D, G, H, I, then E, F, J as slots free up) | Fable reviews: A (UI), C (SSH), D (vault), H (SFTP) |
-| 5–10 | B (after A's `PaneTree` API is merged) | Fable review B **before** merge (safety + tier change) |
+| 1–2 | Lead: WP-0 · parallel: C (continue), I | build + tests + clippy + fmt after each merge |
+| 3–7 | A, C, D, E, F, G, H, I, J (run at most 6 at once: A, C, D, G, H, I, then E, F, J as slots free up) | Design reviews: A (UI), C (SSH), D (vault), H (SFTP) |
+| 5–10 | B (after A's `PaneTree` API is merged) | Design review B **before** merge (safety + tier change) |
 | 8–10 | K (stretch), E/H switch to the `crates/ssh` carrier, Windows Files panel live | Release-readiness dry run: CI artifacts on 3 OSes |
 
 ## 5. Proposed features.toml additions and amendments (paste-ready; lead decides)
@@ -366,7 +366,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "MobaXterm ping from session menu (changelog 10.0, 24.1); owner request 'cool ssh/connections manager'"
-notes = "No background polling (CLAUDE.md §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
+notes = "No background polling (ENGINEERING_RULES §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
 
 [[feature]]
 id = "SESS-113"
@@ -398,7 +398,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "MobaKeyGen (MobaXterm docs §5.1); Termius keygen (termius.com)"
-notes = "Use vetted crates only (no own crypto, CLAUDE.md §5); deploy never rewrites authorized_keys, only appends after a verified host key."
+notes = "Use vetted crates only (no own crypto, ENGINEERING_RULES §5); deploy never rewrites authorized_keys, only appends after a verified host key."
 
 [[feature]]
 id = "SFTP-105"
@@ -420,7 +420,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "none"
 source = "iTerm2 paste history (iterm2.com/features.html)"
-notes = "Optional encrypted persistence only after a Fable vault review."
+notes = "Optional encrypted persistence only after a vault design review."
 
 [[feature]]
 id = "APP-110"
@@ -452,7 +452,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "USER_PAIN_POINTS top request #3 (migration); MobaXterm master-password store (docs §3.1); CVE-2025-0714 (zero-IV store)"
-notes = "Needs Fable vault gate; MobaXterm store format not verified; nothing decrypted is ever written to disk or logs."
+notes = "Needs the vault review gate; MobaXterm store format not verified; nothing decrypted is ever written to disk or logs."
 ```
 
 **Tier changes and acceptance amendments (not new IDs)**
@@ -470,7 +470,7 @@ notes = "Needs Fable vault gate; MobaXterm store format not verified; nothing de
 | TOOL-001 | Add whois (P2 slice) | Task brief; MobaXterm whois not verified |
 
 ## 6. Could not verify
-- Anything on Windows or Linux: no MyXterm build has run on either (CLAUDE.md §10: "not verified").
+- Anything on Windows or Linux: no MyXterm build has run on either (ENGINEERING_RULES §10: "not verified").
 - MobaXterm **whois** support; complete Tools menu list (the manual has no full list, MX-D).
 - iTerm2 broadcast input and Xshell "send to all sessions": known features, but not on the fetched pages. Warp synchronized-inputs page returned 404.
 - Termius Split View limit of 16 and the broadcast-in-split-view rule: from search-result summaries of `termius.com/blog/broadcast-input`. The page itself was not fetched.

@@ -5,7 +5,7 @@
 //! keychain record next to the scope (DES-005 B1); `credentials.toml` only gets the provider name as a display hint.
 //! The secret is fetched only at release time, after the scope check, held only in a [`Secret`] and never cached.
 //!
-//! Fable review VAULT-102-R1 (`docs/reviews/vault/VAULT_102_R1.md`) shaped the rules below.
+//! Design review VAULT-102-R1 shaped the rules below.
 //!
 //! **Which program runs ([`ExecIdentity`], F1/F2).** The CLI is found once: the vendors' standard install folders
 //! first, then absolute `PATH` entries. The file and every folder above it (and above the link, if it is one) must

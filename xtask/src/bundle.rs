@@ -51,7 +51,13 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     ))
 }
 
+/// `MYXTERM_VERSION` (set by the release workflow from the tag), else the desktop crate's version.
 fn workspace_version(root: &Path) -> Result<String, String> {
+    if let Ok(v) = std::env::var("MYXTERM_VERSION")
+        && !v.is_empty()
+    {
+        return Ok(v);
+    }
     let manifest =
         std::fs::read_to_string(root.join("apps/desktop/Cargo.toml")).map_err(|e| e.to_string())?;
     manifest
@@ -65,6 +71,13 @@ fn workspace_version(root: &Path) -> Result<String, String> {
 }
 
 fn info_plist(version: &str, commit: &str) -> String {
+    // CFBundleShortVersionString is "major.minor.patch" only; the full version (pre-release, build) goes in CFBundleVersion.
+    let short = version.split(['-', '+']).next().unwrap_or(version);
+    let build = if version.contains('+') {
+        version.to_string()
+    } else {
+        format!("{version}+{commit}")
+    };
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -75,8 +88,8 @@ fn info_plist(version: &str, commit: &str) -> String {
   <key>CFBundleIdentifier</key><string>{BUNDLE_ID}</string>
   <key>CFBundleExecutable</key><string>MyXterm</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>{version}</string>
-  <key>CFBundleVersion</key><string>{version}+{commit}</string>
+  <key>CFBundleShortVersionString</key><string>{short}</string>
+  <key>CFBundleVersion</key><string>{build}</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>

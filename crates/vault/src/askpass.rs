@@ -1,7 +1,7 @@
 //! `SSH_ASKPASS` broker (Unix): hands one stored password to system OpenSSH without putting it in argv, in the
 //! environment, or typing it into the PTY. This is the askpass *adapter* of the auth broker; it is not the broker.
 //!
-//! # Status and P0 rules (Fable DES-005 B2-B4, §2)
+//! # Status and P0 rules (DES-005 B2-B4, §2)
 //!
 //! - **Do NOT set `SSH_ASKPASS_REQUIRE=force` until the in-pane auth broker handles every prompt kind** (password,
 //!   key passphrase, keyboard-interactive/2FA, the first-use host-key question, security-key notices). With `force`

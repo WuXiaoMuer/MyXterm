@@ -4,11 +4,11 @@
 //!   (macOS Keychain), `CredentialManagerStore` (Windows Credential Manager) and `SecretServiceStore` (Linux Secret
 //!   Service over D-Bus). [`platform_store`] picks the one for this OS. Other OSes get [`Unsupported`]; a Linux
 //!   session without a Secret Service gets [`Error::Unavailable`]. There is no file fallback, plaintext or otherwise
-//!   (CLAUDE.md §5, REG-022).
+//!   (ENGINEERING_RULES §5, REG-022).
 //! - [`credentials`]: named, reusable credentials. One keychain item per credential holds a small versioned record:
 //!   the secret plus its authoritative scope (user name, allowed hosts). `credentials.toml` is only a non-authoritative
 //!   index (id, label, kind, presence flag) for drawing lists without touching the keychain; it never holds a secret
-//!   and is never trusted for the scope (Fable DES-005 B1).
+//!   and is never trusted for the scope (DES-005 B1).
 //! - [`external`]: 1Password, Bitwarden and KeePassXC as read-only credential sources (VAULT-102). A credential
 //!   may name an [`ExternalRef`] instead of holding a secret; the secret is fetched through the vendor CLI only at
 //!   release time, after the scope check, and never cached.
@@ -66,7 +66,7 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 /// Secret bytes (a password or key passphrase). Zeroized on drop; `Debug` prints `Secret(***)`.
 ///
-/// There is deliberately no `Clone`, `Display`, `PartialEq` or `Serialize` (Fable DES-005 §9.3): the bytes leave
+/// There is deliberately no `Clone`, `Display`, `PartialEq` or `Serialize` (DES-005 §9.3): the bytes leave
 /// this type only through [`Secret::expose`], and every copy is an explicit [`Secret::from_slice`].
 pub struct Secret(Zeroizing<Vec<u8>>);
 
@@ -317,7 +317,7 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
-    /// Hard cap on stored items (bounded everything, CLAUDE.md §4).
+    /// Hard cap on stored items (bounded everything, ENGINEERING_RULES §4).
     pub const MAX_ITEMS: usize = 100_000;
 
     pub fn new() -> MemoryStore {

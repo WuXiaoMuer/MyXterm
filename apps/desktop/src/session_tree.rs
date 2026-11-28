@@ -1,4 +1,4 @@
-//! The Sessions tree's index (Fable SESSION_TREE_R1 §0 F1/F3, §4 #2): folders and sessions in tree order, built
+//! The Sessions tree's index (SESSION_TREE_R1 §0 F1/F3, §4 #2): folders and sessions in tree order, built
 //! once per store change, never per frame. Rows refer to entries by index (no `Entry` clone per row), folders carry
 //! recursive counts, and each entry's lower-cased search text is computed here once, so a filter keystroke is a
 //! scan of precomputed strings.
@@ -217,6 +217,14 @@ impl Index {
     pub fn saved_count(&self) -> usize {
         self.hay.len()
     }
+}
+
+/// The "N prod" a folder row shows (ENV_COLOUR_R1 §2.5): collapsing must not hide production, so a
+/// collapsed folder holding PROD sessions (recursively) reports how many; an expanded one reports nothing (its PROD
+/// rows are visible). Read from the index's recursive count, never computed per frame. There is no environment
+/// roll-up: a folder never shows a derived plate.
+pub fn collapsed_prod(folder: &Folder, expanded: bool) -> Option<u32> {
+    (!expanded && folder.prod > 0).then_some(folder.prod)
 }
 
 /// Which group a header row starts.
@@ -733,5 +741,60 @@ mod tests {
         rekey(&mut set, |p| Some(rebase(p, &from, &to)));
         assert!(set.contains(&path(&["East", "Fw"])) && set.contains(&path(&["East"])));
         assert!(set.contains(&path(&["Lab"])) && !set.contains(&path(&["DC"])));
+    }
+
+    /// ENV_COLOUR_R1 §8.4: a collapsed folder with k PROD descendants (recursively) reports k; expanded reports
+    /// none; no environment roll-up exists on a folder.
+    #[test]
+    fn a_collapsed_folder_reports_its_prod_sessions_and_nothing_else() {
+        let env = |mut x: Entry, v: &str| {
+            x.environment = Some(v.to_string());
+            x
+        };
+        let entries = vec![
+            env(e("fw1", &["DC", "Fw"]), "prod"),
+            env(e("fw2", &["DC", "Fw"]), "Production"),
+            env(e("core", &["DC"]), "PROD"),
+            env(e("stg", &["DC"]), "staging"),
+            e("unknown", &["DC"]),
+            env(e("lab-r1", &["Lab"]), "lab"),
+        ];
+        let ix = Index::build(&entries, &folders_of(&entries, &[]), &[]);
+        let dc = ix.folder(&path(&["DC"])).expect("DC");
+        let fw = ix.folder(&path(&["DC", "Fw"])).expect("Fw");
+        let lab = ix.folder(&path(&["Lab"])).expect("Lab");
+        assert_eq!(collapsed_prod(dc, false), Some(3), "recursive");
+        assert_eq!(collapsed_prod(fw, false), Some(2));
+        assert_eq!(
+            collapsed_prod(dc, true),
+            None,
+            "expanded: its PROD rows are visible"
+        );
+        assert_eq!(collapsed_prod(lab, false), None, "no PROD, no badge");
+
+        // The rows carry the expansion state the badge is chosen from.
+        let collapsed: HashSet<Vec<String>> = [path(&["DC"])].into_iter().collect();
+        let r = view(&ix, "", &collapsed);
+        let badges: Vec<Option<u32>> = r
+            .iter()
+            .filter_map(|row| match row {
+                Row::Folder {
+                    folder, expanded, ..
+                } => Some(collapsed_prod(&ix.folders[*folder as usize], *expanded)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(badges, [Some(3), None], "DC collapsed (Fw hidden), Lab");
+
+        // No roll-up field (§2.5): this pattern stops compiling if a folder ever grows an environment.
+        let Folder {
+            path: _,
+            parent: _,
+            folders: _,
+            sessions: _,
+            total: _,
+            prod: _,
+            subfolders: _,
+        } = dc;
     }
 }

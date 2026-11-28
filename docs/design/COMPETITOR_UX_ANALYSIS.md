@@ -1,7 +1,7 @@
 # MyXterm competitor and reference-product UX analysis
 
-Card T3.0 · version 1.0 · 2026-11-27 · author: Claude Code (Opus 5.5) · status: research input
-Related: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md) (§9 Raise with Fable) · [USER_PAIN_POINTS.md](USER_PAIN_POINTS.md) · [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) · [REFERENCE_SOURCES.md](REFERENCE_SOURCES.md)
+Card T3.0 · version 1.0 · 2026-11-27 · status: research input
+Related: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md) (§9 Raise in design review) · [USER_PAIN_POINTS.md](USER_PAIN_POINTS.md) · [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) · [REFERENCE_SOURCES.md](REFERENCE_SOURCES.md)
 
 **Rules followed.** This file records patterns only. No branding, assets or complete layouts are copied. Everything is paraphrased, with at most one short quote per source. All links were accessed 2026-11-27.
 

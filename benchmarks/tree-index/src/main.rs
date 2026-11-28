@@ -1,4 +1,4 @@
-//! Sessions-tree index benchmark (Fable SESSION_TREE_R1 slice 0.2).
+//! Sessions-tree index benchmark (SESSION_TREE_R1 slice 0.2).
 //!
 //! Builds a synthetic inventory of 10,000 sessions in 800 folders (20 sites × 4 roles × 10 racks, names like
 //! `sw-7`, documentation addresses only), then times what the sidebar does:

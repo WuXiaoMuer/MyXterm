@@ -1,0 +1,113 @@
+// Fixture tests for website/assets/releases.js (release selection for the download buttons).
+// Run: node --test scripts/website/releases.test.cjs
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const r = require(path.join(__dirname, "..", "..", "website", "assets", "releases.js"));
+
+const DL = "https://github.com/adramelech/MyXterm/releases/download/";
+const asset = (tag, name, extra = {}) => ({ name, size: 1000, browser_download_url: DL + tag + "/" + name, ...extra });
+const rel = (tag, date, prerelease, names) => ({
+  tag_name: tag, name: tag, prerelease, draft: false, published_at: date,
+  html_url: "https://github.com/adramelech/MyXterm/releases/tag/" + tag,
+  assets: names.map((n) => asset(tag, n)),
+});
+
+test("stable plus a newer preview: buttons come from the stable", () => {
+  const p = r.plan([
+    rel("preview-abc", "2027-02-01T00:00:00Z", true, ["myxterm-windows-x86_64-abc.zip"]),
+    rel("v0.4.0", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.4.0.zip", "myxterm-macos-arm64-v0.4.0.dmg"]),
+  ]);
+  assert.equal(p.slots["win-zip"].kind, "stable");
+  assert.equal(p.slots["win-zip"].release.tag_name, "v0.4.0");
+  assert.equal(p.slots["mac-arm"].kind, "stable");
+  assert.equal(p.stable.tag_name, "v0.4.0");
+});
+
+test("API order is not trusted: sorted by published_at", () => {
+  const p = r.plan([
+    rel("v0.4.0", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.4.0.zip"]),
+    rel("v0.5.0", "2027-03-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.5.0.zip"]),
+  ]);
+  assert.equal(p.slots["win-zip"].release.tag_name, "v0.5.0");
+});
+
+test("stable lacks a file: that slot falls back to the newest preview that has it", () => {
+  const p = r.plan([
+    rel("preview-new", "2027-02-02T00:00:00Z", true, ["myxterm-linux-x86_64-new.tar.gz"]),
+    rel("preview-old", "2027-02-01T00:00:00Z", true, ["myxterm-linux-x86_64-old.tar.gz", "myxterm_0.4_amd64.deb"]),
+    rel("v0.4.0", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.4.0.zip"]),
+  ]);
+  assert.equal(p.slots["win-zip"].kind, "stable");
+  assert.equal(p.slots["tar"].kind, "preview");
+  assert.equal(p.slots["tar"].release.tag_name, "preview-new");
+  assert.equal(p.slots["deb"].release.tag_name, "preview-old");
+  assert.equal(p.slots["rpm"].kind, "none");
+});
+
+test("preview only: every live slot is a preview, none is stable", () => {
+  const p = r.plan([rel("preview-2396081", "2026-11-28T15:05:54Z", true, ["myxterm-windows-x86_64-2396081.zip", "SHA256SUMS"])]);
+  assert.equal(p.stable, null);
+  assert.equal(p.slots["win-zip"].kind, "preview");
+  for (const [slot, s] of Object.entries(p.slots)) if (slot !== "win-zip") assert.equal(s.kind, "none", slot);
+});
+
+test("arm64-only Linux packages never fill the x64 slots", () => {
+  const p = r.plan([rel("v1", "2027-01-01T00:00:00Z", false, [
+    "myxterm_1.0_arm64.deb", "myxterm-1.0-1.aarch64.rpm", "MyXterm-1.0-aarch64.AppImage", "myxterm-linux-arm64-v1.tar.gz",
+    "myxterm-macos-arm64-v1.dmg",
+  ])]);
+  for (const slot of ["deb", "rpm", "appimage", "tar", "mac-intel", "win-zip"]) assert.equal(p.slots[slot].kind, "none", slot);
+  assert.equal(p.slots["mac-arm"].kind, "stable");
+});
+
+test("x64 macOS file is not offered as Apple silicon and vice versa", () => {
+  const p = r.plan([rel("v1", "2027-01-01T00:00:00Z", false, ["myxterm-macos-x86_64-v1.zip"])]);
+  assert.equal(p.slots["mac-arm"].kind, "none");
+  assert.equal(p.slots["mac-intel"].asset.name, "myxterm-macos-x86_64-v1.zip");
+});
+
+test("symbol and debug archives are not picked", () => {
+  const p = r.plan([rel("v1", "2027-01-01T00:00:00Z", false, [
+    "myxterm-macos-arm64-v1-dSYM.zip", "myxterm-windows-x86_64-v1-pdb.zip", "myxterm-windows-x86_64-v1-symbols.zip",
+    "myxterm-dbgsym_1.0_amd64.deb", "myxterm-linux-x86_64-v1-debug.tar.gz",
+  ])]);
+  for (const s of Object.values(p.slots)) assert.equal(s.kind, "none");
+});
+
+test("dmg preferred over zip in the same release", () => {
+  const p = r.plan([rel("v1", "2027-01-01T00:00:00Z", false, ["myxterm-macos-arm64-v1.zip", "myxterm-macos-arm64-v1.dmg"])]);
+  assert.equal(p.slots["mac-arm"].asset.name, "myxterm-macos-arm64-v1.dmg");
+});
+
+test("API error or rate limit: every slot is an error, none says not released", () => {
+  for (const err of [Object.assign(new Error("HTTP 403"), { status: 403, rateLimited: true }), new TypeError("Failed to fetch")]) {
+    const p = r.plan(null, err);
+    for (const s of Object.values(p.slots)) assert.equal(s.kind, "error");
+  }
+});
+
+test("asset URLs outside this repository's release downloads are ignored", () => {
+  const evil = { tag_name: "v9", prerelease: false, published_at: "2027-01-01T00:00:00Z", assets: [
+    { name: "myxterm-windows-x86_64-v9.zip", browser_download_url: "https://evil.example/x.zip" },
+    { name: "myxterm-macos-arm64-v9.dmg", browser_download_url: "https://github.com/someone/else/releases/download/v9/a.dmg" },
+  ] };
+  const p = r.plan([evil]);
+  for (const s of Object.values(p.slots)) assert.equal(s.kind, "none");
+});
+
+test("drafts are skipped and markup in names is kept as plain data", () => {
+  const draft = { ...rel("v2", "2027-05-01T00:00:00Z", false, ["myxterm-windows-x86_64-v2.zip"]), draft: true };
+  const odd = rel("v1", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v1.zip"]);
+  odd.name = "<img src=x onerror=alert(1)>";
+  const p = r.plan([draft, odd]);
+  assert.equal(p.slots["win-zip"].release.tag_name, "v1");
+  assert.equal(p.stable.name, "<img src=x onerror=alert(1)>"); // rendered with textContent by the page
+});
+
+test("SHA-256 only from a well-formed GitHub digest", () => {
+  assert.equal(r.sha256({ digest: "sha256:" + "a".repeat(64) }), "a".repeat(64));
+  assert.equal(r.sha256({ digest: "md5:abc" }), "");
+  assert.equal(r.sha256({}), "");
+});

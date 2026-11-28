@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyXterm security model | MyXterm docs</title>
+  <meta name="description" content="MyXterm security principles, production-safety rules and how to report a vulnerability.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/docs/security">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="MyXterm security model | MyXterm docs">
+  <meta property="og:description" content="MyXterm security principles, production-safety rules and how to report a vulnerability.">
+  <meta property="og:url" content="https://myxterm.org/docs/security">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyXterm security model | MyXterm docs">
+  <meta name="twitter:description" content="MyXterm security principles, production-safety rules and how to report a vulnerability.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Security model", "item": "https://myxterm.org/docs/security"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/docs/">Docs</a> / Security model</p>
+      <details class="docs-mobile"><summary>Docs menu</summary>      <nav class="docs-nav" aria-label="Mobile documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security" aria-current="page">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav></details>
+      <div class="docs-layout">
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security" aria-current="page">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
+      <article class="doc">
+<nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#priorities">Priorities</a></li><li><a href="#rules">Engineering rules</a></li><li><a href="#production">Production safety (specification)</a></li><li><a href="#today">In the app today</a></li><li><a href="#process">How it is checked</a></li><li><a href="#report">Reporting a vulnerability</a></li></ul></nav>
+      <h1>Security model</h1>
+      
+      <p class="doc-meta">Sources: the project engineering guide (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="/docs/changelog">changelog</a>, rendered at commit <code>6fb53aa</code>.</p>
+      <p class="lede">MyXterm stores secrets only in the OS keychain, never accepts a changed host key silently, binds listeners to loopback by default and marks production hosts in words. It is pre-alpha and has had no human or third-party security audit.</p>
+      <p class="callout" role="note">MyXterm is pre-alpha and has not had a security audit yet (planned for milestone M13). This page separates the <strong>rules</strong> every feature must follow from what is <strong>in the app today</strong>. Production safety is specified as a release-gating test suite; that suite is planned (<span class="id">SAFE-001</span>), so today's protections are partial.</p>
+
+      <h2 id="priorities">Priorities</h2>
+      <p>When goals conflict, <strong>security and data integrity come first</strong>: never corrupt files, leak secrets, or act on the wrong host. Speed, correctness, UX and feature breadth follow, in that order.</p>
+
+      <h2 id="rules">Engineering rules</h2>
+      <ul>
+        <li><strong>Secrets only in the OS keychain</strong> (macOS Keychain, Windows Credential Manager, Linux Secret Service). No plaintext fallback, ever.</li>
+        <li><strong>Never silently accept</strong> a changed host key or an invalid certificate.</li>
+        <li><strong>Remote data is untrusted.</strong> IPC is typed and validated; external programs get structured arguments only, never shell-interpolated strings.</li>
+        <li><strong>Listeners bind to loopback by default.</strong></li>
+        <li><strong>The file browser is bound to an explicit host and identity</strong>, never inferred from prompt text.</li>
+        <li><strong>One auth broker per connection</strong>: prompts appear once, in the pane, never steal focus.</li>
+        <li><strong>Isolation:</strong> one session's crash never affects another; an SFTP failure never blocks its SSH terminal; no orphan processes or sockets.</li>
+        <li><strong>Never reinvent crypto.</strong></li>
+        <li><strong>No telemetry, no accounts, no mandatory cloud.</strong> A future update check uses signed metadata, no tracking, and is off in offline mode.</li>
+      </ul>
+
+      <h2 id="production">Production safety (specification)</h2>
+      <p>From UI_SPEC §5. Always on for a PROD pane: a <code>PROD</code> text tag in the strip, tab, tree, status bar, search results and every confirmation, plus a solid band; environments differ without relying on colour. Defaults, each configurable and lockable:</p>
+      <ul>
+        <li>multi-line paste always confirmed; right-click paste off</li>
+        <li>excluded from broadcast unless ticked; no auto-reconnect; no auto-connect on restore</li>
+        <li>close confirms with the host name; save, delete, overwrite and chmod confirm host and path</li>
+        <li>snippets go through a preview; monitoring off unless opted in per folder</li>
+        <li>first use of a host key has no default button</li>
+        <li>optional input lock / observe mode</li>
+      </ul>
+      <p>There is deliberately no pattern-matching <q>dangerous command</q> interceptor by default, because it gives false confidence. Until a policy file exists, safety defaults are per-user.</p>
+
+      <h2 id="today">In the app today</h2>
+      <p>From the changelog; most of these are partial against their full spec.</p>
+      <ul>
+        <li>Host-key card with the fingerprint; a changed, revoked or unreadable host key is a hard stop with Disconnect only, and nothing is sent.</li>
+        <li>Sign-in questions (password, passphrase, keyboard-interactive) appear as cards inside the pane; a card in a background tab waits and never takes focus.</li>
+        <li>Secret fields use a fixed, zeroizing buffer with no copy and no input-method access; stored passwords are sent at most once per connection, only to the target host's own prompt.</li>
+        <li>Paste guard for multi-line and hidden characters, always on for PROD.</li>
+        <li>Closing tabs with live sessions asks first; on PROD, Enter never confirms. Remote copy, move, delete, overwrite and chmod confirmations name host and path and need a second press on PROD.</li>
+        <li>Selecting a production host shows <q>Connect to PROD</q> in red; a single click only selects a host, and connecting takes a double-click or Enter.</li>
+        <li>Multi-input excludes PROD panes by default.</li>
+        <li>Transfers write to a private temporary file, verify, then rename; an existing file is never overwritten silently.</li>
+        <li>Tunnels listen on loopback by default; a LAN bind needs explicit consent.</li>
+        <li>RDP and VNC launches never put a password on the command line.</li>
+        <li>Session logs are private (0600), never written through a link, and only received output is logged.</li>
+      </ul>
+
+      <h2 id="process">How it is checked</h2>
+      <p>Every change passes <code>scripts/gate.sh</code>: fmt, clippy with warnings as errors, tests, <code>cargo deny</code> (licences, advisories, sources) and gitleaks (secrets). No human or third-party security audit has been done yet.</p>
+
+      <h2 id="report">Reporting a vulnerability</h2>
+      <ul>
+        <li><strong>Preferred:</strong> GitHub private vulnerability reporting (<q>Report a vulnerability</q> on the <a href="https://github.com/adramelech/MyXterm/security">Security tab</a> of the repository).</li>
+        <li><strong>Alternative:</strong> email <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a> with the subject <code>SECURITY: &lt;short summary&gt;</code>.</li>
+        <li>Please don't open a public issue for security problems. Never send real credentials, private keys or customer data; use synthetic values.</li>
+      </ul>
+      <p>Acknowledgement within <strong>3 business days</strong>, an initial assessment within <strong>10 business days</strong>, coordinated disclosure (normally &le; 90 days) with a GitHub Security Advisory, and a permanent regression test for each fix. SECURITY.md: <q>Pre-alpha: nothing is released yet.</q> Once releases exist, the latest stable release and the previous minor release receive security fixes.</p>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+    </div>
+  </footer>
+</body>
+</html>

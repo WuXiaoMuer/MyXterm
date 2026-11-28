@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open-source alternative to MobaXterm for Mac and Linux | MyXterm</title>
+  <meta name="description" content="MobaXterm runs on Windows. MyXterm is a free, open-source SSH, SFTP and terminal app that runs natively on macOS, Linux and Windows and imports MobaXterm sessions. A sourced, feature-by-feature comparison; MyXterm is pre-alpha.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/mobaxterm-alternative">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="Open-source alternative to MobaXterm for Mac and Linux | MyXterm">
+  <meta property="og:description" content="MobaXterm runs on Windows. MyXterm is a free, open-source SSH, SFTP and terminal app that runs natively on macOS, Linux and Windows and imports MobaXterm sessions. A sourced, feature-by-feature comparison; MyXterm is pre-alpha.">
+  <meta property="og:url" content="https://myxterm.org/mobaxterm-alternative">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Open-source alternative to MobaXterm for Mac and Linux | MyXterm">
+  <meta name="twitter:description" content="MobaXterm runs on Windows. MyXterm is a free, open-source SSH, SFTP and terminal app that runs natively on macOS, Linux and Windows and imports MobaXterm sessions. A sourced, feature-by-feature comparison; MyXterm is pre-alpha.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/mobaxterm-alternative" aria-current="page">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <h1>An open-source alternative to MobaXterm for macOS, Linux and Windows</h1>
+      
+      <p class="lede">MyXterm is a free (Apache-2.0), open-source SSH, SFTP and terminal app for people who work in terminals all day, currently pre-alpha. It runs natively on Mac and Linux as well as Windows and imports MobaXterm sessions. This page compares the two from public sources, including where MyXterm is behind.</p>
+      <p class="callout" role="note">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. It is named here only to describe compatibility and differences. MyXterm is pre-alpha: many items below are partial or planned. No signed release. Unsigned preview builds for some platforms, or build from source.</p>
+
+      <h2 id="summary">In short</h2>
+      <div class="grid-2">
+        <div class="card card-band">
+          <h3>MyXterm may suit you if</h3>
+          <ul>
+            <li>you work on a Mac or on Linux and want a native app there</li>
+            <li>you want one free app for the whole team, with no editions and no per-user licences</li>
+            <li>you want production hosts marked in words, and a file browser bound to the exact connection</li>
+            <li>you are happy to try a pre-release or build from source</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>MyXterm is not there yet if</h3>
+          <ul>
+            <li>you need an X server, embedded RDP/VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built</li>
+            <li>you need a signed, installable release today</li>
+            <li>you rely on a bundled Unix tool set on Windows (MyXterm runs your system's own shells instead)</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2 id="table">Feature comparison</h2>
+      <p class="small muted">MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as read on 2026-11-27 (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/research/MOBAXTERM_FEATURE_MATRIX.md">research notes</a>). It may have changed since. MyXterm column: the status in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> at commit <code>6fb53aa</code>, with the feature ID. <q>Partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
+      <div class="table-wrap" role="region" aria-label="MyXterm and MobaXterm feature comparison" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Area</th><th scope="col">MobaXterm (per Mobatek, 2026-11-27)</th><th scope="col">MyXterm</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Platforms</th><td data-label="MobaXterm">A Windows application; its changelog mentions running it on macOS or Linux through Wine, PlayOnMac or CrossOver. <a class="src" href="https://mobaxterm.mobatek.net/download-home-edition.html">changelog v20.4, v21.0</a></td><td data-label="MyXterm">Native on macOS, Windows and Linux. Developed and run on macOS (Apple silicon); Windows and Linux build in CI, not tested by hand yet <span class="st st-partial">partial</span> <span class="id">APP-001</span></td></tr>
+            <tr><th scope="row">Price and editions</th><td data-label="MobaXterm">Free Home edition with stated limits (12 saved sessions, 2 SSH tunnels, 4 macros); paid Professional edition per user. <a class="src" href="https://mobaxterm.mobatek.net/download.html">download page</a></td><td data-label="MyXterm">Free for everyone, forever. One edition, no caps, no license keys, no account</td></tr>
+            <tr><th scope="row">Licence</th><td data-label="MobaXterm">Mobatek's licence terms; Home edition for one user per copy. <a class="src" href="https://mobaxterm.mobatek.net/license.html">licence page</a></td><td data-label="MyXterm">Open source, Apache-2.0</td></tr>
+            <tr><th scope="row">Releases</th><td data-label="MobaXterm">Installer and portable editions. <a class="src" href="https://mobaxterm.mobatek.net/download.html">download page</a></td><td data-label="MyXterm">No signed release. Unsigned preview builds for some platforms, or build from source. Installers and packages <span class="st st-partial">partial</span> <span class="id">APP-102</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span></td></tr>
+            <tr><th scope="row">Import sessions</th><td data-label="MobaXterm">Not applicable</td><td data-label="MyXterm">Imports MobaXterm SSH sessions and folders, never reads passwords <span class="st st-partial">partial</span> <span class="id">SESS-005</span>; also PuTTY <span class="id">SESS-006</span>, SecureCRT and Royal&nbsp;TS <span class="id">SESS-008</span>, OpenSSH config <span class="id">SSH-011</span></td></tr>
+            <tr><th scope="row">Session types</th><td data-label="MobaXterm">SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#1_2">documentation §1.2</a></td><td data-label="MyXterm">SSH <span class="id">SSH-013</span>, Telnet <span class="id">PROTO-001</span>, serial <span class="id">SER-001</span>, mosh <span class="id">PROTO-002</span>, local shells <span class="id">TERM-111</span> <span class="st st-partial">partial</span>; RDP and VNC open in the system client <span class="id">SESS-111</span> <span class="st st-partial">partial</span>; FTP/FTPS engine only, not in the app yet <span class="id">PROTO-006</span>; S3 <span class="st st-planned">planned</span> <span class="id">PROTO-007</span></td></tr>
+            <tr><th scope="row">Split panes</th><td data-label="MobaXterm">Split into 2 terminals (vertical or horizontal) or 4. <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#2_1">documentation §2.1</a></td><td data-label="MyXterm">Up to 9 panes per tab in columns, rows or grid <span class="st st-partial">partial</span> <span class="id">TERM-004</span></td></tr>
+            <tr><th scope="row">Jump hosts</th><td data-label="MobaXterm">SSH gateway, several chained jump hosts. <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#4_10">documentation §4.10</a></td><td data-label="MyXterm">ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span></td></tr>
+            <tr><th scope="row">Host keys</th><td data-label="MobaXterm">Validated at first connection; fingerprint shown on change. <a class="src" href="https://mobaxterm.mobatek.net/download-home-edition.html">changelog v10.4, v22.1, v24.0</a></td><td data-label="MyXterm">First-use card with the fingerprint; a changed key is a hard stop with no <q>accept once</q> <span class="st st-partial">partial</span> <span class="id">SSH-008</span></td></tr>
+            <tr><th scope="row">SFTP file browser</th><td data-label="MobaXterm">SSH browser with an option to follow the terminal's folder (<q>Follow SSH path</q>). <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#4_1">documentation §4.1</a></td><td data-label="MyXterm">Files dock bound to the tab's own connection; follows the terminal folder only on the same host (OSC 7); two-panel Commander <span class="st st-partial">partial</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span></td></tr>
+            <tr><th scope="row">SSH tunnels</th><td data-label="MobaXterm">Tunnel manager (MobaSSHTunnel); Home edition limited to 2 tunnels. <a class="src" href="https://mobaxterm.mobatek.net/download.html">download page</a></td><td data-label="MyXterm">Local, remote, SOCKS; loopback by default; no cap <span class="st st-partial">partial</span> <span class="id">TUN-001</span></td></tr>
+            <tr><th scope="row">X11</th><td data-label="MobaXterm">Embedded X server. <a class="src" href="https://mobaxterm.mobatek.net/features.html">features page</a></td><td data-label="MyXterm">Will use the system X server; X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span></td></tr>
+            <tr><th scope="row">Type into many terminals</th><td data-label="MobaXterm">MultiExec. <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#1_3">documentation §1.3</a></td><td data-label="MyXterm">Multi-input, production panes excluded by default <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>; Run on N hosts with preview <span class="st st-planned">planned</span> <span class="id">AUTO-002</span></td></tr>
+            <tr><th scope="row">Macros</th><td data-label="MobaXterm">Recorded macros; Home edition limited to 4. <a class="src" href="https://mobaxterm.mobatek.net/download.html">download page</a></td><td data-label="MyXterm">Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span></td></tr>
+            <tr><th scope="row">Saved passwords</th><td data-label="MobaXterm">Stored, protected by a master password. <a class="src" href="https://mobaxterm.mobatek.net/download.html">download page</a></td><td data-label="MyXterm">Only in the OS keychain; optional 1Password, Bitwarden, KeePassXC CLIs <span class="st st-partial">partial</span> <span class="id">VAULT-001</span> <span class="id">VAULT-102</span></td></tr>
+            <tr><th scope="row">Network tools</th><td data-label="MobaXterm">Command-line network tools in the local terminal. <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#2_3">documentation §2.3</a></td><td data-label="MyXterm">Ping, traceroute, DNS, TCP port check, Wake-on-LAN <span class="st st-partial">partial</span> <span class="id">TOOL-001</span></td></tr>
+            <tr><th scope="row">Text editor</th><td data-label="MobaXterm">MobaTextEditor. <a class="src" href="https://mobaxterm.mobatek.net/documentation.html#2_4">documentation §2.4</a></td><td data-label="MyXterm"><span class="st st-planned">planned</span> <span class="id">EDIT-001</span></td></tr>
+            <tr><th scope="row">Embedded servers</th><td data-label="MobaXterm">Network servers such as TFTP; in the Home edition, TFTP, NFS and Cron stop after 360&nbsp;s. <a class="src" href="https://mobaxterm.mobatek.net/download.html">download page</a></td><td data-label="MyXterm"><span class="st st-planned">planned</span>, off by default <span class="id">SRV-001</span></td></tr>
+            <tr><th scope="row">Remote monitoring</th><td data-label="MobaXterm">Monitoring bar under SSH terminals. <a class="src" href="https://mobaxterm.mobatek.net/download-home-edition.html">changelog v10.6, v25.2</a></td><td data-label="MyXterm"><span class="st st-planned">planned</span> <span class="id">MON-001</span></td></tr>
+            <tr><th scope="row">Plugins</th><td data-label="MobaXterm">Official plugins. <a class="src" href="https://mobaxterm.mobatek.net/plugins.html">plugins page</a></td><td data-label="MyXterm"><span class="st st-planned">planned</span> <span class="id">PLUG-001</span></td></tr>
+            <tr><th scope="row">Production marking</th><td data-label="MobaXterm">Not compared</td><td data-label="MyXterm">Identity strip with environment on every pane <span class="st st-partial">partial</span> <span class="id">TERM-017</span>; full safety policy suite <span class="st st-planned">planned</span> <span class="id">SAFE-001</span></td></tr>
+            <tr><th scope="row">Verified transfers</th><td data-label="MobaXterm">Not compared</td><td data-label="MyXterm">Temporary file, atomic rename, SHA-256 check before success <span class="st st-partial">partial</span> <span class="id">XFER-002</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="why">Why cross-platform and free matter</h2>
+      <p>Teams are mixed: one engineer is on a MacBook, another on Linux, the jump box is Windows. A tool that only runs on one of them means different habits, different session files and different safety settings on each machine. MyXterm is one native app on all three, with platform conventions respected (<kbd>⌘</kbd> on macOS, <kbd>Ctrl+Shift</kbd> elsewhere).</p>
+      <p>Free has to mean free for the whole team. MyXterm has no paid edition, no per-user licences, no session caps and no premium features: companies get every feature, enterprise ones included. The licence is Apache-2.0, so you can read, audit and build the code yourself.</p>
+
+      <h2 id="migrate">Moving from MobaXterm</h2>
+      <ol>
+        <li>Get MyXterm: an unsigned preview build if one exists for your system, or build from source (<a href="/download">download page</a>).</li>
+        <li>In MyXterm: File &rarr; Import MobaXterm Sessions&hellip; (or Import on the Hosts page) and pick a <code>.mxtsessions</code> export or your <code>MobaXterm.ini</code>.</li>
+        <li>MyXterm imports your SSH sessions and their folders; other session types are skipped and counted in the summary. Re-importing the same file doesn't duplicate them. It never reads saved passwords: store credentials again in MyXterm, where they go into the OS keychain.</li>
+        <li>Mark production hosts with the PROD environment so they get the identity strip, plate and confirmations.</li>
+      </ol>
+      <p class="small muted">An opt-in import of MobaXterm saved passwords (with your master password, straight into the OS keychain) is <span class="st st-planned">planned</span> <span class="id">VAULT-103</span>. See <a href="/docs/features">feature status</a>.</p>
+
+      <p><a href="/ssh-client-mac-linux">SSH client for Mac and Linux</a> &middot; <a href="/faq">FAQ</a> &middot; <a href="/docs/roadmap">Roadmap</a></p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+    </div>
+  </footer>
+</body>
+</html>

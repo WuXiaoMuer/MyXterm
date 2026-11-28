@@ -108,18 +108,71 @@ async fn connect_tcp(host: &str, port: u16, per_addr: Duration) -> Result<TcpStr
         .map_err(|_| Error::Connect(format!("{host} port {port} (name not resolved)")))?
         .take(MAX_ADDRS)
         .collect();
-    let mut last = None;
-    for addr in addrs {
-        match timeout(per_addr, TcpStream::connect(addr)).await {
-            Ok(Ok(s)) => return Ok(s),
-            Ok(Err(e)) => last = Some(e),
-            Err(_) => last = Some(std::io::ErrorKind::TimedOut.into()),
+    connect_any(addrs, per_addr).await.map_err(|e| {
+        Error::Connect(match e {
+            Some(e) => format!("{host} port {port}: {e}"),
+            None => format!("{host} port {port} (no address)"),
+        })
+    })
+}
+
+/// Delay before the next address is tried while earlier attempts are still pending (RFC 8305 §5).
+const CONNECTION_ATTEMPT_DELAY: Duration = Duration::from_millis(250);
+
+/// RFC 8305 order: alternate address families, starting with the resolver's first choice.
+fn interleave_families(addrs: Vec<SocketAddr>) -> Vec<SocketAddr> {
+    let Some(first) = addrs.first() else {
+        return addrs;
+    };
+    let lead_v6 = first.is_ipv6();
+    let (mut lead, mut other): (Vec<_>, Vec<_>) =
+        addrs.into_iter().partition(|a| a.is_ipv6() == lead_v6);
+    let mut out = Vec::with_capacity(lead.len() + other.len());
+    lead.reverse();
+    other.reverse();
+    loop {
+        match (lead.pop(), other.pop()) {
+            (None, None) => return out,
+            (a, b) => out.extend(a.into_iter().chain(b)),
         }
     }
-    Err(Error::Connect(match last {
-        Some(e) => format!("{host} port {port}: {e}"),
-        None => format!("{host} port {port} (no address)"),
-    }))
+}
+
+/// Staggered connect ("Happy Eyeballs", RFC 8305): a new attempt starts every [`CONNECTION_ATTEMPT_DELAY`] or as
+/// soon as the previous one fails; the first to connect wins and the rest are dropped. A host whose IPv6 address
+/// silently drops packets then costs a quarter second, not `per_addr`. Returns the last error when all fail.
+async fn connect_any(
+    addrs: Vec<SocketAddr>,
+    per_addr: Duration,
+) -> Result<TcpStream, Option<std::io::Error>> {
+    let order = interleave_families(addrs);
+    let mut pending = tokio::task::JoinSet::new();
+    let mut next = 0;
+    let mut last = None;
+    loop {
+        if next < order.len() {
+            let addr = order[next];
+            next += 1;
+            pending.spawn(async move {
+                match timeout(per_addr, TcpStream::connect(addr)).await {
+                    Ok(r) => r,
+                    Err(_) => Err(std::io::ErrorKind::TimedOut.into()),
+                }
+            });
+        }
+        if pending.is_empty() {
+            return Err(last);
+        }
+        tokio::select! {
+            Some(done) = pending.join_next() => match done {
+                // Dropping `pending` aborts the attempts still running.
+                Ok(Ok(stream)) => return Ok(stream),
+                Ok(Err(e)) => last = Some(e),
+                Err(e) => last = Some(std::io::Error::other(e)),
+            },
+            _ = tokio::time::sleep(CONNECTION_ATTEMPT_DELAY), if next < order.len() => {}
+        }
+    }
 }
 
 /// OS keepalive on the control socket instead of a NOOP timer (M12).
@@ -908,6 +961,62 @@ fn parse_quoted(text: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn addresses_alternate_families_from_the_resolvers_first_choice() {
+        let a = |s: &str| s.parse::<SocketAddr>().unwrap();
+        let got = interleave_families(vec![
+            a("[2001:db8::1]:21"),
+            a("[2001:db8::2]:21"),
+            a("[2001:db8::3]:21"),
+            a("192.0.2.1:21"),
+        ]);
+        assert_eq!(
+            got,
+            vec![
+                a("[2001:db8::1]:21"),
+                a("192.0.2.1:21"),
+                a("[2001:db8::2]:21"),
+                a("[2001:db8::3]:21"),
+            ]
+        );
+        assert!(interleave_families(Vec::new()).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_dead_first_address_costs_a_stagger_not_the_whole_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let live = listener.local_addr().unwrap();
+        // TEST-NET-1 (RFC 5737): never answers. Whether it hangs or fails fast here, the live address must win
+        // long before the 10 s per-address timeout.
+        let dead: SocketAddr = "192.0.2.1:21".parse().unwrap();
+        let t = std::time::Instant::now();
+        let stream = connect_any(vec![dead, live], Duration::from_secs(10))
+            .await
+            .expect("the live address connects");
+        assert_eq!(stream.peer_addr().unwrap(), live);
+        assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+    }
+
+    #[tokio::test]
+    async fn every_address_failing_returns_the_last_error() {
+        // A port nothing listens on: bind, note it, close.
+        let port = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        let addr: SocketAddr = format!("127.0.0.1:{port}").parse().unwrap();
+        let err = connect_any(vec![addr, addr], Duration::from_secs(5))
+            .await
+            .expect_err("nothing listens");
+        assert!(err.is_some());
+        assert!(
+            connect_any(Vec::new(), Duration::from_secs(1))
+                .await
+                .unwrap_err()
+                .is_none()
+        );
+    }
 
     #[test]
     fn pwd_quoting() {

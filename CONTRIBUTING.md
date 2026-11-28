@@ -6,7 +6,7 @@ Linux, and reviews of the design documents in `docs/`.
 
 ## Ground rules
 - **Free forever.** Contributions must not add paid features, license checks, mandatory accounts, ads or telemetry.
-- **Security and speed first.** Read [CLAUDE.md](CLAUDE.md) (engineering constitution), [docs/performance/PERFORMANCE_BUDGET.md](docs/performance/PERFORMANCE_BUDGET.md) and [docs/design/UI_SPEC.md](docs/design/UI_SPEC.md).
+- **Security and speed first.** Read [docs/ENGINEERING_RULES.md](docs/ENGINEERING_RULES.md), [docs/performance/PERFORMANCE_BUDGET.md](docs/performance/PERFORMANCE_BUDGET.md) and [docs/design/UI_SPEC.md](docs/design/UI_SPEC.md).
 - **No real data.** Never include real hostnames, IP addresses, credentials, keys or customer output in issues, tests, fixtures or screenshots. Use synthetic data.
 - **Honesty.** Don't claim a platform, test or benchmark result you didn't actually run.
 

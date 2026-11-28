@@ -682,3 +682,37 @@ async fn config_without_known_hosts_is_rejected() {
         Err(Error::Config(_))
     ));
 }
+
+/// Public interop 2026-11-28: with an AEAD cipher the reported MAC is `<implicit>` (the engine used to name the unused
+/// negotiated HMAC); with a cipher that needs a MAC, the MAC in use is named.
+#[tokio::test]
+async fn negotiated_names_report_the_mac_actually_in_use() {
+    let server = password_server("pw");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let conn = connect(cfg(&server, &kh), ScriptBroker::new(vec![password("pw")]))
+        .await
+        .unwrap();
+    let n = conn.hops()[0].negotiated.clone().expect("negotiated names");
+    assert_eq!(n.cipher, "chacha20-poly1305@openssh.com");
+    assert_eq!(n.mac, myxterm_ssh::IMPLICIT_MAC);
+    assert_eq!(n.host_key, "ssh-ed25519");
+    drop(conn);
+
+    let ctr_only = TestServer::start(
+        2,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("pw".into()),
+            ciphers: Some(vec![russh::cipher::AES_256_CTR]),
+            ..Default::default()
+        },
+    );
+    trust(&kh, &ctr_only);
+    let conn = connect(cfg(&ctr_only, &kh), ScriptBroker::new(vec![password("pw")]))
+        .await
+        .unwrap();
+    let n = conn.hops()[0].negotiated.clone().expect("negotiated names");
+    assert_eq!(n.cipher, "aes256-ctr");
+    assert!(n.mac.starts_with("hmac-sha2-"), "{n:?}");
+}

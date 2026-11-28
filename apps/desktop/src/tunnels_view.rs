@@ -26,7 +26,7 @@ struct Form {
     target_host: Entity<TextInput>,
     target_port: Entity<TextInput>,
     destination: Entity<TextInput>,
-    /// Search over saved SSH sessions for the carrier (Fable UI R2: no chip wall, no preselection).
+    /// Search over saved SSH sessions for the carrier (UI review R2: no chip wall, no preselection).
     carrier_query: Entity<TextInput>,
     /// The user chose an explicit user@host instead of a saved session.
     other: bool,
@@ -433,7 +433,8 @@ impl TunnelsView {
                     }))
                     .child(icon("server", 14.0, color::TEXT_SECONDARY))
                     .child(div().text_color(c(color::TEXT)).child(e.name.clone()))
-                    .children(e.environment.as_deref().map(|env| env_plate(env, false)))
+                    // ENV_COLOUR_R1 §2.1: the list form (PROD plate, quiet marker, label), as in every list.
+                    .children(crate::workspace::env_marker(e.environment.as_deref()))
                     .child(
                         div()
                             .flex_1()

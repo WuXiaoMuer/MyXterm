@@ -290,7 +290,7 @@ struct DeleteConfirm {
     count: Option<(u64, bool)>,
 }
 
-/// "Change permissions of … from 644 to 755?" (Fable R1 B3: chmod is confirmed like delete).
+/// "Change permissions of … from 644 to 755?" (design review R1 B3: chmod is confirmed like delete).
 #[derive(Debug, Clone, PartialEq)]
 struct ChmodConfirm {
     name: String,
@@ -3333,7 +3333,7 @@ mod tests {
 
     #[test]
     fn the_servers_own_hostname_replaces_a_typed_alias() {
-        // Fable R1 M5: after `hostname` answers, an alias like "web01" no longer matches a nested web01.dev shell.
+        // Design review R1 M5: after `hostname` answers, an alias like "web01" no longer matches a nested web01.dev shell.
         assert_eq!(
             bound_after_hostname("web01", "web01.prod.example".into()),
             vec!["web01.prod.example".to_string()]
