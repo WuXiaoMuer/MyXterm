@@ -40,7 +40,27 @@ pub struct Negotiated {
     pub kex: String,
     pub host_key: String,
     pub cipher: String,
+    /// The MAC in use, or [`IMPLICIT_MAC`] when the cipher is an AEAD (chacha20-poly1305, AES-GCM): their integrity
+    /// comes from the cipher, and the MAC name negotiated alongside is not used.
     pub mac: String,
+}
+
+/// [`Negotiated::mac`] for AEAD ciphers, as OpenSSH prints it (`ssh -v`: "MAC: <implicit>").
+pub const IMPLICIT_MAC: &str = "<implicit>";
+
+/// What MAC protects the traffic, given the negotiated cipher and MAC names. Public interop 2026-11-28: with
+/// chacha20-poly1305 the engine used to report the unused negotiated `hmac-sha2-256-etm@openssh.com`.
+fn mac_in_use(cipher: &russh::cipher::Name, mac: &str) -> String {
+    let aead = [
+        russh::cipher::CHACHA20_POLY1305,
+        russh::cipher::AES_256_GCM,
+        russh::cipher::AES_128_GCM,
+    ];
+    if aead.contains(cipher) {
+        IMPLICIT_MAC.to_string()
+    } else {
+        mac.to_string()
+    }
 }
 
 /// What is known about one hop after it connected.
@@ -199,7 +219,7 @@ impl client::Handler for ClientHandler {
                 kex: names.kex.as_ref().to_string(),
                 host_key: names.key.as_str().to_string(),
                 cipher: names.cipher.as_ref().to_string(),
-                mac: names.client_mac.as_ref().to_string(),
+                mac: mac_in_use(&names.cipher, names.client_mac.as_ref()),
             });
         }
         Ok(())
@@ -1358,6 +1378,24 @@ async fn auth_kbd(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aead_ciphers_report_an_implicit_mac() {
+        for c in [
+            russh::cipher::CHACHA20_POLY1305,
+            russh::cipher::AES_256_GCM,
+            russh::cipher::AES_128_GCM,
+        ] {
+            assert_eq!(
+                mac_in_use(&c, "hmac-sha2-256-etm@openssh.com"),
+                IMPLICIT_MAC
+            );
+        }
+        assert_eq!(
+            mac_in_use(&russh::cipher::AES_256_CTR, "hmac-sha2-256-etm@openssh.com"),
+            "hmac-sha2-256-etm@openssh.com"
+        );
+    }
 
     #[test]
     fn host_key_preference_puts_known_first_and_drops_sha1_rsa() {

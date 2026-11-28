@@ -54,6 +54,8 @@ pub struct ServerOpts {
     pub sftp_server: Option<PathBuf>,
     /// Run exec requests with the local `/bin/sh -c` (stdin and exit status forwarded) instead of the canned reply.
     pub exec_shell: bool,
+    /// Offer only these ciphers (default: russh's list).
+    pub ciphers: Option<Vec<russh::cipher::Name>>,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -100,6 +102,9 @@ impl TestServer {
                         russh::keys::Algorithm::Ed25519,
                         russh::keys::Algorithm::Rsa { hash: None },
                     ]);
+                }
+                if let Some(c) = &opts.ciphers {
+                    config.preferred.cipher = Cow::Owned(c.clone());
                 }
                 let config = Arc::new(config);
                 let mut stop_rx = stop_rx;
