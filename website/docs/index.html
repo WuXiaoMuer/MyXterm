@@ -8,34 +8,40 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="MyXterm documentation">
   <meta property="og:description" content="MyXterm documentation: build guide, feature status, roadmap, security model, contributing, changelog.">
   <meta property="og:url" content="https://myxterm.org/docs/">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MyXterm documentation">
   <meta name="twitter:description" content="MyXterm documentation: build guide, feature status, roadmap, security model, contributing, changelog.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
-  <link rel="stylesheet" href="../assets/site.css">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}]}</script>
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="../index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="../index.html">Overview</a></li>
-        <li><a href="../download.html">Download</a></li>
-        <li><a href="../docs/index.html" aria-current="page">Docs</a></li>
-        <li><a href="../mobaxterm-alternative.html">vs MobaXterm</a></li>
-        <li><a href="../faq.html">FAQ</a></li>
-        <li><a href="../news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href="/docs/" aria-current="page">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -45,23 +51,47 @@
       <h1>Documentation</h1>
       <p class="lede">These pages are rendered from the Markdown files in the repository. Each one links to its source; when they differ, the repository is right.</p>
       <ul class="doc-list">
-        <li class="card"><a href="getting-started.html">Getting started</a><br><span class="muted small">Build and run from source on macOS, Linux and Windows; demo mode; data locations; the developer gate.</span></li>
-        <li class="card"><a href="features.html">Features and status</a><br><span class="muted small">What works today, and the status of all 200 tracked features.</span></li>
-        <li class="card"><a href="roadmap.html">Roadmap</a><br><span class="muted small">Milestones M00 to M14 and the v1.0 scope. No dates promised.</span></li>
-        <li class="card"><a href="security.html">Security model</a><br><span class="muted small">Engineering rules, production safety and how to report a vulnerability.</span></li>
-        <li class="card"><a href="contributing.html">Contributing</a><br><span class="muted small">Ground rules, DCO sign-off, workflow and licensing.</span></li>
-        <li class="card"><a href="changelog.html">Changelog</a><br><span class="muted small">Every notable change, from CHANGELOG.md.</span></li>
+        <li class="card"><a href="/docs/getting-started">Getting started</a><br><span class="muted small">Build and run from source on macOS, Linux and Windows; demo mode; data locations; the developer gate.</span></li>
+        <li class="card"><a href="/docs/features">Features and status</a><br><span class="muted small">What works today, and the status of all 200 tracked features.</span></li>
+        <li class="card"><a href="/docs/roadmap">Roadmap</a><br><span class="muted small">Milestones M00 to M14 and the v1.0 scope. No dates promised.</span></li>
+        <li class="card"><a href="/docs/security">Security model</a><br><span class="muted small">Engineering rules, production safety and how to report a vulnerability.</span></li>
+        <li class="card"><a href="/docs/contributing">Contributing</a><br><span class="muted small">Ground rules, DCO sign-off, workflow and licensing.</span></li>
+        <li class="card"><a href="/docs/changelog">Changelog</a><br><span class="muted small">Every notable change, from CHANGELOG.md.</span></li>
       </ul>
       <p class="small muted">More in the repository: <a href="https://github.com/adramelech/MyXterm/tree/main/docs/architecture/adr">architecture decisions (ADRs)</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">UI specification</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/PERFORMANCE_BUDGET.md">performance budget</a>, <a href="https://github.com/adramelech/MyXterm/tree/main/docs/reviews">independent reviews</a>.</p>
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/" aria-current="page">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="../faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>

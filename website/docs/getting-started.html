@@ -8,45 +8,51 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/getting-started">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="Build and run MyXterm from source | MyXterm docs">
   <meta property="og:description" content="How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.">
   <meta property="og:url" content="https://myxterm.org/docs/getting-started">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Build and run MyXterm from source | MyXterm docs">
   <meta name="twitter:description" content="How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
-  <link rel="stylesheet" href="../assets/site.css">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Getting started", "item": "https://myxterm.org/docs/getting-started"}]}</script>
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="../index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="../index.html">Overview</a></li>
-        <li><a href="../download.html">Download</a></li>
-        <li><a href="../docs/index.html" aria-current="true">Docs</a></li>
-        <li><a href="../mobaxterm-alternative.html">vs MobaXterm</a></li>
-        <li><a href="../faq.html">FAQ</a></li>
-        <li><a href="../news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href="/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="breadcrumbs"><a href="index.html">Docs</a> / Getting started</p>
+      <p class="breadcrumbs"><a href="/docs/">Docs</a> / Getting started</p>
       <article class="doc">
       <h1>Getting started: build from source</h1>
-      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> and the README, rendered at commit <code>da005fb</code>.</p>
-      <p class="callout" role="note">There is no signed release yet, so building from source is the way to run MyXterm. Windows and Linux builds compile in CI but have not been tested by hand yet.</p>
+      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> and the README, rendered at commit <code>5d3d432</code>.</p>
+      <p class="callout" role="note">No signed release. Unsigned preview builds for some platforms, or build from source. Windows and Linux builds compile in CI but have not been tested by hand yet.</p>
 
       <h2 id="quick">Quick start</h2>
 <pre><code>git clone https://github.com/adramelech/MyXterm.git
@@ -59,7 +65,7 @@ cargo run --release -p myxterm-desktop</code></pre>
         <table>
           <thead><tr><th scope="col">OS</th><th scope="col">Also needed</th><th scope="col">Status</th></tr></thead>
           <tbody>
-            <tr><td>macOS (Apple Silicon, Intel)</td><td>Xcode command-line tools (<code>xcode-select --install</code>)</td><td>daily use on Apple Silicon (macOS 26); Intel and older macOS not checked</td></tr>
+            <tr><td>macOS (Apple Silicon, Intel)</td><td>Xcode command-line tools (<code>xcode-select --install</code>)</td><td>developed and run on Apple Silicon (macOS 26); Intel and older macOS not checked</td></tr>
             <tr><td>Linux (x64, ARM64)</td><td><code>pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev</code>; a Wayland or X11 session; <code>mold</code> optional</td><td>builds in CI; not checked by hand yet</td></tr>
             <tr><td>Windows 10/11 (x64)</td><td>Visual Studio 2022 Build Tools, <q>Desktop development with C++</q></td><td>builds in CI; not checked by hand yet</td></tr>
           </tbody>
@@ -90,15 +96,39 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <h2 id="lab">Optional lab tests</h2>
       <p>Some integration tests (for example <code>crates/files/tests/lab.rs</code>) run only when you point them at your own test host through an environment variable such as <code>MYXTERM_LAB_SFTP</code>. They are skipped by default. Never commit real host names or addresses.</p>
       </article>
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started" aria-current="page">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="../faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>

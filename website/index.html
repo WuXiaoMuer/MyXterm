@@ -3,40 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyXterm: free, open-source SSH client and MobaXterm alternative</title>
-  <meta name="description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Windows and Linux: an alternative to MobaXterm for network, SRE and security engineers. Pre-release.">
+  <title>MyXterm: free SSH and SFTP client for Mac, Linux and Windows</title>
+  <meta name="description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Linux and Windows, built for network, SRE and security engineers. Pre-alpha: unsigned preview builds or build from source.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm devlog" href="/news.xml">
   <link rel="canonical" href="https://myxterm.org/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="MyXterm: free, open-source SSH client and MobaXterm alternative">
-  <meta property="og:description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Windows and Linux: an alternative to MobaXterm for network, SRE and security engineers. Pre-release.">
+  <meta property="og:title" content="MyXterm: free SSH and SFTP client for Mac, Linux and Windows">
+  <meta property="og:description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Linux and Windows, built for network, SRE and security engineers. Pre-alpha: unsigned preview builds or build from source.">
   <meta property="og:url" content="https://myxterm.org/">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="MyXterm: free, open-source SSH client and MobaXterm alternative">
-  <meta name="twitter:description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Windows and Linux: an alternative to MobaXterm for network, SRE and security engineers. Pre-release.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta name="twitter:title" content="MyXterm: free SSH and SFTP client for Mac, Linux and Windows">
+  <meta name="twitter:description" content="MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Linux and Windows, built for network, SRE and security engineers. Pre-alpha: unsigned preview builds or build from source.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "MyXterm", "url": "https://myxterm.org/"}</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Free, open-source remote-infrastructure workstation: terminal, SSH, SFTP, tunnels, serial consoles and network tools for macOS, Windows and Linux.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "url": "https://myxterm.org/", "downloadUrl": "https://myxterm.org/download", "screenshot": "https://myxterm.org/assets/hosts-dark.png", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"]}</script>
-  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="index.html" aria-current="page">Overview</a></li>
-        <li><a href="download.html">Download</a></li>
-        <li><a href="docs/index.html">Docs</a></li>
-        <li><a href="mobaxterm-alternative.html">vs MobaXterm</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-        <li><a href="news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/" aria-current="page">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -44,18 +51,18 @@
   <main id="main" tabindex="-1">
     <div class="wrap">
       <section class="hero" aria-labelledby="title">
-        <h1 id="title"><span class="mono">MyXterm</span> <span class="h1-sub">free, open-source SSH, SFTP and terminal workstation</span></h1>
-        <p class="lede">A free, open-source remote-infrastructure workstation for macOS, Windows and Linux. Terminals, SSH, SFTP, tunnels, serial consoles, Telnet, RDP/VNC launchers and a network toolbox in one fast, keyboard-first app, built so you always know which host your keystrokes go to.</p>
-        <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release yet.</strong> You build it from source.</span> <span>macOS (Apple Silicon): daily use</span> <span>Windows, Linux: build in CI, not tested by hand yet</span></p>
+        <h1 id="title">One free app for SSH, SFTP, tunnels and serial consoles, on macOS, Linux and Windows</h1>
+        <p class="lede">MyXterm is an open-source workstation for people who run infrastructure from a terminal. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.</p>
+        <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Windows and Linux build in CI, not hand-tested</span></p>
         <div class="actions">
-          <a class="btn btn-primary" href="download.html">How to get it</a>
-          <a class="btn" href="docs/features.html">What works today</a>
+          <a class="btn btn-primary" href="/download">Download or build</a>
+          <a class="btn" href="/docs/features">What works today</a>
           <a class="btn" href="https://github.com/adramelech/MyXterm">Source on GitHub</a>
         </div>
         <figure class="shot">
           <picture>
-            <source srcset="assets/hosts-light.png" media="(prefers-color-scheme: light)">
-            <img src="assets/hosts-dark.png" width="1440" height="900" fetchpriority="high" alt="The MyXterm Hosts page: a Sessions sidebar with folders DC-East, DC-West and Lab, and a grid of host cards. Each card shows a host name, user@address and an environment tag (PROD, STG or LAB); production cards have a red left edge.">
+            <source srcset="/assets/hosts-light.png" media="(prefers-color-scheme: light)">
+            <img src="/assets/hosts-dark.png" width="1440" height="900" fetchpriority="high" alt="The MyXterm Hosts page: a Sessions sidebar with folders DC-East, DC-West and Lab, and a grid of host cards. Each card shows a host name, user@address and an environment tag (PROD, STG or LAB); production cards have a red left edge.">
           </picture>
           <figcaption>The Hosts page. Everything shown is synthetic demo data (RFC 5737 documentation addresses).</figcaption>
         </figure>
@@ -63,23 +70,23 @@
 
       <section aria-labelledby="why">
         <h2 id="why">Who it is for</h2>
-        <p>Network, security and systems engineers (NOC, SOC, SRE, sysadmins) spend all day in terminals, often on production devices. The tools they use are often Windows-only or paid. Some are slow or cluttered. Others are unsafe in small ways that cause outages: a file browser showing a different host from the terminal, the same MFA prompt twice, a frozen tab, chaos at 100 tabs. MyXterm aims to be a free, open-source <a href="mobaxterm-alternative.html">alternative to MobaXterm</a> for that work, on every desktop OS, including <a href="ssh-client-mac-linux.html">macOS and Linux</a>. It imports your MobaXterm, PuTTY, SecureCRT and OpenSSH sessions.</p>
+        <p>Network, security and systems engineers (NOC, SOC, SRE, sysadmins) spend all day in terminals, often on production devices. The tools they use are often Windows-only or paid. Some are slow or cluttered. Others are unsafe in small ways that cause outages: a file browser showing a different host from the terminal, the same MFA prompt twice, a frozen tab, chaos at 100 tabs. MyXterm is a free, open-source <a href="/mobaxterm-alternative">alternative to MobaXterm</a> for that work, native on every desktop OS, including <a href="/ssh-client-mac-linux">Mac and Linux</a>. It imports MobaXterm, PuTTY, SecureCRT and OpenSSH sessions.</p>
         <div class="grid">
-          <div class="card card-band-prod">
+          <div class="card card-band">
             <h3>Safe by design</h3>
-            <p>Every remote pane has an identity strip that can't be hidden: host, hops, environment. Production is marked by more than colour. Selecting a PROD host says <q>Connect to PROD</q> out loud. A changed host key is a hard stop, never <q>accept once</q>.</p>
+            <p>Every remote pane has an identity strip that can't be hidden: host, hops, environment. Production is marked by more than colour. Selecting a PROD host shows <q>Connect to PROD</q> in words, not only in colour. A changed host key is a hard stop, never <q>accept once</q>.</p>
           </div>
           <div class="card card-band">
             <h3>Fast</h3>
-            <p>A GPU-rendered terminal with a performance budget enforced by benchmarks. When idle it uses 0&nbsp;% CPU: no polling and no idle animations.</p>
+            <p>A GPU-rendered terminal built against a written <a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/PERFORMANCE_BUDGET.md">performance budget</a>. The design rule: an idle window draws no frames and runs no polling timers. Most budget numbers are targets and are not all measured yet.</p>
           </div>
           <div class="card card-band">
             <h3>Everywhere</h3>
             <p>One product on macOS, Windows and Linux, with platform conventions respected (<kbd>⌘</kbd> on macOS, <kbd>Ctrl+Shift</kbd> elsewhere).</p>
           </div>
-          <div class="card card-band-ok">
+          <div class="card card-band">
             <h3>Yours</h3>
-            <p>Local-first. No accounts, no telemetry, no cloud, works offline. Secrets live only in the OS keychain.</p>
+            <p>Local-first. No accounts, no telemetry, no cloud, works offline. Secrets live only in the OS keychain. <a href="/privacy">Privacy</a></p>
           </div>
         </div>
       </section>
@@ -101,7 +108,7 @@
           </div>
           <div class="card">
             <h3>Production safety</h3>
-            <p>A <span class="plate plate-prod">PROD</span> host is marked by a text tag everywhere it appears (<span class="plate plate-stg">STG</span> and <span class="plate plate-lab">LAB</span> too), not only by colour. Risky actions on PROD confirm with the host name, and Enter alone never confirms there. <a href="docs/security.html">Security model</a></p>
+            <p>A <span class="plate plate-prod">PROD</span> host is marked by a text tag everywhere it appears (<span class="plate plate-stg">STG</span> and <span class="plate plate-lab">LAB</span> too), not only by colour. Risky actions on PROD confirm with the host name, and Enter alone never confirms there. <a href="/docs/security">Security model</a></p>
           </div>
         </div>
       </section>
@@ -140,7 +147,7 @@
           <div class="card">
             <h3>Sessions and credentials</h3>
             <ul>
-              <li>Session store built for 10,000+ hosts: folders, environments, favourites, recent</li>
+              <li>Session store designed for 10,000+ hosts: folders, environments, favourites, recent (<a href="https://github.com/adramelech/MyXterm/blob/main/benchmarks/results/2026-11-28-session-tree-index/README.md">sidebar index measured at 10,000 sessions</a>; the in-app frame is not measured yet)</li>
               <li>Import from MobaXterm, PuTTY, SecureCRT, Royal&nbsp;TS and OpenSSH config</li>
               <li>Named credentials in the OS keychain; optional 1Password, Bitwarden, KeePassXC CLIs</li>
             </ul>
@@ -170,37 +177,37 @@
           <li>Hands-on verification on Windows and Linux (today they compile and pass CI only)</li>
           <li>Workspaces, snippets, Run on N hosts</li>
           <li>FTP/FTPS in the app (the protocol core and transfer engine exist; the Files and Commander integration is next)</li>
-          <li>Everything else on the <a href="docs/roadmap.html">roadmap</a></li>
+          <li>Everything else on the <a href="/docs/roadmap">roadmap</a></li>
         </ul>
-        <p class="callout callout-info">Progress is tracked per feature with acceptance criteria. Of 200 tracked features, 53 are partial, 1 is in progress and 146 are planned; none is counted as implemented or verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="docs/features.html">Full feature status</a></p>
+        <p class="callout callout-info">Progress is tracked per feature with acceptance criteria. Of 200 tracked features, 53 are partial, 1 is in progress and 146 are planned; none is counted as implemented or verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a></p>
       </section>
 
       <section aria-labelledby="shots">
         <h2 id="shots">Screenshots</h2>
-        <p class="small muted">Captured from the real app in demo mode on macOS (invented hosts on documentation addresses).</p>
+        <p class="small muted">Captured from the real app in demo mode on macOS (invented hosts on documentation addresses). These show local terminals; no remote-session capture is published yet.</p>
         <div class="grid-2">
           <figure class="shot">
-            <img src="assets/terminal-highlight-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="A local terminal showing a sample network log: errors and failures in red, warnings and timeouts in amber, state changes to up and successful sessions in green, with the Sessions sidebar on the left.">
+            <img src="/assets/terminal-highlight-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="A local terminal showing a sample network log: errors and failures in red, warnings and timeouts in amber, state changes to up and successful sessions in green, with the Sessions sidebar on the left.">
             <figcaption><strong>Output highlighting</strong>: errors, warnings and state changes stand out in plain logs</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/terminal-split-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="One tab split into two local terminal panes, each with its own LOCAL identity strip reading zsh on this Mac; the focused right pane has an accent line.">
+            <img src="/assets/terminal-split-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="One tab split into two local terminal panes, each with its own LOCAL identity strip reading zsh on this Mac; the focused right pane has an accent line.">
             <figcaption><strong>Split panes</strong>, each with its own identity strip</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/palette-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="The command palette with the query fw: two hosts, fw-edge-01 and fw-edge-02, both tagged PROD, and the footer hint Connect to PROD in red.">
-            <figcaption><strong>One box</strong> for hosts and commands; a production host says <q>Connect to PROD</q></figcaption>
+            <img src="/assets/palette-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="The command palette with the query fw: two hosts, fw-edge-01 and fw-edge-02, both tagged PROD, and the footer hint Connect to PROD in red.">
+            <figcaption><strong>One box</strong> for hosts and commands; a production host shows <q>Connect to PROD</q></figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/editor-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="The New session dialog with a red top edge and a PROD plate: session types SSH, Mosh, Telnet, Serial, RDP, VNC and Local; host, username and port fields; environment set to PROD; Advanced SSH options and a live ssh command preview.">
+            <img src="/assets/editor-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="The New session dialog with a red top edge and a PROD plate: session types SSH, Mosh, Telnet, Serial, RDP, VNC and Local; host, username and port fields; environment set to PROD; Advanced SSH options and a live ssh command preview.">
             <figcaption><strong>Session editor</strong>: type, environment and a live <code>ssh</code> preview</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/hosts-high-contrast.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Hosts page in the high-contrast theme: black background, white text and outlined environment tags.">
+            <img src="/assets/hosts-high-contrast.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Hosts page in the high-contrast theme: black background, white text and outlined environment tags.">
             <figcaption><strong>High contrast</strong> theme</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/hosts-light.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Hosts page in the light theme: host cards grouped by folder, each with an environment tag.">
+            <img src="/assets/hosts-light.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Hosts page in the light theme: host cards grouped by folder, each with an environment tag.">
             <figcaption><strong>Light</strong> theme</figcaption>
           </figure>
         </div>
@@ -212,30 +219,53 @@
           <li><strong>Rust</strong> throughout; the UI runs on <a href="https://github.com/zed-industries/zed">GPUI</a>, the GPU UI framework of the Zed editor.</li>
           <li>Separate crates with typed interfaces: terminal, SSH, SFTP/files, FTP, tunnels, serial, telnet, vault, sessions, network tools. One session's crash never affects another.</li>
           <li>Architecture decisions are recorded as <a href="https://github.com/adramelech/MyXterm/tree/main/docs/architecture/adr">ADRs</a>; every change passes a gate of fmt, clippy, tests, <code>cargo deny</code> and gitleaks.</li>
-          <li>Claude Code (Anthropic) writes the code, and an independent AI reviewer, Fable, reviews design, architecture, security and performance at fixed gates. Its reviews are kept word for word in the repository.</li>
+          <li>Claude Code (Anthropic) writes the code. A second AI model, Fable, reviews design, architecture, security and performance at fixed gates, and its reviews are kept word for word in the repository. No human or third-party security audit has been done yet.</li>
         </ul>
-        <p><a href="docs/contributing.html">Contributing</a> &middot; <a href="docs/changelog.html">Changelog</a> &middot; <a href="docs/security.html#report">Report a security issue</a></p>
+        <p><a href="/docs/contributing">Contributing</a> &middot; <a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a> &middot; <a href="/docs/changelog">Changelog</a> &middot; <a href="/docs/security#report">Report a security issue</a></p>
       </section>
 
       <section aria-labelledby="faq-short">
         <h2 id="faq-short">Short answers</h2>
         <dl class="qa">
           <dt>Is it free?</dt><dd>Yes, forever: Apache-2.0, no paid edition, no license keys, no account.</dd>
-          <dt>Can I download it?</dt><dd>Not as a signed release yet. <a href="download.html">Build from source</a> or try an unsigned preview build.</dd>
+          <dt>Can I download it?</dt><dd>No signed release. Unsigned preview builds for some platforms, or build from source. <a href="/download">Download page</a></dd>
           <dt>Does it import MobaXterm sessions?</dt><dd>Yes: SSH sessions and folders, without reading saved passwords.</dd>
           <dt>Where are passwords stored?</dt><dd>Only in the OS keychain. No telemetry, no cloud.</dd>
         </dl>
-        <p><a href="faq.html">All questions</a> &middot; <a href="news.html">Development log</a></p>
+        <p><a href="/faq">All questions</a> &middot; <a href="/news">Devlog</a></p>
       </section>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>

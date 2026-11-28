@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>MyXterm development log</title>
+  <subtitle>What landed in MyXterm, day by day, from the git history.</subtitle>
+  <id>tag:myxterm.org,2026:devlog</id>
+  <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
+  <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
+  <updated>2026-11-28T14:19:10Z</updated>
+  <author><name>Pavel Stegnii</name></author>
+  <entry>
+    <title>MyXterm devlog, 2026-11-28</title>
+    <id>tag:myxterm.org,2026-11-28:devlog</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-28"/>
+    <updated>2026-11-28T14:19:10Z</updated>
+    <summary>A redesign of the whole interface (host cards, command bar and menus, a Settings page, toasts), the two-panel Commander, Files opening by itself on SSH tabs, an in-pane reconnect bar, session logging, output highlighting, the FTP/FTPS engine and a sessions tree with folders and drag and drop. Internal milestone 3 merged this into main through the first pull request. (61 commits)</summary>
+  </entry>
+  <entry>
+    <title>MyXterm devlog, 2026-11-27</title>
+    <id>tag:myxterm.org,2026-11-27:devlog</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-27"/>
+    <updated>2026-11-27T21:47:53Z</updated>
+    <summary>The first day. The project&#x27;s rules, research and design specification were written, then the first macOS app (internal milestone 1) and the workstation layout (milestone 2) landed. The same day brought the built-in SSH engine with known_hosts checks and jump hosts, the Files panel over the terminal&#x27;s own SSH connection with verified transfers, credentials in the OS keychain, SSH tunnels, serial and Telnet sessions, network tools, RDP/VNC in the system client, mosh, light and high-contrast themes, and CI builds on Linux, macOS and Windows. (88 commits)</summary>
+  </entry>
+</feed>

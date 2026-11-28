@@ -3,39 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download MyXterm for Windows, macOS and Linux</title>
-  <meta name="description" content="Download MyXterm, the free open-source SSH and SFTP client, for Windows, macOS and Linux, or build it from source. No signed release has been published yet.">
+  <title>Download MyXterm for Windows, macOS and Linux (preview builds)</title>
+  <meta name="description" content="Get MyXterm for Windows, macOS and Linux. Pre-alpha: unsigned preview builds when available, with SHA-256 for every file, or build from source in three commands.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/download">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="Download MyXterm for Windows, macOS and Linux">
-  <meta property="og:description" content="Download MyXterm, the free open-source SSH and SFTP client, for Windows, macOS and Linux, or build it from source. No signed release has been published yet.">
+  <meta property="og:title" content="Download MyXterm for Windows, macOS and Linux (preview builds)">
+  <meta property="og:description" content="Get MyXterm for Windows, macOS and Linux. Pre-alpha: unsigned preview builds when available, with SHA-256 for every file, or build from source in three commands.">
   <meta property="og:url" content="https://myxterm.org/download">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Download MyXterm for Windows, macOS and Linux">
-  <meta name="twitter:description" content="Download MyXterm, the free open-source SSH and SFTP client, for Windows, macOS and Linux, or build it from source. No signed release has been published yet.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
-  <link rel="stylesheet" href="assets/site.css">
+  <meta name="twitter:title" content="Download MyXterm for Windows, macOS and Linux (preview builds)">
+  <meta name="twitter:description" content="Get MyXterm for Windows, macOS and Linux. Pre-alpha: unsigned preview builds when available, with SHA-256 for every file, or build from source in three commands.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="index.html">Overview</a></li>
-        <li><a href="download.html" aria-current="page">Download</a></li>
-        <li><a href="docs/index.html">Docs</a></li>
-        <li><a href="mobaxterm-alternative.html">vs MobaXterm</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-        <li><a href="news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download" aria-current="page">Download</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -43,13 +48,13 @@
   <main id="main" tabindex="-1">
     <div class="wrap">
       <h1>Download MyXterm</h1>
-      <p class="lede">MyXterm is free for Windows, macOS and Linux. The buttons below read the <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.</p>
+      <p class="lede">MyXterm is free for Windows, Mac and Linux. The buttons below read the <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.</p>
       <div class="callout" role="note">
-        <p><strong>No signed release yet.</strong> MyXterm is pre-alpha. Unsigned preview builds may be published as GitHub pre-releases: the buttons below show what the newest one contains and say <q>Not released yet</q> for everything else. <a href="#build">Build from source</a> works on every platform. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts.</p>
+        <p><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download unsigned preview</q>. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts.</p>
       </div>
 
       <p id="release-status" class="strip" role="status" aria-live="polite"><span>Checking GitHub Releases&hellip;</span></p>
-      <noscript><p class="callout">This page needs JavaScript to read the release list. Without it, see <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> or <a href="#build">build from source</a>.</p></noscript>
+      <noscript><p class="callout">This page reads the release list with JavaScript. Without it, every file is on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>, or <a href="#build">build from source</a>.</p></noscript>
 
       <div class="platforms" id="platforms">
         <section class="card platform" data-os="windows" aria-labelledby="p-windows">
@@ -59,14 +64,16 @@
             <li data-asset="win-zip"><span class="dl-label">Portable .zip</span></li>
             <li data-asset="win-msi"><span class="dl-label">Installer .msi</span> <span class="muted small">(later)</span></li>
           </ul>
+          <p class="small all-files"><a href="https://github.com/adramelech/MyXterm/releases">All files on GitHub Releases</a></p>
         </section>
         <section class="card platform" data-os="macos" aria-labelledby="p-macos">
           <h2 id="p-macos">macOS <span class="yours" hidden>your system</span></h2>
-          <p class="muted small">Apple silicon: daily use on macOS 26. Intel: not checked.</p>
+          <p class="muted small">Apple silicon: developed and run on macOS 26. Intel Mac: not checked.</p>
           <ul class="dl-list">
             <li data-asset="mac-arm"><span class="dl-label">Apple silicon (.dmg or .zip)</span></li>
             <li data-asset="mac-intel"><span class="dl-label">Intel (.dmg or .zip)</span></li>
           </ul>
+          <p class="small all-files"><a href="https://github.com/adramelech/MyXterm/releases">All files on GitHub Releases</a></p>
         </section>
         <section class="card platform" data-os="linux" aria-labelledby="p-linux">
           <h2 id="p-linux">Linux <span class="yours" hidden>your system</span></h2>
@@ -77,9 +84,10 @@
             <li data-asset="appimage"><span class="dl-label">.AppImage (other distributions)</span></li>
             <li data-asset="tar"><span class="dl-label">.tar.gz (other distributions)</span></li>
           </ul>
+          <p class="small all-files"><a href="https://github.com/adramelech/MyXterm/releases">All files on GitHub Releases</a></p>
         </section>
       </div>
-      <p class="small muted" id="checksums">When a release has a <code>SHA256SUMS</code> file it is linked here, and each file's SHA-256 is shown when GitHub provides it. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell).</p>
+      <p class="small muted" id="checksums">When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell).</p>
 
       <h2 id="preview">Unsigned CI preview builds</h2>
       <p>Pushes to <code>main</code> build the app in <a href="https://github.com/adramelech/MyXterm/actions">GitHub Actions</a> (Linux on every push; macOS and Windows when Rust code changes) and keep it as a workflow artifact for 7 days; some preview builds are also published as GitHub pre-releases and appear in the buttons above. These are <strong>unsigned test builds</strong> from the everyday <code>fast</code> profile, checked only by a launch smoke test. Downloading workflow artifacts needs a GitHub account. Do not use them against production hosts.</p>
@@ -93,7 +101,7 @@ cargo run --release -p myxterm-desktop</code></pre>
         <table>
           <thead><tr><th scope="col">OS</th><th scope="col">Also needed</th><th scope="col">Status</th></tr></thead>
           <tbody>
-            <tr><td>macOS (Apple Silicon, Intel)</td><td>Xcode command-line tools (<code>xcode-select --install</code>)</td><td>daily use on Apple Silicon (macOS 26); Intel and older macOS not checked</td></tr>
+            <tr><td>macOS (Apple Silicon, Intel)</td><td>Xcode command-line tools (<code>xcode-select --install</code>)</td><td>developed and run on Apple silicon (macOS 26); Intel and older macOS not checked</td></tr>
             <tr><td>Linux (x64, ARM64)</td><td><code>pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev</code>; a Wayland or X11 session; <code>mold</code> optional</td><td>builds in CI; not checked by hand yet</td></tr>
             <tr><td>Windows 10/11 (x64)</td><td>Visual Studio 2022 Build Tools, <q>Desktop development with C++</q></td><td>builds in CI; not checked by hand yet</td></tr>
           </tbody>
@@ -101,24 +109,47 @@ cargo run --release -p myxterm-desktop</code></pre>
       </div>
       <p>Try it without touching your own data. Demo mode loads a synthetic inventory and saves nothing:</p>
 <pre><code>MYXTERM_DEMO=1 cargo run -p myxterm-desktop</code></pre>
-      <p>More detail (data locations, build profiles, the developer gate): <a href="docs/getting-started.html">Getting started</a>.</p>
+      <p>More detail (data locations, build profiles, the developer gate): <a href="/docs/getting-started">Getting started</a>.</p>
 
       <h2 id="verify">Before you trust a build</h2>
       <ul>
         <li>A build you compile yourself from a commit you checked is the only build whose origin you can verify today.</li>
         <li>Release update metadata will be signed with an ed25519 release key once releases exist (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). No signing key is in use yet.</li>
-        <li>Found a problem? See <a href="docs/security.html#report">how to report a vulnerability</a>; please don't open a public issue for security problems.</li>
+        <li>Found a problem? See <a href="/docs/security#report">how to report a vulnerability</a>; please don't open a public issue for security problems.</li>
       </ul>
-      <script src="assets/releases.js" defer></script>
+      <script src="/assets/releases.js" defer></script>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>

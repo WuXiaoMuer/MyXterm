@@ -4,38 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Free SSH and SFTP client for macOS and Linux | MyXterm</title>
-  <meta name="description" content="MyXterm is a free, open-source SSH client, SFTP client and terminal for macOS and Linux (and Windows), with jump hosts, tunnels, serial consoles and keychain-only secrets.">
+  <meta name="description" content="MyXterm is a free, open-source SSH and SFTP client and terminal for Mac and Linux (and Windows): jump hosts, tunnels, serial consoles, secrets only in the OS keychain. Pre-alpha.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/ssh-client-mac-linux">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="Free SSH and SFTP client for macOS and Linux | MyXterm">
-  <meta property="og:description" content="MyXterm is a free, open-source SSH client, SFTP client and terminal for macOS and Linux (and Windows), with jump hosts, tunnels, serial consoles and keychain-only secrets.">
+  <meta property="og:description" content="MyXterm is a free, open-source SSH and SFTP client and terminal for Mac and Linux (and Windows): jump hosts, tunnels, serial consoles, secrets only in the OS keychain. Pre-alpha.">
   <meta property="og:url" content="https://myxterm.org/ssh-client-mac-linux">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Free SSH and SFTP client for macOS and Linux | MyXterm">
-  <meta name="twitter:description" content="MyXterm is a free, open-source SSH client, SFTP client and terminal for macOS and Linux (and Windows), with jump hosts, tunnels, serial consoles and keychain-only secrets.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
-  <link rel="stylesheet" href="assets/site.css">
+  <meta name="twitter:description" content="MyXterm is a free, open-source SSH and SFTP client and terminal for Mac and Linux (and Windows): jump hosts, tunnels, serial consoles, secrets only in the OS keychain. Pre-alpha.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="index.html">Overview</a></li>
-        <li><a href="download.html">Download</a></li>
-        <li><a href="docs/index.html">Docs</a></li>
-        <li><a href="mobaxterm-alternative.html" aria-current="true">vs MobaXterm</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-        <li><a href="news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/mobaxterm-alternative" aria-current="true">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -43,11 +48,11 @@
   <main id="main" tabindex="-1">
     <div class="wrap">
       <h1>A free SSH and SFTP client for macOS and Linux</h1>
-      <p class="lede">MyXterm is a free, open-source terminal, SSH client and SFTP client for macOS and Linux, and Windows too. It keeps your saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first app, so you don't need a Windows tool under Wine or five separate utilities.</p>
-      <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span>macOS (Apple silicon): daily use</span> <span>Linux: builds and passes CI, not tested by hand yet</span> <span>no signed release yet: <a href="download.html#build">build from source</a></span></p>
+      <p class="lede">MyXterm is a free, open-source terminal, SSH client and SFTP client for the Mac and Linux, and Windows too. It keeps your saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first app, so you don't need a Windows tool under Wine or five separate utilities.</p>
+      <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Linux builds in CI, not hand-tested</span></p>
 
       <figure class="shot">
-        <img src="assets/terminal-split-dark.png" width="1440" height="900" alt="Two local zsh terminals side by side in MyXterm on macOS, each pane with its own identity strip.">
+        <img src="/assets/terminal-split-dark.png" width="1440" height="900" alt="Two local zsh terminals side by side in MyXterm on macOS, each pane with its own identity strip.">
         <figcaption>Split terminals on macOS. Synthetic demo data.</figcaption>
       </figure>
 
@@ -57,7 +62,7 @@
         <li>Host-key card with the fingerprint on first connection; a changed host key is a hard stop.</li>
         <li>Jump hosts (ProxyJump chains), shown as a hop chain on host cards and in the status bar.</li>
         <li>Reconnect in the same pane after a drop, with the scrollback kept.</li>
-        <li>A saved-session store built for 10,000+ hosts, with folders, environments (PROD, staging, lab), favourites, search and import from <code>~/.ssh/config</code>, PuTTY, SecureCRT, Royal&nbsp;TS and MobaXterm.</li>
+        <li>A saved-session store designed for 10,000+ hosts, with folders, environments (PROD, staging, lab), favourites, search and import from <code>~/.ssh/config</code>, PuTTY, SecureCRT, Royal&nbsp;TS and MobaXterm.</li>
       </ul>
 
       <h2 id="sftp">SFTP client</h2>
@@ -80,7 +85,7 @@
       <div class="grid-2">
         <div class="card">
           <h3>macOS</h3>
-          <p>Native menu bar, <kbd>⌘</kbd> shortcuts, the macOS Keychain for secrets, mosh from Homebrew or MacPorts found even when the app starts with a minimal PATH. Daily use on Apple silicon; Intel not checked yet.</p>
+          <p>Native menu bar, <kbd>⌘</kbd> shortcuts, the macOS Keychain for secrets, mosh from Homebrew or MacPorts found even when the app starts with a minimal PATH. Developed and run on Apple silicon; Intel Macs not checked yet.</p>
         </div>
         <div class="card">
           <h3>Linux</h3>
@@ -88,16 +93,39 @@
         </div>
       </div>
       <p>Secrets are only ever stored in the OS keychain, never in a file. There are no accounts and no telemetry, and it works offline.</p>
-      <p><a class="btn btn-primary" href="download.html">Get MyXterm</a> <a class="btn" href="mobaxterm-alternative.html">Compare with MobaXterm</a></p>
+      <p><a class="btn btn-primary" href="/download">Get MyXterm</a> <a class="btn" href="/mobaxterm-alternative">Compare with MobaXterm</a></p>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>
