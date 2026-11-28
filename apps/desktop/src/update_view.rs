@@ -96,34 +96,13 @@ impl Workspace {
     pub(super) fn updates_run(&mut self, trigger: Trigger, cx: &mut Context<Self>) {
         #[cfg(feature = "update-checker")]
         {
-            let Some((permit, ctx, state)) = self.upd.begin(trigger) else {
+            let Some(rx) = self.upd.start_check(trigger) else {
                 if trigger != Trigger::Manual {
                     self.updates_arm_timer(cx);
                 }
                 cx.notify();
                 return;
             };
-            let (tx, rx) = futures::channel::oneshot::channel();
-            let spawned = std::thread::Builder::new()
-                .name("myxterm-update-check".into())
-                .spawn(move || {
-                    let now = myxterm_update::now_secs();
-                    let out = match myxterm_update::net::Client::system() {
-                        Ok(c) => myxterm_update::check::check(&c, &permit, &ctx, &state, now),
-                        Err(error) => myxterm_update::check::Outcome::Failed(
-                            myxterm_update::check::Failure::Network {
-                                source: "this computer".into(),
-                                error,
-                            },
-                        ),
-                    };
-                    let _ = tx.send(out);
-                });
-            if spawned.is_err() {
-                self.upd.phase = Phase::Failed("couldn't start the update check".into());
-                cx.notify();
-                return;
-            }
             self.upd_job = Some(cx.spawn(async move |ws, cx| {
                 let Ok(outcome) = rx.await else { return };
                 let _ = ws.update(cx, |ws, cx| {

@@ -62,6 +62,12 @@ pub struct Release<'a> {
     pub channel: &'a str,
     pub notes: &'a str,
     pub date: i64,
+    /// `none` | `low` | `medium` | `high` | `critical`. Publisher rule: severity is cumulative (a later ordinary
+    /// release that follows a security fix keeps the highest severity of the releases it supersedes, or sets
+    /// `min_safe_version`), because clients judge only the newest file.
+    pub severity: &'a str,
+    pub advisories: Vec<String>,
+    pub min_safe_version: Option<&'a str>,
 }
 
 /// Builds and validates `latest.json`.
@@ -105,10 +111,14 @@ pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
         "expires": metadata::rfc3339(rel.date + VALID_DAYS * 86_400),
         "notes": notes,
         "notes_url": format!("https://github.com/adramelech/MyXterm/releases/tag/{}", rel.tag),
-        "security": { "severity": "none", "advisories": [] },
+        "security": { "severity": rel.severity, "advisories": rel.advisories },
         "targets": targets,
         "provenance": "https://github.com/adramelech/MyXterm/attestations",
     });
+    let mut doc = doc;
+    if let Some(m) = rel.min_safe_version {
+        doc["min_safe_version"] = serde_json::json!(m);
+    }
     let text = serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n";
     // The app's own parser must accept it.
     metadata::parse(text.as_bytes())
@@ -116,7 +126,8 @@ pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
     Ok(text)
 }
 
-/// `cargo xtask update-metadata --dist <dir> --version <v> --tag <t> --channel <c> [--notes-file <f>] [--date <unix>] --out <file>`
+/// `cargo xtask update-metadata --dist <dir> --version <v> --tag <t> --channel <c> [--notes-file <f>] [--date <unix>]
+/// [--severity <s>] [--advisory <text>]… [--min-safe <version>] --out <file>`
 pub fn run(args: &[&str]) -> Result<String, String> {
     let get = |flag: &str| {
         args.iter()
@@ -163,6 +174,13 @@ pub fn run(args: &[&str]) -> Result<String, String> {
             channel,
             notes: &notes,
             date,
+            severity: get("--severity").unwrap_or("none"),
+            advisories: args
+                .windows(2)
+                .filter(|w| w[0] == "--advisory")
+                .map(|w| w[1].to_string())
+                .collect(),
+            min_safe_version: get("--min-safe"),
         },
         &artifacts,
     )?;
@@ -220,6 +238,19 @@ pub fn flatpak_symbols(root: &Path) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    fn rel_clone<'a>(r: &Release<'a>) -> Release<'a> {
+        Release {
+            version: r.version,
+            tag: r.tag,
+            channel: r.channel,
+            notes: r.notes,
+            date: r.date,
+            severity: r.severity,
+            advisories: r.advisories.clone(),
+            min_safe_version: r.min_safe_version,
+        }
+    }
+
     fn art(name: &str) -> Artifact {
         Artifact {
             name: name.into(),
@@ -249,6 +280,9 @@ mod tests {
             channel: "preview",
             notes: "Line one.\nLine two.",
             date: 1_796_083_200,
+            severity: "none",
+            advisories: vec![],
+            min_safe_version: None,
         };
         let text = build(&rel, &arts).expect("build");
         let r = metadata::parse(text.as_bytes()).expect("parse");
@@ -277,8 +311,33 @@ mod tests {
             channel: "preview",
             notes: "x",
             date: 1_796_083_200,
+            severity: "none",
+            advisories: vec![],
+            min_safe_version: None,
         };
         assert!(build(&rel, &[art("surprise.exe")]).is_err());
+        let sec = Release {
+            severity: "high",
+            advisories: vec!["GHSA-x: agent forwarding".into()],
+            min_safe_version: Some("0.4.2"),
+            ..rel_clone(&rel)
+        };
+        let r = metadata::parse(
+            build(&sec, &[art("myxterm_0.5.0_amd64.deb")])
+                .expect("sec")
+                .as_bytes(),
+        )
+        .expect("parse");
+        assert!(r.severity.is_high());
+        assert_eq!(
+            r.min_safe_version.map(|v| v.to_string()).as_deref(),
+            Some("0.4.2")
+        );
+        let typo = Release {
+            severity: "urgent",
+            ..rel_clone(&rel)
+        };
+        assert!(build(&typo, &[art("myxterm_0.5.0_amd64.deb")]).is_err());
         assert!(build(&rel, &[art("SHA256SUMS")]).is_err(), "no artifacts");
         let beta = Release {
             channel: "beta",

@@ -311,6 +311,8 @@ pub struct Updater {
     pub policy_load: Loaded,
     /// Why this build can't check (no checker, no keys, demo, no data dir, damaged policy); `None` = it can.
     pub unavailable: Option<String>,
+    /// The compiled-in signing keys (`None`: not configured).
+    anchors: Option<myxterm_update::keys::Anchors>,
     pub phase: Phase,
     /// The first-run strip is showing (this launch).
     pub strip: bool,
@@ -354,6 +356,7 @@ impl Updater {
         );
         let mut u = Updater {
             unavailable: None,
+            anchors: myxterm_update::keys::compiled().ok(),
             strip: false,
             phase: Phase::Idle,
             notice,
@@ -412,7 +415,7 @@ impl Updater {
         if !myxterm_update::has_checker() || self.kind == InstallKind::Flatpak {
             return Some("Updates are delivered by Flatpak.".into());
         }
-        if myxterm_update::keys::compiled().is_err() {
+        if self.anchors.is_none() {
             return Some("Updates are not configured for this build (no signing keys yet).".into());
         }
         if let Loaded::Damaged(why) = &self.policy_load {
@@ -450,7 +453,7 @@ impl Updater {
             os: Os::current(),
             arch: target::Arch::current(),
             kind: self.kind.clone(),
-            anchors: myxterm_update::keys::compiled().ok()?,
+            anchors: self.anchors.clone()?,
             policy: self.policy.clone(),
             previews: self.previews(),
         })
@@ -623,6 +626,51 @@ impl Updater {
             }
             Err(_) => None,
         }
+    }
+
+    /// UI thread: starts a check on a worker thread if the schedule allows it (the attempt is stamped and saved
+    /// first). This is the only way the app makes an update request; the GUI timers and "Check now" call it.
+    #[cfg(feature = "update-checker")]
+    pub fn start_check(
+        &mut self,
+        trigger: Trigger,
+    ) -> Option<futures::channel::oneshot::Receiver<myxterm_update::check::Outcome>> {
+        let (permit, ctx, state) = self.begin(trigger)?;
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let spawned = std::thread::Builder::new()
+            .name("myxterm-update-check".into())
+            .spawn(move || {
+                let now = now_secs();
+                let out = match myxterm_update::net::Client::system() {
+                    Ok(c) => myxterm_update::check::check(&c, &permit, &ctx, &state, now),
+                    Err(error) => myxterm_update::check::Outcome::Failed(
+                        myxterm_update::check::Failure::Network {
+                            source: "this computer".into(),
+                            error,
+                        },
+                    ),
+                };
+                let _ = tx.send(out);
+            });
+        if spawned.is_err() {
+            self.phase = Phase::Failed("couldn't start the update check".into());
+            return None;
+        }
+        Some(rx)
+    }
+
+    /// Tests: throwaway signing keys, so a check can run at all (the positive control of the zero-network test).
+    #[cfg(all(test, feature = "update-checker"))]
+    fn use_test_anchors(&mut self) {
+        let key = |b: &str| myxterm_update::keys::Key::from_base64(b).expect("test key");
+        self.anchors = Some(myxterm_update::keys::Anchors {
+            root: key("RWQBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC"),
+            release: key("RWQDAwMDAwMDAwQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"),
+            release_seq: 0,
+        });
+        self.unavailable = self.why_unavailable();
+        self.ctx = self.context();
+        self.strip = schedule::show_consent_strip(self.state.consent, self.state.launches, false);
     }
 
     /// UI thread: the check's result.
@@ -1237,5 +1285,43 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         assert_eq!(helper_main(Path::new("/nonexistent/job.json")), 2);
         assert_eq!(msi_helper_main(&[]), 2);
+    }
+
+    /// M8, process level. CI runs this test binary alone under `strace -f -e trace=connect,mkdir` with a fresh HOME
+    /// and HTTPS_PROXY set to a closed loopback port (ci.yml, "Zero network before consent"), through the app's real
+    /// start-up path (`early_start`, `Updater::new`) and the call the GUI's launch and daily timers make
+    /// (`start_check`). The harness fails the job if any connect() happens before the CONSENT-MARKER folder is
+    /// created, or none after it ("Turn on" as the positive control).
+    #[cfg(feature = "update-checker")]
+    #[test]
+    #[ignore = "run by the zero-network harness in CI (strace)"]
+    fn startup_makes_no_connection_before_consent() {
+        let home = std::env::var_os("MYXTERM_ZERO_NET_HOME").expect("run by the harness");
+        assert_eq!(std::env::var_os("HOME"), Some(home.clone()), "fresh HOME");
+        assert!(matches!(early_start(), Early::Continue(None)));
+        let mut u = Updater::new(None);
+        u.use_test_anchors();
+        assert!(u.unavailable.is_none(), "{:?}", u.unavailable);
+        assert!(u.strip, "a fresh profile shows the consent question");
+        for _ in 0..3 {
+            for trigger in [Trigger::Launch, Trigger::Timer] {
+                assert!(
+                    u.start_check(trigger).is_none(),
+                    "{trigger:?} before consent"
+                );
+            }
+        }
+        // Give any stray thread time to act before the marker.
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        std::fs::create_dir(PathBuf::from(&home).join("CONSENT-MARKER")).expect("marker");
+        u.answer(true);
+        let rx = u
+            .start_check(Trigger::Launch)
+            .expect("after Turn on, the launch check runs");
+        let out = futures::executor::block_on(rx).expect("outcome");
+        assert!(
+            matches!(out, myxterm_update::check::Outcome::Failed(_)),
+            "the proxy port is closed: {out:?}"
+        );
     }
 }
