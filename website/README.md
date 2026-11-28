@@ -312,6 +312,9 @@ python3 -m unittest scripts/website/i18n_test.py
 - **Markers.** The ten English template pages carry three empty-by-default blocks (`i18n:alternates`,
   `i18n:lang-header`, `i18n:lang-footer`) that the build fills with hreflang links and the switcher once a language
   is indexable. Keep them when editing the header or footer.
+- **Brazilian Portuguese** (`pt-BR`, served under `/pt-br/`: a language with a region code lives in a lower-case
+  folder, while `<html lang>` and hreflang keep `pt-BR`) has the same page list as Russian and is noindex until a
+  reviewer approves it. Keywords: `website/i18n/pt-BR-keywords.md`; terms: `website/i18n/glossary.pt-BR.md`.
 - **Russian keywords:** `website/i18n/ru-keywords.md`; terms: `website/i18n/glossary.ru.md`. Contributor rules:
   `CONTRIBUTING.md`, "Translating and reviewing the website".
 
