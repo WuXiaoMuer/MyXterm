@@ -1,0 +1,20 @@
+Nov 28 09:14:02 web-01 systemd[1]: Started nginx.service - A high performance web server.
+Nov 28 09:14:05 web-01 nginx[812]: 2026/11/28 09:14:05 [notice] 812#812: signal process started
+Nov 28 09:14:07 web-01 sshd[2231]: Accepted publickey for deploy from 198.51.100.7 port 51522 ssh2: ED25519 SHA256:abc
+Nov 28 09:15:11 web-01 sshd[2240]: error: Failed password for invalid user admin from 198.51.100.66 port 40022 ssh2
+Nov 28 09:15:12 web-01 sshd[2240]: Connection closed by invalid user admin 198.51.100.66 port 40022 [preauth]
+Nov 28 09:15:40 web-01 kernel: [12345.678] eth0: Link is Up - 1Gbps/Full - flow control rx/tx
+Nov 28 09:15:41 web-01 kernel: [12346.001] IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready
+Nov 28 09:16:02 web-01 systemd[1]: Starting apt-daily.service - Daily apt download activities...
+Nov 28 09:16:30 web-01 nginx[813]: upstream timed out (110: Connection timed out) while connecting to upstream, client: 198.51.100.7
+Nov 28 09:17:00 web-01 CRON[3001]: (root) CMD (/usr/local/bin/backup.sh)
+Nov 28 09:17:05 web-01 backup.sh[3002]: completed OK, 14 files, 2.1 MiB
+Nov 28 09:18:00 web-01 kernel: Out of memory: Killed process 4242 (java) total-vm:8123456kB
+Nov 28 09:18:01 web-01 systemd[1]: app.service: Main process exited, code=killed, status=9/KILL
+Nov 28 09:18:01 web-01 systemd[1]: app.service: Failed with result 'signal'.
+Nov 28 09:18:06 web-01 systemd[1]: app.service: Scheduled restart job, restart counter is at 1.
+Nov 28 09:18:06 web-01 systemd[1]: Started app.service - Example application.
+2026-11-28T09:19:00.123+00:00 web-01 app[5001]: INFO request ok path=/health status=200 duration=3ms
+2026-11-28T09:19:01.456+00:00 web-01 app[5001]: WARN slow query took 1203ms, retrying
+2026-11-28T09:19:02.789+00:00 web-01 app[5001]: ERROR database connection refused: 192.0.2.50:5432
+2026-11-28T09:19:03.000+00:00 web-01 app[5001]: INFO ready, accepting connections on https://app.example/

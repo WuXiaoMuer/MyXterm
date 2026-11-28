@@ -36,6 +36,23 @@ pub enum Role {
 }
 
 impl Role {
+    /// Every role, in table order (`role as usize` indexes [`RoleColours`]).
+    pub const ALL: [Role; 7] = [
+        Role::Error,
+        Role::Warning,
+        Role::Success,
+        Role::Address,
+        Role::Interface,
+        Role::Url,
+        Role::Muted,
+    ];
+
+    /// Roles that are drawn only in the [`Profile::Rich`] profile: they match nearly every line of network output, so
+    /// a hue on every line would carry no information and hide errors (ENV_COLOUR_R1 §4.2).
+    pub fn rich_only(self) -> bool {
+        matches!(self, Role::Address | Role::Interface | Role::Url)
+    }
+
     pub fn parse(s: &str) -> Option<Role> {
         Some(match s.to_ascii_lowercase().as_str() {
             "error" | "err" | "red" => Role::Error,
@@ -51,12 +68,31 @@ impl Role {
 }
 
 /// A highlighted byte range of one line.
+/// How much output colouring draws (ENV_COLOUR_R1 §4.2). One app-wide setting; the default is [`Profile::Standard`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Profile {
+    Off,
+    /// Errors, warnings, state changes to up/established, quiet timestamps.
+    #[default]
+    Standard,
+    /// Standard plus addresses, interface names, URLs and the generic success words (the MobaXterm look).
+    Rich,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
     pub start: usize,
     pub end: usize,
     pub role: Role,
 }
+
+/// Which profile draws a built-in rule.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tier {
+    Standard,
+    Rich,
+}
+use Tier::{Rich as R, Standard as S};
 
 pub const MAX_RULES: usize = 256;
 pub const MAX_PATTERN: usize = 512;
@@ -67,6 +103,8 @@ const SIZE_LIMIT: usize = 1 << 20;
 pub struct Rule {
     role: Role,
     re: Regex,
+    /// Drawn only in [`Profile::Rich`]. Always true for [`Role::rich_only`] roles.
+    rich_only: bool,
 }
 
 impl Rule {
@@ -85,7 +123,11 @@ impl Rule {
         if re.is_match("") {
             return Err("pattern matches empty text".into());
         }
-        Ok(Rule { role, re })
+        Ok(Rule {
+            role,
+            re,
+            rich_only: role.rich_only(),
+        })
     }
 
     pub fn role(&self) -> Role {
@@ -111,8 +153,12 @@ pub struct RuleSet {
     rules: Vec<Rule>,
 }
 
-const ERROR_WORDS: &str = r"(?i)\b(?:errors?|err|fail(?:ed|ure|ures|s)?|fatal|critical|crit|emerg(?:ency)?|alert|denied|refused|rejected|unreachable|timed?[ -]?out|panic(?:ked)?|exception|abort(?:ed)?|invalid|corrupt(?:ed)?|unauthori[sz]ed|forbidden|segfault|oom|killed|down|err-disabled|blocked|drop(?:ped)?)\b";
-const WARNING_WORDS: &str = r"(?i)\b(?:warn(?:ing|ings|s)?|deprecated|degraded|retry(?:ing)?|retries|retransmit(?:ted|s)?|flapp?(?:ing|ed)?|unstable|notice|expir(?:ed|es|ing)|mismatch(?:ed)?|duplicate|congest(?:ed|ion)?|discard(?:ed|s)?)\b";
+const ERROR_WORDS: &str = r"(?i)\b(?:errors?|err|fail(?:ed|ure|ures|s)?|fatal|critical|crit|emerg(?:ency)?|alert|denied|refused|rejected|unreachable|timed?[ -]?out|panic(?:ked)?|exception|abort(?:ed)?|invalid|corrupt(?:ed)?|unauthori[sz]ed|forbidden|segfault|oom|out of memory|err-disabled|crashloopbackoff)\b";
+/// A link, protocol or neighbour going down, said as a state change (a bare "down" in prose stays plain).
+const STATE_DOWN: &str = r"(?i)\b(?:changed state to|link is|is now|is|went|neighbou?r \S+) down\b";
+/// The same for coming up. In the Standard profile these phrases are the only success colour.
+const STATE_UP: &str = r"(?i)\b(?:changed state to|link is|is now|is|went) up\b";
+const WARNING_WORDS: &str = r"(?i)\b(?:warn(?:ing|ings|s)?|deprecated|degraded|retry(?:ing)?|retries|retransmit(?:ted|s)?|flapp?(?:ing|ed)?|unstable|expir(?:ed|es|ing)|mismatch(?:ed)?|duplicate|congest(?:ed|ion)?|discard(?:ed|s)?)\b";
 const SUCCESS_WORDS: &str = r"(?i)\b(?:ok|okay|success(?:ful|fully)?|succeeded|up|active|established|connected|enabled|passed|completed?|running|healthy|online|ready|accepted|full)\b";
 const IPV4: &str = r"\b(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:/(?:3[0-2]|[12]?[0-9]))?\b";
 const IPV6: &str = r"(?i)(?:\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?\b|::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})\b)(?:/(?:12[0-8]|1[01][0-9]|[1-9]?[0-9]))?";
@@ -124,12 +170,16 @@ const ISO_TIME: &str = r"\b[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]
 const SYSLOG_TIME: &str = r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +[0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2}\b";
 
 impl RuleSet {
-    fn built_in(name: &str, rules: &[(Role, &str)]) -> RuleSet {
+    fn built_in(name: &str, rules: &[(Role, &str, Tier)]) -> RuleSet {
         RuleSet {
             name: name.into(),
             rules: rules
                 .iter()
-                .map(|(role, p)| Rule::new(*role, p).expect("built-in rule compiles"))
+                .map(|(role, p, tier)| {
+                    let mut r = Rule::new(*role, p).expect("built-in rule compiles");
+                    r.rich_only |= *tier == R;
+                    r
+                })
                 .collect(),
         }
     }
@@ -139,70 +189,89 @@ impl RuleSet {
         RuleSet::built_in(
             "Generic",
             &[
-                (Role::Error, ERROR_WORDS),
-                (Role::Warning, WARNING_WORDS),
-                (Role::Success, SUCCESS_WORDS),
-                (Role::Url, URL),
-                (Role::Address, MAC),
-                (Role::Address, IPV4),
-                (Role::Address, IPV6),
+                (Role::Error, ERROR_WORDS, S),
+                (Role::Warning, WARNING_WORDS, S),
+                (Role::Success, STATE_UP, S),
+                (Role::Success, SUCCESS_WORDS, R),
+                (Role::Url, URL, R),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
             ],
         )
     }
 
-    /// Network devices: the generic set plus interface names and link/protocol states.
+    /// Network devices: the generic set plus vendor severities, interface names and link/protocol states.
     pub fn network() -> RuleSet {
         RuleSet::built_in(
             "Network devices",
             &[
+                // A zero count ("0 input errors", "0 drops") is health, not an alarm: it wins before the error words.
+                (
+                    Role::Muted,
+                    r"(?i)\b0 (?:input |output |crc |frame )?(?:errors?|drops?|discards?|failures?)\b",
+                    S,
+                ),
                 // Cisco IOS/IOS-XE/NX-OS and Arista EOS syslog mnemonics `%FACILITY-SEVERITY-MNEMONIC`: severities
                 // 0-3 (emergency..error) are errors, 4 a warning; 5-7 (notice..debug) stay plain.
                 (
                     Role::Error,
                     r"%[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)?-[0-3]-[A-Z0-9_]+\b",
+                    S,
                 ),
                 (
                     Role::Warning,
                     r"%[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)?-4-[A-Z0-9_]+\b",
+                    S,
                 ),
                 (
                     Role::Error,
-                    r"(?i)\b(?:administratively down|line protocol is down|notconnect|err-disabled|idle|active\(?[0-9]*\)?\s+0)\b",
+                    r"(?i)\b(?:administratively down|line protocol is down|notconnect|err-disabled|active\(?[0-9]*\)?\s+0)\b",
+                    S,
                 ),
-                (Role::Error, ERROR_WORDS),
+                (Role::Error, STATE_DOWN, S),
+                (Role::Error, ERROR_WORDS, S),
                 (
                     Role::Warning,
-                    r"(?i)\b(?:init|exstart|exchange|loading|2-way|connect|opensent|openconfirm|half-duplex|crc|input errors|output errors)\b",
+                    r"(?i)\b(?:init|exstart|exchange|loading|opensent|openconfirm|half-duplex)\b",
+                    S,
                 ),
-                (Role::Warning, WARNING_WORDS),
-                (
-                    Role::Success,
-                    r"(?i)\b(?:connected|full(?:/(?:dr|bdr|drother))?|established|forwarding)\b",
-                ),
-                (Role::Success, SUCCESS_WORDS),
-                (Role::Interface, INTERFACE),
-                (Role::Url, URL),
-                (Role::Address, MAC),
-                (Role::Address, IPV4),
-                (Role::Address, IPV6),
+                (Role::Warning, WARNING_WORDS, S),
+                (Role::Success, STATE_UP, S),
+                (Role::Success, r"(?i)\bestablished\b", S),
+                // OSPF adjacency, upper case as IOS prints it ("Full Duplex" stays plain).
+                (Role::Success, r"\bFULL(?:/(?:DR|BDR|DROTHER))?\b", S),
+                (Role::Success, r"(?i)\b(?:connected|forwarding)\b", R),
+                (Role::Success, SUCCESS_WORDS, R),
+                (Role::Interface, INTERFACE, R),
+                (Role::Url, URL, R),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
             ],
         )
     }
 
-    /// Linux syslog / journal: the generic set plus quiet timestamps.
+    /// Linux syslog / journal: the generic set plus quiet timestamps and sign-in outcomes.
     pub fn syslog() -> RuleSet {
         RuleSet::built_in(
             "Linux syslog",
             &[
-                (Role::Error, ERROR_WORDS),
-                (Role::Warning, WARNING_WORDS),
-                (Role::Success, SUCCESS_WORDS),
-                (Role::Muted, ISO_TIME),
-                (Role::Muted, SYSLOG_TIME),
-                (Role::Url, URL),
-                (Role::Address, MAC),
-                (Role::Address, IPV4),
-                (Role::Address, IPV6),
+                (Role::Error, ERROR_WORDS, S),
+                (Role::Warning, WARNING_WORDS, S),
+                (
+                    Role::Success,
+                    r"\bAccepted (?:publickey|password|keyboard-interactive(?:/pam)?|gssapi-with-mic)\b",
+                    S,
+                ),
+                (Role::Success, STATE_UP, S),
+                (Role::Success, SUCCESS_WORDS, R),
+                (Role::Muted, ISO_TIME, S),
+                (Role::Muted, SYSLOG_TIME, S),
+                (Role::Url, URL, R),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
             ],
         )
     }
@@ -264,8 +333,23 @@ pub struct Highlighter {
 }
 
 impl Highlighter {
+    /// Every rule of `sets` (the [`Profile::Rich`] view).
     pub fn new(sets: impl IntoIterator<Item = RuleSet>) -> Highlighter {
-        let mut rules: Vec<Rule> = sets.into_iter().flat_map(|s| s.rules).collect();
+        Highlighter::with_profile(sets, Profile::Rich)
+    }
+
+    /// Only the rules `profile` draws: none for Off; Standard leaves out [`Role::rich_only`] roles and the generic
+    /// success words.
+    pub fn with_profile(sets: impl IntoIterator<Item = RuleSet>, profile: Profile) -> Highlighter {
+        let mut rules: Vec<Rule> = match profile {
+            Profile::Off => Vec::new(),
+            Profile::Standard => sets
+                .into_iter()
+                .flat_map(|s| s.rules)
+                .filter(|r| !r.rich_only)
+                .collect(),
+            Profile::Rich => sets.into_iter().flat_map(|s| s.rules).collect(),
+        };
         rules.truncate(MAX_RULES);
         Highlighter { rules }
     }
@@ -301,6 +385,73 @@ impl Highlighter {
             }
         }
     }
+}
+
+/// The colour each role is drawn in for one terminal palette, resolved once when the palette is set (ENV_COLOUR_R1
+/// §4.3-4.5). `None` means "not drawn": the text keeps the default foreground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoleColours([Option<u32>; 7]);
+
+/// Minimum contrast of a drawn role against the terminal background (body text, WCAG AA).
+pub const ROLE_MIN_CONTRAST: f64 = 4.5;
+/// Minimum contrast of the derived muted colour (timestamps are read to correlate events).
+pub const MUTED_MIN_CONTRAST: f64 = 5.0;
+
+impl RoleColours {
+    /// `ansi` is the scheme's 16 colours, `fg`/`bg` its default foreground and background (`0xRRGGBB`).
+    /// Each role takes its ANSI index (Error 9, Warning 3, Success 2, Address 6, Interface 5, Url 4); below
+    /// [`ROLE_MIN_CONTRAST`] it tries the other half of the pair (normal ↔ bright), then gives up (not drawn).
+    /// Muted is never ANSI 8: it is `fg` mixed towards `bg`, 65 % `fg` first, raised in 5 % steps until it holds
+    /// [`MUTED_MIN_CONTRAST`] (at worst it equals `fg`, which is then "not drawn").
+    pub fn resolve(ansi: &[u32; 16], fg: u32, bg: u32) -> RoleColours {
+        let pick = |index: usize| {
+            let pair = if index < 8 { index + 8 } else { index - 8 };
+            [index, pair]
+                .into_iter()
+                .map(|i| ansi[i])
+                .find(|&c| contrast_ratio(c, bg) >= ROLE_MIN_CONTRAST && c != fg)
+        };
+        let muted = (0..=7)
+            .map(|step| mix(fg, bg, 0.65 + 0.05 * f64::from(step)))
+            .find(|&c| contrast_ratio(c, bg) >= MUTED_MIN_CONTRAST)
+            .filter(|&c| c != fg);
+        RoleColours([pick(9), pick(3), pick(2), pick(6), pick(5), pick(4), muted])
+    }
+
+    pub fn get(&self, role: Role) -> Option<u32> {
+        self.0[role as usize]
+    }
+}
+
+/// `weight` of `a` and the rest of `b`, per channel in sRGB.
+fn mix(a: u32, b: u32, weight: f64) -> u32 {
+    let w = weight.clamp(0.0, 1.0);
+    let ch = |shift: u32| {
+        let (x, y) = (
+            f64::from((a >> shift) & 0xff),
+            f64::from((b >> shift) & 0xff),
+        );
+        ((x * w + y * (1.0 - w)).round() as u32).min(255) << shift
+    };
+    ch(16) | ch(8) | ch(0)
+}
+
+/// WCAG 2.x contrast ratio of two `0xRRGGBB` colours (same formula as the terminal palette tests).
+pub fn contrast_ratio(a: u32, b: u32) -> f64 {
+    let lum = |c: u32| {
+        let lin = |v: u32| {
+            let s = f64::from(v & 0xff) / 255.0;
+            if s <= 0.04045 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c >> 16) + 0.7152 * lin(c >> 8) + 0.0722 * lin(c)
+    };
+    let (la, lb) = (lum(a), lum(b));
+    let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
+    (hi + 0.05) / (lo + 0.05)
 }
 
 fn truncate_on_boundary(s: &str, max: usize) -> &str {
@@ -347,7 +498,8 @@ mod tests {
         assert_eq!(
             roles(&h, "service nginx is up and running: OK"),
             [
-                ("up".into(), Role::Success),
+                // A state change is coloured as the phrase (ENV_COLOUR_R1 §4.6).
+                ("is up".into(), Role::Success),
                 ("running".into(), Role::Success),
                 ("OK".into(), Role::Success)
             ]
@@ -498,6 +650,128 @@ mod tests {
     }
 
     #[test]
+    fn profiles_choose_how_much_is_drawn() {
+        let line = "%LINK-3-UPDOWN: Interface Gi0/1, changed state to down from 192.0.2.1 see https://x.example ok";
+        let all = || [RuleSet::network(), RuleSet::syslog()];
+        let off = Highlighter::with_profile(all(), Profile::Off);
+        assert!(roles(&off, line).is_empty());
+
+        let standard = Highlighter::with_profile(all(), Profile::Standard);
+        let r = roles(&standard, line);
+        assert!(r.contains(&("%LINK-3-UPDOWN".into(), Role::Error)), "{r:?}");
+        assert!(
+            r.contains(&("changed state to down".into(), Role::Error)),
+            "{r:?}"
+        );
+        // No address, interface or URL hue, and the generic "ok" is not success, in Standard.
+        assert!(r.iter().all(|(_, role)| !role.rich_only()), "{r:?}");
+        assert!(!r.iter().any(|(t, _)| t == "ok"), "{r:?}");
+
+        let rich = Highlighter::with_profile(all(), Profile::Rich);
+        let r = roles(&rich, line);
+        for role in [Role::Address, Role::Interface, Role::Url, Role::Success] {
+            assert!(
+                r.iter().any(|(_, x)| *x == role),
+                "{role:?} missing in Rich: {r:?}"
+            );
+        }
+        // A user's rules-file address rule is still a Rich-only role.
+        let (user, _) = RuleSet::parse("mine", "address  \\bcore-sw-[0-9]+\\b\n");
+        let r = roles(
+            &Highlighter::with_profile([user], Profile::Standard),
+            "core-sw-1",
+        );
+        assert!(r.is_empty(), "{r:?}");
+    }
+
+    #[test]
+    fn routine_words_are_not_alarms_any_more() {
+        let h =
+            Highlighter::with_profile([RuleSet::network(), RuleSet::syslog()], Profile::Standard);
+        for line in [
+            "*  2 vty 0     admin      idle                 00:00:00",
+            "Gi0/2               Altn BLK 4         128.2    P2p blocked",
+            "nginx: [notice] signal process started",
+            "  0 input errors, 0 CRC, 0 frame",
+            "packets dropped by policy: 0",
+            "scroll down to see the full table",
+        ] {
+            let r = roles(&h, line);
+            assert!(
+                r.iter().all(|(_, role)| *role == Role::Muted),
+                "{line:?} → {r:?}"
+            );
+        }
+    }
+
+    // ANSI 0-15 of three classic schemes and the bundled "MyXterm Night", for the contrast guard (§8.6).
+    const XTERM: [u32; 16] = [
+        0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5, 0x7F7F7F,
+        0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF,
+    ];
+    const VGA: [u32; 16] = [
+        0x000000, 0xAA0000, 0x00AA00, 0xAA5500, 0x0000AA, 0xAA00AA, 0x00AAAA, 0xAAAAAA, 0x555555,
+        0xFF5555, 0x55FF55, 0xFFFF55, 0x5555FF, 0xFF55FF, 0x55FFFF, 0xFFFFFF,
+    ];
+    const SOLARIZED_DARK: [u32; 16] = [
+        0x073642, 0xDC322F, 0x859900, 0xB58900, 0x268BD2, 0xD33682, 0x2AA198, 0xEEE8D5, 0x002B36,
+        0xCB4B16, 0x586E75, 0x657B83, 0x839496, 0x6C71C4, 0x93A1A1, 0xFDF6E3,
+    ];
+    const NIGHT: [u32; 16] = [
+        0x232A35, 0xEF7B72, 0x7FCB8A, 0xE3BE6C, 0x6FA8F5, 0xC792E0, 0x55C4C8, 0xBAC3CF, 0x6E7A8C,
+        0xFF9C91, 0xA2E3AA, 0xF6D58E, 0x98C3FF, 0xDDB3F2, 0x86DEE0, 0xF3F6FA,
+    ];
+
+    #[test]
+    fn every_drawn_role_is_readable_in_every_scheme() {
+        for (name, ansi, fg, bg) in [
+            ("xterm", XTERM, 0xE5E5E5, 0x000000),
+            ("vga", VGA, 0xAAAAAA, 0x000000),
+            ("solarized-dark", SOLARIZED_DARK, 0x839496, 0x002B36),
+            ("night", NIGHT, 0xDCE2EA, 0x0E0F12),
+        ] {
+            let t = RoleColours::resolve(&ansi, fg, bg);
+            for role in Role::ALL {
+                if let Some(c) = t.get(role) {
+                    let min = if role == Role::Muted {
+                        MUTED_MIN_CONTRAST
+                    } else {
+                        ROLE_MIN_CONTRAST
+                    };
+                    let r = contrast_ratio(c, bg);
+                    assert!(r >= min, "{name} {role:?} #{c:06X} = {r:.2}");
+                    assert_ne!(c, fg, "{name} {role:?} drawn in the default colour");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_guard_falls_back_then_gives_up() {
+        // Night: the spec's mapping as is (Fable §4.3 table).
+        let night = RoleColours::resolve(&NIGHT, 0xDCE2EA, 0x0E0F12);
+        assert_eq!(night.get(Role::Error), Some(0xFF9C91));
+        assert_eq!(night.get(Role::Warning), Some(0xE3BE6C));
+        assert_eq!(night.get(Role::Success), Some(0x7FCB8A));
+        assert_eq!(night.get(Role::Url), Some(0x6FA8F5));
+        assert_eq!(
+            night.get(Role::Muted),
+            Some(0x94989E),
+            "derived, not ANSI 8"
+        );
+        // xterm: blue 2.2:1 and bright blue 4.4:1 both fail, so URLs are not drawn; bright red holds.
+        let xterm = RoleColours::resolve(&XTERM, 0xE5E5E5, 0x000000);
+        assert_eq!(xterm.get(Role::Url), None);
+        assert_eq!(xterm.get(Role::Error), Some(0xFF0000));
+        // VGA: magenta 3.3:1 falls back to bright magenta.
+        let vga = RoleColours::resolve(&VGA, 0xAAAAAA, 0x000000);
+        assert_eq!(vga.get(Role::Interface), Some(0xFF55FF));
+        // Solarized: its bright black is 1.3:1, so Muted is derived from its own fg/bg instead.
+        let sol = RoleColours::resolve(&SOLARIZED_DARK, 0x839496, 0x002B36);
+        assert_ne!(sol.get(Role::Muted), Some(0x002B36));
+    }
+
+    #[test]
     fn syslog_set_mutes_timestamps() {
         let h = Highlighter::new([RuleSet::syslog()]);
         let r = roles(
@@ -505,7 +779,8 @@ mod tests {
             "Nov 28 09:14:02 db03 kernel: Out of memory: Killed process 4242",
         );
         assert_eq!(r[0], ("Nov 28 09:14:02".into(), Role::Muted));
-        assert!(r.contains(&("Killed".into(), Role::Error)));
+        // "Killed" alone is not an error word any more (§4.6: `kill` is routine); the OOM phrase is.
+        assert!(r.contains(&("Out of memory".into(), Role::Error)), "{r:?}");
         assert_eq!(
             roles(&h, "2026-11-28T09:14:02Z ready")[0],
             ("2026-11-28T09:14:02Z".into(), Role::Muted)

@@ -1,0 +1,44 @@
+Router#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.0.2.1       YES NVRAM  up                    up
+GigabitEthernet0/1     unassigned      YES unset  administratively down down
+GigabitEthernet0/2     198.51.100.1    YES manual up                    up
+Loopback0              203.0.113.1     YES NVRAM  up                    up
+Vlan10                 192.0.2.129     YES NVRAM  up                    up
+Router#show interfaces GigabitEthernet0/0
+GigabitEthernet0/0 is up, line protocol is up
+  Hardware is iGbE, address is 5254.0012.3456 (bia 5254.0012.3456)
+  Internet address is 192.0.2.1/24
+  MTU 1500 bytes, BW 1000000 Kbit/sec, DLY 10 usec,
+  Full Duplex, 1000Mbps, link type is auto, media type is RJ45
+  5 minute input rate 2000 bits/sec, 3 packets/sec
+  0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+  0 output errors, 0 collisions, 1 interface resets
+Router#show ip ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+203.0.113.2       1   FULL/DR         00:00:36    192.0.2.2       GigabitEthernet0/0
+203.0.113.3       1   2WAY/DROTHER    00:00:33    192.0.2.3       GigabitEthernet0/0
+Router#show ip bgp summary
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+192.0.2.10      4        65001    1234    1240       55    0    0 1d02h           42
+192.0.2.11      4        65002       0       0        1    0    0 never    Idle
+198.51.100.9    4        65003      12      14        1    0    0 00:01:12 Active
+Router#show users
+    Line       User       Host(s)              Idle       Location
+*  2 vty 0     admin      idle                 00:00:00 198.51.100.7
+Router#show spanning-tree vlan 10
+Interface           Role Sts Cost      Prio.Nbr Type
+Gi0/1               Desg FWD 4         128.1    P2p
+Gi0/2               Altn BLK 4         128.2    P2p
+Router#show logging | include %
+*Nov 28 09:14:02.123: %LINK-3-UPDOWN: Interface GigabitEthernet0/1, changed state to down
+*Nov 28 09:14:03.123: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to down
+*Nov 28 09:15:11.001: %SYS-5-CONFIG_I: Configured from console by admin on vty0 (198.51.100.7)
+*Nov 28 09:15:40.500: %BGP-5-ADJCHANGE: neighbor 192.0.2.11 Down BGP Notification sent
+*Nov 28 09:16:02.000: %OSPF-5-ADJCHG: Process 1, Nbr 203.0.113.2 on GigabitEthernet0/0 from LOADING to FULL, Loading Done
+*Nov 28 09:17:30.000: %SEC-6-IPACCESSLOGP: list 101 denied tcp 198.51.100.66(51522) -> 192.0.2.1(22), 1 packet
+Router#ping 192.0.2.2
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 192.0.2.2, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms
