@@ -346,6 +346,8 @@ pub struct Workspace {
     files_open: bool,
     /// "Open Files automatically" (files_auto).
     files_auto: bool,
+    /// Keyword highlighting of terminal output (TERM-015), app-wide.
+    highlight: bool,
     /// Session logging preferences (TERM-014).
     log_settings: crate::app_settings::LogSettings,
     /// The Settings page's log folder and file name fields (created with the page).
@@ -511,6 +513,10 @@ impl Workspace {
             sidebar_open: true,
             files_open: false,
             files_auto: settings.files_auto_open,
+            highlight: {
+                crate::terminal_view::set_highlight(settings.highlight_output);
+                settings.highlight_output
+            },
             log_settings: settings.logging.clone(),
             log_inputs: None,
             store,
@@ -4638,6 +4644,7 @@ impl Workspace {
             command_bar_pinned: self.bar_pinned,
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
+            highlight_output: self.highlight,
             recent: self.recent.clone(),
             logging: self.log_settings.clone(),
         };

@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 14] = [
+pub(crate) const SETTINGS: [SettingDef; 15] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -137,6 +137,22 @@ pub(crate) const SETTINGS: [SettingDef; 14] = [
         help: "When a log can't be written (disk full, folder removed), nothing you type reaches the session until you retry or stop logging.",
         synonyms: &["log", "lock", "audit", "compliance", "failure", "block"],
         needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "highlight_output",
+        section: "Terminal",
+        label: "Highlight output",
+        help: "Colours errors red, warnings amber, success green, and marks addresses, interfaces and URLs. Only text the server left uncoloured; off in full-screen apps; copied text and logs are unchanged.",
+        synonyms: &[
+            "syntax",
+            "keywords",
+            "colour",
+            "color",
+            "errors",
+            "warnings",
+            "highlighting",
+        ],
+        needs: Needs::Now,
     },
     SettingDef {
         id: "files_auto_open",
@@ -263,6 +279,7 @@ impl Workspace {
             "command_bar_pinned" => self.bar_pinned != d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels != d.command_bar_labels,
             "files_auto_open" => self.files_auto != d.files_auto_open,
+            "highlight_output" => self.highlight != d.highlight_output,
             "recent" => !self.recent.is_empty(),
             "log_sessions" => self.log_settings.enabled != d.logging.enabled,
             "log_folder" => self.log_settings.folder != d.logging.folder,
@@ -282,6 +299,11 @@ impl Workspace {
             "command_bar_pinned" => self.bar_pinned = d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
+            "highlight_output" => {
+                self.highlight = d.highlight_output;
+                crate::terminal_view::set_highlight(self.highlight);
+                window.refresh();
+            }
             "recent" => self.recent.clear(),
             "log_sessions" => self.log_settings.enabled = d.logging.enabled,
             "log_folder" | "log_template" => {
@@ -440,6 +462,21 @@ impl Workspace {
                     |ws, w, cx| {
                         w.dispatch_action(Box::new(ToggleCommandBarLabels), cx);
                         let _ = ws;
+                    },
+                )
+                .into_any_element(),
+            "highlight_output" => self
+                .switch(
+                    "set-highlight",
+                    self.highlight,
+                    locked.is_none(),
+                    cx,
+                    |ws, w, cx| {
+                        ws.highlight = !ws.highlight;
+                        crate::terminal_view::set_highlight(ws.highlight);
+                        ws.save_settings();
+                        w.refresh();
+                        cx.notify();
                     },
                 )
                 .into_any_element(),
@@ -807,7 +844,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 14] = [
+const SETTING_RESET_IDS: [&str; 15] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -820,6 +857,7 @@ const SETTING_RESET_IDS: [&str; 14] = [
     "reset-log-time",
     "reset-log-rotate",
     "reset-log-lock",
+    "reset-highlight",
     "reset-files",
     "reset-recent",
 ];

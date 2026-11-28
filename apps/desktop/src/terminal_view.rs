@@ -1514,6 +1514,87 @@ impl TerminalView {
     }
 }
 
+/// Keyword highlighting (TERM-015) is app-wide: the Settings switch flips this and windows repaint.
+static HIGHLIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub(crate) fn set_highlight(on: bool) {
+    HIGHLIGHT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The built-in rules: the network-devices set (it includes the generic errors / warnings / success words and
+/// addresses) plus quiet timestamps. Compiled once.
+fn highlighter() -> &'static myxterm_highlight::Highlighter {
+    static H: std::sync::OnceLock<myxterm_highlight::Highlighter> = std::sync::OnceLock::new();
+    H.get_or_init(|| {
+        myxterm_highlight::Highlighter::new([
+            myxterm_highlight::RuleSet::network(),
+            myxterm_highlight::RuleSet::syslog(),
+        ])
+    })
+}
+
+/// The ANSI colour a highlight role is drawn in: the bright half of the terminal palette, so every theme's
+/// scheme decides the hue and highlights match what servers themselves print in colour.
+fn role_colour(palette: &Palette, role: myxterm_highlight::Role) -> u32 {
+    use myxterm_highlight::Role;
+    palette.ansi[match role {
+        Role::Error => 9,
+        Role::Warning => 11,
+        Role::Success => 10,
+        Role::Address => 14,
+        Role::Interface => 13,
+        Role::Url => 12,
+        Role::Muted => 8,
+    }]
+}
+
+/// Splits text runs at highlight spans and recolours only the parts still in the default foreground: colours the
+/// server chose (ls, prompts, diffs) always win. A decoration only: the text and its byte ranges are unchanged.
+fn apply_highlight(
+    runs: Vec<TextRun>,
+    spans: &[myxterm_highlight::Span],
+    default_fg: gpui::Hsla,
+    colour: impl Fn(myxterm_highlight::Role) -> gpui::Hsla,
+) -> Vec<TextRun> {
+    if spans.is_empty() {
+        return runs;
+    }
+    let mut out = Vec::with_capacity(runs.len() + spans.len() * 2);
+    let mut start = 0usize;
+    for run in runs {
+        let end = start + run.len;
+        if run.color != default_fg {
+            out.push(run);
+            start = end;
+            continue;
+        }
+        let mut at = start;
+        for sp in spans.iter().filter(|sp| sp.start < end && sp.end > start) {
+            let (s0, s1) = (sp.start.max(start), sp.end.min(end));
+            if s0 > at {
+                out.push(TextRun {
+                    len: s0 - at,
+                    ..run.clone()
+                });
+            }
+            out.push(TextRun {
+                len: s1 - s0,
+                color: colour(sp.role),
+                ..run.clone()
+            });
+            at = s1;
+        }
+        if end > at {
+            out.push(TextRun {
+                len: end - at,
+                ..run
+            });
+        }
+        start = end;
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 fn paint_grid(
     snap: &Snapshot,
@@ -1530,6 +1611,10 @@ fn paint_grid(
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
     let selection_bg = c(palette.selection);
+    // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
+    let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
+    let mut spans = Vec::new();
+    let default_fg = c(palette.foreground);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -1582,6 +1667,12 @@ fn paint_grid(
             });
             col += cells;
             byte += run.len;
+        }
+        if highlight {
+            highlighter().spans(&line.text, &mut spans);
+            runs = apply_highlight(runs, &spans, default_fg, |role| {
+                c(role_colour(palette, role))
+            });
         }
         paint_text(
             &line.text, &runs, origin.x, y, cell_w, line_h, font_size, window, cx,
@@ -1950,6 +2041,51 @@ impl StripBand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {
+        use myxterm_highlight::{Role, Span};
+        let font = gpui::font("JetBrains Mono");
+        let fg = c(0xDDDDDD);
+        let server = c(0x00AAFF);
+        let run = |len: usize, color| TextRun {
+            len,
+            font: font.clone(),
+            color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        // "backup failed: ls-blue" = 14 default bytes + 8 server-coloured bytes.
+        let runs = vec![run(14, fg), run(8, server)];
+        let spans = [
+            Span {
+                start: 7,
+                end: 13,
+                role: Role::Error,
+            },
+            Span {
+                start: 15,
+                end: 20,
+                role: Role::Success,
+            },
+        ];
+        let red = c(0xFF0000);
+        let out = apply_highlight(runs, &spans, fg, |_| red);
+        let lens: Vec<usize> = out.iter().map(|r| r.len).collect();
+        assert_eq!(lens, [7, 6, 1, 8], "split at the span, rest untouched");
+        assert_eq!(
+            lens.iter().sum::<usize>(),
+            22,
+            "byte ranges cover the text exactly"
+        );
+        assert_eq!(out[1].color, red);
+        assert_eq!(
+            out[3].color, server,
+            "a colour the server chose always wins"
+        );
+        assert_eq!(out[0].color, fg);
+    }
 
     #[test]
     fn remote_panes_lead_with_their_environment_and_local_stays_quiet() {
