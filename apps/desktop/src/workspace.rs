@@ -2401,10 +2401,8 @@ impl Workspace {
                 let focused_env = self.session_env(t.pane().session.as_deref());
                 match v.identity() {
                     Identity::Local { shell } => {
-                        left = left
-                            // R3 T11: filled plates in the status bar are for environments only.
-                            .child(plate("LOCAL".into(), color::LOCAL, false))
-                            .child(mono_fact(shell.clone()));
+                        // ENV_COLOUR_R1 §5.2: no LOCAL plate here; the identity strip already says it.
+                        left = left.child(mono_fact(shell.clone()));
                     }
                     Identity::Ssh(t) => {
                         if let Some(env) = focused_env.clone() {
@@ -2882,6 +2880,11 @@ pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
 /// One drawing of "how you get there" (DES-007 R2 S2): jump hosts, then `user@host`, mono 12 — `user@` tertiary,
 /// hops secondary with a small chevron, the final host bright. Used on cards and in the selection line.
 pub(crate) fn hop_chain(label: &str, jump: Option<&str>) -> gpui::Div {
+    hop_chain_in(label, jump, color::TEXT)
+}
+
+/// [`hop_chain`] with the final host in `host_col`: cards draw it secondary so the name leads (ENV_COLOUR_R1 §3).
+pub(crate) fn hop_chain_in(label: &str, jump: Option<&str>, host_col: u32) -> gpui::Div {
     let mut d = div()
         .flex()
         .items_center()
@@ -2918,14 +2921,14 @@ pub(crate) fn hop_chain(label: &str, jump: Option<&str>) -> gpui::Div {
                 div()
                     .min_w_0()
                     .text_ellipsis()
-                    .text_color(c(color::TEXT))
+                    .text_color(c(host_col))
                     .child(host.to_string()),
             ),
         None => d.child(
             div()
                 .min_w_0()
                 .text_ellipsis()
-                .text_color(c(color::TEXT))
+                .text_color(c(host_col))
                 .child(label.to_string()),
         ),
     }
@@ -2994,8 +2997,9 @@ pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Sty
 }
 
 /// The one plate component for every tag (DES-007 §2.3): **filled** where a keystroke can hurt (identity strips,
-/// palette rows, confirmations), **tinted** everywhere else (sidebar, cards). High contrast has no tints: the
-/// tinted plate becomes a 2 px outline.
+/// palette rows, confirmations), **tinted** for PROD in lists and for status chips. Lists draw STG / LAB / custom
+/// tags with [`env_marker`] instead (ENV_COLOUR_R1 §2.1). High contrast has no tints: the tinted plate becomes a
+/// 2 px outline.
 pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
     let text_col = if col == color::PROD {
         color::PROD_TEXT
@@ -3020,7 +3024,7 @@ pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
             d.bg(theme::tint(col)).text_color(c(text_col))
         })
         .when(!filled && !theme::tints(), |d| {
-            d.border_1().border_color(c(col)).text_color(c(text_col))
+            d.border_2().border_color(c(col)).text_color(c(text_col))
         })
         .child(text)
 }
@@ -3030,15 +3034,119 @@ pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     plate(env_label(env), col, filled)
 }
 
-/// Severity order for a tab holding several panes: PROD, then staging, then lab, then any custom tag.
-pub(crate) fn most_severe_env(envs: impl Iterator<Item = Option<String>>) -> Option<String> {
-    let rank = |e: &str| match env_style(Some(e)).map(|(col, _)| col) {
+/// How an environment is drawn in a list (Fable ENV_COLOUR_R1 §2.1): colour in lists belongs to PROD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ListMark {
+    /// PROD: the tinted plate (2 px outline in high contrast).
+    Plate,
+    /// STG / LAB: the quiet marker, a 6 px square in this mark colour, then the label.
+    Square(u32),
+    /// A custom tag: the label only, no square.
+    Label,
+    /// Unclassified: nothing (absence keeps one meaning, §2.5).
+    Nothing,
+}
+
+/// The list form for an environment. One rule for every list: sidebar tree, Hosts cards and list view, tunnels.
+pub(crate) fn list_mark(env: Option<&str>) -> ListMark {
+    match env_style(env.map(str::trim).filter(|e| !e.is_empty())) {
+        None => ListMark::Nothing,
+        Some((color::PROD, _)) => ListMark::Plate,
+        Some((col, _)) if col == color::STG || col == color::LAB => ListMark::Square(mark_of(col)),
+        Some(_) => ListMark::Label,
+    }
+}
+
+/// The environment in a list row or a card (§2.1): PROD keeps its tinted plate; STG / LAB get the quiet marker
+/// (18 px tall, square and label centred, gap 5, right padding 5 so the label ends where a plate's text does);
+/// a custom tag is the label alone. No fill, no border, no hover state of its own.
+pub(crate) fn env_marker(env: Option<&str>) -> Option<gpui::Div> {
+    let form = list_mark(env);
+    let env = env?.trim();
+    let quiet = |square: Option<u32>| {
+        div()
+            .h(px(18.0))
+            .pr(px(5.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(5.0))
+            .text_size(px(size::TAG))
+            .font_family(theme::UI_FONT)
+            .font_weight(FontWeight::MEDIUM)
+            // UI_SPEC §9: never 11 px in the tertiary colour. HC: the label in TEXT.
+            .text_color(c(if theme::tints() {
+                color::TEXT_SECONDARY
+            } else {
+                color::TEXT
+            }))
+            .when_some(square, |d, col| {
+                d.child(div().size(px(6.0)).flex_none().rounded(px(1.0)).bg(c(col)))
+            })
+            .child(env_label(env))
+    };
+    match form {
+        ListMark::Nothing => None,
+        ListMark::Plate => Some(plate(env_label(env), color::PROD, false)),
+        ListMark::Square(col) => Some(quiet(Some(col))),
+        ListMark::Label => Some(quiet(None)),
+    }
+}
+
+/// A card's or list row's 3 px left edge (ENV_COLOUR_R1 §3): PROD only, so a red edge means exactly one thing.
+pub(crate) fn card_edge(env: Option<&str>) -> Option<u32> {
+    (list_mark(env) == ListMark::Plate).then_some(color::PROD_MARK)
+}
+
+/// "This session is open" in a list (ENV_COLOUR_R1 §2.8): a 6 px ring, 1.5 px stroke, secondary. Green stays for
+/// "connected ok" in the identity strip.
+pub(crate) fn open_mark() -> gpui::Div {
+    div()
+        .size(px(6.0))
+        .flex_none()
+        .rounded_full()
+        .border(px(1.5))
+        .border_color(c(color::TEXT_SECONDARY))
+}
+
+/// Severity rank of an environment: PROD 4, staging 3, lab 2, any custom tag 1.
+fn env_rank(e: &str) -> u8 {
+    match env_style(Some(e)).map(|(col, _)| col) {
         Some(col) if col == color::PROD => 4,
         Some(col) if col == color::STG => 3,
         Some(col) if col == color::LAB => 2,
         _ => 1,
-    };
-    envs.flatten().max_by_key(|e| rank(e))
+    }
+}
+
+/// Severity order for a tab holding several panes: PROD, then staging, then lab, then any custom tag.
+pub(crate) fn most_severe_env(envs: impl Iterator<Item = Option<String>>) -> Option<String> {
+    envs.flatten().max_by_key(|e| env_rank(e))
+}
+
+/// A Hosts group's environment summary: (word, colour, count), most severe first (ENV_COLOUR_R1 §3: PROD first),
+/// then in order of appearance. Plain lower-case words ("prod", "staging", "lab", custom tags).
+pub(crate) fn env_summary(entries: &[Entry]) -> Vec<(String, u32, usize)> {
+    let mut mix: Vec<(String, u32, usize, u8)> = Vec::new();
+    for env in entries.iter().filter_map(|e| e.environment.as_deref()) {
+        let env = env.trim();
+        if env.is_empty() {
+            continue;
+        }
+        let (col, _) = env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
+        let word = match env_label(env).as_str() {
+            "PROD" => "prod".to_string(),
+            "STG" => "staging".to_string(),
+            other => other.to_lowercase(),
+        };
+        match mix.iter_mut().find(|(k, ..)| *k == word) {
+            Some((_, _, n, _)) => *n += 1,
+            None => mix.push((word, col, 1, env_rank(env))),
+        }
+    }
+    // Stable: equal ranks keep their order of appearance.
+    mix.sort_by_key(|(.., rank)| std::cmp::Reverse(*rank));
+    mix.into_iter().map(|(w, col, n, _)| (w, col, n)).collect()
 }
 
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
@@ -3050,10 +3158,6 @@ fn mono_fact(text: impl Into<gpui::SharedString>) -> gpui::Div {
         .font_family(theme::MONO_FONT)
         .text_color(c(color::TEXT_SECONDARY))
         .child(text.into())
-}
-
-fn dot(col: u32) -> gpui::Div {
-    div().size(px(6.0)).flex_none().rounded_full().bg(c(col))
 }
 
 pub(crate) fn keycap(k: &'static str) -> gpui::Div {
@@ -3334,7 +3438,8 @@ impl Workspace {
             .child(label)
     }
 
-    /// A Hosts card (DES-007 §5.5): 264 × 68, one environment mark (3 px solid left edge + tinted plate).
+    /// A Hosts card (DES-007 §5.5): 264 × 68. Environment (ENV_COLOUR_R1 §3): PROD has the 3 px left edge and the
+    /// tinted plate; STG / LAB the quiet marker only; a custom tag its label. No kind glyph: line 2 names the kind.
     /// Click selects; double-click or Enter connects; Shift connects in a new tab (owner decision D2: a stray
     /// click must never open a production session).
     fn host_card(
@@ -3349,7 +3454,7 @@ impl Workspace {
         let selected = self.selected.as_deref() == Some(e.id.as_str());
         let light = theme::theme() == theme::Theme::Light;
         let entry = e.clone();
-        let edge = env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col));
+        let edge = card_edge(e.environment.as_deref());
         focusable(div().id(("host-card", key)))
             .w(px(width))
             .h(px(68.0))
@@ -3364,12 +3469,16 @@ impl Workspace {
             } else {
                 color::SURFACE
             }))
+            // ENV_COLOUR_R1 §6.2: Light cards separate by tone and the e1 shadow, no border at rest (a transparent
+            // one keeps the size when selection draws the accent); Dark and HC keep BORDER.
             .border_1()
-            .border_color(c(if selected {
-                color::ACCENT
+            .border_color(if selected {
+                c(color::ACCENT)
+            } else if light {
+                gpui::transparent_black()
             } else {
-                color::BORDER
-            }))
+                c(color::BORDER)
+            })
             .shadow(theme::elevation(1))
             .cursor_pointer()
             .when(!selected, |d| {
@@ -3422,9 +3531,6 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .when(e.kind != Kind::Ssh, |d| {
-                                d.child(icon(kind_icon(e.kind), 16.0, color::TEXT_TERTIARY))
-                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -3439,20 +3545,21 @@ impl Workspace {
                             .when(e.origin == myxterm_sessions::Origin::SshConfig, |d| {
                                 d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
                             })
-                            .when_some(e.environment.clone(), |d, env| {
-                                d.child(env_plate(&env, false))
-                            })
-                            .when(open, |d| d.child(dot(color::OK))),
+                            .children(env_marker(e.environment.as_deref()))
+                            .when(open, |d| d.child(open_mark())),
                     )
                     .child(
                         div()
-                            .when(e.kind != Kind::Ssh, |d| d.pl(px(24.0)))
                             .flex()
                             .items_center()
                             .gap_2()
                             .min_w_0()
                             .overflow_hidden()
-                            .child(hop_chain(&e.label(), e.jump.as_deref()))
+                            .child(hop_chain_in(
+                                &e.label(),
+                                e.jump.as_deref(),
+                                color::TEXT_SECONDARY,
+                            ))
                             .when(show_folder && !e.folder.is_empty(), |d| {
                                 d.child(
                                     div()
@@ -3610,24 +3717,10 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// Group header (DES-007 §5.5): name, count, and a plain-text environment summary ("5 prod · 1 staging").
+    /// Group header (DES-007 §5.5): name, count, and a plain-text environment summary ("1 prod · 4 staging"),
+    /// most severe first (ENV_COLOUR_R1 §3).
     fn section_header(title: String, lock: bool, entries: &[Entry]) -> gpui::Div {
-        let mut mix: Vec<(String, u32, usize)> = Vec::new();
-        for e in entries {
-            if let Some(env) = &e.environment {
-                let (col, _) =
-                    env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
-                let word = match env_label(env).as_str() {
-                    "PROD" => "prod".to_string(),
-                    "STG" => "staging".to_string(),
-                    other => other.to_lowercase(),
-                };
-                match mix.iter_mut().find(|(k, _, _)| *k == word) {
-                    Some((_, _, n)) => *n += 1,
-                    None => mix.push((word, col, 1)),
-                }
-            }
-        }
+        let mix = env_summary(entries);
         let mut d = div()
             .flex()
             .items_center()
@@ -3816,7 +3909,14 @@ impl Workspace {
                         .child(div().w(px(244.0)).flex_none().child("Name"))
                         .child(div().flex_1().min_w_0().child("Address"))
                         .child(div().w(px(200.0)).flex_none().child("Folder"))
-                        .child(div().w(px(84.0)).flex_none().child("Environment")),
+                        .child(
+                            div()
+                                .w(px(84.0))
+                                .flex_none()
+                                .flex()
+                                .justify_end()
+                                .child("Environment"),
+                        ),
                 )
                 .child(
                     gpui::uniform_list(
@@ -3854,6 +3954,8 @@ impl Workspace {
                     .child(grid),
             );
         }
+        // ENV_COLOUR_R1 §5.6: one grid gap of scroll room under the last row, so the status bar never clips it.
+        body = body.child(div().h(px(12.0)).flex_none());
 
         self.home_frame(body.into_any_element(), total, focused, &f, cx)
             .into_any_element()
@@ -4082,18 +4184,15 @@ impl Workspace {
                             ws.open_menu(MenuTarget::Session(id2.clone()), ev.position, cx)
                         }),
                     )
-                    // Always reserve the band slot so rows with and without an environment line up.
-                    // A solid 3 px edge in the mark colour, like the cards (no dashes in a list: R2 #2).
+                    // Always reserve the band slot so rows with and without an environment line up. A solid 3 px
+                    // edge for PROD rows only, like the cards (ENV_COLOUR_R1 §3).
                     .child(
                         div()
                             .w(px(size::BAND))
                             .h(px(20.0))
                             .flex_none()
                             .rounded(px(1.0))
-                            .when_some(
-                                env_style(e.environment.as_deref()).map(|(col, _)| mark_of(col)),
-                                |d, col| d.bg(c(col)),
-                            ),
+                            .when_some(card_edge(e.environment.as_deref()), |d, col| d.bg(c(col))),
                     )
                     .child(
                         div()
@@ -4115,7 +4214,7 @@ impl Workspace {
                                     .text_color(c(color::TEXT))
                                     .child(e.name.clone()),
                             )
-                            .when(open, |d| d.child(dot(color::OK))),
+                            .when(open, |d| d.child(open_mark())),
                     )
                     .child(
                         div()
@@ -4143,7 +4242,8 @@ impl Workspace {
                             .w(px(84.0))
                             .flex_none()
                             .flex()
-                            .children(e.environment.as_deref().map(|env| env_plate(env, false))),
+                            .justify_end()
+                            .children(env_marker(e.environment.as_deref())),
                     )
                     .into_any_element()
             })
@@ -5801,6 +5901,156 @@ mod tests {
         assert_eq!(
             most_severe_env(envs(&[Some("production")]).into_iter()).as_deref(),
             Some("production")
+        );
+    }
+
+    /// A source file without its test module (so a needle in a test never matches itself).
+    fn code(src: &'static str) -> &'static str {
+        src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src)
+    }
+
+    /// The argument lists of every `env_plate(` call in `src`.
+    fn env_plate_calls(src: &str) -> Vec<&str> {
+        src.match_indices("env_plate(")
+            .filter_map(|(at, _)| {
+                let rest = &src[at + "env_plate(".len()..];
+                rest.find(')').map(|end| &rest[..end])
+            })
+            .collect()
+    }
+
+    /// ENV_COLOUR_R1 §8.2: one list form per environment, chosen by one function every list uses.
+    #[test]
+    fn lists_draw_prod_as_a_plate_and_everything_else_quietly() {
+        for v in ["prod", "production", "PROD", " Production "] {
+            assert_eq!(list_mark(Some(v)), ListMark::Plate, "{v}");
+        }
+        for v in ["staging", "stage", "stg"] {
+            assert_eq!(list_mark(Some(v)), ListMark::Square(color::STG_MARK), "{v}");
+        }
+        for v in ["lab", "dev", "test", "LAB"] {
+            assert_eq!(list_mark(Some(v)), ListMark::Square(color::LAB_MARK), "{v}");
+        }
+        for v in ["dmz", "customer-a"] {
+            assert_eq!(list_mark(Some(v)), ListMark::Label, "{v}");
+        }
+        assert_eq!(list_mark(None), ListMark::Nothing);
+        assert_eq!(
+            list_mark(Some("  ")),
+            ListMark::Nothing,
+            "blank = unclassified"
+        );
+
+        // Every list goes through `env_marker`; no list draws a tinted `env_plate` any more.
+        let lists = [
+            ("sidebar_tree.rs", code(include_str!("sidebar_tree.rs"))),
+            ("tunnels_view.rs", code(include_str!("tunnels_view.rs"))),
+            ("workspace.rs", code(include_str!("workspace.rs"))),
+        ];
+        for (file, src) in lists {
+            assert!(src.contains("env_marker("), "{file} lists use env_marker");
+            for args in env_plate_calls(src) {
+                assert!(
+                    !args.trim_end().ends_with("false"),
+                    "{file}: tinted env_plate({args}) in a list; use env_marker"
+                );
+            }
+        }
+    }
+
+    /// ENV_COLOUR_R1 §8.3: the filled PROD surfaces are unchanged (strip, tab, palette, confirmations, auth card,
+    /// editor header, status bar).
+    #[test]
+    fn filled_environment_surfaces_are_unchanged() {
+        let sites: [(&str, &str, &str); 9] = [
+            (
+                "identity strip",
+                code(include_str!("terminal_view.rs")),
+                "crate::workspace::env_plate(&env, true)",
+            ),
+            (
+                "reconnect card",
+                code(include_str!("terminal_view.rs")),
+                "crate::workspace::env_plate(\"prod\", true)",
+            ),
+            // The tab's PROD plate was tinted before ENV_COLOUR_R1 and stays exactly as it was.
+            (
+                "tab",
+                code(include_str!("workspace.rs")),
+                ".when(prod, |d| d.child(plate(\"PROD\".into(), color::PROD, false)))",
+            ),
+            // Palette rows: filled for PROD (Enter would connect there).
+            (
+                "palette",
+                code(include_str!("workspace.rs")),
+                "env_plate(e, prod)",
+            ),
+            (
+                "close confirmation",
+                code(include_str!("workspace.rs")),
+                ".when(prod, |d| d.child(env_plate(\"prod\", true)))",
+            ),
+            (
+                "status bar",
+                code(include_str!("workspace.rs")),
+                "left.child(env_plate(&env, true))",
+            ),
+            (
+                "tree confirmation",
+                code(include_str!("sidebar_tree.rs")),
+                ".when(prod, |d| d.child(env_plate(\"prod\", true)))",
+            ),
+            (
+                "auth card",
+                code(include_str!("auth_card.rs")),
+                "crate::workspace::env_plate(\"prod\", true)",
+            ),
+            (
+                "editor header",
+                code(include_str!("session_editor.rs")),
+                "self.env.as_deref().map(|e| env_plate(e, true))",
+            ),
+        ];
+        for (what, src, needle) in sites {
+            assert!(src.contains(needle), "{what}: expected `{needle}`");
+        }
+    }
+
+    /// ENV_COLOUR_R1 §8.5: the card edge is PROD-only; the group summary lists PROD first.
+    #[test]
+    fn only_prod_cards_have_an_edge_and_the_summary_leads_with_prod() {
+        assert_eq!(card_edge(Some("prod")), Some(color::PROD_MARK));
+        assert_eq!(card_edge(Some("production")), Some(color::PROD_MARK));
+        for v in [Some("staging"), Some("lab"), Some("dmz"), None] {
+            assert_eq!(card_edge(v), None, "{v:?}");
+        }
+        let host = |name: &str, env: Option<&str>| {
+            let mut e = myxterm_sessions::entry(name, "192.0.2.1", None, None);
+            e.environment = env.map(str::to_string);
+            e
+        };
+        // DC-West read "4 staging · 1 prod" before.
+        let west = [
+            host("api-gw-1", Some("staging")),
+            host("api-gw-2", Some("staging")),
+            host("dmz-1", Some("dmz")),
+            host("k8s-node-04", Some("prod")),
+            host("lab-1", Some("lab")),
+            host("mosh-edge", Some("stg")),
+            host("plain", None),
+        ];
+        let words: Vec<(String, usize)> = env_summary(&west)
+            .into_iter()
+            .map(|(w, _, n)| (w, n))
+            .collect();
+        assert_eq!(
+            words,
+            [
+                ("prod".to_string(), 1),
+                ("staging".to_string(), 3),
+                ("lab".to_string(), 1),
+                ("dmz".to_string(), 1)
+            ]
         );
     }
 }

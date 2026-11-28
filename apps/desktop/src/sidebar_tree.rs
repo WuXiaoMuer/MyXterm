@@ -17,6 +17,34 @@ pub(super) const OPEN_ALL_MAX: usize = 50;
 const COLLAPSE_DEFAULT_ABOVE: usize = 200;
 /// Indentation stops growing after this level; the tooltip carries the full path (R1 §1.2).
 const MAX_INDENT_LEVEL: u16 = 6;
+/// The address column shows only in a sidebar at least this wide; never per row (ENV_COLOUR_R1 §2.7).
+const ADDRESS_MIN_SIDEBAR: f32 = 320.0;
+/// The chevron slot before every row's glyph (ENV_COLOUR_R1 §7.2): a chevron for folders, empty for sessions.
+const CHEVRON_SLOT: f32 = 14.0;
+
+/// The left edge of a row's chevron slot at `depth` (ENV_COLOUR_R1 §7.2: `x0(d) = 8 + 14·d`). Folders and sessions
+/// at one depth share the glyph column at `x0 + 14`; a child's glyph is exactly 14 px right of its parent's.
+fn row_x0(depth: u16) -> f32 {
+    8.0 + 14.0 * depth.min(MAX_INDENT_LEVEL) as f32
+}
+
+/// The chevron slot plus the 16 px glyph: the same 30 px prefix on every tree row, so glyphs form one column.
+fn row_prefix(slot: Option<gpui::AnyElement>, glyph: gpui::AnyElement) -> gpui::Div {
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .w(px(CHEVRON_SLOT))
+                .h(px(16.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .children(slot),
+        )
+        .child(glyph)
+}
 
 /// (index key, filter, collapse generation, Local visible, new-folder parent).
 type RowsKey = ((u64, u64), String, u64, bool, Option<Vec<String>>);
@@ -934,6 +962,10 @@ impl Workspace {
                     }),
                 )
                 .track_scroll(&self.tree.scroll)
+                // Rows are laid out as roots at the list's width and take `w_full` inside this 6 px inset. A row
+                // without a width shrinks to its content: that made the Local row a pill and put every marker
+                // right after the name (ENV_COLOUR_R1 §5.1, §2.2).
+                .px(px(6.0))
                 .size_full(),
             )
     }
@@ -948,6 +980,7 @@ impl Workspace {
             return div().h(px(ROW_H)).into_any_element();
         };
         let tree_focused = self.tree.focus.is_focused(window);
+        let wide = sidebar_w(window) >= ADDRESS_MIN_SIDEBAR;
         match row {
             Row::Group(g, count) => self.group_row(i, g, count, cx),
             Row::Folder {
@@ -968,6 +1001,7 @@ impl Workspace {
                     draggable: false,
                 },
                 tree_focused,
+                wide,
                 cx,
             ),
             Row::Session { entry, depth } => {
@@ -975,7 +1009,7 @@ impl Workspace {
                     return div().h(px(ROW_H)).into_any_element();
                 };
                 let data = SessionRowData::of(e, depth, true);
-                self.session_row(i, data, tree_focused, cx)
+                self.session_row(i, data, tree_focused, wide, cx)
             }
             Row::Favorite { entry } => {
                 let Some(e) = self.saved_entries().get(entry as usize) else {
@@ -983,14 +1017,14 @@ impl Workspace {
                 };
                 // Favorites list a session twice; drag it from its folder (R1 §2.1).
                 let data = SessionRowData::of(e, 0, false);
-                self.session_row(i, data, tree_focused, cx)
+                self.session_row(i, data, tree_focused, wide, cx)
             }
             Row::SshConfig { entry } => {
                 let Some(e) = self.imported.get(entry as usize) else {
                     return div().h(px(ROW_H)).into_any_element();
                 };
                 let data = SessionRowData::of(e, 0, false);
-                self.session_row(i, data, tree_focused, cx)
+                self.session_row(i, data, tree_focused, wide, cx)
             }
             Row::NewFolder { depth } => self.new_folder_row(i, depth),
         }
@@ -1010,6 +1044,13 @@ impl Workspace {
             Group::SshConfig => "~/.ssh/config",
         };
         let _ = cx;
+        // ENV_COLOUR_R1 §5.3: caps 11 px secondary with 12 px above, so the labels read as headings and not as two
+        // more rows (kept rather than dropped: "Saved" is the top level's drop target). The file path keeps its case.
+        let label = if g == Group::SshConfig {
+            gpui::SharedString::from(label)
+        } else {
+            gpui::SharedString::from(label.to_uppercase())
+        };
         // The top level is a drop target: "Saved" lights up like a folder row (R1 §2.2).
         let target = g == Group::Saved
             && self
@@ -1025,18 +1066,18 @@ impl Workspace {
                     .border_1()
                     .border_color(c(color::ACCENT))
                     .rounded(px(size::R_MD))
-                    .mx(px(6.0))
             })
+            .w_full()
             .h(px(ROW_H))
             .flex_none()
-            .px(px(14.0))
-            .pt(px(if i == 0 { 4.0 } else { 8.0 }))
+            .px(px(8.0))
+            .pt(px(if i == 0 { 4.0 } else { 12.0 }))
             .flex()
             .items_center()
             .gap_1()
-            .text_size(px(size::UI_SECONDARY))
+            .text_size(px(size::TAG))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(c(color::TEXT_TERTIARY))
+            .text_color(c(color::TEXT_SECONDARY))
             .child(label)
             .when(g == Group::SshConfig, |d| {
                 d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
@@ -1046,6 +1087,8 @@ impl Workspace {
                     div()
                         .ml_auto()
                         .font_family(theme::MONO_FONT)
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
                         .child(count.to_string()),
                 )
             })
@@ -1070,7 +1113,10 @@ impl Workspace {
             self.tree.edit.as_ref().map(|e| &e.target),
             Some(EditTarget::RenameFolder(p)) if *p == node.path
         );
-        let indent = 8.0 + 14.0 * depth.min(MAX_INDENT_LEVEL) as f32;
+        let indent = row_x0(depth);
+        // "N prod" on a collapsed folder that holds PROD sessions, from the index (ENV_COLOUR_R1 §2.5).
+        let prod = st::collapsed_prod(node, expanded);
+        let empty = node.total == 0;
         let tip = format!(
             "{} · {} session{}",
             path.join(" / "),
@@ -1094,11 +1140,28 @@ impl Workspace {
             gpui::SharedString::default()
         };
         let ws_weak = cx.weak_entity();
+        let hc = !theme::tints();
+        // ENV_COLOUR_R1 §7.2: one filled glyph, closed whether expanded or not (the chevron is the only expansion
+        // signal); the open variant in ACCENT only while this row is the drop target (HC: TEXT); 50 % when empty.
+        let glyph = if drop_here {
+            icon(
+                "tree-folder-open",
+                16.0,
+                if hc { color::TEXT } else { color::ACCENT },
+            )
+            .into_any_element()
+        } else {
+            div()
+                .flex_none()
+                .when(empty, |d| d.opacity(0.5))
+                .child(icon("tree-folder", 16.0, color::FOLDER))
+                .into_any_element()
+        };
         div()
             .id(("folder-row", i))
+            .w_full()
             .h(px(ROW_H))
             .flex_none()
-            .mx(px(6.0))
             .rounded(px(size::R_MD))
             .when(cut, |d| d.opacity(0.5))
             .when(selected, |d| {
@@ -1107,10 +1170,15 @@ impl Workspace {
             })
             .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
             // Drop target: SELECTED + 1 px accent (R1 §2.2); also while hovering any row inside it.
-            .when(drop_here, |d| {
+            .when(drop_here && !hc, |d| {
                 d.bg(c(color::SELECTED))
                     .border_1()
                     .border_color(c(color::ACCENT))
+            })
+            .when(drop_here && hc, |d| {
+                d.bg(c(color::SELECTED))
+                    .border_2()
+                    .border_color(c(color::TEXT))
             })
             .tooltip(crate::files_panel::tip(tip, &[]))
             .when(draggable, |d| {
@@ -1152,39 +1220,44 @@ impl Workspace {
             .pl(px(indent))
             .flex()
             .items_center()
-            .gap(px(6.0))
+            .gap(px(8.0))
             .font_weight(FontWeight::MEDIUM)
             .text_color(c(color::TEXT_SECONDARY))
-            .child(
-                div()
-                    .id(("folder-chevron", i))
-                    .size(px(16.0))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(size::R_SM))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(color::HOVER)))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
-                            ws.set_cursor(Some(Key::Folder(p_chev.clone())));
-                            window.focus(&ws.tree.focus, cx);
-                            ws.toggle_folder(&p_chev, ev.modifiers.alt, cx);
-                            cx.stop_propagation();
-                        }),
-                    )
-                    .child(icon(
-                        if expanded {
-                            "chevron-down"
-                        } else {
-                            "chevron-right"
-                        },
-                        12.0,
-                        color::TEXT_TERTIARY,
-                    )),
-            )
+            .child(row_prefix(
+                Some(
+                    div()
+                        .id(("folder-chevron", i))
+                        .w(px(CHEVRON_SLOT))
+                        .h(px(16.0))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(size::R_SM))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(c(color::HOVER)))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
+                                ws.set_cursor(Some(Key::Folder(p_chev.clone())));
+                                window.focus(&ws.tree.focus, cx);
+                                ws.toggle_folder(&p_chev, ev.modifiers.alt, cx);
+                                cx.stop_propagation();
+                            }),
+                        )
+                        .child(icon(
+                            if expanded {
+                                "chevron-down"
+                            } else {
+                                "chevron-right"
+                            },
+                            12.0,
+                            color::TEXT_TERTIARY,
+                        ))
+                        .into_any_element(),
+                ),
+                glyph,
+            ))
             .when(renaming, |d| d.children(self.edit_field()))
             .when(!renaming, |d| {
                 d.child(
@@ -1195,6 +1268,16 @@ impl Workspace {
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .child(node.name().to_string()),
+                )
+            })
+            .when_some(prod, |d, n| {
+                d.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(size::UI_SECONDARY))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(c(color::PROD_TEXT))
+                        .child(format!("{n} prod")),
                 )
             })
             .child(
@@ -1241,6 +1324,7 @@ impl Workspace {
         i: usize,
         d: SessionRowData,
         tree_focused: bool,
+        wide: bool,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let SessionRowData {
@@ -1258,21 +1342,12 @@ impl Workspace {
                 self.tree.edit.as_ref().map(|e| &e.target),
                 Some(EditTarget::RenameSession(r)) if *r == id
             );
-        let open_dot = id != "local" && self.is_open(&id);
+        let open = id != "local" && self.is_open(&id);
         let key = self.key_at(i);
-        let lvl = depth.min(MAX_INDENT_LEVEL) as f32;
-        let indent = 8.0 + 14.0 * lvl + if depth > 0 { 4.0 } else { 0.0 };
-        // DES-007 §5.4: the address only when it fits whole-ish next to the name (no "me@192…" stubs; the address
-        // is on the card, in the tooltip and in the editor). Estimated from character counts: rows don't re-layout.
-        let room = SIDEBAR_W
-            - 12.0
-            - indent
-            - 16.0
-            - 8.0
-            - name.chars().count() as f32 * 7.4
-            - if env.is_some() { 44.0 } else { 0.0 }
-            - if open_dot { 14.0 } else { 0.0 };
-        let show_detail = room >= 96.0 && detail.chars().count() as f32 * 7.2 <= room;
+        let indent = row_x0(depth);
+        // ENV_COLOUR_R1 §2.7: the address is a column decided per sidebar, not per row (a per-row fit made it
+        // appear on 3 of 19 rows). Below the width it is in the tooltip, on the card and in the editor.
+        let show_detail = wide;
         let tip = match kind_note(kind) {
             Some(note) => format!("{name}  {detail}  ·  {note}"),
             None => format!("{name}  {detail}"),
@@ -1291,9 +1366,9 @@ impl Workspace {
         div()
             .id(("session-row", i))
             .relative()
+            .w_full()
             .h(px(ROW_H))
             .flex_none()
-            .mx(px(6.0))
             .pl(px(indent))
             .pr_2()
             .flex()
@@ -1343,12 +1418,15 @@ impl Workspace {
                 }
                 cx.notify();
             }))
-            .child(icon(kind_icon(kind), 16.0, color::TEXT_TERTIARY))
+            .child(row_prefix(
+                None,
+                icon(kind_icon(kind), 16.0, color::TEXT_TERTIARY).into_any_element(),
+            ))
             .when(renaming, |d| d.children(self.edit_field()))
             .when(!renaming, |d| {
                 d.child(
                     div()
-                        .when(!show_detail, |d| d.flex_1())
+                        .flex_1()
                         .min_w_0()
                         .overflow_hidden()
                         .whitespace_nowrap()
@@ -1371,8 +1449,16 @@ impl Workspace {
                         .child(detail),
                 )
             })
-            .when_some(env, |d, env| d.child(env_plate(&env, false)))
-            .when(open_dot, |d| d.child(dot(color::OK)))
+            // ENV_COLOUR_R1 §2.1 / §2.2: the marker (PROD plate, quiet marker or label) at the row's right edge,
+            // so marks form one column; then the open ring, whose slot is always kept so the column stays straight.
+            .children(env_marker(env.as_deref()))
+            .when(id != "local", |d| {
+                d.child(if open {
+                    open_mark()
+                } else {
+                    div().w(px(6.0)).flex_none()
+                })
+            })
             .into_any_element()
     }
 }
@@ -1795,26 +1881,20 @@ impl Workspace {
     }
 
     fn new_folder_row(&self, i: usize, depth: u16) -> gpui::AnyElement {
-        let indent = 8.0 + 14.0 * depth.min(MAX_INDENT_LEVEL) as f32;
         div()
             .id(("new-folder-row", i))
+            .w_full()
             .h(px(ROW_H))
             .flex_none()
-            .mx(px(6.0))
-            .pl(px(indent))
+            .pl(px(row_x0(depth)))
             .pr_2()
             .flex()
             .items_center()
-            .gap(px(6.0))
-            .child(
-                div()
-                    .size(px(16.0))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(icon("folder-plus", 12.0, color::TEXT_TERTIARY)),
-            )
+            .gap(px(8.0))
+            .child(row_prefix(
+                None,
+                icon("tree-folder", 16.0, color::FOLDER).into_any_element(),
+            ))
             .children(self.edit_field())
             .into_any_element()
     }
