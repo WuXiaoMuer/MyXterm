@@ -90,7 +90,9 @@ actions!(
         ShowCommandBar,
         ReconnectDropped,
         OpenSettings,
-        FocusSessionFilter
+        FocusSessionFilter,
+        NewFolder,
+        TreeUndo
     ]
 );
 
@@ -147,6 +149,12 @@ fn key_bindings() -> Vec<KeyBinding> {
             FocusSessionFilter,
             Some("SessionTree"),
         ),
+        KeyBinding::new(
+            k("cmd-shift-n", "ctrl-shift-n"),
+            NewFolder,
+            Some("SessionTree"),
+        ),
+        KeyBinding::new(k("cmd-z", "ctrl-z"), TreeUndo, Some("SessionTree")),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
         KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
         // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).

@@ -210,7 +210,6 @@ impl Index {
         i
     }
 
-    #[allow(dead_code)] // tests and benchmarks/tree-index
     pub fn folder(&self, path: &[String]) -> Option<&Folder> {
         self.by_path.get(path).map(|i| &self.folders[*i as usize])
     }
@@ -464,7 +463,6 @@ pub fn parent_row(rows: &[Row], i: usize) -> Option<usize> {
         .find(|j| matches!(rows[*j], Row::Folder { depth: d, .. } if d + 1 == depth))
 }
 
-#[allow(dead_code)] // drag and drop (slice 2)
 /// Removes descendants of selected folders from a selection, so every item moves once (R1 §2.1).
 /// `sessions` are (id, folder) pairs.
 pub fn normalize(

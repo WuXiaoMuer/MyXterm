@@ -6,6 +6,7 @@
 use super::*;
 use crate::session_tree::{self as st, Group, Index, Key, Row};
 use gpui::{ScrollStrategy, UniformListScrollHandle};
+use myxterm_sessions::Op;
 use std::collections::HashSet;
 
 /// "Open all" asks first above this many sessions (or with any PROD session in the set; R1 F7).
@@ -17,11 +18,20 @@ const COLLAPSE_DEFAULT_ABOVE: usize = 200;
 /// Indentation stops growing after this level; the tooltip carries the full path (R1 §1.2).
 const MAX_INDENT_LEVEL: u16 = 6;
 
+/// (index key, filter, collapse generation, Local visible, new-folder parent).
+type RowsKey = ((u64, u64), String, u64, bool, Option<Vec<String>>);
+
 /// What a confirmation sheet does when confirmed.
 #[derive(Clone)]
 pub(super) enum ConfirmAction {
     /// Open these sessions (ids), at most [`OPEN_ALL_MAX`].
     OpenAll(Vec<String>),
+    /// Delete folders (with everything inside) and sessions, in one undoable write.
+    Delete {
+        sessions: Vec<String>,
+        folders: Vec<Vec<String>>,
+        label: String,
+    },
 }
 
 /// A tree confirmation (R1 §1.5 / F7): default focus on Cancel; Enter on Cancel never acts.
@@ -41,8 +51,8 @@ pub(super) struct TreeState {
     pub rows: Vec<Row>,
     /// (store revision, imported generation) the index was built from.
     index_of: Option<(u64, u64)>,
-    /// What the rows were built from: index key, filter, collapse generation, local-visible.
-    rows_of: Option<((u64, u64), String, u64, bool)>,
+    /// What the rows were built from: index key, filter, collapse generation, local-visible, new-folder parent.
+    rows_of: Option<RowsKey>,
     pub collapsed: HashSet<Vec<String>>,
     collapsed_gen: u64,
     /// The collapse set came from settings or a user action (persist it); false = the first-run default.
@@ -54,6 +64,11 @@ pub(super) struct TreeState {
     pub imported_gen: u64,
     pub confirm: Option<Confirm>,
     pub confirm_focus: FocusHandle,
+    /// The inline create / rename row.
+    pub edit: Option<TreeEdit>,
+    /// Undoable tree operations, oldest first.
+    pub undo: Vec<UndoItem>,
+    undo_seq: u64,
 }
 
 impl TreeState {
@@ -76,6 +91,9 @@ impl TreeState {
             imported_gen: 0,
             confirm: None,
             confirm_focus: cx.focus_handle(),
+            edit: None,
+            undo: Vec::new(),
+            undo_seq: 0,
         }
     }
 
@@ -128,11 +146,16 @@ impl Workspace {
         }
         let f = self.filter.trim().to_lowercase();
         let local = f.is_empty() || "local terminal".contains(&f) || shell_name().contains(&f);
+        let new_in = match self.tree.edit.as_ref().map(|e| &e.target) {
+            Some(EditTarget::NewFolder(p)) => Some(p.clone()),
+            _ => None,
+        };
         let rows_key = (
             index_key,
             self.filter.clone(),
             self.tree.collapsed_gen,
             local,
+            new_in,
         );
         if self.tree.rows_of.as_ref() != Some(&rows_key) {
             self.tree.rows = st::rows(
@@ -141,7 +164,7 @@ impl Workspace {
                     filter: &self.filter,
                     collapsed: &self.tree.collapsed,
                     local,
-                    new_folder_in: None,
+                    new_folder_in: rows_key.4.as_deref(),
                 },
             );
             self.tree.rows_of = Some(rows_key);
@@ -385,9 +408,19 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.refresh_tree();
         let k = &ev.keystroke;
         let m = k.modifiers;
+        if self.tree.edit.is_some() {
+            // The inline name field has the keyboard: Enter commits, Escape cancels, the rest is typing.
+            match k.key.as_str() {
+                "enter" => self.commit_edit(false, window, cx),
+                "escape" => self.end_edit(false, window, cx),
+                _ => return,
+            }
+            cx.stop_propagation();
+            return;
+        }
+        self.refresh_tree();
         if self.menu_access_key(k.key.as_str(), &m, window, cx) {
             cx.stop_propagation();
             return;
@@ -466,6 +499,15 @@ impl Workspace {
             "menu" | "contextmenu" | "apps" => {
                 self.open_cursor_menu(window, cx);
             }
+            "f2" => self.start_rename(window, cx),
+            "delete" => {
+                let (s, f) = self.selection_payload();
+                self.request_delete(s, f, window, cx);
+            }
+            "backspace" if crate::platform::IS_MAC && m.platform => {
+                let (s, f) = self.selection_payload();
+                self.request_delete(s, f, window, cx);
+            }
             "/" => window.focus(&self.filter_focus, cx),
             _ => {
                 // A printable key returns to the filter and types there (R1 §1.8: search-first is kept).
@@ -513,7 +555,8 @@ impl Workspace {
         }
     }
 
-    /// Folder menu by access key: **O**pen all, new **S**ession here.
+    /// Folder menu by access key: new **S**ession here, **N**ew subfolder, **O**pen all, **R**ename, **U**ngroup,
+    /// **D**elete folder….
     pub(super) fn folder_menu_key(
         &mut self,
         path: &[String],
@@ -530,13 +573,30 @@ impl Workspace {
                 self.menu = None;
                 self.open_editor(None, path.to_vec(), window, cx);
             }
+            "n" => {
+                self.menu = None;
+                self.start_new_folder(Some(path.to_vec()), window, cx);
+            }
+            "r" => {
+                self.menu = None;
+                self.set_cursor(Some(Key::Folder(path.to_vec())));
+                self.start_rename(window, cx);
+            }
+            "u" => {
+                self.menu = None;
+                self.ungroup(path, cx);
+            }
+            "d" => {
+                self.menu = None;
+                self.request_delete(Vec::new(), vec![path.to_vec()], window, cx);
+            }
             _ => return false,
         }
         cx.notify();
         true
     }
 
-    /// Session menu by access key: **C**onnect, connect in a new **T**ab, **E**dit.
+    /// Session menu by access key: **C**onnect, connect in a new **T**ab, **E**dit, **R**ename, **D**elete….
     pub(super) fn session_menu_key(
         &mut self,
         id: &str,
@@ -555,6 +615,21 @@ impl Workspace {
             "e" => {
                 self.menu = None;
                 self.open_editor(Some(id.to_string()), Vec::new(), window, cx);
+            }
+            "r" | "d" if e.origin == myxterm_sessions::Origin::Saved => {
+                self.menu = None;
+                if self.store.as_ref().is_some_and(|s| s.get(id).is_none()) {
+                    return true;
+                }
+                if !matches!(&self.tree.cursor, Some(Key::Session(c) | Key::Favorite(c)) if c == id)
+                {
+                    self.set_cursor(Some(Key::Session(id.to_string())));
+                }
+                if key == "r" {
+                    self.start_rename(window, cx);
+                } else {
+                    self.request_delete(vec![id.to_string()], Vec::new(), window, cx);
+                }
             }
             _ => return false,
         }
@@ -638,6 +713,7 @@ impl Workspace {
         if confirmed {
             match c.action {
                 ConfirmAction::OpenAll(ids) => self.open_ids(&ids, window, cx),
+                a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
             }
         }
         cx.notify();
@@ -768,6 +844,7 @@ impl Workspace {
                 window.focus(&ws.filter_focus, cx);
                 cx.notify();
             }))
+            .on_action(cx.listener(|ws, _: &TreeUndo, _, cx| ws.tree_undo(None, cx)))
             .child(
                 gpui::uniform_list(
                     "session-tree-rows",
@@ -837,7 +914,7 @@ impl Workspace {
                 let data = SessionRowData::of(e, 0, false);
                 self.session_row(i, data, tree_focused, cx)
             }
-            Row::NewFolder { .. } => div().h(px(ROW_H)).into_any_element(),
+            Row::NewFolder { depth } => self.new_folder_row(i, depth),
         }
     }
 
@@ -903,6 +980,10 @@ impl Workspace {
         let node = &self.tree.index.folders[folder as usize];
         let path = node.path.clone();
         let selected = self.row_selected(i);
+        let renaming = matches!(
+            self.tree.edit.as_ref().map(|e| &e.target),
+            Some(EditTarget::RenameFolder(p)) if *p == node.path
+        );
         let indent = 8.0 + 14.0 * depth.min(MAX_INDENT_LEVEL) as f32;
         let tip = format!(
             "{} · {} session{}",
@@ -989,15 +1070,18 @@ impl Workspace {
                         color::TEXT_TERTIARY,
                     )),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(node.name().to_string()),
-            )
+            .when(renaming, |d| d.children(self.edit_field()))
+            .when(!renaming, |d| {
+                d.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(node.name().to_string()),
+                )
+            })
             .child(
                 div()
                     .pr_2()
@@ -1054,6 +1138,11 @@ impl Workspace {
             draggable,
         } = d;
         let selected = self.row_selected(i);
+        let renaming = selected
+            && matches!(
+                self.tree.edit.as_ref().map(|e| &e.target),
+                Some(EditTarget::RenameSession(r)) if *r == id
+            );
         let open_dot = id != "local" && self.is_open(&id);
         let key = self.key_at(i);
         let lvl = depth.min(MAX_INDENT_LEVEL) as f32;
@@ -1125,18 +1214,21 @@ impl Workspace {
                 }),
             )
             .child(icon(kind_icon(kind), 16.0, color::TEXT_TERTIARY))
-            .child(
-                div()
-                    .when(!show_detail, |d| d.flex_1())
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_color(c(color::TEXT))
-                    .when(selected, |d| d.font_weight(FontWeight::MEDIUM))
-                    .child(name),
-            )
-            .when(show_detail, |d| {
+            .when(renaming, |d| d.children(self.edit_field()))
+            .when(!renaming, |d| {
+                d.child(
+                    div()
+                        .when(!show_detail, |d| d.flex_1())
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_color(c(color::TEXT))
+                        .when(selected, |d| d.font_weight(FontWeight::MEDIUM))
+                        .child(name),
+                )
+            })
+            .when(show_detail && !renaming, |d| {
                 d.child(
                     div()
                         .flex_1()
@@ -1153,4 +1245,850 @@ impl Workspace {
             .when(open_dot, |d| d.child(dot(color::OK)))
             .into_any_element()
     }
+}
+
+/// What the inline edit row edits (R1 §1.3 / §1.4: one inline row serves create and rename).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(super) enum EditTarget {
+    /// A new folder under this parent (empty = the top level).
+    NewFolder(Vec<String>),
+    RenameFolder(Vec<String>),
+    RenameSession(String),
+}
+
+pub(super) struct TreeEdit {
+    pub target: EditTarget,
+    pub input: Entity<TextInput>,
+    pub error: Option<String>,
+    _blur: Subscription,
+}
+
+/// One undoable tree operation (the workspace keeps the last [`UNDO_MAX`]).
+pub(super) struct UndoItem {
+    seq: u64,
+    label: String,
+    undo: myxterm_sessions::Undo,
+    /// The store revision right after the operation: undo only applies while nothing else changed since.
+    after: u64,
+    collapsed: HashSet<Vec<String>>,
+}
+
+pub(super) const UNDO_MAX: usize = 20;
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// A folder path for messages ("the top level" for the root).
+fn place(path: &[String]) -> String {
+    if path.is_empty() {
+        "the top level".into()
+    } else {
+        path.join(" / ")
+    }
+}
+
+impl Workspace {
+    /// Why the tree can't be changed right now (mutation items show this and stay disabled), or `None`.
+    pub(super) fn tree_lock_reason(&self) -> Option<&'static str> {
+        match &self.store {
+            None => Some("Saved sessions are unavailable"),
+            Some(s) if s.read_only() => Some("Saved by a newer MyXterm: read-only here"),
+            Some(_) => None,
+        }
+    }
+
+    /// One tree mutation: one write, one undo entry, and a toast that offers Undo (R1 §1.6).
+    /// `Ok(false)`: nothing to do (no write, no toast). `Err`: the refusal in words; nothing changed.
+    pub(super) fn tree_apply(
+        &mut self,
+        op: Op,
+        done: String,
+        cx: &mut Context<Self>,
+    ) -> Result<bool, String> {
+        if let Some(why) = self.tree_lock_reason() {
+            return Err(format!("{why}."));
+        }
+        let collapsed = self.tree.collapsed.clone();
+        let Some(store) = self.store.as_mut() else {
+            return Ok(false);
+        };
+        match store.apply(op) {
+            Ok(None) => Ok(false),
+            Ok(Some(undo)) => {
+                self.tree.undo_seq += 1;
+                let seq = self.tree.undo_seq;
+                let after = store.revision();
+                self.tree.undo.push(UndoItem {
+                    seq,
+                    label: done.clone(),
+                    undo,
+                    after,
+                    collapsed,
+                });
+                if self.tree.undo.len() > UNDO_MAX {
+                    self.tree.undo.remove(0);
+                }
+                self.push_toast_with(done, Some(toasts::ToastAction::Undo(seq)), cx);
+                Ok(true)
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    /// [`Self::tree_apply`] with a refusal shown as a banner.
+    pub(super) fn tree_apply_or_say(
+        &mut self,
+        op: Op,
+        done: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match self.tree_apply(op, done, cx) {
+            Ok(changed) => changed,
+            Err(why) => {
+                self.banner = Some(format!("Couldn't change the saved sessions: {why}"));
+                cx.notify();
+                false
+            }
+        }
+    }
+
+    /// Undoes the latest tree operation (`seq`: only if it is still the latest; the toast's Undo).
+    /// Refused when the store changed in between, so an undo never overwrites a later edit.
+    pub(super) fn tree_undo(&mut self, seq: Option<u64>, cx: &mut Context<Self>) {
+        let Some(top) = self.tree.undo.last() else {
+            self.info = Some("Nothing to undo in the session tree.".into());
+            cx.notify();
+            return;
+        };
+        if seq.is_some_and(|s| s != top.seq) {
+            self.banner = Some("Can't undo that any more: a later change came after it.".into());
+            cx.notify();
+            return;
+        }
+        let Some(store) = self.store.as_mut() else {
+            return;
+        };
+        if store.revision() != top.after {
+            self.tree.undo.clear();
+            self.banner =
+                Some("Can't undo: the saved sessions changed since (nothing was changed).".into());
+            cx.notify();
+            return;
+        }
+        let Some(item) = self.tree.undo.pop() else {
+            return;
+        };
+        match store.undo(item.undo) {
+            Ok(()) => {
+                let rev = store.revision();
+                // The state now equals the one right after the previous operation.
+                if let Some(prev) = self.tree.undo.last_mut() {
+                    prev.after = rev;
+                }
+                self.tree.collapsed = item.collapsed;
+                self.collapsed_changed();
+                self.push_toast(format!("Undone: {}", item.label.trim_end_matches('.')), cx);
+            }
+            Err(e) => self.banner = Some(format!("Couldn't undo: {e}")),
+        }
+        cx.notify();
+    }
+
+    /// Where "New folder" goes: the cursor's folder, the cursor session's folder, or the top level (R1 §1.3).
+    fn new_folder_parent(&self) -> Vec<String> {
+        match &self.tree.cursor {
+            Some(Key::Folder(p)) => p.clone(),
+            Some(Key::Session(id)) => self
+                .store
+                .as_ref()
+                .and_then(|s| s.get(id))
+                .map(|e| e.folder.clone())
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// New folder / New subfolder: an inline edit row under the parent, "New folder" selected.
+    pub(super) fn start_new_folder(
+        &mut self,
+        parent: Option<Vec<String>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(why) = self.tree_lock_reason() {
+            self.banner = Some(format!("Can't add a folder: {why}."));
+            cx.notify();
+            return;
+        }
+        let parent = parent.unwrap_or_else(|| self.new_folder_parent());
+        if !self.sidebar_open {
+            self.sidebar_open = true;
+        }
+        if !self.filter.is_empty() {
+            self.set_filter(String::new(), cx);
+        }
+        self.begin_edit(EditTarget::NewFolder(parent), "New folder", window, cx);
+    }
+
+    /// F2: rename the cursor's folder or saved session inline.
+    pub(super) fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(why) = self.tree_lock_reason() {
+            self.banner = Some(format!("Can't rename: {why}."));
+            cx.notify();
+            return;
+        }
+        match self.tree.cursor.clone() {
+            Some(Key::Folder(p)) => {
+                let name = p.last().cloned().unwrap_or_default();
+                self.begin_edit(EditTarget::RenameFolder(p), &name, window, cx);
+            }
+            Some(Key::Session(id) | Key::Favorite(id)) => {
+                let Some(name) = self
+                    .store
+                    .as_ref()
+                    .and_then(|s| s.get(&id))
+                    .map(|e| e.name.clone())
+                else {
+                    return;
+                };
+                self.begin_edit(EditTarget::RenameSession(id), &name, window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn begin_edit(
+        &mut self,
+        target: EditTarget,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let placeholder = match target {
+            EditTarget::RenameSession(_) => "Session name",
+            _ => "Folder name",
+        };
+        let max = if matches!(target, EditTarget::RenameSession(_)) {
+            128
+        } else {
+            64
+        };
+        let input = cx.new(|cx| TextInput::new(placeholder, text, cx).bare().max_len(max));
+        input.update(cx, |i, cx| i.select_whole(cx));
+        let fh = input.focus_handle(cx);
+        window.focus(&fh, cx);
+        // Leaving the field commits a valid name and drops an invalid one (R1 §1.3).
+        let blur = cx.on_blur(&fh, window, |ws, window, cx| {
+            ws.commit_edit(true, window, cx)
+        });
+        if let EditTarget::NewFolder(p) = &target
+            && !p.is_empty()
+        {
+            self.set_collapsed(p, false);
+        }
+        self.tree.edit = Some(TreeEdit {
+            target,
+            input,
+            error: None,
+            _blur: blur,
+        });
+        self.refresh_tree();
+        if let Some(i) = self.edit_row() {
+            self.tree.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
+        }
+        cx.notify();
+    }
+
+    /// The row the inline editor is drawn in.
+    fn edit_row(&self) -> Option<usize> {
+        let edit = self.tree.edit.as_ref()?;
+        match &edit.target {
+            EditTarget::NewFolder(_) => self
+                .tree
+                .rows
+                .iter()
+                .position(|r| matches!(r, Row::NewFolder { .. })),
+            EditTarget::RenameFolder(p) => self.row_of(&Key::Folder(p.clone())),
+            EditTarget::RenameSession(id) => self
+                .row_of(&Key::Session(id.clone()))
+                .or_else(|| self.row_of(&Key::Favorite(id.clone()))),
+        }
+    }
+
+    pub(super) fn row_of(&self, key: &Key) -> Option<usize> {
+        let (ix, entries, imported) = (&self.tree.index, self.saved_entries(), &self.imported);
+        self.tree
+            .rows
+            .iter()
+            .position(|r| st::row_is(r, key, ix, entries, imported))
+    }
+
+    fn end_edit(&mut self, from_blur: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.tree.edit = None;
+        if !from_blur {
+            window.focus(&self.tree.focus, cx);
+        }
+        self.scroll_to_cursor();
+        cx.notify();
+    }
+
+    /// Enter (or leaving the field): create or rename. An invalid name keeps the field open with the reason, except
+    /// on blur, where it is dropped. An empty new folder creates nothing.
+    pub(super) fn commit_edit(
+        &mut self,
+        from_blur: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(edit) = self.tree.edit.as_ref() else {
+            return;
+        };
+        let name = edit.input.read(cx).text().trim().to_string();
+        let target = edit.target.clone();
+        let fail =
+            |ws: &mut Workspace, why: String, window: &mut Window, cx: &mut Context<Self>| {
+                if from_blur {
+                    ws.end_edit(true, window, cx);
+                } else if let Some(e) = ws.tree.edit.as_mut() {
+                    e.error = Some(why);
+                    cx.notify();
+                }
+            };
+        match target {
+            EditTarget::NewFolder(parent) => {
+                if name.is_empty() {
+                    return self.end_edit(from_blur, window, cx);
+                }
+                if let Err(why) = myxterm_sessions::validate_folder_name(&name) {
+                    return fail(self, why, window, cx);
+                }
+                let mut path = parent.clone();
+                path.push(name);
+                let done = format!("Created folder {}.", place(&path));
+                match self.tree_apply(Op::CreateFolder(path.clone()), done, cx) {
+                    Ok(_) => {
+                        self.end_edit(from_blur, window, cx);
+                        self.set_cursor(Some(Key::Folder(path)));
+                        self.scroll_to_cursor();
+                    }
+                    Err(why) => fail(self, why, window, cx),
+                }
+            }
+            EditTarget::RenameFolder(path) => {
+                if name.is_empty() || path.last() == Some(&name) {
+                    return self.end_edit(from_blur, window, cx);
+                }
+                if let Err(why) = myxterm_sessions::validate_folder_name(&name) {
+                    return fail(self, why, window, cx);
+                }
+                let done = format!(
+                    "Renamed {} to {name}.",
+                    path.last().map(String::as_str).unwrap_or_default()
+                );
+                let op = Op::RenameFolder {
+                    path: path.clone(),
+                    name: name.clone(),
+                };
+                match self.tree_apply(op, done, cx) {
+                    Ok(_) => {
+                        self.folder_renamed(&path, &name);
+                        self.end_edit(from_blur, window, cx);
+                    }
+                    Err(why) => fail(self, why, window, cx),
+                }
+            }
+            EditTarget::RenameSession(id) => {
+                let Some(mut e) = self.store.as_ref().and_then(|s| s.get(&id)).cloned() else {
+                    return self.end_edit(from_blur, window, cx);
+                };
+                if name.is_empty() || name == e.name {
+                    return self.end_edit(from_blur, window, cx);
+                }
+                e.name = name.clone();
+                let r = self.store.as_mut().map(|s| s.update(e));
+                match r {
+                    Some(Err(err)) => fail(self, err.to_string(), window, cx),
+                    _ => {
+                        self.info = Some(format!("Renamed to {name}."));
+                        self.end_edit(from_blur, window, cx);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The inline name field, with the refusal reason when there is one.
+    fn edit_field(&self) -> Option<gpui::AnyElement> {
+        let edit = self.tree.edit.as_ref()?;
+        let err = edit.error.clone();
+        Some(
+            div()
+                .id("tree-edit")
+                .flex_1()
+                .min_w_0()
+                .h(px(22.0))
+                .px_1()
+                .flex()
+                .items_center()
+                .gap_1()
+                .rounded(px(size::R_SM))
+                .bg(c(color::APP))
+                .border_1()
+                .border_color(c(if err.is_some() {
+                    color::ERROR
+                } else {
+                    color::ACCENT
+                }))
+                // Clicks in the field place the caret; they must not reach the row (that would commit).
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(div().flex_1().min_w_0().child(edit.input.clone()))
+                .when_some(err, |d, err| {
+                    d.tooltip(crate::files_panel::tip(err.clone(), &[]))
+                        .child(icon("warning", 12.0, color::ERROR))
+                        .child(
+                            div()
+                                .max_w(px(96.0))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_size(px(size::CAPTION))
+                                .text_color(c(color::ERROR))
+                                .child(err),
+                        )
+                })
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .into_any_element(),
+        )
+    }
+
+    fn new_folder_row(&self, i: usize, depth: u16) -> gpui::AnyElement {
+        let indent = 8.0 + 14.0 * depth.min(MAX_INDENT_LEVEL) as f32;
+        div()
+            .id(("new-folder-row", i))
+            .h(px(ROW_H))
+            .flex_none()
+            .mx(px(6.0))
+            .pl(px(indent))
+            .pr_2()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .size(px(16.0))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("folder-plus", 12.0, color::TEXT_TERTIARY)),
+            )
+            .children(self.edit_field())
+            .into_any_element()
+    }
+
+    /// What the Delete key and "Delete…" act on: (session ids, folder paths), descendants of a folder dropped.
+    pub(super) fn selection_payload(&self) -> (Vec<String>, Vec<Vec<String>>) {
+        let keys: Vec<Key> = self.tree.cursor.iter().cloned().collect();
+        self.payload_of(&keys)
+    }
+
+    pub(super) fn payload_of(&self, keys: &[Key]) -> (Vec<String>, Vec<Vec<String>>) {
+        let store = self.store.as_ref();
+        let mut sessions = Vec::new();
+        let mut folders = Vec::new();
+        for k in keys {
+            match k {
+                Key::Folder(p) => folders.push(p.clone()),
+                Key::Session(id) | Key::Favorite(id) => {
+                    if let Some(e) = store.and_then(|s| s.get(id)) {
+                        sessions.push((id.clone(), e.folder.clone()));
+                    }
+                }
+                Key::Local | Key::SshConfig(_) => {}
+            }
+        }
+        st::normalize(sessions, folders)
+    }
+
+    /// Delete key / "Delete…": the §1.5 sheet for anything that holds sessions; an empty folder goes at once.
+    pub(super) fn request_delete(
+        &mut self,
+        sessions: Vec<String>,
+        folders: Vec<Vec<String>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(why) = self.tree_lock_reason() {
+            self.banner = Some(format!("Can't delete: {why}."));
+            cx.notify();
+            return;
+        }
+        if sessions.is_empty() && folders.is_empty() {
+            return;
+        }
+        let Some(store) = self.store.as_ref() else {
+            return;
+        };
+        let mut ids: Vec<String> = sessions.clone();
+        for f in &folders {
+            ids.extend(store.in_folder(f));
+        }
+        let subfolders: usize = folders
+            .iter()
+            .filter_map(|f| self.tree.index.folder(f))
+            .map(|n| n.subfolders as usize)
+            .sum();
+        let prod = ids
+            .iter()
+            .filter(|id| self.session_is_prod(Some(id.as_str())))
+            .count();
+        let open = ids.iter().filter(|id| self.is_open(id)).count();
+        let n = ids.len();
+        let label = match (folders.as_slice(), sessions.as_slice()) {
+            ([f], []) => format!(
+                "\u{201c}{}\u{201d}",
+                f.last().map(String::as_str).unwrap_or_default()
+            ),
+            ([], [id]) => format!(
+                "\u{201c}{}\u{201d}",
+                store.get(id).map(|e| e.name.as_str()).unwrap_or_default()
+            ),
+            (f, s) => {
+                let mut parts = Vec::new();
+                if !f.is_empty() {
+                    parts.push(plural(f.len(), "folder", "folders"));
+                }
+                if !s.is_empty() {
+                    parts.push(plural(s.len(), "session", "sessions"));
+                }
+                parts.join(" and ")
+            }
+        };
+        let action = ConfirmAction::Delete {
+            sessions,
+            folders: folders.clone(),
+            label: label.clone(),
+        };
+        if n == 0 {
+            // Empty folders destroy nothing: no question, the toast offers Undo (R1 §1.5).
+            return self.run_delete(action, cx);
+        }
+        let title = if folders.len() == 1 && sessions_only_in(&folders, &ids, store) {
+            format!(
+                "Delete {label} and its {}?",
+                plural(n, "session", "sessions")
+            )
+        } else {
+            format!("Delete {label}?")
+        };
+        let mut lines = Vec::new();
+        if subfolders > 0 {
+            lines.push(format!(
+                "{}.",
+                plural(subfolders, "subfolder", "subfolders")
+            ));
+        }
+        if prod > 0 {
+            lines.push(format!(
+                "{} PROD.",
+                plural(prod, "session is", "sessions are")
+            ));
+        }
+        if open > 0 {
+            lines.push(format!(
+                "{} open now: {} stay open and become unsaved.",
+                if open == 1 {
+                    "1 is".to_string()
+                } else {
+                    format!("{open} are")
+                },
+                if open == 1 {
+                    "its tab stays"
+                } else {
+                    "their tabs"
+                }
+            ));
+        }
+        lines.push(
+            "Saved credentials in the keychain are not deleted. Undo brings everything back."
+                .into(),
+        );
+        self.ask(
+            Confirm {
+                title,
+                lines,
+                prod,
+                button: if n == 1 {
+                    "Delete 1 session".into()
+                } else {
+                    format!("Delete {n} sessions")
+                },
+                action,
+                on_confirm: false,
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn run_delete(&mut self, action: ConfirmAction, cx: &mut Context<Self>) {
+        let ConfirmAction::Delete {
+            sessions,
+            folders,
+            label,
+        } = action
+        else {
+            return;
+        };
+        // Sessions open in a tab keep their identity (PROD strip, paste guard) after the saved copy is gone.
+        if let Some(store) = self.store.as_ref() {
+            let gone: Vec<Entry> = store
+                .entries()
+                .iter()
+                .filter(|e| {
+                    sessions.contains(&e.id) || folders.iter().any(|f| e.folder.starts_with(f))
+                })
+                .filter(|e| self.is_open(&e.id))
+                .cloned()
+                .collect();
+            self.detached.extend(gone);
+        }
+        let mut ops: Vec<Op> = folders.iter().cloned().map(Op::DeleteFolder).collect();
+        if !sessions.is_empty() {
+            ops.push(Op::DeleteSessions(sessions));
+        }
+        let done = format!("Deleted {label}.");
+        if self.tree_apply_or_say(Op::Batch(ops), done, cx) {
+            let gone = folders.clone();
+            st::rekey(&mut self.tree.collapsed, |p| {
+                (!gone.iter().any(|g| p.starts_with(g))).then(|| p.to_vec())
+            });
+            self.collapsed_changed();
+            if !self.cursor_visible() {
+                let parent = folders
+                    .first()
+                    .map(|f| f[..f.len().saturating_sub(1)].to_vec())
+                    .filter(|p| !p.is_empty());
+                self.set_cursor(parent.map(Key::Folder));
+            }
+        }
+        cx.notify();
+    }
+
+    /// "Ungroup": the folder goes, its sessions and sub-folders move up one level. Destroys nothing, so no question.
+    pub(super) fn ungroup(&mut self, path: &[String], cx: &mut Context<Self>) {
+        let n = self.tree.index.folder(path).map_or(0, |f| f.total as usize);
+        let parent = path[..path.len().saturating_sub(1)].to_vec();
+        let done = format!(
+            "Ungrouped {}: {} moved to {}.",
+            path.last().map(String::as_str).unwrap_or_default(),
+            plural(n, "session", "sessions"),
+            place(&parent)
+        );
+        if self.tree_apply_or_say(Op::Ungroup(path.to_vec()), done, cx) {
+            let at = path.len() - 1;
+            st::rekey(&mut self.tree.collapsed, |p| {
+                if p == path {
+                    None
+                } else if p.starts_with(path) {
+                    let mut q = p.to_vec();
+                    q.remove(at);
+                    Some(q)
+                } else {
+                    Some(p.to_vec())
+                }
+            });
+            self.collapsed_changed();
+            self.set_cursor(if parent.is_empty() {
+                None
+            } else {
+                Some(Key::Folder(parent))
+            });
+        }
+        cx.notify();
+    }
+
+    /// Moves sessions (drag and drop, "Move to…") through the store: one write, undo toast.
+    pub(super) fn move_session(&mut self, id: &str, folder: &[String], cx: &mut Context<Self>) {
+        let name = self
+            .store
+            .as_ref()
+            .and_then(|s| s.get(id))
+            .map(|e| e.name.clone())
+            .unwrap_or_default();
+        let done = format!("Moved {name} to {}.", place(folder));
+        self.tree_apply_or_say(
+            Op::Move {
+                ids: vec![id.to_string()],
+                folder: folder.to_vec(),
+            },
+            done,
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// The folder menu's items (R1 §1.5 verbs; every item has an access key).
+    pub(super) fn folder_menu_items(
+        &self,
+        mut items: gpui::Div,
+        path: &[String],
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let n = self.store.as_ref().map_or(0, |s| s.in_folder(path).len());
+        let lock = self.tree_lock_reason();
+        let sep = || div().h(px(1.0)).my_1().bg(c(color::SEPARATOR));
+        let p = path.to_vec();
+        items = items.child(
+            div()
+                .px_3()
+                .py_1()
+                .text_size(px(size::CAPTION))
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(format!(
+                    "{} · {}",
+                    path.join(" / "),
+                    plural(n, "session", "sessions")
+                )),
+        );
+        let entry = |id: &'static str,
+                     icon_name: &'static str,
+                     label: String,
+                     key: &'static str,
+                     danger: bool,
+                     mutation: bool,
+                     cx: &mut Context<Self>|
+         -> gpui::AnyElement {
+            match (mutation, lock) {
+                (true, Some(why)) => menu_disabled(id, icon_name, label, why),
+                _ => {
+                    let p = p.clone();
+                    with_access_key(Self::menu_item(id, icon_name, label, danger), key)
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.folder_menu_key(&p, key, window, cx);
+                        }))
+                        .into_any_element()
+                }
+            }
+        };
+        items = items
+            .child(entry(
+                "f-new",
+                "plus",
+                "New session here…".into(),
+                "s",
+                false,
+                true,
+                cx,
+            ))
+            .child(entry(
+                "f-sub",
+                "folder-plus",
+                "New subfolder".into(),
+                "n",
+                false,
+                true,
+                cx,
+            ))
+            .child(entry(
+                "f-open",
+                "plug",
+                format!("Open all ({n})"),
+                "o",
+                false,
+                false,
+                cx,
+            ))
+            .child(sep())
+            .child(entry(
+                "f-rename",
+                "gear",
+                "Rename".into(),
+                "r",
+                false,
+                true,
+                cx,
+            ))
+            .child(entry(
+                "f-ungroup",
+                "folder",
+                "Ungroup".into(),
+                "u",
+                false,
+                true,
+                cx,
+            ))
+            .child(sep())
+            .child(entry(
+                "f-delete",
+                "trash",
+                "Delete folder…".into(),
+                "d",
+                true,
+                true,
+                cx,
+            ));
+        if let Some(why) = lock {
+            items = items.child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .text_size(px(size::CAPTION))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(format!("{why}.")),
+            );
+        }
+        items
+    }
+}
+
+/// A menu row with its access key shown at the right (R1 §1.8).
+pub(super) fn with_access_key(
+    item: gpui::Stateful<gpui::Div>,
+    key: &'static str,
+) -> gpui::Stateful<gpui::Div> {
+    item.child(
+        div()
+            .ml_auto()
+            .font_family(theme::MONO_FONT)
+            .text_size(px(size::CAPTION))
+            .text_color(c(color::TEXT_TERTIARY))
+            .child(key.to_uppercase()),
+    )
+}
+
+/// A menu row that can't run now: greyed, no click, the reason in its tooltip.
+pub(super) fn menu_disabled(
+    id: &'static str,
+    icon_name: &'static str,
+    label: String,
+    why: &'static str,
+) -> gpui::AnyElement {
+    div()
+        .id(id)
+        .h(px(28.0))
+        .px_2()
+        .mx_1()
+        .flex()
+        .items_center()
+        .gap_2()
+        .rounded(px(size::R_MD))
+        .text_size(px(size::UI_TEXT))
+        .text_color(c(color::TEXT_TERTIARY))
+        .tooltip(crate::files_panel::tip(format!("{why}."), &[]))
+        .child(icon(icon_name, 14.0, color::TEXT_TERTIARY))
+        .child(label)
+        .into_any_element()
+}
+
+/// The selection is one folder and nothing else (the sheet then says "… and its N sessions").
+fn sessions_only_in(folders: &[Vec<String>], ids: &[String], store: &Store) -> bool {
+    folders.len() == 1
+        && ids.iter().all(|id| {
+            store
+                .get(id)
+                .is_some_and(|e| e.folder.starts_with(&folders[0]))
+        })
 }

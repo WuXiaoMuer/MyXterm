@@ -790,6 +790,13 @@ impl TextInput {
         cx.emit(InputEvent::Changed);
         cx.notify();
     }
+
+    /// Selects the whole text (an inline rename starts with the old name selected).
+    pub fn select_whole(&mut self, cx: &mut Context<Self>) {
+        self.selected_range = 0..self.content.len();
+        self.selection_reversed = false;
+        cx.notify();
+    }
 }
 
 impl Render for TextInput {

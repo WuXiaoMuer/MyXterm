@@ -255,7 +255,6 @@ impl ImportSource {
 struct ContextMenu {
     target: MenuTarget,
     at: gpui::Point<gpui::Pixels>,
-    confirm_delete: bool,
 }
 
 pub struct Workspace {
@@ -295,7 +294,6 @@ pub struct Workspace {
     /// A single live pane of a split tab waiting for "close anyway?".
     pending_pane: Option<Entity<TerminalView>>,
     menu: Option<ContextMenu>,
-    rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
     quick: Option<QuickConnectBox>,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
@@ -304,6 +302,10 @@ pub struct Workspace {
     info: Option<String>,
     toasts: Vec<toasts::Toast>,
     toast_seq: u64,
+    /// The toast under the pointer (its timer waits).
+    toast_hover: Option<u64>,
+    /// Saved sessions deleted while open in a tab: the tab keeps their identity (environment, PROD guards).
+    detached: Vec<Entry>,
     /// Demo mode (invented inventory): shown as a DEMO plate in the status bar.
     demo: bool,
     focus: FocusHandle,
@@ -423,20 +425,28 @@ impl Workspace {
             .max_len(256)
         });
         let settings = crate::app_settings::load();
-        let (store, banner) =
-            match myxterm_sessions::data_dir().map(|d| Store::load(d.join("sessions.toml"))) {
-                Some(Ok(s)) => (Some(s), None),
-                Some(Err(e)) => (
-                    None,
-                    Some(format!(
-                        "Saved sessions couldn't be read ({e}); the file was left untouched."
-                    )),
-                ),
-                None => (
-                    None,
-                    Some("No home directory: saved sessions are unavailable.".into()),
-                ),
-            };
+        let (store, banner) = match myxterm_sessions::data_dir()
+            .map(|d| Store::load(d.join("sessions.toml")))
+        {
+            Some(Ok(s)) => {
+                // SESSION_TREE_R1 §1.1: a newer file is shown, never written.
+                let note = s.read_only().then(|| {
+                        "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
+                            .to_string()
+                    });
+                (Some(s), note)
+            }
+            Some(Err(e)) => (
+                None,
+                Some(format!(
+                    "Saved sessions couldn't be read ({e}); the file was left untouched."
+                )),
+            ),
+            None => (
+                None,
+                Some("No home directory: saved sessions are unavailable.".into()),
+            ),
+        };
         // Demo mode (DES-004 §5.10): invented inventory in a throw-away store; real sessions are not loaded.
         let demo = std::env::var_os("MYXTERM_DEMO").is_some();
         let (store, banner) = if demo {
@@ -472,13 +482,14 @@ impl Workspace {
             close_on_confirm: false,
             pending_pane: None,
             menu: None,
-            rename: None,
             active: 0,
             quick: None,
             banner,
             info: None,
             toasts: Vec::new(),
             toast_seq: 0,
+            toast_hover: None,
+            detached: Vec::new(),
             demo,
             focus: cx.focus_handle(),
             sidebar_open: true,
@@ -1935,6 +1946,7 @@ impl Workspace {
             .as_ref()
             .and_then(|s| s.entries().iter().find(|e| e.id == id))
             .or_else(|| self.imported.iter().find(|e| e.id == id))
+            .or_else(|| self.detached.iter().find(|e| e.id == id))
     }
 
     /// The environment of a saved session id (none for local panes and unsaved tabs).
@@ -2008,18 +2020,47 @@ impl Workspace {
                     )
                     .child(
                         div()
-                            .id("sidebar-new")
-                            .size(px(24.0))
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .rounded(px(size::R_SM))
-                            .cursor_pointer()
-                            .hover(|s| s.bg(c(color::HOVER)))
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                ws.open_editor(None, Vec::new(), window, cx)
-                            }))
-                            .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
+                            .gap_1()
+                            .child(
+                                div()
+                                    .id("sidebar-new-folder")
+                                    .size(px(24.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(size::R_SM))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .tooltip(crate::files_panel::tip(
+                                        "New folder",
+                                        if crate::platform::IS_MAC {
+                                            &["⌘", "⇧", "N"]
+                                        } else {
+                                            &["Ctrl", "Shift", "N"]
+                                        },
+                                    ))
+                                    .on_click(cx.listener(|ws, _, window, cx| {
+                                        ws.start_new_folder(None, window, cx)
+                                    }))
+                                    .child(icon("folder-plus", 16.0, color::TEXT_SECONDARY)),
+                            )
+                            .child(
+                                div()
+                                    .id("sidebar-new")
+                                    .size(px(24.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(size::R_SM))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .on_click(cx.listener(|ws, _, window, cx| {
+                                        ws.open_editor(None, Vec::new(), window, cx)
+                                    }))
+                                    .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
+                            ),
                     ),
             )
             .child(
@@ -2652,6 +2693,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &NewSession, window, cx| {
                 ws.open_editor(None, Vec::new(), window, cx)
             }))
+            .on_action(
+                cx.listener(|ws, _: &NewFolder, window, cx| ws.start_new_folder(None, window, cx)),
+            )
             .children(bar)
             .child(
                 div()
@@ -2692,7 +2736,6 @@ impl Render for Workspace {
             .children(edges)
             .when_some(self.quick_box(cx), |d, q| d.child(q))
             .when_some(self.editor.clone(), |d, e| d.child(e))
-            .when_some(self.rename_box(cx), |d, r| d.child(r))
             .when_some(self.close_box(cx), |d, b| d.child(b))
             .children(self.tree_confirm_box(cx))
             .when_some(self.palette_box(cx), |d, b| d.child(b))
@@ -4037,26 +4080,6 @@ impl Workspace {
         cx.notify();
     }
 
-    fn move_session(&mut self, id: &str, folder: &[String], cx: &mut Context<Self>) {
-        if let Some(store) = self.store.as_mut() {
-            match store.move_to(&[id.to_string()], folder) {
-                Ok(n) if n > 0 => {
-                    self.info = Some(format!(
-                        "Moved to {}.",
-                        if folder.is_empty() {
-                            "the top level".to_string()
-                        } else {
-                            folder.join(" / ")
-                        }
-                    ))
-                }
-                Ok(_) => {}
-                Err(e) => self.banner = Some(format!("Couldn't move the session: {e}")),
-            }
-        }
-        cx.notify();
-    }
-
     fn toggle_favorite(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(store) = self.store.as_mut()
             && let Some(mut e) = store.get(id).cloned()
@@ -4212,11 +4235,7 @@ impl Workspace {
         at: gpui::Point<gpui::Pixels>,
         cx: &mut Context<Self>,
     ) {
-        self.menu = Some(ContextMenu {
-            target,
-            at,
-            confirm_delete: false,
-        });
+        self.menu = Some(ContextMenu { target, at });
         cx.notify();
     }
 
@@ -4290,31 +4309,44 @@ impl Workspace {
                 let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
                 items = items
                     .child(
-                        Self::menu_item("m-connect", "plug", "Connect".into(), false).on_click(
-                            cx.listener(move |ws, _, window, cx| {
-                                ws.menu = None;
-                                ws.open_entry(&e1, false, window, cx);
-                            }),
-                        ),
+                        sidebar_tree::with_access_key(
+                            Self::menu_item("m-connect", "plug", "Connect".into(), false),
+                            "c",
+                        )
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.open_entry(&e1, false, window, cx);
+                        })),
                     )
                     .child(
-                        Self::menu_item("m-new-tab", "plus", "Connect in a new tab".into(), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
-                                ws.menu = None;
-                                ws.open_entry(&e2, true, window, cx);
-                            })),
+                        sidebar_tree::with_access_key(
+                            Self::menu_item(
+                                "m-new-tab",
+                                "plus",
+                                "Connect in a new tab".into(),
+                                false,
+                            ),
+                            "t",
+                        )
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.open_entry(&e2, true, window, cx);
+                        })),
                     )
                     .child(sep())
                     .child(
-                        Self::menu_item(
-                            "m-edit",
-                            "gear",
-                            if read_only {
-                                "Copy to saved sessions…".into()
-                            } else {
-                                "Edit…".into()
-                            },
-                            false,
+                        sidebar_tree::with_access_key(
+                            Self::menu_item(
+                                "m-edit",
+                                "gear",
+                                if read_only {
+                                    "Copy to saved sessions…".into()
+                                } else {
+                                    "Edit…".into()
+                                },
+                                false,
+                            ),
+                            "e",
                         )
                         .on_click({
                             let id = id.clone();
@@ -4335,7 +4367,7 @@ impl Workspace {
                     );
                 }
                 if !read_only {
-                    let (id1, id2, id3) = (id.clone(), id.clone(), id.clone());
+                    let (id1, id2, id3, id4) = (id.clone(), id.clone(), id.clone(), id.clone());
                     let fav = e.favorite;
                     items = items.child(
                         Self::menu_item(
@@ -4372,40 +4404,38 @@ impl Workspace {
                             ),
                         )
                         .child(sep())
-                        .child(
-                            Self::menu_item(
-                                "m-delete",
-                                "close",
-                                if m.confirm_delete {
-                                    format!("Click again to delete \u{201c}{}\u{201d}", e.name)
-                                } else {
-                                    "Delete…".into()
-                                },
-                                true,
+                        .child(match self.tree_lock_reason() {
+                            Some(why) => sidebar_tree::menu_disabled(
+                                "m-rename",
+                                "gear",
+                                "Rename".into(),
+                                why,
+                            ),
+                            None => sidebar_tree::with_access_key(
+                                Self::menu_item("m-rename", "gear", "Rename".into(), false),
+                                "r",
                             )
-                            .on_click(cx.listener(
-                                move |ws, _, _, cx| {
-                                    let confirmed =
-                                        ws.menu.as_ref().is_some_and(|m| m.confirm_delete);
-                                    if !confirmed {
-                                        if let Some(m) = ws.menu.as_mut() {
-                                            m.confirm_delete = true;
-                                        }
-                                    } else {
-                                        ws.menu = None;
-                                        if let Some(store) = ws.store.as_mut()
-                                            && let Err(e) = store.remove(&id2)
-                                        {
-                                            ws.banner = Some(format!("Couldn't delete: {e}"));
-                                        }
-                                        if ws.selected.as_deref() == Some(id2.as_str()) {
-                                            ws.selected = None;
-                                        }
-                                    }
-                                    cx.notify();
-                                },
-                            )),
-                        );
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.session_menu_key(&id4, "r", window, cx);
+                            }))
+                            .into_any_element(),
+                        })
+                        .child(match self.tree_lock_reason() {
+                            Some(why) => sidebar_tree::menu_disabled(
+                                "m-delete",
+                                "trash",
+                                "Delete…".into(),
+                                why,
+                            ),
+                            None => sidebar_tree::with_access_key(
+                                Self::menu_item("m-delete", "trash", "Delete…".into(), true),
+                                "d",
+                            )
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.session_menu_key(&id2, "d", window, cx);
+                            }))
+                            .into_any_element(),
+                        });
                 }
             }
             MenuTarget::Tab(ti) => {
@@ -4663,89 +4693,7 @@ impl Workspace {
                     );
             }
             MenuTarget::Folder(path) => {
-                let n = self.store.as_ref().map_or(0, |s| s.in_folder(path).len());
-                let (p1, p2, p3, p4) = (path.clone(), path.clone(), path.clone(), path.clone());
-                items = items
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .text_size(px(size::CAPTION))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(format!(
-                                "{} · {n} session{}",
-                                path.join(" / "),
-                                if n == 1 { "" } else { "s" }
-                            )),
-                    )
-                    .child(
-                        Self::menu_item("f-new", "plus", "New session here…".into(), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
-                                ws.open_editor(None, p1.clone(), window, cx)
-                            })),
-                    )
-                    .child(
-                        Self::menu_item("f-open", "plug", format!("Open all ({n})"), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
-                                ws.menu = None;
-                                ws.open_folder_all(&p2, window, cx);
-                            })),
-                    )
-                    .child(
-                        Self::menu_item("f-rename", "gear", "Rename…".into(), false).on_click(
-                            cx.listener(move |ws, _, window, cx| {
-                                ws.menu = None;
-                                let name = p3.last().cloned().unwrap_or_default();
-                                let input = cx
-                                    .new(|cx| TextInput::new("folder name", &name, cx).max_len(64));
-                                window.focus(&input.focus_handle(cx), cx);
-                                ws.rename = Some((p3.clone(), input));
-                                cx.notify();
-                            }),
-                        ),
-                    )
-                    .child(sep())
-                    .child(
-                        Self::menu_item(
-                            "f-remove",
-                            "close",
-                            if m.confirm_delete {
-                                "Click again: sessions move up one level".into()
-                            } else {
-                                "Remove folder (keep sessions)…".into()
-                            },
-                            true,
-                        )
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            let confirmed = ws.menu.as_ref().is_some_and(|m| m.confirm_delete);
-                            if !confirmed {
-                                if let Some(m) = ws.menu.as_mut() {
-                                    m.confirm_delete = true;
-                                }
-                            } else {
-                                ws.menu = None;
-                                if let Some(store) = ws.store.as_mut() {
-                                    let parent = p4[..p4.len().saturating_sub(1)].to_vec();
-                                    let ids = store.in_folder(&p4);
-                                    // Sub-folders keep their structure under the parent.
-                                    let mut moved = 0;
-                                    for id in ids {
-                                        if let Some(mut e) = store.get(&id).cloned() {
-                                            let rest = e.folder[p4.len()..].to_vec();
-                                            e.folder = parent.iter().cloned().chain(rest).collect();
-                                            if store.update(e).is_ok() {
-                                                moved += 1;
-                                            }
-                                        }
-                                    }
-                                    ws.info = Some(format!(
-                                        "Folder removed; {moved} session(s) moved up one level."
-                                    ));
-                                }
-                            }
-                            cx.notify();
-                        })),
-                    );
+                items = self.folder_menu_items(items, path, cx);
             }
         }
         Some(
@@ -4756,72 +4704,6 @@ impl Workspace {
                     .child(items),
             )
             .with_priority(1),
-        )
-    }
-
-    fn rename_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let (path, input) = self.rename.as_ref()?;
-        Some(
-            div()
-                .absolute()
-                .inset_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(theme::scrim())
-                .occlude()
-                .child(
-                    div()
-                        .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
-                            match ev.keystroke.key.as_str() {
-                                "escape" => {
-                                    ws.rename = None;
-                                    ws.activate(ws.active, window, cx);
-                                }
-                                "enter" => {
-                                    if let Some((path, input)) = ws.rename.take() {
-                                        let name = input.read(cx).text();
-                                        if let Some(store) = ws.store.as_mut() {
-                                            match store.rename_folder(&path, &name) {
-                                                Err(e) => {
-                                                    ws.banner = Some(format!(
-                                                        "Couldn't rename the folder: {e}"
-                                                    ))
-                                                }
-                                                Ok(_) => ws.folder_renamed(&path, name.trim()),
-                                            }
-                                        }
-                                    }
-                                    ws.activate(ws.active, window, cx);
-                                }
-                                _ => return,
-                            }
-                            cx.stop_propagation();
-                        }))
-                        .w(px(380.0))
-                        .max_w(gpui::relative(0.92))
-                        .p_4()
-                        .bg(c(color::SURFACE))
-                        .border_1()
-                        .border_color(c(color::BORDER))
-                        .rounded(px(size::R_XL))
-                        .shadow(theme::elevation(3))
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(
-                            div()
-                                .text_size(px(14.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(color::TEXT))
-                                .child(format!(
-                                    "Rename folder \u{201c}{}\u{201d}",
-                                    path.join(" / ")
-                                )),
-                        )
-                        .child(input.clone())
-                        .child(hint(&["↩"], "rename   ·   esc cancel")),
-                ),
         )
     }
 }

@@ -880,6 +880,29 @@ impl Store {
                     return invalid("That folder no longer exists.");
                 }
                 let at = path.len() - 1;
+                // A sub-folder that would land next to a same-named sibling is refused, never merged (R1 §1.5).
+                let parent = &path[..at];
+                let children: std::collections::BTreeSet<&String> = self
+                    .folders
+                    .iter()
+                    .chain(self.entries.iter().map(|e| &e.folder))
+                    .filter(|p| p.len() > path.len() && p.starts_with(&path))
+                    .map(|p| &p[path.len()])
+                    .collect();
+                for child in children {
+                    let mut target = parent.to_vec();
+                    target.push(child.clone());
+                    if self.folder_exists(&target) {
+                        let at_name = if parent.is_empty() {
+                            "The top level".to_string()
+                        } else {
+                            parent.join(" / ")
+                        };
+                        return Err(Error::Invalid(format!(
+                            "{at_name} already has a folder named \"{child}\"; rename one of them first."
+                        )));
+                    }
+                }
                 for e in &mut self.entries {
                     if e.folder.starts_with(&path) {
                         e.folder.remove(at);
@@ -1245,6 +1268,21 @@ mod tests {
         assert_eq!(s.entries().len(), 2);
         s.undo(undo).expect("undo");
         assert_eq!(s.entries(), &original[..]);
+    }
+
+    #[test]
+    fn ungroup_refuses_to_merge_a_sub_folder_into_a_same_named_sibling() {
+        let mut s = store_with(
+            "folders-ungroup-clash",
+            &[("a", &["DC", "Fw"], None), ("b", &["Fw"], None)],
+        );
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        let r = s.apply(Op::Ungroup(path(&["DC"])));
+        assert!(
+            matches!(&r, Err(Error::Invalid(m)) if m.contains("Fw")),
+            "{r:?}"
+        );
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
     }
 
     #[test]
