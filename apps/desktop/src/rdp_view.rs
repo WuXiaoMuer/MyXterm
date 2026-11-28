@@ -403,6 +403,8 @@ enum Phase {
     Ended {
         text: String,
         error: bool,
+        /// A plain-language line shown above `text` (then collapsed under "Details"), e.g. wrong credentials.
+        summary: Option<String>,
     },
 }
 
@@ -451,6 +453,8 @@ pub struct RdpView {
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
     /// next Connect: (text, is an error).
     notice: Option<(String, bool)>,
+    /// The ended card's raw error is expanded ("Details").
+    details_open: bool,
     wheel: Wheel,
     buttons: u8,
     remote: (u16, u16),
@@ -540,6 +544,7 @@ impl RdpView {
             keyboard: Keyboard::new(),
             marked: None,
             notice: None,
+            details_open: false,
             wheel: Wheel::default(),
             buttons: 0,
             remote: (0, 0),
@@ -710,6 +715,7 @@ impl RdpView {
                     myxterm_rdp::ENGINE_NAME
                 ),
                 error: true,
+                summary: None,
             };
             cx.notify();
             return;
@@ -783,6 +789,7 @@ impl RdpView {
                 self.phase = Phase::Ended {
                     text: format!("Couldn't start the RDP engine: {e}"),
                     error: true,
+                    summary: None,
                 };
             }
         }
@@ -876,7 +883,11 @@ impl RdpView {
     /// Ends the attempt: the helper is killed, a pending keychain read dropped, the gate replaced (stale reads lose).
     fn vault_failed(&mut self, text: String, cx: &mut Context<Self>) {
         self.end_attempt();
-        self.phase = Phase::Ended { text, error: true };
+        self.phase = Phase::Ended {
+            text,
+            error: true,
+            summary: None,
+        };
         cx.notify();
     }
 
@@ -1014,6 +1025,8 @@ impl RdpView {
                 }
                 Update::Event(Event::Failed { kind, message }) => {
                     let mut text = myxterm_rdp::fail_text(kind, &message);
+                    let mut summary =
+                        myxterm_rdp::friendly_failure(kind, &message).map(str::to_string);
                     // A rejected stored secret is never sent again by itself: it is marked rejected (the vault
                     // refuses to release it until it is updated in Credentials) and the card asks for a password.
                     if self.gate.rejected()
@@ -1022,12 +1035,22 @@ impl RdpView {
                     {
                         crate::ssh_tab::mark_rejected(id);
                         self.use_credential = false;
-                        text.push_str(&format!(
+                        let note = format!(
                             " The server rejected the saved credential \u{201c}{label}\u{201d}: it won't be \
                              used again until you update it in Credentials. Reconnect to type the password."
-                        ));
+                        );
+                        // Guidance stays visible: with the plain line, outside the collapsed details.
+                        match &mut summary {
+                            Some(s) => s.push_str(&note),
+                            None => text.push_str(&note),
+                        }
                     }
-                    self.phase = Phase::Ended { text, error: true }
+                    self.details_open = false;
+                    self.phase = Phase::Ended {
+                        text,
+                        error: true,
+                        summary,
+                    }
                 }
                 Update::Event(Event::Closed { reason }) => {
                     self.phase = Phase::Ended {
@@ -1037,6 +1060,7 @@ impl RdpView {
                             format!("Disconnected: {reason}.")
                         },
                         error: false,
+                        summary: None,
                     }
                 }
                 Update::Event(Event::ResizeUnavailable) => self.resize_unavailable = true,
@@ -1046,6 +1070,7 @@ impl RdpView {
                         self.phase = Phase::Ended {
                             text: why.clone().unwrap_or_else(|| "Disconnected.".into()),
                             error: why.is_some(),
+                            summary: None,
                         };
                     }
                     self.client = None;
@@ -1729,39 +1754,72 @@ impl RdpView {
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
     }
 
-    fn ended_card(&self, text: &str, error: bool, cx: &mut Context<Self>) -> gpui::Div {
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(Self::note(
-                text.to_string(),
-                if error {
-                    color::ERROR
-                } else {
-                    color::TEXT_SECONDARY
-                },
-            ))
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
+    fn ended_card(
+        &self,
+        text: &str,
+        error: bool,
+        summary: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let col = if error {
+            color::ERROR
+        } else {
+            color::TEXT_SECONDARY
+        };
+        let mut body = div().flex().flex_col().gap_2();
+        body = match summary {
+            None => body.child(Self::note(text.to_string(), col)),
+            Some(s) => {
+                let open = self.details_open;
+                body.child(Self::note(s.to_string(), col))
                     .child(
-                        crate::workspace::Workspace::button(
-                            "rdp-reconnect",
-                            "refresh",
-                            "Reconnect",
-                            true,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            // Back to the card: credentials are asked again (none were kept).
-                            this.phase = Phase::Card;
-                            this.card_error = None;
-                            cx.notify();
-                        })),
+                        crate::workspace::focusable(div().id("rdp-details"))
+                            .role(Role::Button)
+                            .aria_label(if open { "Hide details" } else { "Details" })
+                            .aria_expanded(open)
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .w_full()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.details_open = !this.details_open;
+                                cx.notify();
+                            }))
+                            .child(if open {
+                                "\u{25be} Details"
+                            } else {
+                                "\u{25b8} Details"
+                            }),
                     )
-                    .child(self.system_client_button(cx)),
-            );
+                    .when(open, |d| {
+                        d.child(Self::note(text.to_string(), color::TEXT_TERTIARY))
+                    })
+            }
+        };
+        let body = body.child(
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    crate::workspace::Workspace::button(
+                        "rdp-reconnect",
+                        "refresh",
+                        "Reconnect",
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        // Back to the card: credentials are asked again (none were kept).
+                        this.phase = Phase::Card;
+                        this.card_error = None;
+                        cx.notify();
+                    })),
+                )
+                .child(self.system_client_button(cx)),
+        );
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
     }
 }
@@ -1855,7 +1913,11 @@ impl Render for RdpView {
             Phase::Connecting(s) => Some(self.connecting_card(*s, cx)),
             Phase::Trust(info) => Some(self.trust_card(info, cx)),
             Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
-            Phase::Ended { text, error } => Some(self.ended_card(text, *error, cx)),
+            Phase::Ended {
+                text,
+                error,
+                summary,
+            } => Some(self.ended_card(text, *error, summary.as_deref(), cx)),
         };
 
         div()

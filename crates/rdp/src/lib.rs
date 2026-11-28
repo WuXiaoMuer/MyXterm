@@ -34,6 +34,28 @@ pub use sequence::Sequence;
 /// Scope of RDP pins in the shared pin file (`myxterm_tlstrust::pins`).
 pub const PIN_SCOPE: &str = "rdp";
 
+/// The plain-language line a card shows above the raw error, when the failure has a well-known cause. NTSTATUS
+/// codes from CredSSP: logon failure, wrong password, no such user all mean "wrong user name or password" to the
+/// user (the server doesn't say which, on purpose).
+pub fn friendly_failure(kind: FailKind, detail: &str) -> Option<&'static str> {
+    if kind != FailKind::Authentication {
+        return None;
+    }
+    let d = detail.to_ascii_lowercase();
+    const WRONG_CREDENTIALS: &[&str] = &[
+        "status_logon_failure",
+        "0xc000006d",
+        "status_wrong_password",
+        "0xc000006a",
+        "status_no_such_user",
+        "0xc0000064",
+    ];
+    WRONG_CREDENTIALS
+        .iter()
+        .any(|code| d.contains(code))
+        .then_some("Wrong user name or password. Check the keyboard layout and Caps Lock.")
+}
+
 /// The error text a card shows for a typed failure.
 pub fn fail_text(kind: FailKind, detail: &str) -> String {
     let head = match kind {
@@ -55,5 +77,57 @@ pub fn fail_text(kind: FailKind, detail: &str) -> String {
         format!("{head}.")
     } else {
         format!("{head}: {detail}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WRONG: &str = "Wrong user name or password. Check the keyboard layout and Caps Lock.";
+
+    #[test]
+    fn wrong_credentials_get_a_plain_line() {
+        // The owner's failure, as the engine reports it.
+        let detail = "[CredSSP] server error: STATUS_LOGON_FAILURE [0xc000006d]";
+        assert_eq!(
+            friendly_failure(FailKind::Authentication, detail),
+            Some(WRONG)
+        );
+        assert_eq!(
+            fail_text(FailKind::Authentication, detail),
+            format!("Sign-in failed: {detail}")
+        );
+        // The code alone, other spellings and the sibling statuses.
+        for d in [
+            "error 0xC000006D",
+            "status_logon_failure",
+            "STATUS_WRONG_PASSWORD [0xc000006a]",
+            "STATUS_NO_SUCH_USER",
+        ] {
+            assert_eq!(
+                friendly_failure(FailKind::Authentication, d),
+                Some(WRONG),
+                "{d}"
+            );
+        }
+    }
+
+    #[test]
+    fn other_failures_keep_only_their_own_text() {
+        // Locked or expired accounts are not "wrong password": no misleading hint.
+        for d in [
+            "STATUS_ACCOUNT_LOCKED_OUT [0xc0000234]",
+            "STATUS_PASSWORD_EXPIRED [0xc0000071]",
+            "access denied",
+            "",
+        ] {
+            assert_eq!(friendly_failure(FailKind::Authentication, d), None, "{d}");
+        }
+        // The same words under another kind (a network error quoting a code) are not a sign-in verdict.
+        assert_eq!(
+            friendly_failure(FailKind::Network, "STATUS_LOGON_FAILURE"),
+            None
+        );
     }
 }

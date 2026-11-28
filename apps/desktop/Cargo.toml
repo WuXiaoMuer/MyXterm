@@ -30,6 +30,8 @@ myxterm-highlight = { path = "../../crates/highlight" }
 # separate myxterm-rdp-engine executable, never linked here (RDP_EMBED_R1 B1).
 myxterm-rdp = { path = "../../crates/rdp" }
 myxterm-tlstrust = { path = "../../crates/tlstrust" }
+# The keyboard input source for the password-field hint (the OS calls and their unsafe live in that crate).
+myxterm-kbd-probe = { path = "../../crates/kbd-probe" }
 # Only to wrap BGRA tiles of a remote desktop as GPUI images (already in the graph through GPUI; no codecs).
 image = { version = "0.25", default-features = false }
 # Only the queue types between the auth broker and the pane (runtime-agnostic channels).

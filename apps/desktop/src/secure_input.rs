@@ -11,13 +11,23 @@
 //! - the value leaves only through [`SecureInput::take_secret`], which moves it into an engine [`Secret`] and wipes
 //!   the buffer.
 //!
+//! - while focused, a hint under the field says when the keyboard input source is not a Latin layout or Caps Lock
+//!   is on (a password typed in Cyrillic, or in capitals, is rejected by the server); typing is never blocked. The
+//!   input source is read through [`KeyboardProbe`] when the field gains focus and on every key; Caps Lock from the
+//!   window's modifier state.
+//!
 //! Not done yet: macOS secure keyboard entry while focused (EnableSecureEventInput), dead keys and IME composition
 //! (characters that need composition can't be typed here).
 
 use crate::theme::{self, c, color, size};
 use crate::{Copy, Paste};
-use gpui::{App, Context, FocusHandle, Focusable, KeyDownEvent, Window, div, prelude::*, px};
+use gpui::{
+    App, Context, FocusHandle, Focusable, KeyDownEvent, ModifiersChangedEvent, Window, div,
+    prelude::*, px,
+};
+use myxterm_kbd_probe::InputSource;
 use myxterm_ssh::Secret;
+use std::rc::Rc;
 use zeroize::Zeroize;
 
 /// The secret bytes of a field. Plain data, so its wiping is unit-tested without a window.
@@ -117,10 +127,47 @@ impl Drop for SecretBuf {
     }
 }
 
+/// Where the field learns the keyboard input source (a trait so the hint logic is tested without an OS).
+pub trait KeyboardProbe {
+    fn input_source(&self) -> Option<InputSource>;
+}
+
+/// The OS input source (`myxterm-kbd-probe`; `None` on Linux).
+pub struct SystemKeyboard;
+
+impl KeyboardProbe for SystemKeyboard {
+    fn input_source(&self) -> Option<InputSource> {
+        myxterm_kbd_probe::current()
+    }
+}
+
+/// The hint lines under a focused secret field: a non-Latin input source, Caps Lock on. Empty when neither.
+pub fn password_hints(source: Option<&InputSource>, caps_lock: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(s) = source.filter(|s| !s.latin) {
+        let name = if s.name.trim().is_empty() {
+            "not a Latin layout"
+        } else {
+            s.name.trim()
+        };
+        out.push(format!(
+            "Keyboard: {name} \u{2014} passwords usually need a Latin layout"
+        ));
+    }
+    if caps_lock {
+        out.push("Caps Lock is on".to_string());
+    }
+    out
+}
+
 pub struct SecureInput {
     buf: SecretBuf,
     focus: FocusHandle,
     placeholder: &'static str,
+    probe: Rc<dyn KeyboardProbe>,
+    /// The input source as last read (on focus and on every key), for the hint.
+    source: Option<InputSource>,
+    was_focused: bool,
 }
 
 impl Focusable for SecureInput {
@@ -135,7 +182,25 @@ impl SecureInput {
             buf: SecretBuf::new(),
             focus: cx.focus_handle(),
             placeholder,
+            probe: Rc::new(SystemKeyboard),
+            source: None,
+            was_focused: false,
         }
+    }
+
+    fn probe_source(&mut self) {
+        self.source = self.probe.input_source();
+    }
+
+    fn modifiers_changed(
+        &mut self,
+        _: &ModifiersChangedEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Caps Lock (read at render) or a layout switch bound to a modifier.
+        self.probe_source();
+        cx.notify();
     }
 
     /// Whether nothing was typed (the only thing the field tells about its value besides the bullet count).
@@ -164,6 +229,12 @@ impl SecureInput {
     }
 
     fn key_down(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        // A layout switch is seen by the next key (the OS keeps its switch shortcut to itself).
+        let before = self.source.clone();
+        self.probe_source();
+        if self.source != before {
+            cx.notify();
+        }
         let k = &ev.keystroke;
         let m = &k.modifiers;
         let mac = cfg!(target_os = "macos");
@@ -203,17 +274,27 @@ impl SecureInput {
 impl Render for SecureInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus.is_focused(window);
+        if focused && !self.was_focused {
+            self.probe_source();
+        }
+        self.was_focused = focused;
+        let hints = if focused {
+            password_hints(self.source.as_ref(), window.capslock().on)
+        } else {
+            Vec::new()
+        };
         let n = self.buf.chars();
         let shown: String = if self.buf.is_empty() {
             String::new()
         } else {
             "•".repeat(n.min(64))
         };
-        div()
+        let field = div()
             .id("secure-input")
             .key_context("SecureInput")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
+            .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx)))
             .on_action(cx.listener(|_, _: &Copy, _, _| {})) // never copies
             .on_click(cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
@@ -242,7 +323,25 @@ impl Render for SecureInput {
             })
             .when(focused, |d| {
                 d.child(div().w(px(1.5)).h(px(16.0)).bg(c(color::ACCENT)))
-            })
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(field)
+            .children(hints.into_iter().enumerate().map(|(i, h)| {
+                div()
+                    .id(("secure-input-hint", i))
+                    .role(gpui::Role::Status)
+                    .aria_label(h.clone())
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::WARN))
+                    .child(crate::assets::icon("warning", 12.0, color::WARN))
+                    .child(h)
+            }))
     }
 }
 
@@ -259,6 +358,57 @@ mod tests {
             assert!(b.push(ch));
         }
         b
+    }
+
+    struct Fake(Option<InputSource>);
+
+    impl KeyboardProbe for Fake {
+        fn input_source(&self) -> Option<InputSource> {
+            self.0.clone()
+        }
+    }
+
+    fn src(name: &str, latin: bool) -> Option<InputSource> {
+        Some(InputSource {
+            name: name.into(),
+            latin,
+        })
+    }
+
+    #[test]
+    fn hints_name_a_non_latin_layout_and_caps_lock() {
+        let russian = Fake(src("Русская", false));
+        assert_eq!(
+            password_hints(russian.input_source().as_ref(), false),
+            vec!["Keyboard: Русская \u{2014} passwords usually need a Latin layout".to_string()]
+        );
+        assert_eq!(
+            password_hints(russian.input_source().as_ref(), true),
+            vec![
+                "Keyboard: Русская \u{2014} passwords usually need a Latin layout".to_string(),
+                "Caps Lock is on".to_string()
+            ]
+        );
+        // Latin layouts (US, German, French...) and an unknown source: no layout hint.
+        for probe in [
+            Fake(src("U.S.", true)),
+            Fake(src("German", true)),
+            Fake(None),
+        ] {
+            assert!(password_hints(probe.input_source().as_ref(), false).is_empty());
+            assert_eq!(
+                password_hints(probe.input_source().as_ref(), true),
+                vec!["Caps Lock is on".to_string()]
+            );
+        }
+        // A nameless non-Latin source still says why.
+        assert_eq!(
+            password_hints(src(" ", false).as_ref(), false),
+            vec![
+                "Keyboard: not a Latin layout \u{2014} passwords usually need a Latin layout"
+                    .to_string()
+            ]
+        );
     }
 
     #[test]

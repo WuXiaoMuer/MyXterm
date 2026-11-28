@@ -3748,6 +3748,7 @@ dependencies = [
  "jiff",
  "myxterm-files",
  "myxterm-highlight",
+ "myxterm-kbd-probe",
  "myxterm-nettools",
  "myxterm-rdp",
  "myxterm-serial",
@@ -3799,6 +3800,10 @@ version = "0.1.0"
 dependencies = [
  "regex",
 ]
+
+[[package]]
+name = "myxterm-kbd-probe"
+version = "0.1.0"
 
 [[package]]
 name = "myxterm-nettools"
