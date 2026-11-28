@@ -297,20 +297,18 @@ impl Render for SecureInput {
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx)))
             .on_action(cx.listener(|_, _: &Copy, _, _| {})) // never copies
-            .on_click(cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
-            .h(px(28.0))
-            .px_2()
+            // Focus on press, like the text field (a click that ends outside the field still focuses it).
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    cx.notify();
+                }),
+            )
+            .w_full()
             .flex()
             .items_center()
             .gap_1()
-            .rounded(px(5.0))
-            .border_1()
-            .border_color(c(if focused {
-                color::ACCENT
-            } else {
-                color::CONTROL_BORDER
-            }))
-            .bg(c(color::APP))
             .text_size(px(size::UI_TEXT))
             .font_family(theme::MONO_FONT)
             .cursor(gpui::CursorStyle::IBeam)
@@ -324,6 +322,8 @@ impl Render for SecureInput {
             .when(focused, |d| {
                 d.child(div().w(px(1.5)).h(px(16.0)).bg(c(color::ACCENT)))
             });
+        // The same enabled-input box as the text field above it (fill, border, focus ring): never "disabled" grey.
+        let field = crate::text_input::field_box(field, focused, focused);
         div()
             .flex()
             .flex_col()
@@ -339,8 +339,8 @@ impl Render for SecureInput {
                     .gap_1()
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::WARN))
-                    .child(crate::assets::icon("warning", 12.0, color::WARN))
-                    .child(h)
+                    .child(crate::assets::icon("warning", 12.0, color::WARN).flex_none())
+                    .child(div().flex_1().min_w_0().child(h))
             }))
     }
 }
@@ -358,6 +358,28 @@ mod tests {
             assert!(b.push(ch));
         }
         b
+    }
+
+    #[test]
+    fn the_secret_field_has_the_enabled_input_fill_in_every_theme() {
+        use crate::text_input::field_fill;
+        use crate::theme::{Theme, color};
+        // The owner's Windows light-theme report: the password field was the grey inset (the "disabled" look)
+        // while the user-name field above it was white. Both now draw `field_box` with this fill.
+        assert_eq!(field_fill(Theme::Light), color::RAISED);
+        assert_ne!(field_fill(Theme::Light), color::APP);
+        assert_eq!(field_fill(Theme::Dark), color::APP);
+        assert_eq!(field_fill(Theme::HighContrast), color::APP);
+        // And SecureInput draws that box (not a fill of its own).
+        let src = include_str!("secure_input.rs");
+        let start = src.find("impl Render for SecureInput").unwrap();
+        let end = start + src[start..].find("#[cfg(test)]").unwrap();
+        let render = &src[start..end];
+        assert!(render.contains("text_input::field_box(field, focused, focused)"));
+        assert!(
+            !render.contains(&format!("bg(c(color::{}))", "APP")),
+            "no fill of its own in SecureInput's render"
+        );
     }
 
     struct Fake(Option<InputSource>);

@@ -872,36 +872,50 @@ impl Render for TextInput {
 
 impl TextInput {
     fn boxed(&self, d: gpui::Div, focused: bool, ring: bool) -> gpui::Div {
-        d.h(px(30.0))
-            .px(px(10.0))
-            .rounded(px(size::R_MD))
-            .bg(c(if theme::theme() == theme::Theme::Light {
-                color::RAISED
-            } else {
-                color::APP
-            }))
-            .border_1()
-            .border_color(c(if focused {
-                color::ACCENT
-            } else {
-                color::CONTROL_BORDER
-            }))
-            .when(!focused, |d| {
-                d.hover(|s| s.border_color(c(color::TEXT_TERTIARY)))
-            })
-            .when(ring, |d| {
-                d.shadow(vec![gpui::BoxShadow {
-                    color: gpui::Hsla {
-                        a: 0.35,
-                        ..c(color::ACCENT)
-                    },
-                    offset: gpui::point(px(0.0), px(0.0)),
-                    blur_radius: px(0.0),
-                    spread_radius: px(2.0),
-                    inset: false,
-                }])
-            })
+        field_box(d, focused, ring)
     }
+}
+
+/// The fill of an enabled input in a theme (DES-007 §5.6): raised white on Light, the inset on dark themes.
+/// Shared by [`TextInput`] and [`crate::secure_input::SecureInput`] so a password field never looks disabled.
+pub fn field_fill(t: theme::Theme) -> u32 {
+    if t == theme::Theme::Light {
+        color::RAISED
+    } else {
+        color::APP
+    }
+}
+
+/// The box of an enabled single-line input: inset fill, 3:1 border, accent border + soft glow when focused.
+pub fn field_box<E>(d: E, focused: bool, ring: bool) -> E
+where
+    E: Styled + InteractiveElement + gpui::prelude::FluentBuilder,
+{
+    d.h(px(30.0))
+        .px(px(10.0))
+        .rounded(px(size::R_MD))
+        .bg(c(field_fill(theme::theme())))
+        .border_1()
+        .border_color(c(if focused {
+            color::ACCENT
+        } else {
+            color::CONTROL_BORDER
+        }))
+        .when(!focused, |d| {
+            d.hover(|s| s.border_color(c(color::TEXT_TERTIARY)))
+        })
+        .when(ring, |d| {
+            d.shadow(vec![gpui::BoxShadow {
+                color: gpui::Hsla {
+                    a: 0.35,
+                    ..c(color::ACCENT)
+                },
+                offset: gpui::point(px(0.0), px(0.0)),
+                blur_radius: px(0.0),
+                spread_radius: px(2.0),
+                inset: false,
+            }])
+        })
 }
 
 impl Focusable for TextInput {

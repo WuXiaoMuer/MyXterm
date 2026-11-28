@@ -269,7 +269,10 @@ fn checkbox(
                 }),
         )
         .child(
+            // Wraps inside the card (a flex item is as wide as its text unless it may shrink: Segoe UI is wider).
             div()
+                .flex_1()
+                .min_w_0()
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT))
                 .child(text),
@@ -1564,6 +1567,8 @@ impl RdpView {
                     })
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(14.0))
                             .child(title),
@@ -1660,6 +1665,7 @@ impl RdpView {
         body = body.child(
             div()
                 .flex()
+                .flex_wrap()
                 .gap_2()
                 .when(tunnel.is_none(), |d| {
                     d.child(
@@ -1746,6 +1752,7 @@ impl RdpView {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap_2()
                     .child(
                         crate::workspace::Workspace::button(
@@ -1886,9 +1893,19 @@ impl RdpView {
         }));
         let system = self.system_client_button_styled(system_first, cx);
         let body = body.child(if system_first {
-            div().flex().gap_2().child(system).child(reconnect)
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .child(system)
+                .child(reconnect)
         } else {
-            div().flex().gap_2().child(reconnect).child(system)
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .child(reconnect)
+                .child(system)
         });
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
     }
