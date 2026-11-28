@@ -35,6 +35,7 @@ mod terminal_view;
 mod text_input;
 mod theme;
 mod tunnels_view;
+mod updates;
 mod workspace;
 
 use gpui::{
@@ -103,7 +104,9 @@ actions!(
         TreeUndo,
         TreeSelectAll,
         TreeCut,
-        TreePaste
+        TreePaste,
+        OpenUpdates,
+        CheckForUpdates
     ]
 );
 
@@ -218,6 +221,7 @@ fn menus(cx: &mut App) {
     let cmds = palette::commands();
     let mut menus = vec![Menu::new("MyXterm").items([
         MenuItem::action("About MyXterm", OpenAbout),
+        MenuItem::action("Check for Updates…", CheckForUpdates),
         MenuItem::separator(),
         // macOS convention: Settings… (⌘,) lives in the app menu, too (it stays in Tools for the other OSes' menus).
         MenuItem::action("Settings…", OpenSettings),
@@ -266,6 +270,10 @@ fn parse_window_size(v: Option<&str>) -> Option<(f32, f32)> {
 /// Process start, for `MYXTERM_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
 pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
+/// The update notice of this start ("Updated to …", a rollback, a failed swap), handed to the window.
+pub static EARLY_NOTICE: std::sync::Mutex<Option<myxterm_update::boot::Notice>> =
+    std::sync::Mutex::new(None);
+
 fn main() {
     STARTED.get_or_init(std::time::Instant::now);
     // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
@@ -275,6 +283,21 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("{} {} ({})", about::NAME, about::version(), about::commit());
         return;
+    }
+    // The Windows swap helper (UPD-002): a copy of the new executable, run after the app exited. No window.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if args.len() == 3 && args[1] == "--apply-update" {
+        std::process::exit(updates::helper_main(std::path::Path::new(&args[2])));
+    }
+    // Before the session store is read: finish or undo an interrupted update swap, count the new version's starts,
+    // roll back after two failed ones (file reads only, no network).
+    match updates::early_start() {
+        updates::Early::Exit => return,
+        updates::Early::Continue(notice) => {
+            if let Ok(mut n) = EARLY_NOTICE.lock() {
+                *n = notice;
+            }
+        }
     }
     application()
         .with_assets(assets::Assets)
