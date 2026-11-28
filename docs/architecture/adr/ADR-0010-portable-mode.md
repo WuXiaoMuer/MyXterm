@@ -1,4 +1,4 @@
-# ADR-0009: Portable mode and the single data-location resolver
+# ADR-0010: Portable mode and the single data-location resolver
 
 Status: accepted (2026-11-28) · Feature: APP-101 · Related: APP-103 (configurable data location), VAULT-002 (vault file)
 
