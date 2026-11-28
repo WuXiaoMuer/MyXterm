@@ -29,6 +29,7 @@ mod session_editor;
 mod session_log;
 mod session_tree;
 mod shells;
+mod splits;
 mod ssh_tab;
 mod tab_overflow;
 mod terminal_view;
@@ -77,6 +78,11 @@ actions!(
         NextPane,
         PrevPane,
         CycleLayout,
+        ResizePaneLeft,
+        ResizePaneRight,
+        ResizePaneUp,
+        ResizePaneDown,
+        EqualPaneSizes,
         ToggleMultiInput,
         Find,
         OpenCredentials,
@@ -152,6 +158,28 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-d", "alt-shift--"), SplitDown, None),
         KeyBinding::new(k("cmd-]", "alt-]"), NextPane, None),
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
+        // Keyboard resize of splits (APP_REVIEW_R1 #4): moves the focused pane's divider 5 %. Off macOS Alt+Shift+arrows
+        // like Windows Terminal, next to the Alt+Shift split keys (Ctrl+Shift+arrows select words in shells and editors).
+        KeyBinding::new(
+            k("cmd-ctrl-left", "alt-shift-left"),
+            ResizePaneLeft,
+            Some("Terminal"),
+        ),
+        KeyBinding::new(
+            k("cmd-ctrl-right", "alt-shift-right"),
+            ResizePaneRight,
+            Some("Terminal"),
+        ),
+        KeyBinding::new(
+            k("cmd-ctrl-up", "alt-shift-up"),
+            ResizePaneUp,
+            Some("Terminal"),
+        ),
+        KeyBinding::new(
+            k("cmd-ctrl-down", "alt-shift-down"),
+            ResizePaneDown,
+            Some("Terminal"),
+        ),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),

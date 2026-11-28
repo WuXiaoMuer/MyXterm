@@ -276,6 +276,14 @@ pub fn commands() -> Vec<Cmd> {
             CycleLayout
         ),
         c!(
+            "a-size-eq",
+            "Pane",
+            "columns",
+            "Equal pane sizes",
+            "",
+            EqualPaneSizes
+        ),
+        c!(
             "a-next",
             "Pane",
             "chevron-right",

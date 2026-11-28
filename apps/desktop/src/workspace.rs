@@ -9,7 +9,8 @@ use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
 use crate::nettools_view::NettoolsView;
 use crate::session_editor::{EditorEvent, SessionEditor};
-use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
+use crate::splits::Splits;
+use crate::terminal_view::{Identity, PaneAction, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::tunnels_view::TunnelsView;
@@ -36,6 +37,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
 #[path = "command_bar.rs"]
 mod command_bar;
+#[path = "pane_split.rs"]
+mod pane_split;
 #[path = "settings_page.rs"]
 mod settings_page;
 #[path = "sidebar_tree.rs"]
@@ -105,9 +108,52 @@ struct TermTab {
     broadcast: bool,
     /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; UI review R2 B1).
     broadcast_prod: bool,
+    /// Split sizes (APP_REVIEW_R1 #4). In memory with the tab: layouts are not saved yet.
+    splits: Splits,
+    /// The pane area's size in px from the last frame (written at prepaint), for keyboard resize limits and the
+    /// 80-column check.
+    area: std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>,
+    /// The "narrower than 80 columns" note was shown for this tab (UI_SPEC §1: warn once).
+    narrow_warned: bool,
+}
+
+/// Panes per row for `n` panes in `layout`.
+fn layout_cols(layout: Layout, n: usize) -> usize {
+    match layout {
+        Layout::Columns => n,
+        Layout::Rows => 1,
+        Layout::Grid => (n as f32).sqrt().ceil() as usize,
+    }
+    .max(1)
 }
 
 impl TermTab {
+    /// A new tab with one pane.
+    fn single(pane: Pane) -> Self {
+        Self {
+            uid: next_tab_uid(),
+            panes: vec![pane],
+            focused: 0,
+            layout: Layout::Columns,
+            broadcast: false,
+            broadcast_prod: false,
+            splits: Splits::default(),
+            area: Default::default(),
+            narrow_warned: false,
+        }
+    }
+
+    /// Panes per row in the current layout.
+    fn cols(&self) -> usize {
+        layout_cols(self.layout, self.panes.len())
+    }
+
+    /// Makes the split sizes belong to the current arrangement (equal shares if it changed some other way).
+    fn fit_splits(&mut self) {
+        let (cols, n) = (self.cols(), self.panes.len());
+        self.splits.fit(cols, n);
+    }
+
     fn pane(&self) -> &Pane {
         &self.panes[self.focused.min(self.panes.len() - 1)]
     }
@@ -297,6 +343,8 @@ pub struct Workspace {
     close_on_confirm: bool,
     /// A single live pane of a split tab waiting for "close anyway?".
     pending_pane: Option<Entity<TerminalView>>,
+    /// A split divider being dragged (APP_REVIEW_R1 #4); its tab's terminals hold their size until it settles.
+    split_drag: Option<pane_split::SplitDrag>,
     menu: Option<ContextMenu>,
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
@@ -491,6 +539,7 @@ impl Workspace {
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
+            split_drag: None,
             menu: None,
             active: 0,
             banner,
@@ -677,14 +726,7 @@ impl Workspace {
         }
         match self.ssh_pane(target, session, window, cx) {
             Ok(pane) => {
-                self.tabs.push(Tab::Terminal(TermTab {
-                    uid: next_tab_uid(),
-                    panes: vec![pane],
-                    focused: 0,
-                    layout: Layout::Columns,
-                    broadcast: false,
-                    broadcast_prod: false,
-                }));
+                self.tabs.push(Tab::Terminal(TermTab::single(pane)));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -773,14 +815,7 @@ impl Workspace {
         match TerminalView::open_stream(spec, identity, cx) {
             Ok(view) => {
                 let pane = self.wire_pane(view, session, window, cx);
-                self.tabs.push(Tab::Terminal(TermTab {
-                    uid: next_tab_uid(),
-                    panes: vec![pane],
-                    focused: 0,
-                    layout: Layout::Columns,
-                    broadcast: false,
-                    broadcast_prod: false,
-                }));
+                self.tabs.push(Tab::Terminal(TermTab::single(pane)));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -800,14 +835,7 @@ impl Workspace {
     ) {
         match self.new_pane(cmd, identity, session, window, cx) {
             Ok(pane) => {
-                self.tabs.push(Tab::Terminal(TermTab {
-                    uid: next_tab_uid(),
-                    panes: vec![pane],
-                    focused: 0,
-                    layout: Layout::Columns,
-                    broadcast: false,
-                    broadcast_prod: false,
-                }));
+                self.tabs.push(Tab::Terminal(TermTab::single(pane)));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -853,6 +881,7 @@ impl Workspace {
                 TerminalEvent::ReconnectRequested(req) => ws.reconnect_pane(view, req, cx),
                 TerminalEvent::DuplicateRequested => ws.duplicate_pane(view, window, cx),
                 TerminalEvent::Log(t) => ws.tell_log(t.clone(), cx),
+                TerminalEvent::Pane(a) => ws.pane_action(view, *a, window, cx),
             },
         );
         self._subs.push(sub);
@@ -971,7 +1000,12 @@ impl Workspace {
 
     /// Tells every pane of the active tab whether its own typing is mirrored (excluded PROD panes stay local).
     fn sync_broadcast(&mut self, cx: &mut Context<Self>) {
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+        self.sync_broadcast_of(self.active, cx);
+    }
+
+    /// [`Self::sync_broadcast`] for tab `ti`.
+    fn sync_broadcast_of(&mut self, ti: usize, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
             return;
         };
         let flags: Vec<(Entity<TerminalView>, bool)> = t
@@ -1026,17 +1060,11 @@ impl Workspace {
         match made {
             Ok(pane) => {
                 let focus = pane.view.focus_handle(cx);
-                if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
-                    t.panes.insert(t.focused + 1, pane);
-                    t.focused += 1;
-                    t.layout = if t.panes.len() > 2 {
-                        Layout::Grid
-                    } else {
-                        layout
-                    };
-                }
-                // New pane follows the tab's multi-input state (PROD excluded unless included).
-                self.sync_broadcast(cx);
+                let at = match self.tabs.get(self.active) {
+                    Some(Tab::Terminal(t)) => t.focused + 1,
+                    _ => 0,
+                };
+                self.insert_pane(self.active, at, pane, Some(layout), cx);
                 window.focus(&focus, cx);
                 cx.notify();
             }
@@ -1064,6 +1092,7 @@ impl Workspace {
                 Layout::Rows => Layout::Grid,
                 Layout::Grid => Layout::Columns,
             };
+            t.fit_splits();
             cx.notify();
         }
     }
@@ -1431,10 +1460,15 @@ impl Workspace {
             && t.panes.len() > 1
         {
             if let Some(pi) = t.panes.iter().position(|p| &p.view == view) {
+                t.fit_splits();
                 t.panes.remove(pi);
+                let (cols, n) = (t.cols(), t.panes.len());
+                // Its space goes to its neighbour (side by side or stacked); a grid reflows to equal shares.
+                t.splits.remove(pi, cols, n);
                 t.focused = t.focused.min(t.panes.len() - 1);
-                if t.panes.len() < 2 {
-                    t.broadcast = false;
+                (t.broadcast, t.broadcast_prod) =
+                    pane_split::multi_input_after_close(n, t.broadcast, t.broadcast_prod);
+                if !t.broadcast {
                     t.pane().view.update(cx, |v, _| v.set_broadcast(false));
                 }
             }
@@ -1730,18 +1764,15 @@ impl Workspace {
         match self.new_pane(cmd, identity.clone(), session, window, cx) {
             Ok(pane) => {
                 let focus = pane.view.focus_handle(cx);
-                if let Some(Tab::Terminal(t)) = self.tabs.get_mut(pos) {
-                    let at = t
+                let at = match self.tabs.get(pos) {
+                    Some(Tab::Terminal(t)) => t
                         .panes
                         .iter()
                         .position(|p| &p.view == source)
-                        .map_or(t.panes.len(), |i| i + 1);
-                    t.panes.insert(at, pane);
-                    t.focused = at;
-                    if t.panes.len() > 2 {
-                        t.layout = Layout::Grid;
-                    }
-                }
+                        .map_or(t.panes.len(), |i| i + 1),
+                    _ => 0,
+                };
+                self.insert_pane(pos, at, pane, None, cx);
                 window.focus(&focus, cx);
                 cx.notify();
             }
@@ -2773,6 +2804,10 @@ impl Render for Workspace {
                 eprintln!("startup: first render in {:?}", t0.elapsed());
             }
         });
+        // A divider drag that ended where no handler saw the mouse up (or whose tab went away) still settles.
+        if self.split_drag.is_some() && !cx.has_active_drag() {
+            self.settle_split_drag(cx);
+        }
         if let Some(text) = self.info.take() {
             self.push_toast(text, cx);
         }
@@ -2816,19 +2851,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &CloseTab, window, cx| {
                 // Split tab: close the focused pane; otherwise the tab.
                 match ws.tabs.get(ws.active) {
-                    Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
+                    Some(Tab::Terminal(t)) => {
                         let view = t.pane().view.clone();
-                        if view.read(cx).exited() {
-                            ws.close_pane_of(&view, window, cx)
-                        } else {
-                            // A live pane gets the same close guard as a tab.
-                            ws.menu = None;
-                            ws.pending_pane = Some(view);
-                            ws.pending_close = Some(Vec::new());
-                            ws.close_on_confirm = false;
-                            window.focus(&ws.close_focus, cx);
-                            cx.notify();
-                        }
+                        ws.request_close_pane(view, window, cx)
                     }
                     _ => ws.request_close(vec![ws.active], window, cx),
                 }
@@ -2842,6 +2867,21 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &NextPane, window, cx| ws.focus_pane(1, window, cx)))
             .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
             .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
+            .on_action(cx.listener(|ws, _: &ResizePaneLeft, _, cx| {
+                ws.nudge_split(crate::splits::Dir::Left, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ResizePaneRight, _, cx| {
+                ws.nudge_split(crate::splits::Dir::Right, cx)
+            }))
+            .on_action(
+                cx.listener(|ws, _: &ResizePaneUp, _, cx| {
+                    ws.nudge_split(crate::splits::Dir::Up, cx)
+                }),
+            )
+            .on_action(cx.listener(|ws, _: &ResizePaneDown, _, cx| {
+                ws.nudge_split(crate::splits::Dir::Down, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &EqualPaneSizes, _, cx| ws.equal_splits(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
@@ -4710,7 +4750,7 @@ impl Workspace {
             {
                 Some("Needs a terminal tab")
             }
-            "a-layout" | "a-next" | "a-prev" | "a-multi"
+            "a-layout" | "a-size-eq" | "a-next" | "a-prev" | "a-multi"
                 if term.is_none_or(|t| t.panes.len() < 2) =>
             {
                 Some("Needs a split terminal tab (two panes or more)")
@@ -5271,86 +5311,95 @@ impl Workspace {
         if n == 1 && !t.broadcast {
             return t.panes[0].view.clone().into_any_element();
         }
+        let cols = t.cols();
+        let rows = crate::splits::row_count(cols, n);
         let cell = |i: usize, p: &Pane, cx: &mut Context<Self>| {
             let focused = i == t.focused;
             let receives = self.pane_receives(t, p);
             let excluded = t.broadcast && !receives;
             let view = p.view.clone();
-            div()
-                .id(("pane", i))
-                .relative()
-                .flex_1()
-                .min_w_0()
+            let (r, k) = (i / cols, i % cols);
+            let len = crate::splits::row_len(cols, n, r);
+            let edges = pane_split::Edges {
+                left: k > 0,
+                right: k + 1 < len,
+                top: r > 0,
+                bottom: r + 1 < rows,
+            };
+            let d =
+                div()
+                    .id(("pane", i))
+                    .relative()
+                    // APP_REVIEW_R1 #4: the pane's share of its row; basis 0 so the shares alone decide the widths.
+                    .flex_grow(t.splits.width(cols, n, r, k))
+                    .flex_shrink(1.0)
+                    .flex_basis(px(0.0))
+                    .min_w_0()
+                    .min_h_0()
+                    .flex()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
+                            if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ws.active)
+                                && let Some(pi) = t.panes.iter().position(|p| p.view == view)
+                                && t.focused != pi
+                            {
+                                t.focused = pi;
+                                cx.notify();
+                            }
+                        }),
+                    )
+                    .child(p.view.clone())
+                    // Participation (amber) and focus (accent) are separate rings, so focus never disappears. Only with
+                    // multi-input on: otherwise the 1 px divider is the only line between panes.
+                    .when(t.broadcast, |d| {
+                        d.child(div().absolute().inset_0().border_1().border_color(c(
+                            if receives {
+                                color::BROADCAST
+                            } else {
+                                color::SEPARATOR
+                            },
+                        )))
+                    })
+                    // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
+                    // terminal reads as a form field).
+                    .when(focused && n > 1, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(2.0))
+                                .bg(c(color::ACCENT)),
+                        )
+                    })
+                    .when(receives, |d| {
+                        d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
+                            "MULTI-INPUT".into(),
+                            color::BROADCAST,
+                            true,
+                        )))
+                    })
+                    .when(excluded, |d| {
+                        d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
+                            "NOT RECEIVING · PROD".into(),
+                            color::PROD,
+                            false,
+                        )))
+                    });
+            // The divider grab zones go last so they sit above the terminal (and take its clicks there).
+            pane_split::handles(d, t.uid, i, r, k, edges, cx).into_any_element()
+        };
+        let mut grid = self.pane_grid(t, cx);
+        for (r, chunk) in t.panes.chunks(cols).enumerate() {
+            let mut row = div()
+                .flex_grow(t.splits.row(cols, n, r))
+                .flex_shrink(1.0)
+                .flex_basis(px(0.0))
                 .min_h_0()
                 .flex()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
-                        if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ws.active)
-                            && let Some(pi) = t.panes.iter().position(|p| p.view == view)
-                            && t.focused != pi
-                        {
-                            t.focused = pi;
-                            cx.notify();
-                        }
-                    }),
-                )
-                .child(p.view.clone())
-                // Participation (amber) and focus (accent) are separate rings, so focus never disappears.
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .border_1()
-                        .border_color(c(if receives {
-                            color::BROADCAST
-                        } else {
-                            color::SEPARATOR
-                        })),
-                )
-                // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
-                // terminal reads as a form field).
-                .when(focused && n > 1, |d| {
-                    d.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right_0()
-                            .h(px(2.0))
-                            .bg(c(color::ACCENT)),
-                    )
-                })
-                .when(receives, |d| {
-                    d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
-                        "MULTI-INPUT".into(),
-                        color::BROADCAST,
-                        true,
-                    )))
-                })
-                .when(excluded, |d| {
-                    d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
-                        "NOT RECEIVING · PROD".into(),
-                        color::PROD,
-                        false,
-                    )))
-                })
-                .into_any_element()
-        };
-        let cols = match t.layout {
-            Layout::Columns => n,
-            Layout::Rows => 1,
-            Layout::Grid => (n as f32).sqrt().ceil() as usize,
-        }
-        .max(1);
-        let mut grid = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .bg(c(color::SEPARATOR));
-        for (r, chunk) in t.panes.chunks(cols).enumerate() {
-            let mut row = div().flex_1().min_h_0().flex().gap(px(2.0));
+                .gap(px(crate::splits::GAP));
             for (k, p) in chunk.iter().enumerate() {
                 row = row.child(cell(r * cols + k, p, cx));
             }

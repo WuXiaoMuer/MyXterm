@@ -322,7 +322,7 @@ area = "terminal"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3: split right/down (⌘D/⌘⇧D, Alt+Shift+=/- off macOS), up to 9 panes per tab in columns/rows/grid layouts, next/previous pane, click to focus, close focused pane; SSH splits reuse the tab connection (no second login); verified against a lab VM. Not yet: nested trees, directional focus, resize, save/restore."
+notes = "v0.3: split right/down (⌘D/⌘⇧D, Alt+Shift+=/- off macOS), up to 9 panes per tab in columns/rows/grid layouts, next/previous pane, click to focus, close focused pane; SSH splits reuse the tab connection (no second login); verified against a lab VM. 2026-11-28 (APP_REVIEW_R1 #4 #5): resizable splits: a share per row and per pane (in memory per tab; layouts are not saved yet), 1 px divider with a 9 px (columns) / 8 px (rows) grab zone, resize cursor, drag, double-click or Pane > Equal pane sizes to reset, keyboard resize in 5 % steps (⌃⌘ arrows on macOS, Alt+Shift+arrows elsewhere, like Windows Terminal) moving the focused pane's divider; panes never go below 160 × 112 px; a resize that takes a pane below 80 columns says so once per tab (UI_SPEC §1). During a drag the tab's terminals hold their grid and resize once when it settles (one PTY/SSH window change per drag); keyboard steps resize at most once per frame. Splitting gives the new pane half of the split pane (side by side or stacked); closing gives the space to the neighbour; a grid reflow starts equal. Identity strip buttons Split right, Split down, Close pane (20 px, tooltips with shortcuts, same paths as the shortcuts; a live pane gets the close sheet). Fixed: closing down to one pane now also ends a PROD multi-input inclusion, and a new PROD pane never joins multi-input on its own (PROD inclusion ends and must be given again). Unit tests: ratio math, clamping, steps, split/close shares, PROD multi-input rules, close path. Not visually verified (the test build could not be driven: background clicks are refused on the GPUI canvas). Not yet: nested trees, directional focus, save/restore, resize with vim/tmux fixtures (acceptance 3)."
 mobaxterm = "both"
 source = "M05 T5.3"
 acceptance = '''
@@ -566,7 +566,7 @@ tier = "P0"
 status = "partial"
 test_status = "none"
 source = "UI_SPEC §3–4"
-notes = "v0.1: LOCAL/SSH strip with band; no confidence tracking or nested-hop detection yet"
+notes = "v0.1: LOCAL/SSH strip with band; no confidence tracking or nested-hop detection yet. 2026-11-28 (APP_REVIEW_R1 #5): Split right / Split down / Close pane icon buttons (20 px) at the strip's right end; they are left out first when the pane is too narrow for them beside the identity text (which no longer wraps); the strip clips instead of spilling into the next pane."
 acceptance = '''
 1. Every remote pane shows a strip with user@host, hop chain, environment tag and confidence verified/reported/unknown; no setting, preset, chrome level (incl. Focus) or density hides it (enumerated-settings test). [all]
 2. "verified" is shown only for an identity verified by the transport's host-key check; after a nested ssh inside the pane the strip no longer says verified for the new host (ambiguity: exact downgrade rules for reported vs unknown not specified; test checks only "never verified for an unverified host") (REG-026, REG-027). [all]

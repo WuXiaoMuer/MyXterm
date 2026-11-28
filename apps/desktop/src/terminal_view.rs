@@ -135,6 +135,17 @@ pub enum TerminalEvent {
     DuplicateRequested,
     /// Something to tell the user about this pane's session log (a failure is a lasting warning, TERM-014).
     Log(crate::session_log::Tell),
+    /// A pane action from the identity strip (APP_REVIEW_R1 #5), acting on this pane.
+    Pane(PaneAction),
+}
+
+/// The identity strip's pane buttons (APP_REVIEW_R1 #5). The workspace runs them through the same split and close
+/// paths as the shortcuts, so a live pane still gets the close sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaneAction {
+    SplitRight,
+    SplitDown,
+    Close,
 }
 
 /// How [`TerminalView::restart`] starts the pane's next session.
@@ -190,6 +201,9 @@ pub struct TerminalView {
     bar_key_taken: bool,
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
+    /// A split divider is being dragged: the grid keeps its size until the drag settles, so the PTY or SSH channel
+    /// gets one window change instead of one per mouse move (APP_REVIEW_R1 #4).
+    resize_held: bool,
 }
 
 /// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
@@ -321,6 +335,7 @@ impl TerminalView {
             link: Link::default(),
             environment: None,
             bar_key_taken: false,
+            resize_held: false,
             log: None,
         }
     }
@@ -703,10 +718,32 @@ impl TerminalView {
             cell_width: f32::from(cell_w) as u16,
             cell_height: f32::from(line_h) as u16,
         };
-        if new != self.session.size() {
+        if new != self.session.size() && !self.resize_held {
             self.session.resize(new);
             cx.notify();
         }
+    }
+
+    /// Holds the grid at its current size while a split divider is dragged; releasing applies the final size on the
+    /// next frame (one window change per drag, never one per mouse event).
+    pub fn hold_resize(&mut self, hold: bool, cx: &mut Context<Self>) {
+        if self.resize_held != hold {
+            self.resize_held = hold;
+            if !hold {
+                cx.notify();
+            }
+        }
+    }
+
+    /// How many columns this pane would have at `width` px (`None` before its first layout).
+    pub fn cols_at(&self, width: f32) -> Option<u16> {
+        self.bounds?;
+        let cell = f32::from(self.cell.0);
+        if cell <= 0.0 {
+            return None;
+        }
+        let w = (width - 2.0 * f32::from(self.pad.0)).max(0.0);
+        Some(((w / cell) + 1e-3).floor().clamp(0.0, 1000.0) as u16)
     }
 
     fn cell_at(&self, pos: Point<Pixels>) -> (u16, u16) {
@@ -1047,6 +1084,23 @@ impl TerminalView {
         // The reason is on the reconnect bar under the terminal (SSH-012).
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
         let note = self.break_note.clone().filter(|_| !self.exited);
+        // APP_REVIEW_R1 #5: the pane buttons collapse first; the identity text is never squeezed out for them.
+        let content = StripContent {
+            text_chars: text.chars().count(),
+            env: spec.env.is_some(),
+            kind: kind != "LOCAL" && kind != "TELNET",
+            local: kind == "LOCAL",
+            telnet: kind == "TELNET",
+            state: state.is_some(),
+            log: log.map(|(failed, _)| failed),
+            note_chars: note.as_ref().map_or(0, |(n, _)| n.chars().count()),
+            serial: serial_live,
+        };
+        let pane_buttons = self
+            .bounds
+            .is_some_and(|b| pane_buttons_fit(f32::from(b.size.width), &content));
+        // A serial port can only be open once: no split buttons on a serial pane.
+        let can_split = !matches!(self.identity, Identity::Serial { .. });
         div()
             .flex()
             .flex_col()
@@ -1058,6 +1112,7 @@ impl TerminalView {
                     .flex()
                     .items_center()
                     .gap_2()
+                    .overflow_hidden()
                     // R3 T4, APP_REVIEW_R1 #3: which pane has the keyboard is told four ways: the RAISED plane,
                     // primary text, the accent line on top and a keyboard glyph at the right edge. The environment
                     // plate is never dimmed (it is the same filled plate focused or not).
@@ -1078,6 +1133,8 @@ impl TerminalView {
                     })
                     .child(
                         div()
+                            .flex_none()
+                            .whitespace_nowrap()
                             .font_family(theme::MONO_FONT)
                             .text_color(c(if focused {
                                 color::TEXT
@@ -1191,6 +1248,56 @@ impl TerminalView {
                                 ),
                         )
                     })
+                    .when(pane_buttons, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .gap(px(2.0))
+                                .when(can_split, |d| {
+                                    d.child(
+                                        Self::pane_button("pane-split-r", "split-right", focused)
+                                            .tooltip(crate::files_panel::tip(
+                                                "Split right",
+                                                crate::platform::keys(
+                                                    &["⌘", "D"],
+                                                    &["Alt", "Shift", "="],
+                                                ),
+                                            ))
+                                            .on_click(cx.listener(|_, _, _, cx| {
+                                                cx.emit(TerminalEvent::Pane(PaneAction::SplitRight))
+                                            })),
+                                    )
+                                    .child(
+                                        Self::pane_button("pane-split-d", "split-down", focused)
+                                            .tooltip(crate::files_panel::tip(
+                                                "Split down",
+                                                crate::platform::keys(
+                                                    &["⇧", "⌘", "D"],
+                                                    &["Alt", "Shift", "-"],
+                                                ),
+                                            ))
+                                            .on_click(cx.listener(|_, _, _, cx| {
+                                                cx.emit(TerminalEvent::Pane(PaneAction::SplitDown))
+                                            })),
+                                    )
+                                })
+                                .child(
+                                    Self::pane_button("pane-close", "close", focused)
+                                        .tooltip(crate::files_panel::tip(
+                                            "Close pane",
+                                            crate::platform::keys(
+                                                &["⌘", "W"],
+                                                &["Ctrl", "Shift", "W"],
+                                            ),
+                                        ))
+                                        .on_click(cx.listener(|_, _, _, cx| {
+                                            cx.emit(TerminalEvent::Pane(PaneAction::Close))
+                                        })),
+                                ),
+                        )
+                    })
                     // The keyboard-focus glyph: drawn only on the pane that receives keystrokes. Its slot is
                     // always reserved so the strip text never shifts when focus moves.
                     .child(
@@ -1219,6 +1326,34 @@ impl TerminalView {
                     .bg(c(col))
                     .into_any_element(),
             })
+    }
+
+    /// A 20 px icon button for a pane action in the identity strip (APP_REVIEW_R1 #5). Quiet until hovered, so the
+    /// environment plate and the host stay the loudest things on the strip.
+    fn pane_button(
+        id: &'static str,
+        icon: &'static str,
+        focused: bool,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .size(px(PANE_BUTTON))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(size::R_SM))
+            .cursor_pointer()
+            .hover(|s| s.bg(c(color::HOVER)))
+            .child(crate::assets::icon(
+                icon,
+                12.0,
+                if focused {
+                    color::TEXT_SECONDARY
+                } else {
+                    color::TEXT_TERTIARY
+                },
+            ))
     }
 
     /// A small bordered button in the identity strip.
@@ -2035,6 +2170,70 @@ fn paint_text(
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
 }
 
+/// Side of a strip pane button (APP_REVIEW_R1 #5: 20–24 px targets).
+const PANE_BUTTON: f32 = 20.0;
+
+/// What the identity strip shows besides the pane buttons, for deciding whether they fit.
+#[derive(Clone, Copy, Debug, Default)]
+struct StripContent {
+    text_chars: usize,
+    env: bool,
+    kind: bool,
+    local: bool,
+    telnet: bool,
+    state: bool,
+    /// `Some(failed)` while logging.
+    log: Option<bool>,
+    note_chars: usize,
+    serial: bool,
+}
+
+/// Width the strip needs without the pane buttons, in logical px. Estimates from the 12 px UI and mono faces
+/// (JetBrains Mono advances 0.6 em); a little generous so the buttons go before the text could be cut.
+fn strip_needs(s: &StripContent) -> f32 {
+    const CHAR: f32 = 7.3;
+    const GAP: f32 = 8.0;
+    let mut w = 16.0 + 14.0 + s.text_chars as f32 * CHAR;
+    let mut items = 2.0;
+    let mut add = |px_: f32| {
+        w += px_;
+        items += 1.0;
+    };
+    if s.env {
+        add(64.0);
+    }
+    if s.kind {
+        add(48.0);
+    }
+    if s.local {
+        add(52.0);
+    }
+    if s.telnet {
+        add(170.0);
+    }
+    if s.state {
+        add(104.0);
+    }
+    match s.log {
+        Some(false) => add(40.0),
+        Some(true) => add(300.0),
+        None => {}
+    }
+    if s.note_chars > 0 {
+        add(s.note_chars as f32 * 6.8);
+    }
+    if s.serial {
+        add(150.0);
+    }
+    w + items * GAP
+}
+
+/// Whether the split and close buttons fit beside everything else on a strip `width` px wide.
+fn pane_buttons_fit(width: f32, s: &StripContent) -> bool {
+    const BUTTONS: f32 = 3.0 * PANE_BUTTON + 2.0 * 2.0 + 8.0;
+    width >= strip_needs(s) + BUTTONS
+}
+
 /// What the identity strip leads with, and its band (PREMIUM_R3 T1, T3).
 #[derive(Debug, PartialEq)]
 pub(crate) struct StripSpec {
@@ -2080,6 +2279,52 @@ impl StripBand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// APP_REVIEW_R1 #5: in a narrow pane the split and close buttons go first; the identity text always stays.
+    #[test]
+    fn pane_buttons_collapse_before_the_identity_text() {
+        // "admin@fw-edge-01 · built-in SSH (verified)", PROD.
+        let prod_ssh = StripContent {
+            text_chars: 42,
+            env: true,
+            kind: true,
+            ..Default::default()
+        };
+        let needs = strip_needs(&prod_ssh);
+        assert!(needs > 42.0 * 7.0, "the text is counted");
+        assert!(pane_buttons_fit(1200.0, &prod_ssh));
+        assert!(!pane_buttons_fit(needs + 20.0, &prod_ssh));
+        assert!(pane_buttons_fit(
+            needs + 3.0 * PANE_BUTTON + 12.0,
+            &prod_ssh
+        ));
+        // A failed log with its buttons takes more room: the pane buttons yield to it.
+        let failed = StripContent {
+            log: Some(true),
+            ..prod_ssh
+        };
+        assert!(strip_needs(&failed) > needs + 250.0);
+        assert!(!pane_buttons_fit(needs + 100.0, &failed));
+        // Buttons are 20–24 px targets.
+        assert!((20.0..=24.0).contains(&PANE_BUTTON));
+    }
+
+    /// The strip's pane buttons emit pane actions; the workspace runs them through the split and close paths.
+    #[test]
+    fn strip_buttons_are_pane_actions_with_tooltips() {
+        let src = include_str!("terminal_view.rs");
+        let src = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        for (id, action, tip) in [
+            ("pane-split-r", "PaneAction::SplitRight", "\"Split right\""),
+            ("pane-split-d", "PaneAction::SplitDown", "\"Split down\""),
+            ("pane-close", "PaneAction::Close", "\"Close pane\""),
+        ] {
+            let at = src.find(id).unwrap_or_else(|| panic!("{id} is drawn"));
+            let rest = &src[at..at + 900.min(src.len() - at)];
+            assert!(rest.contains(tip), "{id} has its tooltip");
+            assert!(rest.contains(action), "{id} emits {action}");
+        }
+    }
 
     #[test]
     fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {
