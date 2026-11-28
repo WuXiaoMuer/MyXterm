@@ -716,3 +716,6 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link, var(--accent)); text-decoration: underline; cursor: pointer; }
 @media (forced-colors: active) { .consent { border: 2px solid CanvasText; } .linkish { color: LinkText; } }
 @media (max-width: 600px) { .consent { left: 8px; right: 8px; bottom: 8px; } .consent-actions { width: 100%; } .consent .btn { flex: 1 1 0; } }
+/* Directory badges in the home page footer. */
+.footer-badges { margin: 16px 0 0; }
+.footer-badges img { display: block; height: 20px; width: auto; }
