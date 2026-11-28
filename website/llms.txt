@@ -1,0 +1,35 @@
+# MyXterm
+
+> MyXterm is a free, open-source (Apache-2.0) terminal, SSH and SFTP app for network, security and systems engineers, on macOS, Linux and Windows. It always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition. It is pre-alpha.
+
+Status (as of 2026-11-28): pre-alpha · No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon) · Windows and Linux build in CI, not hand-tested. Developer: Pavel Stegnii. Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
+
+The full text of the main pages, as one Markdown file: https://myxterm.org/llms-full.txt
+
+## Product
+
+- [Overview](https://myxterm.org/): MyXterm is a free, open-source terminal, SSH and SFTP workstation for macOS, Linux and Windows, built for network, SRE and security engineers. Pre-alpha: unsigned preview builds or build from source.
+- [Download and build](https://myxterm.org/download): Get MyXterm for Windows, macOS and Linux. Pre-alpha: unsigned preview builds when available, with SHA-256 for every file, or build from source in three commands.
+- [FAQ](https://myxterm.org/faq): Answers about MyXterm: is it free, which platforms it runs on, MobaXterm session import, where passwords are stored, telemetry, and release status.
+- [Comparison with MobaXterm](https://myxterm.org/mobaxterm-alternative): MobaXterm runs on Windows. MyXterm is a free, open-source SSH, SFTP and terminal app that runs natively on macOS, Linux and Windows and imports MobaXterm sessions. A sourced, feature-by-feature comparison; MyXterm is pre-alpha.
+- [SSH and SFTP client for macOS and Linux](https://myxterm.org/ssh-client-mac-linux): MyXterm is a free, open-source SSH and SFTP client and terminal for Mac and Linux (and Windows): jump hosts, tunnels, serial consoles, secrets only in the OS keychain. Pre-alpha.
+- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website sets no cookies and runs no analytics; its only third-party request is to the GitHub Releases API.
+
+## Docs
+
+- [Getting started: build from source](https://myxterm.org/docs/getting-started): How to build and run MyXterm from source on macOS, Linux and Windows: toolchain, dependencies, demo mode, data locations, build profiles.
+- [Features and status](https://myxterm.org/docs/features): What works in MyXterm today, and the status of every one of the 200 tracked features, from features.toml.
+- [Security model](https://myxterm.org/docs/security): MyXterm security principles, production-safety rules and how to report a vulnerability.
+- [Roadmap](https://myxterm.org/docs/roadmap): MyXterm milestones and the v1.0 scope. No version has been released yet; dates are not promised.
+- [Contributing](https://myxterm.org/docs/contributing): How to contribute to MyXterm: ground rules, DCO sign-off, workflow, licensing.
+- [Changelog](https://myxterm.org/docs/changelog): Every notable change to MyXterm, rendered from CHANGELOG.md.
+
+## Optional
+
+- [Development log](https://myxterm.org/news): What landed in MyXterm, day by day, generated from the real git history with a link to every commit.
+- [Releases (read live from GitHub)](https://myxterm.org/releases): Every MyXterm release and preview build, read live from the public GitHub Releases API.
+
+## Source
+
+- [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases
+- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): unsigned preview builds; no signed release yet

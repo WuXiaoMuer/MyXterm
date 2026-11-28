@@ -18,6 +18,12 @@
 /news.xml
   Content-Type: application/atom+xml; charset=utf-8
 
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+
 # Preview deployments (<hash>.<project>.pages.dev) and the default pages.dev name: keep them out of search
 # results so only https://myxterm.org is indexed.
 https://:project.pages.dev/*
