@@ -2,6 +2,21 @@
 
 Last updated: 2026-11-28 (Claude Code session, autonomy grant active).
 
+## 2026-11-28 (evening): R2 leftovers done, VNC verified, owner answers
+Owner answers (ACCESS_STATUS Decisions 15-18): make the repo public to unblock CI (owner flips it; pre-public audit
+recorded), Claude drafts 3 brand marks (`docs/design/logo/preview.html`, recommendation B "Cross"), FTP/FTPS next, a lab VNC
+target (address not in the repo). Done: both host search fields are real TextInputs, segmented grid/list toggle, 38 %
+empty states, status bar prose in the UI font, About copy block on demand, files_panel uses the shared plate/keycap,
+list-view env plates fixed, "Recent" hidden with < 8 hosts; VNC session → Screen Sharing password prompt (lab, owner signs
+in); Files follow a built-in-engine reconnect (unit-tested; **not yet verified on the lab**). Running: FTP protocol-core
+agent (`crates/ftp`, worktree branch). Next exact actions:
+1. When the FTP agent reports: review against FTP_COMMANDER_R1 B1-B4/m1, gate, merge. Then RemoteFs extraction in
+   `crates/files` (zero behaviour change, engine tests unmodified, own commit, Fable B5), then FTP in the Commander.
+2. Verify the reconnect → Files hand-off on a lab VM (built-in engine: `exit`, Reconnect, Files lists again).
+3. Owner picks a brand mark → put it in About, empty Hosts and first run; later the app icon.
+4. Fable round 3 (terminal panes, splits, Files dock, palette, menus, sign-in card); phase C first-run + density.
+5. After the owner makes the repo public: read CI (Windows/Linux), fix anything platform-specific.
+
 ## 2026-11-28 (UI/UX plan: phases A-D)
 Done: phase A (DES-007 leftovers), phase B (Fable R2 `docs/design/fable/PREMIUM_R2.md`: verdict "not premium yet"),
 R2 fixes 1-5, 7, 8 + signature S1 selection line, S2 hop chain, S3 ruled headers, outline/radius debt pass, list view;
