@@ -46,7 +46,7 @@ fn secret_service_stores_reads_and_deletes_a_named_credential() {
     let mut store =
         CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("load index");
 
-    let mut c = Credential::new("ci@ss-test.invalid", Kind::Password);
+    let mut c = Credential::new("ci secret service test", Kind::Password);
     c.username = Some("ci".into());
     c.hosts = vec!["ss-test.invalid".into()];
     let id = store
@@ -72,7 +72,8 @@ fn secret_service_stores_reads_and_deletes_a_named_credential() {
             &Destination {
                 host: "ss-test.invalid",
                 encrypted: false,
-                prod: false
+                prod: false,
+                exact_scope: false,
             }
         ),
         Err(Error::Unencrypted { .. })

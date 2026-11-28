@@ -225,14 +225,13 @@ struct Counting {
 }
 
 impl Vault for Counting {
-    fn release_for(
+    fn release_to(
         &self,
         id: &str,
-        host: &str,
-        prod: bool,
+        to: &myxterm_vault::Destination<'_>,
     ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
         self.reads.fetch_add(1, Ordering::SeqCst);
-        self.inner.release_for(id, host, prod)
+        self.inner.release_to(id, to)
     }
     fn mark_rejected(&self, id: &str) {
         self.inner.mark_rejected(id)
@@ -874,6 +873,7 @@ fn each_hop_signs_in_with_its_own_credential_through_a_jump_host() {
                 label: "jumper".into(),
                 ..plan(&jump_id, Some("jumper"))
             },
+            prod: false,
         }],
         ..SignIn::default()
     };
@@ -1043,4 +1043,126 @@ fn presence_confirmation_gates_the_release() {
         assert!(cards[0].starts_with("confirm hop0"));
     }
     assert_eq!(server.count("auth:password:alice:ok"), 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// REMEMBER_R1 follow-ups: keyboard-interactive lockout loop, second factors, exact scope for jump hops.
+
+#[test]
+fn a_failed_keyboard_interactive_release_is_never_repeated_and_not_marked_rejected() {
+    // The stored password is wrong for this server's single question: it is sent once, the user types the right one,
+    // and the next connection asks instead of sending it again (no lockout loop). It stays usable for `password`.
+    let server = kbd_server(&[("Password: ", RIGHT)], 1);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], CANARY, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log = pane(rx, kbd_answer(&[RIGHT]));
+    connect(&t, broker).expect("typed after the stored one failed");
+    assert_eq!(server.count("kbd:round0:bad"), 1, "stored answer sent once");
+    assert!(!store.lock().unwrap().is_rejected(&id));
+    assert!(
+        log.notes()
+            .iter()
+            .any(|n| n.contains("won't answer such questions again")),
+        "{:?}",
+        log.notes()
+    );
+
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log2 = pane(rx, kbd_answer(&[RIGHT]));
+    connect(&t, broker).expect("second connect");
+    assert_eq!(server.count("kbd:round0:bad"), 1, "never sent again");
+    let cards = log2.cards();
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    assert!(
+        cards[0].contains("isn't used for keyboard-interactive questions again"),
+        "{cards:?}"
+    );
+    assert!(!log.everything().contains(CANARY) && !log2.everything().contains(CANARY));
+}
+
+#[test]
+fn a_question_that_names_a_code_is_never_answered_or_remembered() {
+    let server = kbd_server(&[("Verification code: ", "424242")], 1);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
+    });
+    let sign_in = SignIn {
+        target: Some(plan(&id, None)),
+        remember: vec![slot(&server, "alice", "sess-k")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(counting.clone()));
+    let log = pane(rx, kbd_answer(&["424242"]));
+    connect(&t, broker).expect("code typed");
+    assert_eq!(
+        counting.reads.load(Ordering::SeqCst),
+        0,
+        "the vault was never read"
+    );
+    let cards = log.cards();
+    assert_eq!(cards.len(), 1);
+    assert!(!cards[0].contains("remember:"), "{cards:?}");
+}
+
+#[test]
+fn a_jump_hop_never_gets_a_wildcard_credential() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = target(&server, "alice", known_hosts(dir.path(), &server));
+    t.jumps.push(Hop::new("127.0.0.1", server.port(), "jumper"));
+    let (store, id) = vault(dir.path(), &["127.0.0.*"], RIGHT, Some("jumper"));
+    let sign_in = SignIn {
+        jumps: vec![JumpCredential {
+            host: "127.0.0.1".into(),
+            port: server.port(),
+            user: "jumper".into(),
+            plan: plan(&id, Some("jumper")),
+            prod: false,
+        }],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("typed on both hops");
+    let cards = log.cards();
+    assert_eq!(cards.len(), 2, "{cards:?}");
+    assert!(
+        cards[0].starts_with("password hop0") && cards[0].contains("only through a wildcard"),
+        "{cards:?}"
+    );
+    assert_eq!(server.count("auth:password:jumper:ok"), 1);
+}
+
+#[test]
+fn a_prod_jump_host_never_gets_an_any_host_credential() {
+    // The target isn't PROD, the jump host's own session is: the PROD rule applies to that hop.
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = target(&server, "alice", known_hosts(dir.path(), &server));
+    t.jumps.push(Hop::new("127.0.0.1", server.port(), "jumper"));
+    let (store, id) = vault(dir.path(), &["*"], RIGHT, Some("jumper"));
+    let sign_in = SignIn {
+        jumps: vec![JumpCredential {
+            host: "127.0.0.1".into(),
+            port: server.port(),
+            user: "jumper".into(),
+            plan: plan(&id, Some("jumper")),
+            prod: true,
+        }],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("typed on both hops");
+    let cards = log.cards();
+    assert!(
+        cards[0].starts_with("password hop0") && cards[0].contains("PROD session"),
+        "{cards:?}"
+    );
 }

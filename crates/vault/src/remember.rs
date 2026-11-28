@@ -292,6 +292,7 @@ mod tests {
             host: "ftp.lab",
             encrypted: false,
             prod,
+            exact_scope: false,
         };
         assert_eq!(
             s.release_to(&ftp, &plain(false))
@@ -314,7 +315,8 @@ mod tests {
                 &Destination {
                     host: "other.lab",
                     encrypted: false,
-                    prod: false
+                    prod: false,
+                    exact_scope: false,
                 }
             ),
             Err(Error::HostNotAllowed { .. })
@@ -339,7 +341,8 @@ mod tests {
                 &Destination {
                     host: "prod-db1",
                     encrypted: true,
-                    prod: true
+                    prod: true,
+                    exact_scope: false,
                 }
             ),
             Err(Error::AnyHostToProd(_))
@@ -351,7 +354,8 @@ mod tests {
                 &Destination {
                     host: "ftp.lab",
                     encrypted: true,
-                    prod: true
+                    prod: true,
+                    exact_scope: false,
                 }
             )
             .is_ok()
@@ -388,7 +392,8 @@ mod tests {
                 &Destination {
                     host: "h1",
                     encrypted: false,
-                    prod: false
+                    prod: false,
+                    exact_scope: false,
                 }
             ),
             Err(Error::Inconsistent(_))
@@ -410,6 +415,7 @@ mod tests {
             host: "h1",
             encrypted: false,
             prod: false,
+            exact_scope: false,
         };
         assert!(s.release_to(&id, &plain).is_ok());
         // The flags byte sits right before the 4-byte secret length and the 2-byte secret.
@@ -430,8 +436,57 @@ mod tests {
         v2.remove(flags_at);
         store.set(&id, &Secret::new(v2)).expect("set");
         assert!(matches!(
-            s.release_to(&id, &Destination::encrypted("h1")),
+            s.release_to(
+                &id,
+                &Destination {
+                    host: "h1",
+                    encrypted: true,
+                    prod: false,
+                    exact_scope: false,
+                }
+            ),
             Err(Error::Inconsistent(_))
+        ));
+    }
+
+    #[test]
+    fn wildcard_scopes_are_any_host_for_prod_and_never_exact() {
+        let p = tmp("wild-prod");
+        let mut s = CredentialStore::load(&p, MemoryStore::new()).expect("load");
+        let mut add = |hosts: &[&str]| {
+            let mut c = crate::Credential::new("c", crate::Kind::Password);
+            c.hosts = hosts.iter().map(|h| h.to_string()).collect();
+            s.add(c, &Secret::from_slice(b"pw")).expect("add")
+        };
+        let star = add(&["*"]);
+        let domain = add(&["*.lab"]);
+        let exact = add(&["db1.lab"]);
+        let to = |prod, exact_scope| Destination {
+            host: "db1.lab",
+            encrypted: true,
+            prod,
+            exact_scope,
+        };
+        // `*` is any host: never to PROD.
+        assert!(matches!(
+            s.release_to(&star, &to(true, false)),
+            Err(Error::AnyHostToProd(_))
+        ));
+        assert!(s.release_to(&star, &to(false, false)).is_ok());
+        // A real pattern is fine for PROD; a jump hop needs the exact name.
+        assert!(s.release_to(&domain, &to(true, false)).is_ok());
+        assert!(matches!(
+            s.release_to(&domain, &to(false, true)),
+            Err(Error::ScopeNotExact { .. })
+        ));
+        assert!(s.release_to(&exact, &to(true, true)).is_ok());
+        // "May be sent unencrypted" with only a wildcard is refused at creation.
+        let mut c = crate::Credential::new("u", crate::Kind::Password);
+        c.hosts = vec!["*.lab".into()];
+        c.allow_unencrypted = true;
+        assert!(matches!(
+            s.add(c, &Secret::from_slice(b"x")),
+            Err(Error::Invalid(_))
         ));
     }
 

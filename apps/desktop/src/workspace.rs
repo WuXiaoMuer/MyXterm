@@ -6277,12 +6277,12 @@ mod tests {
         serial.serial.port = "/dev/ttyUSB0".into();
         assert_eq!(
             crate::terminal_view::saved_password_host(&serial).as_deref(),
-            Some("ttyUSB0")
+            Some("serial:ttyUSB0")
         );
         serial.serial.port = "COM3".into();
         assert_eq!(
             crate::terminal_view::saved_password_host(&serial).as_deref(),
-            Some("COM3")
+            Some("serial:COM3")
         );
         let ssh = Entry {
             host: "db1".into(),

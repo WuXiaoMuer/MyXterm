@@ -155,8 +155,14 @@ pub enum Error {
         id: String,
         prod: bool,
     },
-    /// An any-host credential is never released to a PROD session.
+    /// An any-host credential (no host list, or only `*` patterns) is never released to a PROD session.
     AnyHostToProd(String),
+    /// The destination needs a credential that names this host exactly (a jump hop's own credential); this one only
+    /// matches it through a wildcard.
+    ScopeNotExact {
+        id: String,
+        host: String,
+    },
     /// No OS secret store is reachable (e.g. no Secret Service on this Linux session). The UI explains how to get
     /// one; MyXterm never falls back to a file.
     Unavailable(String),
@@ -220,6 +226,10 @@ impl std::fmt::Display for Error {
             Error::AnyHostToProd(id) => write!(
                 f,
                 "credential `{id}` allows any host, so it isn't released to a PROD session; give it an explicit host list"
+            ),
+            Error::ScopeNotExact { id, host } => write!(
+                f,
+                "credential `{id}` matches `{host}` only through a wildcard; a jump host gets only a credential that lists it exactly"
             ),
             Error::Unavailable(m) => write!(f, "{m}; {UNAVAILABLE_HINT}"),
             Error::Backend(m) => write!(f, "keychain error: {m}"),
@@ -591,6 +601,7 @@ mod tests {
             host: "selftest.invalid",
             encrypted: false,
             prod: false,
+            exact_scope: false,
         };
         let reloaded =
             CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("reload");

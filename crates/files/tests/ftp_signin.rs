@@ -307,6 +307,7 @@ fn a_remembered_ftp_credential_is_scoped_to_exactly_that_host() {
                 host,
                 encrypted: false,
                 prod: false,
+                exact_scope: false,
             },
         );
         assert_eq!(r.is_ok(), ok, "{host}");

@@ -125,7 +125,8 @@ impl Identity {
 pub struct SavedPassword {
     pub id: String,
     pub label: String,
-    /// The scope host the vault checks: the Telnet host, or the serial port's device name ("ttyUSB0", "COM3").
+    /// The scope host the vault checks: the Telnet host, or `serial:` + the serial port's device name
+    /// ("serial:ttyUSB0", "serial:COM3").
     pub host: String,
 }
 
@@ -133,9 +134,10 @@ pub struct SavedPassword {
 pub fn saved_password_host(e: &myxterm_sessions::Entry) -> Option<String> {
     let h = match e.kind {
         myxterm_sessions::Kind::Telnet => e.host.trim().to_string(),
+        // A namespace of its own, so a serial credential can never match a host name.
         myxterm_sessions::Kind::Serial => {
             let port = e.serial.port.trim();
-            port.rsplit(['/', '\\']).next().unwrap_or(port).to_string()
+            format!("serial:{}", port.rsplit(['/', '\\']).next().unwrap_or(port))
         }
         _ => return None,
     };
@@ -460,6 +462,7 @@ impl TerminalView {
                     host: &p.host,
                     encrypted: false,
                     prod,
+                    exact_scope: true,
                 },
             )
             .map(|r| r.secret)

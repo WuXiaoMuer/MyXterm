@@ -21,12 +21,20 @@ fn rejected() -> &'static Mutex<HashSet<String>> {
     R.get_or_init(Mutex::default)
 }
 
-/// The user rotated or replaced the secret of `id`: it may be released again.
+/// The user rotated or replaced the secret of `id`: it may be released again (also to keyboard-interactive).
 pub fn clear_rejected(id: &str) {
     rejected()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .remove(id);
+    myxterm_sshterm::broker::clear_kbd_declined(id);
+}
+
+/// "Remember this password" writes are serialized: each one loads the index, adds one row and saves it, so two tabs
+/// remembering at the same moment must not overwrite each other's row.
+fn remember_lock() -> std::sync::MutexGuard<'static, ()> {
+    static L: Mutex<()> = Mutex::new(());
+    L.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 /// Releases a stored credential for an explicit destination (Telnet / serial: unencrypted), with the rejected marks.
@@ -58,14 +66,13 @@ fn opened_store() -> Result<crate::credentials_view::Store, myxterm_vault::Error
 struct AppVault;
 
 impl Vault for AppVault {
-    fn release_for(
+    fn release_to(
         &self,
         id: &str,
-        host: &str,
-        prod: bool,
+        to: &myxterm_vault::Destination<'_>,
     ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
         let store = opened_store()?;
-        myxterm_sshterm::broker::release_stored_for(&store, id, host, prod)
+        myxterm_sshterm::broker::release_stored_to(&store, id, to)
     }
 
     fn mark_rejected(&self, id: &str) {
@@ -79,6 +86,7 @@ impl Vault for AppVault {
         &self,
         held: myxterm_vault::remember::Held,
     ) -> Result<(String, String), myxterm_vault::Error> {
+        let _one_at_a_time = remember_lock();
         let mut store =
             crate::credentials_view::open_store().map_err(myxterm_vault::Error::Unavailable)?;
         held.store(&mut store)
@@ -108,18 +116,19 @@ fn plan_for(entry: &Entry) -> Option<CredentialPlan> {
 }
 
 /// The saved SSH session that *is* this jump hop: same host (ASCII case-insensitive), port and login name. Its user
-/// is the session's own, else its credential's, else the local login name (as the engine would use).
+/// is the session's own, else its credential's, else the local login name (as the engine would use). Two or more
+/// matching sessions are ambiguous: none is used (nothing is released, nothing remembered for that hop).
 fn jump_session<'a>(
     hop: &myxterm_sshterm::Hop,
     sessions: &'a [Entry],
     local: Option<&str>,
 ) -> Option<(&'a Entry, Option<CredentialPlan>)> {
-    sessions
+    let mut found = sessions
         .iter()
         .filter(|e| e.kind == Kind::Ssh && !e.id.is_empty())
         .filter(|e| e.host.trim().eq_ignore_ascii_case(&hop.host))
         .filter(|e| e.port.unwrap_or(22) == hop.port)
-        .find_map(|e| {
+        .filter_map(|e| {
             let plan = plan_for(e);
             let user = e
                 .user
@@ -127,7 +136,9 @@ fn jump_session<'a>(
                 .or_else(|| plan.as_ref().and_then(|p| p.username.clone()))
                 .or_else(|| local.map(str::to_string));
             (user.as_deref() == Some(hop.user.as_str())).then_some((e, plan))
-        })
+        });
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
 }
 
 /// What a connection's sign-in may use: the session's credential for the target, each jump host's own credential
@@ -172,6 +183,7 @@ pub(crate) fn sign_in(
                 port: hop.port,
                 user: hop.user.clone(),
                 plan,
+                prod: is_prod(Some(e)),
             });
         }
     }
@@ -288,6 +300,13 @@ mod tests {
         // No credential on the jump session: nothing to release there (and the target's is never used for it).
         assert!(s.jumps.is_empty());
         assert!(!s.prod);
+
+        // Two saved sessions that both match the hop: ambiguous, neither is used.
+        let mut twice = sessions.clone();
+        twice.push(ssh("j2", "bastion.lab", Some("ops"), Some(22)));
+        let s = sign_in(&t, Some(&target_entry), None, &twice, false);
+        assert_eq!(s.remember.len(), 1, "only the target's slot");
+        assert!(s.jumps.is_empty());
     }
 
     #[test]

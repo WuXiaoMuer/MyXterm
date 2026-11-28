@@ -4,11 +4,14 @@
 //! - **The keychain item is authoritative.** Its value is a small versioned record: kind, user name, host scope and
 //!   the secret ([`Record`] encoding below). Release decisions ([`CredentialStore::allows_host`],
 //!   [`CredentialStore::release_for_host`]) read the scope from there, never from a file.
-//! - **`credentials.toml` is a non-authoritative index**: id, label, kind and the presence flag, so lists and pickers
-//!   can be drawn without reading the keychain (no access prompts on listing). It never holds a secret, a user name or
-//!   a host. Atomic write, previous version kept as `.bak`, mode 0600 on Unix, `deny_unknown_fields`.
+//! - **`credentials.toml` is a non-authoritative index**: id, label, kind, the presence flag and display hints
+//!   (provider, "may be sent unencrypted"), so lists and pickers can be drawn without reading the keychain (no access
+//!   prompts on listing). It never holds a secret, and the user name and host scope are never index *fields*; the
+//!   label is free display text (a remembered password's default label is `user@host`, VAULT_R1 §5). Atomic write,
+//!   previous version kept as `.bak`, mode 0600 on Unix, `deny_unknown_fields`.
 //!
-//! If the index and the record disagree (kind or provider), nothing is released ([`Error::Inconsistent`]).
+//! If the index and the record disagree (kind, provider or the unencrypted flag), nothing is released
+//! ([`Error::Inconsistent`]).
 //!
 //! A credential may instead name an external source ([`ExternalRef`]: 1Password, Bitwarden, KeePassXC, VAULT-102).
 //! Its record then holds the reference and the scope but no secret, and the index only the provider name. The secret
@@ -123,9 +126,9 @@ impl Credential {
                 ));
             }
         }
-        if self.allow_unencrypted && self.hosts.is_empty() {
+        if self.allow_unencrypted && !self.hosts.iter().any(|h| !h.contains('*')) {
             return Err(Error::Invalid(
-                "a credential that may be sent unencrypted needs at least one allowed host (\"any host\" is not offered for it)".into(),
+                "a credential that may be sent unencrypted needs at least one exact allowed host (no \"any host\", no wildcard-only list)".into(),
             ));
         }
         Ok(())
@@ -176,26 +179,40 @@ pub struct Release {
 }
 
 /// Where a released secret goes (VAULT_R1 §5): the host, whether the channel is encrypted and authenticated (SSH,
-/// FTPS with a verified certificate, RDP with NLA), and whether the session is PROD.
+/// FTPS with a verified certificate, RDP with NLA), whether the session is PROD, and whether the credential must name
+/// this host exactly. Every field is explicit on purpose: a new protocol can't inherit "not PROD" by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Destination<'a> {
     pub host: &'a str,
     /// False for plain FTP, Telnet and serial consoles: only a credential with "may be sent unencrypted" that names
-    /// the host is released, and never to PROD.
+    /// the host exactly (no wildcard) is released, and never to PROD.
     pub encrypted: bool,
-    /// A PROD session: no any-host credential, no unencrypted channel.
+    /// A PROD session: no any-host credential (an empty list or a pattern of only `*`), no unencrypted channel.
     pub prod: bool,
+    /// The credential must list this host exactly, without a wildcard (a jump hop's own credential).
+    pub exact_scope: bool,
 }
 
 impl<'a> Destination<'a> {
-    /// An encrypted, authenticated channel to a non-PROD session.
-    pub fn encrypted(host: &'a str) -> Destination<'a> {
+    /// An encrypted, authenticated channel to a non-PROD session (the legacy `release_for_host` destination).
+    pub(crate) fn legacy(host: &'a str) -> Destination<'a> {
         Destination {
             host,
             encrypted: true,
             prod: false,
+            exact_scope: false,
         }
     }
+}
+
+/// `pattern` names `host` exactly: no wildcard, ASCII case-insensitive.
+fn exact_pattern(pattern: &str, host: &str) -> bool {
+    !pattern.contains('*') && pattern.eq_ignore_ascii_case(host)
+}
+
+/// A pattern that is only wildcards (`*`, `**`): as good as "any host".
+fn wildcard_only(pattern: &str) -> bool {
+    pattern.bytes().all(|b| b == b'*')
 }
 
 /// What "Remember this password" stores ([`CredentialStore::remember`]): a label (default `user@host`), the user
@@ -861,7 +878,7 @@ impl<S: SecretStore> CredentialStore<S> {
         }
     }
 
-    /// [`CredentialStore::release_for_host`] for an explicit [`Destination`]: also refuses an unencrypted channel
+    /// [`CredentialStore::release_for_host`] for an explicit [`Destination`] (new code always uses this): also refuses an unencrypted channel
     /// unless the record carries "may be sent unencrypted" and names the host, any unencrypted channel to a PROD
     /// session, and an any-host credential to a PROD session (VAULT_R1 §5).
     pub fn release_to(&self, id: &str, to: &Destination<'_>) -> Result<Release> {
@@ -883,7 +900,7 @@ impl<S: SecretStore> CredentialStore<S> {
     /// the confirmed executable (nothing is run). The result says what the consent card shows. The destination is an
     /// encrypted channel to a non-PROD session; see [`CredentialStore::prepare_release_to`] for the others.
     pub fn prepare_release(&self, id: &str, host: &str) -> Result<PendingRelease> {
-        self.prepare_release_to(id, &Destination::encrypted(host))
+        self.prepare_release_to(id, &Destination::legacy(host))
     }
 
     /// [`CredentialStore::prepare_release`] for an explicit [`Destination`] (channel encryption, PROD).
@@ -899,13 +916,25 @@ impl<S: SecretStore> CredentialStore<S> {
                 host: host.to_string(),
             });
         }
-        if to.prod && rec.hosts.is_empty() {
+        let exact = rec.hosts.iter().any(|p| exact_pattern(p, host));
+        if to.prod
+            && !rec
+                .hosts
+                .iter()
+                .any(|p| !wildcard_only(p) && host_matches(p, host))
+        {
             return Err(Error::AnyHostToProd(id.to_string()));
         }
-        if !to.encrypted && (to.prod || !rec.allow_unencrypted || rec.hosts.is_empty()) {
+        if !to.encrypted && (to.prod || !rec.allow_unencrypted || !exact) {
             return Err(Error::Unencrypted {
                 id: id.to_string(),
                 prod: to.prod,
+            });
+        }
+        if to.exact_scope && !exact {
+            return Err(Error::ScopeNotExact {
+                id: id.to_string(),
+                host: host.to_string(),
             });
         }
         let executable = match &rec.source {
@@ -1193,7 +1222,7 @@ impl<S: SecretStore> CredentialStore<S> {
         };
         let text = toml::to_string_pretty(&file)
             .map_err(|e| Error::Parse(self.path.clone(), e.to_string()))?;
-        let header = "# MyXterm credentials index. Not authoritative: user names, host scopes and secrets are kept in the OS keychain, never here.\n\n";
+        let header = "# MyXterm credentials index. Not authoritative: secrets, user names and host scopes are kept in the OS keychain; labels are display text only.\n\n";
         let tmp = self.path.with_extension("toml.tmp");
         {
             use std::io::Write;

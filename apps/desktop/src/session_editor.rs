@@ -2141,7 +2141,7 @@ impl Render for SessionEditor {
 }
 
 /// Telnet / serial credential hint (VAULT_R1 §5).
-const TELNET_SAVED_HINT: &str = "Never sent by itself. The tab shows Send saved password (one key press, one send) when the credential is marked \u{201c}May be sent unencrypted\u{201d} in Credentials and lists this host (for serial: the port name, e.g. ttyUSB0 or COM3). Never on PROD sessions.";
+const TELNET_SAVED_HINT: &str = "Never sent by itself. The tab shows Send saved password (one key press, one send) when the credential is marked \u{201c}May be sent unencrypted\u{201d} in Credentials and lists this host (for serial: serial: plus the port name, e.g. serial:ttyUSB0 or serial:COM3). Never on PROD sessions.";
 
 /// Why VNC sessions have no "Remember this password" (the session editor's note).
 fn vnc_remember_note() -> &'static str {

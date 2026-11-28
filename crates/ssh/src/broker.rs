@@ -210,6 +210,10 @@ pub struct Prompt {
     /// True when the user accepted an unknown host key for this hop during this connection. A vault should not release
     /// a stored secret automatically in that case (VAULT_SESSION_EDITOR_R1 §3.4).
     pub host_key_first_use: bool,
+    /// A method on this hop already returned partial success (e.g. publickey or password accepted, more required):
+    /// this question is a further factor, typically a one-time code. Never answered with a stored password, never
+    /// offered for remembering.
+    pub after_partial_success: bool,
 }
 
 impl Prompt {
@@ -248,6 +252,7 @@ impl Prompt {
     /// attempt, at most once per connection, scope (host, port, user) and the vault's checks.
     pub fn may_answer_with_stored_secret(&self) -> bool {
         self.is_single_secret_question()
+            && !self.after_partial_success
             && self.attempt == 1
             && !self.host_key_first_use
             && self.host_key_status == Some(HostKeyStatus::Known)
@@ -454,6 +459,7 @@ mod tests {
             host_key: key,
             host_key_status: Some(HostKeyStatus::Known),
             host_key_first_use: false,
+            after_partial_success: false,
         };
         assert!(ok.may_release_stored_secret());
         let jump = Prompt {
@@ -489,6 +495,14 @@ mod tests {
         );
         assert!(kbd.may_answer_with_stored_secret());
         assert!(!kbd.may_release_own_secret());
+        assert!(
+            !Prompt {
+                after_partial_success: true,
+                ..kbd.clone()
+            }
+            .may_answer_with_stored_secret(),
+            "a second factor after partial success"
+        );
         let two = Prompt {
             kind: PromptKind::KeyboardInteractive {
                 name: Unverified::new(""),

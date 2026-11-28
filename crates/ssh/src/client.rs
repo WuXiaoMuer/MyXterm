@@ -285,6 +285,7 @@ impl client::Handler for ClientHandler {
                     host_key: key.clone(),
                     host_key_status: None,
                     host_key_first_use: false,
+                    after_partial_success: false,
                 };
                 let mut cancelled = self.cancelled.clone();
                 let answer = tokio::select! {
@@ -630,6 +631,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         host_key: host_key.clone(),
         host_key_status,
         counts: HashMap::new(),
+        after_partial_success: false,
     };
     let auth = gate
         .timeout(
@@ -690,6 +692,8 @@ struct Asker {
     host_key_status: HostKeyStatus,
     /// Attempts per (kind, key path): enforces "at most once per kind per connection" unless the broker opted in.
     counts: HashMap<(PromptKindTag, Option<PathBuf>), u32>,
+    /// A method on this hop already returned partial success: what is asked now is a further factor.
+    after_partial_success: bool,
 }
 
 impl Asker {
@@ -719,6 +723,7 @@ impl Asker {
             host_key: self.host_key.clone(),
             host_key_status: Some(self.host_key_status),
             host_key_first_use: self.host_key_status == HostKeyStatus::AcceptedFirstUse,
+            after_partial_success: self.after_partial_success,
         };
         self.gate.ask(&*self.broker, prompt).await
     }
@@ -985,7 +990,7 @@ async fn auth_agent(
     handle: &mut SshHandle,
     cfg: &ConnectConfig,
     hop: &HopConfig,
-    asker: &Asker,
+    asker: &mut Asker,
     st: &mut AuthState,
 ) -> Result<Step> {
     // A hung agent is skipped, not allowed to fail the hop (M3).
@@ -1067,6 +1072,7 @@ async fn auth_agent(
             }) => {
                 st.failed(remaining_methods);
                 if partial_success {
+                    asker.after_partial_success = true;
                     break;
                 }
             }
@@ -1201,6 +1207,7 @@ async fn auth_key_file(
                 partial_success,
             } => {
                 st.failed(remaining_methods);
+                asker.after_partial_success |= partial_success;
                 if partial_success || !st.can_offer_key() {
                     return Ok(Step::Continue);
                 }
@@ -1253,6 +1260,7 @@ async fn auth_password(
                 partial_success,
             } => {
                 st.failed(remaining_methods);
+                asker.after_partial_success |= partial_success;
                 // Never re-send automatically; only a fresh answer, and only if the broker opted in.
                 if partial_success
                     || !st.offers(MethodKind::Password)
@@ -1353,6 +1361,7 @@ async fn auth_kbd(
             }
         };
         let (remaining, partial) = failed;
+        asker.after_partial_success |= partial;
         if asked {
             asker.outcome(
                 PromptKindTag::KeyboardInteractive,
