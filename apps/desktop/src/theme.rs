@@ -58,6 +58,15 @@ pub fn tints() -> bool {
     theme() != Theme::HighContrast
 }
 
+/// The recessed track of a segmented control (R2 D6): `APP` on the dark planes, `HOVER` on Light.
+pub fn segment_track() -> u32 {
+    if theme() == Theme::Light {
+        color::HOVER
+    } else {
+        color::APP
+    }
+}
+
 /// Under sheets, dialogs and the palette.
 pub fn scrim() -> Hsla {
     match theme() {

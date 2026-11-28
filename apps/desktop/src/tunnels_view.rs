@@ -630,7 +630,7 @@ impl TunnelsView {
 
 impl Render for TunnelsView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut body = div().flex().flex_col().gap_3();
+        let mut body = div().flex_1().flex().flex_col().gap_3();
         if let Some(n) = &self.notice {
             body = body.child(
                 div()
@@ -653,45 +653,13 @@ impl Render for TunnelsView {
             }
             Ok(store) if store.tunnels().is_empty() && self.form.is_none() => {
                 // DES-007 §5.12: the empty state carries the action itself (the header button hides meanwhile).
-                body = body.child(
-                    div()
-                        .pt(px(64.0))
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            div()
-                                .size(px(48.0))
-                                .rounded_full()
-                                .bg(c(color::HOVER))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(icon("link", 24.0, color::TEXT_TERTIARY)),
-                        )
-                        .child(
-                            div()
-                                .mt_2()
-                                .text_size(px(14.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(color::TEXT))
-                                .child("No tunnels yet."),
-                        )
-                        .child(
-                            div()
-                                .max_w(px(380.0))
-                                .text_center()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child("Forward a remote port to this computer (e.g. a database or a web console behind a bastion), or run a SOCKS proxy."),
-                        )
-                        .child(
-                            div().mt_3().child(
-                                Workspace::button("t-new-empty", "plus", "New tunnel", true)
+                body = body.child(Workspace::empty_state(
+                    "link",
+                    "No tunnels yet",
+                    "Forward a remote port to this computer (e.g. a database or a web console behind a bastion), or run a SOCKS proxy.",
+                    Workspace::button("t-new-empty", "plus", "New tunnel", true)
                                     .on_click(cx.listener(|this, _, window, cx| this.open_form(None, window, cx))),
-                            ),
-                        ),
-                )
+                ))
             }
             Ok(store) => {
                 let clashes = conflicts(store.tunnels());

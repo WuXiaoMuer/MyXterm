@@ -17,6 +17,7 @@ use crate::file_list::{
     middle_ellipsis, modified_label, now_secs, perms_label, tail_cols,
 };
 use crate::theme::{self, c, color, size};
+use crate::workspace::{keycap, plate};
 use gpui::{
     AnyView, App, ClipboardItem, Context, Entity, ExternalPaths, FocusHandle, FontWeight,
     KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, PathPromptOptions, SharedString,
@@ -1429,42 +1430,6 @@ fn band(env: &str) -> gpui::Div {
         d = d.child(div().w_full().h(px(on)).flex_none().bg(c(col)));
     }
     d
-}
-
-fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
-    div()
-        .h(px(16.0))
-        .px(px(4.0))
-        .flex_none()
-        .flex()
-        .items_center()
-        .rounded(px(2.0))
-        .text_size(px(10.0))
-        .font_family(theme::UI_FONT)
-        .font_weight(FontWeight::SEMIBOLD)
-        .when(filled, |d| d.bg(c(col)).text_color(c(color::ON_FILL)))
-        .when(!filled, |d| {
-            d.border_1().border_color(c(col)).text_color(c(col))
-        })
-        .child(text)
-}
-
-fn keycap(k: &'static str) -> gpui::Div {
-    div()
-        .h(px(16.0))
-        .min_w(px(16.0))
-        .px(px(3.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(size::R_SM))
-        .border_1()
-        .border_color(c(color::BORDER))
-        .bg(c(color::SURFACE))
-        .font_family(theme::MONO_FONT)
-        .text_size(px(11.0))
-        .text_color(c(color::TEXT_SECONDARY))
-        .child(k)
 }
 
 /// Tooltip: one line of text plus optional keycaps, on the raised plane.

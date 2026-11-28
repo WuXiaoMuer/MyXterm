@@ -1196,7 +1196,7 @@ impl Render for CredentialsView {
                 )
             });
 
-        let mut body = div().flex().flex_col().gap_3();
+        let mut body = div().flex_1().flex().flex_col().gap_3();
         if let Some(n) = &self.notice {
             body = body.child(
                 div()
@@ -1226,45 +1226,13 @@ impl Render for CredentialsView {
             }
             Ok(store) if store.list().is_empty() && self.form.is_none() => {
                 // DES-007 §5.12: the empty state carries the action itself (the header button hides meanwhile).
-                body = body.child(
-                    div()
-                        .pt(px(64.0))
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            div()
-                                .size(px(48.0))
-                                .rounded_full()
-                                .bg(c(color::HOVER))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(icon("lock", 24.0, color::TEXT_TERTIARY)),
-                        )
-                        .child(
-                            div()
-                                .mt_2()
-                                .text_size(px(14.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(color::TEXT))
-                                .child("No saved credentials yet."),
-                        )
-                        .child(
-                            div()
-                                .max_w(px(380.0))
-                                .text_center()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child("Create one, then pick it in a session's Basic settings. One change updates every session that uses it."),
-                        )
-                        .child(
-                            div().mt_3().child(
-                                Workspace::button("cred-add-empty", "plus", "New credential", true)
+                body = body.child(Workspace::empty_state(
+                    "lock",
+                    "No saved credentials yet",
+                    "Create one, then pick it in a session's Basic settings. One change updates every session that uses it.",
+                    Workspace::button("cred-add-empty", "plus", "New credential", true)
                                     .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx))),
-                            ),
-                        ),
-                )
+                ))
             }
             Ok(store) => {
                 let mut list = div()

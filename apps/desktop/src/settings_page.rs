@@ -414,11 +414,7 @@ impl Workspace {
             .p(px(2.0))
             .gap(px(2.0))
             .rounded(px(size::R_LG))
-            .bg(c(if theme::theme() == theme::Theme::Light {
-                color::HOVER
-            } else {
-                color::APP
-            }))
+            .bg(c(theme::segment_track()))
             .when(!enabled, |d| d.opacity(0.45));
         for (sid, choice, ic, label) in [
             ("set-theme-system", ThemeChoice::System, "monitor", "System"),

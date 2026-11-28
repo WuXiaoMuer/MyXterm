@@ -323,6 +323,9 @@ pub struct Workspace {
     filter: String,
     filter_focus: FocusHandle,
     home_focus: FocusHandle,
+    /// The two host search fields (sidebar, Hosts page) edit one filter, `filter` (R2 #12).
+    side_filter: Entity<TextInput>,
+    home_filter: Entity<TextInput>,
     selected: Option<String>,
     _subs: Vec<Subscription>,
 }
@@ -397,6 +400,22 @@ fn target_of(e: &Entry) -> SshTarget {
 
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+        let side_filter = cx.new(|cx| {
+            TextInput::new("Filter hosts", "", cx)
+                .bare()
+                .first_line_paste()
+                .max_len(256)
+        });
+        let home_filter = cx.new(|cx| {
+            TextInput::new(
+                "Search hosts by name, address, user, folder or environment",
+                "",
+                cx,
+            )
+            .bare()
+            .first_line_paste()
+            .max_len(256)
+        });
         let settings = crate::app_settings::load();
         let (store, banner) =
             match myxterm_sessions::data_dir().map(|d| Store::load(d.join("sessions.toml"))) {
@@ -462,8 +481,10 @@ impl Workspace {
             store,
             imported,
             filter: String::new(),
-            filter_focus: cx.focus_handle(),
-            home_focus: cx.focus_handle(),
+            filter_focus: side_filter.focus_handle(cx),
+            home_focus: home_filter.focus_handle(cx),
+            side_filter: side_filter.clone(),
+            home_filter: home_filter.clone(),
             selected: None,
             _subs: Vec::new(),
         };
@@ -476,6 +497,16 @@ impl Workspace {
             }
         });
         ws._subs.push(appearance);
+        for input in [side_filter, home_filter] {
+            let sub = cx.subscribe(
+                &input,
+                |ws, input, _: &crate::text_input::InputEvent, cx| {
+                    let text = input.read(cx).text();
+                    ws.set_filter(text, cx);
+                },
+            );
+            ws._subs.push(sub);
+        }
         // The window's own close button (red button, title-bar X, drawn Linux control) goes through the same
         // live-session guard as Quit: it must never drop sessions without asking.
         let this = cx.weak_entity();
@@ -1908,12 +1939,32 @@ impl Workspace {
         }
     }
 
-    fn filter_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let k = &ev.keystroke;
-        if k.modifiers.platform {
+    /// The one place the host filter changes: both search fields follow, and the selection stays on a match.
+    pub(crate) fn set_filter(&mut self, text: String, cx: &mut Context<Self>) {
+        if text == self.filter {
             return;
         }
-        cx.stop_propagation();
+        self.filter = text;
+        for input in [self.side_filter.clone(), self.home_filter.clone()] {
+            if input.read(cx).text() != self.filter {
+                let f = self.filter.clone();
+                input.update(cx, |i, cx| i.set_text(&f, cx));
+            }
+        }
+        let ids = Self::selectable(&self.rows());
+        if !self.filter.is_empty() && !self.selected.as_ref().is_some_and(|s| ids.contains(s)) {
+            self.selected = ids.into_iter().next();
+        }
+        cx.notify();
+    }
+
+    /// Keys the search fields don't edit with: walk the results, open one, clear or leave. Everything else goes
+    /// to the field itself (typing, selection, paste, IME).
+    fn filter_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
+            return;
+        }
         let ids = Self::selectable(&self.rows());
         let pos = self
             .selected
@@ -1924,7 +1975,7 @@ impl Workspace {
                 if self.filter.is_empty() {
                     self.activate(self.active, window, cx);
                 } else {
-                    self.filter.clear();
+                    self.set_filter(String::new(), cx);
                 }
             }
             "enter" => self.open_selected(k.modifiers.shift, window, cx),
@@ -1934,24 +1985,9 @@ impl Workspace {
                     .cloned()
             }
             "up" => self.selected = ids.get(pos.map_or(0, |p| p.saturating_sub(1))).cloned(),
-            "backspace" => {
-                self.filter.pop();
-            }
-            _ if !k.modifiers.control => {
-                if let Some(ch) = k
-                    .key_char
-                    .as_deref()
-                    .filter(|s| !s.chars().any(char::is_control))
-                {
-                    self.filter.push_str(ch);
-                    let ids = Self::selectable(&self.rows());
-                    if !self.selected.as_ref().is_some_and(|s| ids.contains(s)) {
-                        self.selected = ids.into_iter().next();
-                    }
-                }
-            }
-            _ => {}
+            _ => return,
         }
+        cx.stop_propagation();
         cx.notify();
     }
 
@@ -2166,7 +2202,6 @@ impl Workspace {
                 div().px_3().pt_3().flex_none().child(
                     div()
                         .id("session-filter")
-                        .track_focus(&self.filter_focus)
                         .on_key_down(cx.listener(Self::filter_key))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -2194,20 +2229,8 @@ impl Workspace {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_color(c(if !has_filter && !filter_focused {
-                                    color::TEXT_TERTIARY
-                                } else {
-                                    color::TEXT
-                                }))
-                                .child(if !has_filter && !filter_focused {
-                                    "Filter hosts".to_string()
-                                } else if filter_focused {
-                                    format!("{}▏", self.filter)
-                                } else {
-                                    self.filter.clone()
-                                }),
+                                .h_full()
+                                .child(self.side_filter.clone()),
                         )
                         .when(has_filter, |d| {
                             d.child(
@@ -2221,8 +2244,7 @@ impl Workspace {
                                     .cursor_pointer()
                                     .hover(|s| s.bg(c(color::HOVER)))
                                     .on_click(cx.listener(|ws, _, _, cx| {
-                                        ws.filter.clear();
-                                        cx.notify();
+                                        ws.set_filter(String::new(), cx);
                                     }))
                                     .child(icon("close", 12.0, color::TEXT_TERTIARY)),
                             )
@@ -2499,7 +2521,6 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .font_family(theme::MONO_FONT)
             .when(self.demo, |d| {
                 d.child(
                     div()
@@ -2517,70 +2538,59 @@ impl Workspace {
                 let (cols, rows) = v.grid_size();
                 match v.identity() {
                     Identity::Local { shell } => {
-                        left = left.child(plate("LOCAL".into(), color::LOCAL, true)).child(
-                            div()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child(shell.clone()),
-                        );
+                        left = left
+                            .child(plate("LOCAL".into(), color::LOCAL, true))
+                            .child(mono_fact(shell.clone()));
                     }
                     Identity::Ssh(t) => {
                         if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
-                        left = left
-                            .child(div().text_color(c(color::TEXT_SECONDARY)).child(t.label()))
-                            .child("SSH");
+                        left = left.child(mono_fact(t.label())).child("SSH");
                     }
                     Identity::Serial { port, settings, .. } => {
                         if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left
-                            .child(
-                                div()
-                                    .text_color(c(color::TEXT_SECONDARY))
-                                    .child(port.clone()),
-                            )
-                            .child(settings.clone())
+                            .child(mono_fact(port.clone()))
+                            .child(mono_fact(settings.clone()))
                             .child("SERIAL");
                     }
                     Identity::Telnet { host, port } => {
                         if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
-                        left = left
-                            .child(
-                                div()
-                                    .text_color(c(color::TEXT_SECONDARY))
-                                    .child(format!("{host}:{port}")),
-                            )
-                            .child(
-                                div()
-                                    .text_color(c(color::WARN))
-                                    .child("TELNET · unencrypted"),
-                            );
+                        left = left.child(mono_fact(format!("{host}:{port}"))).child(
+                            div()
+                                .text_color(c(color::WARN))
+                                .child("TELNET · unencrypted"),
+                        );
                     }
                     Identity::Mosh { label, .. } => {
                         if let Some(env) = self.tab_env(tab, cx) {
                             left = left.child(env_plate(&env, true));
                         }
-                        left = left
-                            .child(
-                                div()
-                                    .text_color(c(color::TEXT_SECONDARY))
-                                    .child(label.clone()),
-                            )
-                            .child("MOSH");
+                        left = left.child(mono_fact(label.clone())).child("MOSH");
                     }
                 }
-                left = left.child(format!("{cols}×{rows}")).child("UTF-8");
+                left = left
+                    .child(
+                        div()
+                            .font_family(theme::MONO_FONT)
+                            .child(format!("{cols}×{rows}")),
+                    )
+                    .child("UTF-8");
             }
-            Some(Tab::About(_)) => left = left.child("About"),
-            Some(Tab::Credentials(_)) => left = left.child("Credentials"),
-            Some(Tab::Tunnels(_)) => left = left.child("Tunnels"),
-            Some(Tab::NetTools(_)) => left = left.child("Network tools"),
-            Some(Tab::Settings) => left = left.child("Settings"),
-            Some(Tab::Commander(v)) => left = left.child(v.read(cx).title()),
+            // DES-007 R2 D17: tool pages don't repeat the tab's name down here.
+            Some(
+                Tab::About(_)
+                | Tab::Credentials(_)
+                | Tab::Tunnels(_)
+                | Tab::NetTools(_)
+                | Tab::Settings
+                | Tab::Commander(_),
+            ) => {}
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
                 match self
@@ -2594,22 +2604,13 @@ impl Workspace {
                             left = left.child(env_plate(env, true));
                         }
                         left = left
-                            .child(
-                                div()
-                                    .font_family(theme::UI_FONT)
-                                    .text_color(c(color::TEXT))
-                                    .child(e.name.clone()),
-                            )
+                            .child(div().text_color(c(color::TEXT)).child(e.name.clone()))
                             .child(hop_chain(&e.label(), e.jump.as_deref()));
                     }
                     None => {
                         let total = self.store.as_ref().map_or(0, |s| s.entries().len())
                             + self.imported.len();
-                        left = left.child(
-                            div()
-                                .font_family(theme::UI_FONT)
-                                .child(format!("{total} hosts")),
-                        );
+                        left = left.child(format!("{total} hosts"));
                     }
                 }
             }
@@ -3160,6 +3161,14 @@ pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     plate(env_label(env), col, filled)
 }
 
+/// A fact in the status bar (address, shell, port, size): mono, secondary. Prose stays in the UI font (R2 D17).
+fn mono_fact(text: impl Into<gpui::SharedString>) -> gpui::Div {
+    div()
+        .font_family(theme::MONO_FONT)
+        .text_color(c(color::TEXT_SECONDARY))
+        .child(text.into())
+}
+
 fn dot(col: u32) -> gpui::Div {
     div().size(px(6.0)).flex_none().rounded_full().bg(c(col))
 }
@@ -3295,6 +3304,62 @@ impl Workspace {
             });
         })
         .detach();
+    }
+
+    /// The one empty state (DES-007 §5.12, R2 D18): icon disc, title (no full stop), one line of help, the action.
+    /// It fills the page below the header and sits at 38 % of that height, not in a fixed top band.
+    pub(crate) fn empty_state(
+        icon_name: &'static str,
+        title: &'static str,
+        text: &'static str,
+        action: impl IntoElement,
+    ) -> gpui::Div {
+        let mut above = div();
+        above.style().flex_grow = Some(0.38);
+        let mut below = div();
+        below.style().flex_grow = Some(0.62);
+        div()
+            .flex_1()
+            .min_h(px(240.0))
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(above)
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .size(px(48.0))
+                            .rounded_full()
+                            .bg(c(color::HOVER))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(icon_name, 24.0, color::TEXT_TERTIARY)),
+                    )
+                    .child(
+                        div()
+                            .mt_2()
+                            .text_size(px(14.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(color::TEXT))
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .max_w(px(380.0))
+                            .text_center()
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(text),
+                    )
+                    .child(div().mt_3().child(action)),
+            )
+            .child(below)
     }
 
     /// Primary (`true`) or secondary (`false`) button; see [`Workspace::button_kind`].
@@ -3931,7 +3996,6 @@ impl Workspace {
                     .child(
                         div()
                             .id("home-search")
-                            .track_focus(&self.home_focus)
                             .on_key_down(cx.listener(Self::filter_key))
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -3961,61 +4025,66 @@ impl Workspace {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .overflow_hidden()
-                                    .whitespace_nowrap()
-                                    .text_color(c(if self.filter.is_empty() {
-                                        color::TEXT_TERTIARY
-                                    } else {
-                                        color::TEXT
-                                    }))
-                                    .child(match (self.filter.is_empty(), focused) {
-                                        (true, true) => "▏Search hosts by name, address, user, folder or environment".to_string(),
-                                        (true, false) => "Search hosts by name, address, user, folder or environment".to_string(),
-                                        (false, true) => format!("{}▏", self.filter),
-                                        (false, false) => self.filter.clone(),
-                                    }),
+                                    .h_full()
+                                    .child(self.home_filter.clone()),
                             )
                             .when(searching, |d| d.child(hint(&["↩"], "Connect"))),
                     )
-                                        .child({
+                    .child({
                         let list = self.home_list.unwrap_or(total > 200);
-                        let seg = |id: &'static str, icon_name: &'static str, on: bool, value: bool, cx: &mut Context<Self>| {
+                        let seg = |id: &'static str,
+                                   icon_name: &'static str,
+                                   on: bool,
+                                   value: bool,
+                                   cx: &mut Context<Self>| {
                             focusable(div().id(id))
-                                .size(px(30.0))
+                                .size(px(28.0))
                                 .flex()
                                 .items_center()
                                 .justify_center()
                                 .rounded(px(size::R_MD))
                                 .cursor_pointer()
-                                .when(on, |d| d.bg(c(color::SELECTED)))
-                                .hover(|s| s.bg(c(color::HOVER)))
-                                .tooltip(crate::files_panel::tip(if value { "List view" } else { "Card view" }, &[]))
+                                .when(on, |d| d.bg(c(color::RAISED)).shadow(theme::elevation(1)))
+                                .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+                                .tooltip(crate::files_panel::tip(
+                                    if value { "List view" } else { "Card view" },
+                                    &[],
+                                ))
                                 .on_click(cx.listener(move |ws, _, _, cx| {
                                     ws.home_list = Some(value);
                                     cx.notify();
                                 }))
-                                .child(icon(icon_name, 16.0, if on { color::ACCENT } else { color::TEXT_SECONDARY }))
+                                .child(icon(
+                                    icon_name,
+                                    16.0,
+                                    if on {
+                                        color::ACCENT
+                                    } else {
+                                        color::TEXT_SECONDARY
+                                    },
+                                ))
                         };
+                        // DES-007 R2 D6: a segmented control, a recessed track with the chosen segment raised.
                         div()
                             .flex()
                             .gap(px(2.0))
                             .p(px(2.0))
-                            .rounded(px(6.0))
-                            .border_1()
-                            .border_color(c(color::BORDER))
+                            .rounded(px(size::R_LG))
+                            .bg(c(theme::segment_track()))
                             .child(seg("view-cards", "grid", !list, false, cx))
                             .child(seg("view-list", "list", list, true, cx))
                     })
                     .child(
-                        Self::button_kind("home-import", "import", "Import", ButtonKind::Ghost).on_click(cx.listener(
-                            |ws, ev: &gpui::ClickEvent, _, cx| {
+                        Self::button_kind("home-import", "import", "Import", ButtonKind::Ghost)
+                            .on_click(cx.listener(|ws, ev: &gpui::ClickEvent, _, cx| {
                                 let at = ev.position() + gpui::point(px(-120.0), px(18.0));
                                 ws.open_menu(MenuTarget::Import, at, cx)
-                            },
-                        )),
+                            })),
                     )
                     .child(Self::button("home-new", "plus", "New host", true).on_click(
-                        cx.listener(|ws, _, window, cx| ws.open_editor(None, Vec::new(), window, cx)),
+                        cx.listener(|ws, _, window, cx| {
+                            ws.open_editor(None, Vec::new(), window, cx)
+                        }),
                     )),
             )
             .child(body)
@@ -4140,6 +4209,7 @@ impl Workspace {
                         div()
                             .w(px(84.0))
                             .flex_none()
+                            .flex()
                             .children(e.environment.as_deref().map(|env| env_plate(env, false))),
                     )
                     .into_any_element()

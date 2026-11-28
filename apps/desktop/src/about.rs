@@ -224,18 +224,17 @@ impl Render for AboutView {
                                     .on_click(|_, _, cx| cx.open_url("https://github.com/adramelech/MyXterm/issues")),
                             ),
                     )
-                    // What "Copy version info" copies.
-                    .child(
-                        div()
-                            .px_4()
-                            .py_3()
-                            .rounded(px(size::R_LG))
-                            .bg(c(color::APP))
-                            .font_family(crate::theme::MONO_FONT)
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(color::TEXT_SECONDARY))
-                            .child(version_info()),
-                    )
+                    // What "Copy version info" copied, shown once it has (R2 #17): a plain mono paragraph, no third
+                    // container treatment, and no repeat of the table above until it is asked for.
+                    .when(self.copied, |d| {
+                        d.child(
+                            div()
+                                .font_family(crate::theme::MONO_FONT)
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(version_info()),
+                        )
+                    })
                     .child(
                         div()
                             .text_size(px(size::UI_SECONDARY))

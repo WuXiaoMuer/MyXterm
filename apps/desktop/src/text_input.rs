@@ -84,6 +84,8 @@ pub struct TextInput {
     first_line_paste: bool,
     /// Secret entry: drawn as bullets, never copied or cut.
     masked: bool,
+    /// No box of its own: the caller draws the field (search fields with an icon and a clear button).
+    bare: bool,
 }
 
 impl TextInput {
@@ -732,7 +734,14 @@ impl TextInput {
             max_len: 1024,
             first_line_paste: false,
             masked: false,
+            bare: false,
         }
+    }
+
+    /// Text, caret and selection only; the parent draws the box and its focus state.
+    pub fn bare(mut self) -> Self {
+        self.bare = true;
+        self
     }
 
     /// Monospace text (hosts, paths, commands).
@@ -809,9 +818,25 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            // DES-007 §5.6: inset fill, 3:1 border (it's an input), accent border + soft glow when focused.
-            .h(px(30.0))
             .w_full()
+            .when(self.bare, |d| d.h_full())
+            // DES-007 §5.6: inset fill, 3:1 border (it's an input), accent border + soft glow when focused.
+            .when(!self.bare, |d| self.boxed(d, focused))
+            .text_size(px(size::UI_TEXT))
+            .line_height(px(18.0))
+            .text_color(c(color::TEXT))
+            // Placeholders are prose: UI font even in mono fields (a mono placeholder looks like a filled value).
+            .when(self.mono && !self.content.is_empty(), |d| {
+                d.font_family(theme::MONO_FONT)
+            })
+            .overflow_hidden()
+            .child(TextElement { input: cx.entity() })
+    }
+}
+
+impl TextInput {
+    fn boxed(&self, d: gpui::Div, focused: bool) -> gpui::Div {
+        d.h(px(30.0))
             .px(px(10.0))
             .rounded(px(size::R_MD))
             .bg(c(if theme::theme() == theme::Theme::Light {
@@ -840,15 +865,6 @@ impl Render for TextInput {
                     inset: false,
                 }])
             })
-            .text_size(px(size::UI_TEXT))
-            .line_height(px(18.0))
-            .text_color(c(color::TEXT))
-            // Placeholders are prose: UI font even in mono fields (a mono placeholder looks like a filled value).
-            .when(self.mono && !self.content.is_empty(), |d| {
-                d.font_family(theme::MONO_FONT)
-            })
-            .overflow_hidden()
-            .child(TextElement { input: cx.entity() })
     }
 }
 
