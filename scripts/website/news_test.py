@@ -224,3 +224,24 @@ class Drafts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicDevlogWording(unittest.TestCase):
+    """The generated devlog never names the review process (local rule files may be missing)."""
+
+    def test_generated_pages_have_no_process_names(self):
+        import re
+        banned = re.compile(r"\b(?:Fable|Astra|Codex|Claude|Anthropic)\b")
+        root = pathlib.Path(__file__).resolve().parents[2] / "website"
+        for name in ("news.html", "news.xml"):
+            text = (root / name).read_text(encoding="utf-8").replace(".claude/", "")
+            self.assertIsNone(banned.search(text), f"{name}: {banned.search(text)}")
+
+    def test_clean_drops_names_and_empty_lines(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("devlog", pathlib.Path(__file__).with_name("devlog.py"))
+        devlog = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(devlog)
+        self.assertEqual(devlog.clean("Finalize UI_SPEC after Fable; align tiers"), "Finalize UI_SPEC; align tiers")
+        self.assertEqual(devlog.clean("Fable UI blockers: close guard"), "UI blockers: close guard")
+        self.assertEqual(devlog.clean("LLM search pass"), "")

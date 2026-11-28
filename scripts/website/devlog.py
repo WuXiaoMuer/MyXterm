@@ -86,7 +86,16 @@ _LOCAL_RULES = pathlib.Path(__file__).with_name("devlog-local-rules.txt")
 LOCAL_CLEANUPS = [eval(l.strip().rstrip(","), {"re": re}) for l in _LOCAL_RULES.read_text().splitlines() if l.strip().startswith("(")] \
     if _LOCAL_RULES.exists() else []
 REVIEW_TOKEN = r"(?:DES-\d+|ARCH-\d+|PERF-\d+|R\d+|[BM]\d+(?:-[BM]?\d+)?|#\d+)"
-CLEANUPS = LOCAL_CLEANUPS + [
+# Internal review-process names never appear on the public devlog (the same words news.py's BANNED check refuses in
+# posts). Dropped with their connecting word ("after X", "with X"); a line that still contains one is left out.
+_PROCESS_NAMES = r"(?:Fable|Astra|Codex|Claude|Anthropic)"
+PROCESS_CLEANUPS = [
+    (re.compile(r"\b(?:after|with|from|by|per|via)\s+" + _PROCESS_NAMES + r"(?:'s)?\b", re.I), ""),
+    (re.compile(r"\b" + _PROCESS_NAMES + r"(?:'s)?\s+", re.I), ""),
+    (re.compile(r"\b" + _PROCESS_NAMES + r"\b", re.I), ""),
+]
+PUBLIC_BANNED = re.compile(r"\b(?:Fable|Astra|Codex|Claude|Anthropic|GPT|LLM|chatbot)\b", re.I)
+CLEANUPS = LOCAL_CLEANUPS + PROCESS_CLEANUPS + [
     (re.compile(r"\s*\([^()]*\b" + REVIEW_TOKEN + r"\b[^()]*\)"), ""),          # "(UI R2 #3)", "(B1-B4, M1-M4 …)"
     (re.compile(r"\bphase A - finish DES-\d+:\s*"), ""),
     (re.compile(r"\bDES-\d+ (visual pass|round \d+)\b"), r"\1"),
@@ -133,10 +142,12 @@ def feature_ids():
 
 
 def clean(text):
+    text = text.replace(".claude/worktrees", "agent worktrees")
     for rx, rep in CLEANUPS:
         text = rx.sub(rep, text)
-    text = text.replace(".claude/worktrees", "agent worktrees")
     text = text.strip(" ,;:-")
+    if PUBLIC_BANNED.search(text):
+        return ""
     if not text or re.match(r"^[a-z]+[A-Z]", text):  # keep "macOS", "iPhone" as written
         return text
     return text[:1].upper() + text[1:]
@@ -189,6 +200,8 @@ def render(commits, ref, known_ids):
             if c["merge"]:
                 continue
             typ, scope, text, ids = parse(c["subject"], known_ids)
+            if not text:  # nothing public left after the cleanups
+                continue
             by_section[TYPE_TO_SECTION.get(typ, "other")].append((c, scope, text, ids))
         parts = []
         for key, title in SECTIONS:
