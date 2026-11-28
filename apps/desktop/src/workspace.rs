@@ -41,16 +41,22 @@ use command_bar::MENU_IDS;
 
 struct PaletteState {
     input: Entity<TextInput>,
-    /// Nothing is selected until the user types or presses an arrow: with an empty query the first row can be a
-    /// PROD host, and Enter right after opening must never connect anywhere (UI_SPEC §5).
+    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
+    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, Fable R3 P3).
     selected: Option<usize>,
 }
 
-/// One palette row.
-enum PaletteItem {
-    Command(usize),
-    Host(String),
-    Connect(String),
+// One palette row (shared with the pure ranking in `palette.rs`, where it is tested).
+use crate::palette::Item as PaletteItem;
+
+/// The palette's placeholder when it opens as "the box" (⌘K) and when the bar's Connect button opens it (R3 P4).
+const PALETTE_PLACEHOLDER: &str = "Search tabs, hosts and commands, or type user@host";
+const CONNECT_PLACEHOLDER: &str = "user@host, ssh command, or a saved name";
+
+/// Ids for terminal tabs that stay put while panes come and go (the palette's "most recent first").
+fn next_tab_uid() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 32);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// One terminal in a tab. A tab holds one or more panes (split view).
@@ -83,6 +89,8 @@ enum Layout {
 const MAX_PANES: usize = 9;
 
 struct TermTab {
+    /// Stable identity for the tab-recency list (see `next_tab_uid`).
+    uid: u64,
     panes: Vec<Pane>,
     focused: usize,
     layout: Layout,
@@ -116,16 +124,37 @@ enum Tab {
     Commander(Entity<CommanderView>),
 }
 
+/// The last component of a working directory for a tab title: `~` for the home directory, `/` for the root.
+fn dir_label(path: &str, home: Option<&str>) -> String {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.is_empty() {
+        return "/".into();
+    }
+    if home.is_some_and(|h| h.trim_end_matches('/') == trimmed) {
+        return "~".into();
+    }
+    trimmed.rsplit('/').next().unwrap_or(trimmed).to_string()
+}
+
 impl Tab {
-    fn title(&self, cx: &App) -> String {
+    /// Stable key for the tab-recency list.
+    fn key(&self) -> u64 {
         match self {
-            Tab::Terminal(t) => {
-                let title = t.pane().view.read(cx).title().to_string();
-                match t.panes.len() {
-                    1 => title,
-                    n => format!("{title} +{}", n - 1),
-                }
-            }
+            Tab::Home => 0,
+            Tab::Settings => 1,
+            Tab::Terminal(t) => t.uid,
+            Tab::About(v) => v.entity_id().as_u64(),
+            Tab::Credentials(v) => v.entity_id().as_u64(),
+            Tab::Tunnels(v) => v.entity_id().as_u64(),
+            Tab::NetTools(v) => v.entity_id().as_u64(),
+            Tab::Commander(v) => v.entity_id().as_u64(),
+        }
+    }
+
+    /// Title of a tool tab (terminal tabs: `Workspace::tab_title`, which knows session names).
+    fn tool_title(&self, cx: &App) -> String {
+        match self {
+            Tab::Terminal(t) => t.pane().view.read(cx).title().to_string(),
             Tab::About(_) => "About MyXterm".into(),
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
@@ -167,11 +196,6 @@ impl Tab {
             },
         }
     }
-}
-
-struct QuickConnectBox {
-    input: Entity<TextInput>,
-    error: Option<String>,
 }
 
 /// One visible row of the Sessions tree.
@@ -278,7 +302,7 @@ pub struct Workspace {
     desktops: Option<Entity<crate::remote_desktop::Launcher>>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
     pending_quit: bool,
-    /// Command palette (⌘⇧P / Ctrl+Shift+P): commands and hosts in one fuzzy list.
+    /// The one box (⌘K / Ctrl+Shift+K, alias ⌘⇧P): open tabs, hosts, commands and user@host in one fuzzy list.
     palette: Option<PaletteState>,
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
@@ -294,6 +318,11 @@ pub struct Workspace {
     bar_metrics: Option<command_bar::Metrics>,
     /// Recently opened session ids, newest first (Hosts page "Recent"; saved in settings.toml).
     recent: Vec<String>,
+    /// Tab keys (`Tab::key`), most recently activated first: the palette's "Open tabs" order.
+    tab_mru: Vec<u64>,
+    /// The last focus move was Tab / Shift+Tab: inputs then show the full focus ring, not only the accent border
+    /// (Fable R3 C5: an input focused automatically on tab activation stays quiet).
+    tab_nav: bool,
     /// The Settings page's search field (created when the page first opens).
     settings_search: Option<Entity<TextInput>>,
     close_focus: FocusHandle,
@@ -304,7 +333,6 @@ pub struct Workspace {
     menu: Option<ContextMenu>,
     rename: Option<(Vec<String>, Entity<TextInput>)>,
     active: usize,
-    quick: Option<QuickConnectBox>,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
     /// A confirmation ("Moved to …"): shown as a toast, never as a banner.
@@ -461,6 +489,8 @@ impl Workspace {
             drag_armed: false,
             bar_metrics: None,
             recent: settings.recent.clone(),
+            tab_mru: Vec::new(),
+            tab_nav: false,
             settings_search: None,
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
@@ -468,7 +498,6 @@ impl Workspace {
             menu: None,
             rename: None,
             active: 0,
-            quick: None,
             banner,
             info: None,
             toasts: Vec::new(),
@@ -641,6 +670,7 @@ impl Workspace {
         match self.ssh_pane(target, session, window, cx) {
             Ok(pane) => {
                 self.tabs.push(Tab::Terminal(TermTab {
+                    uid: next_tab_uid(),
                     panes: vec![pane],
                     focused: 0,
                     layout: Layout::Columns,
@@ -736,6 +766,7 @@ impl Workspace {
             Ok(view) => {
                 let pane = self.wire_pane(view, session, window, cx);
                 self.tabs.push(Tab::Terminal(TermTab {
+                    uid: next_tab_uid(),
                     panes: vec![pane],
                     focused: 0,
                     layout: Layout::Columns,
@@ -762,6 +793,7 @@ impl Workspace {
         match self.new_pane(cmd, identity, session, window, cx) {
             Ok(pane) => {
                 self.tabs.push(Tab::Terminal(TermTab {
+                    uid: next_tab_uid(),
                     panes: vec![pane],
                     focused: 0,
                     layout: Layout::Columns,
@@ -1092,7 +1124,7 @@ impl Workspace {
                 "\u{201c}{}\u{201d}",
                 self.tabs
                     .get(tabs[0])
-                    .map(|t| t.title(cx))
+                    .map(|t| self.tab_title(t, cx))
                     .unwrap_or_default()
             )
         } else {
@@ -1325,6 +1357,12 @@ impl Workspace {
         self.palette = None;
         self.menu = None;
         self.active = i;
+        let key = self.tabs[i].key();
+        self.tab_mru.retain(|k| *k != key);
+        self.tab_mru.insert(0, key);
+        self.tab_mru.truncate(256);
+        // Focus set by activation is automatic, not keyboard navigation (R3 C5).
+        self.tab_nav = false;
         if self.dock_visible(cx) {
             self.ensure_files(window, cx);
         }
@@ -1786,65 +1824,6 @@ impl Workspace {
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
-    fn open_quick_connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| {
-            TextInput::new(
-                "admin@192.0.2.10  ·  ssh -p 2222 root@host  ·  ssh://user@host",
-                "",
-                cx,
-            )
-            .mono()
-            .first_line_paste()
-            .max_len(512)
-        });
-        window.focus(&input.focus_handle(cx), cx);
-        self._subs.push(
-            cx.subscribe(&input, |ws, _, _: &crate::text_input::InputEvent, cx| {
-                if let Some(q) = ws.quick.as_mut() {
-                    q.error = None;
-                }
-                cx.notify();
-            }),
-        );
-        self.quick = Some(QuickConnectBox { input, error: None });
-        cx.notify();
-    }
-
-    /// Enter connects, secondary+Enter saves and connects, Esc cancels. Typing goes to the text field (IME-safe).
-    fn quick_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let k = &ev.keystroke;
-        let Some(q) = self.quick.as_mut() else { return };
-        match k.key.as_str() {
-            "escape" => {
-                self.quick = None;
-                self.activate(self.active, window, cx);
-            }
-            "enter" => {
-                let text = q.input.read(cx).text();
-                match connect::parse(&text) {
-                    Ok(target) => {
-                        let save = k.modifiers.secondary(cx);
-                        self.quick = None;
-                        let mut session = None;
-                        if save {
-                            match self.save_target(&target) {
-                                Ok(id) => session = Some(id),
-                                Err(e) => {
-                                    self.banner = Some(format!("Couldn't save the session: {e}"))
-                                }
-                            }
-                        }
-                        self.open_ssh(target, session, window, cx);
-                    }
-                    Err(e) => q.error = Some(e),
-                }
-            }
-            _ => return,
-        }
-        cx.stop_propagation();
-        cx.notify();
-    }
-
     fn save_target(&mut self, t: &SshTarget) -> Result<String, String> {
         let store = self
             .store
@@ -2024,6 +2003,89 @@ impl Workspace {
             Tab::Commander(v) => v.read(cx).environment(),
             _ => None,
         }
+    }
+
+    /// A pane's stable title (Fable R3 T6): local = the last component of its OSC 7 directory, else the shell;
+    /// remote = the saved session's name, else what it was opened with (`user@host`). Never the remote-set title,
+    /// which changes with every prompt.
+    fn pane_title(&self, p: &Pane, cx: &App) -> String {
+        let v = p.view.read(cx);
+        if let Identity::Local { shell } = v.identity() {
+            return match v.cwd() {
+                Some(d) if !d.path.is_empty() => {
+                    let home = std::env::var("HOME").ok();
+                    dir_label(&d.path, home.as_deref())
+                }
+                _ => shell.clone(),
+            };
+        }
+        p.session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .map(|e| e.name.clone())
+            .unwrap_or_else(|| v.identity().default_title())
+    }
+
+    /// The tab's title: a split shows its first pane's, so the title doesn't follow focus around the tab.
+    fn tab_title(&self, tab: &Tab, cx: &App) -> String {
+        match tab {
+            Tab::Terminal(t) => self.pane_title(&t.panes[0], cx),
+            _ => tab.tool_title(cx),
+        }
+    }
+
+    /// What a tab is connected to, for the palette's search (every pane of a split).
+    fn tab_host(&self, tab: &Tab, cx: &App) -> String {
+        match tab {
+            Tab::Terminal(t) => t
+                .panes
+                .iter()
+                .map(|p| match p.view.read(cx).identity() {
+                    Identity::Ssh(target) => target.label(),
+                    other => other.default_title(),
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
+            _ => String::new(),
+        }
+    }
+
+    /// A split tab's tooltip: every pane with its environment, the focused one marked.
+    fn tab_tooltip(&self, t: &TermTab, cx: &App) -> String {
+        t.panes
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let env = self
+                    .session_env(p.session.as_deref())
+                    .map(|e| format!(" · {}", e.to_uppercase()))
+                    .unwrap_or_default();
+                let what = p.view.read(cx).identity().default_title();
+                let focus = if i == t.focused { "  (focused)" } else { "" };
+                format!("{}. {} — {what}{env}{focus}", i + 1, self.pane_title(p, cx))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Open tabs for the palette: all but the current one and Hosts, with their recency.
+    fn palette_tabs(&self, cx: &App) -> Vec<crate::palette::TabRow> {
+        self.tabs
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| *i != self.active && !matches!(t, Tab::Home))
+            .map(|(i, t)| crate::palette::TabRow {
+                index: i,
+                title: self.tab_title(t, cx),
+                host: self.tab_host(t, cx),
+                env: self.tab_env(t, cx),
+                recency: self
+                    .tab_mru
+                    .iter()
+                    .position(|k| *k == t.key())
+                    .unwrap_or(usize::MAX),
+            })
+            .collect()
     }
 
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2378,13 +2440,15 @@ impl Workspace {
     }
 
     fn tab_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // DES-007 §5.3: inset pills, 4 px apart, no separators and no accent line.
+        // DES-007 §5.3: inset pills, 4 px apart, no accent line. R3 T5: a 1 × 14 divider in the gap between two
+        // inactive, unhovered tabs, so fixed-width inactive tabs still read as separate targets.
+        let dark = theme::theme() == theme::Theme::Dark;
+        let n_tabs = self.tabs.len();
         let mut bar = div()
             .h(px(size::TAB_BAR))
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(4.0))
             .px(px(4.0))
             .bg(c(color::APP))
             .border_b_1()
@@ -2400,6 +2464,12 @@ impl Workspace {
             let group: gpui::SharedString = format!("tab-{i}").into();
             let env = self.tab_env(tab, cx);
             let prod = env_style(env.as_deref()).is_some_and(|(col, _)| col == color::PROD);
+            let (panes, tooltip) = match tab {
+                Tab::Terminal(t) if t.panes.len() > 1 => {
+                    (t.panes.len(), Some(self.tab_tooltip(t, cx)))
+                }
+                _ => (1, None),
+            };
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
                 .relative()
@@ -2419,7 +2489,8 @@ impl Workspace {
                     d.bg(c(color::RAISED))
                         .border_1()
                         .border_color(c(color::BORDER))
-                        .shadow(theme::elevation(1))
+                        // R3 T5: the shadow is invisible on dark planes; Light keeps it.
+                        .when(!dark, |d| d.shadow(theme::elevation(1)))
                 })
                 .when(!active, |d| {
                     d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
@@ -2497,16 +2568,42 @@ impl Workspace {
                             .text_ellipsis()
                             .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                             .when(exited, |d| d.text_color(c(color::TEXT_TERTIARY)))
-                            .child(tab.title(cx)),
+                            .child(self.tab_title(tab, cx)),
                     )
+                    // R3 T6: the pane count is a quiet chip, not "+1" in the title (that read as unread count).
+                    .when(panes > 1, |d| d.child(count_chip(panes)))
                     .when(prod, |d| d.child(plate("PROD".into(), color::PROD, false)))
                     .when(exited, |d| {
                         d.child(icon("disconnected", 14.0, color::TEXT_TERTIARY))
                     })
                     .when(waiting, |d| d.child(icon("key", 12.0, color::WARN)))
-                    .child(close);
+                    .child(close)
+                    .when_some(tooltip, |d, text| {
+                        d.tooltip(crate::files_panel::tip(text, &[]))
+                    });
             }
             bar = bar.child(t);
+            // The 4 px gap after this tab; between two tabs it carries the divider, which hides while either tab is
+            // active or hovered (each level of the slot hides on one neighbour's hover).
+            let next_active = i + 1 == self.active;
+            let divider = i + 1 < n_tabs && !active && !next_active;
+            bar = bar.child(
+                div()
+                    .w(px(4.0))
+                    .h(px(14.0))
+                    .flex_none()
+                    .flex()
+                    .justify_center()
+                    .when(divider, |d| {
+                        d.group_hover(group.clone(), |s| s.opacity(0.0)).child(
+                            div()
+                                .w(px(1.0))
+                                .h_full()
+                                .bg(c(color::SEPARATOR))
+                                .group_hover(format!("tab-{}", i + 1), |s| s.opacity(0.0)),
+                        )
+                    }),
+            );
         }
         bar.child(
             div()
@@ -2621,7 +2718,10 @@ impl Workspace {
                     None => {
                         let total = self.store.as_ref().map_or(0, |s| s.entries().len())
                             + self.imported.len();
-                        left = left.child(format!("{total} hosts"));
+                        left = left.child(format!(
+                            "{total} session{}",
+                            if total == 1 { "" } else { "s" }
+                        ));
                     }
                 }
             }
@@ -2714,34 +2814,6 @@ impl Workspace {
         };
         vw - side - files
     }
-
-    fn quick_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let q = self.quick.as_ref()?;
-        Some(
-            div().absolute().top(px(self.bar_height() + size::TAB_BAR + 16.0)).left_0().right_0().flex().justify_center().child(
-                div()
-                    .on_key_down(cx.listener(Self::quick_key))
-                    .w(px(640.0))
-                    .max_w(gpui::relative(0.92))
-                    .p_3()
-                    .bg(c(color::RAISED))
-                    .border_1()
-                    .border_color(c(color::BORDER))
-                    .rounded(px(6.0))
-                    .shadow(theme::elevation(3))
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .text_size(px(size::UI_TEXT))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(c(color::TEXT)).child("Connect (SSH)"))
-                    .child(q.input.clone())
-                    .when_some(q.error.clone(), |d, e| d.child(div().text_color(c(color::ERROR)).child(e)))
-                    .child(div().text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT_TERTIARY)).child(
-                        format!("Enter: connect   ·   {m}+Enter: save to Sessions and connect   ·   Esc: cancel   ·   {m}+V pastes the first line only", m = crate::platform::SECONDARY),
-                    )),
-            ),
-        )
-    }
 }
 
 impl Render for Workspace {
@@ -2819,7 +2891,10 @@ impl Render for Workspace {
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
-            .on_action(cx.listener(|_, _: &FocusNextControl, window, cx| window.focus_next(cx)))
+            .on_action(cx.listener(|ws, _: &FocusNextControl, window, cx| {
+                ws.tab_nav = true;
+                window.focus_next(cx)
+            }))
             .on_action(cx.listener(|ws, _: &ThemeSystem, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::System, window, cx)
             }))
@@ -2832,7 +2907,10 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &ThemeHighContrast, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::HighContrast, window, cx)
             }))
-            .on_action(cx.listener(|_, _: &FocusPrevControl, window, cx| window.focus_prev(cx)))
+            .on_action(cx.listener(|ws, _: &FocusPrevControl, window, cx| {
+                ws.tab_nav = true;
+                window.focus_prev(cx)
+            }))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {
                 if ws.request_quit(window, cx) {
@@ -2917,7 +2995,10 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &ShowHosts, window, cx| ws.activate(0, window, cx)))
             .on_action(
-                cx.listener(|ws, _: &QuickConnect, window, cx| ws.open_quick_connect(window, cx)),
+                // R3 P4: one box. "Connect" opens it with a connect-first placeholder.
+                cx.listener(|ws, _: &QuickConnect, window, cx| {
+                    ws.open_palette_with(CONNECT_PLACEHOLDER, "", window, cx)
+                }),
             )
             .on_action(cx.listener(|ws, _: &EditSession, window, cx| {
                 if let Some(id) = ws.selected.clone().filter(|id| id != "local") {
@@ -2984,11 +3065,10 @@ impl Render for Workspace {
             )
             .children(peek)
             .children(edges)
-            .when_some(self.quick_box(cx), |d, q| d.child(q))
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.rename_box(cx), |d, r| d.child(r))
             .when_some(self.close_box(cx), |d, b| d.child(b))
-            .when_some(self.palette_box(cx), |d, b| d.child(b))
+            .when_some(self.palette_box(window, cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
             .children(self.toast_stack(cx))
     }
@@ -3217,6 +3297,34 @@ pub(crate) fn keycap(k: &'static str) -> gpui::Div {
         .font_weight(FontWeight::MEDIUM)
         .text_color(c(color::TEXT_SECONDARY))
         .child(k)
+}
+
+/// A split tab's pane count (Fable R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
+pub(crate) fn count_chip(n: usize) -> gpui::Div {
+    div()
+        .h(px(16.0))
+        .min_w(px(16.0))
+        .px(px(4.0))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(px(size::R_SM))
+        .bg(c(color::HOVER))
+        .font_family(theme::MONO_FONT)
+        .text_size(px(size::TAG))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(color::TEXT_TERTIARY))
+        .child(n.to_string())
+}
+
+/// A command's shortcut as keycaps, 4 px apart (R3 P5, M1: one drawing of a shortcut everywhere).
+pub(crate) fn shortcut_caps(s: &'static str) -> gpui::Div {
+    let mut d = div().flex().flex_none().items_center().gap(px(4.0));
+    for k in crate::palette::shortcut_keys(s) {
+        d = d.child(keycap(k));
+    }
+    d
 }
 
 /// Keycap plates plus a label, e.g. [⌘][K] Connect (DES-004 §3.4).
@@ -3893,9 +4001,11 @@ impl Workspace {
                             },
                             false,
                         )
-                        .on_click(
-                            cx.listener(|ws, _, window, cx| ws.open_quick_connect(window, cx)),
-                        ),
+                        // The one box, starting from what was searched (it connects user@host).
+                        .on_click(cx.listener(|ws, _, window, cx| {
+                            let text = ws.filter.trim().to_string();
+                            ws.open_palette_with(CONNECT_PLACEHOLDER, &text, window, cx)
+                        })),
                     ),
             );
         }
@@ -4029,13 +4139,15 @@ impl Workspace {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|ws, _: &MouseDownEvent, window, cx| {
+                                    ws.tab_nav = false;
                                     window.focus(&ws.home_focus, cx);
                                     cx.notify();
                                 }),
                             )
+                            // R3 C6: at most 420 wide; a spacer then pushes the actions flush with the grid.
                             .flex_1()
                             .min_w(px(180.0))
-                            .max_w(px(560.0))
+                            .max_w(px(420.0))
                             .h(px(32.0))
                             .px_3()
                             .flex()
@@ -4049,6 +4161,20 @@ impl Workspace {
                             } else {
                                 color::SEPARATOR_STRONG
                             }))
+                            // R3 C5: focused automatically (tab activation) = the 1 px accent border only; the
+                            // ring only when the keyboard moved focus here.
+                            .when(focused && self.tab_nav, |d| {
+                                d.shadow(vec![gpui::BoxShadow {
+                                    color: gpui::Hsla {
+                                        a: 0.35,
+                                        ..c(color::ACCENT)
+                                    },
+                                    offset: gpui::point(px(0.0), px(0.0)),
+                                    blur_radius: px(0.0),
+                                    spread_radius: px(2.0),
+                                    inset: false,
+                                }])
+                            })
                             .child(icon("search", 16.0, color::TEXT_TERTIARY))
                             .child(
                                 div()
@@ -4059,6 +4185,7 @@ impl Workspace {
                             )
                             .when(searching, |d| d.child(hint(&["↩"], "Connect"))),
                     )
+                    .child(div().flex_1().h(px(1.0)))
                     .child({
                         let list = self.home_list.unwrap_or(total > 200);
                         let seg = |id: &'static str,
@@ -4110,11 +4237,14 @@ impl Workspace {
                                 ws.open_menu(MenuTarget::Import, at, cx)
                             })),
                     )
-                    .child(Self::button("home-new", "plus", "New host", true).on_click(
-                        cx.listener(|ws, _, window, cx| {
-                            ws.open_editor(None, Vec::new(), window, cx)
-                        }),
-                    )),
+                    // R3 C1: one noun for the object, "session" (the page keeps "Hosts" as a place name).
+                    .child(
+                        Self::button("home-new", "plus", "New session", true).on_click(
+                            cx.listener(|ws, _, window, cx| {
+                                ws.open_editor(None, Vec::new(), window, cx)
+                            }),
+                        ),
+                    ),
             )
             .child(body)
     }
@@ -4453,12 +4583,18 @@ impl Workspace {
     }
 
     /// Why a command can't run right now (greyed in the menus with this as the tooltip), or `None`.
-    fn command_blocked(&self, id: &str) -> Option<&'static str> {
+    fn command_blocked(&self, id: &str, cx: &App) -> Option<&'static str> {
         let term = match self.tabs.get(self.active) {
             Some(Tab::Terminal(t)) => Some(t),
             _ => None,
         };
         match id {
+            "a-reconnect"
+                if term
+                    .is_none_or(|t| !t.panes.iter().any(|p| p.view.read(cx).link().is_down())) =>
+            {
+                Some("No dropped connection in this tab")
+            }
             "a-split-r" | "a-split-d" | "a-find" | "a-clear" | "a-zoom-in" | "a-zoom-out"
             | "a-zoom-0"
                 if term.is_none() =>
@@ -4532,12 +4668,22 @@ impl Workspace {
         }
     }
 
+    /// One menu row (DES-007 §5.8, R3 M1): a 16 px icon column that is always reserved (empty unless the icon
+    /// distinguishes, or holds the check of a toggle), the label, then the shortcut as keycaps at the right
+    /// (`shortcut_caps`, appended by the caller). Danger rows in `PROD_TEXT`.
     fn menu_item(
         id: &'static str,
         icon_name: &'static str,
         label: String,
         danger: bool,
     ) -> gpui::Stateful<gpui::Div> {
+        let icon_col = if icon_name == "check" {
+            color::ACCENT
+        } else if danger {
+            color::PROD_TEXT
+        } else {
+            color::TEXT_TERTIARY
+        };
         focusable(div().id(id))
             .h(px(28.0))
             .px_2()
@@ -4548,24 +4694,44 @@ impl Workspace {
             .rounded(px(size::R_MD))
             .cursor_pointer()
             .text_size(px(size::UI_TEXT))
-            .text_color(c(if danger { color::ERROR } else { color::TEXT }))
+            .text_color(c(if danger {
+                color::PROD_TEXT
+            } else {
+                color::TEXT
+            }))
             .hover(|s| s.bg(c(color::HOVER)))
-            .child(icon(
-                icon_name,
-                14.0,
-                if danger {
-                    color::ERROR
-                } else {
-                    color::TEXT_SECONDARY
+            .child(div().w(px(16.0)).flex_none().flex().justify_center().when(
+                !icon_name.is_empty(),
+                |d| {
+                    d.child(icon(
+                        icon_name,
+                        if icon_name == "check" { 14.0 } else { 16.0 },
+                        icon_col,
+                    ))
                 },
             ))
-            .child(label)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(label),
+            )
+    }
+
+    /// A menu row's shortcut, right-aligned keycaps.
+    fn menu_shortcut(s: &'static str) -> gpui::Div {
+        shortcut_caps(s).pl_4()
     }
 
     fn context_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let m = self.menu.as_ref()?;
+        // DES-007 §5.8 / R3 M1: as wide as its rows, 200 to 320 px.
         let mut items = div()
-            .w(px(232.0))
+            .min_w(px(200.0))
+            .max_w(px(320.0))
             .p_1()
             .bg(c(color::RAISED))
             .border_1()
@@ -4602,7 +4768,7 @@ impl Workspace {
                 let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
                 items = items
                     .child(
-                        Self::menu_item("m-connect", "plug", "Connect".into(), false).on_click(
+                        Self::menu_item("m-connect", "", "Connect".into(), false).on_click(
                             cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.open_entry(&e1, false, window, cx);
@@ -4610,7 +4776,7 @@ impl Workspace {
                         ),
                     )
                     .child(
-                        Self::menu_item("m-new-tab", "plus", "Connect in a new tab".into(), false)
+                        Self::menu_item("m-new-tab", "", "Connect in a new tab".into(), false)
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.open_entry(&e2, true, window, cx);
@@ -4620,7 +4786,7 @@ impl Workspace {
                     .child(
                         Self::menu_item(
                             "m-edit",
-                            "gear",
+                            "",
                             if read_only {
                                 "Copy to saved sessions…".into()
                             } else {
@@ -4637,7 +4803,7 @@ impl Workspace {
                     );
                 if e.kind == Kind::Ssh {
                     items = items.child(
-                        Self::menu_item("m-copy", "copy", "Copy as ssh command".into(), false)
+                        Self::menu_item("m-copy", "", "Copy as ssh command".into(), false)
                             .on_click(cx.listener(move |ws, _, _, cx| {
                                 let cmd = connect::display_command(&target_of(&e3));
                                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(cmd));
@@ -4652,7 +4818,7 @@ impl Workspace {
                     items = items.child(
                         Self::menu_item(
                             "m-fav",
-                            "star",
+                            "",
                             if fav {
                                 "Remove from favorites".into()
                             } else {
@@ -4667,7 +4833,7 @@ impl Workspace {
                     );
                     items = items
                         .child(
-                            Self::menu_item("m-dup", "copy", "Duplicate".into(), false).on_click(
+                            Self::menu_item("m-dup", "", "Duplicate".into(), false).on_click(
                                 cx.listener(move |ws, _, _, cx| {
                                     ws.menu = None;
                                     if let Some(store) = ws.store.as_mut() {
@@ -4687,7 +4853,7 @@ impl Workspace {
                         .child(
                             Self::menu_item(
                                 "m-delete",
-                                "close",
+                                "",
                                 if m.confirm_delete {
                                     format!("Click again to delete \u{201c}{}\u{201d}", e.name)
                                 } else {
@@ -4729,14 +4895,19 @@ impl Workspace {
                 if is_term {
                     items = items
                         .child(
-                            Self::menu_item("t-dup", "copy", "Duplicate tab".into(), false)
-                                .on_click(cx.listener(move |ws, _, window, cx| {
+                            Self::menu_item("t-dup", "", "Duplicate tab".into(), false).on_click(
+                                cx.listener(move |ws, _, window, cx| {
                                     ws.menu = None;
                                     ws.duplicate_tab(ti, window, cx);
-                                })),
+                                }),
+                            ),
                         )
                         .child(
-                            Self::menu_item("t-split", "split-right", "Split right".into(), false)
+                            Self::menu_item("t-split", "", "Split right".into(), false)
+                                .child(Self::menu_shortcut(crate::platform::key(
+                                    "⌘D",
+                                    "Alt+Shift+=",
+                                )))
                                 .on_click(cx.listener(move |ws, _, window, cx| {
                                     ws.menu = None;
                                     ws.activate(ti, window, cx);
@@ -4747,18 +4918,23 @@ impl Workspace {
                 }
                 items = items
                     .child(
-                        Self::menu_item("t-close", "close", "Close tab".into(), false).on_click(
-                            cx.listener(move |ws, _, window, cx| {
+                        Self::menu_item("t-close", "", "Close tab".into(), false)
+                            .when(ti == self.active, |d| {
+                                d.child(Self::menu_shortcut(crate::platform::key(
+                                    "⌘W",
+                                    "Ctrl+Shift+W",
+                                )))
+                            })
+                            .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.request_close(vec![ti], window, cx);
-                            }),
-                        ),
+                            })),
                     )
                     .when(!others.is_empty(), |d| {
                         d.child(
                             Self::menu_item(
                                 "t-others",
-                                "close",
+                                "",
                                 format!("Close other tabs ({})", others.len()),
                                 false,
                             )
@@ -4774,7 +4950,7 @@ impl Workspace {
                         d.child(
                             Self::menu_item(
                                 "t-right",
-                                "close",
+                                "",
                                 format!("Close tabs to the right ({})", right.len()),
                                 false,
                             )
@@ -4790,7 +4966,6 @@ impl Workspace {
             MenuTarget::Menu(which) => {
                 let which = *which;
                 let name = crate::palette::MENUS.get(which).copied().unwrap_or("");
-                items = items.w(px(300.0));
                 // Pane-scoped commands act on the focused pane: say which one (Fable DES-006 Q7).
                 if name == "Pane"
                     && let Some(Tab::Terminal(t)) = self.tabs.get(self.active)
@@ -4813,22 +4988,15 @@ impl Workspace {
                     let checked = self.command_checked(cmd.id, cx);
                     // DES-007 §5.8: the check sits in the left column; a command that can't run now is greyed and
                     // says why instead of silently doing nothing.
-                    let blocked = self.command_blocked(cmd.id);
+                    let blocked = self.command_blocked(cmd.id, cx);
+                    // R3 M1: icons only where they distinguish; in a command menu that is the check of a toggle.
                     let row = Self::menu_item(
                         cmd.id,
-                        if checked { "check" } else { cmd.icon },
+                        if checked { "check" } else { "" },
                         cmd.label.into(),
                         false,
                     )
-                    .child(
-                        div()
-                            .ml_auto()
-                            .pl_4()
-                            .font_family(theme::MONO_FONT)
-                            .text_size(px(size::CAPTION))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(cmd.shortcut),
-                    );
+                    .child(Self::menu_shortcut(cmd.shortcut));
                     items = items.child(match blocked {
                         Some(why) => row
                             .opacity(0.45)
@@ -4852,15 +5020,16 @@ impl Workspace {
                     };
                     let action = cmd.action;
                     items = items.child(
-                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false).on_click(
-                            cx.listener(move |ws, _, window, cx| {
+                        // The bar's own icons: they are what the hidden buttons looked like.
+                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
+                            .child(Self::menu_shortcut(cmd.shortcut))
+                            .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.bar_peek = false;
                                 ws.refocus_active(window, cx);
                                 window.dispatch_action(action(), cx);
                                 cx.notify();
-                            }),
-                        ),
+                            })),
                     );
                 }
             }
@@ -4893,6 +5062,7 @@ impl Workspace {
                         focusable(div().id(id))
                             .h(px(28.0))
                             .px_2()
+                            .mx_1()
                             .flex()
                             .items_center()
                             .gap_2()
@@ -4903,8 +5073,10 @@ impl Workspace {
                             .hover(|s| s.bg(c(color::HOVER)))
                             .child(
                                 div()
-                                    .w(px(14.0))
+                                    .w(px(16.0))
                                     .flex_none()
+                                    .flex()
+                                    .justify_center()
                                     .when(checked, |d| d.child(icon("check", 14.0, color::ACCENT))),
                             )
                             .child(icon(ic, 16.0, color::TEXT_TERTIARY))
@@ -4923,7 +5095,8 @@ impl Workspace {
                 let at = m.at;
                 for (i, name) in crate::palette::MENUS.iter().enumerate() {
                     items = items.child(
-                        Self::menu_item(MENU_IDS[i], "chevron-right", (*name).into(), false)
+                        Self::menu_item(MENU_IDS[i], "", (*name).into(), false)
+                            .child(icon("chevron-right", 12.0, color::TEXT_TERTIARY))
                             .on_click(cx.listener(move |ws, _, _, cx| {
                                 ws.open_menu(MenuTarget::Menu(i), at, cx)
                             })),
@@ -4933,37 +5106,22 @@ impl Workspace {
             MenuTarget::Import => {
                 items = items
                     .child(
-                        Self::menu_item(
-                            "i-moba",
-                            "import",
-                            "MobaXterm (.mxtsessions)…".into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.import_sessions(ImportSource::MobaXterm, cx)
-                        })),
+                        Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false)
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.import_sessions(ImportSource::MobaXterm, cx)
+                            })),
                     )
                     .child(
-                        Self::menu_item(
-                            "i-putty",
-                            "import",
-                            "PuTTY (.reg or folder)…".into(),
-                            false,
-                        )
-                        .on_click(
-                            cx.listener(|ws, _, _, cx| ws.import_sessions(ImportSource::Putty, cx)),
-                        ),
+                        Self::menu_item("i-putty", "", "PuTTY (.reg or folder)…".into(), false)
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.import_sessions(ImportSource::Putty, cx)
+                            })),
                     )
                     .child(
-                        Self::menu_item(
-                            "i-crt",
-                            "import",
-                            "SecureCRT (XML or folder)…".into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.import_sessions(ImportSource::SecureCrt, cx)
-                        })),
+                        Self::menu_item("i-crt", "", "SecureCRT (XML or folder)…".into(), false)
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.import_sessions(ImportSource::SecureCrt, cx)
+                            })),
                     )
                     .child(
                         div()
@@ -4991,20 +5149,22 @@ impl Workspace {
                             )),
                     )
                     .child(
-                        Self::menu_item("f-new", "plus", "New session here…".into(), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
+                        Self::menu_item("f-new", "", "New session here…".into(), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
                                 ws.open_editor(None, p1.clone(), window, cx)
-                            })),
+                            }),
+                        ),
                     )
                     .child(
-                        Self::menu_item("f-open", "plug", format!("Open all ({n})"), false)
-                            .on_click(cx.listener(move |ws, _, window, cx| {
+                        Self::menu_item("f-open", "", format!("Open all ({n})"), false).on_click(
+                            cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 ws.open_folder_all(&p2, window, cx);
-                            })),
+                            }),
+                        ),
                     )
                     .child(
-                        Self::menu_item("f-rename", "gear", "Rename…".into(), false).on_click(
+                        Self::menu_item("f-rename", "", "Rename…".into(), false).on_click(
                             cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
                                 let name = p3.last().cloned().unwrap_or_default();
@@ -5020,7 +5180,7 @@ impl Workspace {
                     .child(
                         Self::menu_item(
                             "f-remove",
-                            "close",
+                            "",
                             if m.confirm_delete {
                                 "Click again: sessions move up one level".into()
                             } else {
@@ -5309,94 +5469,79 @@ impl Workspace {
 
 impl Workspace {
     fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette_with(PALETTE_PLACEHOLDER, "", window, cx)
+    }
+
+    /// Opens the one box (UI_SPEC §3.2, §6: ⌘K / Ctrl+Shift+K) with a placeholder and optional starting text.
+    fn open_palette_with(
+        &mut self,
+        placeholder: &str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.menu = None;
         let input = cx.new(|cx| {
-            TextInput::new("Type a command or a host…  (user@host connects)", "", cx)
+            TextInput::new(placeholder, text, cx)
+                .bare()
+                .text_px(15.0)
                 .first_line_paste()
-                .max_len(256)
+                .max_len(512)
         });
         window.focus(&input.focus_handle(cx), cx);
         self._subs.push(cx.subscribe(
             &input,
             |ws, input, _: &crate::text_input::InputEvent, cx| {
-                let typed = !input.read(cx).text().trim().is_empty();
+                let q = input.read(cx).text();
+                let sel = crate::palette::preselect(&ws.palette_items(&q, cx).0);
                 if let Some(p) = ws.palette.as_mut() {
-                    p.selected = typed.then_some(0);
+                    p.selected = sel;
                 }
                 cx.notify();
             },
         ));
-        self.palette = Some(PaletteState {
-            input,
-            selected: None,
-        });
+        let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
+        self.palette = Some(PaletteState { input, selected });
         cx.notify();
     }
 
-    /// Ranked palette rows for the current query (commands, then hosts on ties; at most 50).
-    fn palette_items(&self, query: &str) -> Vec<(i32, PaletteItem)> {
-        let cmds = crate::palette::commands();
-        let mut out: Vec<(i32, PaletteItem)> = Vec::new();
-        use crate::palette::fuzzy_score as fz;
-        // Empty query (DES-007 §5.13): hosts that are open or favourite, then the commands in menu order; never the
-        // whole inventory in store order.
-        if query.trim().is_empty() {
-            let hosts = self
-                .store
-                .iter()
-                .flat_map(|s| s.entries())
-                .chain(self.imported.iter());
-            for e in hosts.filter(|e| e.favorite || self.is_open(&e.id)).take(8) {
-                out.push((0, PaletteItem::Host(e.id.clone())));
-            }
-            for i in 0..cmds.len() {
-                out.push((0, PaletteItem::Command(i)));
-            }
-            return out;
-        }
-        // Score the most specific field: a command's label (its section only weakly), a host's name first.
-        let best = |xs: [Option<i32>; 3]| xs.into_iter().flatten().max();
-        for (i, c) in cmds.iter().enumerate() {
-            if let Some(sc) = best([
-                fz(query, c.label),
-                fz(query, c.section).map(|s| s - 6),
-                None,
-            ]) {
-                out.push((sc, PaletteItem::Command(i)));
-            }
-        }
-        let hosts = self
+    /// Ranked palette rows for `query` and the number that matched (see `palette::items`).
+    fn palette_items(&self, query: &str, cx: &App) -> (Vec<PaletteItem>, usize) {
+        let tabs = self.palette_tabs(cx);
+        let hosts: Vec<&Entry> = self
             .store
             .iter()
             .flat_map(|s| s.entries())
-            .chain(self.imported.iter());
-        for e in hosts {
-            let rest = format!(
-                "{} {}",
-                e.folder.join(" "),
-                e.environment.as_deref().unwrap_or("")
-            );
-            if let Some(sc) = best([
-                fz(query, &e.name).map(|s| s + 2),
-                fz(query, &e.label()),
-                fz(query, &rest).map(|s| s - 3),
-            ]) {
-                out.push((sc, PaletteItem::Host(e.id.clone())));
-            }
-        }
-        out.sort_by_key(|a| std::cmp::Reverse(a.0));
-        out.truncate(50);
-        if query.contains('@') && connect::parse(query).is_ok() {
-            out.insert(
-                0,
-                (i32::MAX, PaletteItem::Connect(query.trim().to_string())),
-            );
-        }
-        out
+            .chain(self.imported.iter())
+            .collect();
+        let cmds = crate::palette::commands();
+        let hidden = |id: &str| self.command_blocked(id, cx).is_some();
+        crate::palette::items(
+            query,
+            &crate::palette::Sources {
+                tabs: &tabs,
+                hosts: &hosts,
+                recent: &self.recent,
+                cmds: &cmds,
+                hidden: &hidden,
+            },
+        )
     }
 
-    fn run_palette_item(&mut self, item: PaletteItem, window: &mut Window, cx: &mut Context<Self>) {
+    /// Runs a row. `alt`: ⇧↩ on a host opens another tab; ⌘↩ (Ctrl+↩) on a typed destination saves it first.
+    fn run_palette_item(
+        &mut self,
+        item: PaletteItem,
+        new_tab: bool,
+        save: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.palette = None;
+        if let PaletteItem::Tab(i) = item {
+            self.activate(i, window, cx);
+            return;
+        }
         self.activate(self.active, window, cx);
         match item {
             PaletteItem::Command(i) => {
@@ -5407,14 +5552,23 @@ impl Workspace {
             PaletteItem::Host(id) => {
                 if let Some(e) = self.entry_by_id(&id).cloned() {
                     self.selected = Some(id);
-                    self.open_entry(&e, false, window, cx);
+                    // An open host focuses its tab (never duplicated, UI_SPEC §3); ⇧↩ asks for another.
+                    self.open_entry(&e, new_tab, window, cx);
                 }
             }
             PaletteItem::Connect(text) => {
                 if let Ok(target) = connect::parse(&text) {
-                    self.open_ssh(target, None, window, cx);
+                    let mut session = None;
+                    if save {
+                        match self.save_target(&target) {
+                            Ok(id) => session = Some(id),
+                            Err(e) => self.banner = Some(format!("Couldn't save the session: {e}")),
+                        }
+                    }
+                    self.open_ssh(target, session, window, cx);
                 }
             }
+            PaletteItem::Tab(_) => {}
         }
         cx.notify();
     }
@@ -5424,8 +5578,10 @@ impl Workspace {
             return;
         };
         let query = p.input.read(cx).text();
-        let n = self.palette_items(&query).len();
-        match ev.keystroke.key.as_str() {
+        let (items, _) = self.palette_items(&query, cx);
+        let n = items.len();
+        let k = &ev.keystroke;
+        match k.key.as_str() {
             "escape" => {
                 self.palette = None;
                 self.activate(self.active, window, cx);
@@ -5445,9 +5601,10 @@ impl Workspace {
             "enter" => {
                 let sel = self.palette.as_ref().and_then(|p| p.selected);
                 if let Some(sel) = sel
-                    && let Some((_, item)) = self.palette_items(&query).into_iter().nth(sel)
+                    && let Some(item) = items.into_iter().nth(sel)
                 {
-                    self.run_palette_item(item, window, cx);
+                    let (new_tab, save) = (k.modifiers.shift, k.modifiers.secondary(cx));
+                    self.run_palette_item(item, new_tab, save, window, cx);
                 }
             }
             _ => return,
@@ -5456,13 +5613,13 @@ impl Workspace {
         cx.notify();
     }
 
-    fn palette_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    fn palette_box(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let p = self.palette.as_ref()?;
         let query = p.input.read(cx).text();
-        let items = self.palette_items(&query);
-        let prod_highlighted = p
-            .selected
-            .and_then(|i| items.get(i))
+        let empty_query = query.trim().is_empty();
+        let (items, total) = self.palette_items(&query, cx);
+        let selected = p.selected.and_then(|i| items.get(i).map(|it| (i, it)));
+        let prod_highlighted = selected
             .and_then(|(_, it)| match it {
                 PaletteItem::Host(id) => self.entry_by_id(id),
                 _ => None,
@@ -5471,22 +5628,38 @@ impl Workspace {
                 env_style(e.environment.as_deref()).is_some_and(|(col, _)| col == color::PROD)
             });
         let cmds = crate::palette::commands();
+        // DES-007 §5.13: list padding 6, rows 34 high, at most 12 at a time.
+        const VISIBLE: usize = 12;
         let mut list = div()
             .flex()
             .flex_col()
-            .py_1()
-            .max_h(px(420.0))
+            .py(px(6.0))
+            .max_h(px(440.0))
             .overflow_hidden();
-        let first = p.selected.unwrap_or(0).saturating_sub(11);
+        // A typed destination that doesn't parse says why, where the connect row would be.
+        if crate::palette::looks_like_connect(&query)
+            && let Err(e) = connect::parse(&query)
+        {
+            list = list.child(
+                div()
+                    .h(px(30.0))
+                    .px(px(14.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(icon("warning", 16.0, color::WARN))
+                    .child(format!("Can't connect: {e}")),
+            );
+        }
+        let first = p.selected.unwrap_or(0).saturating_sub(VISIBLE - 1);
         let mut last_group: Option<&'static str> = None;
-        for (row, (_, item)) in items.iter().enumerate().skip(first).take(12) {
+        let mut shown = 0usize;
+        for (row, item) in items.iter().enumerate().skip(first).take(VISIBLE) {
             let on = p.selected == Some(row);
-            // DES-007 §5.13: captions where the kind of result changes.
-            let group = match item {
-                PaletteItem::Host(_) => Some("Hosts"),
-                PaletteItem::Command(_) => Some("Commands"),
-                PaletteItem::Connect(_) => None,
-            };
+            // Captions where the kind of result changes.
+            let group = item.group(empty_query);
             if group.is_some() && group != last_group {
                 last_group = group;
                 list = list.child(
@@ -5495,37 +5668,67 @@ impl Workspace {
                         .px(px(14.0))
                         .flex()
                         .items_end()
+                        .pb(px(2.0))
                         .text_size(px(size::UI_SECONDARY))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(c(color::TEXT_TERTIARY))
                         .child(group.unwrap_or_default()),
                 );
             }
-            let (icon_name, label, right, env): (&'static str, String, String, Option<String>) =
+            // icon · label · "open" · plate · detail (mono, right) · shortcut keycaps
+            let mut keys: &'static str = "";
+            let mut open = false;
+            let (icon_name, label, detail, env): (&'static str, String, String, Option<String>) =
                 match item {
                     PaletteItem::Command(i) => {
                         let c = &cmds[*i];
-                        (c.icon, c.label.to_string(), c.shortcut.to_string(), None)
+                        keys = c.shortcut;
+                        (c.icon, c.label.to_string(), String::new(), None)
                     }
                     PaletteItem::Host(id) => match self.entry_by_id(id) {
-                        Some(e) => (
-                            kind_icon(e.kind),
-                            e.name.clone(),
-                            e.label(),
-                            e.environment.clone(),
-                        ),
+                        Some(e) => {
+                            open = self.is_open(id);
+                            (
+                                kind_icon(e.kind),
+                                e.name.clone(),
+                                e.label(),
+                                e.environment.clone(),
+                            )
+                        }
+                        None => continue,
+                    },
+                    PaletteItem::Tab(i) => match self.tabs.get(*i) {
+                        Some(t) => {
+                            let host = match t {
+                                Tab::Terminal(tt) => {
+                                    tt.pane().view.read(cx).identity().default_title()
+                                }
+                                _ => String::new(),
+                            };
+                            (t.icon(cx), self.tab_title(t, cx), host, self.tab_env(t, cx))
+                        }
                         None => continue,
                     },
                     PaletteItem::Connect(t) => {
-                        ("bolt", format!("Connect to {t}"), "↩".into(), None)
+                        ("bolt", format!("Connect to {t}"), String::new(), None)
                     }
                 };
+            let pane_count = match item {
+                PaletteItem::Tab(i) => match self.tabs.get(*i) {
+                    Some(Tab::Terminal(t)) if t.panes.len() > 1 => t.panes.len(),
+                    _ => 0,
+                },
+                _ => 0,
+            };
+            shown += 1;
+            let caps = shortcut_caps(keys);
             list = list.child(
                 div()
                     .id(("pal", row))
                     .h(px(34.0))
+                    .flex_none()
                     .mx(px(6.0))
-                    .px_2()
+                    .px(px(8.0))
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -5533,14 +5736,15 @@ impl Workspace {
                     .cursor_pointer()
                     .when(on, |d| d.bg(c(color::HOVER)))
                     .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
-                    .on_click(cx.listener(move |ws, _, window, cx| {
+                    .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                         let q = ws
                             .palette
                             .as_ref()
                             .map(|p| p.input.read(cx).text())
                             .unwrap_or_default();
-                        if let Some((_, item)) = ws.palette_items(&q).into_iter().nth(row) {
-                            ws.run_palette_item(item, window, cx);
+                        if let Some(item) = ws.palette_items(&q, cx).0.into_iter().nth(row) {
+                            let m = ev.modifiers();
+                            ws.run_palette_item(item, m.shift, m.secondary(cx), window, cx);
                         }
                     }))
                     .child(icon(
@@ -5555,7 +5759,7 @@ impl Workspace {
                     .child(
                         div()
                             .flex_none()
-                            .max_w(px(260.0))
+                            .max_w(px(280.0))
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
@@ -5563,6 +5767,17 @@ impl Workspace {
                             .text_color(c(color::TEXT))
                             .child(label),
                     )
+                    .when(pane_count > 1, |d| d.child(count_chip(pane_count)))
+                    // An open host focuses its tab: say so (Fable R3 P1).
+                    .when(open, |d| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child("open"),
+                        )
+                    })
                     // Filled for PROD (Enter would connect there), tinted for the rest.
                     .children(env.as_deref().map(|e| {
                         let prod = env_style(Some(e)).is_some_and(|(col, _)| col == color::PROD);
@@ -5580,19 +5795,57 @@ impl Workspace {
                             .font_family(theme::MONO_FONT)
                             .text_size(px(size::CAPTION))
                             .text_color(c(color::TEXT_TERTIARY))
-                            .child(right),
-                    ),
+                            .child(detail),
+                    )
+                    .child(caps),
             );
         }
         if items.is_empty() {
             list = list.child(
                 div()
-                    .px_3()
+                    .px(px(14.0))
                     .py_2()
                     .text_color(c(color::TEXT_TERTIARY))
                     .child("Nothing matches. Type user@host to connect."),
             );
         }
+        // R3 P3/P8: hints say only what the keys do now, capitalised like the status bar.
+        let mut hints = div().flex().items_center().gap_3();
+        match selected.map(|(_, it)| it) {
+            None => hints = hints.child(hint(&["↓"], "Choose")),
+            Some(it) => {
+                hints = hints.child(hint(&["↑", "↓"], "Choose"));
+                hints = match it {
+                    // DES-007 §5.13: say it when Enter would connect to production.
+                    PaletteItem::Host(_) if prod_highlighted => hints.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .child(keycap("↩"))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(color::PROD_TEXT))
+                                    .child("Connect to PROD"),
+                            ),
+                    ),
+                    PaletteItem::Host(_) | PaletteItem::Tab(_) => hints.child(hint(&["↩"], "Open")),
+                    PaletteItem::Command(_) => hints.child(hint(&["↩"], "Run")),
+                    PaletteItem::Connect(_) => hints.child(hint(&["↩"], "Connect")),
+                };
+                hints = match it {
+                    PaletteItem::Host(_) => hints.child(hint(&["⇧", "↩"], "New tab")),
+                    PaletteItem::Connect(_) => hints.child(hint(
+                        crate::platform::keys(&["⌘", "↩"], &["Ctrl", "↩"]),
+                        "Save and connect",
+                    )),
+                    _ => hints,
+                };
+                hints = hints.child(hint(&["esc"], "Close"));
+            }
+        }
+        let vh = f32::from(window.viewport_size().height);
         Some(
             div()
                 .absolute()
@@ -5600,7 +5853,8 @@ impl Workspace {
                 .flex()
                 .justify_center()
                 .items_start()
-                .pt(px(size::TAB_BAR + 24.0))
+                // DES-007 §5.13: the panel's top at 18 % of the window height.
+                .pt(px((vh * 0.18).round()))
                 .bg(theme::scrim())
                 .occlude()
                 .on_mouse_down(
@@ -5616,45 +5870,52 @@ impl Workspace {
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .w(px(640.0))
                         .max_w(gpui::relative(0.92))
-                        .max_h(px(520.0))
-                        .p_2()
+                        .max_h(px(560.0))
                         .bg(c(color::RAISED))
                         .border_1()
                         .border_color(c(color::BORDER))
                         .rounded(px(size::R_XL))
                         .shadow(theme::elevation(3))
+                        .overflow_hidden()
                         .flex()
                         .flex_col()
-                        .gap_1()
                         .text_size(px(size::UI_TEXT))
-                        .child(p.input.clone())
+                        // R3 P2: a bare 48 px input row (no field border, no ring), a rule under it.
+                        .child(
+                            div()
+                                .h(px(48.0))
+                                .flex_none()
+                                .px(px(16.0))
+                                .flex()
+                                .items_center()
+                                .gap(px(10.0))
+                                .border_b_1()
+                                .border_color(c(color::SEPARATOR))
+                                .child(icon("search", 16.0, color::TEXT_TERTIARY))
+                                .child(div().flex_1().min_w_0().h_full().child(p.input.clone())),
+                        )
                         .child(list)
                         .child(
                             div()
-                                .px_2()
-                                .pt_1()
+                                .h(px(30.0))
+                                .flex_none()
+                                .px(px(14.0))
                                 .flex()
-                                .gap_3()
+                                .items_center()
+                                .border_t_1()
+                                .border_color(c(color::SEPARATOR))
                                 .text_size(px(size::CAPTION))
                                 .text_color(c(color::TEXT_TERTIARY))
-                                .child(hint(&["↑", "↓"], "choose"))
-                                // DES-007 §5.13: say it when Enter would connect to production.
-                                .child(if prod_highlighted {
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(4.0))
-                                        .child(keycap("↩"))
-                                        .child(
-                                            div()
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .text_color(c(color::PROD_TEXT))
-                                                .child("Connect to PROD"),
-                                        )
-                                } else {
-                                    hint(&["↩"], "run")
-                                })
-                                .child(hint(&["esc"], "close")),
+                                .child(hints)
+                                // R3 P7: say that more exists.
+                                .when(total > shown, |d| {
+                                    d.child(
+                                        div()
+                                            .ml_auto()
+                                            .text_color(c(color::TEXT_TERTIARY))
+                                            .child(format!("{shown} of {total}")),
+                                    )
+                                }),
                         ),
                 ),
         )
@@ -5773,7 +6034,7 @@ impl Workspace {
         self.duplicate_tab(ti, window, cx);
     }
 
-    /// "Reconnect dropped in tab": every dropped pane of the active tab. PROD panes arm on the first run and
+    /// "Reconnect this tab": every dropped pane of the active tab. PROD panes arm on the first run and
     /// reconnect on the second (or on R in the pane), like PROD multi-input.
     fn reconnect_dropped(&mut self, cx: &mut Context<Self>) {
         let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
@@ -5801,7 +6062,7 @@ impl Workspace {
         }
         if armed > 0 {
             self.banner = Some(format!(
-                "{armed} PROD pane{} not reconnected yet: run \"Reconnect dropped in tab\" again, or press R in the pane.",
+                "{armed} PROD pane{} not reconnected yet: run \"Reconnect this tab\" again, or press R in the pane.",
                 if armed == 1 { "" } else { "s" }
             ));
         }
@@ -5812,6 +6073,19 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R3 T6: a local tab is named after its working directory, stably.
+    #[test]
+    fn local_tab_titles_use_the_last_directory_component() {
+        let home = Some("/Users/ops");
+        assert_eq!(dir_label("/Users/ops/src/myxterm", home), "myxterm");
+        assert_eq!(dir_label("/Users/ops/src/myxterm/", home), "myxterm");
+        assert_eq!(dir_label("/Users/ops", home), "~");
+        assert_eq!(dir_label("/Users/ops/", home), "~");
+        assert_eq!(dir_label("/", home), "/");
+        assert_eq!(dir_label("/var/log", None), "log");
+        assert_eq!(dir_label("/Users/ops", None), "ops");
+    }
 
     #[test]
     fn a_split_tab_carries_its_most_severe_environment() {

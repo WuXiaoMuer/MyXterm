@@ -41,14 +41,7 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘N", "Ctrl+Shift+N"),
             NewSession
         ),
-        c!(
-            "a-connect",
-            "Session",
-            "bolt",
-            "Quick connect…",
-            key("⌘K", "Ctrl+Shift+K"),
-            QuickConnect
-        ),
+        c!("a-connect", "Session", "bolt", "Connect…", "", QuickConnect),
         c!(
             "a-local",
             "Session",
@@ -61,7 +54,7 @@ pub fn commands() -> Vec<Cmd> {
             "a-hosts",
             "Session",
             "home",
-            "Hosts",
+            "Go to Hosts",
             key("⌘⇧H", "Ctrl+Shift+H"),
             ShowHosts
         ),
@@ -117,7 +110,7 @@ pub fn commands() -> Vec<Cmd> {
             "a-reconnect",
             "Session",
             "refresh",
-            "Reconnect dropped in tab",
+            "Reconnect this tab",
             "",
             ReconnectDropped
         ),
@@ -165,8 +158,8 @@ pub fn commands() -> Vec<Cmd> {
             "a-palette",
             "Edit",
             "search",
-            "Command palette…",
-            key("⌘⇧P", "Ctrl+Shift+P"),
+            "Search or connect…",
+            key("⌘K", "Ctrl+Shift+K"),
             OpenPalette
         ),
         c!(
@@ -386,9 +379,425 @@ pub fn fuzzy_score(query: &str, text: &str) -> Option<i32> {
     Some(total - (hay.len() as i32 / 8))
 }
 
+/// One palette row (UI_SPEC §3.2: one box, fixed groups).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Item {
+    /// An open tab (index into the workspace's tabs): activating it switches to the tab.
+    Tab(usize),
+    /// A saved or imported session, by id. An open one focuses its tab, never a duplicate.
+    Host(String),
+    /// A command, by index into [`commands`].
+    Command(usize),
+    /// Connect to what was typed (`user@host`, an `ssh …` command or an `ssh://` URL).
+    Connect(String),
+}
+
+impl Item {
+    /// The group caption the palette draws where the kind of row changes.
+    pub fn group(&self, empty_query: bool) -> Option<&'static str> {
+        match self {
+            Item::Tab(_) => Some("Open tabs"),
+            Item::Host(_) if empty_query => Some("Recent hosts"),
+            Item::Host(_) => Some("Hosts"),
+            Item::Command(_) => Some("Commands"),
+            Item::Connect(_) => None,
+        }
+    }
+}
+
+/// An open tab as the palette sees it (the workspace fills these in; the current tab and Hosts are left out).
+#[derive(Clone, Debug, Default)]
+pub struct TabRow {
+    pub index: usize,
+    pub title: String,
+    /// `user@host`, or the shell for a local tab: what the tab is connected to.
+    pub host: String,
+    pub env: Option<String>,
+    /// 0 = activated most recently.
+    pub recency: usize,
+}
+
+/// What the palette lists from (borrowed from the workspace for one query).
+pub struct Sources<'a> {
+    pub tabs: &'a [TabRow],
+    /// Saved sessions, then ~/.ssh/config imports.
+    pub hosts: &'a [&'a myxterm_sessions::Entry],
+    /// Recently opened session ids, newest first.
+    pub recent: &'a [String],
+    pub cmds: &'a [Cmd],
+    /// Commands that can't act right now: hidden (a row that silently does nothing teaches distrust, R3 P6).
+    pub hidden: &'a dyn Fn(&str) -> bool,
+}
+
+/// The curated commands of the empty state (Fable R3 P1), in this order.
+pub const EMPTY_COMMANDS: [&str; 6] = [
+    "a-new",
+    "a-local",
+    "a-split-r",
+    "a-files",
+    "a-find",
+    "a-settings",
+];
+/// Rows per group in the empty state.
+pub const EMPTY_TABS: usize = 5;
+pub const EMPTY_HOSTS: usize = 5;
+/// At most this many rows for a typed query.
+pub const MAX_ROWS: usize = 50;
+
+/// Commands that open the palette itself: never listed inside it.
+const SELF_COMMANDS: [&str; 2] = ["a-palette", "a-connect"];
+
+/// Text the palette offers to connect to: `user@host`, `ssh …` or `ssh://…`.
+pub fn looks_like_connect(query: &str) -> bool {
+    let q = query.trim();
+    q.contains('@') || q.starts_with("ssh ") || q.starts_with("ssh://")
+}
+
+/// Rows for `query`, best first, and how many matched in all (the footer's "N of M").
+///
+/// Empty query: open tabs (most recent first, at most 5) → recent hosts (at most 5; favourites when there is no
+/// history) → the six curated commands. Never the whole inventory in store order, and imports only when typed.
+/// Typed: tabs (title, host, environment), commands and hosts fuzzy-scored together, ties in that order; a parsable
+/// `user@host` or `ssh` command is offered first.
+pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
+    let listed = |c: &Cmd| !SELF_COMMANDS.contains(&c.id) && !(src.hidden)(c.id);
+    if query.trim().is_empty() {
+        let mut out = Vec::new();
+        let mut tabs: Vec<&TabRow> = src.tabs.iter().collect();
+        tabs.sort_by_key(|t| t.recency);
+        out.extend(tabs.iter().take(EMPTY_TABS).map(|t| Item::Tab(t.index)));
+        let by_id = |id: &str| src.hosts.iter().find(|e| e.id == id);
+        let mut hosts: Vec<&str> = src
+            .recent
+            .iter()
+            .filter_map(|id| by_id(id).map(|e| e.id.as_str()))
+            .take(EMPTY_HOSTS)
+            .collect();
+        if hosts.is_empty() {
+            hosts = src
+                .hosts
+                .iter()
+                .filter(|e| e.favorite)
+                .map(|e| e.id.as_str())
+                .take(EMPTY_HOSTS)
+                .collect();
+        }
+        out.extend(hosts.into_iter().map(|id| Item::Host(id.to_string())));
+        for id in EMPTY_COMMANDS {
+            if let Some(i) = src.cmds.iter().position(|c| c.id == id && listed(c)) {
+                out.push(Item::Command(i));
+            }
+        }
+        let n = out.len();
+        return (out, n);
+    }
+    let fz = fuzzy_score;
+    let best = |xs: [Option<i32>; 3]| xs.into_iter().flatten().max();
+    let mut scored: Vec<(i32, Item)> = Vec::new();
+    for t in src.tabs {
+        if let Some(sc) = best([
+            fz(query, &t.title).map(|s| s + 4),
+            fz(query, &t.host).map(|s| s + 2),
+            t.env.as_deref().and_then(|e| fz(query, e)),
+        ]) {
+            scored.push((sc, Item::Tab(t.index)));
+        }
+    }
+    for (i, c) in src.cmds.iter().enumerate() {
+        if !listed(c) {
+            continue;
+        }
+        if let Some(sc) = best([
+            fz(query, c.label),
+            fz(query, c.section).map(|s| s - 6),
+            None,
+        ]) {
+            scored.push((sc, Item::Command(i)));
+        }
+    }
+    for e in src.hosts {
+        let rest = format!(
+            "{} {}",
+            e.folder.join(" "),
+            e.environment.as_deref().unwrap_or("")
+        );
+        if let Some(sc) = best([
+            fz(query, &e.name).map(|s| s + 2),
+            fz(query, &e.label()),
+            fz(query, &rest).map(|s| s - 3),
+        ]) {
+            scored.push((sc, Item::Host(e.id.clone())));
+        }
+    }
+    // Stable: on equal scores tabs stay before commands, commands before hosts.
+    scored.sort_by_key(|a| std::cmp::Reverse(a.0));
+    let mut total = scored.len();
+    let mut out: Vec<Item> = scored.into_iter().take(MAX_ROWS).map(|(_, i)| i).collect();
+    if looks_like_connect(query) && crate::connect::parse(query).is_ok() {
+        out.insert(0, Item::Connect(query.trim().to_string()));
+        total += 1;
+    }
+    (out, total)
+}
+
+/// The row Enter acts on right after the list changes (Fable R3 P3). A tab, a command or a typed `user@host` is
+/// preselected; a saved host never is (UI_SPEC §5: Enter right after opening must never connect anywhere, and the
+/// first host can be PROD), so then nothing is selected and the footer says only "↓ Choose".
+pub fn preselect(items: &[Item]) -> Option<usize> {
+    match items.first()? {
+        Item::Host(_) => None,
+        Item::Tab(_) | Item::Command(_) | Item::Connect(_) => Some(0),
+    }
+}
+
+/// A shortcut's keys, one keycap each: "⌘⇧P" → ⌘ ⇧ P, "⇧F10" → ⇧ F10, "Ctrl+Shift+N" → Ctrl Shift N.
+pub fn shortcut_keys(s: &'static str) -> Vec<&'static str> {
+    if s.len() > 1 && s.contains('+') {
+        return s.split('+').filter(|k| !k.is_empty()).collect();
+    }
+    let mut out = Vec::new();
+    let mut rest = s;
+    while let Some(ch) = rest.chars().next() {
+        if matches!(ch, '⌘' | '⇧' | '⌥' | '⌃') {
+            let (k, r) = rest.split_at(ch.len_utf8());
+            out.push(k);
+            rest = r;
+        } else {
+            out.push(rest);
+            break;
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn host(id: &str, name: &str, env: Option<&str>, fav: bool) -> myxterm_sessions::Entry {
+        let mut e =
+            myxterm_sessions::entry(name, &format!("{name}.example.test"), Some("ops"), None);
+        e.id = id.into();
+        e.environment = env.map(str::to_string);
+        e.favorite = fav;
+        e
+    }
+
+    fn tab(index: usize, title: &str, recency: usize) -> TabRow {
+        TabRow {
+            index,
+            title: title.into(),
+            host: format!("ops@{title}"),
+            env: None,
+            recency,
+        }
+    }
+
+    fn ids(items: &[Item], cmds: &[Cmd]) -> Vec<String> {
+        items
+            .iter()
+            .map(|i| match i {
+                Item::Tab(t) => format!("tab:{t}"),
+                Item::Host(h) => format!("host:{h}"),
+                Item::Command(c) => cmds[*c].id.to_string(),
+                Item::Connect(t) => format!("connect:{t}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn empty_query_lists_tabs_by_recency_then_recent_hosts_then_six_commands() {
+        let cmds = commands();
+        let entries: Vec<_> = (0..8)
+            .map(|i| host(&format!("h{i}"), &format!("web{i}"), None, i == 7))
+            .collect();
+        let refs: Vec<&_> = entries.iter().collect();
+        // Seven other tabs: only the five most recently used, most recent first.
+        let tabs: Vec<TabRow> = (1..8).map(|i| tab(i, &format!("t{i}"), 7 - i)).collect();
+        let recent: Vec<String> = ["h3", "gone", "h1", "h0", "h2", "h4", "h5"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &tabs,
+            hosts: &refs,
+            recent: &recent,
+            cmds: &cmds,
+            hidden: &none,
+        };
+        let (got, total) = items("", &src);
+        assert_eq!(total, got.len());
+        assert_eq!(
+            ids(&got, &cmds),
+            [
+                "tab:7",
+                "tab:6",
+                "tab:5",
+                "tab:4",
+                "tab:3",
+                "host:h3",
+                "host:h1",
+                "host:h0",
+                "host:h2",
+                "host:h4",
+                "a-new",
+                "a-local",
+                "a-split-r",
+                "a-files",
+                "a-find",
+                "a-settings",
+            ]
+        );
+        assert!(!ids(&got, &cmds).iter().any(|i| i.starts_with("a-imp")));
+        assert_eq!(preselect(&got), Some(0), "a tab first is preselected");
+    }
+
+    #[test]
+    fn empty_query_without_history_shows_favourites_and_hides_inapplicable_commands() {
+        let cmds = commands();
+        let entries = [
+            host("a", "alpha", None, false),
+            host("b", "beta", None, true),
+        ];
+        let refs: Vec<&_> = entries.iter().collect();
+        // On the Hosts tab there is no terminal: split and find can't act.
+        let hidden = |id: &str| matches!(id, "a-split-r" | "a-find");
+        let src = Sources {
+            tabs: &[],
+            hosts: &refs,
+            recent: &[],
+            cmds: &cmds,
+            hidden: &hidden,
+        };
+        let (got, _) = items("", &src);
+        assert_eq!(
+            ids(&got, &cmds),
+            ["host:b", "a-new", "a-local", "a-files", "a-settings"]
+        );
+        // A host first: nothing is preselected, Enter does nothing until the user chooses.
+        assert_eq!(preselect(&got), None);
+    }
+
+    #[test]
+    fn typed_query_finds_tabs_by_title_host_and_environment() {
+        let cmds = commands();
+        let entries = [host("p", "db01", Some("prod"), false)];
+        let refs: Vec<&_> = entries.iter().collect();
+        let mut prod_tab = tab(2, "db01", 0);
+        prod_tab.env = Some("prod".into());
+        let tabs = vec![tab(1, "web07", 1), prod_tab];
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &tabs,
+            hosts: &refs,
+            recent: &[],
+            cmds: &cmds,
+            hidden: &none,
+        };
+        let (got, _) = items("web07", &src);
+        assert_eq!(got.first(), Some(&Item::Tab(1)));
+        assert_eq!(preselect(&got), Some(0));
+        let (got, _) = items("ops@web", &src);
+        assert!(got.contains(&Item::Tab(1)), "matched on the host");
+        let (got, _) = items("prod", &src);
+        assert!(got.contains(&Item::Tab(2)), "matched on the environment");
+        // A tab and a host with the same name: the tab ranks first (switching beats a second connection).
+        let (got, _) = items("db01", &src);
+        assert_eq!(ids(&got, &cmds)[..2], ["tab:2", "host:p"]);
+    }
+
+    #[test]
+    fn typed_user_at_host_or_ssh_command_connects_and_is_preselected() {
+        // R3 P4: the palette replaces the quick-connect box, so it must connect what that box connected.
+        let cmds = commands();
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &[],
+            hosts: &[],
+            recent: &[],
+            cmds: &cmds,
+            hidden: &none,
+        };
+        for q in [
+            "admin@192.0.2.10",
+            "ssh -p 2222 root@192.0.2.11",
+            "ssh://ops@198.51.100.7:2200",
+            "ssh lab01.example.test",
+        ] {
+            let (got, total) = items(q, &src);
+            assert_eq!(got.first(), Some(&Item::Connect(q.to_string())), "{q}");
+            assert_eq!(preselect(&got), Some(0), "{q}");
+            assert!(total >= 1);
+            let target = crate::connect::parse(q).expect(q);
+            assert!(!target.host.is_empty(), "{q}");
+        }
+        let t = crate::connect::parse("ssh -p 2222 root@192.0.2.11").expect("parses");
+        assert_eq!(
+            (t.user.as_deref(), t.host.as_str(), t.port),
+            (Some("root"), "192.0.2.11", Some(2222))
+        );
+        // Not a destination: no connect row.
+        let (got, _) = items("split", &src);
+        assert!(!got.iter().any(|i| matches!(i, Item::Connect(_))));
+    }
+
+    #[test]
+    fn the_palette_never_lists_itself_and_imports_rank_when_typed() {
+        let cmds = commands();
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &[],
+            hosts: &[],
+            recent: &[],
+            cmds: &cmds,
+            hidden: &none,
+        };
+        let (got, _) = items("conn", &src);
+        let got = ids(&got, &cmds);
+        assert!(!got.iter().any(|i| i == "a-connect" || i == "a-palette"));
+        let (got, _) = items("import putty", &src);
+        assert_eq!(
+            ids(&got, &cmds).first().map(String::as_str),
+            Some("a-imp-putty")
+        );
+    }
+
+    #[test]
+    fn a_host_first_is_never_preselected() {
+        let cmds = commands();
+        let entries = [host("p", "zzprod", Some("prod"), false)];
+        let refs: Vec<&_> = entries.iter().collect();
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &[],
+            hosts: &refs,
+            recent: &[],
+            cmds: &cmds,
+            hidden: &none,
+        };
+        let (got, _) = items("zzprod", &src);
+        assert_eq!(got.first(), Some(&Item::Host("p".into())));
+        assert_eq!(preselect(&got), None);
+    }
+
+    #[test]
+    fn shortcuts_split_into_keycaps() {
+        assert_eq!(shortcut_keys("⌘⇧P"), ["⌘", "⇧", "P"]);
+        assert_eq!(shortcut_keys("⇧F10"), ["⇧", "F10"]);
+        assert_eq!(shortcut_keys("⌘="), ["⌘", "="]);
+        assert_eq!(shortcut_keys("Ctrl+Shift+N"), ["Ctrl", "Shift", "N"]);
+        assert_eq!(shortcut_keys("Alt+Shift+-"), ["Alt", "Shift", "-"]);
+        assert_eq!(shortcut_keys("Ctrl+PgUp"), ["Ctrl", "PgUp"]);
+        assert!(shortcut_keys("").is_empty());
+        for c in commands() {
+            assert!(
+                shortcut_keys(c.shortcut).iter().all(|k| !k.is_empty()),
+                "{}",
+                c.id
+            );
+        }
+    }
 
     #[test]
     fn fuzzy_matches_words_in_order_and_prefers_word_starts() {

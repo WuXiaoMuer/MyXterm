@@ -117,8 +117,9 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-[", "ctrl-pageup"), PrevTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
-        KeyBinding::new(k("cmd-k", "ctrl-shift-k"), QuickConnect, None),
-        KeyBinding::new(k("cmd-o", "ctrl-shift-o"), QuickConnect, None),
+        // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O and ⌘⇧P stay as aliases (Fable R3 P4: one box).
+        KeyBinding::new(k("cmd-k", "ctrl-shift-k"), OpenPalette, None),
+        KeyBinding::new(k("cmd-o", "ctrl-shift-o"), OpenPalette, None),
         KeyBinding::new(k("cmd-c", "ctrl-shift-c"), Copy, None),
         KeyBinding::new(k("cmd-v", "ctrl-shift-v"), Paste, None),
         KeyBinding::new(k("cmd-shift-k", "ctrl-alt-k"), ClearScrollback, None),
