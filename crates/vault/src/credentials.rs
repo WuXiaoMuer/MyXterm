@@ -1053,6 +1053,9 @@ impl<S: SecretStore> CredentialStore<S> {
 
 #[cfg(test)]
 mod tests {
+    // The password-manager tests run on Unix only (sources are refused on Windows), so some of their helpers are
+    // unused in a Windows build.
+    #![cfg_attr(windows, allow(unused_imports, dead_code))]
     use super::*;
     use crate::MemoryStore;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
