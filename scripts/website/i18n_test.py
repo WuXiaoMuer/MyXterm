@@ -25,7 +25,7 @@ from news_test import check_html  # noqa: E402
 
 TODAY = datetime.datetime.now(datetime.timezone.utc).date()
 RU_PAGES = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative",
-            "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+            "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 
 
 def template(body, head=""):
@@ -322,7 +322,7 @@ class Indexing(SiteCopy):
         russian = {news.BASE + "ru/" + i18n.TEMPLATES[p][0] for p in plan.rendered["ru"] if i18n.TEMPLATES[p][0] is not None}
         self.assertEqual(set(locs), english | russian)
         self.assertEqual(len(locs), len(set(locs)))
-        self.assertEqual(len(russian), 9)
+        self.assertEqual(len(russian), 11)
 
 
 class RealSite(unittest.TestCase):

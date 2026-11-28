@@ -73,9 +73,11 @@ TEMPLATES = {
     "termius-securecrt-alternative": ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
     "ssh-client-mac-linux": ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
     "faq": ("faq", "faq.html"),
+    "privacy": ("privacy", "privacy.html"),
+    "alternatives": ("alternatives", "alternatives.html"),
     "404": (None, "404.html"),
 }
-SCRIPTS = ["assets/releases.js", "assets/os.js"]  # UI string tables between the i18n:strings markers
+SCRIPTS = ["assets/releases.js", "assets/os.js", "assets/analytics.js"]  # UI string tables (i18n:strings markers)
 EN = {"code": "en", "name": "English", "og_locale": "en_US", "strings": {"language_label": "Language"}}
 
 STALE_DAYS = 14
@@ -83,7 +85,7 @@ NOTE_SHARE, DROP_SHARE = 0.15, 0.40
 TITLE_MAX, DESCRIPTION_MAX = 60, 155
 LANG_CODE = re.compile(r"^[a-z]{2,3}(?:-[A-Z]{2})?$")
 
-INLINE = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q", "s", "samp",
+INLINE = {"a", "abbr", "b", "bdi", "bdo", "button", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q", "s", "samp",
           "small", "span", "strong", "sub", "sup", "time", "u", "var", "br", "img", "svg", "wbr"}
 ATOMIC_TEXT = {"code", "kbd", "samp"}         # text kept exactly
 ATOMIC_VOID = {"svg", "img", "br", "wbr", "time"}  # copied from English; <time> text becomes a localized date
@@ -653,7 +655,8 @@ class Source:
             path = self.site / rel
             if path.exists():
                 for k, v in script_strings(path).items():
-                    self.strings[k] = canonical_text(v)
+                    if not k.endswith("_href"):  # a link, localized by the build, not text
+                        self.strings[k] = canonical_text(v)
 
     def ordered(self, page_ids):
         """(key, canon, pages, fact) of every segment in the given pages and the scripts, in page order."""
@@ -1132,6 +1135,11 @@ def render_page(template, ctx, langs, share):
     for rel in SCRIPTS:
         if "/" + rel in scripts:
             for k, v in script_strings(ctx.source.site / rel).items():
+                if k.endswith("_href"):
+                    new, english = ctx.href(v)
+                    if not english and new != v:
+                        keys[k] = new
+                    continue
                 e = lang.entries.get(script_key(k, canonical_text(v)))
                 if fresh(e):
                     keys[k] = html.unescape(e["tgt"])

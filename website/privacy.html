@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy | MyXterm</title>
-  <meta name="description" content="MyXterm has no telemetry and no account. The website sets no cookies and runs no analytics; its only third-party request is to the GitHub Releases API.">
+  <meta data-i18n="fact" name="description" content="MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -12,10 +12,11 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/privacy">
+  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="Privacy | MyXterm">
-  <meta property="og:description" content="MyXterm has no telemetry and no account. The website sets no cookies and runs no analytics; its only third-party request is to the GitHub Releases API.">
+  <meta property="og:description" content="MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.">
   <meta property="og:url" content="https://myxterm.org/privacy">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -23,9 +24,10 @@
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Privacy | MyXterm">
-  <meta name="twitter:description" content="MyXterm has no telemetry and no account. The website sets no cookies and runs no analytics; its only third-party request is to the GitHub Releases API.">
+  <meta name="twitter:description" content="MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -41,6 +43,7 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <!-- i18n:lang-header:begin --><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
       <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
@@ -50,19 +53,26 @@
       <article class="doc">
       <h1>Privacy</h1>
       
-      <p class="lede">Short version: the MyXterm app has no telemetry and no account, and this website sets no cookies and runs no analytics.</p>
+      <p data-i18n="fact" class="lede">Short version: the MyXterm app has no telemetry and no account. This website uses Google Analytics only if you accept it; until then it sets no cookies and loads nothing from other sites.</p>
 
       <h2 id="site">This website</h2>
-      <ul>
-        <li><strong>No cookies, no analytics, no tracking pixels, no third-party fonts or scripts.</strong> Every page, stylesheet, image and script is served from <code>myxterm.org</code> itself, and the Content Security Policy blocks loading anything from elsewhere.</li>
-        <li><strong>The only third-party request</strong> is made by your browser on the <a href="/download">download</a> page, the download pages for <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> and <a href="/download-linux">Linux</a>, and the <a href="/releases">releases</a> page: it asks <code>api.github.com</code> for the public list of MyXterm releases. GitHub receives that request like any other (your IP address and browser details); no cookies and no referrer are sent with it. GitHub's handling of it is covered by the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</li>
+      <ul data-i18n="fact">
+        <li><strong>Nothing from other sites until you choose.</strong> Every page, stylesheet, image and script is served from <code>myxterm.org</code> itself. The only exceptions are the GitHub release list (below) and Google Analytics, which loads only after you press Accept.</li>
+        <li><strong>Apart from Google Analytics (only if you accept it), the only third-party request</strong> is made by your browser on the <a href="/download">download</a> page, the download pages for <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> and <a href="/download-linux">Linux</a>, and the <a href="/releases">releases</a> page: it asks <code>api.github.com</code> for the public list of MyXterm releases. GitHub receives that request like any other (your IP address and browser details); no cookies and no referrer are sent with it. GitHub's handling of it is covered by the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</li>
         <li>Those pages keep the release list in your browser's <code>sessionStorage</code> for 10 minutes, so reloading doesn't ask GitHub again. It never leaves your browser and is gone when you close the tab.</li>
-        <li>The site is hosted on Cloudflare Pages. Like any web host, Cloudflare processes the requests needed to serve the pages (for example IP address and requested URL). MyXterm adds no analytics on top.</li>
+        <li>The site is hosted on Cloudflare Pages. Like any web host, Cloudflare processes the requests needed to serve the pages (for example IP address and requested URL). Apart from the optional Google Analytics below, MyXterm adds no analytics.</li>
         <li>Links to GitHub (source, issues, discussions, release files) take you to github.com, where GitHub's own policies apply.</li>
       </ul>
 
+      <h2 id="analytics">Google Analytics (optional)</h2>
+      <ul data-i18n="fact">
+        <li>On your first visit a banner asks whether this site may use Google Analytics. <strong>Until you press Accept, nothing is requested from Google and no cookie is set.</strong> If your browser sends Global Privacy Control, the site treats it as Decline and doesn't ask.</li>
+        <li>If you accept, your browser loads Google's script from <code>googletagmanager.com</code> and sends page views to Google Analytics: the page address, the referring page, your browser and device type, screen size, language and approximate location derived from your IP address. Google Analytics sets first-party cookies (<code>_ga</code>, <code>_ga_*</code>) to tell repeat visits apart. Google signals and ad personalisation are turned off.</li>
+        <li>We use the reports only to see which pages are read and how visitors find the site. Google processes the data under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and keeps it for the retention period set in Google Analytics.</li>
+        <li>Your choice is kept in your browser's localStorage, not in a cookie. Change it any time with <button type="button" class="linkish" data-analytics-settings>analytics settings</button>; choosing Decline removes the Google Analytics cookies for this site.</li>
+      </ul>
       <h2 id="app">The MyXterm app</h2>
-      <ul>
+      <ul data-i18n="fact">
         <li><strong>No telemetry, no account, no cloud service.</strong> It works offline.</li>
         <li>It connects only where you tell it to: your SSH, Telnet, serial, mosh, RDP/VNC sessions, tunnels and network tools.</li>
         <li>Your sessions and settings stay in a local folder on your computer; secrets are stored only in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service).</li>
@@ -70,20 +80,21 @@
       </ul>
 
       <h2 id="contact">Questions</h2>
-      <p>Ask in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> or write to <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>.</p>
+      <p data-i18n="fact">Ask in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> or write to <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>.</p>
       </article>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
-      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <div class="footer-cols">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div data-i18n="fact" class="footer-cols">
         <nav aria-label="Site">
           <h2 class="footer-h">Site</h2>
           <ul>
             <li><a href="/download">Download</a></li>
             <li><a href="/docs/">Docs</a></li>
             <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/alternatives">Alternatives</a></li>
             <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
             <li><a href="/news">News</a></li>
@@ -103,9 +114,10 @@
             <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
           </ul>
         </nav>
+        <!-- i18n:lang-footer:begin --><!-- i18n:lang-footer:end -->
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>

@@ -25,6 +25,8 @@ pages = [
   "termius-securecrt-alternative",
   "ssh-client-mac-linux",
   "faq",
+  "privacy",
+  "alternatives",
   "404",
 ]
 months = [
@@ -102,71 +104,71 @@ src = "MyXterm news"
 tgt = "Новости MyXterm"
 
 [segments.ba9fc2c8aba2]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives"]
 src = "The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data)."
 tgt = "Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные)."
 
 [segments.375b4198285d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''<a href="#main" class="skip">Skip to content</a>'''
 tgt = '''<a href="#main" class="skip">Перейти к содержимому</a>'''
 
 [segments.2b39f4a63043]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''<a href="/" class="wordmark">MyXterm</a>'''
 tgt = '''<a href="/" class="wordmark">MyXterm</a>'''
 
 [segments.eb814be3ca3b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = "Main"
 tgt = "Основное меню"
 
 [segments.1ac8e91cae6d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/docs/">Docs</a>'''
 tgt = '''<a href="/docs/">Документация</a>'''
 
 [segments.3a9deaabce6e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/mobaxterm-alternative">Compare</a>'''
 tgt = '''<a href="/mobaxterm-alternative">Сравнение</a>'''
 
 [segments.b8f457eeb157]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/faq">FAQ</a>'''
 tgt = '''<a href="/faq">Вопросы</a>'''
 
 [segments.779cb563714e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/news">News</a>'''
 tgt = '''<a href="/news">Новости</a>'''
 
 [segments.3d80ff82f738]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
 [segments.7dcffa8ee0dc]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''<a href="/download" class="header-download">Download</a>'''
 tgt = '''<a href="/download" class="header-download">Скачать</a>'''
 
 [segments.99af6606ff9d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = "Menu"
 tgt = "Меню"
 
 [segments.5e0ab8653107]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = "Mobile main"
 tgt = "Основное меню (мобильное)"
 
 [segments.b570cc7ae204]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''<a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="/docs/">Документация</a><a href="/mobaxterm-alternative">Сравнение</a><a href="/faq">Вопросы</a><a href="/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
@@ -918,101 +920,112 @@ src = "None. Secrets are stored only in the OS keychain"
 tgt = "Нет. Секреты хранятся только в хранилище ключей ОС"
 
 [segments.2b903e814146]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = "<strong>Free and open source forever. No accounts. No telemetry.</strong>"
 tgt = "<strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong>"
 
 [segments.fa7955814e32]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = "Site"
 tgt = "Сайт"
 
 [segments.382b6dcb12f0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/download">Download</a>'''
 tgt = '''<a href="/download">Скачать</a>'''
 
+[segments.5c794123fd1a]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
+fact = true
+src = '''<a href="/alternatives">Alternatives</a>'''
+tgt = '''<a href="/alternatives">Альтернативы</a>'''
+
 [segments.797cc194fc16]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/docs/roadmap">Roadmap</a>'''
 tgt = '''<a href="/docs/roadmap">Дорожная карта</a>'''
 
 [segments.a817f8e4f094]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/docs/security">Security</a>'''
 tgt = '''<a href="/docs/security">Безопасность</a>'''
 
 [segments.e7188d05cb9e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/privacy">Privacy</a>'''
 tgt = '''<a href="/privacy">Конфиденциальность</a>'''
 
 [segments.3aaff8dd4415]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/llms.txt">llms.txt</a>'''
 tgt = '''<a href="/llms.txt">llms.txt</a>'''
 
 [segments.f911e414cf6b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = "GitHub"
 tgt = "GitHub"
 
 [segments.d0a3dd59ad1e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm">Repository</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">Репозиторий</a>'''
 
 [segments.2f3114176b77]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/issues">Issues</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a>'''
 
 [segments.7d7598b15dbf]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a>'''
 
 [segments.bd1a2b4265ee]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/releases">Releases</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/releases">Релизы</a>'''
 
 [segments.f6d2c620c7a5]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/security">Security policy</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a>'''
 
 [segments.db28f942bc39]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''© 2026 Pavel Stegnii and MyXterm contributors · Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 tgt = '''© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 
-[segments.bba82e335ed9]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+[segments.1a2ba20b1d11]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
-src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).'''
-tgt = '''MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт не ставит cookie и ничего не загружает с других сайтов; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/privacy">конфиденциальность</a>).'''
+src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button class="linkish">analytics settings</button>).'''
+tgt = '''MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/privacy">конфиденциальность</a>, <button class="linkish">настройки аналитики</button>).'''
 
 [segments.dd9f28597d0b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = '''Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.'''
 tgt = '''Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.'''
 
+[segments.defd59a8e5d2]
+pages = ["index"]
+src = "As seen on Open Source Alternatives"
+tgt = "Упоминание на Open Source Alternatives"
+
 [segments.58941b5f64e0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 src = "Last updated <time/>"
 tgt = "Обновлено <time/>"
 
@@ -1327,7 +1340,7 @@ src = '''Found a problem? See <a href="/docs/security#report">how to report a vu
 tgt = '''Нашли проблему? Прочитайте, <a href="/docs/security#report">как сообщить об уязвимости</a>; пожалуйста, не открывайте публичную задачу (issue) о проблемах безопасности.'''
 
 [segments.c7ab00e643d4]
-pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "404"]
+pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
 fact = true
 src = '''<a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a>'''
 tgt = '''<a href="/termius-securecrt-alternative">Аналог Termius и SecureCRT</a>'''
@@ -1401,12 +1414,12 @@ src = "The result must equal the value on this page or the file's line in <code>
 tgt = "Результат должен совпасть со значением на этой странице или со строкой этого файла в <code>SHA256SUMS</code>. Подойдёт и <code>certutil -hashfile &lt;file&gt; SHA256</code>. Хеш приходит из того же API GitHub, что и файл, поэтому он выявляет повреждённую загрузку, но не взломанный аккаунт."
 
 [segments.b5658fc8edda]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives"]
 src = "On this page"
 tgt = "На этой странице"
 
 [segments.e00823b139e0]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives"]
 src = "<strong>On this page</strong>"
 tgt = "<strong>На этой странице</strong>"
 
@@ -1456,7 +1469,7 @@ src = '''<a href="#status">Status</a>'''
 tgt = '''<a href="#status">Статус</a>'''
 
 [segments.c593eaa9dcbb]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives"]
 src = '''<a href="#faq">FAQ</a>'''
 tgt = '''<a href="#faq">Вопросы</a>'''
 
@@ -1507,7 +1520,7 @@ src = "File"
 tgt = "Файл"
 
 [segments.1f36becc3aa7]
-pages = ["download-windows", "download-macos", "termius-securecrt-alternative"]
+pages = ["download-windows", "download-macos", "termius-securecrt-alternative", "alternatives"]
 fact = true
 src = "What it is"
 tgt = "Что это"
@@ -1536,11 +1549,11 @@ fact = true
 src = '''Windows Installer package: installs for all users into <code>C:\Program Files\MyXterm</code> with a Start menu shortcut, and upgrades in place.'''
 tgt = '''Пакет установщика Windows: устанавливается для всех пользователей в <code>C:\Program Files\MyXterm</code> с ярлыком в меню «Пуск» и обновляется поверх старой версии.'''
 
-[segments.191ca7123aaa]
+[segments.d2252dfa8308]
 pages = ["download-windows"]
 fact = true
-src = "You want a normal installed app. The release workflow builds it; as of 28 November 2026 no published preview includes one yet, so its button may say <q>Not released yet</q>."
-tgt = "Вам нужно обычное установленное приложение. Workflow релиза собирает этот пакет, но на 28&nbsp;ноября 2026&nbsp;г. ни одна опубликованная предварительная сборка его ещё не содержит, поэтому на кнопке может быть написано <q>Ещё не выпущено</q>."
+src = "You want a normal installed app. Preview builds include it since <code>preview-3c63417</code> (28 November 2026): a per-machine install, unsigned like the .zip."
+tgt = "Вам нужно обычное установленное приложение. Предварительные сборки содержат его начиная с <code>preview-3c63417</code> (28&nbsp;ноября 2026&nbsp;г.): установка для всего компьютера, без подписи, как и .zip."
 
 [segments.522d6ff07bb0]
 pages = ["download-windows"]
@@ -1863,7 +1876,7 @@ src = "In Windows Credential Manager, for your user on this computer only. MyXte
 tgt = "В Диспетчере учётных данных Windows, только для вашего пользователя на этом компьютере. MyXterm никогда не записывает пароль в файл."
 
 [segments.d47d7cb0e4f8]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives"]
 src = "More"
 tgt = "Ещё"
 
@@ -1900,7 +1913,7 @@ src = "free SSH client for Windows, SFTP client for Windows, SSH connection mana
 tgt = "бесплатный SSH-клиент для Windows, SFTP-клиент для Windows, менеджер SSH-подключений, аналог PuTTY"
 
 [segments.3a78695388b3]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives"]
 fact = true
 src = "Home"
 tgt = "Главная"
@@ -2658,11 +2671,11 @@ fact = true
 src = "Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked."
 tgt = "Вручную MyXterm на рабочем столе Linux ещё никто не запускал. Wayland и X11, драйверы GPU и дистрибутивы, кроме Ubuntu из CI, не проверялись."
 
-[segments.7bbea9e1fc20]
+[segments.c29c333ca913]
 pages = ["download-linux"]
 fact = true
-src = "When this page was written, no Linux file had been published on GitHub Releases yet; the card above shows the current state."
-tgt = "Когда писалась эта страница, на GitHub Releases ещё не было ни одного файла для Linux; карточка выше показывает текущее состояние."
+src = "Since <code>preview-3c63417</code> (28 November 2026) the preview builds on GitHub Releases include the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above shows the current state."
+tgt = "Начиная с <code>preview-3c63417</code> (28&nbsp;ноября 2026&nbsp;г.) предварительные сборки на GitHub Releases включают .deb, .rpm, AppImage и .tar.gz, все без подписи; карточка выше показывает текущее состояние."
 
 [segments.aa90fd78962d]
 pages = ["download-linux"]
@@ -2875,7 +2888,7 @@ src = "MobaXterm (per Mobatek, 2026-11-27)"
 tgt = "MobaXterm (по данным Mobatek, 27.11.2026)"
 
 [segments.245d27be8562]
-pages = ["mobaxterm-alternative", "termius-securecrt-alternative"]
+pages = ["mobaxterm-alternative", "termius-securecrt-alternative", "alternatives"]
 fact = true
 src = "MyXterm"
 tgt = "MyXterm"
@@ -3322,11 +3335,11 @@ fact = true
 src = '''An opt-in import of MobaXterm saved passwords (with your master password, straight into the OS keychain) is <span class="st st-planned">planned</span> <span class="id">VAULT-103</span>. See <a href="/docs/features">feature status</a>.'''
 tgt = '''Импорт сохранённых паролей MobaXterm по явному согласию (с вашим мастер-паролем, сразу в хранилище ключей ОС) <span class="st st-planned">в планах</span> <span class="id">VAULT-103</span>. См. <a href="/docs/features">состояние функций</a>.'''
 
-[segments.190af5e8d7a4]
+[segments.2aaf9a691f2e]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = '''<a href="/ssh-client-mac-linux">SSH client for Mac and Linux</a> · <a href="/termius-securecrt-alternative">Termius, SecureCRT and Royal TS compared</a> · Free SSH client for <a href="/download-macos">Mac</a>, <a href="/download-linux">Linux</a> and <a href="/download-windows">Windows</a> · <a href="/faq">FAQ</a>'''
-tgt = '''<a href="/ssh-client-mac-linux">SSH-клиент для Mac и Linux</a> · <a href="/termius-securecrt-alternative">Termius, SecureCRT и Royal TS: сравнение</a> · Бесплатный SSH-клиент для <a href="/download-macos">Mac</a>, <a href="/download-linux">Linux</a> и <a href="/download-windows">Windows</a> · <a href="/faq">Вопросы</a>'''
+src = '''<a href="/alternatives">All alternatives compared</a> · <a href="/ssh-client-mac-linux">SSH client for Mac and Linux</a> · <a href="/termius-securecrt-alternative">Termius, SecureCRT and Royal TS compared</a> · Free SSH client for <a href="/download-macos">Mac</a>, <a href="/download-linux">Linux</a> and <a href="/download-windows">Windows</a> · <a href="/faq">FAQ</a>'''
+tgt = '''<a href="/alternatives">Сравнение со всеми альтернативами</a> · <a href="/ssh-client-mac-linux">SSH-клиент для Mac и Linux</a> · <a href="/termius-securecrt-alternative">Termius, SecureCRT и Royal TS: сравнение</a> · Бесплатный SSH-клиент для <a href="/download-macos">Mac</a>, <a href="/download-linux">Linux</a> и <a href="/download-windows">Windows</a> · <a href="/faq">Вопросы</a>'''
 
 [segments.8efedf9f1f1a]
 pages = ["termius-securecrt-alternative"]
@@ -3356,7 +3369,7 @@ src = "MyXterm is a free, open-source SSH client and connection manager for macO
 tgt = "MyXterm&nbsp;— бесплатный SSH-клиент и менеджер подключений с открытым исходным кодом для macOS, Linux и Windows. На этой странице он стоит рядом с инструментами, с которыми его обычно сравнивают: Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY и Tabby. То, что каждый производитель говорит о себе, взято с его собственного сайта с датой прочтения; где MyXterm отстаёт, так и сказано."
 
 [segments.31cf702e6506]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = '''<span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></span> <span>Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only</span>'''
 tgt = '''<span class="plate plate-warn">ПРЕ-АЛЬФА</span> <span><strong>Подписанного релиза нет. Неподписанные предварительные сборки для части платформ или сборка из исходного кода.</strong></span> <span>Разрабатывается и используется на macOS (Apple silicon); Windows и Linux проверяются в основном только в CI</span>'''
@@ -3382,12 +3395,12 @@ src = '''<a href="#move">Moving your sessions</a>'''
 tgt = '''<a href="#move">Перенос сессий</a>'''
 
 [segments.039390cab2b6]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 src = '''<a href="#sources">Sources</a>'''
 tgt = '''<a href="#sources">Источники</a>'''
 
 [segments.d4be9ca41af9]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 src = "The tools at a glance"
 tgt = "Инструменты вкратце"
 
@@ -3404,13 +3417,13 @@ src = "SSH clients and connection managers compared"
 tgt = "Сравнение SSH-клиентов и менеджеров подключений"
 
 [segments.2e53bdcd0740]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = "Tool"
 tgt = "Инструмент"
 
 [segments.6566e4a03348]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = "Licence and price, as published"
 tgt = "Лицензия и цена, как опубликовано"
@@ -3434,7 +3447,7 @@ src = "macOS, Windows, Linux, iOS, Android"
 tgt = "macOS, Windows, Linux, iOS, Android"
 
 [segments.3404900553b6]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = "Licence and price"
 tgt = "Лицензия и цена"
@@ -3689,7 +3702,7 @@ src = "Passwords are never imported. Add them again in MyXterm, and they go stra
 tgt = "Пароли никогда не импортируются. Добавьте их заново в MyXterm, и они сразу попадут в хранилище ключей ОС."
 
 [segments.dbc468a14b60]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 src = "FAQ"
 tgt = "Вопросы и ответы"
 
@@ -3730,7 +3743,7 @@ src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions
 tgt = "Пока нет, если основная работа&nbsp;— удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован."
 
 [segments.caf85b0888d7]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 src = "Sources"
 tgt = "Источники"
 
@@ -3741,25 +3754,25 @@ src = "All read on 28 November 2026. Product names are trademarks of their owner
 tgt = "Всё прочитано 28&nbsp;ноября 2026&nbsp;г. Названия продуктов&nbsp;— товарные знаки их владельцев; MyXterm ни с одним из них не связан."
 
 [segments.f8baac44ca46]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = '''Termius home page: <a href="https://termius.com/">termius.com</a>'''
 tgt = '''Главная страница Termius: <a href="https://termius.com/">termius.com</a>'''
 
 [segments.bd9c92239c70]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = '''Termius pricing: <a href="https://termius.com/pricing">termius.com/pricing</a>'''
 tgt = '''Цены Termius: <a href="https://termius.com/pricing">termius.com/pricing</a>'''
 
 [segments.09dd9099ae6c]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = '''SecureCRT product page: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a>'''
 tgt = '''Страница продукта SecureCRT: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a>'''
 
 [segments.a9aa05f1ef06]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = '''VanDyke pricing: <a href="https://www.vandyke.com/pricing/">vandyke.com/pricing</a>'''
 tgt = '''Цены VanDyke: <a href="https://www.vandyke.com/pricing/">vandyke.com/pricing</a>'''
@@ -3783,7 +3796,7 @@ src = '''PuTTY home page and licence: <a href="https://www.chiark.greenend.org.u
 tgt = '''Главная страница и лицензия PuTTY: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a>'''
 
 [segments.43ecf155d027]
-pages = ["termius-securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives"]
 fact = true
 src = '''Tabby repository and README: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
 tgt = '''Репозиторий и README Tabby: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
@@ -3792,6 +3805,11 @@ tgt = '''Репозиторий и README Tabby: <a href="https://github.com/Eug
 pages = ["termius-securecrt-alternative"]
 src = '''<a href="/mobaxterm-alternative">MobaXterm alternative for Mac and Linux: the full comparison</a>'''
 tgt = '''<a href="/mobaxterm-alternative">Аналог MobaXterm для Mac и Linux: полное сравнение</a>'''
+
+[segments.c89468d469f3]
+pages = ["termius-securecrt-alternative"]
+src = '''One page per tool: <a href="/alternatives">all alternatives</a>, including <a href="/termius-alternative">Termius</a>, <a href="/securecrt-alternative">SecureCRT</a>, <a href="/royal-ts-alternative">Royal TS</a>, <a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/putty-alternative">PuTTY</a>, <a href="/tabby-alternative">Tabby</a> and <a href="/xshell-alternative">Xshell</a>'''
+tgt = '''По странице на каждый инструмент: <a href="/alternatives">все альтернативы</a>, в том числе <a href="/termius-alternative">Termius</a>, <a href="/securecrt-alternative">SecureCRT</a>, <a href="/royal-ts-alternative">Royal TS</a>, <a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/putty-alternative">PuTTY</a>, <a href="/tabby-alternative">Tabby</a> и <a href="/xshell-alternative">Xshell</a>'''
 
 [segments.d5db256bf953]
 pages = ["termius-securecrt-alternative"]
@@ -3992,7 +4010,7 @@ src = '''MyXterm is a free, open-source (Apache-2.0) SSH, SFTP and terminal app 
 tgt = '''MyXterm&nbsp;— бесплатное приложение с открытым исходным кодом (Apache-2.0) для SSH, SFTP и работы в терминале на macOS, Linux и Windows. Оно в стадии пре-альфа. Ниже короткие честные ответы. Если вашего вопроса нет, задайте его в <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> или <a href="https://github.com/adramelech/MyXterm/issues">откройте задачу</a>.'''
 
 [segments.9a72221a2747]
-pages = ["faq"]
+pages = ["faq", "privacy"]
 src = "Questions"
 tgt = "Вопросы"
 
@@ -4213,6 +4231,565 @@ pages = ["faq"]
 src = '''<a href="/download">Download</a> · <a href="/mobaxterm-alternative">MyXterm vs MobaXterm</a> · <a href="/docs/security">Security model</a>'''
 tgt = '''<a href="/download">Скачать</a> · <a href="/mobaxterm-alternative">MyXterm и MobaXterm</a> · <a href="/docs/security">Модель безопасности</a>'''
 
+[segments.e6e2d97fa611]
+pages = ["privacy"]
+src = "Privacy | MyXterm"
+tgt = "Конфиденциальность | MyXterm"
+
+[segments.2e5c18ad5514]
+pages = ["privacy"]
+fact = true
+src = "MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list."
+tgt = "В MyXterm нет телеметрии и аккаунта. Google Analytics на сайте&nbsp;— только с вашего согласия; без него нет cookie, а к GitHub идёт лишь запрос списка релизов."
+
+[segments.54a57c3147c4]
+pages = ["privacy"]
+src = "Privacy"
+tgt = "Конфиденциальность"
+
+[segments.3b7bbe6eae0b]
+pages = ["privacy"]
+fact = true
+src = "Short version: the MyXterm app has no telemetry and no account. This website uses Google Analytics only if you accept it; until then it sets no cookies and loads nothing from other sites."
+tgt = "Коротко: в приложении MyXterm нет телеметрии и аккаунта. Этот сайт использует Google Analytics, только если вы его разрешили; до этого он не ставит cookie и ничего не загружает с других сайтов."
+
+[segments.60b896e5173a]
+pages = ["privacy"]
+src = "This website"
+tgt = "Этот сайт"
+
+[segments.b1fadc88a3a9]
+pages = ["privacy"]
+fact = true
+src = "<strong>Nothing from other sites until you choose.</strong> Every page, stylesheet, image and script is served from <code>myxterm.org</code> itself. The only exceptions are the GitHub release list (below) and Google Analytics, which loads only after you press Accept."
+tgt = "<strong>Ничего с других сайтов, пока вы не решите.</strong> Все страницы, стили, изображения и скрипты отдаются с самого <code>myxterm.org</code>. Исключения только два: список релизов GitHub (см. ниже) и Google Analytics, который загружается лишь после того, как вы нажмёте «Принять»."
+
+[segments.e435d2bf83a0]
+pages = ["privacy"]
+fact = true
+src = '''<strong>Apart from Google Analytics (only if you accept it), the only third-party request</strong> is made by your browser on the <a href="/download">download</a> page, the download pages for <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> and <a href="/download-linux">Linux</a>, and the <a href="/releases">releases</a> page: it asks <code>api.github.com</code> for the public list of MyXterm releases. GitHub receives that request like any other (your IP address and browser details); no cookies and no referrer are sent with it. GitHub's handling of it is covered by the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.'''
+tgt = '''<strong>Кроме Google Analytics (только с вашего согласия), единственный запрос к третьей стороне</strong> делает ваш браузер на <a href="/download">странице загрузки</a>, на страницах загрузки для <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> и <a href="/download-linux">Linux</a> и на <a href="/releases">странице релизов</a>: он запрашивает у <code>api.github.com</code> открытый список релизов MyXterm. GitHub получает этот запрос как любой другой (ваш IP-адрес и сведения о браузере); cookie и referrer с ним не отправляются. Как GitHub обрабатывает такой запрос, описано в его <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">заявлении о конфиденциальности</a>.'''
+
+[segments.0fe3335b7e90]
+pages = ["privacy"]
+fact = true
+src = "Those pages keep the release list in your browser's <code>sessionStorage</code> for 10 minutes, so reloading doesn't ask GitHub again. It never leaves your browser and is gone when you close the tab."
+tgt = "Эти страницы хранят список релизов в <code>sessionStorage</code> вашего браузера 10&nbsp;минут, чтобы при перезагрузке не обращаться к GitHub снова. Он никогда не покидает ваш браузер и исчезает, когда вы закрываете вкладку."
+
+[segments.f302a84bd72d]
+pages = ["privacy"]
+fact = true
+src = "The site is hosted on Cloudflare Pages. Like any web host, Cloudflare processes the requests needed to serve the pages (for example IP address and requested URL). Apart from the optional Google Analytics below, MyXterm adds no analytics."
+tgt = "Сайт размещён на Cloudflare Pages. Как и любой хостинг, Cloudflare обрабатывает запросы, нужные для показа страниц (например, IP-адрес и запрошенный URL). Кроме необязательного Google Analytics, описанного ниже, MyXterm не добавляет никакой аналитики."
+
+[segments.83362c6d2bd5]
+pages = ["privacy"]
+fact = true
+src = "Links to GitHub (source, issues, discussions, release files) take you to github.com, where GitHub's own policies apply."
+tgt = "Ссылки на GitHub (исходный код, задачи, обсуждения, файлы релизов) ведут на github.com, где действуют собственные правила GitHub."
+
+[segments.4f4fd76dd817]
+pages = ["privacy"]
+src = "Google Analytics (optional)"
+tgt = "Google Analytics (по желанию)"
+
+[segments.644bee78da35]
+pages = ["privacy"]
+fact = true
+src = "On your first visit a banner asks whether this site may use Google Analytics. <strong>Until you press Accept, nothing is requested from Google and no cookie is set.</strong> If your browser sends Global Privacy Control, the site treats it as Decline and doesn't ask."
+tgt = "При первом посещении баннер спрашивает, можно ли этому сайту использовать Google Analytics. <strong>Пока вы не нажмёте «Принять», ничего не запрашивается у Google и cookie не ставятся.</strong> Если ваш браузер отправляет сигнал Global Privacy Control, сайт считает это отказом и не спрашивает."
+
+[segments.f6a745da4b4e]
+pages = ["privacy"]
+fact = true
+src = "If you accept, your browser loads Google's script from <code>googletagmanager.com</code> and sends page views to Google Analytics: the page address, the referring page, your browser and device type, screen size, language and approximate location derived from your IP address. Google Analytics sets first-party cookies (<code>_ga</code>, <code>_ga_*</code>) to tell repeat visits apart. Google signals and ad personalisation are turned off."
+tgt = "Если вы согласитесь, браузер загрузит скрипт Google с <code>googletagmanager.com</code> и будет отправлять в Google Analytics данные о просмотрах страниц: адрес страницы, страницу, с которой вы пришли, тип браузера и устройства, размер экрана, язык и примерное местоположение, определённое по IP-адресу. Google Analytics ставит собственные cookie сайта (<code>_ga</code>, <code>_ga_*</code>), чтобы отличать повторные посещения. Google Signals и персонализация рекламы выключены."
+
+[segments.54e08e447e77]
+pages = ["privacy"]
+fact = true
+src = '''We use the reports only to see which pages are read and how visitors find the site. Google processes the data under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and keeps it for the retention period set in Google Analytics.'''
+tgt = '''Мы используем отчёты только для того, чтобы видеть, какие страницы читают и как посетители находят сайт. Google обрабатывает данные по <a href="https://policies.google.com/privacy">Политике конфиденциальности Google</a> и хранит их в течение срока, заданного в Google Analytics.'''
+
+[segments.8581d864c72a]
+pages = ["privacy"]
+fact = true
+src = '''Your choice is kept in your browser's localStorage, not in a cookie. Change it any time with <button class="linkish">analytics settings</button>; choosing Decline removes the Google Analytics cookies for this site.'''
+tgt = '''Ваш выбор хранится в localStorage браузера, а не в cookie. Изменить его можно в любой момент в <button class="linkish">настройках аналитики</button>; отказ удаляет cookie Google Analytics этого сайта.'''
+
+[segments.f41055765677]
+pages = ["privacy"]
+src = "The MyXterm app"
+tgt = "Приложение MyXterm"
+
+[segments.8008293e1948]
+pages = ["privacy"]
+fact = true
+src = "<strong>No telemetry, no account, no cloud service.</strong> It works offline."
+tgt = "<strong>Нет телеметрии, аккаунта и облачного сервиса.</strong> Приложение работает без интернета."
+
+[segments.edd55c0cf1a6]
+pages = ["privacy"]
+fact = true
+src = "It connects only where you tell it to: your SSH, Telnet, serial, mosh, RDP/VNC sessions, tunnels and network tools."
+tgt = "Оно подключается только туда, куда скажете вы: ваши сессии SSH, Telnet, serial, mosh, RDP/VNC, туннели и сетевые инструменты."
+
+[segments.d71bdd343a71]
+pages = ["privacy"]
+fact = true
+src = "Your sessions and settings stay in a local folder on your computer; secrets are stored only in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service)."
+tgt = "Сессии и настройки остаются в локальной папке на вашем компьютере; секреты хранятся только в хранилище ключей ОС (Связка ключей macOS, Диспетчер учётных данных Windows, Secret Service в Linux)."
+
+[segments.0459e788cf4b]
+pages = ["privacy"]
+fact = true
+src = '''A check for new versions is planned. It will ask for your consent first, then read signed release metadata from GitHub with no tracking (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>).'''
+tgt = '''Проверка новых версий запланирована. Сначала она спросит вашего согласия, а затем будет читать подписанные метаданные релизов с GitHub без отслеживания (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">устройство системы обновлений</a>).'''
+
+[segments.ef0bb8401ab1]
+pages = ["privacy"]
+fact = true
+src = '''Ask in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> or write to <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>.'''
+tgt = '''Спросите в <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> или напишите на <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>.'''
+
+[segments.667ae6cb6785]
+pages = ["alternatives"]
+src = "Alternatives to PuTTY, Termius, SecureCRT and more | MyXterm"
+tgt = "Аналоги PuTTY, Termius, SecureCRT и других | MyXterm"
+
+[segments.6272944cb1bf]
+pages = ["alternatives"]
+fact = true
+src = "MyXterm next to MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager and Tabby: platforms, prices and imports, sourced and dated."
+tgt = "MyXterm рядом с MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager и Tabby: платформы, цены, импорт. С датами и источниками."
+
+[segments.fcff7125ad75]
+pages = ["alternatives"]
+src = '''<a href="/">Home</a> / Alternatives'''
+tgt = '''<a href="/">Главная</a> / Альтернативы'''
+
+[segments.5dd199298d52]
+pages = ["alternatives"]
+src = "MyXterm as an alternative to other SSH clients and connection managers"
+tgt = "MyXterm как альтернатива другим SSH-клиентам и менеджерам подключений"
+
+[segments.bdf1b93982e6]
+pages = ["alternatives"]
+fact = true
+src = "MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. This page lists the tools people usually compare it with, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions."
+tgt = "MyXterm&nbsp;— бесплатный SSH-клиент и менеджер подключений с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows, сейчас в стадии пре-альфа. На этой странице перечислены инструменты, с которыми его обычно сравнивают, у каждого своя страница: что говорит о нём производитель, кому стоит на нём остаться, чем отличается MyXterm, где MyXterm отстаёт и как перенести сессии."
+
+[segments.e160f405356c]
+pages = ["alternatives"]
+src = '''<a href="#table">The tools at a glance</a>'''
+tgt = '''<a href="#table">Инструменты вкратце</a>'''
+
+[segments.704824ab0f06]
+pages = ["alternatives"]
+src = '''<a href="#choose">How to read these pages</a>'''
+tgt = '''<a href="#choose">Как читать эти страницы</a>'''
+
+[segments.dab51784f00b]
+pages = ["alternatives"]
+src = '''<a href="#imports">What MyXterm imports</a>'''
+tgt = '''<a href="#imports">Что импортирует MyXterm</a>'''
+
+[segments.cee329917ad0]
+pages = ["alternatives"]
+fact = true
+src = "Descriptions, platforms and prices as each vendor publishes them, read on 28 November 2026 (MobaXterm also on 27 November for its full comparison). Prices change; check the source before you decide. Each tool name links to its own comparison page."
+tgt = "Описания, платформы и цены в том виде, в каком их публикует каждый производитель, по состоянию на 28&nbsp;ноября 2026&nbsp;г. (MobaXterm также на 27&nbsp;ноября для полного сравнения). Цены меняются; перед решением проверьте источник. Название каждого инструмента ведёт на его страницу сравнения."
+
+[segments.bcba2348af5d]
+pages = ["alternatives"]
+fact = true
+src = "SSH clients and connection managers compared with MyXterm"
+tgt = "SSH-клиенты и менеджеры подключений в сравнении с MyXterm"
+
+[segments.9af05ef4f20b]
+pages = ["alternatives"]
+fact = true
+src = "What it is, platforms"
+tgt = "Что это, платформы"
+
+[segments.2e667db99e69]
+pages = ["alternatives"]
+fact = true
+src = "Imports into MyXterm"
+tgt = "Импорт в MyXterm"
+
+[segments.ef07fde8ee93]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/mobaxterm-alternative">MobaXterm</a>'''
+tgt = '''<a href="/mobaxterm-alternative">MobaXterm</a>'''
+
+[segments.c23b55b27deb]
+pages = ["alternatives"]
+fact = true
+src = '''Enhanced terminal for Windows with X11 server and tabbed SSH client <a href="#s-moba" class="src">[1]</a>. Runs on Windows <a href="#s-moba" class="src">[1]</a>'''
+tgt = '''Расширенный терминал для Windows с X11-сервером и SSH-клиентом с вкладками <a href="#s-moba" class="src">[1]</a>. Работает в Windows <a href="#s-moba" class="src">[1]</a>'''
+
+[segments.92cf321c89ec]
+pages = ["alternatives"]
+fact = true
+src = '''Yes: SSH sessions and folders <span class="st st-partial">partial</span> <span class="id">SESS-005</span>'''
+tgt = '''Да: SSH-сессии и папки <span class="st st-partial">частично</span> <span class="id">SESS-005</span>'''
+
+[segments.1679f7c3fa1a]
+pages = ["alternatives"]
+fact = true
+src = '''Free Home edition (max. 12 sessions, 2 SSH tunnels, 4 macros); Professional $69 / 49€ per user, excl. tax <a href="#s-moba-dl" class="src">[2]</a>'''
+tgt = '''Бесплатная редакция Home (не больше 12 сессий, 2 SSH-туннелей, 4 макросов); Professional&nbsp;— $69 / 49€ на пользователя без налогов <a href="#s-moba-dl" class="src">[2]</a>'''
+
+[segments.3e2337cd7e5f]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/putty-alternative">PuTTY</a>'''
+tgt = '''<a href="/putty-alternative">PuTTY</a>'''
+
+[segments.62c59ffb9977]
+pages = ["alternatives"]
+fact = true
+src = '''Free SSH and Telnet client <a href="#s-putty" class="src">[3]</a>. Runs on Windows and Unix <a href="#s-putty" class="src">[3]</a>'''
+tgt = '''Бесплатный клиент SSH и Telnet <a href="#s-putty" class="src">[3]</a>. Работает в Windows и Unix <a href="#s-putty" class="src">[3]</a>'''
+
+[segments.2a1d340217b0]
+pages = ["alternatives"]
+fact = true
+src = '''Yes: SSH sessions <span class="st st-partial">partial</span> <span class="id">SESS-006</span>'''
+tgt = '''Да: SSH-сессии <span class="st st-partial">частично</span> <span class="id">SESS-006</span>'''
+
+[segments.2c466c2ff374]
+pages = ["alternatives"]
+fact = true
+src = '''Free, MIT licence <a href="#s-putty-licence" class="src">[4]</a>'''
+tgt = '''Бесплатно, лицензия MIT <a href="#s-putty-licence" class="src">[4]</a>'''
+
+[segments.7efa601bdd9b]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/termius-alternative">Termius</a>'''
+tgt = '''<a href="/termius-alternative">Termius</a>'''
+
+[segments.a2a59a487d42]
+pages = ["alternatives"]
+fact = true
+src = '''Modern SSH client <a href="#s-termius" class="src">[5]</a>. Runs on Mac, Windows, Linux, iOS, Android <a href="#s-termius" class="src">[5]</a>'''
+tgt = '''Современный SSH-клиент <a href="#s-termius" class="src">[5]</a>. Работает на Mac, Windows, Linux, iOS, Android <a href="#s-termius" class="src">[5]</a>'''
+
+[segments.1ea442a134b2]
+pages = ["alternatives"]
+fact = true
+src = "No"
+tgt = "Нет"
+
+[segments.284511bc0c5a]
+pages = ["alternatives"]
+fact = true
+src = '''Free Starter; Pro $10 per month; Team $20, Business $30 per seat per month, billed annually <a href="#s-termius-pricing" class="src">[6]</a>'''
+tgt = '''Бесплатный Starter; Pro&nbsp;— $10 в месяц; Team&nbsp;— $20, Business&nbsp;— $30 за место в месяц при оплате за год <a href="#s-termius-pricing" class="src">[6]</a>'''
+
+[segments.0defb98023fd]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/securecrt-alternative">SecureCRT</a>'''
+tgt = '''<a href="/securecrt-alternative">SecureCRT</a>'''
+
+[segments.6d7fdb0edde1]
+pages = ["alternatives"]
+fact = true
+src = '''Terminal emulation with session management and scripting <a href="#s-crt" class="src">[7]</a>. Runs on Windows, macOS, Linux <a href="#s-crt" class="src">[7]</a>'''
+tgt = '''Эмуляция терминала с управлением сессиями и скриптами <a href="#s-crt" class="src">[7]</a>. Работает в Windows, macOS, Linux <a href="#s-crt" class="src">[7]</a>'''
+
+[segments.5a6d611d9124]
+pages = ["alternatives"]
+fact = true
+src = '''Yes: SSH2 sessions and folders <span class="st st-partial">partial</span> <span class="id">SESS-008</span>'''
+tgt = '''Да: сессии SSH2 и папки <span class="st st-partial">частично</span> <span class="id">SESS-008</span>'''
+
+[segments.1333d5a2dece]
+pages = ["alternatives"]
+fact = true
+src = '''$119 with 1 year of updates, $190 with 3 years <a href="#s-crt-pricing" class="src">[8]</a>'''
+tgt = '''$119 с обновлениями на 1 год, $190&nbsp;— на 3 года <a href="#s-crt-pricing" class="src">[8]</a>'''
+
+[segments.ddb55ff21a1d]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/xshell-alternative">Xshell</a>'''
+tgt = '''<a href="/xshell-alternative">Xshell</a>'''
+
+[segments.a1178cedd476]
+pages = ["alternatives"]
+fact = true
+src = '''SSH client with SFTP, Telnet and RDP <a href="#s-xshell" class="src">[9]</a>. Runs on Windows <a href="#s-xshell-features" class="src">[10]</a>'''
+tgt = '''SSH-клиент с SFTP, Telnet и RDP <a href="#s-xshell" class="src">[9]</a>. Работает в Windows <a href="#s-xshell-features" class="src">[10]</a>'''
+
+[segments.1df74e92c188]
+pages = ["alternatives"]
+fact = true
+src = '''$119 perpetual, 1 year of maintenance; free for non-commercial use <a href="#s-xshell" class="src">[9]</a> <a href="#s-xshell-free" class="src">[11]</a>'''
+tgt = '''$119 бессрочно, 1 год сопровождения; бесплатно для некоммерческого использования <a href="#s-xshell" class="src">[9]</a> <a href="#s-xshell-free" class="src">[11]</a>'''
+
+[segments.22835d8db64f]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/royal-ts-alternative">Royal TS / TSX</a>'''
+tgt = '''<a href="/royal-ts-alternative">Royal TS / TSX</a>'''
+
+[segments.3e93824aef97]
+pages = ["alternatives"]
+fact = true
+src = '''Multi-protocol remote management <a href="#s-royal" class="src">[12]</a>. Runs on Windows, macOS, iOS, Android <a href="#s-royal" class="src">[12]</a>'''
+tgt = '''Удалённое управление по разным протоколам <a href="#s-royal" class="src">[12]</a>. Работает в Windows, macOS, iOS, Android <a href="#s-royal" class="src">[12]</a>'''
+
+[segments.b02eaa3e47df]
+pages = ["alternatives"]
+fact = true
+src = '''Planned <span class="id">SESS-008</span>'''
+tgt = '''В планах <span class="id">SESS-008</span>'''
+
+[segments.5303c7c5e789]
+pages = ["alternatives"]
+fact = true
+src = '''Free Lite (10 connections); Single User €49, no subscription <a href="#s-royal" class="src">[12]</a>'''
+tgt = '''Бесплатный Lite (10 подключений); Single User&nbsp;— €49, без подписки <a href="#s-royal" class="src">[12]</a>'''
+
+[segments.fda50bebf7cc]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>'''
+tgt = '''<a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>'''
+
+[segments.ac54cc9350a0]
+pages = ["alternatives"]
+fact = true
+src = '''Centralised remote connections for teams <a href="#s-rdm" class="src">[13]</a>. Runs on Windows, macOS, Linux, iOS, Android <a href="#s-rdm" class="src">[13]</a>'''
+tgt = '''Централизованные удалённые подключения для команд <a href="#s-rdm" class="src">[13]</a>. Работает в Windows, macOS, Linux, iOS, Android <a href="#s-rdm" class="src">[13]</a>'''
+
+[segments.02d93aa3e4f2]
+pages = ["alternatives"]
+fact = true
+src = '''Planned <span class="id">SESS-107</span>'''
+tgt = '''В планах <span class="id">SESS-107</span>'''
+
+[segments.0cefdec915d7]
+pages = ["alternatives"]
+fact = true
+src = '''Free edition for individual use; paid Team edition <a href="#s-rdm" class="src">[13]</a>'''
+tgt = '''Бесплатная редакция для индивидуального использования; платная редакция Team <a href="#s-rdm" class="src">[13]</a>'''
+
+[segments.2b1f406666b9]
+pages = ["alternatives"]
+fact = true
+src = '''<a href="/tabby-alternative">Tabby</a>'''
+tgt = '''<a href="/tabby-alternative">Tabby</a>'''
+
+[segments.3888e7424c0a]
+pages = ["alternatives"]
+fact = true
+src = '''Configurable terminal, SSH and serial client <a href="#s-tabby" class="src">[14]</a>. Runs on Windows, macOS, Linux <a href="#s-tabby" class="src">[14]</a>'''
+tgt = '''Настраиваемый терминал, SSH- и serial-клиент <a href="#s-tabby" class="src">[14]</a>. Работает в Windows, macOS, Linux <a href="#s-tabby" class="src">[14]</a>'''
+
+[segments.cc5e61015a33]
+pages = ["alternatives"]
+fact = true
+src = '''Free, MIT licence <a href="#s-tabby" class="src">[14]</a>'''
+tgt = '''Бесплатно, лицензия MIT <a href="#s-tabby" class="src">[14]</a>'''
+
+[segments.9fc06dd5a347]
+pages = ["alternatives"]
+fact = true
+src = "SSH client and connection manager with SFTP, serial, Telnet, mosh and RDP/VNC launchers. Runs on macOS, Windows, Linux (desktop only)"
+tgt = "SSH-клиент и менеджер подключений с SFTP, serial, Telnet, mosh и запуском RDP/VNC. Работает на macOS, Windows, Linux (только настольные системы)"
+
+[segments.205725c66977]
+pages = ["alternatives"]
+fact = true
+src = '''Also <code>~/.ssh/config</code> <span class="st st-partial">partial</span> <span class="id">SSH-011</span>'''
+tgt = '''Также <code>~/.ssh/config</code> <span class="st st-partial">частично</span> <span class="id">SSH-011</span>'''
+
+[segments.9e083833113e]
+pages = ["alternatives"]
+fact = true
+src = "Free, Apache-2.0, one edition, no account"
+tgt = "Бесплатно, Apache-2.0, одна редакция, без аккаунта"
+
+[segments.e3ac36136edf]
+pages = ["alternatives"]
+fact = true
+src = '''Comparing several at once? The <a href="/termius-securecrt-alternative">Termius, SecureCRT and Royal TS overview</a> puts six of them on one page.'''
+tgt = '''Сравниваете сразу несколько? <a href="/termius-securecrt-alternative">Обзор Termius, SecureCRT и Royal TS</a> собирает шесть из них на одной странице.'''
+
+[segments.8151d9ebc956]
+pages = ["alternatives"]
+src = "How to read these pages"
+tgt = "Как читать эти страницы"
+
+[segments.aae20f4d1c45]
+pages = ["alternatives"]
+fact = true
+src = "<strong>Vendor facts are quoted, not guessed.</strong> Every statement about another tool links to that vendor's own page and says when it was read. If we couldn't check something, it isn't there."
+tgt = "<strong>Факты о производителях цитируются, а не угадываются.</strong> Каждое утверждение о другом инструменте ссылается на страницу его производителя и указывает, когда она прочитана. Если что-то не удалось проверить, этого здесь нет."
+
+[segments.25376f75cdb5]
+pages = ["alternatives"]
+fact = true
+src = '''<strong>MyXterm statuses come from the repository.</strong> Each MyXterm claim carries its feature ID and status from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>: <span class="st st-partial">partial</span> works in the app but doesn't meet its full acceptance criteria; <span class="st st-planned">planned</span> is not built.'''
+tgt = '''<strong>Статусы MyXterm берутся из репозитория.</strong> У каждого утверждения о MyXterm есть идентификатор функции и статус из <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>: <span class="st st-partial">частично</span>&nbsp;— работает в приложении, но ещё не соответствует всем критериям приёмки; <span class="st st-planned">в планах</span>&nbsp;— не сделано.'''
+
+[segments.4a7bdd45ddb1]
+pages = ["alternatives"]
+fact = true
+src = "<strong>Every page has a <q>who should stay</q> section.</strong> MyXterm is pre-alpha. For scripted work, remote-desktop-heavy work, team sharing or mobile access, the established tools are ahead today."
+tgt = "<strong>На каждой странице есть раздел <q>кому стоит остаться</q>.</strong> MyXterm находится в стадии пре-альфа. Для работы со скриптами, преимущественно с удалёнными рабочими столами, совместной работы команды или мобильного доступа устоявшиеся инструменты сегодня впереди."
+
+[segments.77adbf6b48ef]
+pages = ["alternatives"]
+src = "What MyXterm imports today"
+tgt = "Что MyXterm импортирует сегодня"
+
+[segments.788549c7b2b4]
+pages = ["alternatives"]
+fact = true
+src = "<strong>MobaXterm</strong> (<code>.mxtsessions</code> or <code>MobaXterm.ini</code>), <strong>PuTTY</strong> (<code>.reg</code> export or <code>~/.putty/sessions</code>) and <strong>SecureCRT</strong> (XML export or the <code>Config</code> folder): SSH sessions with their folders. Other session types are skipped and counted in the summary."
+tgt = "<strong>MobaXterm</strong> (<code>.mxtsessions</code> или <code>MobaXterm.ini</code>), <strong>PuTTY</strong> (экспорт <code>.reg</code> или <code>~/.putty/sessions</code>) и <strong>SecureCRT</strong> (XML-экспорт или папка <code>Config</code>): SSH-сессии вместе с папками. Сессии других типов пропускаются и учитываются в итоговой сводке."
+
+[segments.dd11314f0d99]
+pages = ["alternatives"]
+fact = true
+src = "<strong><code>~/.ssh/config</code></strong>: Host, HostName, User, Port, ProxyJump, IdentityFile and Include."
+tgt = "<strong><code>~/.ssh/config</code></strong>: Host, HostName, User, Port, ProxyJump, IdentityFile и Include."
+
+[segments.a5d8be340cc6]
+pages = ["alternatives"]
+fact = true
+src = '''<strong>Planned:</strong> Royal TS <span class="id">SESS-008</span>; Remote Desktop Manager, mRemoteNG, SuperPuTTY and PuTTY Connection Manager <span class="id">SESS-107</span>; RDCMan and <code>.rdp</code> files <span class="id">SESS-120</span>; CSV and JSON <span class="id">SESS-007</span>.'''
+tgt = '''<strong>В планах:</strong> Royal TS <span class="id">SESS-008</span>; Remote Desktop Manager, mRemoteNG, SuperPuTTY и PuTTY Connection Manager <span class="id">SESS-107</span>; RDCMan и файлы <code>.rdp</code> <span class="id">SESS-120</span>; CSV и JSON <span class="id">SESS-007</span>.'''
+
+[segments.61f69353960d]
+pages = ["alternatives"]
+fact = true
+src = "Passwords are never imported. Add them again in MyXterm and they go straight to the OS keychain."
+tgt = "Пароли никогда не импортируются. Добавьте их заново в MyXterm, и они сразу попадут в хранилище ключей ОС."
+
+[segments.6ea4ab39c2b8]
+pages = ["alternatives"]
+fact = true
+src = "Which tools can MyXterm import sessions from?"
+tgt = "Из каких инструментов MyXterm импортирует сессии?"
+
+[segments.2ece89ec527a]
+pages = ["alternatives"]
+fact = true
+src = "Today: MobaXterm, PuTTY and SecureCRT (SSH sessions with their folders) and ~/.ssh/config. Royal TS, Remote Desktop Manager, mRemoteNG, RDCMan and CSV/JSON importers are planned. Passwords are never imported."
+tgt = "Сегодня: из MobaXterm, PuTTY и SecureCRT (SSH-сессии вместе с папками) и из ~/.ssh/config. Импорт из Royal TS, Remote Desktop Manager, mRemoteNG, RDCMan и CSV/JSON запланирован. Пароли никогда не импортируются."
+
+[segments.b7c4db51f309]
+pages = ["alternatives"]
+fact = true
+src = "Is MyXterm free for companies?"
+tgt = "MyXterm бесплатен для компаний?"
+
+[segments.ef9ed285618d]
+pages = ["alternatives"]
+fact = true
+src = "Yes. MyXterm is open source under Apache-2.0 with one free edition for everyone, companies included: no licence keys, no per-user pricing and no account."
+tgt = "Да. MyXterm распространяется с открытым исходным кодом под Apache-2.0, и у него одна бесплатная редакция для всех, включая компании: без лицензионных ключей, без оплаты за пользователя и без аккаунта."
+
+[segments.1ecafea9a47d]
+pages = ["alternatives"]
+fact = true
+src = "Is MyXterm ready to replace my current SSH client?"
+tgt = "MyXterm уже может заменить мой SSH-клиент?"
+
+[segments.adef1ea524b5]
+pages = ["alternatives"]
+fact = true
+src = "Not for everyone yet. It is pre-alpha, with unsigned preview builds, and many features are partial. Each comparison page lists who should stay with the other tool for now."
+tgt = "Пока не для всех. Это пре-альфа с неподписанными предварительными сборками, и многие функции реализованы частично. На каждой странице сравнения сказано, кому пока лучше остаться на другом инструменте."
+
+[segments.94b1af3c05e1]
+pages = ["alternatives"]
+fact = true
+src = "All read on 28 November 2026, except where a comparison page gives another date. Vendors change their pages, prices and licences; check the source before you decide."
+tgt = "Всё прочитано 28&nbsp;ноября 2026&nbsp;г., кроме случаев, когда на странице сравнения указана другая дата. Производители меняют свои страницы, цены и лицензии; перед решением проверьте источник."
+
+[segments.c8a3f4aa92c7]
+pages = ["alternatives"]
+fact = true
+src = '''MobaXterm home page: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a>'''
+tgt = '''Главная страница MobaXterm: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a>'''
+
+[segments.4d129426ec1a]
+pages = ["alternatives"]
+fact = true
+src = '''MobaXterm download and editions: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a>'''
+tgt = '''Загрузка и редакции MobaXterm: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a>'''
+
+[segments.c80ae4d7adea]
+pages = ["alternatives"]
+fact = true
+src = '''PuTTY home page: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a>'''
+tgt = '''Главная страница PuTTY: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a>'''
+
+[segments.ea544f7c6038]
+pages = ["alternatives"]
+fact = true
+src = '''PuTTY licence: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html">chiark.greenend.org.uk/~sgtatham/putty/licence.html</a>'''
+tgt = '''Лицензия PuTTY: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html">chiark.greenend.org.uk/~sgtatham/putty/licence.html</a>'''
+
+[segments.0ee59e3e18d6]
+pages = ["alternatives"]
+fact = true
+src = '''Xshell product page with prices: <a href="https://www.netsarang.com/en/xshell/">netsarang.com/en/xshell</a>'''
+tgt = '''Страница Xshell с ценами: <a href="https://www.netsarang.com/en/xshell/">netsarang.com/en/xshell</a>'''
+
+[segments.55843929e2ad]
+pages = ["alternatives"]
+fact = true
+src = '''Xshell features and specs: <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>'''
+tgt = '''Возможности и характеристики Xshell: <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>'''
+
+[segments.8c2a3c1df23d]
+pages = ["alternatives"]
+fact = true
+src = '''NetSarang free licence for home and school: <a href="https://www.netsarang.com/en/free-for-home-school/">netsarang.com/en/free-for-home-school</a>'''
+tgt = '''Бесплатная лицензия NetSarang для дома и учёбы: <a href="https://www.netsarang.com/en/free-for-home-school/">netsarang.com/en/free-for-home-school</a>'''
+
+[segments.b35473766bb3]
+pages = ["alternatives"]
+fact = true
+src = '''Royal TS for Windows, features and editions: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a>'''
+tgt = '''Возможности и редакции Royal TS для Windows: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a>'''
+
+[segments.a27a498ab5f7]
+pages = ["alternatives"]
+fact = true
+src = '''Remote Desktop Manager product page: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a>'''
+tgt = '''Страница продукта Remote Desktop Manager: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a>'''
+
+[segments.af3ced4c4fb4]
+pages = ["alternatives"]
+src = '''Free SSH client downloads for <a href="/download-windows">Windows</a>, <a href="/download-macos">Mac</a> and <a href="/download-linux">Linux</a>, or <a href="/download">all downloads</a>'''
+tgt = '''Бесплатный SSH-клиент: загрузки для <a href="/download-windows">Windows</a>, <a href="/download-macos">Mac</a> и <a href="/download-linux">Linux</a> или <a href="/download">все загрузки</a>'''
+
+[segments.685b64fb773f]
+pages = ["alternatives"]
+src = '''<a href="/ssh-client-mac-linux">SSH client for Mac and Linux</a>'''
+tgt = '''<a href="/ssh-client-mac-linux">SSH-клиент для Mac и Linux</a>'''
+
+[segments.d8c242eb5d96]
+pages = ["alternatives"]
+src = '''<a href="/docs/features">What works today, feature by feature</a> and the <a href="/docs/security">security model</a>'''
+tgt = '''<a href="/docs/features">Что уже работает, по каждой функции</a> и <a href="/docs/security">модель безопасности</a>'''
+
+[segments.4a99b4f542af]
+pages = ["alternatives"]
+src = "MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager and Tabby are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences."
+tgt = "MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager и Tabby&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий."
+
 [segments.df4721368e91]
 pages = ["404"]
 src = "Page not found | MyXterm"
@@ -4220,6 +4797,7 @@ tgt = "Страница не найдена | MyXterm"
 
 [segments.3a467ad945eb]
 pages = ["404"]
+fact = true
 src = "This page does not exist."
 tgt = "Такой страницы нет."
 
@@ -4477,3 +5055,33 @@ pages = ["scripts"]
 name = "os_detected"
 src = "Matches the system you are browsing from."
 tgt = "Совпадает с системой, с которой вы открыли сайт."
+
+[segments.36f88a48402a]
+pages = ["scripts"]
+name = "consent_label"
+src = "Analytics consent"
+tgt = "Согласие на аналитику"
+
+[segments.696425229c56]
+pages = ["scripts"]
+name = "consent_text"
+src = "May this site use Google Analytics to count visits? It sets cookies and sends page views to Google. Nothing is loaded unless you accept."
+tgt = "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается."
+
+[segments.663a3a54f312]
+pages = ["scripts"]
+name = "consent_privacy"
+src = "Privacy"
+tgt = "Конфиденциальность"
+
+[segments.8432e9e23745]
+pages = ["scripts"]
+name = "consent_accept"
+src = "Accept"
+tgt = "Принять"
+
+[segments.5bf87965f180]
+pages = ["scripts"]
+name = "consent_decline"
+src = "Decline"
+tgt = "Отказаться"

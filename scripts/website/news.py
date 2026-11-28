@@ -420,6 +420,7 @@ def render_post(post, published, all_slugs, chrome):
   <meta name="twitter:description" content="{s}">
   <meta name="twitter:image" content="{BASE}{img_rel}">
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
 {script}  <script type="application/ld+json">{json_ld(article)}</script>
   <script type="application/ld+json">{json_ld(crumbs)}</script>
 </head>
@@ -553,6 +554,14 @@ SITEMAP_PAGES = [
     ("mobaxterm-alternative", "mobaxterm-alternative.html"),
     ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
     ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
+    ("alternatives", "alternatives.html"),
+    ("putty-alternative", "putty-alternative.html"),
+    ("termius-alternative", "termius-alternative.html"),
+    ("securecrt-alternative", "securecrt-alternative.html"),
+    ("xshell-alternative", "xshell-alternative.html"),
+    ("royal-ts-alternative", "royal-ts-alternative.html"),
+    ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
+    ("tabby-alternative", "tabby-alternative.html"),
     ("faq", "faq.html"),
     ("news", "news.html"),
     ("privacy", "privacy.html"),

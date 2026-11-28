@@ -18,8 +18,16 @@ Language: these files and the pages they describe are in English.
 - [FAQ](https://myxterm.org/faq): Is MyXterm free? Does it run on Mac and Linux? Can it import MobaXterm or PuTTY sessions? Where are passwords kept? Short, honest answers.
 - [MobaXterm alternative: comparison](https://myxterm.org/mobaxterm-alternative): MobaXterm runs on Windows. MyXterm is a free, open-source alternative for Mac, Linux and Windows that imports MobaXterm sessions. A sourced comparison.
 - [Termius, SecureCRT, Royal TS, PuTTY and Tabby compared](https://myxterm.org/termius-securecrt-alternative): MyXterm, a free, open-source SSH connection manager, next to Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. Sourced and dated.
+- [Alternatives: MyXterm next to other SSH clients and connection managers](https://myxterm.org/alternatives): MyXterm next to MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager and Tabby: platforms, prices and imports, sourced and dated.
+- [PuTTY alternative](https://myxterm.org/putty-alternative): A PuTTY alternative with tabs, a session tree and SFTP on the same connection. Free and open source for Mac, Linux and Windows; imports PuTTY sessions.
+- [Termius alternative](https://myxterm.org/termius-alternative): A free, open-source Termius alternative for desktop SSH and SFTP: no account, no subscription, secrets in your OS keychain. Mac, Linux, Windows. Pre-alpha.
+- [SecureCRT alternative](https://myxterm.org/securecrt-alternative): A free, open-source SecureCRT alternative for network engineers: tabs, serial and Telnet, keyword highlighting, SecureCRT session import. Pre-alpha.
+- [Xshell alternative](https://myxterm.org/xshell-alternative): Xshell runs on Windows; MyXterm is a free, open-source SSH client for Mac, Linux and Windows, free for commercial use too. Sourced comparison, pre-alpha.
+- [Royal TS and Royal TSX alternative](https://myxterm.org/royal-ts-alternative): A free, open-source Royal TS and Royal TSX alternative for SSH and SFTP work on Mac, Linux and Windows: what it does, what it lacks, import plans.
+- [Remote Desktop Manager alternative](https://myxterm.org/remote-desktop-manager-alternative): A free, open-source alternative to Devolutions Remote Desktop Manager for SSH, SFTP, serial and Telnet work on Mac, Linux and Windows. Sourced, pre-alpha.
+- [Tabby alternative](https://myxterm.org/tabby-alternative): Tabby and MyXterm are both open-source SSH clients for Mac, Linux and Windows. How they differ: native app vs Electron, keychain secrets, SFTP, plugins.
 - [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux): A free, open-source SSH client and SSH manager for Mac and Linux: tabs and split panes, SFTP, jump hosts, tunnels, serial consoles, keychain secrets.
-- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website sets no cookies and runs no analytics; its only third-party request is to the GitHub Releases API.
+- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.
 
 ## Docs
 

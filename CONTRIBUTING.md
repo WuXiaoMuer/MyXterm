@@ -36,7 +36,7 @@ The website (myxterm.org) has translated pages under `/<lang>/`; the app itself 
   (`website/i18n/glossary.<lang>.md`) and keyword brief (`website/i18n/<lang>-keywords.md`). The pages in
   `website/<lang>/` are generated: never edit them by hand.
 - **What is translated:** home, download and the three per-system pages, both comparison pages, the SSH client page,
-  FAQ and 404. **Not translated:** news, the docs pages, changelog, roadmap, `llms.txt`/`llms-full.txt`, the app UI
+  the alternatives overview, FAQ, privacy and 404. **Not translated (yet):** the single-tool alternative pages, news, the docs pages, changelog, roadmap, `llms.txt`/`llms-full.txt`, the app UI
   and screenshots (alt text and captions are translated). Product, protocol and app UI names stay in English; the
   glossary lists them.
 - **How:** change only `tgt`. A translation may use only the tags of `src`, copied exactly (same `href`, `class`,

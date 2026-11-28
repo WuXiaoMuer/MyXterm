@@ -29,9 +29,11 @@
   <meta name="twitter:description" content="MyXterm, бесплатный SSH-менеджер с открытым кодом, рядом с Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY и Tabby. С датами и источниками.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Аналог Termius, SecureCRT и Royal TS", "item": "https://myxterm.org/ru/termius-securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "MyXterm — бесплатная альтернатива Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Для SSH и SFTP на компьютере — да: MyXterm бесплатен для всех под Apache-2.0, без аккаунта и без платного тарифа. У него нет мобильных приложений и синхронизации устройств, и он находится в стадии пре-альфа, поэтому Termius сегодня более готовый продукт."}}, {"@type": "Question", "name": "Может ли MyXterm импортировать мои сессии SecureCRT или PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Он импортирует сессии SecureCRT из XML-экспорта или папки Config, а сессии PuTTY — из экспорта .reg или папки ~/.putty/sessions, вместе с папками. Сохранённые пароли никогда не читаются: секреты вы добавляете заново, и они попадают в хранилище ключей ОС."}}, {"@type": "Question", "name": "Заменяет ли MyXterm Royal TS или Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Пока нет, если основная работа — удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован."}}]}</script>
   <meta name="robots" content="noindex">
+  <script type="application/json" id="ui-strings">{"consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
@@ -138,6 +140,7 @@
       <h2 id="more">Ещё</h2>
       <ul>
         <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm для Mac и Linux: полное сравнение</a></li>
+        <li>По странице на каждый инструмент: <a href="/ru/alternatives">все альтернативы</a>, в том числе <a href="/termius-alternative" hreflang="en">Termius&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/securecrt-alternative" hreflang="en">SecureCRT&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/royal-ts-alternative" hreflang="en">Royal TS&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/remote-desktop-manager-alternative" hreflang="en">Remote Desktop Manager&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/putty-alternative" hreflang="en">PuTTY&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/tabby-alternative" hreflang="en">Tabby&nbsp;<span class="en-mark">(англ.)</span></a> и <a href="/xshell-alternative" hreflang="en">Xshell&nbsp;<span class="en-mark">(англ.)</span></a></li>
         <li>Бесплатный SSH-клиент: загрузки для <a href="/ru/download-windows">Windows</a>, <a href="/ru/download-macos">Mac</a> и <a href="/ru/download-linux">Linux</a></li>
         <li><a href="/docs/features" hreflang="en">Что уже работает, по каждой функции&nbsp;<span class="en-mark">(англ.)</span></a></li>
       </ul>
@@ -154,12 +157,13 @@
             <li><a href="/ru/download">Скачать</a></li>
             <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
             <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+            <li><a href="/ru/alternatives">Альтернативы</a></li>
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
             <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
             <li><a href="/docs/roadmap" hreflang="en">Дорожная карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
             <li><a href="/docs/security" hreflang="en">Безопасность&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/privacy" hreflang="en">Конфиденциальность&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
         </nav>
@@ -182,7 +186,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт не ставит cookie и ничего не загружает с других сайтов; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/privacy" hreflang="en">конфиденциальность&nbsp;<span class="en-mark">(англ.)</span></a>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/ru/privacy">конфиденциальность</a>, <button type="button" class="linkish" data-analytics-settings>настройки аналитики</button>).</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

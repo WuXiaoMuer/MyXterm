@@ -1,12 +1,12 @@
 # Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
-# The site loads nothing from other origins. The only cross-origin request is the Releases API call
-# made by assets/releases.js (/download, /download-windows, /download-macos, /download-linux, /releases) to
-# api.github.com.
+# Cross-origin requests: the Releases API call made by assets/releases.js (/download, /download-windows,
+# /download-macos, /download-linux, /releases) to api.github.com, and Google Analytics (googletagmanager.com,
+# google-analytics.com), which assets/analytics.js loads only after the visitor accepts it.
 # JSON-LD blocks (<script type="application/ld+json">) and the UI strings of translated pages
-# (<script type="application/json" id="ui-strings">) are data, not executed, so script-src stays 'self'.
+# (<script type="application/json" id="ui-strings">) are data, not executed; no inline scripts are allowed.
 
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
