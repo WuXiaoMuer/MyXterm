@@ -49,8 +49,8 @@ Nothing here is live yet. These are the owner's calls:
 5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "No signed release. Unsigned
    preview builds for some platforms, or build from source." On the day of deploy, check it against
    `gh release list`. If it no longer matches, change it in every page that carries it
-   (`grep -rl "No signed release." website`), then run `scripts/website/i18n.py extract`, update the Russian text
-   it marks stale in `website/i18n/ru.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
+   (`grep -rl "No signed release." website`), then run `scripts/website/i18n.py extract`, update the translated text
+   it marks stale in `website/i18n/<lang>.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
 6. **Crawler access:** Keep the existing crawler allow rules and check Cloudflare bot settings before launch.
 7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
    better than the current local-terminal captures; they need a demo or lab host the owner is happy to show.
@@ -286,53 +286,51 @@ a fact that can't be checked is left out. Schema.org: `keywords` on `SoftwareApp
 
 ## Translations
 
-The English pages are the templates; `scripts/website/i18n.py` writes `website/<lang>/` from them and the catalog
-`website/i18n/<lang>.toml` (keyed by a hash of each English text segment). `news.py build` runs it, so Cloudflare
-builds the translated pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Russian
-(`/ru/`) is the first language: home, download and the three per-system pages, both comparison pages, the SSH client
-page, the alternatives overview, FAQ, privacy and 404. The single-tool alternative pages, news, docs, changelog,
-roadmap and `llms*.txt` stay English.
+Every page of the site exists in every published language: the English pages are the templates;
+`scripts/website/i18n.py` writes `website/<lang>/` from them and the catalog `website/i18n/<lang>.toml` (keyed by a
+hash of each English text segment), and `news.py` writes each language's posts, posts block and feed from the
+translated drafts in `scripts/website/news/<lang>/`. `news.py build` runs both, so Cloudflare builds the translated
+pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Russian (`/ru/`) is published
+(indexable, approved by the site owner on 2026-11-28; no native reviewer is listed yet). Only `llms*.txt`, the commit
+lists of the development log and the app's own UI stay English.
 
 ```bash
 python3 scripts/website/i18n.py extract            # after editing an English page: new and changed text gets stale_since
 python3 scripts/website/i18n.py status --stale     # per page: share shown in English, and which segments
 python3 scripts/website/i18n.py check              # what CI runs: markup, facts, 14-day rule, hreflang, generated files
-python3 scripts/website/news.py build              # writes website/ru/, the language blocks of the English pages, _redirects
-python3 -m unittest scripts/website/i18n_test.py
+python3 scripts/website/news.py lint               # English drafts and their translations (source hash, links, code)
+python3 scripts/website/news.py build              # writes website/<lang>/, the language blocks of the English pages, _redirects
+python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py
 ```
 
 - **Facts.** Elements with `data-i18n="fact"` (release and platform status, security and privacy claims, comparison
-  claims, prices, the JSON-LD blocks) must be retranslated in the same change: a stale fact fails the build. Other
-  stale text shows in English, with a note above 15 % of a page's words, and above 40 % the page is dropped (302 to
-  English via `_redirects`, out of hreflang and the sitemap). Anything stale for more than 14 days fails CI.
+  claims, prices, the JSON-LD blocks, the docs pages) must be retranslated in the same change: a stale fact fails the
+  build. Other stale text shows in English, with a note above 15 % of a page's words, and above 40 % the page is
+  dropped (302 to English via `_redirects`, out of hreflang and the sitemap). Anything stale for more than 14 days
+  fails CI, and so does any link from an indexable language to an English-only page.
+- **News posts.** Each English draft needs `scripts/website/news/<lang>/<same file name>.md` with the same slug, date
+  and images, the same links and code, and `source:` = the first 12 hex digits of the SHA-256 of the English draft.
+  A missing translation fails the build; a changed English draft (hash mismatch) fails `news.py lint` and CI until the
+  translation and its `source` are updated. Translated posts appear at `/<lang>/news/<slug>` on the same day, in
+  `/<lang>/news` and in the posts-only feed `/<lang>/news.xml`, with hreflang between the language versions.
+- **Development log.** `devlog.py` marks dates and counts as `<time>`/`<data>`, so the translated labels stay valid
+  when only a number changes; the commit lists are `lang="en" data-i18n="skip"`. A new day's summary (`DAY_NOTES`)
+  is a new segment to translate.
 - **What every translated page gets:** `<html lang>`, a self canonical, `og:locale`, a note near the top that the app
   and the issue tracker are in English, a language switcher (English first, then by ISO code, endonyms, plain links,
-  no redirect by IP or browser language), links to untranslated pages marked "(англ.)" and pointing to English, the
-  UI strings of `releases.js`/`os.js` as a JSON data block, and a credits line for its reviewers.
-- **Markers.** The ten English template pages carry three empty-by-default blocks (`i18n:alternates`,
-  `i18n:lang-header`, `i18n:lang-footer`) that the build fills with hreflang links and the switcher once a language
-  is indexable. Keep them when editing the header or footer.
+  no redirect by IP or browser language), the UI strings of `releases.js`, `os.js` and `analytics.js` as a JSON data
+  block, and a credits line that says only what is true: "reviewed by …" when native reviewers are listed, otherwise
+  a note that no native speaker has checked it yet with a link to the contributing section.
+- **Publishing a language:** `indexable = true` needs at least one native reviewer (`reviewers`) or the site owner's
+  approval (`approved_by = { name, url, date }`). Until then its pages carry `noindex` and are left out of hreflang,
+  the sitemap and the English pages' switcher.
+- **Markers.** Every English template page carries three blocks (`i18n:alternates`, `i18n:lang-header`,
+  `i18n:lang-footer`) that the build fills with hreflang links and the switcher. Keep them when editing the header or
+  footer.
 - **Russian keywords:** `website/i18n/ru-keywords.md`; terms: `website/i18n/glossary.ru.md`. Contributor rules:
   `CONTRIBUTING.md`, "Translating and reviewing the website".
-
-### Russian is noindex until the maintainer approves it
-
-`website/i18n/ru.toml` starts with `indexable = false`: every `/ru/` page carries `<meta name="robots"
-content="noindex">`, and no English page, hreflang link or sitemap entry points to `/ru/`. The pages are deployed and
-can be read at `https://myxterm.org/ru/` (or on a preview deployment) for review. To approve and publish:
-
-1. Read the pages (`/ru/`, `/ru/download`, `/ru/download-windows`, `/ru/download-macos`, `/ru/download-linux`,
-   `/ru/mobaxterm-alternative`, `/ru/termius-securecrt-alternative`, `/ru/ssh-client-mac-linux`, `/ru/alternatives`, `/ru/faq`, `/ru/privacy` (with the analytics banner), and a
-   missing URL such as `/ru/x` for the 404) and correct `tgt` values in `website/i18n/ru.toml`.
-2. In the `[language]` table set `indexable = true` and add yourself as reviewer:
-   `reviewers = [{ name = "Pavel Stegnii", url = "https://github.com/adramelech" }]` (a check refuses an indexable
-   language without a reviewer).
-3. Run `python3 scripts/website/i18n.py check` and `python3 scripts/website/news.py build`, then commit. The build
-   removes the noindex tags, adds hreflang (en, ru, x-default) to both languages, the language switcher to the
-   English pages, the `/ru/` URLs to `sitemap.xml` (IndexNow submits them on the next push to `main`), and names
-   the Russian pages in the "Language" line of `llms.txt`.
-4. After deploy: `curl -s https://myxterm.org/ru/ | grep -c noindex` prints 0; `curl -sI https://myxterm.org/ru`
-   shows where `/ru` redirects (not verified yet: 301 or 308); add the site to Yandex Webmaster (owner account).
+- After deploy, `curl -sI https://myxterm.org/ru` answers 308 to `/ru/` (seen on the preview deployment). Yandex
+  Webmaster for the Russian pages needs the owner's account.
 
 ## Search and LLM answers (SEO and GEO)
 
