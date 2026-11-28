@@ -425,21 +425,93 @@ impl Entry {
 struct File {
     #[serde(default)]
     version: u32,
+    /// Explicit folders (empty ones included); every folder implied by a session path exists as well
+    /// (Fable SESSION_TREE_R1 §1.1). Absent in version-1 files.
+    #[serde(default, rename = "folder", skip_serializing_if = "Vec::is_empty")]
+    folders: Vec<FolderRecord>,
     #[serde(default, rename = "session")]
     sessions: Vec<Entry>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FolderRecord {
+    path: Vec<String>,
+}
+
+/// The newest file format this build writes. A file with a higher version opens read-only.
+pub const FILE_VERSION: u32 = 2;
 
 /// The saved-session store.
 #[derive(Debug)]
 pub struct Store {
     path: PathBuf,
     entries: Vec<Entry>,
+    /// Explicit folder paths (sorted, unique); see [`Store::folders`] for the union with implied ones.
+    folders: Vec<Vec<String>>,
+    /// The file was written by a newer MyXterm: shown, never overwritten.
+    read_only: bool,
+}
+
+/// One undoable change to the store. Every operation writes the file once (SESSION_TREE_R1 §1.6, F5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    /// A new, possibly empty, folder. Its parent must exist (or be the root).
+    CreateFolder(Vec<String>),
+    /// Rename the last component of a folder; refused if a sibling already has that name.
+    RenameFolder { path: Vec<String>, name: String },
+    /// Move sessions into a folder (root = empty path).
+    Move {
+        ids: Vec<String>,
+        folder: Vec<String>,
+    },
+    /// Move a folder (with everything inside) under `parent`; refused into itself or its own descendants.
+    MoveFolder {
+        path: Vec<String>,
+        parent: Vec<String>,
+    },
+    /// Remove the folder only: its sessions and sub-folders move up one level.
+    Ungroup(Vec<String>),
+    /// Delete the folder, its sub-folders and every session inside.
+    DeleteFolder(Vec<String>),
+}
+
+/// The state before an operation; [`Store::undo`] restores it exactly.
+#[derive(Debug, Clone)]
+pub struct Undo {
+    entries: Vec<Entry>,
+    folders: Vec<Vec<String>>,
+}
+
+/// Why a folder name is refused, in words for the inline editor.
+pub fn validate_folder_name(name: &str) -> Result<String, String> {
+    let n = name.trim();
+    if n.is_empty() {
+        return Err("A folder needs a name.".into());
+    }
+    if n.chars().count() > 64 {
+        return Err("Folder names are at most 64 characters.".into());
+    }
+    if n.contains('/') || n.contains('\\') {
+        return Err("Folder names can't contain / or \\.".into());
+    }
+    if n == "." || n == ".." {
+        return Err("Choose another name.".into());
+    }
+    if n.chars().any(char::is_control) {
+        return Err("Folder names can't contain control characters.".into());
+    }
+    Ok(n.to_string())
 }
 
 #[derive(Debug)]
 pub enum Error {
     Io(PathBuf, std::io::Error),
     Parse(PathBuf, String),
+    /// The operation was refused (name clash, bad name, impossible move); nothing was written.
+    Invalid(String),
+    /// The file was written by a newer MyXterm and is never overwritten by this build.
+    ReadOnly(PathBuf),
 }
 
 impl std::fmt::Display for Error {
@@ -447,6 +519,12 @@ impl std::fmt::Display for Error {
         match self {
             Error::Io(p, e) => write!(f, "{}: {e}", p.display()),
             Error::Parse(p, e) => write!(f, "{}: {e}", p.display()),
+            Error::Invalid(why) => f.write_str(why),
+            Error::ReadOnly(p) => write!(
+                f,
+                "{} was saved by a newer MyXterm; it is shown read-only and not changed",
+                p.display()
+            ),
         }
     }
 }
@@ -483,16 +561,31 @@ impl Store {
     /// Loads `path`; a missing file is an empty store. A damaged file is an error (never silently overwritten, REG-013).
     pub fn load(path: impl Into<PathBuf>) -> Result<Store, Error> {
         let path = path.into();
-        let entries = match std::fs::read_to_string(&path) {
-            Ok(text) => {
-                toml::from_str::<File>(&text)
-                    .map_err(|e| Error::Parse(path.clone(), e.to_string()))?
-                    .sessions
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        let file = match std::fs::read_to_string(&path) {
+            Ok(text) => toml::from_str::<File>(&text)
+                .map_err(|e| Error::Parse(path.clone(), e.to_string()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => File::default(),
             Err(e) => return Err(Error::Io(path, e)),
         };
-        Ok(Store { path, entries })
+        let mut folders: Vec<Vec<String>> = file
+            .folders
+            .into_iter()
+            .map(|f| f.path)
+            .filter(|p| !p.is_empty())
+            .collect();
+        folders.sort();
+        folders.dedup();
+        Ok(Store {
+            path,
+            entries: file.sessions,
+            folders,
+            read_only: file.version > FILE_VERSION,
+        })
+    }
+
+    /// Whether the file came from a newer MyXterm (every change is refused with [`Error::ReadOnly`]).
+    pub fn read_only(&self) -> bool {
+        self.read_only
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -505,6 +598,9 @@ impl Store {
 
     /// Adds a session (a fresh id is assigned) and saves. Returns the id.
     pub fn add(&mut self, mut entry: Entry) -> Result<String, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         entry.id = new_id();
         entry.origin = Origin::Saved;
         let id = entry.id.clone();
@@ -516,6 +612,9 @@ impl Store {
     /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
     /// Returns (added, already_present).
     pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         let mut added = 0;
         let mut dup = 0;
         for mut e in entries {
@@ -542,6 +641,9 @@ impl Store {
 
     /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown.
     pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
             return Ok(false);
         };
@@ -565,6 +667,14 @@ impl Store {
     /// Distinct folder paths (every prefix included), sorted, for folder pickers and the tree.
     pub fn folders(&self) -> Vec<Vec<String>> {
         let mut out: Vec<Vec<String>> = Vec::new();
+        for f in &self.folders {
+            for n in 1..=f.len() {
+                let p = f[..n].to_vec();
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
         for e in &self.entries {
             for n in 1..=e.folder.len() {
                 let p = e.folder[..n].to_vec();
@@ -579,37 +689,199 @@ impl Store {
 
     /// Renames the folder at `path` (last component) for every session inside it, sub-folders included.
     /// Returns how many sessions moved.
+    /// Refuses to rename onto an existing sibling (it would silently merge two folders, SESSION_TREE_R1 F6).
     pub fn rename_folder(&mut self, path: &[String], new_name: &str) -> Result<usize, Error> {
-        let new_name = new_name.trim();
-        if path.is_empty() || new_name.is_empty() || new_name.contains('/') {
-            return Ok(0);
+        let n = self.in_folder(path).len();
+        match self.apply(Op::RenameFolder {
+            path: path.to_vec(),
+            name: new_name.to_string(),
+        }) {
+            Ok(Some(_)) => Ok(n),
+            Ok(None) => Ok(0),
+            Err(e) => Err(e),
         }
-        let mut n = 0;
-        for e in &mut self.entries {
-            if e.folder.starts_with(path) {
-                e.folder[path.len() - 1] = new_name.to_string();
-                n += 1;
-            }
-        }
-        if n > 0 {
-            self.save()?;
-        }
+    }
+
+    /// Moves sessions into `folder` (drag and drop, "Move to…"). Only `folder` changes on each entry.
+    pub fn move_to(&mut self, ids: &[String], folder: &[String]) -> Result<usize, Error> {
+        let n = self
+            .entries
+            .iter()
+            .filter(|e| ids.contains(&e.id) && e.folder != folder)
+            .count();
+        self.apply(Op::Move {
+            ids: ids.to_vec(),
+            folder: folder.to_vec(),
+        })?;
         Ok(n)
     }
 
-    /// Moves sessions into `folder` (drag and drop, "Move to…").
-    pub fn move_to(&mut self, ids: &[String], folder: &[String]) -> Result<usize, Error> {
-        let mut n = 0;
-        for e in &mut self.entries {
-            if ids.contains(&e.id) && e.folder != folder {
-                e.folder = folder.to_vec();
-                n += 1;
+    fn folder_exists(&self, path: &[String]) -> bool {
+        path.is_empty()
+            || self.folders.iter().any(|f| f.starts_with(path))
+            || self.entries.iter().any(|e| e.folder.starts_with(path))
+    }
+
+    /// Applies one operation and saves once. `Ok(None)`: nothing to do (no write). `Ok(Some(undo))`: done.
+    pub fn apply(&mut self, op: Op) -> Result<Option<Undo>, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let invalid = |s: &str| Err(Error::Invalid(s.to_string()));
+        let undo = Undo {
+            entries: self.entries.clone(),
+            folders: self.folders.clone(),
+        };
+        let changed = match op {
+            Op::CreateFolder(path) => {
+                let Some((name, parent)) = path.split_last() else {
+                    return invalid("Choose where the folder goes.");
+                };
+                let name = validate_folder_name(name).map_err(Error::Invalid)?;
+                if !self.folder_exists(parent) {
+                    return invalid("The parent folder no longer exists.");
+                }
+                let mut full = parent.to_vec();
+                full.push(name);
+                if self.folder_exists(&full) {
+                    return Err(Error::Invalid(format!(
+                        "A folder named \"{}\" already exists here.",
+                        full.last().map(String::as_str).unwrap_or_default()
+                    )));
+                }
+                self.folders.push(full);
+                true
             }
+            Op::RenameFolder { path, name } => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                let name = validate_folder_name(&name).map_err(Error::Invalid)?;
+                if path.last() == Some(&name) {
+                    return Ok(None);
+                }
+                let mut target = path[..path.len() - 1].to_vec();
+                target.push(name.clone());
+                if self.folder_exists(&target) {
+                    return Err(Error::Invalid(format!(
+                        "A folder named \"{name}\" already exists here; rename it first or move the sessions instead."
+                    )));
+                }
+                let at = path.len() - 1;
+                for e in &mut self.entries {
+                    if e.folder.starts_with(&path) {
+                        e.folder[at] = name.clone();
+                    }
+                }
+                for f in &mut self.folders {
+                    if f.starts_with(&path) {
+                        f[at] = name.clone();
+                    }
+                }
+                true
+            }
+            Op::Move { ids, folder } => {
+                if !self.folder_exists(&folder) {
+                    return invalid("The target folder no longer exists.");
+                }
+                let mut n = 0;
+                for e in &mut self.entries {
+                    if ids.contains(&e.id) && e.folder != folder {
+                        e.folder = folder.clone();
+                        n += 1;
+                    }
+                }
+                n > 0
+            }
+            Op::MoveFolder { path, parent } => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                if parent.starts_with(&path) {
+                    return invalid("A folder can't move into itself.");
+                }
+                if !self.folder_exists(&parent) {
+                    return invalid("The target folder no longer exists.");
+                }
+                if path[..path.len() - 1] == parent[..] {
+                    return Ok(None); // dropped on its own parent: no write (R1 §2.2)
+                }
+                let mut target = parent.clone();
+                target.push(path[path.len() - 1].clone());
+                if self.folder_exists(&target) {
+                    return Err(Error::Invalid(format!(
+                        "A folder named \"{}\" already exists there.",
+                        target.last().map(String::as_str).unwrap_or_default()
+                    )));
+                }
+                let rebase = |p: &mut Vec<String>| {
+                    if p.starts_with(&path) {
+                        let rest = p[path.len()..].to_vec();
+                        *p = target.iter().cloned().chain(rest).collect();
+                    }
+                };
+                self.entries.iter_mut().for_each(|e| rebase(&mut e.folder));
+                self.folders.iter_mut().for_each(rebase);
+                // Keep the moved folder even if it has no sessions.
+                if !self.folders.contains(&target) {
+                    self.folders.push(target.clone());
+                }
+                true
+            }
+            Op::Ungroup(path) => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                let at = path.len() - 1;
+                for e in &mut self.entries {
+                    if e.folder.starts_with(&path) {
+                        e.folder.remove(at);
+                    }
+                }
+                self.folders.retain(|f| f != &path);
+                for f in &mut self.folders {
+                    if f.starts_with(&path) {
+                        f.remove(at);
+                    }
+                }
+                true
+            }
+            Op::DeleteFolder(path) => {
+                if path.is_empty() || !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                self.entries.retain(|e| !e.folder.starts_with(&path));
+                self.folders.retain(|f| !f.starts_with(&path));
+                true
+            }
+        };
+        if !changed {
+            return Ok(None);
         }
-        if n > 0 {
-            self.save()?;
+        self.folders.sort();
+        self.folders.dedup();
+        if let Err(e) = self.save() {
+            self.entries = undo.entries;
+            self.folders = undo.folders;
+            return Err(e);
         }
-        Ok(n)
+        Ok(Some(undo))
+    }
+
+    /// Restores the state before an operation, in one write.
+    pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let redo = (
+            std::mem::replace(&mut self.entries, undo.entries),
+            std::mem::replace(&mut self.folders, undo.folders),
+        );
+        if let Err(e) = self.save() {
+            (self.entries, self.folders) = redo;
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// Ids of every session in `path` and its sub-folders (for "Open all" and folder delete confirmation).
@@ -622,6 +894,9 @@ impl Store {
     }
 
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         let before = self.entries.len();
         self.entries.retain(|e| e.id != id);
         let removed = self.entries.len() != before;
@@ -633,12 +908,25 @@ impl Store {
 
     /// Atomic write: temp file in the same directory, then rename; the previous file is kept as `.bak`.
     pub fn save(&self) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
         let io = |e| Error::Io(self.path.clone(), e);
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
         }
+        // Version 1 unless explicit folders exist, so files without them stay readable by older builds.
         let file = File {
-            version: 1,
+            version: if self.folders.is_empty() {
+                1
+            } else {
+                FILE_VERSION
+            },
+            folders: self
+                .folders
+                .iter()
+                .map(|p| FolderRecord { path: p.clone() })
+                .collect(),
             sessions: self.entries.clone(),
         };
         let text = toml::to_string_pretty(&file)
@@ -667,6 +955,207 @@ pub fn entry(name: &str, host: &str, user: Option<&str>, port: Option<u16>) -> E
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn path(p: &[&str]) -> Vec<String> {
+        p.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn store_with(name: &str, sessions: &[(&str, &[&str], Option<&str>)]) -> Store {
+        let mut s = Store::load(tmp(name)).expect("load");
+        for (n, folder, env) in sessions {
+            let mut e = entry(n, "192.0.2.1", Some("ops"), None);
+            e.folder = path(folder);
+            e.environment = env.map(str::to_string);
+            s.add(e).expect("add");
+        }
+        s
+    }
+
+    #[test]
+    fn empty_folders_round_trip_and_v1_files_stay_v1() {
+        let mut s = store_with("folders-rt", &[("a", &["DC"], None)]);
+        let text = std::fs::read_to_string(s.path()).expect("read");
+        assert!(
+            text.contains("version = 1") && !text.contains("[[folder]]"),
+            "{text}"
+        );
+        s.apply(Op::CreateFolder(path(&["Empty"]))).expect("create");
+        s.apply(Op::CreateFolder(path(&["DC", "Racks"])))
+            .expect("nested");
+        let again = Store::load(s.path()).expect("reload");
+        assert!(again.folders().contains(&path(&["Empty"])));
+        assert!(again.folders().contains(&path(&["DC", "Racks"])));
+        assert!(!again.read_only());
+        let text = std::fs::read_to_string(s.path()).expect("read");
+        assert!(
+            text.contains("version = 2") && text.contains("[[folder]]"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn bad_and_clashing_folder_names_are_refused_without_writing() {
+        let mut s = store_with("folders-bad", &[("a", &["DC"], None)]);
+        let before = std::fs::read_to_string(s.path()).expect("read");
+        for bad in ["", "  ", "a/b", "..", "x\u{7}"] {
+            assert!(
+                matches!(
+                    s.apply(Op::CreateFolder(path(&[bad]))),
+                    Err(Error::Invalid(_))
+                ),
+                "{bad:?}"
+            );
+        }
+        assert!(matches!(
+            s.apply(Op::CreateFolder(path(&["DC"]))),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            s.apply(Op::CreateFolder(path(&["Nope", "Child"]))),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(std::fs::read_to_string(s.path()).expect("read"), before);
+    }
+
+    #[test]
+    fn rename_never_merges_into_a_sibling() {
+        let mut s = store_with("folders-merge", &[("a", &["A"], None), ("b", &["B"], None)]);
+        let r = s.apply(Op::RenameFolder {
+            path: path(&["A"]),
+            name: "B".into(),
+        });
+        assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
+        assert_eq!(s.rename_folder(&path(&["A"]), "C").expect("rename"), 1);
+        assert!(s.folders().contains(&path(&["C"])) && !s.folders().contains(&path(&["A"])));
+    }
+
+    #[test]
+    fn a_move_changes_only_the_folder_and_writes_once() {
+        let mut s = store_with(
+            "folders-move",
+            &[("a", &["A"], Some("prod")), ("b", &["A"], None)],
+        );
+        s.apply(Op::CreateFolder(path(&["B"]))).expect("create");
+        let ids: Vec<String> = s.entries().iter().map(|e| e.id.clone()).collect();
+        let before: Vec<Entry> = s.entries().to_vec();
+        let pre_file = std::fs::read_to_string(s.path()).expect("read");
+        s.apply(Op::Move {
+            ids: ids.clone(),
+            folder: path(&["B"]),
+        })
+        .expect("move");
+        for (old, new) in before.iter().zip(s.entries()) {
+            assert_eq!(new.folder, path(&["B"]));
+            assert_eq!(
+                Entry {
+                    folder: old.folder.clone(),
+                    ..new.clone()
+                },
+                *old,
+                "only `folder` may change"
+            );
+        }
+        // One write per operation: the backup holds exactly the state before this move (SESSION_TREE_R1 F5).
+        let bak = std::fs::read_to_string(s.path().with_extension("toml.bak")).expect("bak");
+        assert_eq!(bak, pre_file);
+    }
+
+    #[test]
+    fn folders_move_ungroup_delete_and_undo_restores_everything() {
+        let mut s = store_with(
+            "folders-ops",
+            &[
+                ("a", &["DC", "Fw"], Some("prod")),
+                ("b", &["DC"], None),
+                ("c", &["Lab"], None),
+            ],
+        );
+        s.apply(Op::CreateFolder(path(&["DC", "Fw", "Empty"])))
+            .expect("create");
+        // Into itself or a descendant: refused.
+        assert!(matches!(
+            s.apply(Op::MoveFolder {
+                path: path(&["DC"]),
+                parent: path(&["DC", "Fw"])
+            }),
+            Err(Error::Invalid(_))
+        ));
+        // Onto its own parent: nothing written.
+        assert!(
+            s.apply(Op::MoveFolder {
+                path: path(&["DC", "Fw"]),
+                parent: path(&["DC"])
+            })
+            .expect("noop")
+            .is_none()
+        );
+        let original: Vec<Entry> = s.entries().to_vec();
+        let original_folders = s.folders();
+        let undo = s
+            .apply(Op::MoveFolder {
+                path: path(&["DC", "Fw"]),
+                parent: path(&["Lab"]),
+            })
+            .expect("move")
+            .expect("changed");
+        assert!(s.folders().contains(&path(&["Lab", "Fw", "Empty"])));
+        assert_eq!(
+            s.get(&original[0].id).expect("a").folder,
+            path(&["Lab", "Fw"])
+        );
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+        assert_eq!(s.folders(), original_folders);
+
+        let undo = s
+            .apply(Op::Ungroup(path(&["DC"])))
+            .expect("ungroup")
+            .expect("changed");
+        assert_eq!(s.get(&original[0].id).expect("a").folder, path(&["Fw"]));
+        assert_eq!(
+            s.get(&original[1].id).expect("b").folder,
+            Vec::<String>::new()
+        );
+        assert!(s.folders().contains(&path(&["Fw", "Empty"])));
+        s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+
+        let undo = s
+            .apply(Op::DeleteFolder(path(&["DC"])))
+            .expect("delete")
+            .expect("changed");
+        assert_eq!(s.entries().len(), 1);
+        assert!(!s.folders().iter().any(|f| f.starts_with(&path(&["DC"]))));
+        s.undo(undo).expect("undo");
+        let reloaded = Store::load(s.path()).expect("reload");
+        assert_eq!(
+            reloaded.entries(),
+            &original[..],
+            "undo is saved byte for byte"
+        );
+        assert_eq!(reloaded.folders(), original_folders);
+    }
+
+    #[test]
+    fn a_newer_file_opens_read_only_and_is_never_written() {
+        let p = tmp("folders-newer");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        let text = "version = 99\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n";
+        std::fs::write(&p, text).expect("write");
+        let mut s = Store::load(&p).expect("load");
+        assert!(s.read_only());
+        assert_eq!(s.entries().len(), 1);
+        assert!(matches!(s.save(), Err(Error::ReadOnly(_))));
+        assert!(matches!(
+            s.apply(Op::CreateFolder(path(&["X"]))),
+            Err(Error::ReadOnly(_))
+        ));
+        assert!(matches!(
+            s.add(entry("y", "h", None, None)),
+            Err(Error::ReadOnly(_))
+        ));
+        assert_eq!(std::fs::read_to_string(&p).expect("read"), text);
+    }
 
     fn tmp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
