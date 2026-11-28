@@ -4,15 +4,11 @@ use std::path::PathBuf;
 
 /// The user's `.ssh` directory: `%USERPROFILE%\.ssh` on Windows (what Windows OpenSSH uses), `$HOME/.ssh` elsewhere.
 pub fn default_ssh_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let home = std::env::var_os("USERPROFILE");
-    #[cfg(not(windows))]
-    let home = std::env::var_os("HOME");
-    home.filter(|h| !h.is_empty())
-        .map(|h| PathBuf::from(h).join(".ssh"))
+    myxterm_paths::home_dir().map(|h| h.join(".ssh"))
 }
 
-/// `~/.ssh/known_hosts` (the file OpenSSH writes).
+/// `~/.ssh/known_hosts` (the file OpenSSH writes). A portable MyXterm uses its own file instead
+/// (`myxterm_paths::known_hosts_override`); the caller decides.
 pub fn default_known_hosts() -> Option<PathBuf> {
     default_ssh_dir().map(|d| d.join("known_hosts"))
 }

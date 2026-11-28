@@ -4,6 +4,8 @@
 #   Windows: myxterm-windows-x86_64-<tag>.zip, myxterm-windows-x86_64-<tag>.msi
 # plus one SHA256SUMS over all of them. The names are what website/assets/releases.js matches (website/README.md).
 # <tag> = the ref name with "/" replaced by "-"; <ver> = a v* tag without the "v", or 0.0.0-dev+<commit> on any other run.
+# Portable mode (APP-101): the Windows .zip and the Linux .tar.gz carry packaging/portable/MyXterm.portable, so they keep
+# everything in a data/ folder beside the program; the .msi, .deb, .rpm, AppImage, macOS .zip and .dmg never do (checked).
 # Manual or on a version tag only: a cold fat-LTO build is slow.
 # Everything is UNSIGNED (no Developer ID / Authenticode certificate / GPG key yet: owner gate). A v* tag push ends in a
 # DRAFT pre-release (private until the owner publishes it); a manual run only uploads workflow artifacts.
@@ -84,8 +86,21 @@ jobs:
             echo "PKG_TAG=$tag"
             echo "PKG_DIR=myxterm-${{ matrix.label }}-$tag"
             echo "PKG_VER=${ver//-/\~}"                  # .deb/.rpm version: "~" sorts a pre-release before its release
-            echo "MSI_VER=${ver%%[-+]*}"                 # Windows Installer: numbers only
           } >> "$GITHUB_ENV"
+          # Windows Installer compares major.minor.build only (255.255.65535): docs/release/WINDOWS_INSTALLER.md.
+          # A tag vX.Y.Z[-pre] maps to X.Y.Z; any other run to 0.0.<run number>, so a later CI build upgrades an earlier one.
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
+            core=${ver%%[-+]*}
+            IFS=. read -r maj min pat <<< "$core"
+            if (( maj > 255 || min > 255 || pat > 65535 )); then
+              echo "::error::$core can't be a Windows Installer version (major and minor <= 255, patch <= 65535)"; exit 1
+            fi
+            msi_ver=$core
+          else
+            msi_ver="0.0.$(( GITHUB_RUN_NUMBER % 65536 ))"
+          fi
+          echo "MSI_VER=$msi_ver" >> "$GITHUB_ENV"
+          echo "MSI version $msi_ver"
           echo "version $ver, tag $tag, commit $commit"
       # Separate cache from CI (different profile); registry + git still help. ~/.cargo/bin (cargo-deb, -generate-rpm)
       # is cached too. Saved on failure so a packaging fix doesn't rebuild every dependency.
@@ -114,18 +129,52 @@ jobs:
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Windows)
               target/release/myxterm.exe --version
-              cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md "$PKG_DIR/"
+              cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
+              # RDP helper (PROTO-003): shipped beside myxterm.exe once the build produces it.
+              if [ -f target/release/myxterm-rdp-engine.exe ]; then cp target/release/myxterm-rdp-engine.exe "$PKG_DIR/"; fi
               echo "$note SmartScreen: More info > Run anyway." > "$PKG_DIR/UNSIGNED.txt"
               7z a -tzip "$PKG_DIR.zip" "$PKG_DIR" > /dev/null
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Linux)
               target/release/myxterm --version
-              cp target/release/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md "$PKG_DIR/"
+              cp target/release/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               echo "$note Needs libxkbcommon(-x11), libxcb, fontconfig, freetype, Wayland or X11, a Vulkan driver." > "$PKG_DIR/UNSIGNED.txt"
               tar -czf "$PKG_DIR.tar.gz" "$PKG_DIR"
               echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;
           esac
           ls -l "$PKG_DIR"
+      # APP-101: the portable archives carry the marker and run portable from a path with spaces and non-ASCII
+      # characters: everything resolves into data/ beside the program, nothing into the profile. The macOS .zip never
+      # carries the marker.
+      - name: Portable archive check
+        run: |
+          case "$RUNNER_OS" in
+            macOS)
+              if unzip -l "$PKG" | grep -q 'MyXterm.portable'; then echo "::error::the macOS zip must not carry the portable marker"; exit 1; fi
+              echo "macOS zip: no portable marker (correct)"; exit 0 ;;
+            Windows) 7z l "$PKG" | grep 'MyXterm.portable' ;;
+            Linux) tar -tzf "$PKG" | grep 'MyXterm.portable' ;;
+          esac
+          case "$RUNNER_OS" in
+            Windows) stick="$(cygpath -u "$RUNNER_TEMP")/USB Stick ü"; mkdir -p "$stick"
+                     7z x -y -o"$(cygpath -w "$stick")" "$PKG" > /dev/null; exe="$stick/$PKG_DIR/myxterm.exe"
+                     profile="$(cygpath -u "$APPDATA")/MyXterm" ;;
+            Linux)   stick="$RUNNER_TEMP/USB Stick ü"; mkdir -p "$stick"
+                     tar -xzf "$PKG" -C "$stick"; exe="$stick/$PKG_DIR/myxterm"
+                     profile="$HOME/.config/myxterm" ;;
+          esac
+          test -f "$(dirname "$exe")/MyXterm.portable"
+          existed=no; [ -e "$profile" ] && existed=yes
+          out=$("$exe" --paths)
+          echo "$out"
+          echo "$out" | grep -qx 'mode: portable'
+          if echo "$out" | grep -q '^read-only:'; then echo "::error::portable data folder reported read-only"; exit 1; fi
+          echo "$out" | grep '^config: ' | grep -q 'USB Stick'
+          echo "$out" | grep '^config: ' | grep -q 'data'
+          echo "$out" | grep '^known_hosts: ' | grep -q 'data'
+          test -d "$(dirname "$exe")/data"
+          if [ "$existed" = no ] && [ -e "$profile" ]; then echo "::error::portable run created $profile"; exit 1; fi
+          echo "portable archive: marker present, data/ beside the program, profile untouched"
 
       # ---------- Linux: .deb, .rpm, AppImage ----------
       - name: Linux packaging tools
@@ -152,6 +201,7 @@ jobs:
           cargo deb -p myxterm-desktop --no-build --no-strip --deb-version "$PKG_VER" --output "$deb"
           echo "--- dpkg-deb -I"; dpkg-deb -I "$deb"
           echo "--- dpkg-deb -c"; dpkg-deb -c "$deb"
+          if dpkg-deb -c "$deb" | grep -q 'MyXterm.portable'; then echo "::error::the .deb must not carry the portable marker"; exit 1; fi
           echo "PKG_DEB=$deb" >> "$GITHUB_ENV"
       - name: .rpm (unsigned)
         if: runner.os == 'Linux'
@@ -160,6 +210,7 @@ jobs:
           cargo generate-rpm -p apps/desktop --set-metadata "version = \"$PKG_VER\"" -o "$rpm"
           echo "--- rpm -qip"; rpm -qip "$rpm"
           echo "--- rpm -qlp"; rpm -qlp "$rpm"
+          if rpm -qlp "$rpm" | grep -q 'MyXterm.portable'; then echo "::error::the .rpm must not carry the portable marker"; exit 1; fi
           echo "--- rpm -qp --requires"; rpm -qp --requires "$rpm"
           echo "PKG_RPM=$rpm" >> "$GITHUB_ENV"
       - name: AppImage (unsigned)
@@ -192,6 +243,7 @@ jobs:
           cp "$appdir/utilities-terminal.svg" "$appdir/.DirIcon"
           ln -s usr/bin/myxterm "$appdir/AppRun"
           find "$appdir" | sort
+          if find "$appdir" -iname 'MyXterm.portable' | grep -q .; then echo "::error::the AppImage must not carry the portable marker"; exit 1; fi
 
           appimage="MyXterm-${MYXTERM_VERSION}-x86_64.AppImage"
           # appimagetool is itself an AppImage; the runner has no FUSE for it, so it extracts and runs.
@@ -203,6 +255,10 @@ jobs:
             echo "(no FUSE on this runner: running it extracted)"
             "./$appimage" --appimage-extract-and-run --version
           fi
+          # Inside the image too (what users run), and it resolves installed (XDG) paths.
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract > /dev/null)
+          if find "$RUNNER_TEMP/squashfs-root" -iname 'MyXterm.portable' | grep -q .; then echo "::error::the AppImage must not carry the portable marker"; exit 1; fi
+          "$RUNNER_TEMP/squashfs-root/AppRun" --paths | tee /dev/stderr | grep -qx 'mode: installed'
           echo "PKG_APPIMAGE=$appimage" >> "$GITHUB_ENV"
 
       # ---------- macOS: .dmg ----------
@@ -226,6 +282,7 @@ jobs:
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg"
           ls -la "$mnt"
           test -L "$mnt/Applications"
+          if find "$mnt" -iname 'MyXterm.portable' | grep -q .; then echo "::error::the dmg must not carry the portable marker"; exit 1; fi
           echo "--- --version from inside the mounted dmg"
           "$mnt/MyXterm.app/Contents/MacOS/MyXterm" --version
           plutil -p "$mnt/MyXterm.app/Contents/Info.plist" | grep -E 'Version|Identifier'
@@ -233,38 +290,133 @@ jobs:
           echo "PKG_DMG=$dmg" >> "$GITHUB_ENV"
 
       # ---------- Windows: .msi ----------
-      # WiX Toolset 3.14 is preinstalled on windows-latest (free, MS-RL; nothing is downloaded here).
+      # WiX Toolset 3.14 is preinstalled on windows-latest (free, MS-RL; nothing is downloaded here). docs/release/WINDOWS_INSTALLER.md.
+      # light runs the ICE validation suites itself; ICE61 (same-version upgrades, on purpose) is the only one suppressed,
+      # and every other ICE warning fails the build (-wx). An older-version MSI of the same files is built for the upgrade test.
       - name: .msi (unsigned)
         if: runner.os == 'Windows'
         run: |
           msi="myxterm-windows-x86_64-${PKG_TAG}.msi"
           wixbin="$(cygpath -u "${WIX:-C:\\Program Files (x86)\\WiX Toolset v3.14\\}")/bin"
           ls -l "$wixbin/candle.exe" "$wixbin/light.exe"
+          rdp=no
+          if [ -f target/release/myxterm-rdp-engine.exe ]; then rdp=yes; fi
+          echo "RDP helper in the MSI: $rdp"
           mkdir -p target/wix
-          "$wixbin/candle.exe" -nologo -arch x64 -dVersion="$MSI_VER" -dBinDir="$(cygpath -w target/release)" \
-            -dRepoDir="$(cygpath -w .)" -out target/wix/myxterm.wixobj packaging/windows/myxterm.wxs
-          "$wixbin/light.exe" -nologo -spdb -out "$msi" target/wix/myxterm.wixobj
-          ls -l "$msi"
+          build_msi() {   # <MSI version> <output>
+            "$wixbin/candle.exe" -nologo -wx -arch x64 -dVersion="$1" -dRdpEngine="$rdp" -dBinDir="$(cygpath -w target/release)" \
+              -dRepoDir="$(cygpath -w .)" -out "target/wix/myxterm-$1.wixobj" packaging/windows/myxterm.wxs
+            "$wixbin/light.exe" -nologo -wx -sice:ICE61 -spdb -out "$2" "target/wix/myxterm-$1.wixobj"
+          }
+          build_msi "$MSI_VER" "$msi"
+          # Upgrade-test fixture only (never uploaded): the same files with a lower version.
+          old_ver=0.0.0
+          if [ "$MSI_VER" = "$old_ver" ]; then echo "::error::MSI version $MSI_VER leaves no room for an older test build"; exit 1; fi
+          build_msi "$old_ver" "target/wix/myxterm-older.msi"
+          ls -l "$msi" target/wix/myxterm-older.msi
           echo "PKG_MSI=$msi" >> "$GITHUB_ENV"
-      - name: .msi install, launch check, uninstall
+          echo "MSI_OLDER=target/wix/myxterm-older.msi" >> "$GITHUB_ENV"
+      - name: .msi install, upgrade, downgrade refusal, repair, uninstall
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $msi = (Resolve-Path $env:PKG_MSI).Path
-          $log = Join-Path $env:RUNNER_TEMP 'msi.log'
-          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn', '/l*v', "`"$log`"") -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 60; throw "install failed: $($p.ExitCode)" }
-          $exe = Join-Path $env:ProgramFiles 'MyXterm\myxterm.exe'
-          Get-ChildItem (Split-Path $exe) | Format-Table Name, Length
+          $ErrorActionPreference = 'Stop'
+          $logs = Join-Path $env:RUNNER_TEMP 'msi-logs'
+          New-Item -ItemType Directory -Force $logs | Out-Null
+          function Msi([string[]]$argv, [string]$log) {
+            $p = Start-Process msiexec.exe -ArgumentList ($argv + @('/qn', '/l*v', "`"$(Join-Path $logs $log)`"")) -Wait -PassThru
+            return $p.ExitCode
+          }
+          function Entries {
+            # Installed apps entries named MyXterm (64-bit uninstall key; per-machine x64 package).
+            Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' |
+              ForEach-Object { Get-ItemProperty $_.PSPath } |
+              Where-Object { $_.DisplayName -eq 'MyXterm' }
+          }
+          $new = (Resolve-Path $env:PKG_MSI).Path
+          $old = (Resolve-Path $env:MSI_OLDER).Path
+          $dir = Join-Path $env:ProgramFiles 'MyXterm'
+          $exe = Join-Path $dir 'myxterm.exe'
           $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\MyXterm.lnk'
+
+          # The user's own data, which no install, upgrade or uninstall may touch.
+          $data = Join-Path $env:APPDATA 'MyXterm'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $sessions = Join-Path $data 'sessions.toml'
+          Set-Content -Path $sessions -Value "# user data fixture`n[[session]]`nid = `"s-1`"`nname = `"kept`"`nhost = `"192.0.2.1`"`n"
+          $before = (Get-FileHash $sessions).Hash
+          cmdkey /generic:MyXterm-msi-test /user:fixture /pass:not-a-real-secret | Out-Null
+
+          # 1. Older version first.
+          $c = Msi @('/i', "`"$old`"") 'install-older.log'
+          if ($c -ne 0) { throw "older install failed: $c" }
+          if (@(Entries).Count -ne 1) { throw 'expected one MyXterm entry after the older install' }
+
+          # 2. Upgrade in place: one entry, the new version, files and shortcut present.
+          $c = Msi @('/i', "`"$new`"") 'upgrade.log'
+          if ($c -ne 0) { throw "upgrade failed: $c" }
+          $e = @(Entries)
+          if ($e.Count -ne 1) { throw "expected one MyXterm entry after the upgrade, found $($e.Count)" }
+          $e[0] | Format-List DisplayName, DisplayVersion, Publisher, URLInfoAbout, HelpLink, PSChildName
+          if ($e[0].DisplayVersion -ne $env:MSI_VER) { throw "DisplayVersion $($e[0].DisplayVersion), expected $env:MSI_VER" }
+          if ($e[0].Publisher -ne 'Pavel Stegnii') { throw "Publisher is '$($e[0].Publisher)'" }
+          if ($e[0].URLInfoAbout -ne 'https://myxterm.org') { throw "URLInfoAbout is '$($e[0].URLInfoAbout)'" }
+          if ($e[0].HelpLink -ne 'https://github.com/adramelech/MyXterm/issues') { throw "HelpLink is '$($e[0].HelpLink)'" }
+          # ARPPRODUCTICON is not a DisplayIcon value for MSI products: Windows Installer keeps it as ProductIcon.
+          $icon = (New-Object -ComObject WindowsInstaller.Installer).ProductInfo($e[0].PSChildName, 'ProductIcon')
+          Write-Output "ProductIcon: $icon"
+          if (-not $icon -or -not (Test-Path $icon)) { throw "no Installed-apps icon ($icon)" }
+          Get-ChildItem $dir | Format-Table Name, Length
+          foreach ($f in @('myxterm.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md')) {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "missing $f" }
+          }
+          if (Test-Path (Join-Path $dir 'MyXterm.portable')) { throw 'the MSI must never install the portable marker' }
           if (-not (Test-Path $lnk)) { throw "no Start menu shortcut at $lnk" }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
+          if ($target -ne $exe) { throw "shortcut points to '$target'" }
           $out = & $exe --version | Out-String
           Write-Output "--- --version of the installed exe: $out"
-          if ($out -notmatch [regex]::Escape($env:MYXTERM_VERSION)) { throw "unexpected --version output" }
-          $p = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msi`"", '/qn') -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+          if ($out -notmatch [regex]::Escape($env:MYXTERM_VERSION)) { throw 'unexpected --version output' }
+          $paths = & $exe --paths | Out-String
+          Write-Output "--- --paths of the installed exe:`n$paths"
+          if ($paths -notmatch '(?m)^mode: installed') { throw 'the installed exe is not in installed mode' }
+          $vi = (Get-Item $exe).VersionInfo
+          Write-Output "exe version resource: $($vi.ProductName) $($vi.ProductVersion) by $($vi.CompanyName)"
+          if ($vi.ProductName -ne 'MyXterm' -or $vi.CompanyName -ne 'Pavel Stegnii') { throw 'exe version resource missing' }
+
+          # 3. A downgrade is refused with the message, and leaves the new version installed.
+          $c = Msi @('/i', "`"$old`"") 'downgrade.log'
+          if ($c -eq 0) { throw 'the downgrade was not refused' }
+          $msg = Get-Content (Join-Path $logs 'downgrade.log') -Raw
+          if ($msg -notmatch 'A newer version of MyXterm is already installed') { throw 'downgrade refused without the message' }
+          if ((@(Entries))[0].DisplayVersion -ne $env:MSI_VER) { throw 'the refused downgrade changed the installed version' }
+          Write-Output "downgrade refused (exit $c) with the message"
+
+          # 4. Repair puts a deleted file back.
+          Remove-Item (Join-Path $dir 'NOTICE.txt')
+          $c = Msi @('/fa', "`"$new`"") 'repair.log'
+          if ($c -ne 0) { throw "repair failed: $c" }
+          if (-not (Test-Path (Join-Path $dir 'NOTICE.txt'))) { throw 'repair did not restore NOTICE.txt' }
+
+          # 5. Uninstall: program files and shortcut gone, the user's data and saved credentials untouched.
+          $c = Msi @('/x', "`"$new`"") 'uninstall.log'
+          if ($c -ne 0) { throw "uninstall failed: $c" }
           if (Test-Path $exe) { throw "uninstall left $exe behind" }
-          Write-Output "installed, launched and uninstalled cleanly"
+          if (Test-Path $dir) { throw "uninstall left $dir behind" }
+          if (Test-Path $lnk) { throw "uninstall left $lnk behind" }
+          if (@(Entries).Count -ne 0) { throw 'an Installed apps entry is left' }
+          if (-not (Test-Path $sessions) -or (Get-FileHash $sessions).Hash -ne $before) { throw 'uninstall touched the user data' }
+          $cred = cmdkey /list:MyXterm-msi-test | Out-String
+          if ($cred -notmatch 'MyXterm-msi-test') { throw 'uninstall touched Credential Manager' }
+          cmdkey /delete:MyXterm-msi-test | Out-Null
+          Remove-Item -Recurse -Force $data
+          Write-Output 'installed, upgraded, refused a downgrade, repaired and uninstalled cleanly; user data and credentials kept'
+      - name: MSI ICE validation (smoke)
+        if: runner.os == 'Windows'
+        run: |
+          wixbin="$(cygpath -u "${WIX:-C:\\Program Files (x86)\\WiX Toolset v3.14\\}")/bin"
+          "$wixbin/smoke.exe" -nologo -wx -sice:ICE61 "$PKG_MSI"
+          echo "ICE validation passed (ICE61 suppressed on purpose)"
 
       # ---------- upload: one artifact per file (archive: false keeps the original name) ----------
       - name: Upload archive
@@ -314,12 +466,24 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+      - name: Upload msiexec logs (on failure)
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msiexec-logs
+          path: ${{ runner.temp }}/msi-logs
+          retention-days: 7
+          if-no-files-found: ignore
 
   checksums:
     name: SHA256SUMS
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write      # Sigstore certificate for the build provenance below
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -334,6 +498,11 @@ jobs:
           cat SHA256SUMS
           sha256sum -c SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 8   # Linux 4 + macOS 2 + Windows 2
+      # UPD-001: build provenance for every package. update-sign.yml checks it, so only hashes of files this
+      # workflow built (from this repository, at the release tag) are ever signed into latest.json.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/SHA256SUMS
@@ -372,3 +541,90 @@ jobs:
             --draft --prerelease --verify-tag \
             --title "MyXterm ${GITHUB_REF_NAME} (unsigned pre-release)" \
             --notes "$notes"
+
+  # UPD-001: the update metadata of this build, `latest.json` (every artifact with its URL, SHA-256 and size;
+  # expires = date + 120 days). UNSIGNED here: the signature comes from the separate, manually started and
+  # owner-approved update-sign.yml (docs/release/UPDATE_KEYS.md). Apps only trust signed metadata, so an unsigned
+  # latest.json on a release is inert. This job compiles xtask, so it has a read-only token and keeps no credentials;
+  # attaching the file to the draft release is the next, build-free job.
+  update-metadata:
+    name: latest.json (unsigned)
+    needs: [checksums, draft-release]
+    if: always() && needs.checksums.result == 'success' && (needs.draft-release.result == 'success' || needs.draft-release.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Version, tag and channel
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          tag=${GITHUB_REF_NAME//\//-}
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
+            ver=${GITHUB_REF_NAME#v}
+          else
+            ver="0.0.0-dev+${commit}"
+          fi
+          # A pre-release version (1.3.0-rc.1) is the preview channel; plain versions are stable.
+          if [[ "$ver" == *-* ]]; then channel=preview; else channel=stable; fi
+          { echo "UPD_VER=$ver"; echo "UPD_TAG=$tag"; echo "UPD_CHANNEL=$channel"; } >> "$GITHUB_ENV"
+          echo "version $ver, tag $tag, channel $channel"
+      - name: Release notes (plain text, signed together with the metadata)
+        run: |
+          # The annotated tag's message if there is one, else a pointer to the release page. The tag object comes
+          # from the public repository (no token needed).
+          notes=""
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            git fetch --quiet --force "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" || true
+            notes=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | head -c 12000)
+          fi
+          if [[ -z "${notes//[[:space:]]/}" ]]; then
+            notes="MyXterm ${UPD_VER}. The release page lists the changes."
+          fi
+          printf '%s\n' "$notes" > "$RUNNER_TEMP/notes.txt"
+          cat "$RUNNER_TEMP/notes.txt"
+      - name: latest.json
+        run: |
+          rm -f dist/latest.json dist/latest.json.minisig
+          ls -l dist
+          cargo xtask update-metadata --dist dist --version "$UPD_VER" --tag "$UPD_TAG" --channel "$UPD_CHANNEL" \
+            --notes-file "$RUNNER_TEMP/notes.txt" --out latest.json
+          cat latest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: latest-json
+          path: latest.json
+          retention-days: 7
+          if-no-files-found: error
+
+  # Attaches latest.json to the draft release: no checkout, no build, the only job here with a write token besides
+  # draft-release.
+  publish-metadata:
+    name: Attach latest.json (unsigned)
+    needs: update-metadata
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latest-json
+          path: meta
+      - name: Attach latest.json to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I -c 'import json,sys; json.load(open("meta/latest.json"))'
+          gh release upload "$GITHUB_REF_NAME" meta/latest.json --repo "$GITHUB_REPOSITORY" --clobber

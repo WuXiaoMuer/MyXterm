@@ -7,6 +7,7 @@
 mod bundle;
 mod fixtures;
 mod status;
+mod update_meta;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -23,6 +24,9 @@ Commands:
   run               bundle-macos --fast, then open the app
   ssh-fixtures keys|up|down|status
                     Manage the test-only SSH servers in test-infrastructure/ssh (needs ssh-keygen + docker)
+  update-metadata --dist <dir> --version <v> --tag <t> [--channel stable|preview] [--notes-file <f>] [--date <unix>] --out <file>
+                    Write latest.json for a release from its artifacts (unsigned; signing is a separate step)
+  flatpak-symbols   Check that a build without the update checker contains none of its symbols (needs nm)
   help              Show this help
 ";
 
@@ -33,6 +37,8 @@ fn main() -> ExitCode {
         ["status"] => run(status::Mode::Write),
         ["status", "--check"] => run(status::Mode::Check),
         ["ssh-fixtures", action] => report(fixtures::run(&repo_root(), action)),
+        ["update-metadata", rest @ ..] => report(update_meta::run(rest)),
+        ["flatpak-symbols"] => report(update_meta::flatpak_symbols(&repo_root())),
         ["bundle-macos"] => report(bundle::macos(&repo_root(), "release")),
         ["bundle-macos", "--fast"] => report(bundle::macos(&repo_root(), "fast")),
         ["run"] => report(bundle::macos(&repo_root(), "fast").and_then(|msg| {

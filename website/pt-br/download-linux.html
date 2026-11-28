@@ -114,7 +114,7 @@
             <tr><td><code>myxterm_&lt;ver&gt;_amd64.deb</code></td><td>Debian, Ubuntu, Linux Mint, Pop!_OS e outros sistemas baseados em Debian</td><td>Instala <code>/usr/bin/myxterm</code> e uma entrada no menu; o apt instala as dependências.</td></tr>
             <tr><td><code>myxterm-&lt;ver&gt;-1.x86_64.rpm</code></td><td>Fedora, RHEL e compatíveis, openSUSE</td><td>Os mesmos arquivos do .deb; o dnf ou o zypper instala as dependências.</td></tr>
             <tr><td><code>MyXterm-&lt;ver&gt;-x86_64.AppImage</code></td><td>Qualquer distribuição</td><td>Um único arquivo, nada é instalado. Usa as bibliotecas de gráficos, entrada e fontes do sistema. Sem entrada no menu.</td></tr>
-            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Qualquer distribuição, ou uma pasta de ferramentas</td><td>O binário <code>myxterm</code>, arquivos de licença e um aviso <code>UNSIGNED.txt</code>. Sem entrada no menu.</td></tr>
+            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Qualquer distribuição, ou uma pasta de ferramentas</td><td>Portátil: tudo fica na própria pasta; ótimo para pen drives; as senhas salvas ficam no PC. O binário <code>myxterm</code>, um arquivo marcador <code>MyXterm.portable</code>, arquivos de licença e um aviso <code>UNSIGNED.txt</code>. Sem item no menu.</td></tr>
           </tbody>
         </table>
       </div>
@@ -135,6 +135,7 @@
 <pre><code>tar -xzf myxterm-linux-x86_64-&lt;tag&gt;.tar.gz
 cd myxterm-linux-x86_64-&lt;tag&gt;
 ./myxterm</code></pre>
+      <p>O .tar.gz é portátil: sessões, configurações, túneis, logs e hosts SSH confiáveis ficam numa pasta <code>data</code> ao lado do <code>myxterm</code>, não em <code>~/.config</code>. Apague <code>MyXterm.portable</code> para usar <code>~/.config/myxterm</code>. As senhas salvas ficam no Secret Service deste computador.</p>
       <p>Bibliotecas faltando no Debian ou no Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>.</p>
 
       <h2 id="first-run">Primeira execução</h2>
@@ -145,7 +146,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="data">Onde ficam as configurações e os dados</h2>
       <ul data-i18n="fact">
-        <li><strong>Sessões, configurações, túneis e logs de sessão:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, que é <code>~/.config/myxterm</code> por padrão (por exemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> e a pasta <code>logs</code>).</li>
+        <li><strong>Sessões, configurações, túneis e logs de sessão:</strong> a pasta <code>data</code> ao lado do programa no .tar.gz; caso contrário, <code>$XDG_CONFIG_HOME/myxterm</code>, que é <code>~/.config/myxterm</code> por padrão (por exemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> e a pasta <code>logs</code>).</li>
         <li><strong>Senhas e outros segredos:</strong> o Secret Service via D-Bus, na coleção padrão, com o rótulo <code>MyXterm credential &lt;id&gt;</code> e o atributo <code>application</code> = <code>org.myxterm.MyXterm</code>. Os rótulos nunca contêm nomes de host ou de usuário. Sem Secret Service (uma máquina headless, sem barramento de sessão), o MyXterm avisa e não salva o segredo; ele nunca recorre a um arquivo.</li>
       </ul>
 

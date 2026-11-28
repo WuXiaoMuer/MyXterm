@@ -114,7 +114,7 @@
             <tr><td><code>myxterm_&lt;ver&gt;_amd64.deb</code></td><td>Debian, Ubuntu, Linux Mint, Pop!_OS и другие системы на базе Debian</td><td>Устанавливает <code>/usr/bin/myxterm</code> и пункт меню; зависимости ставит apt.</td></tr>
             <tr><td><code>myxterm-&lt;ver&gt;-1.x86_64.rpm</code></td><td>Fedora, RHEL и совместимые, openSUSE</td><td>Те же файлы, что и в .deb; зависимости ставит dnf или zypper.</td></tr>
             <tr><td><code>MyXterm-&lt;ver&gt;-x86_64.AppImage</code></td><td>Любой дистрибутив</td><td>Один файл, ничего не устанавливается. Использует системные библиотеки графики, ввода и шрифтов. Пункта меню нет.</td></tr>
-            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Любой дистрибутив или папка с утилитами</td><td>Бинарный файл <code>myxterm</code>, файлы лицензий и заметка <code>UNSIGNED.txt</code>. Пункта меню нет.</td></tr>
+            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Любой дистрибутив или папка с утилитами</td><td>Переносимая версия: всё хранится в её собственной папке; подходит для флешки; сохранённые пароли остаются на этом ПК. Исполняемый файл <code>myxterm</code>, файл-метка <code>MyXterm.portable</code>, файлы лицензий и заметка <code>UNSIGNED.txt</code>. Без пункта в меню.</td></tr>
           </tbody>
         </table>
       </div>
@@ -135,6 +135,7 @@
 <pre><code>tar -xzf myxterm-linux-x86_64-&lt;tag&gt;.tar.gz
 cd myxterm-linux-x86_64-&lt;tag&gt;
 ./myxterm</code></pre>
+      <p>Архив .tar.gz переносимый: сессии, настройки, туннели, журналы и доверенные SSH-хосты хранятся в папке <code>data</code> рядом с <code>myxterm</code>, а не в <code>~/.config</code>. Удалите <code>MyXterm.portable</code>, чтобы вместо этого использовать <code>~/.config/myxterm</code>. Сохранённые пароли остаются в Secret Service этого компьютера.</p>
       <p>Если в Debian или Ubuntu не хватает библиотек: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>.</p>
 
       <h2 id="first-run">Первый запуск</h2>
@@ -145,7 +146,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="data">Где хранятся настройки и данные</h2>
       <ul data-i18n="fact">
-        <li><strong>Сессии, настройки, туннели и журналы сессий:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, по умолчанию это <code>~/.config/myxterm</code> (например, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> и папка <code>logs</code>).</li>
+        <li><strong>Сессии, настройки, туннели и журналы сессий:</strong> для .tar.gz — папка <code>data</code> рядом с программой; иначе <code>$XDG_CONFIG_HOME/myxterm</code>, по умолчанию это <code>~/.config/myxterm</code> (например, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> и папка <code>logs</code>).</li>
         <li><strong>Пароли и другие секреты:</strong> Secret Service через D-Bus, в коллекции по умолчанию, с меткой <code>MyXterm credential &lt;id&gt;</code> и атрибутом <code>application</code> = <code>org.myxterm.MyXterm</code>. В метках никогда нет имён хостов или пользователей. Если Secret Service нет (сервер без графики, нет сессионной шины), MyXterm сообщает об этом и не сохраняет секрет; запасного хранения в файле нет и не будет.</li>
       </ul>
 

@@ -24,12 +24,48 @@ pub fn commit() -> &'static str {
     option_env!("MYXTERM_COMMIT").unwrap_or("dev")
 }
 
+/// What portable mode means for saved passwords (APP-101): shown in Settings › Security and on the Credentials page.
+pub const PORTABLE_PASSWORDS: &str = "Saved passwords stay on this computer: they are kept in its system keychain, never in the portable folder. The encrypted vault file (coming) will make them portable.";
+
+/// "Installed" / "Portable" for About and version info.
+pub fn install_kind() -> &'static str {
+    let l = myxterm_paths::layout();
+    match (l.is_portable(), l.read_only().is_some()) {
+        (false, _) => "Installed",
+        (true, false) => "Portable",
+        (true, true) => "Portable (read-only)",
+    }
+}
+
+/// Where settings, sessions and logs are kept, for About and Settings › Security.
+pub fn data_location() -> String {
+    let l = myxterm_paths::layout();
+    l.portable_root().or(l.config_dir()).map_or_else(
+        || "unavailable (no home folder)".into(),
+        |p| p.display().to_string(),
+    )
+}
+
+/// The status bar PORTABLE plate's tooltip.
+pub fn portable_tooltip() -> String {
+    let l = myxterm_paths::layout();
+    let mut t = format!(
+        "Portable mode: settings, sessions, logs and known hosts are kept in {}. Nothing is written to this computer's profile. {PORTABLE_PASSWORDS}",
+        data_location()
+    );
+    if let Some(why) = l.read_only() {
+        t = format!("{why} {t}");
+    }
+    t
+}
+
 /// Exactly what "Copy version info" puts on the clipboard: no hostnames, usernames or locale.
 pub fn version_info() -> String {
     format!(
-        "{NAME} {} ({})\nOS: {} {}\nArch: {}\nRenderer: GPUI (Metal, runtime shaders)\nEngine: alacritty_terminal 0.26 (interim, ADR-0002)",
+        "{NAME} {} ({}, {})\nOS: {} {}\nArch: {}\nRenderer: GPUI (Metal, runtime shaders)\nEngine: alacritty_terminal 0.26 (interim, ADR-0002)",
         version(),
         commit(),
+        install_kind(),
         std::env::consts::OS,
         macos_version(),
         std::env::consts::ARCH
@@ -192,6 +228,47 @@ impl Render for AboutView {
                                 false,
                             ))
                             .child(row(
+                                "Data",
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_2()
+                                            .child(install_kind())
+                                            .when(myxterm_paths::is_portable(), |d| {
+                                                d.child(crate::workspace::plate(
+                                                    "PORTABLE".into(),
+                                                    if myxterm_paths::layout().read_only().is_some() {
+                                                        color::WARN
+                                                    } else {
+                                                        color::LOCAL
+                                                    },
+                                                    false,
+                                                ))
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_family(crate::theme::MONO_FONT)
+                                            .text_size(px(size::UI_SECONDARY))
+                                            .text_color(c(color::TEXT_SECONDARY))
+                                            .child(data_location()),
+                                    )
+                                    .when_some(myxterm_paths::layout().read_only(), |d, why| {
+                                        d.child(
+                                            div()
+                                                .text_size(px(size::UI_SECONDARY))
+                                                .text_color(c(color::WARN))
+                                                .child(why.to_string()),
+                                        )
+                                    }),
+                                false,
+                            ))
+                            .child(row(
                                 "Updates",
                                 div()
                                     .text_color(c(color::TEXT_SECONDARY))
@@ -246,5 +323,17 @@ impl Render for AboutView {
                             .child("Security issues: SECURITY.md (private advisories). Third-party licences: THIRD_PARTY_LICENSES.md (JetBrains Mono, OFL-1.1)."),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// APP-101: "Copy version info" says installed or portable, but never the data path (it can contain a user name).
+    #[test]
+    fn version_info_names_the_mode_but_not_the_data_path() {
+        let v = super::version_info();
+        assert!(v.contains("Installed") || v.contains("Portable"), "{v}");
+        assert!(!v.contains(&super::data_location()), "{v}");
+        assert!(super::portable_tooltip().contains(super::PORTABLE_PASSWORDS));
     }
 }

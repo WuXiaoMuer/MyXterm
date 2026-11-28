@@ -114,7 +114,7 @@
             <tr><td><code>myxterm_&lt;ver&gt;_amd64.deb</code></td><td>Debian, Ubuntu, Linux Mint, Pop!_OS et les autres systèmes basés sur Debian</td><td>Installe <code>/usr/bin/myxterm</code> et une entrée de menu&nbsp;; apt installe les dépendances.</td></tr>
             <tr><td><code>myxterm-&lt;ver&gt;-1.x86_64.rpm</code></td><td>Fedora, RHEL et compatibles, openSUSE</td><td>Mêmes fichiers que le .deb&nbsp;; dnf ou zypper installe les dépendances.</td></tr>
             <tr><td><code>MyXterm-&lt;ver&gt;-x86_64.AppImage</code></td><td>Toute distribution</td><td>Un seul fichier, rien n’est installé. Utilise les bibliothèques graphiques, de saisie et de polices du système. Pas d’entrée de menu.</td></tr>
-            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Toute distribution, ou un dossier d’outils</td><td>Le binaire <code>myxterm</code>, les fichiers de licence et une note <code>UNSIGNED.txt</code>. Pas d’entrée de menu.</td></tr>
+            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Toute distribution, ou un dossier d’outils</td><td>Portable&nbsp;: tout reste dans son propre dossier&nbsp;; idéal pour une clé USB&nbsp;; les mots de passe enregistrés restent sur le PC. Le binaire <code>myxterm</code>, un fichier marqueur <code>MyXterm.portable</code>, les fichiers de licence et une note <code>UNSIGNED.txt</code>. Pas d’entrée de menu.</td></tr>
           </tbody>
         </table>
       </div>
@@ -135,6 +135,7 @@
 <pre><code>tar -xzf myxterm-linux-x86_64-&lt;tag&gt;.tar.gz
 cd myxterm-linux-x86_64-&lt;tag&gt;
 ./myxterm</code></pre>
+      <p>Le .tar.gz est portable&nbsp;: sessions, réglages, tunnels, journaux et hôtes SSH de confiance sont conservés dans un dossier <code>data</code> à côté de <code>myxterm</code>, et non dans <code>~/.config</code>. Supprimez <code>MyXterm.portable</code> pour utiliser <code>~/.config/myxterm</code> à la place. Les mots de passe enregistrés restent dans le Secret Service de cet ordinateur.</p>
       <p>Bibliothèques manquantes sous Debian ou Ubuntu&nbsp;: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>.</p>
 
       <h2 id="first-run">Premier lancement</h2>
@@ -145,7 +146,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="data">Où se trouvent les réglages et les données</h2>
       <ul data-i18n="fact">
-        <li><strong>Sessions, réglages, tunnels et journaux de session&nbsp;:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, c’est-à-dire <code>~/.config/myxterm</code> par défaut (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>).</li>
+        <li><strong>Sessions, réglages, tunnels et journaux de session&nbsp;:</strong> le dossier <code>data</code> à côté du programme pour le .tar.gz&nbsp;; sinon <code>$XDG_CONFIG_HOME/myxterm</code>, c’est-à-dire <code>~/.config/myxterm</code> par défaut (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>).</li>
         <li><strong>Mots de passe et autres secrets&nbsp;:</strong> le Secret Service via D-Bus, dans sa collection par défaut, intitulés <code>MyXterm credential &lt;id&gt;</code> avec l’attribut <code>application</code> = <code>org.myxterm.MyXterm</code>. Les intitulés ne contiennent jamais de noms d’hôtes ni d’utilisateurs. Sans Secret Service (machine sans interface graphique, pas de bus de session), MyXterm le signale et n’enregistre pas le secret&nbsp;; il ne se replie jamais sur un fichier.</li>
       </ul>
 

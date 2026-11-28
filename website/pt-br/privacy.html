@@ -89,7 +89,7 @@
         <li><strong>Sem telemetria, sem conta, sem serviço em nuvem.</strong> Ele funciona offline.</li>
         <li>Ele só se conecta aonde você manda: as suas sessões SSH, Telnet, serial, mosh e RDP/VNC, os túneis e as ferramentas de rede.</li>
         <li>As suas sessões e configurações ficam em uma pasta local no seu computador; os segredos são guardados somente no chaveiro do sistema (Keychain do macOS, Gerenciador de Credenciais do Windows, Secret Service do Linux).</li>
-        <li>Uma verificação de novas versões está planejada. Ela vai pedir o seu consentimento primeiro e depois ler metadados de release assinados no GitHub, sem rastreamento (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">design do sistema de atualização</a>).</li>
+        <li>A verificação de novas versões pede seu consentimento primeiro e não faz nenhuma conexão de rede até você responder. Depois de ativada, ela lê dois pequenos arquivos assinados (<code>latest.json</code> e sua assinatura) do GitHub, ou do myxterm.org se o GitHub não os tiver: sem cookies, sem identificadores, sem dados de versão ou do sistema, com um agente de usuário genérico. O GitHub vê seu endereço IP, como em qualquer download. Ela pode ser desativada a qualquer momento, e organizações podem apontá-la para o próprio espelho (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">design do sistema de atualização</a>). Enquanto as chaves de assinatura do projeto não existirem, as versões publicadas não verificam atualizações.</li>
       </ul>
 
       <h2 id="contact">Perguntas</h2>

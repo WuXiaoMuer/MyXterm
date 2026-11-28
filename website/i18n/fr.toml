@@ -1570,11 +1570,11 @@ fact = true
 src = "Pick it if"
 tgt = "Choisissez-le si"
 
-[segments.21df3f91ceaf]
+[segments.4684627413bf]
 pages = ["download-windows"]
 fact = true
-src = "Portable: <code>myxterm.exe</code>, licence files and an <code>UNSIGNED.txt</code> note in one folder. Nothing is installed."
-tgt = "Portable : <code>myxterm.exe</code>, les fichiers de licence et une note <code>UNSIGNED.txt</code> dans un même dossier. Rien n’est installé."
+src = "Portable .zip: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. <code>myxterm.exe</code>, a <code>MyXterm.portable</code> marker, licence files and an <code>UNSIGNED.txt</code> note. Nothing is installed."
+tgt = "Portable (.zip) : tout reste dans son propre dossier ; idéal pour une clé USB ; les mots de passe enregistrés restent sur le PC. <code>myxterm.exe</code>, un fichier marqueur <code>MyXterm.portable</code>, les fichiers de licence et une note <code>UNSIGNED.txt</code>. Rien n’est installé."
 
 [segments.fc9efb57318a]
 pages = ["download-windows"]
@@ -1625,10 +1625,10 @@ pages = ["download-windows"]
 src = "Open the extracted folder and run <code>myxterm.exe</code>. Pin it to Start or the taskbar if you like."
 tgt = "Ouvrez le dossier extrait et lancez <code>myxterm.exe</code>. Épinglez-le au menu Démarrer ou à la barre des tâches si vous le souhaitez."
 
-[segments.f8d3d588b6e4]
+[segments.ebc3748502bb]
 pages = ["download-windows"]
-src = '''Portable means no installer. Your sessions and settings are still saved under <code>%APPDATA%\MyXterm</code>, not next to the .exe; a portable data folder is planned.'''
-tgt = '''Portable signifie sans installateur. Vos sessions et réglages sont tout de même enregistrés sous <code>%APPDATA%\MyXterm</code>, et non à côté du .exe ; un dossier de données portable est prévu.'''
+src = "Portable means no installer and nothing in your user profile: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a <code>data</code> folder next to <code>myxterm.exe</code> (the <code>MyXterm.portable</code> file switches this on). Copy the whole folder to a USB stick or another PC to take them along. Saved passwords stay on the PC they were saved on, in its Credential Manager. On a write-protected stick MyXterm runs read-only and says so."
+tgt = "Portable signifie sans installateur et sans rien dans votre profil utilisateur : sessions, réglages, tunnels, journaux et hôtes SSH de confiance sont conservés dans un dossier <code>data</code> à côté de <code>myxterm.exe</code> (le fichier <code>MyXterm.portable</code> active ce mode). Copiez tout le dossier sur une clé USB ou un autre PC pour les emporter. Les mots de passe enregistrés restent sur le PC où ils ont été enregistrés, dans son Gestionnaire d'identification. Sur une clé protégée en écriture, MyXterm fonctionne en lecture seule et l’indique."
 
 [segments.08f08bbbec03]
 pages = ["download-windows"]
@@ -1696,11 +1696,11 @@ pages = ["download-windows", "download-macos", "download-linux"]
 src = "Where settings and data live"
 tgt = "Où se trouvent les réglages et les données"
 
-[segments.f5fcb7c8f30d]
+[segments.aecf2b0cd630]
 pages = ["download-windows"]
 fact = true
-src = '''<strong>Sessions, settings, tunnels and session logs:</strong> <code>%APPDATA%\MyXterm</code> (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).'''
-tgt = '''<strong>Sessions, réglages, tunnels et journaux de session :</strong> <code>%APPDATA%\MyXterm</code> (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>).'''
+src = '''<strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to <code>myxterm.exe</code> for the portable .zip; <code>%APPDATA%\MyXterm</code> for the .msi (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).'''
+tgt = '''<strong>Sessions, réglages, tunnels et journaux de session :</strong> le dossier <code>data</code> à côté de <code>myxterm.exe</code> pour le .zip portable ; <code>%APPDATA%\MyXterm</code> pour le .msi (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>).'''
 
 [segments.8ae3087dc451]
 pages = ["download-windows"]
@@ -1719,15 +1719,15 @@ pages = ["download-windows", "download-macos", "download-linux"]
 src = "Uninstall"
 tgt = "Désinstallation"
 
-[segments.bff05dfbe1d1]
+[segments.77a32a070109]
 pages = ["download-windows"]
-src = "<strong>.zip:</strong> quit MyXterm and delete the folder."
-tgt = "<strong>.zip :</strong> quittez MyXterm et supprimez le dossier."
+src = "<strong>.zip:</strong> quit MyXterm and delete the folder (its <code>data</code> folder goes with it)."
+tgt = "<strong>.zip :</strong> quittez MyXterm et supprimez le dossier (son dossier <code>data</code> part avec lui)."
 
-[segments.9ee1c51fd26c]
+[segments.e531021178db]
 pages = ["download-windows"]
-src = '''<strong>.msi:</strong> Settings, Apps, Installed apps (Apps &amp; features on Windows 10), MyXterm, Uninstall. Or <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.'''
-tgt = '''<strong>.msi :</strong> Paramètres, Applications, Applications installées (Applications et fonctionnalités sous Windows 10), MyXterm, Désinstaller. Ou <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.'''
+src = '''<strong>.msi:</strong> Settings, Apps, Installed apps (Apps &amp; features on Windows 10), MyXterm, Uninstall. Or <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>. This removes the program and its shortcut and keeps your data.'''
+tgt = '''<strong>.msi :</strong> Paramètres, Applications, Applications installées (Applications et fonctionnalités sous Windows 10), MyXterm, Désinstaller. Ou <code>msiexec /x .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>. Cela supprime le programme et son raccourci, et conserve vos données.'''
 
 [segments.a750da53f815]
 pages = ["download-windows"]
@@ -2540,11 +2540,11 @@ fact = true
 src = "Any distribution, or a tools folder"
 tgt = "Toute distribution, ou un dossier d’outils"
 
-[segments.d814425f7605]
+[segments.156c377dadb8]
 pages = ["download-linux"]
 fact = true
-src = "The <code>myxterm</code> binary, licence files and an <code>UNSIGNED.txt</code> note. No menu entry."
-tgt = "Le binaire <code>myxterm</code>, les fichiers de licence et une note <code>UNSIGNED.txt</code>. Pas d’entrée de menu."
+src = "Portable: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. The <code>myxterm</code> binary, a <code>MyXterm.portable</code> marker, licence files and an <code>UNSIGNED.txt</code> note. No menu entry."
+tgt = "Portable : tout reste dans son propre dossier ; idéal pour une clé USB ; les mots de passe enregistrés restent sur le PC. Le binaire <code>myxterm</code>, un fichier marqueur <code>MyXterm.portable</code>, les fichiers de licence et une note <code>UNSIGNED.txt</code>. Pas d’entrée de menu."
 
 [segments.b50975794b71]
 pages = ["download-linux"]
@@ -2587,6 +2587,11 @@ pages = ["download-linux"]
 src = ".tar.gz"
 tgt = ".tar.gz"
 
+[segments.6cf74f594a72]
+pages = ["download-linux"]
+src = "The .tar.gz is portable: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a <code>data</code> folder next to <code>myxterm</code>, not in <code>~/.config</code>. Delete <code>MyXterm.portable</code> to use <code>~/.config/myxterm</code> instead. Saved passwords stay in this computer's Secret Service."
+tgt = "Le .tar.gz est portable : sessions, réglages, tunnels, journaux et hôtes SSH de confiance sont conservés dans un dossier <code>data</code> à côté de <code>myxterm</code>, et non dans <code>~/.config</code>. Supprimez <code>MyXterm.portable</code> pour utiliser <code>~/.config/myxterm</code> à la place. Les mots de passe enregistrés restent dans le Secret Service de cet ordinateur."
+
 [segments.a30cdd45b502]
 pages = ["download-linux"]
 src = "Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
@@ -2609,11 +2614,11 @@ fact = true
 src = "Start <strong>MyXterm</strong> from your application menu (after the .deb or .rpm) or run <code>myxterm</code>. It opens on the Hosts page. To look around without touching your own data: <code>MYXTERM_DEMO=1 myxterm</code> (synthetic hosts, nothing is saved). For serial consoles, add yourself to the <code>dialout</code> group (<code>uucp</code> on Arch) and log in again."
 tgt = "Lancez <strong>MyXterm</strong> depuis le menu des applications (après le .deb ou le .rpm) ou exécutez <code>myxterm</code>. Il s’ouvre sur la page Hosts. Pour faire le tour sans toucher à vos propres données : <code>MYXTERM_DEMO=1 myxterm</code> (hôtes fictifs, rien n’est enregistré). Pour les consoles série, ajoutez-vous au groupe <code>dialout</code> (<code>uucp</code> sous Arch) et reconnectez-vous."
 
-[segments.78e854aa654b]
+[segments.557388592afa]
 pages = ["download-linux"]
 fact = true
-src = "<strong>Sessions, settings, tunnels and session logs:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder)."
-tgt = "<strong>Sessions, réglages, tunnels et journaux de session :</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, c’est-à-dire <code>~/.config/myxterm</code> par défaut (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>)."
+src = "<strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to the program for the .tar.gz; otherwise <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder)."
+tgt = "<strong>Sessions, réglages, tunnels et journaux de session :</strong> le dossier <code>data</code> à côté du programme pour le .tar.gz ; sinon <code>$XDG_CONFIG_HOME/myxterm</code>, c’est-à-dire <code>~/.config/myxterm</code> par défaut (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>)."
 
 [segments.629edaa2536a]
 pages = ["download-linux"]
@@ -2998,11 +3003,11 @@ fact = true
 src = '''Installer and portable editions. <a href="https://mobaxterm.mobatek.net/download.html" class="src">download page</a>'''
 tgt = '''Éditions installable et portable. <a href="https://mobaxterm.mobatek.net/download.html" class="src">page de téléchargement</a>'''
 
-[segments.1931ba1b8b89]
+[segments.ac8ef42a4d2b]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = '''No signed release. Unsigned preview builds for some platforms, or build from source. Installers and packages <span class="st st-partial">partial</span> <span class="id">APP-102</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span>'''
-tgt = '''Pas de version signée. Préversions non signées pour certaines plateformes, ou compilation depuis les sources. Installateurs et paquets <span class="st st-partial">partiel</span> <span class="id">APP-102</span> ; mode portable <span class="st st-planned">prévu</span> <span class="id">APP-101</span>'''
+src = '''No signed release. Unsigned preview builds for some platforms, or build from source. Installers and packages <span class="st st-partial">partial</span> <span class="id">APP-102</span>; portable mode <span class="st st-implemented">implemented</span> <span class="id">APP-101</span>'''
+tgt = '''Pas de version signée. Préversions non signées pour certaines plateformes, ou compilation depuis les sources. Installateurs et paquets <span class="st st-partial">partiel</span> <span class="id">APP-102</span> ; mode portable <span class="st st-implemented">implémenté</span> <span class="id">APP-101</span>'''
 
 [segments.7c76efa3b4d4]
 pages = ["mobaxterm-alternative"]
@@ -4379,11 +4384,11 @@ fact = true
 src = "Your sessions and settings stay in a local folder on your computer; secrets are stored only in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service)."
 tgt = "Vos sessions et réglages restent dans un dossier local de votre ordinateur ; les secrets sont stockés uniquement dans le trousseau du système (Trousseau macOS, Gestionnaire d’identification Windows, Secret Service sous Linux)."
 
-[segments.0459e788cf4b]
+[segments.8972f834031e]
 pages = ["privacy"]
 fact = true
-src = '''A check for new versions is planned. It will ask for your consent first, then read signed release metadata from GitHub with no tracking (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>).'''
-tgt = '''Une vérification des nouvelles versions est prévue. Elle demandera d’abord votre consentement, puis lira sur GitHub des métadonnées de version signées, sans aucun pistage (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">conception du système de mise à jour</a>).'''
+src = '''The check for new versions asks for your consent first and makes no network connection until you answer. Once on, it reads two small signed files (<code>latest.json</code> and its signature) from GitHub, or from myxterm.org if GitHub has none: no cookies, no identifiers, no version or system details, a generic user agent. GitHub sees your IP address, as with any download. It can be turned off at any time, and organisations can point it at their own mirror (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). Until the project's signing keys exist, released builds make no update check at all.'''
+tgt = '''La vérification des nouvelles versions demande d'abord votre consentement et n'établit aucune connexion réseau avant votre réponse. Une fois activée, elle lit deux petits fichiers signés (<code>latest.json</code> et sa signature) sur GitHub, ou sur myxterm.org si GitHub n'en a pas : pas de cookies, pas d'identifiants, aucune information de version ni de système, un agent utilisateur générique. GitHub voit votre adresse IP, comme pour tout téléchargement. Elle peut être désactivée à tout moment, et les organisations peuvent la diriger vers leur propre miroir (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">conception du système de mise à jour</a>). Tant que les clés de signature du projet n'existent pas, les versions publiées ne vérifient aucune mise à jour.'''
 
 [segments.ef0bb8401ab1]
 pages = ["privacy"]
@@ -7245,11 +7250,11 @@ fact = true
 src = '''Plugins and themes installed from Settings; portable on Windows; also a web app <a href="#s-tabby" class="src">[1]</a>'''
 tgt = '''Plugins et thèmes installés depuis les réglages&nbsp;; portable sous Windows&nbsp;; existe aussi en application web <a href="#s-tabby" class="src">[1]</a>'''
 
-[segments.fde188ad0b01]
+[segments.56bf6b9c7c19]
 pages = ["tabby-alternative"]
 fact = true
-src = '''Plugins <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>; themes <span class="st st-in_progress">in progress</span> <span class="id">APP-002</span>; portable mode <span class="st st-planned">planned</span> <span class="id">APP-101</span>; no web app'''
-tgt = '''Plugins <span class="st st-planned">prévu</span> <span class="id">PLUG-001</span>&nbsp;; thèmes <span class="st st-in_progress">en cours</span> <span class="id">APP-002</span>&nbsp;; mode portable <span class="st st-planned">prévu</span> <span class="id">APP-101</span>&nbsp;; pas d’application web'''
+src = '''Plugins <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>; themes <span class="st st-in_progress">in progress</span> <span class="id">APP-002</span>; portable mode <span class="st st-implemented">implemented</span> <span class="id">APP-101</span>; no web app'''
+tgt = '''Plugins <span class="st st-planned">prévu</span> <span class="id">PLUG-001</span>&nbsp;; thèmes <span class="st st-in_progress">en cours</span> <span class="id">APP-002</span>&nbsp;; mode portable <span class="st st-implemented">implémenté</span> <span class="id">APP-101</span>&nbsp;; pas d’application web'''
 
 [segments.3889b28cce4f]
 pages = ["tabby-alternative"]

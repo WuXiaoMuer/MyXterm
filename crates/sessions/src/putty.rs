@@ -87,7 +87,7 @@ impl std::error::Error for ImportError {}
 /// Where PuTTY on Linux/macOS keeps sessions, in PuTTY's order of preference: `$XDG_CONFIG_HOME/putty/sessions`
 /// (default `~/.config/putty/sessions`) and `~/.putty/sessions`. Only existing directories are returned.
 pub fn unix_session_dirs() -> Vec<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let home = myxterm_paths::home_dir();
     let xdg = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| home.as_ref().map(|h| h.join(".config")));

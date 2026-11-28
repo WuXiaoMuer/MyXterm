@@ -114,7 +114,7 @@
             <tr><td><code>myxterm_&lt;ver&gt;_amd64.deb</code></td><td>Debian, Ubuntu, Linux Mint, Pop!_OS та інші системи на основі Debian</td><td>Встановлює <code>/usr/bin/myxterm</code> і пункт меню; залежності встановлює apt.</td></tr>
             <tr><td><code>myxterm-&lt;ver&gt;-1.x86_64.rpm</code></td><td>Fedora, RHEL і сумісні з нею, openSUSE</td><td>Ті самі файли, що й у .deb; залежності встановлює dnf або zypper.</td></tr>
             <tr><td><code>MyXterm-&lt;ver&gt;-x86_64.AppImage</code></td><td>Будь-який дистрибутив</td><td>Один файл, нічого не встановлюється. Використовує системні бібліотеки графіки, введення та шрифтів. Без пункту меню.</td></tr>
-            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Будь-який дистрибутив або тека з інструментами</td><td>Бінарний файл <code>myxterm</code>, файли ліцензій і примітка <code>UNSIGNED.txt</code>. Без пункту меню.</td></tr>
+            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Будь-який дистрибутив або тека з інструментами</td><td>Портативна версія: усе зберігається в її власній папці; підходить для флешки; збережені паролі залишаються на цьому ПК. Виконуваний файл <code>myxterm</code>, файл-позначка <code>MyXterm.portable</code>, файли ліцензій і примітка <code>UNSIGNED.txt</code>. Без пункту в меню.</td></tr>
           </tbody>
         </table>
       </div>
@@ -135,6 +135,7 @@
 <pre><code>tar -xzf myxterm-linux-x86_64-&lt;tag&gt;.tar.gz
 cd myxterm-linux-x86_64-&lt;tag&gt;
 ./myxterm</code></pre>
+      <p>Архів .tar.gz портативний: сесії, налаштування, тунелі, журнали й довірені SSH-хости зберігаються в папці <code>data</code> поруч із <code>myxterm</code>, а не в <code>~/.config</code>. Видаліть <code>MyXterm.portable</code>, щоб натомість використовувати <code>~/.config/myxterm</code>. Збережені паролі залишаються в Secret Service цього комп’ютера.</p>
       <p>Якщо в Debian або Ubuntu бракує бібліотек: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>.</p>
 
       <h2 id="first-run">Перший запуск</h2>
@@ -145,7 +146,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="data">Де зберігаються налаштування й дані</h2>
       <ul data-i18n="fact">
-        <li><strong>Сесії, налаштування, тунелі та журнали сесій:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, тобто типово <code>~/.config/myxterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і тека <code>logs</code>).</li>
+        <li><strong>Сесії, налаштування, тунелі та журнали сесій:</strong> для .tar.gz — тека <code>data</code> поруч із програмою; інакше <code>$XDG_CONFIG_HOME/myxterm</code>, тобто типово <code>~/.config/myxterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і тека <code>logs</code>).</li>
         <li><strong>Паролі та інші секрети:</strong> Secret Service через D-Bus, у типовій колекції, з міткою <code>MyXterm credential &lt;id&gt;</code> і атрибутом <code>application</code> = <code>org.myxterm.MyXterm</code>. Мітки ніколи не містять імен хостів чи користувачів. Якщо Secret Service немає (машина без графічного середовища, без сесійної шини), MyXterm повідомляє про це й не зберігає секрет; запасного зберігання у файлі немає ніколи.</li>
       </ul>
 

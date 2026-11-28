@@ -4,3 +4,12 @@
 /SECURITY.md            @adramelech
 /.github/workflows/     @adramelech
 /docs/architecture/UPDATE_SYSTEM.md @adramelech
+# Update trust anchors: the public keys, the key sequence number, the update sources and allow-list, and the two
+# workflows that make and sign update metadata. A change here decides what every installed copy trusts.
+/crates/update/keys/    @adramelech
+/crates/update/src/keys.rs    @adramelech
+/crates/update/src/verify.rs  @adramelech
+/crates/update/src/source.rs  @adramelech
+/.github/workflows/release-build.yml  @adramelech
+/.github/workflows/update-sign.yml    @adramelech
+/docs/release/UPDATE_KEYS.md  @adramelech

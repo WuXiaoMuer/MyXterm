@@ -84,11 +84,7 @@ pub fn local_shell() -> (String, Vec<String>, String) {
 
 /// The user's home directory (`HOME`, or `USERPROFILE` on Windows).
 pub fn home_dir() -> Option<std::path::PathBuf> {
-    let var = if IS_WINDOWS { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(var)
-        .or_else(|| std::env::var_os("HOME"))
-        .filter(|h| !h.is_empty())
-        .map(std::path::PathBuf::from)
+    myxterm_paths::home_dir()
 }
 
 /// The system OpenSSH client. Windows ships it in System32\OpenSSH (Windows 10 1809+).
@@ -199,24 +195,16 @@ pub fn system32() -> Option<std::path::PathBuf> {
 }
 
 /// Per-user cache directory: macOS `~/Library/Caches/MyXterm`, Windows `%LOCALAPPDATA%\MyXterm`, Linux
-/// `$XDG_CACHE_HOME/myxterm` (default `~/.cache/myxterm`).
+/// `$XDG_CACHE_HOME/myxterm` (default `~/.cache/myxterm`); `<exe dir>/data/cache` in portable mode (APP-101).
 pub fn cache_dir() -> Option<std::path::PathBuf> {
-    if IS_MAC {
-        home_dir().map(|h| h.join("Library/Caches/MyXterm"))
-    } else if IS_WINDOWS {
-        std::env::var_os("LOCALAPPDATA").map(|a| std::path::PathBuf::from(a).join("MyXterm"))
-    } else {
-        std::env::var_os("XDG_CACHE_HOME")
-            .map(std::path::PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| home_dir().map(|h| h.join(".cache")))
-            .map(|c| c.join("myxterm"))
-    }
+    myxterm_paths::cache_dir()
 }
 
 /// A private sub-directory of [`cache_dir`] (mode 0700 on Unix, owned by this user), created on demand. `None` if
-/// it can't be made private: callers then refuse to write, never fall back to a shared location.
+/// it can't be made private, or the portable data folder is read-only: callers then refuse to write, never fall
+/// back to a shared location or the profile.
 pub fn private_cache_dir(name: &str) -> Option<std::path::PathBuf> {
+    myxterm_paths::ensure_writable().ok()?;
     let dir = cache_dir()?.join(name);
     std::fs::create_dir_all(&dir).ok()?;
     #[cfg(unix)]
