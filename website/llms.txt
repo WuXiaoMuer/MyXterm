@@ -43,6 +43,10 @@ Language: these files are in English and cover the English pages only. Translate
 - [News and development log](https://myxterm.org/news): MyXterm news: weekly posts about what works and what changed, plus the full development log generated from git with a link to every commit.
 - [Releases (read live from GitHub)](https://myxterm.org/releases): Every MyXterm release and preview build, read live from the public GitHub Releases API.
 
+## News
+
+- [RDP in a tab: the first experimental build](https://myxterm.org/news/rdp-in-a-tab) (2026-11-28): MyXterm can now show a Windows desktop in its own tab, next to your SSH sessions. Experimental and off by default: how it works and what is missing.
+
 ## Source
 
 - [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases
