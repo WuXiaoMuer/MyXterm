@@ -112,3 +112,16 @@ the Commander tab from an SSH tab (M4). Decided: F6 = Move inside a Commander li
 non-F aliases ⌘⇧C/X/N (Alt+Shift off macOS); trash via the OS's own `/usr/bin/trash` (macOS 15+) or `gio trash`, no new
 crate, permanent-with-count elsewhere; "Open in Commander" in Tools (Session menu is at its 12-row cap). Open for round 2:
 conflict-card focus rule in the Commander, Alt+Shift aliases. FTP, the `RemoteFs` trait and a standalone SFTP kind not started.
+
+## ENV_COLOUR_R1: environment colour, Light theme, folder glyph (Claude assessment)
+Fable's review `docs/design/fable/ENV_COLOUR_R1.md` (gate: UI design), after the owner called the colours "too poison",
+Light "too hard for the eyes", and asked for folder icons ("like the blue folders in macOS"). Before-shots in
+`docs/design/fable/env-colour-r1-before/`. Adopted in full: colour in lists belongs to PROD (tinted plate), STG/LAB get a
+quiet 6 px square + secondary label, right-aligned; PROD-only card edge; no folder roll-up (Claude's proposal 2 rejected:
+"no marker" must keep meaning "unclassified"; a collapsed folder shows "N prod" instead); output colouring profiles
+Off/Standard (default)/Rich with a contrast guard and a derived Muted; the §6.3 Light token set and §6.5 Light terminal
+scheme; a filled slate folder glyph with its own `FOLDER` role. On the owner's "blue folders": Fable's slate with a blue
+cast is the answer, not Finder blue, because blue already means selection/focus/primary action and saturated folders
+would outnumber PROD marks at scale; Claude agrees. If the owner still wants a stronger blue after seeing it, that is a
+one-token change to `FOLDER`. Split for implementation: lists/cards/Light/folder/sidebar (§2, §3, §5, §6.1-6.4, §7) in a
+worktree agent; output colouring and the Light terminal scheme (§4, §6.5) by Claude.
