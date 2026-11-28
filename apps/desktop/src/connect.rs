@@ -160,19 +160,30 @@ pub fn control_dir() -> Option<std::path::PathBuf> {
     DIR.get_or_init(|| {
         let home = std::path::PathBuf::from(std::env::var_os("HOME")?);
         let uid = std::fs::metadata(&home).ok()?.uid();
-        let preferred = home.join("Library/Caches/MyXterm/cm");
-        // 41 = "/" + 40-char %C hash; keep well under the 104-byte sun_path limit.
-        let dir = if preferred.as_os_str().len() + 41 < 100 {
-            preferred
-        } else {
-            std::env::temp_dir().join(format!("myxterm-cm-{uid}"))
-        };
+        // A long home or temp path (macOS $TMPDIR is ~50 bytes) would overflow the socket path: the first candidate
+        // short enough wins. /tmp is shared, but the ownership and mode checks below refuse a directory someone else made.
+        let dir = pick_control_dir([
+            home.join("Library/Caches/MyXterm/cm"),
+            std::env::temp_dir().join(format!("myxterm-cm-{uid}")),
+            std::path::PathBuf::from(format!("/tmp/myxterm-cm-{uid}")),
+        ])?;
         std::fs::create_dir_all(&dir).ok()?;
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).ok()?;
         let m = std::fs::symlink_metadata(&dir).ok()?;
         (m.is_dir() && m.uid() == uid && m.mode() & 0o077 == 0).then_some(dir)
     })
     .clone()
+}
+
+/// The first directory whose control sockets fit the 104-byte `sun_path` limit: 41 = "/" + the 40-character `%C`
+/// hash, and the bound leaves room for the random suffix ssh adds to the socket while it creates it.
+#[cfg(unix)]
+fn pick_control_dir(
+    candidates: impl IntoIterator<Item = std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    candidates
+        .into_iter()
+        .find(|d| d.as_os_str().len() + 41 < 100)
 }
 
 #[cfg(not(unix))]
@@ -624,6 +635,34 @@ impl SshTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn control_dir_falls_back_until_the_socket_path_fits() {
+        use std::path::PathBuf;
+        let long_home = PathBuf::from(format!(
+            "/Users/{}/Library/Caches/MyXterm/cm",
+            "x".repeat(40)
+        ));
+        let mac_tmp =
+            PathBuf::from("/var/folders/dj/ybsxrlz11897s1pd_61xtfpc0000gn/T/myxterm-cm-501");
+        let tmp = PathBuf::from("/tmp/myxterm-cm-501");
+        assert_eq!(
+            pick_control_dir([long_home.clone(), mac_tmp.clone(), tmp.clone()]),
+            Some(tmp),
+            "a long home and the macOS $TMPDIR both overflow; /tmp is used"
+        );
+        let short = PathBuf::from("/Users/ana/Library/Caches/MyXterm/cm");
+        assert_eq!(
+            pick_control_dir([short.clone(), mac_tmp.clone()]),
+            Some(short)
+        );
+        assert_eq!(
+            pick_control_dir([long_home, mac_tmp]),
+            None,
+            "no candidate fits: multiplexing off"
+        );
+    }
 
     #[test]
     fn builtin_target_maps_hops_keys_and_options() {

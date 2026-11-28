@@ -817,7 +817,8 @@ impl Workspace {
         self._subs.push(sub);
         // The reconnect bar re-opens this session id, never one inferred later (SSH-012).
         let prod = self.session_is_prod(session.as_deref());
-        view.update(cx, |v, _| v.bind_session(session.clone(), prod));
+        let env = self.session_env(session.as_deref());
+        view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
         if matches!(view.read(cx).identity(), Identity::Ssh(t) if !t.is_builtin()) {
             self.auto_files(&view, None, window, cx);
         }
@@ -2004,14 +2005,22 @@ impl Workspace {
             .or_else(|| self.imported.iter().find(|e| e.id == id))
     }
 
+    /// The environment of a saved session id (none for local panes and unsaved tabs).
+    fn session_env(&self, session: Option<&str>) -> Option<String> {
+        session
+            .and_then(|id| self.entry_by_id(id))
+            .and_then(|e| e.environment.clone())
+    }
+
+    /// The tab's environment: the most severe one across all its panes, so a split with an unfocused PROD pane still
+    /// carries PROD in the tab bar (Fable PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
     fn tab_env(&self, tab: &Tab, cx: &App) -> Option<String> {
         match tab {
-            Tab::Terminal(t) => t
-                .pane()
-                .session
-                .as_deref()
-                .and_then(|id| self.entry_by_id(id))
-                .and_then(|e| e.environment.clone()),
+            Tab::Terminal(t) => most_severe_env(
+                t.panes
+                    .iter()
+                    .map(|p| self.session_env(p.session.as_deref())),
+            ),
             Tab::Commander(v) => v.read(cx).environment(),
             _ => None,
         }
@@ -2533,23 +2542,25 @@ impl Workspace {
                 )
             });
         match self.tabs.get(self.active) {
-            Some(tab @ Tab::Terminal(t)) => {
+            Some(Tab::Terminal(t)) => {
                 let v = t.pane().view.read(cx);
                 let (cols, rows) = v.grid_size();
+                let focused_env = self.session_env(t.pane().session.as_deref());
                 match v.identity() {
                     Identity::Local { shell } => {
                         left = left
-                            .child(plate("LOCAL".into(), color::LOCAL, true))
+                            // R3 T11: filled plates in the status bar are for environments only.
+                            .child(plate("LOCAL".into(), color::LOCAL, false))
                             .child(mono_fact(shell.clone()));
                     }
                     Identity::Ssh(t) => {
-                        if let Some(env) = self.tab_env(tab, cx) {
+                        if let Some(env) = focused_env.clone() {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left.child(mono_fact(t.label())).child("SSH");
                     }
                     Identity::Serial { port, settings, .. } => {
-                        if let Some(env) = self.tab_env(tab, cx) {
+                        if let Some(env) = focused_env.clone() {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left
@@ -2558,7 +2569,7 @@ impl Workspace {
                             .child("SERIAL");
                     }
                     Identity::Telnet { host, port } => {
-                        if let Some(env) = self.tab_env(tab, cx) {
+                        if let Some(env) = focused_env.clone() {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left.child(mono_fact(format!("{host}:{port}"))).child(
@@ -2568,7 +2579,7 @@ impl Workspace {
                         );
                     }
                     Identity::Mosh { label, .. } => {
-                        if let Some(env) = self.tab_env(tab, cx) {
+                        if let Some(env) = focused_env.clone() {
                             left = left.child(env_plate(&env, true));
                         }
                         left = left.child(mono_fact(label.clone())).child("MOSH");
@@ -3133,6 +3144,9 @@ pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Sty
 pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
     let text_col = if col == color::PROD {
         color::PROD_TEXT
+    } else if col == color::LOCAL {
+        // R3 T10: the neutral colour on its own tint is below 4.5:1 at 11 px; its text is secondary instead.
+        color::TEXT_SECONDARY
     } else {
         col
     };
@@ -3159,6 +3173,17 @@ pub(crate) fn plate(text: String, col: u32, filled: bool) -> gpui::Div {
 pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     let (col, _) = env_style(Some(env)).unwrap_or((color::TEXT_TERTIARY, Pattern::Dotted));
     plate(env_label(env), col, filled)
+}
+
+/// Severity order for a tab holding several panes: PROD, then staging, then lab, then any custom tag.
+pub(crate) fn most_severe_env(envs: impl Iterator<Item = Option<String>>) -> Option<String> {
+    let rank = |e: &str| match env_style(Some(e)).map(|(col, _)| col) {
+        Some(col) if col == color::PROD => 4,
+        Some(col) if col == color::STG => 3,
+        Some(col) if col == color::LAB => 2,
+        _ => 1,
+    };
+    envs.flatten().max_by_key(|e| rank(e))
 }
 
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
@@ -5665,7 +5690,7 @@ impl Workspace {
         if !bound_prod && self.session_is_prod(req.session.as_deref()) {
             // Marked PROD since the pane opened: from now on the pane asks twice, starting with this reconnect.
             view.update(cx, |v, cx| {
-                v.bind_session(req.session.clone(), true);
+                v.bind_session(req.session.clone(), true, Some("prod".into()));
                 v.reconnect_failed(
                     "this session is now marked PROD; press Reconnect again to confirm".into(),
                     cx,
@@ -5781,5 +5806,33 @@ impl Workspace {
             ));
         }
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_split_tab_carries_its_most_severe_environment() {
+        let envs = |v: &[Option<&str>]| v.iter().map(|e| e.map(str::to_string)).collect::<Vec<_>>();
+        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (Fable PREMIUM_R3 T2).
+        assert_eq!(
+            most_severe_env(envs(&[Some("lab"), Some("prod")]).into_iter()).as_deref(),
+            Some("prod")
+        );
+        assert_eq!(
+            most_severe_env(envs(&[None, Some("staging"), Some("lab")]).into_iter()).as_deref(),
+            Some("staging")
+        );
+        assert_eq!(
+            most_severe_env(envs(&[Some("dmz"), Some("lab")]).into_iter()).as_deref(),
+            Some("lab")
+        );
+        assert_eq!(most_severe_env(envs(&[None, None]).into_iter()), None);
+        assert_eq!(
+            most_severe_env(envs(&[Some("production")]).into_iter()).as_deref(),
+            Some("production")
+        );
     }
 }

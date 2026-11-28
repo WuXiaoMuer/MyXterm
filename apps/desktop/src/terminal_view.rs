@@ -181,6 +181,8 @@ pub struct TerminalView {
     /// Last OSC 7 report (TERM-011).
     cwd: Option<myxterm_terminal::WorkingDir>,
     /// Dropped / reconnecting state behind the reconnect bar (SSH-012).
+    /// The bound session's environment (prod / staging / lab / custom), drawn on the identity strip (UI_SPEC §5).
+    environment: Option<String>,
     link: Link,
     /// key_down already gave this keystroke to the reconnect bar (so the committed-text path skips it).
     bar_key_taken: bool,
@@ -301,6 +303,7 @@ impl TerminalView {
             _io: io,
             cwd: None,
             link: Link::default(),
+            environment: None,
             bar_key_taken: false,
         }
     }
@@ -338,9 +341,16 @@ impl TerminalView {
         self.auth = Some(auth);
     }
 
-    /// The saved session this pane shows and whether it is PROD (set once by the workspace; SSH-012).
-    pub fn bind_session(&mut self, session: Option<String>, prod: bool) {
+    /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
+    /// (Fable PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    pub fn bind_session(
+        &mut self,
+        session: Option<String>,
+        prod: bool,
+        environment: Option<String>,
+    ) {
         self.link.bind(session, prod);
+        self.environment = environment;
     }
 
     /// The pane's link state (reconnect bar).
@@ -849,14 +859,12 @@ impl TerminalView {
         cx.notify();
     }
 
-    fn identity_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn identity_strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let mut warn_text: Option<&'static str> = None;
-        let (tag, tag_bg, text, band) = match &self.identity {
+        let (kind, text) = match &self.identity {
             Identity::Local { shell } => (
                 "LOCAL",
-                color::LOCAL,
                 format!("{shell} on {}", crate::platform::local_label()),
-                color::LOCAL,
             ),
             Identity::Ssh(t) => {
                 let via = t
@@ -879,40 +887,27 @@ impl TerminalView {
                 } else {
                     "system OpenSSH (reported)"
                 };
-                (
-                    "SSH",
-                    color::ACCENT,
-                    format!("{}{via}  ·  {engine}", t.label()),
-                    color::SEPARATOR_STRONG,
-                )
+                ("SSH", format!("{}{via}  ·  {engine}", t.label()))
             }
             Identity::Mosh { label, .. } => (
                 "MOSH",
-                color::ACCENT,
                 format!("{label}  ·  mosh over SSH + UDP (reported)"),
-                color::SEPARATOR_STRONG,
             ),
-            Identity::Serial { port, settings, .. } => (
-                "SERIAL",
-                color::ACCENT,
-                format!("{port}  {settings}"),
-                color::SEPARATOR_STRONG,
-            ),
+            Identity::Serial { port, settings, .. } => ("SERIAL", format!("{port}  {settings}")),
             Identity::Telnet { host, port } => {
                 const { assert!(myxterm_telnet::CLEARTEXT) };
                 warn_text = Some("unencrypted");
                 (
                     "TELNET",
-                    color::WARN,
                     if *port == myxterm_sessions::TELNET_PORT {
                         host.clone()
                     } else {
                         format!("{host}:{port}")
                     },
-                    color::WARN,
                 )
             }
         };
+        let spec = strip_spec(&self.identity, self.environment.as_deref());
         let state = if self.exited {
             Some((
                 if self.identity.is_stream() {
@@ -939,21 +934,43 @@ impl TerminalView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .bg(c(color::SURFACE))
+                    // R3 T4: which pane has the keyboard is told three ways (plane, text, the accent line on top).
+                    .bg(c(if focused { color::RAISED } else { color::APP }))
                     .text_size(px(size::UI_SECONDARY))
-                    .text_color(c(color::TEXT_SECONDARY))
-                    // DES-007 §5.11: remote panes keep a filled plate (the safety surface); local is a quiet tint.
-                    .child(crate::workspace::plate(
-                        tag.to_string(),
-                        tag_bg,
-                        tag != "LOCAL",
-                    ))
+                    .text_color(c(if focused {
+                        color::TEXT_SECONDARY
+                    } else {
+                        color::TEXT_TERTIARY
+                    }))
+                    // R3 T1: the environment leads the strip, filled (the safety surface, UI_SPEC §5). Local panes
+                    // get a quiet LOCAL tint; the connection kind is plain text, not a plate.
+                    .when_some(spec.env.clone(), |d, env| {
+                        d.child(crate::workspace::env_plate(&env, true))
+                    })
+                    .when(kind == "LOCAL", |d| {
+                        d.child(crate::workspace::plate("LOCAL".into(), color::LOCAL, false))
+                    })
                     .child(
                         div()
                             .font_family(theme::MONO_FONT)
-                            .text_color(c(color::TEXT))
+                            .text_color(c(if focused {
+                                color::TEXT
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
                             .child(text),
                     )
+                    .when(kind != "LOCAL" && kind != "TELNET", |d| {
+                        d.child(
+                            div()
+                                .text_size(px(12.0))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(kind),
+                        )
+                    })
+                    .when(kind == "TELNET", |d| {
+                        d.child(crate::workspace::plate("TELNET".into(), color::WARN, true))
+                    })
                     .when_some(warn_text, |d, w| {
                         d.child("·").child(
                             div()
@@ -1007,7 +1024,15 @@ impl TerminalView {
                         )
                     }),
             )
-            .child(div().h(px(size::BAND)).bg(c(band)))
+            .child(match spec.band {
+                StripBand::Env => crate::workspace::band(self.environment.as_deref(), false)
+                    .unwrap_or_else(|| div().h(px(size::BAND)).into_any_element()),
+                StripBand::Plain(col) => div()
+                    .h(px(size::BAND))
+                    .flex_none()
+                    .bg(c(col))
+                    .into_any_element(),
+            })
     }
 
     fn overlay(&self) -> Option<impl IntoElement> {
@@ -1097,7 +1122,7 @@ impl Render for TerminalView {
             .flex()
             .flex_col()
             .size_full()
-            .child(self.identity_strip(cx))
+            .child(self.identity_strip(focused, cx))
             .child(
                 div()
                     .id("terminal")
@@ -1696,9 +1721,91 @@ fn paint_text(
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
 }
 
+/// What the identity strip leads with, and its band (Fable PREMIUM_R3 T1, T3).
+#[derive(Debug, PartialEq)]
+pub(crate) struct StripSpec {
+    /// The environment plate, filled, first on the strip (remote panes of a classified session).
+    pub env: Option<String>,
+    pub band: StripBand,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum StripBand {
+    /// The environment's band (colour and pattern, `workspace::band`).
+    Env,
+    Plain(u32),
+}
+
+pub(crate) fn strip_spec(identity: &Identity, environment: Option<&str>) -> StripSpec {
+    let classified = environment.filter(|e| crate::workspace::env_style(Some(e)).is_some());
+    match identity {
+        // A local shell is never PROD: quiet band (R3 T3), no environment plate.
+        Identity::Local { .. } => StripBand::Plain(color::BORDER).into_spec(None),
+        // Telnet is unencrypted first; a classified Telnet session still shows its environment plate.
+        Identity::Telnet { .. } => StripSpec {
+            env: classified.map(str::to_string),
+            band: if classified.is_some() {
+                StripBand::Env
+            } else {
+                StripBand::Plain(color::WARN)
+            },
+        },
+        _ => match classified {
+            Some(e) => StripBand::Env.into_spec(Some(e.to_string())),
+            None => StripBand::Plain(color::SEPARATOR_STRONG).into_spec(None),
+        },
+    }
+}
+
+impl StripBand {
+    fn into_spec(self, env: Option<String>) -> StripSpec {
+        StripSpec { env, band: self }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_panes_lead_with_their_environment_and_local_stays_quiet() {
+        let ssh = Identity::Ssh(crate::connect::SshTarget {
+            host: "192.0.2.5".into(),
+            ..Default::default()
+        });
+        let prod = strip_spec(&ssh, Some("prod"));
+        assert_eq!(
+            prod.env.as_deref(),
+            Some("prod"),
+            "a PROD pane must carry the PROD plate"
+        );
+        assert_eq!(prod.band, StripBand::Env);
+        let plain = strip_spec(&ssh, None);
+        assert_eq!(
+            plain,
+            StripBand::Plain(color::SEPARATOR_STRONG).into_spec(None)
+        );
+        let local = strip_spec(
+            &Identity::Local {
+                shell: "zsh".into(),
+            },
+            Some("prod"),
+        );
+        assert_eq!(
+            local.env, None,
+            "a local shell is never marked as a remote environment"
+        );
+        assert_eq!(local.band, StripBand::Plain(color::BORDER));
+        let telnet = Identity::Telnet {
+            host: "192.0.2.11".into(),
+            port: 23,
+        };
+        assert_eq!(
+            strip_spec(&telnet, None).band,
+            StripBand::Plain(color::WARN)
+        );
+        assert_eq!(strip_spec(&telnet, Some("lab")).env.as_deref(), Some("lab"));
+    }
 
     #[test]
     fn default_scheme_sits_on_the_terminal_plane() {
