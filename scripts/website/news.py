@@ -792,7 +792,7 @@ def stale_outputs(files):
     stale = [p for p, new in files.items() if not p.exists() or p.read_text(encoding="utf-8") != new]
     extra = [p for p in OUT.glob("*") if p not in files] if OUT.exists() else []
     for lang in i18n.languages(SITE / "i18n"):
-        d = SITE / lang.code
+        d = SITE / lang.folder
         if d.exists():
             extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in files]
     return stale, extra

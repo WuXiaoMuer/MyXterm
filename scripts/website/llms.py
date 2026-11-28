@@ -348,7 +348,7 @@ def language_line():
     langs = i18n.indexable_languages(SITE)
     if not langs:
         return "Language: these files and the pages they describe are in English."
-    links = ", ".join(f"{name} ({BASE}{code}/)" for code, name in langs)
+    links = ", ".join(f"{name} ({BASE}{i18n.folder_of(code)}/)" for code, name in langs)
     return f"Language: these files are in English and cover the English pages only. Translated pages: {links}."
 
 

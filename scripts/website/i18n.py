@@ -556,6 +556,10 @@ class Language:
         return self.config.get("name", self.code)
 
     @property
+    def folder(self):
+        return folder_of(self.code)
+
+    @property
     def indexable(self):
         return bool(self.config.get("indexable", False))
 
@@ -568,6 +572,11 @@ class Language:
         for k, v in vars.items():
             value = value.replace("{" + k + "}", v)
         return value
+
+
+def folder_of(code):
+    """URL folder and directory of a language: the code in lower case (pt-BR is served under /pt-br/)."""
+    return code.lower()
 
 
 def load_language(path):
@@ -776,7 +785,7 @@ class Ctx:
             return f"/{self.lang.code}/news.xml" + (sep + frag), False
         pid = self.page_of(path_q)
         if pid and pid in self.rendered.get(self.lang.code, set()):
-            new = f"/{self.lang.code}{path_q}" if path_q != "/" else f"/{self.lang.code}/"
+            new = f"/{self.lang.folder}{path_q}" if path_q != "/" else f"/{self.lang.folder}/"
             return new + (qsep + query) + (sep + frag), False
         if path_q.startswith("/assets/") or not self.is_html_page(path_q):
             return href, False
@@ -1020,7 +1029,7 @@ class PageRender:
         code = code or self.lang.code
         if path is None:
             return None
-        return BASE + (f"{code}/" if code != "en" else "") + path
+        return BASE + (f"{folder_of(code)}/" if code != "en" else "") + path
 
 
 def cluster(page_id, langs, rendered):
@@ -1031,7 +1040,7 @@ def cluster(page_id, langs, rendered):
     members = [("en", BASE + path)]
     for lang in sorted(langs, key=lambda l: l.code):
         if lang.indexable and page_id in rendered.get(lang.code, set()):
-            members.append((lang.code, BASE + f"{lang.code}/" + path))
+            members.append((lang.code, BASE + f"{lang.folder}/" + path))
     if len(members) == 1:
         return []
     return members + [("x-default", BASE + path)]
@@ -1050,7 +1059,7 @@ def switcher_items(page_id, current, langs, rendered):
         if page_id not in rendered.get(lang.code, set()):
             continue
         if lang.indexable or lang.code == current:
-            items.append((lang.code, lang.name, f"/{lang.code}/" + (TEMPLATES[page_id][0] or "")))
+            items.append((lang.code, lang.name, f"/{lang.folder}/" + (TEMPLATES[page_id][0] or "")))
     return items if len(items) > 1 else []
 
 
@@ -1341,7 +1350,7 @@ def make_plan(site=None, catalogs=None, overrides=None):
             if pid not in rendered[lang.code]:
                 continue
             file = TEMPLATES[pid][1]
-            out = site / lang.code / file
+            out = site / lang.folder / file
             files[out] = render_page(source.templates[pid], ctx, langs, shares[lang.code][pid])
             outputs[lang.code].add(out)
     # English pages: language blocks
@@ -1374,7 +1383,7 @@ def redirects(langs, dropped):
             path = TEMPLATES[pid][0]
             if path is None:
                 continue
-            lines.append(f"/{lang.code}/{path} /{path} 302" if path else f"/{lang.code}/ / 302")
+            lines.append(f"/{lang.folder}/{path} /{path} 302" if path else f"/{lang.folder}/ / 302")
     return "\n".join(lines) + "\n"
 
 
@@ -1388,7 +1397,7 @@ def sitemap_entries(site=None, plan=None):
         for pid in sorted(plan.rendered[lang.code], key=list(TEMPLATES).index):
             path = TEMPLATES[pid][0]
             if path is not None:
-                out.setdefault(path, []).append(f"{lang.code}/{path}")
+                out.setdefault(path, []).append(f"{lang.folder}/{path}")
     return out
 
 
@@ -1401,7 +1410,7 @@ def extra_files(plan, site=None):
     site = site or SITE
     extra = []
     for lang in plan.langs:
-        d = site / lang.code
+        d = site / lang.folder
         if d.exists():
             extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in plan.outputs[lang.code]
                       and not news_owned(p.relative_to(d).as_posix())]
@@ -1444,13 +1453,14 @@ def verify_output(plan, site=None):
     site = site or SITE
     problems = []
     clusters = {}
+    by_folder = {l.folder: l.code for l in plan.langs}
     for path, text in plan.files.items():
         if path.suffix != ".html":
             continue
         rel = path.relative_to(site).as_posix()
         h = heads(text)
         parts = rel.split("/")
-        code = parts[0] if len(parts) > 1 and parts[0] in plan.rendered else "en"
+        code = by_folder.get(parts[0], "en") if len(parts) > 1 else "en"
         file = "/".join(parts[1:]) if code != "en" else rel
         pid = next((p for p, (_, f) in TEMPLATES.items() if f == file), None)
         if pid is None:
@@ -1459,7 +1469,7 @@ def verify_output(plan, site=None):
             problems.append(f"{rel}: <html lang={h.lang!r}>, expected {code!r}")
         url_path = TEMPLATES[pid][0]
         if url_path is not None:
-            want = BASE + (f"{code}/" if code != "en" else "") + url_path
+            want = BASE + (f"{folder_of(code)}/" if code != "en" else "") + url_path
             if h.canonical != want:
                 problems.append(f"{rel}: canonical {h.canonical!r}, expected {want!r}")
         if h.alternates:
@@ -1482,8 +1492,9 @@ def verify_output(plan, site=None):
             if h.robots != "noindex" and not lang.indexable:
                 problems.append(f"{rel}: not indexable but no robots noindex")
             for href in h.links:
-                if href.startswith(f"/{code}/") or href == f"/{code}":
-                    target = href.split("#")[0].split("?")[0][len(code) + 1:]
+                folder = folder_of(code)
+                if href.startswith(f"/{folder}/") or href == f"/{folder}":
+                    target = href.split("#")[0].split("?")[0][len(folder) + 1:]
                     if (target == "/news.xml" or target.startswith("/news/")) and "news" in plan.rendered[code]:
                         continue  # written by news.py
                     tid = next((p for p, (u, _) in TEMPLATES.items() if u is not None and "/" + u == target), None)

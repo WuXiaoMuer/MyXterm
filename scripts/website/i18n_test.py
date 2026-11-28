@@ -356,6 +356,40 @@ class Indexing(SiteCopy):
         self.assertEqual(len(russian), len(english), "every page of the sitemap exists in Russian")
 
 
+class RegionCode(SiteCopy):
+    """A language with a region code (pt-BR) lives in a lower-case folder; hreflang and <html lang> keep the code."""
+
+    def setUp(self):
+        super().setUp()
+        self.cat = self.site / "i18n" / "pt-BR.toml"
+
+    def test_folder_is_lower_case(self):
+        self.assertEqual(i18n.folder_of("pt-BR"), "pt-br")
+        self.assertEqual(i18n.folder_of("ru"), "ru")
+
+    def test_indexable_region_language(self):
+        self.indexable()
+        plan = i18n.make_plan(self.site)
+        self.assertEqual(plan.problems, [])
+        self.assertEqual(i18n.verify_output(plan, self.site), [])
+        self.assertIn(self.site / "pt-br" / "download.html", plan.files)
+        self.assertFalse(any("pt-BR" in p.parts for p in plan.files))
+        page = i18n.heads(self.page(plan, "pt-br/download.html"))
+        self.assertEqual(page.lang, "pt-BR")
+        self.assertEqual(page.canonical, "https://myxterm.org/pt-br/download")
+        self.assertIn(("pt-BR", "https://myxterm.org/pt-br/download"), page.alternates)
+        self.assertIn('href="/pt-br/download-macos"', self.page(plan, "pt-br/download.html"))
+        english = self.page(plan, "download.html")
+        self.assertIn('hreflang="pt-BR" href="https://myxterm.org/pt-br/download"', english)
+        self.assertIn("pt-br/download", i18n.sitemap_entries(self.site, plan)["download"])
+
+    def test_unreviewed_region_language_is_noindex(self):
+        self.not_indexable()
+        plan = i18n.make_plan(self.site)
+        self.assertIn('<meta name="robots" content="noindex">', self.page(plan, "pt-br/index.html"))
+        self.assertNotIn("/pt-br/", self.page(plan, "index.html"))
+
+
 class RealSite(unittest.TestCase):
     """The committed website/: what CI checks."""
 
