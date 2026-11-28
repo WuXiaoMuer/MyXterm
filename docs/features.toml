@@ -1249,7 +1249,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §15"
-notes = "v0.1: quick connect ⌘K: user@host[:port], ssh://, ssh -p/-l/-J/-i; launches system OpenSSH; parser tests"
+notes = "v0.1: quick connect ⌘K: user@host[:port], ssh://, ssh -p/-l/-J/-i; launches system OpenSSH; parser tests. Planned (Royal TSX gap 2026-11-28): also telnet://, sftp://, rdp:// and vnc:// URIs; a password in a URI is stripped before history or a session file (FTP_COMMANDER_R1 m3)"
 acceptance = '''
 1. Paste-to-connect parser fixtures (ssh with -p -l -i -J -L/-R/-D -A -X/-Y -4/-6 -o, user@host, trailing command; ssh:// sftp:// telnet:// rdp:// vnc://; telnet host port; mosh user@host) give the expected "Interpreted as" fields; a matching saved session is offered first. [all]
 2. Safety rules (UI_SPEC §15): nothing connects on paste and no DNS/network traffic while typing (socket test); only the first line is parsed; ProxyCommand/LocalCommand/Match exec refused; StrictHostKeyChecking=no-style options ignored and listed; trailing command and -A unticked; embedded passwords dropped and absent from DB/keychain. [all]
@@ -1326,7 +1326,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
-notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Pending: File > Import menu, verification against a real SecureCRT export; Royal TS not started"
+notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Pending: File > Import menu, verification against a real SecureCRT export; Royal TS not started (Royal TSX gap 2026-11-28: import credential names only, never passwords; the user re-enters secrets into the keychain)"
 acceptance = '''
 1. SecureCRT sessions import from an XML export (File > Export Settings) and from the Config/Sessions folder of .ini files, preserving folders. [all]
 2. Host, port, user and protocol map to session fields; firewall/jump, key-path and other unmapped settings appear in the report; non-SSH sessions are listed as skipped. [all]
@@ -2488,6 +2488,7 @@ tier = "P2"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+notes = "Royal TSX gap 2026-11-28: also accept RoyalJSON-shaped script output (same schema validation; secrets in the output are refused, never stored)"
 
 [[feature]]
 id = "AUTO-101"
