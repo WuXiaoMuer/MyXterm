@@ -1,5 +1,10 @@
 # gitleaks config: default rules, plus skip paths that are git-ignored by design.
 [extend]
+# The IndexNow key is public by design: https://myxterm.org/<key>.txt serves it so search engines can check
+# that the submitter controls the site (.github/workflows/indexnow.yml). It grants nothing else.
+regexes = [
+  '''08907386cc5dc77c9e3c1e0a30b9435f''',
+]
 useDefault = true
 
 [allowlist]
