@@ -366,6 +366,22 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenCommander
         ),
+        c!(
+            "a-updates",
+            "Help",
+            "arrow-down",
+            "Updates…",
+            "",
+            OpenUpdates
+        ),
+        c!(
+            "a-check-updates",
+            "Help",
+            "refresh",
+            "Check for updates",
+            "",
+            CheckForUpdates
+        ),
         c!("a-about", "Help", "info", "About MyXterm", "", OpenAbout),
     ]
 }

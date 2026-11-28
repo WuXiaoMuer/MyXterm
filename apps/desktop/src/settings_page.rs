@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 19] = [
+pub(crate) const SETTINGS: [SettingDef; 20] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -233,16 +233,34 @@ pub(crate) const SETTINGS: [SettingDef; 19] = [
         ],
         needs: Needs::Now,
     },
+    // UPD-001: the full page is Tools → Updates; this row is how Settings finds it.
+    SettingDef {
+        id: "updates",
+        section: "Updates",
+        label: "Check for updates",
+        help: "Off until you choose. One small signed file from github.com, no identifiers. Settings, previews, skipped versions and revert are on the Updates page.",
+        synonyms: &[
+            "update",
+            "upgrade",
+            "new version",
+            "release",
+            "preview",
+            "beta",
+            "auto update",
+        ],
+        needs: Needs::Now,
+    },
 ];
 
 /// Sections in page order.
-const SECTIONS: [&str; 6] = [
+const SECTIONS: [&str; 7] = [
     "Appearance",
     "Terminal",
     "Logging",
     "Files",
     "Hosts",
     "Security",
+    "Updates",
 ];
 
 /// Whether `def` matches the search: every word must appear in its label, section, help or synonyms.
@@ -753,6 +771,24 @@ impl Workspace {
                         .child(crate::credentials_view::store_name_title())
                 })
                 .into_any_element(),
+            "updates" => div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                    match self.upd.state.consent {
+                        myxterm_update::schedule::Consent::Undecided => "Not chosen".to_string(),
+                        myxterm_update::schedule::Consent::Off => "Off".to_string(),
+                        myxterm_update::schedule::Consent::On => {
+                            self.upd.state.frequency.label().to_string()
+                        }
+                    },
+                ))
+                .child(
+                    Self::button_kind("set-updates", "", "Open Updates", ButtonKind::Secondary)
+                        .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
+                )
+                .into_any_element(),
             "terminal_font" => div()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
@@ -899,7 +935,7 @@ impl Workspace {
     }
 
     /// A segmented choice (like the theme picker); `pick` sets the setting, which is then saved.
-    fn segments(
+    pub(super) fn segments(
         &self,
         group: &'static str,
         labels: &[&'static str],
@@ -908,8 +944,10 @@ impl Workspace {
         cx: &mut Context<Self>,
         pick: fn(&mut Workspace, usize),
     ) -> impl IntoElement {
+        // Wraps instead of running past its card in narrow windows (five update frequencies, owner report).
         let mut track = div()
             .flex()
+            .flex_wrap()
             .p(px(2.0))
             .gap(px(2.0))
             .rounded(px(size::R_LG))
@@ -952,7 +990,7 @@ impl Workspace {
     }
 
     /// An on/off switch: 36 × 20 track, accent fill when on (DES-007 accent discipline: checked = accent).
-    fn switch(
+    pub(super) fn switch(
         &self,
         id: &'static str,
         on: bool,
@@ -992,7 +1030,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 19] = [
+const SETTING_RESET_IDS: [&str; 20] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1012,6 +1050,7 @@ const SETTING_RESET_IDS: [&str; 19] = [
     "reset-tree-lock",
     "reset-data-location",
     "reset-saved-passwords",
+    "reset-updates",
 ];
 
 #[cfg(test)]

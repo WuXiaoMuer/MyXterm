@@ -40,6 +40,12 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "\"LOCALAPPDATA\"",
         "finds per-user installed programs (Git Bash, WSL) to offer as local shells; read-only",
     ),
+    (
+        "crates/update/src/policy.rs",
+        "Library/Application Support",
+        "the machine-wide, root-owned update policy an administrator sets (UPD-001); read-only, and it must not \
+         follow a portable folder, or a copied stick could switch the admin's update policy off",
+    ),
 ];
 
 fn workspace() -> PathBuf {
