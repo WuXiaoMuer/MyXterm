@@ -499,7 +499,7 @@ h3 { font-size: 1.1875rem; margin: 0 0 12px; }
 p, ul, ol { margin-bottom: 1.2em; }
 section { margin-block: 0; padding-block: clamp(48px, 7vw, 88px); }
 section + section { border-top: 1px solid var(--separator); }
-section section, .platforms section, .faq { padding-block: 0; border: 0; }
+section section, .faq { padding-block: 0; border: 0; }
 .lede { font-size: 1.18rem; line-height: 1.58; max-width: 60ch; color: var(--text-2); }
 .small, .doc-meta { font-size: .9375rem; }
 .updated { font-size: .9375rem; }
@@ -565,8 +565,13 @@ section section, .platforms section, .faq { padding-block: 0; border: 0; }
 .docs-nav a { min-height: 44px; display: inline-flex; align-items: center; }
 .faq { padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--separator) !important; }
 .faq h2 { font-size: 1.1875rem; }
-.platforms { gap: 24px; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.platform.is-yours { grid-column: 1/-1; }
+.platforms { gap: 24px; }
+@media (min-width: 960px) { .platforms { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+/* Download cards: same padding, border and full-width row dividers for every card; the visitor's card only gets
+   the accent border, the badge and the first place (order), never a different size. */
+.platforms > .platform { display: flex; flex-direction: column; }
+.platforms > .platform .all-files { margin-top: auto; padding-top: 12px; }
+.dl-list li, .platform p, .dl-empty { max-width: none; }
 .dl-list li { justify-content: space-between; }
 .dl-none { margin-left: auto; }
 .table-wrap { max-width: 100%; }
@@ -689,9 +694,12 @@ main > .wrap > h1 { margin-top: 48px; }
 .os-icon { flex: 0 0 auto; width: 22px; height: 22px; fill: currentColor; }
 .platform h2 .os-icon { width: 20px; height: 20px; }
 .os-h1 { display: flex; align-items: flex-start; gap: .4em; }
-.os-h1 .os-icon-lg { width: .85em; height: .85em; margin-top: .12em; }.btn-os .os-formats { font-size: .8125rem; font-weight: 500; opacity: .85; }
+.os-h1 .os-icon-lg { width: .85em; height: .85em; margin-top: .12em; }
+.btn-os .os-formats { font-size: .8125rem; font-weight: 500; opacity: .85; }
 .os-more { margin: 0 0 16px; font-size: .9375rem; }
 .download-band .os-downloads { margin-bottom: 12px; }
 @media (max-width: 700px) { .os-downloads { flex-direction: column; align-items: stretch; } .btn-os { min-width: 0; } }
 /* Per-system download pages (/download-windows, /download-macos, /download-linux): one card, full width. */
 .platforms.platforms-one { grid-template-columns: minmax(0, 1fr); max-width: 52rem; }
+.dl-empty { color: var(--text-2); margin: .6em 0 0; border-top: 1px solid var(--separator); padding-top: 10px; }
+.dl-empty a { white-space: nowrap; }
