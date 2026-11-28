@@ -5312,31 +5312,14 @@ impl Workspace {
             return t.panes[0].view.clone().into_any_element();
         }
         let cols = t.cols();
-        let rows = crate::splits::row_count(cols, n);
-        let cell = |i: usize, p: &Pane, cx: &mut Context<Self>| {
-            let focused = i == t.focused;
-            let receives = self.pane_receives(t, p);
-            let excluded = t.broadcast && !receives;
-            let view = p.view.clone();
-            let (r, k) = (i / cols, i % cols);
-            let len = crate::splits::row_len(cols, n, r);
-            let edges = pane_split::Edges {
-                left: k > 0,
-                right: k + 1 < len,
-                top: r > 0,
-                bottom: r + 1 < rows,
-            };
-            let d =
-                div()
-                    .id(("pane", i))
-                    .relative()
-                    // APP_REVIEW_R1 #4: the pane's share of its row; basis 0 so the shares alone decide the widths.
-                    .flex_grow(t.splits.width(cols, n, r, k))
-                    .flex_shrink(1.0)
-                    .flex_basis(px(0.0))
-                    .min_w_0()
-                    .min_h_0()
-                    .flex()
+        let mut cell =
+            |frame: gpui::Stateful<gpui::Div>, i: usize, cx: &mut Context<Self>| {
+                let p = &t.panes[i];
+                let focused = i == t.focused;
+                let receives = self.pane_receives(t, p);
+                let excluded = t.broadcast && !receives;
+                let view = p.view.clone();
+                frame
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
@@ -5387,24 +5370,11 @@ impl Workspace {
                             color::PROD,
                             false,
                         )))
-                    });
-            // The divider grab zones go last so they sit above the terminal (and take its clicks there).
-            pane_split::handles(d, t.uid, i, r, k, edges, cx).into_any_element()
-        };
-        let mut grid = self.pane_grid(t, cx);
-        for (r, chunk) in t.panes.chunks(cols).enumerate() {
-            let mut row = div()
-                .flex_grow(t.splits.row(cols, n, r))
-                .flex_shrink(1.0)
-                .flex_basis(px(0.0))
-                .min_h_0()
-                .flex()
-                .gap(px(crate::splits::GAP));
-            for (k, p) in chunk.iter().enumerate() {
-                row = row.child(cell(r * cols + k, p, cx));
-            }
-            grid = grid.child(row);
-        }
+                    })
+            };
+        // APP_REVIEW_R1 #4: rows and panes with their shares, 1 px grabbable dividers and the grab zones.
+        let grid =
+            pane_split::pane_layout(&t.splits, cols, n, t.uid, t.area.clone(), &mut cell, cx);
         if !t.broadcast {
             return grid.into_any_element();
         }

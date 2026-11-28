@@ -604,6 +604,12 @@ impl TerminalView {
         self.cwd.as_ref()
     }
 
+    /// A mouse press in the terminal started a text selection (tests: a press on a divider must never do this).
+    #[cfg(test)]
+    pub(crate) fn is_selecting(&self) -> bool {
+        self.selecting
+    }
+
     pub fn exited(&self) -> bool {
         self.exited
     }
@@ -855,7 +861,12 @@ impl TerminalView {
     }
 
     fn mouse_move(&mut self, ev: &MouseMoveEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.selecting && ev.pressed_button == Some(MouseButton::Left) {
+        // A selection only follows the button that started it: a move without it (the release was missed) ends
+        // it, and a drag of something else (a split divider, files) never extends it.
+        if self.selecting && ev.pressed_button != Some(MouseButton::Left) {
+            self.selecting = false;
+        }
+        if self.selecting && !cx.has_active_drag() {
             let (col, row) = self.cell_at(ev.position);
             self.session.selection_update(col, row);
             cx.notify();
@@ -1475,6 +1486,8 @@ impl Render for TerminalView {
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .on_mouse_move(cx.listener(Self::mouse_move))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
+                    // Released over another pane, the strip or a divider: the selection still ends here.
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
                     .on_scroll(cx.listener(Self::scroll_wheel))
                     .on_action(cx.listener(Self::copy))
                     .on_action(cx.listener(Self::paste))
