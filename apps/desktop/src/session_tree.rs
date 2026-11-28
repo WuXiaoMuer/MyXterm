@@ -463,12 +463,12 @@ pub fn parent_row(rows: &[Row], i: usize) -> Option<usize> {
         .find(|j| matches!(rows[*j], Row::Folder { depth: d, .. } if d + 1 == depth))
 }
 
+/// (session id, its folder) pairs and top-most folders: what a selection moves or deletes.
+pub type Payload = (Vec<(String, Vec<String>)>, Vec<Vec<String>>);
+
 /// Removes descendants of selected folders from a selection, so every item moves once (R1 §2.1).
 /// `sessions` are (id, folder) pairs.
-pub fn normalize(
-    sessions: Vec<(String, Vec<String>)>,
-    mut folders: Vec<Vec<String>>,
-) -> (Vec<String>, Vec<Vec<String>>) {
+pub fn normalize(sessions: Vec<(String, Vec<String>)>, mut folders: Vec<Vec<String>>) -> Payload {
     folders.sort();
     folders.dedup();
     let tops: Vec<Vec<String>> = folders
@@ -480,13 +480,15 @@ pub fn normalize(
         })
         .cloned()
         .collect();
-    let mut ids: Vec<String> = Vec::new();
+    // A set for the duplicate check: Cmd+A on 10,000 rows must stay linear.
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out = Vec::new();
     for (id, folder) in sessions {
-        if !tops.iter().any(|t| folder.starts_with(t)) && !ids.contains(&id) {
-            ids.push(id);
+        if !tops.iter().any(|t| folder.starts_with(t)) && seen.insert(id.clone()) {
+            out.push((id, folder));
         }
     }
-    (ids, tops)
+    (out, tops)
 }
 
 /// Rewrites stored folder paths (the collapse set) after a rename, move or ungroup: `map` returns the new path, or
@@ -718,7 +720,7 @@ mod tests {
             ],
             vec![path(&["DC"]), path(&["DC", "Fw"]), path(&["Old"])],
         );
-        assert_eq!(ids, ["b"]);
+        assert_eq!(ids, [("b".to_string(), path(&["Lab"]))]);
         assert_eq!(folders, [path(&["DC"]), path(&["Old"])]);
     }
 

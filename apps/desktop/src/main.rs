@@ -92,7 +92,10 @@ actions!(
         OpenSettings,
         FocusSessionFilter,
         NewFolder,
-        TreeUndo
+        TreeUndo,
+        TreeSelectAll,
+        TreeCut,
+        TreePaste
     ]
 );
 
@@ -155,6 +158,9 @@ fn key_bindings() -> Vec<KeyBinding> {
             Some("SessionTree"),
         ),
         KeyBinding::new(k("cmd-z", "ctrl-z"), TreeUndo, Some("SessionTree")),
+        KeyBinding::new(k("cmd-a", "ctrl-a"), TreeSelectAll, Some("SessionTree")),
+        KeyBinding::new(k("cmd-x", "ctrl-x"), TreeCut, Some("SessionTree")),
+        KeyBinding::new(k("cmd-v", "ctrl-v"), TreePaste, Some("SessionTree")),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
         KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
         // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).

@@ -177,36 +177,6 @@ struct QuickConnectBox {
     error: Option<String>,
 }
 
-/// A saved session being dragged in the sidebar (drop it on a folder, or on SAVED for the top level).
-#[derive(Clone)]
-struct DraggedSession {
-    id: String,
-    name: String,
-}
-
-/// The chip that follows the pointer while dragging.
-struct DragChip(String);
-
-impl Render for DragChip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .h(px(24.0))
-            .px_2()
-            .flex()
-            .items_center()
-            .gap_2()
-            .rounded(px(size::R_SM))
-            .bg(c(color::RAISED))
-            .border_1()
-            .border_color(c(color::ACCENT))
-            .shadow(theme::elevation(2))
-            .text_size(px(size::UI_TEXT))
-            .text_color(c(color::TEXT))
-            .child(icon("server", 14.0, color::TEXT_SECONDARY))
-            .child(self.0.clone())
-    }
-}
-
 /// What a right-click menu acts on.
 #[derive(Clone)]
 enum MenuTarget {
@@ -2023,6 +1993,27 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .gap_1()
+                            .when(self.tree.locked, |d| {
+                                d.child(
+                                    div()
+                                        .id("sidebar-locked")
+                                        .size(px(24.0))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(size::R_SM))
+                                        .cursor_pointer()
+                                        .hover(|s| s.bg(c(color::HOVER)))
+                                        .tooltip(crate::files_panel::tip(
+                                            "Session tree locked: click to unlock",
+                                            &[],
+                                        ))
+                                        .on_click(
+                                            cx.listener(|ws, _, _, cx| ws.toggle_tree_lock(cx)),
+                                        )
+                                        .child(icon("lock", 14.0, color::TEXT_SECONDARY)),
+                                )
+                            })
                             .child(
                                 div()
                                     .id("sidebar-new-folder")
@@ -2500,6 +2491,9 @@ impl Render for Workspace {
             self.push_toast(text, cx);
         }
         self.refresh_tree();
+        if self.tree.drag.is_some() && !cx.has_active_drag() {
+            self.tree.drag = None; // dropped outside the tree
+        }
         let content: Option<gpui::AnyElement> = match self.tabs.get(self.active) {
             Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
             Some(Tab::Settings) => Some(self.settings_page(cx)),
@@ -2526,6 +2520,12 @@ impl Render for Workspace {
             .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
             .key_context("Workspace")
+            // Escape cancels a tree drag wherever focus is; nothing changes (R1 §2.2).
+            .capture_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                if ev.keystroke.key == "escape" && ws.cancel_tree_drag(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .on_action(cx.listener(|ws, _: &NewTab, window, cx| ws.open_local(window, cx)))
             .on_action(cx.listener(|ws, _: &CloseTab, window, cx| {
                 // Split tab: close the focused pane; otherwise the tab.
@@ -2738,6 +2738,7 @@ impl Render for Workspace {
             .when_some(self.editor.clone(), |d, e| d.child(e))
             .when_some(self.close_box(cx), |d, b| d.child(b))
             .children(self.tree_confirm_box(cx))
+            .children(self.move_picker_box(cx))
             .when_some(self.palette_box(cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
             .children(self.toast_stack(cx))
@@ -4176,6 +4177,7 @@ impl Workspace {
             files_auto_open: self.files_auto,
             recent: self.recent.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
+            lock_arrangement: self.tree.locked,
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
@@ -4367,7 +4369,8 @@ impl Workspace {
                     );
                 }
                 if !read_only {
-                    let (id1, id2, id3, id4) = (id.clone(), id.clone(), id.clone(), id.clone());
+                    let (id1, id2, id3, id4, id5) =
+                        (id.clone(), id.clone(), id.clone(), id.clone(), id.clone());
                     let fav = e.favorite;
                     items = items.child(
                         Self::menu_item(
@@ -4417,6 +4420,22 @@ impl Workspace {
                             )
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.session_menu_key(&id4, "r", window, cx);
+                            }))
+                            .into_any_element(),
+                        })
+                        .child(match self.tree_lock_reason() {
+                            Some(why) => sidebar_tree::menu_disabled(
+                                "m-move",
+                                "arrow-right",
+                                "Move to…".into(),
+                                why,
+                            ),
+                            None => sidebar_tree::with_access_key(
+                                Self::menu_item("m-move", "arrow-right", "Move to…".into(), false),
+                                "m",
+                            )
+                            .on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.session_menu_key(&id5, "m", window, cx);
                             }))
                             .into_any_element(),
                         })

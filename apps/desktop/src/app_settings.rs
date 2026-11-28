@@ -36,6 +36,9 @@ pub struct Settings {
     /// `sessions.toml` (SESSION_TREE_R1 §1.1). `None` until the user first collapses or expands a folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collapsed_folders: Option<Vec<Vec<String>>>,
+    /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
+    #[serde(default)]
+    pub lock_arrangement: bool,
 }
 
 /// How many recent sessions the Hosts page shows.
@@ -61,6 +64,7 @@ impl Default for Settings {
             files_auto_open: true,
             recent: Vec::new(),
             collapsed_folders: None,
+            lock_arrangement: false,
         }
     }
 }

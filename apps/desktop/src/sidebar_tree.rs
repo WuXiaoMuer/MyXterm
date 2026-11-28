@@ -21,6 +21,9 @@ const MAX_INDENT_LEVEL: u16 = 6;
 /// (index key, filter, collapse generation, Local visible, new-folder parent).
 type RowsKey = ((u64, u64), String, u64, bool, Option<Vec<String>>);
 
+/// A drag's origin and what it moves: (session id, folder) pairs and top-most folders.
+pub(super) type DragPayload = (Key, Vec<(String, Vec<String>)>, Vec<Vec<String>>);
+
 /// What a confirmation sheet does when confirmed.
 #[derive(Clone)]
 pub(super) enum ConfirmAction {
@@ -69,6 +72,24 @@ pub(super) struct TreeState {
     /// Undoable tree operations, oldest first.
     pub undo: Vec<UndoItem>,
     undo_seq: u64,
+    /// Multi-selection (empty or one row = just the cursor) and the Shift anchor (R1 §2.1).
+    pub sel: HashSet<Key>,
+    pub anchor: Option<Key>,
+    /// Mouse went down on a row of a multi-selection: a click (no drag) makes it the only selected row.
+    pending_collapse: Option<Key>,
+    /// Rows cut with Cmd/Ctrl+X, waiting for a paste (drawn at 50 %).
+    pub cut: Vec<Key>,
+    /// Where the current drag would drop (from the last drag move).
+    pub drag: Option<DropTarget>,
+    /// What the current drag moves, resolved once per drag (not per pointer move).
+    pub drag_payload: Option<DragPayload>,
+    expand_seq: u64,
+    expand_path: Option<Vec<String>>,
+    scroll_speed: f32,
+    autoscrolling: bool,
+    pub picker: Option<MovePicker>,
+    /// "Lock arrangement" (settings.toml).
+    pub locked: bool,
 }
 
 impl TreeState {
@@ -94,6 +115,18 @@ impl TreeState {
             edit: None,
             undo: Vec::new(),
             undo_seq: 0,
+            sel: HashSet::new(),
+            anchor: None,
+            pending_collapse: None,
+            cut: Vec::new(),
+            drag: None,
+            drag_payload: None,
+            expand_seq: 0,
+            expand_path: None,
+            scroll_speed: 0.0,
+            autoscrolling: false,
+            picker: None,
+            locked: settings.lock_arrangement,
         }
     }
 
@@ -430,7 +463,14 @@ impl Workspace {
         let sec = secondary(&m);
         match k.key.as_str() {
             "down" | "up" if !sec => {
-                self.move_cursor(if k.key == "down" { 1 } else { -1 });
+                let d = if k.key == "down" { 1 } else { -1 };
+                if m.shift {
+                    self.extend_selection(d);
+                } else {
+                    self.tree.sel.clear();
+                    self.move_cursor(d);
+                    self.tree.anchor = self.tree.cursor.clone();
+                }
             }
             "home" => self.move_cursor(isize::MIN / 2),
             "end" => self.move_cursor(isize::MAX / 2),
@@ -490,7 +530,10 @@ impl Workspace {
                 None => return,
             },
             "escape" => {
-                if self.filter.is_empty() {
+                // Escape: cancel a drag → clear the cut → clear the multi-selection → clear the filter → back to
+                // the active tab (R1 §1.8).
+                if self.cancel_tree_drag(window, cx) || self.tree_escape_step() {
+                } else if self.filter.is_empty() {
                     self.activate(self.active, window, cx);
                 } else {
                     self.set_filter(String::new(), cx);
@@ -588,7 +631,22 @@ impl Workspace {
             }
             "d" => {
                 self.menu = None;
-                self.request_delete(Vec::new(), vec![path.to_vec()], window, cx);
+                let key = Key::Folder(path.to_vec());
+                if self.tree.sel.len() > 1 && self.tree.sel.contains(&key) {
+                    let (s, f) = self.selection_payload();
+                    self.request_delete(s, f, window, cx);
+                } else {
+                    self.request_delete(Vec::new(), vec![path.to_vec()], window, cx);
+                }
+            }
+            "m" => {
+                self.menu = None;
+                let key = Key::Folder(path.to_vec());
+                if !self.tree.sel.contains(&key) {
+                    self.tree.sel.clear();
+                    self.set_cursor(Some(key));
+                }
+                self.open_move_picker(window, cx);
             }
             _ => return false,
         }
@@ -616,19 +674,27 @@ impl Workspace {
                 self.menu = None;
                 self.open_editor(Some(id.to_string()), Vec::new(), window, cx);
             }
-            "r" | "d" if e.origin == myxterm_sessions::Origin::Saved => {
+            "r" | "d" | "m" if e.origin == myxterm_sessions::Origin::Saved => {
                 self.menu = None;
                 if self.store.as_ref().is_some_and(|s| s.get(id).is_none()) {
                     return true;
                 }
                 if !matches!(&self.tree.cursor, Some(Key::Session(c) | Key::Favorite(c)) if c == id)
                 {
+                    self.tree.sel.clear();
                     self.set_cursor(Some(Key::Session(id.to_string())));
                 }
-                if key == "r" {
-                    self.start_rename(window, cx);
-                } else {
-                    self.request_delete(vec![id.to_string()], Vec::new(), window, cx);
+                let in_sel = self.tree.sel.len() > 1
+                    && (self.tree.sel.contains(&Key::Session(id.to_string()))
+                        || self.tree.sel.contains(&Key::Favorite(id.to_string())));
+                match key {
+                    "r" => self.start_rename(window, cx),
+                    "m" => self.open_move_picker(window, cx),
+                    _ if in_sel => {
+                        let (s, f) = self.selection_payload();
+                        self.request_delete(s, f, window, cx);
+                    }
+                    _ => self.request_delete(vec![id.to_string()], Vec::new(), window, cx),
                 }
             }
             _ => return false,
@@ -833,6 +899,7 @@ impl Workspace {
     /// The virtualized tree (R1 F3): only the visible rows are built each frame.
     pub(super) fn tree_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let n = self.tree.rows.len();
+        let can_drop = self.tree.drag.as_ref().is_some_and(|t| t.valid);
         div()
             .id("session-tree")
             .flex_1()
@@ -845,6 +912,17 @@ impl Workspace {
                 cx.notify();
             }))
             .on_action(cx.listener(|ws, _: &TreeUndo, _, cx| ws.tree_undo(None, cx)))
+            .on_action(cx.listener(|ws, _: &TreeSelectAll, _, cx| {
+                ws.select_all_rows();
+                cx.notify();
+            }))
+            .on_action(cx.listener(|ws, _: &TreeCut, _, cx| ws.tree_cut(cx)))
+            .on_action(cx.listener(|ws, _: &TreePaste, _, cx| ws.tree_paste(cx)))
+            // One drop target for the whole list (rows, "Saved", the empty area below): the target comes from
+            // the last drag move, and `can_drop` uses the same answer, so highlight and drop always agree.
+            .on_drag_move(cx.listener(Self::tree_drag_move))
+            .can_drop(move |_, _, _| can_drop)
+            .on_drop(cx.listener(|ws, d: &DraggedNodes, _, cx| ws.tree_drop(d, cx)))
             .child(
                 gpui::uniform_list(
                     "session-tree-rows",
@@ -931,15 +1009,23 @@ impl Workspace {
             Group::Saved => "Saved",
             Group::SshConfig => "~/.ssh/config",
         };
+        let _ = cx;
+        // The top level is a drop target: "Saved" lights up like a folder row (R1 §2.2).
+        let target = g == Group::Saved
+            && self
+                .tree
+                .drag
+                .as_ref()
+                .and_then(DropTarget::highlight)
+                .is_some_and(<[String]>::is_empty);
         div()
             .id(("group-row", i))
-            .when(g == Group::Saved, |d| {
-                d.drag_over::<DraggedSession>(|s, _, _, _| s.bg(c(color::SELECTED)))
-                    .on_drop(
-                        cx.listener(|ws, d: &DraggedSession, _, cx| {
-                            ws.move_session(&d.id, &[], cx)
-                        }),
-                    )
+            .when(target, |d| {
+                d.bg(c(color::SELECTED))
+                    .border_1()
+                    .border_color(c(color::ACCENT))
+                    .rounded(px(size::R_MD))
+                    .mx(px(6.0))
             })
             .h(px(ROW_H))
             .flex_none()
@@ -991,34 +1077,59 @@ impl Workspace {
             node.total,
             if node.total == 1 { "" } else { "s" }
         );
-        let (p_menu, p_click, p_chev, p_drop) =
-            (path.clone(), path.clone(), path.clone(), path.clone());
+        let selected = selected || self.row_in_selection(i);
+        let cut = self.row_cut(i);
+        let drop_here = self
+            .tree
+            .drag
+            .as_ref()
+            .and_then(DropTarget::highlight)
+            .is_some_and(|p| p == path.as_slice());
+        let draggable = !renaming && self.arrangement_locked().is_none();
+        let (p_menu, p_click, p_chev) = (path.clone(), path.clone(), path.clone());
+        let k_release = Key::Folder(path.clone());
+        let label = if draggable {
+            self.drag_label(i)
+        } else {
+            gpui::SharedString::default()
+        };
+        let ws_weak = cx.weak_entity();
         div()
             .id(("folder-row", i))
             .h(px(ROW_H))
             .flex_none()
             .mx(px(6.0))
             .rounded(px(size::R_MD))
+            .when(cut, |d| d.opacity(0.5))
             .when(selected, |d| {
                 d.bg(c(color::SELECTED))
                     .when(tree_focused, |d| d.shadow(theme::focus_ring()))
             })
             .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
-            .tooltip(crate::files_panel::tip(tip, &[]))
-            .drag_over::<DraggedSession>(|s, _, _, _| {
-                s.bg(c(color::SELECTED))
+            // Drop target: SELECTED + 1 px accent (R1 §2.2); also while hovering any row inside it.
+            .when(drop_here, |d| {
+                d.bg(c(color::SELECTED))
                     .border_1()
                     .border_color(c(color::ACCENT))
             })
-            .on_drop(
-                cx.listener(move |ws, d: &DraggedSession, _, cx| {
-                    ws.move_session(&d.id, &p_drop, cx)
-                }),
-            )
+            .tooltip(crate::files_panel::tip(tip, &[]))
+            .when(draggable, |d| {
+                d.on_drag(
+                    DraggedNodes {
+                        origin: Key::Folder(path.clone()),
+                        label,
+                    },
+                    move |v, _, _, cx| chip(v, &ws_weak, cx),
+                )
+            })
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
-                    ws.set_cursor(Some(Key::Folder(p_menu.clone())));
+                    let key = Key::Folder(p_menu.clone());
+                    if !ws.tree.sel.contains(&key) {
+                        ws.tree.sel.clear();
+                    }
+                    ws.set_cursor(Some(key));
                     window.focus(&ws.tree.focus, cx);
                     ws.open_menu(MenuTarget::Folder(p_menu.clone()), ev.position, cx)
                 }),
@@ -1026,14 +1137,18 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
-                    ws.set_cursor(Some(Key::Folder(p_click.clone())));
+                    ws.click_select(i, &ev.modifiers);
                     window.focus(&ws.tree.focus, cx);
-                    if ev.click_count >= 2 {
+                    if ev.click_count >= 2 && !ev.modifiers.shift && !secondary(&ev.modifiers) {
                         ws.toggle_folder(&p_click, ev.modifiers.alt, cx);
                     }
                     cx.notify();
                 }),
             )
+            .on_click(cx.listener(move |ws, _, _, cx| {
+                ws.click_release(&k_release);
+                cx.notify();
+            }))
             .pl(px(indent))
             .flex()
             .items_center()
@@ -1162,7 +1277,16 @@ impl Workspace {
             Some(note) => format!("{name}  {detail}  ·  {note}"),
             None => format!("{name}  {detail}"),
         };
-        let (k_menu, k_click) = (key.clone(), key);
+        let selected = selected || self.row_in_selection(i);
+        let cut = self.row_cut(i);
+        let draggable = draggable && !renaming && self.arrangement_locked().is_none();
+        let label = if draggable {
+            self.drag_label(i)
+        } else {
+            gpui::SharedString::default()
+        };
+        let ws_weak = cx.weak_entity();
+        let (k_menu, k_drag, k_release) = (key.clone(), key.clone(), key);
         let menu_id = id.clone();
         div()
             .id(("session-row", i))
@@ -1177,25 +1301,25 @@ impl Workspace {
             .gap(px(8.0))
             .rounded(px(size::R_MD))
             .tooltip(crate::files_panel::tip(tip, &[]))
+            .when(cut, |d| d.opacity(0.5))
             .when(selected, |d| {
                 d.bg(c(color::SELECTED))
                     .when(tree_focused, |d| d.shadow(theme::focus_ring()))
             })
             .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
             .cursor_pointer()
-            .when(draggable, |d| {
-                d.on_drag(
-                    DraggedSession {
-                        id: id.clone(),
-                        name: name.clone(),
-                    },
-                    |v, _, _, cx| cx.new(|_| DragChip(v.name.clone())),
-                )
+            .when_some(k_drag.filter(|_| draggable), |d, origin| {
+                d.on_drag(DraggedNodes { origin, label }, move |v, _, _, cx| {
+                    chip(v, &ws_weak, cx)
+                })
             })
             .when(id != "local", |d| {
                 d.on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
+                        if !k_menu.as_ref().is_some_and(|k| ws.tree.sel.contains(k)) {
+                            ws.tree.sel.clear();
+                        }
                         ws.set_cursor(k_menu.clone());
                         window.focus(&ws.tree.focus, cx);
                         ws.open_menu(MenuTarget::Session(menu_id.clone()), ev.position, cx)
@@ -1205,14 +1329,20 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
-                    ws.set_cursor(k_click.clone());
+                    ws.click_select(i, &ev.modifiers);
                     window.focus(&ws.tree.focus, cx);
-                    if ev.click_count >= 2 {
+                    if ev.click_count >= 2 && !secondary(&ev.modifiers) {
                         ws.open_selected(ev.modifiers.shift, window, cx);
                     }
                     cx.notify();
                 }),
             )
+            .on_click(cx.listener(move |ws, _, _, cx| {
+                if let Some(k) = &k_release {
+                    ws.click_release(k);
+                }
+                cx.notify();
+            }))
             .child(icon(kind_icon(kind), 16.0, color::TEXT_TERTIARY))
             .when(renaming, |d| d.children(self.edit_field()))
             .when(!renaming, |d| {
@@ -1294,6 +1424,7 @@ impl Workspace {
         match &self.store {
             None => Some("Saved sessions are unavailable"),
             Some(s) if s.read_only() => Some("Saved by a newer MyXterm: read-only here"),
+            Some(_) if self.tree.locked => Some("The session tree is locked (Settings › Hosts)"),
             Some(_) => None,
         }
     }
@@ -1690,19 +1821,29 @@ impl Workspace {
 
     /// What the Delete key and "Delete…" act on: (session ids, folder paths), descendants of a folder dropped.
     pub(super) fn selection_payload(&self) -> (Vec<String>, Vec<Vec<String>>) {
-        let keys: Vec<Key> = self.tree.cursor.iter().cloned().collect();
-        self.payload_of(&keys)
+        self.payload_of(&self.selected_keys())
     }
 
     pub(super) fn payload_of(&self, keys: &[Key]) -> (Vec<String>, Vec<Vec<String>>) {
-        let store = self.store.as_ref();
+        let (sessions, folders) = self.payload(keys);
+        (sessions.into_iter().map(|(id, _)| id).collect(), folders)
+    }
+
+    /// (session id, its folder) pairs and top-most folders of `keys`, each item once. Linear in the store size:
+    /// one id map, not a scan per key.
+    pub(super) fn payload(&self, keys: &[Key]) -> st::Payload {
+        let by_id: std::collections::HashMap<&str, &Entry> = self
+            .saved_entries()
+            .iter()
+            .map(|e| (e.id.as_str(), e))
+            .collect();
         let mut sessions = Vec::new();
         let mut folders = Vec::new();
         for k in keys {
             match k {
                 Key::Folder(p) => folders.push(p.clone()),
                 Key::Session(id) | Key::Favorite(id) => {
-                    if let Some(e) = store.and_then(|s| s.get(id)) {
+                    if let Some(e) = by_id.get(id.as_str()) {
                         sessions.push((id.clone(), e.folder.clone()));
                     }
                 }
@@ -1740,12 +1881,25 @@ impl Workspace {
             .filter_map(|f| self.tree.index.folder(f))
             .map(|n| n.subfolders as usize)
             .sum();
+        let by_id: std::collections::HashMap<&str, &Entry> =
+            store.entries().iter().map(|e| (e.id.as_str(), e)).collect();
         let prod = ids
             .iter()
-            .filter(|id| self.session_is_prod(Some(id.as_str())))
+            .filter(|id| {
+                by_id
+                    .get(id.as_str())
+                    .and_then(|e| e.environment.as_deref())
+                    .is_some_and(|v| v.eq_ignore_ascii_case("prod"))
+            })
             .count();
         let open = ids.iter().filter(|id| self.is_open(id)).count();
         let n = ids.len();
+        let one_folder = folders.len() == 1
+            && ids.iter().all(|id| {
+                by_id
+                    .get(id.as_str())
+                    .is_some_and(|e| e.folder.starts_with(&folders[0]))
+            });
         let label = match (folders.as_slice(), sessions.as_slice()) {
             ([f], []) => format!(
                 "\u{201c}{}\u{201d}",
@@ -1775,7 +1929,7 @@ impl Workspace {
             // Empty folders destroy nothing: no question, the toast offers Undo (R1 §1.5).
             return self.run_delete(action, cx);
         }
-        let title = if folders.len() == 1 && sessions_only_in(&folders, &ids, store) {
+        let title = if one_folder {
             format!(
                 "Delete {label} and its {}?",
                 plural(n, "session", "sessions")
@@ -1910,26 +2064,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Moves sessions (drag and drop, "Move to…") through the store: one write, undo toast.
-    pub(super) fn move_session(&mut self, id: &str, folder: &[String], cx: &mut Context<Self>) {
-        let name = self
-            .store
-            .as_ref()
-            .and_then(|s| s.get(id))
-            .map(|e| e.name.clone())
-            .unwrap_or_default();
-        let done = format!("Moved {name} to {}.", place(folder));
-        self.tree_apply_or_say(
-            Op::Move {
-                ids: vec![id.to_string()],
-                folder: folder.to_vec(),
-            },
-            done,
-            cx,
-        );
-        cx.notify();
-    }
-
     /// The folder menu's items (R1 §1.5 verbs; every item has an access key).
     pub(super) fn folder_menu_items(
         &self,
@@ -1980,7 +2114,7 @@ impl Workspace {
                 "New session here…".into(),
                 "s",
                 false,
-                true,
+                false,
                 cx,
             ))
             .child(entry(
@@ -2002,6 +2136,15 @@ impl Workspace {
                 cx,
             ))
             .child(sep())
+            .child(entry(
+                "f-move",
+                "arrow-right",
+                "Move to…".into(),
+                "m",
+                false,
+                true,
+                cx,
+            ))
             .child(entry(
                 "f-rename",
                 "gear",
@@ -2083,12 +2226,947 @@ pub(super) fn menu_disabled(
         .into_any_element()
 }
 
-/// The selection is one folder and nothing else (the sheet then says "… and its N sessions").
-fn sessions_only_in(folders: &[Vec<String>], ids: &[String], store: &Store) -> bool {
-    folders.len() == 1
-        && ids.iter().all(|id| {
-            store
-                .get(id)
-                .is_some_and(|e| e.folder.starts_with(&folders[0]))
+/// What is dragged in the tree (R1 §2.1): the row the drag started on; the moved set is resolved at the drop
+/// (the whole multi-selection when that row is in it).
+#[derive(Clone)]
+pub(super) struct DraggedNodes {
+    pub origin: Key,
+    pub label: gpui::SharedString,
+}
+
+/// The chip that follows the pointer: what moves, and (over a valid target) where to.
+pub(super) struct NodesChip {
+    label: gpui::SharedString,
+    ws: gpui::WeakEntity<Workspace>,
+}
+
+impl Render for NodesChip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let line = self
+            .ws
+            .upgrade()
+            .and_then(|w| w.read(cx).tree.drag.as_ref().and_then(DropTarget::line));
+        div()
+            .py_1()
+            .px_2()
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .rounded(px(size::R_SM))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::ACCENT))
+            .shadow(theme::elevation(2))
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(icon("folder", 14.0, color::TEXT_SECONDARY))
+                    .child(self.label.clone()),
+            )
+            .when_some(line, |d, line| {
+                d.child(
+                    div()
+                        .text_size(px(size::CAPTION))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(line),
+                )
+            })
+    }
+}
+
+/// Where a drag would drop right now.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct DropTarget {
+    /// The destination folder (empty = top level); `None` over a row that takes no drop.
+    pub to: Option<Vec<String>>,
+    /// The drop would move something (not into itself, not onto the current parent).
+    pub valid: bool,
+}
+
+impl DropTarget {
+    fn line(&self) -> Option<String> {
+        let to = self.to.as_ref().filter(|_| self.valid)?;
+        Some(format!("→ {}", place(to)))
+    }
+
+    /// The highlighted destination: a folder path, or the empty path for the top level ("Saved" header).
+    pub fn highlight(&self) -> Option<&[String]> {
+        self.to.as_deref().filter(|_| self.valid)
+    }
+}
+
+/// The "Move to…" picker (R1 §2.6): a filtered, virtualized list of every folder, "Top level" first.
+pub(super) struct MovePicker {
+    pub input: Entity<TextInput>,
+    pub keys: Vec<Key>,
+    pub items: Vec<PickItem>,
+    pub cursor: usize,
+    pub scroll: UniformListScrollHandle,
+    pub at: gpui::Point<gpui::Pixels>,
+    _sub: Subscription,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum PickItem {
+    Top,
+    Folder(Vec<String>),
+    /// No folder matches the typed path: create it there and move.
+    Create(Vec<String>),
+}
+
+/// How far autoscroll reaches into the list from each edge, and its top speed (R1 §2.2).
+const AUTOSCROLL_ZONE: f32 = 28.0;
+const AUTOSCROLL_ROWS_PER_S: f32 = 20.0;
+/// A pointer resting this long on a collapsed folder during a drag expands it (one-shot timer).
+const AUTO_EXPAND: std::time::Duration = std::time::Duration::from_millis(700);
+
+impl Workspace {
+    /// The rows a selection-wide action acts on: the multi-selection, or the cursor.
+    pub(super) fn selected_keys(&self) -> Vec<Key> {
+        if self.tree.sel.len() > 1 {
+            // In row order (one pass over the rows), then any selected rows a collapse or filter hid.
+            let mut out: Vec<Key> = (0..self.tree.rows.len())
+                .filter_map(|i| self.key_at(i))
+                .filter(|k| self.tree.sel.contains(k))
+                .collect();
+            if out.len() < self.tree.sel.len() {
+                let shown: HashSet<&Key> = out.iter().collect();
+                let rest: Vec<Key> = self
+                    .tree
+                    .sel
+                    .iter()
+                    .filter(|k| !shown.contains(k))
+                    .cloned()
+                    .collect();
+                out.extend(rest);
+            }
+            out
+        } else {
+            self.tree.cursor.iter().cloned().collect()
+        }
+    }
+
+    pub(super) fn row_in_selection(&self, i: usize) -> bool {
+        if self.tree.sel.len() < 2 {
+            return false;
+        }
+        self.key_at(i).is_some_and(|k| self.tree.sel.contains(&k))
+    }
+
+    pub(super) fn row_cut(&self, i: usize) -> bool {
+        !self.tree.cut.is_empty() && self.key_at(i).is_some_and(|k| self.tree.cut.contains(&k))
+    }
+
+    /// A click on row `i` with modifiers (R1 §1.8 / §2.1): Cmd/Ctrl toggles, Shift extends from the anchor.
+    /// A plain mouse-down inside a multi-selection keeps it (it may start a drag); the click collapses it.
+    pub(super) fn click_select(&mut self, i: usize, m: &gpui::Modifiers) {
+        let Some(key) = self.key_at(i) else {
+            return;
+        };
+        if m.shift {
+            let anchor = self
+                .tree
+                .anchor
+                .clone()
+                .or_else(|| self.tree.cursor.clone())
+                .unwrap_or_else(|| key.clone());
+            self.select_range(&anchor, &key);
+            self.tree.anchor = Some(anchor);
+            self.set_cursor(Some(key));
+        } else if secondary(m) {
+            if self.tree.sel.is_empty()
+                && let Some(c) = self.tree.cursor.clone()
+            {
+                self.tree.sel.insert(c);
+            }
+            if !self.tree.sel.remove(&key) {
+                self.tree.sel.insert(key.clone());
+            }
+            self.tree.anchor = Some(key.clone());
+            self.set_cursor(Some(key));
+        } else if self.tree.sel.len() > 1 && self.tree.sel.contains(&key) {
+            self.tree.pending_collapse = Some(key.clone());
+            self.set_cursor(Some(key));
+        } else {
+            self.tree.sel.clear();
+            self.tree.anchor = Some(key.clone());
+            self.set_cursor(Some(key));
+        }
+    }
+
+    /// Mouse-up without a drag on a row of a multi-selection: the selection becomes that row.
+    pub(super) fn click_release(&mut self, key: &Key) {
+        if self.tree.pending_collapse.as_ref() == Some(key) {
+            self.tree.sel.clear();
+            self.tree.anchor = Some(key.clone());
+        }
+        self.tree.pending_collapse = None;
+    }
+
+    /// Selects every selectable row between two keys (visible rows only: a collapsed folder counts as itself).
+    fn select_range(&mut self, a: &Key, b: &Key) {
+        let (Some(i), Some(j)) = (self.row_of(a), self.row_of(b)) else {
+            return;
+        };
+        let (lo, hi) = (i.min(j), i.max(j));
+        self.tree.sel = (lo..=hi)
+            .filter(|r| st::selectable(&self.tree.rows[*r]))
+            .filter_map(|r| self.key_at(r))
+            .collect();
+    }
+
+    /// Shift+Up / Shift+Down.
+    pub(super) fn extend_selection(&mut self, delta: isize) {
+        let anchor = self
+            .tree
+            .anchor
+            .clone()
+            .or_else(|| self.tree.cursor.clone());
+        self.move_cursor(delta);
+        if let (Some(a), Some(c)) = (anchor.clone(), self.tree.cursor.clone()) {
+            self.select_range(&a, &c);
+            self.tree.anchor = Some(a);
+        }
+    }
+
+    /// Cmd/Ctrl+A: every visible row.
+    pub(super) fn select_all_rows(&mut self) {
+        self.refresh_tree();
+        self.tree.sel = (0..self.tree.rows.len())
+            .filter(|r| st::selectable(&self.tree.rows[*r]))
+            .filter_map(|r| self.key_at(r))
+            .collect();
+        if self.tree.cursor.is_none() {
+            let first = (0..self.tree.rows.len()).find_map(|r| self.key_at(r));
+            self.set_cursor(first);
+        }
+    }
+
+    /// Escape in the tree: clear the cut, then the multi-selection; false when there was nothing to clear.
+    pub(super) fn tree_escape_step(&mut self) -> bool {
+        if !self.tree.cut.is_empty() {
+            self.tree.cut.clear();
+            return true;
+        }
+        if self.tree.sel.len() > 1 {
+            self.tree.sel.clear();
+            return true;
+        }
+        false
+    }
+
+    /// Why the arrangement can't change (read-only store, or "Lock arrangement").
+    pub(super) fn arrangement_locked(&self) -> Option<&'static str> {
+        self.tree_lock_reason()
+    }
+
+    /// Cmd/Ctrl+X: mark the selection for a move (rows dim until pasted or Escape).
+    pub(super) fn tree_cut(&mut self, cx: &mut Context<Self>) {
+        if let Some(why) = self.arrangement_locked() {
+            self.banner = Some(format!("Can't move: {why}."));
+            cx.notify();
+            return;
+        }
+        self.tree.cut = self
+            .selected_keys()
+            .into_iter()
+            .filter(|k| matches!(k, Key::Session(_) | Key::Folder(_)))
+            .collect();
+        cx.notify();
+    }
+
+    /// Cmd/Ctrl+V: move the cut rows into the cursor's folder.
+    pub(super) fn tree_paste(&mut self, cx: &mut Context<Self>) {
+        if self.tree.cut.is_empty() {
+            return;
+        }
+        let to = self.new_folder_parent();
+        let keys = std::mem::take(&mut self.tree.cut);
+        self.move_keys(&keys, &to, cx);
+        cx.notify();
+    }
+
+    /// Moves sessions and folders into `to` in one undoable write. Silent when nothing would change.
+    pub(super) fn move_keys(
+        &mut self,
+        keys: &[Key],
+        to: &[String],
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let (sessions, folders) = self.payload(keys);
+        if folders.iter().any(|f| to.starts_with(f)) {
+            self.banner = Some("Can't move a folder into itself or one of its sub-folders.".into());
+            cx.notify();
+            return false;
+        }
+        let store = self.store.as_ref();
+        let ids: Vec<String> = sessions
+            .into_iter()
+            .filter(|(_, f)| f != to)
+            .map(|(id, _)| id)
+            .collect();
+        let folders: Vec<Vec<String>> = folders
+            .into_iter()
+            .filter(|f| f[..f.len() - 1] != *to)
+            .collect();
+        if ids.is_empty() && folders.is_empty() {
+            return false; // onto its own parent: no write, no toast (R1 §2.2)
+        }
+        let what = match (ids.as_slice(), folders.as_slice()) {
+            ([id], []) => store
+                .and_then(|s| s.get(id))
+                .map(|e| e.name.clone())
+                .unwrap_or_default(),
+            ([], [f]) => f.last().cloned().unwrap_or_default(),
+            (i, f) => {
+                let mut parts = Vec::new();
+                if !f.is_empty() {
+                    parts.push(plural(f.len(), "folder", "folders"));
+                }
+                if !i.is_empty() {
+                    parts.push(plural(i.len(), "session", "sessions"));
+                }
+                parts.join(" and ")
+            }
+        };
+        let mut ops: Vec<Op> = folders
+            .iter()
+            .map(|f| Op::MoveFolder {
+                path: f.clone(),
+                parent: to.to_vec(),
+            })
+            .collect();
+        if !ids.is_empty() {
+            ops.push(Op::Move {
+                ids,
+                folder: to.to_vec(),
+            });
+        }
+        let done = format!("Moved {what} to {}.", place(to));
+        if !self.tree_apply_or_say(Op::Batch(ops), done, cx) {
+            return false;
+        }
+        // Collapse state and the cursor follow moved folders.
+        for f in &folders {
+            let mut dest = to.to_vec();
+            dest.push(f[f.len() - 1].clone());
+            st::rekey(&mut self.tree.collapsed, |p| Some(st::rebase(p, f, &dest)));
+            if let Some(Key::Folder(c)) = &self.tree.cursor
+                && c.starts_with(f)
+            {
+                self.tree.cursor = Some(Key::Folder(st::rebase(c, f, &dest)));
+            }
+            let sel: HashSet<Key> = self
+                .tree
+                .sel
+                .drain()
+                .map(|k| match k {
+                    Key::Folder(p) => Key::Folder(st::rebase(&p, f, &dest)),
+                    k => k,
+                })
+                .collect();
+            self.tree.sel = sel;
+        }
+        if !folders.is_empty() {
+            self.collapsed_changed();
+        }
+        if !to.is_empty() {
+            self.set_collapsed(to, false);
+        }
+        true
+    }
+
+    /// The keys a drag that started on `origin` moves.
+    fn drag_keys(&self, origin: &Key) -> Vec<Key> {
+        if self.tree.sel.len() > 1 && self.tree.sel.contains(origin) {
+            self.selected_keys()
+        } else {
+            vec![origin.clone()]
+        }
+    }
+
+    /// The chip label for a drag from row `i` ("core-sw-1", "Firewalls (42)", "2 folders, 5 sessions").
+    pub(super) fn drag_label(&self, i: usize) -> gpui::SharedString {
+        if self.row_in_selection(i) {
+            return gpui::SharedString::default(); // filled in by `chip_label` when the drag starts
+        }
+        self.single_label(i)
+    }
+
+    /// The chip text, computed once when a drag starts.
+    pub(super) fn chip_label(&self, origin: &Key) -> gpui::SharedString {
+        if self.tree.sel.len() > 1 && self.tree.sel.contains(origin) {
+            let (ids, folders) = self.payload_of(&self.selected_keys());
+            let mut parts = Vec::new();
+            if !folders.is_empty() {
+                parts.push(plural(folders.len(), "folder", "folders"));
+            }
+            if !ids.is_empty() {
+                parts.push(plural(ids.len(), "session", "sessions"));
+            }
+            return parts.join(", ").into();
+        }
+        self.row_of(origin)
+            .map(|i| self.single_label(i))
+            .unwrap_or_default()
+    }
+
+    fn single_label(&self, i: usize) -> gpui::SharedString {
+        match self.tree.rows.get(i) {
+            Some(Row::Folder { folder, .. }) => {
+                let f = &self.tree.index.folders[*folder as usize];
+                format!("{} ({})", f.name(), f.total).into()
+            }
+            Some(Row::Session { entry, .. }) => self
+                .saved_entries()
+                .get(*entry as usize)
+                .map(|e| e.name.clone())
+                .unwrap_or_default()
+                .into(),
+            _ => gpui::SharedString::default(),
+        }
+    }
+
+    /// Where a drop on row `row` (`None` = below the last row) would go, and whether it would move anything.
+    fn drop_target(&self, row: Option<usize>, payload: &DragPayload) -> DropTarget {
+        let to: Option<Vec<String>> = match row.and_then(|i| self.tree.rows.get(i)) {
+            None => Some(Vec::new()),
+            Some(Row::Group(Group::Saved, _)) => Some(Vec::new()),
+            Some(Row::Folder { folder, .. }) => {
+                Some(self.tree.index.folders[*folder as usize].path.clone())
+            }
+            Some(Row::Session { entry, .. }) => self
+                .saved_entries()
+                .get(*entry as usize)
+                .map(|e| e.folder.clone()),
+            // ~/.ssh/config, Local, Favorites and the edit row take no drop in v1 (R1 §2.2).
+            Some(_) => None,
+        };
+        let valid = to.as_ref().is_some_and(|to| {
+            let (sessions, folders) = (&payload.1, &payload.2);
+            let into_itself = folders.iter().any(|f| to.starts_with(f));
+            let moves = sessions.iter().any(|(_, f)| f != to)
+                || folders.iter().any(|f| f[..f.len() - 1] != to[..]);
+            !into_itself && moves
+        });
+        DropTarget { to, valid }
+    }
+
+    /// Pointer moves during a tree drag: target and highlight, not-allowed cursor, auto-expand, autoscroll.
+    pub(super) fn tree_drag_move(
+        &mut self,
+        ev: &gpui::DragMoveEvent<DraggedNodes>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(drag) = ev.dragged_item().downcast_ref::<DraggedNodes>().cloned() else {
+            return;
+        };
+        let b = ev.bounds;
+        let pos = ev.event.position;
+        if !b.contains(&pos) {
+            self.tree.scroll_speed = 0.0;
+            self.disarm_expand();
+            if self.tree.drag.take().is_some() {
+                cx.set_active_drag_cursor_style(gpui::CursorStyle::OperationNotAllowed, window);
+                cx.notify();
+            }
+            return;
+        }
+        let off = f32::from(self.tree.scroll.0.borrow().base_handle.offset().y);
+        let y = f32::from(pos.y - b.origin.y) - off;
+        let i = (y / ROW_H).floor().max(0.0) as usize;
+        let row = (i < self.tree.rows.len()).then_some(i);
+        if self
+            .tree
+            .drag_payload
+            .as_ref()
+            .is_none_or(|p| p.0 != drag.origin)
+        {
+            let (sessions, folders) = self.payload(&self.drag_keys(&drag.origin));
+            self.tree.drag_payload = Some((drag.origin.clone(), sessions, folders));
+        }
+        let Some(payload) = self.tree.drag_payload.as_ref() else {
+            return;
+        };
+        let target = self.drop_target(row, payload);
+        // Auto-expand: a collapsed folder under the pointer, keyed by path (indices shift on expand).
+        match row.and_then(|i| self.tree.rows.get(i).copied()) {
+            Some(Row::Folder {
+                folder,
+                expanded: false,
+                ..
+            }) if target.valid => {
+                let path = self.tree.index.folders[folder as usize].path.clone();
+                self.arm_expand(path, cx);
+            }
+            _ => self.disarm_expand(),
+        }
+        // Autoscroll near the edges, faster deeper into the zone.
+        let top = f32::from(pos.y - b.origin.y);
+        let bottom = f32::from(b.origin.y + b.size.height - pos.y);
+        self.tree.scroll_speed = if top < AUTOSCROLL_ZONE {
+            -AUTOSCROLL_ROWS_PER_S * (AUTOSCROLL_ZONE - top) / AUTOSCROLL_ZONE
+        } else if bottom < AUTOSCROLL_ZONE {
+            AUTOSCROLL_ROWS_PER_S * (AUTOSCROLL_ZONE - bottom) / AUTOSCROLL_ZONE
+        } else {
+            0.0
+        };
+        if self.tree.scroll_speed != 0.0 {
+            self.ensure_autoscroll(cx);
+        }
+        if self.tree.drag.as_ref() != Some(&target) {
+            let style = if target.valid {
+                gpui::CursorStyle::Arrow
+            } else {
+                gpui::CursorStyle::OperationNotAllowed
+            };
+            cx.set_active_drag_cursor_style(style, window);
+            self.tree.drag = Some(target);
+            cx.notify();
+        }
+    }
+
+    fn arm_expand(&mut self, path: Vec<String>, cx: &mut Context<Self>) {
+        if self.tree.expand_path.as_ref() == Some(&path) {
+            return;
+        }
+        self.tree.expand_seq += 1;
+        let seq = self.tree.expand_seq;
+        self.tree.expand_path = Some(path.clone());
+        cx.spawn(async move |ws, cx| {
+            cx.background_executor().timer(AUTO_EXPAND).await;
+            let _ = ws.update(cx, |ws, cx| {
+                if ws.tree.expand_seq == seq && cx.has_active_drag() {
+                    ws.tree.expand_path = None;
+                    ws.set_collapsed(&path, false);
+                    cx.notify();
+                }
+            });
         })
+        .detach();
+    }
+
+    fn disarm_expand(&mut self) {
+        if self.tree.expand_path.take().is_some() {
+            self.tree.expand_seq += 1;
+        }
+    }
+
+    /// Runs only while a drag is active and the pointer is in an edge zone; then it ends (idle stays at 0 %).
+    fn ensure_autoscroll(&mut self, cx: &mut Context<Self>) {
+        if self.tree.autoscrolling {
+            return;
+        }
+        self.tree.autoscrolling = true;
+        cx.spawn(async move |ws, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(16))
+                    .await;
+                let go = ws
+                    .update(cx, |ws, cx| {
+                        let v = ws.tree.scroll_speed;
+                        if v == 0.0 || !cx.has_active_drag() {
+                            ws.tree.autoscrolling = false;
+                            ws.tree.scroll_speed = 0.0;
+                            return false;
+                        }
+                        {
+                            let state = ws.tree.scroll.0.borrow();
+                            let h = &state.base_handle;
+                            let off = h.offset();
+                            let max = f32::from(h.max_offset().y);
+                            let y = (f32::from(off.y) - v * ROW_H * 0.016).clamp(-max, 0.0);
+                            h.set_offset(gpui::point(off.x, px(y)));
+                        }
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !go {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Drop on the tree: the target recorded by the last drag move (so highlight and drop always agree).
+    pub(super) fn tree_drop(&mut self, d: &DraggedNodes, cx: &mut Context<Self>) {
+        let target = self.tree.drag.take();
+        self.tree.drag_payload = None;
+        self.disarm_expand();
+        self.tree.scroll_speed = 0.0;
+        if let Some(DropTarget {
+            to: Some(to),
+            valid: true,
+        }) = target
+        {
+            let keys = self.drag_keys(&d.origin);
+            self.move_keys(&keys, &to, cx);
+        }
+        cx.notify();
+    }
+
+    /// Escape during a drag: nothing changes.
+    pub(super) fn cancel_tree_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !cx.has_active_drag() {
+            return false;
+        }
+        cx.stop_active_drag(window);
+        self.tree.drag = None;
+        self.tree.drag_payload = None;
+        self.disarm_expand();
+        self.tree.scroll_speed = 0.0;
+        cx.notify();
+        true
+    }
+
+    /// "Move to…": the keyboard and accessibility route for moves (R1 §2.6).
+    pub(super) fn open_move_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(why) = self.arrangement_locked() {
+            self.banner = Some(format!("Can't move: {why}."));
+            cx.notify();
+            return;
+        }
+        let keys: Vec<Key> = self
+            .selected_keys()
+            .into_iter()
+            .filter(|k| matches!(k, Key::Session(_) | Key::Favorite(_) | Key::Folder(_)))
+            .collect();
+        if keys.is_empty() {
+            return;
+        }
+        self.menu = None;
+        let at = self
+            .cursor_row()
+            .map(|i| self.row_anchor(i, window))
+            .unwrap_or_else(|| gpui::point(px(sidebar_w(window) - 40.0), px(120.0)));
+        let input = cx.new(|cx| {
+            TextInput::new("Folder (type a new path to create it)", "", cx)
+                .bare()
+                .max_len(256)
+        });
+        let sub = cx.subscribe(&input, |ws, _, _: &crate::text_input::InputEvent, cx| {
+            ws.refresh_picker(cx);
+            cx.notify();
+        });
+        window.focus(&input.focus_handle(cx), cx);
+        self.tree.picker = Some(MovePicker {
+            input,
+            keys,
+            items: Vec::new(),
+            cursor: 0,
+            scroll: UniformListScrollHandle::new(),
+            at,
+            _sub: sub,
+        });
+        self.refresh_picker(cx);
+        cx.notify();
+    }
+
+    fn refresh_picker(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = self.tree.picker.as_ref() else {
+            return;
+        };
+        let text = p.input.read(cx).text();
+        let (_, moving) = self.payload_of(&p.keys);
+        let w: Vec<String> = text
+            .to_lowercase()
+            .split_whitespace()
+            .filter(|w| *w != "/")
+            .map(str::to_string)
+            .collect();
+        let mut items = Vec::new();
+        if w.is_empty() || "top level".contains(&text.trim().to_lowercase()) {
+            items.push(PickItem::Top);
+        }
+        let mut folders: Vec<&st::Folder> = self
+            .tree
+            .index
+            .folders
+            .iter()
+            .filter(|f| !moving.iter().any(|m| f.path.starts_with(m)))
+            .collect();
+        folders.sort_by(|a, b| {
+            let (x, y) = (a.path.join("\u{1}"), b.path.join("\u{1}"));
+            st::natural_cmp(&x, &y)
+        });
+        for f in folders {
+            let hay = f.path.join(" / ").to_lowercase();
+            if w.iter().all(|w| hay.contains(w.as_str())) {
+                items.push(PickItem::Folder(f.path.clone()));
+            }
+        }
+        let typed: Vec<String> = text
+            .split('/')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let exact = items
+            .iter()
+            .any(|i| matches!(i, PickItem::Folder(p) if *p == typed));
+        if !typed.is_empty()
+            && !exact
+            && typed
+                .iter()
+                .all(|n| myxterm_sessions::validate_folder_name(n).is_ok())
+            && items.iter().all(|i| !matches!(i, PickItem::Folder(_)))
+        {
+            items.push(PickItem::Create(typed));
+        }
+        if let Some(p) = self.tree.picker.as_mut() {
+            p.cursor = p.cursor.min(items.len().saturating_sub(1));
+            p.items = items;
+        }
+    }
+
+    fn close_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tree.picker = None;
+        window.focus(&self.tree.focus, cx);
+        cx.notify();
+    }
+
+    fn pick(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(p) = self.tree.picker.as_ref() else {
+            return;
+        };
+        let Some(item) = p.items.get(i).cloned() else {
+            return;
+        };
+        let keys = p.keys.clone();
+        self.close_picker(window, cx);
+        match item {
+            PickItem::Top => {
+                self.move_keys(&keys, &[], cx);
+            }
+            PickItem::Folder(to) => {
+                self.move_keys(&keys, &to, cx);
+            }
+            PickItem::Create(to) => {
+                // Create the missing levels and move, in one undoable write.
+                let (ids, folders) = self.payload_of(&keys);
+                let index = &self.tree.index;
+                let mut ops: Vec<Op> = (1..=to.len())
+                    .map(|n| to[..n].to_vec())
+                    .filter(|p| index.folder(p).is_none())
+                    .map(Op::CreateFolder)
+                    .collect();
+                ops.extend(folders.iter().map(|f| Op::MoveFolder {
+                    path: f.clone(),
+                    parent: to.clone(),
+                }));
+                if !ids.is_empty() {
+                    ops.push(Op::Move {
+                        ids,
+                        folder: to.clone(),
+                    });
+                }
+                let done = format!("Moved to the new folder {}.", place(&to));
+                self.tree_apply_or_say(Op::Batch(ops), done, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn picker_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(p) = self.tree.picker.as_mut() else {
+            return;
+        };
+        let n = p.items.len();
+        match ev.keystroke.key.as_str() {
+            "down" => p.cursor = (p.cursor + 1).min(n.saturating_sub(1)),
+            "up" => p.cursor = p.cursor.saturating_sub(1),
+            "enter" => {
+                let i = p.cursor;
+                self.pick(i, window, cx);
+                cx.stop_propagation();
+                return;
+            }
+            "escape" => {
+                self.close_picker(window, cx);
+                cx.stop_propagation();
+                return;
+            }
+            _ => return,
+        }
+        p.scroll.scroll_to_item(p.cursor, ScrollStrategy::Nearest);
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    pub(super) fn move_picker_box(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let p = self.tree.picker.as_ref()?;
+        let n = p.items.len();
+        let what = {
+            let (ids, folders) = self.payload_of(&p.keys);
+            let mut parts = Vec::new();
+            if !folders.is_empty() {
+                parts.push(plural(folders.len(), "folder", "folders"));
+            }
+            if !ids.is_empty() {
+                parts.push(plural(ids.len(), "session", "sessions"));
+            }
+            parts.join(" and ")
+        };
+        let list_h = (n.clamp(1, 10) as f32) * ROW_H;
+        Some(
+            gpui::deferred(
+                gpui::anchored().position(p.at).snap_to_window().child(
+                    div()
+                        .id("move-picker")
+                        .occlude()
+                        .w(px(320.0))
+                        .p_1()
+                        .bg(c(color::RAISED))
+                        .border_1()
+                        .border_color(c(color::BORDER))
+                        .rounded(px(size::R_LG))
+                        .shadow(theme::elevation(2))
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .on_key_down(cx.listener(Self::picker_key))
+                        .on_mouse_down_out(
+                            cx.listener(|ws, _, window, cx| ws.close_picker(window, cx)),
+                        )
+                        .child(
+                            div()
+                                .px_2()
+                                .pt_1()
+                                .text_size(px(size::CAPTION))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(format!("Move {what} to…")),
+                        )
+                        .child(
+                            div()
+                                .h(px(ROW_H))
+                                .mx_1()
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .rounded(px(size::R_SM))
+                                .bg(c(color::APP))
+                                .border_1()
+                                .border_color(c(color::ACCENT))
+                                .child(icon("search", 14.0, color::TEXT_TERTIARY))
+                                .child(div().flex_1().min_w_0().child(p.input.clone())),
+                        )
+                        .child(
+                            div().h(px(list_h)).child(
+                                gpui::uniform_list(
+                                    "move-picker-rows",
+                                    n,
+                                    cx.processor(|ws, range: std::ops::Range<usize>, _, cx| {
+                                        range.map(|i| ws.picker_row(i, cx)).collect::<Vec<_>>()
+                                    }),
+                                )
+                                .track_scroll(&p.scroll)
+                                .size_full(),
+                            ),
+                        )
+                        .child(
+                            div()
+                                .px_2()
+                                .pb_1()
+                                .text_size(px(size::CAPTION))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child("↑↓ choose · ↩ move · esc cancel"),
+                        ),
+                ),
+            )
+            .with_priority(2),
+        )
+    }
+
+    fn picker_row(&self, i: usize, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let Some(p) = self.tree.picker.as_ref() else {
+            return div().into_any_element();
+        };
+        let Some(item) = p.items.get(i) else {
+            return div().h(px(ROW_H)).into_any_element();
+        };
+        let on = p.cursor == i;
+        let (icon_name, label, count) = match item {
+            PickItem::Top => ("home", "Top level".to_string(), None),
+            PickItem::Folder(path) => (
+                "folder",
+                path.join(" / "),
+                self.tree.index.folder(path).map(|f| f.total),
+            ),
+            PickItem::Create(path) => (
+                "folder-plus",
+                format!("Create folder \u{201c}{}\u{201d} here", path.join(" / ")),
+                None,
+            ),
+        };
+        div()
+            .id(("pick-row", i))
+            .h(px(ROW_H))
+            .mx_1()
+            .px_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(px(size::R_SM))
+            .cursor_pointer()
+            .when(on, |d| d.bg(c(color::SELECTED)))
+            .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+            .on_click(cx.listener(move |ws, _, window, cx| ws.pick(i, window, cx)))
+            .child(icon(icon_name, 14.0, color::TEXT_TERTIARY))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(c(color::TEXT))
+                    .child(label),
+            )
+            .when_some(count, |d, n| {
+                d.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(n.to_string()),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// "Lock arrangement" (R1 §2.3): no drag, cut/paste, rename or delete in the tree.
+    pub(super) fn toggle_tree_lock(&mut self, cx: &mut Context<Self>) {
+        self.tree.locked = !self.tree.locked;
+        self.tree.cut.clear();
+        self.save_settings();
+        self.info = Some(if self.tree.locked {
+            "Session tree locked: no dragging, renaming or deleting.".into()
+        } else {
+            "Session tree unlocked.".into()
+        });
+        cx.notify();
+    }
+}
+
+/// The drag chip; a multi-selection's label is computed here, once, when the drag starts.
+fn chip(v: &DraggedNodes, ws: &gpui::WeakEntity<Workspace>, cx: &mut App) -> Entity<NodesChip> {
+    let label = if v.label.is_empty() {
+        ws.upgrade()
+            .map(|w| w.read(cx).chip_label(&v.origin))
+            .unwrap_or_default()
+    } else {
+        v.label.clone()
+    };
+    let ws = ws.clone();
+    cx.new(|_| NodesChip { label, ws })
 }
