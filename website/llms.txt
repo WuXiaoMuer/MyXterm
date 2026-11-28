@@ -17,7 +17,7 @@ The full text of the main pages, as one Markdown file: https://myxterm.org/llms-
 - [MobaXterm alternative: comparison](https://myxterm.org/mobaxterm-alternative): MobaXterm runs on Windows. MyXterm is a free, open-source alternative for Mac, Linux and Windows that imports MobaXterm sessions. A sourced comparison.
 - [Termius, SecureCRT, Royal TS, PuTTY and Tabby compared](https://myxterm.org/termius-securecrt-alternative): MyXterm, a free, open-source SSH connection manager, next to Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. Sourced and dated.
 - [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux): A free, open-source SSH client and SSH manager for Mac and Linux: tabs and split panes, SFTP, jump hosts, tunnels, serial consoles, keychain secrets.
-- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website sets no cookies and runs no analytics; its only third-party request is to the GitHub Releases API.
+- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.
 
 ## Docs
 
