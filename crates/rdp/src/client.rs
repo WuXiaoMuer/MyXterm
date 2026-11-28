@@ -55,16 +55,29 @@ fn resolve_engine(
 }
 
 /// The only environment variables the helper inherits (it gets nothing else from the app's environment). Windows
-/// sockets need the system root; the rest is locale/time zone for messages and certificate validity.
-const ENV_ALLOW: &[&str] = &["SYSTEMROOT", "SystemRoot", "WINDIR", "TZ", "LANG", "LC_ALL"];
+/// sockets need the system root; the rest is locale/time zone for messages and certificate validity. Names compare
+/// case-insensitively on Windows (`windir` and `WINDIR` are the same variable there).
+///
+/// Deliberately **not** passed: `SSL_CERT_FILE` / `SSL_CERT_DIR` (and anything else a TLS stack reads). On Linux the
+/// platform verifier would otherwise trust whatever CA file the app's environment names; the helper uses the system
+/// trust store and MyXterm's pins only, so no environment variable can widen what a certificate is trusted for.
+const ENV_ALLOW: &[&str] = &["SYSTEMROOT", "WINDIR", "TZ", "LANG", "LC_ALL"];
 
 fn child_env(
     vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+    case_insensitive: bool,
 ) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
     vars.filter(|(k, _)| {
-        ENV_ALLOW
-            .iter()
-            .any(|a| k.as_os_str() == std::ffi::OsStr::new(a))
+        let Some(k) = k.to_str() else {
+            return false;
+        };
+        ENV_ALLOW.iter().any(|a| {
+            if case_insensitive {
+                k.eq_ignore_ascii_case(a)
+            } else {
+                k == *a
+            }
+        })
     })
     .collect()
 }
@@ -183,7 +196,7 @@ impl Client {
             // A panic message from the protocol code can carry server bytes or the user name: not into the app's log.
             .stderr(Stdio::null())
             .env_clear()
-            .envs(child_env(std::env::vars_os()))
+            .envs(child_env(std::env::vars_os(), cfg!(windows)))
             .spawn()?;
         // Windows: the helper dies with the job when the app's handle closes, also if the app is killed.
         #[cfg(windows)]
@@ -622,11 +635,35 @@ mod tests {
             ("TZ", "UTC"),
         ]
         .map(|(k, v)| (k.into(), v.into()));
-        let kept: Vec<String> = child_env(vars.into_iter())
+        let kept: Vec<String> = child_env(vars.clone().into_iter(), false)
             .into_iter()
             .map(|(k, _)| k.to_string_lossy().into_owned())
             .collect();
         assert_eq!(kept, vec!["SYSTEMROOT", "TZ"]);
+        // The TLS stack's trust overrides never reach the helper.
+        let tls = [
+            ("SSL_CERT_FILE", "/tmp/evil-ca.pem"),
+            ("SSL_CERT_DIR", "/tmp/evil"),
+        ]
+        .map(|(k, v)| (k.into(), v.into()));
+        assert!(child_env(tls.into_iter(), false).is_empty());
+    }
+
+    #[test]
+    fn windows_names_match_whatever_their_case() {
+        let vars = [
+            ("windir", "C:\\Windows"),
+            ("SystemRoot", "C:\\Windows"),
+            ("Path", "x"),
+        ]
+        .map(|(k, v)| (k.into(), v.into()));
+        let kept: Vec<String> = child_env(vars.clone().into_iter(), true)
+            .into_iter()
+            .map(|(k, _)| k.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(kept, vec!["windir", "SystemRoot"]);
+        // Case-sensitive elsewhere.
+        assert!(child_env(vars.into_iter(), false).is_empty());
     }
 
     #[test]

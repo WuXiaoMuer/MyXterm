@@ -166,9 +166,10 @@ fn main() {
             .spawn(move || {
                 let mut stdin = unbuffered_stdin();
                 let mut scratch = Zeroizing::new(Vec::new());
-                // Until EOF or garbage.
+                // Until EOF, garbage, or a queue that stays full: this thread never blocks on the queue, so it
+                // always gets back to reading stdin and sees EOF.
                 while let Ok(Some(c)) = proto::read_command(&mut stdin, &mut scratch) {
-                    if tx.blocking_send(c).is_err() {
+                    if !forward(&tx, c) {
                         break;
                     }
                 }
@@ -426,7 +427,7 @@ async fn connect(
             Drain::Open => {}
             Drain::Gone => return Ok(None),
         }
-        let nonce = new_nonce();
+        let nonce = new_nonce()?;
         let _ = out.event(&Event::NeedPassword { nonce });
         let _ = out.flush();
         let password = match wait_for_password(rx, nonce).await? {
@@ -538,13 +539,51 @@ fn password_free(config: &ironrdp_connector::Config) -> ironrdp_connector::Confi
 }
 
 /// A fresh random nonce for one password request (aws-lc-rs's CSPRNG through rustls).
-fn new_nonce() -> u64 {
+fn new_nonce() -> Result<u64, Fail> {
+    nonce_from(|b| {
+        rustls::crypto::aws_lc_rs::default_provider()
+            .secure_random
+            .fill(b)
+            .map_err(|_| ())
+    })
+}
+
+/// A nonce from `fill`; a failing random source ends the connection (never a predictable nonce such as 0).
+fn nonce_from(fill: impl FnOnce(&mut [u8]) -> Result<(), ()>) -> Result<u64, Fail> {
     let mut b = [0u8; 8];
-    // A failing system RNG leaves zeros: the nonce then only protects less, the order check still applies.
-    let _ = rustls::crypto::aws_lc_rs::default_provider()
-        .secure_random
-        .fill(&mut b);
-    u64::from_le_bytes(b)
+    fill(&mut b).map_err(|()| {
+        (
+            FailKind::Engine,
+            "the system's secure random number generator failed; nothing was sent".to_string(),
+        )
+    })?;
+    Ok(u64::from_le_bytes(b))
+}
+
+/// How long the stdin thread waits for room in a full command queue before it gives up on the session.
+const QUEUE_STALL: Duration = Duration::from_secs(2);
+
+/// Hands one command to the session without ever blocking indefinitely: `false` when the session is gone or the
+/// queue stayed full for [`QUEUE_STALL`] (then the session ends, as if the app had gone away).
+fn forward(tx: &mpsc::Sender<Command>, c: Command) -> bool {
+    forward_within(tx, c, QUEUE_STALL)
+}
+
+fn forward_within(tx: &mpsc::Sender<Command>, mut c: Command, stall: Duration) -> bool {
+    let deadline = std::time::Instant::now() + stall;
+    loop {
+        match tx.try_send(c) {
+            Ok(()) => return true,
+            Err(mpsc::error::TrySendError::Closed(_)) => return false,
+            Err(mpsc::error::TrySendError::Full(back)) => {
+                if std::time::Instant::now() >= deadline {
+                    return false;
+                }
+                c = back;
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+    }
 }
 
 enum Drain {
@@ -1061,6 +1100,43 @@ mod tests {
             domain: String::new(),
             send_password_without_nla: false,
         }
+    }
+
+    #[test]
+    fn a_failing_random_source_ends_the_connection() {
+        assert_eq!(
+            nonce_from(|_| Err(())).map_err(|e| e.0),
+            Err(FailKind::Engine)
+        );
+        assert_eq!(
+            nonce_from(|b| {
+                b.copy_from_slice(&7u64.to_le_bytes());
+                Ok(())
+            })
+            .ok(),
+            Some(7)
+        );
+    }
+
+    #[test]
+    fn a_full_command_queue_never_blocks_the_stdin_thread() {
+        let (tx, _rx) = mpsc::channel::<Command>(1);
+        assert!(forward_within(&tx, Command::ReleaseAll, Duration::ZERO));
+        // Full and nothing draining: gives up (the session ends) instead of blocking.
+        let started = std::time::Instant::now();
+        assert!(!forward_within(
+            &tx,
+            Command::ReleaseAll,
+            Duration::from_millis(50)
+        ));
+        assert!(started.elapsed() < Duration::from_secs(1));
+        // Closed: false at once.
+        drop(_rx);
+        assert!(!forward_within(
+            &tx,
+            Command::ReleaseAll,
+            Duration::from_secs(5)
+        ));
     }
 
     #[test]

@@ -461,6 +461,23 @@ fn engine_exits_when_the_app_goes_away_at_every_connect_stage() {
     );
     drop(s);
 
+    // 2b. A flood of input nobody drains (the connect never reads it), then EOF: the stdin thread must not be
+    //     stuck behind the full queue.
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (mut child, mut stdin) = spawn_raw(request(port, Security::Nla, None));
+    let _held = l.accept().unwrap();
+    let flood: Vec<u8> = (0..1500u16)
+        .flat_map(|i| Command::MouseMove { x: i, y: i }.encode().to_vec())
+        .collect();
+    stdin.write_all(&flood).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    drop(stdin);
+    assert!(
+        exits_within(&mut child, Duration::from_secs(6)),
+        "flooded queue"
+    );
+
     // 3. Waiting for the password (certificate verified, nobody answers).
     let cert = self_signed();
     let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);

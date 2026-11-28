@@ -772,13 +772,17 @@ pub fn read_command(
     r: &mut impl Read,
     scratch: &mut Zeroizing<Vec<u8>>,
 ) -> io::Result<Option<Command>> {
+    use zeroize::Zeroize;
     let Some((tag, len)) = read_header(r)? else {
         return Ok(None);
     };
-    scratch.clear();
+    // Wiped before and after use (not just cleared): a Password frame's bytes never stay in this reused buffer.
+    scratch.zeroize();
     scratch.resize(len, 0);
-    r.read_exact(&mut scratch[..])?;
-    Ok(Some(Command::decode(tag, &scratch[..])?))
+    let read = r.read_exact(&mut scratch[..]);
+    let decoded = read.map(|()| Command::decode(tag, &scratch[..]));
+    scratch.zeroize();
+    Ok(Some(decoded??))
 }
 
 /// Writes one rect: header, then `h` rows of `w * 4` bytes from `rows` (stride `stride` bytes). The caller has
@@ -887,6 +891,24 @@ mod tests {
             let back = Command::decode(tag, &payload).unwrap();
             assert_eq!(format!("{c:?}"), format!("{back:?}"));
         }
+    }
+
+    #[test]
+    fn the_read_buffer_keeps_no_password_bytes() {
+        let pw = Command::Password {
+            nonce: 1,
+            secret: SecretText(Zeroizing::new("tail-of-a-long-password".into())),
+        };
+        let bytes = pw.encode();
+        let mut scratch = Zeroizing::new(Vec::new());
+        let got = read_command(&mut &bytes[..], &mut scratch).unwrap();
+        assert!(matches!(got, Some(Command::Password { .. })));
+        let needle = b"tail-of-a-long-password";
+        assert!(
+            !scratch.windows(needle.len()).any(|w| w == needle),
+            "password bytes left in the buffer"
+        );
+        assert!(scratch.iter().all(|b| *b == 0));
     }
 
     #[test]
