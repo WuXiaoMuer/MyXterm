@@ -88,12 +88,12 @@ def build(j: dict) -> bytes:
 
 def read(data: bytes, password: str = None, device: tuple = None) -> bytes:
     """A reader written from the spec. Returns the payload or raises ValueError(class)."""
-    if len(data) > 64 << 20:
-        raise ValueError("TooLarge")
     if len(data) < 8:
         raise ValueError("Damaged" if MAGIC.startswith(data) else "NotAVault")
     if data[:8] != MAGIC:
         raise ValueError("NotAVault")
+    if len(data) > 64 << 20:
+        raise ValueError("TooLarge")
     if len(data) < 12:
         raise ValueError("Damaged")
     fmt, header_len = struct.unpack_from("<HH", data, 8)

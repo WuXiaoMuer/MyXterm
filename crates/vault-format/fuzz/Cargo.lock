@@ -53,6 +53,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -160,6 +161,7 @@ dependencies = [
  "block-buffer",
  "crypto-common",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -240,9 +242,11 @@ name = "myxterm-vault-format"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "blake2",
  "chacha20poly1305",
  "crc32fast",
  "getrandom 0.3.4",
+ "poly1305",
  "unicode-normalization",
  "zeroize",
 ]
@@ -282,6 +286,7 @@ checksum = "6e2d0073b297041425c7c3df6eb4792d598a15323fe63346852b092eca02904c"
 dependencies = [
  "cpufeatures",
  "universal-hash",
+ "zeroize",
 ]
 
 [[package]]

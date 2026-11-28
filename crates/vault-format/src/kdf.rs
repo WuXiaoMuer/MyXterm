@@ -4,7 +4,7 @@
 use crate::{Error, Key32, MAX_PASSWORD_BYTES, new_key};
 use argon2::{Algorithm, Argon2, Block, Params, Version};
 use std::time::Duration;
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 use zeroize::Zeroizing;
 
 /// Creation floor: memory in KiB (64 MiB, the RFC 9106 low-memory profile).
@@ -23,12 +23,27 @@ pub const CALIBRATION_TARGET: Duration = Duration::from_millis(500);
 pub const CALIBRATION_MAX_T: u32 = 10;
 
 /// Argon2id cost parameters as stored in a password slot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// A value from [`KdfParams::new`], the constants or [`KdfParams::calibrated`] is always at or above the creation
+/// floor. A value read from a file ([`crate::peek`], [`crate::Unlocked::info`]) can be anything up to the ceiling;
+/// [`crate::create`] and [`crate::Unlocked::rekey`] refuse it if it is below the floor.
+#[derive(Debug, Clone, Copy)]
 pub struct KdfParams {
     m_kib: u32,
     t: u32,
     p: u8,
+    /// Set only by the test-only constructor: lets `create`/`rekey` accept below-floor values in tests.
+    test_only: bool,
 }
+
+/// Equality compares the Argon2id parameters only.
+impl PartialEq for KdfParams {
+    fn eq(&self, other: &Self) -> bool {
+        (self.m_kib, self.t, self.p) == (other.m_kib, other.t, other.p)
+    }
+}
+
+impl Eq for KdfParams {}
 
 impl KdfParams {
     /// Default for new vaults: 256 MiB, 3 passes, 1 lane (proposed; see docs/performance/VAULT_KDF.md).
@@ -36,18 +51,20 @@ impl KdfParams {
         m_kib: 256 * 1024,
         t: 3,
         p: 1,
+        test_only: false,
     };
     /// Default on machines with less than 4 GiB of RAM: 64 MiB, 3 passes, 1 lane (the floor).
     pub const LOW_MEMORY: KdfParams = KdfParams {
         m_kib: FLOOR_M_KIB,
         t: FLOOR_T,
         p: 1,
+        test_only: false,
     };
 
     /// Parameters for a new vault or a password change. Refused below the floor (64 MiB, t = 3) or above the
     /// ceiling (1 GiB, t = 16, p = 8).
     pub fn new(m_kib: u32, t: u32, p: u8) -> Result<KdfParams, Error> {
-        let params = KdfParams { m_kib, t, p };
+        let params = KdfParams::from_raw(m_kib, t, p);
         if m_kib < FLOOR_M_KIB || t < FLOOR_T || !params.within(&Limits::default()) {
             return Err(Error::ParamsNotAllowed);
         }
@@ -55,9 +72,15 @@ impl KdfParams {
     }
 
     /// Test-only: any valid Argon2id parameters up to the ceiling, including far below the floor, so tests run fast.
+    /// Only values made here pass the floor check of `create`/`rekey`.
     #[cfg(feature = "insecure-test-hooks")]
     pub fn insecure_for_tests(m_kib: u32, t: u32, p: u8) -> KdfParams {
-        let params = KdfParams { m_kib, t, p };
+        let params = KdfParams {
+            m_kib,
+            t,
+            p,
+            test_only: true,
+        };
         assert!(
             params.within(&Limits::default()),
             "invalid Argon2id parameters"
@@ -74,10 +97,11 @@ impl KdfParams {
         }
     }
 
-    /// Calibration (creation and password change only): keep `m` and `p`, and raise the passes from 3 so that one
-    /// derivation takes at least [`CALIBRATION_TARGET`] on this machine, capped at [`CALIBRATION_MAX_T`].
-    /// `elapsed_at_t3` is the measured time of one derivation with these `m`/`p` and t = 3 (the caller owns the
-    /// clock; see [`kdf_probe`]). Argon2 time is linear in the passes. Never goes below the floor.
+    /// Calibration (creation and password change only): keep `p`, raise `m` to the floor if it is below it, and raise
+    /// the passes from 3 so that one derivation takes at least [`CALIBRATION_TARGET`] on this machine, capped at
+    /// [`CALIBRATION_MAX_T`]. `elapsed_at_t3` is the measured time of one derivation with the resulting `m`/`p` and
+    /// t = 3 (the caller owns the clock; see [`kdf_probe`]). Argon2 time is linear in the passes. The result is never
+    /// below the floor, whatever `self` was (for example parameters read from a weak file).
     pub fn calibrated(self, elapsed_at_t3: Duration) -> KdfParams {
         let target = CALIBRATION_TARGET.as_nanos();
         let base = elapsed_at_t3.as_nanos().max(1);
@@ -85,7 +109,11 @@ impl KdfParams {
         let t = u32::try_from(t)
             .unwrap_or(u32::MAX)
             .clamp(FLOOR_T, CALIBRATION_MAX_T);
-        KdfParams { t, ..self }
+        KdfParams {
+            t,
+            m_kib: self.m_kib.max(FLOOR_M_KIB),
+            ..self
+        }
     }
 
     /// Memory in KiB.
@@ -104,7 +132,8 @@ impl KdfParams {
     }
 
     /// True when the parameters are below the creation floor (a file written elsewhere with weaker settings). Such a
-    /// file opens; the app re-keys it at the floor on the next password entry.
+    /// file opens; the app re-keys it on the next password entry with fresh parameters
+    /// (`KdfParams::for_total_memory(..).calibrated(..)`), never with the file's own.
     pub fn below_floor(&self) -> bool {
         self.m_kib < FLOOR_M_KIB || self.t < FLOOR_T
     }
@@ -119,7 +148,18 @@ impl KdfParams {
     }
 
     pub(crate) fn from_raw(m_kib: u32, t: u32, p: u8) -> KdfParams {
-        KdfParams { m_kib, t, p }
+        KdfParams {
+            m_kib,
+            t,
+            p,
+            test_only: false,
+        }
+    }
+
+    /// May `create`/`rekey` write these parameters? At or above the floor and within the ceiling; below the floor
+    /// only for values from the test-only constructor.
+    pub(crate) fn allowed_for_writing(&self) -> bool {
+        self.within(&Limits::default()) && (!self.below_floor() || self.test_only)
     }
 }
 
@@ -164,6 +204,13 @@ impl Limits {
 pub(crate) fn normalize(password: &str) -> Option<Zeroizing<String>> {
     if password.is_empty() || password.len() > MAX_PASSWORD_BYTES {
         return None;
+    }
+    // Almost every real password is already NFC: copy it as is, without the normalising iterator (whose small
+    // internal buffers are not wiped).
+    if is_nfc_quick(password.chars()) == IsNormalized::Yes {
+        let mut out = Zeroizing::new(String::with_capacity(password.len()));
+        out.push_str(password);
+        return Some(out);
     }
     // NFC expands UTF-8 by at most a factor of 3 (Unicode normalization stability bound).
     let mut out = Zeroizing::new(String::with_capacity(password.len() * 3));

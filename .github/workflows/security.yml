@@ -57,13 +57,21 @@ jobs:
       - name: Build fuzz targets
         working-directory: crates/vault-format/fuzz
         run: RUSTFLAGS="$FUZZ_FLAGS" cargo build --locked --release --target x86_64-unknown-linux-gnu
-      - name: Fuzz the header parser (60 s) and whole-file open (240 s)
+      # The working corpus accumulates across runs (inputs only; seeds stay in git).
+      - name: Restore the fuzz corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: crates/vault-format/fuzz/corpus
+          key: vault-fuzz-corpus-${{ github.run_id }}
+          restore-keys: vault-fuzz-corpus-
+      - name: Fuzz the header parser (60 s), the key-free paths (120 s) and whole-file open (180 s)
         working-directory: crates/vault-format/fuzz
         run: |
           bin=target/x86_64-unknown-linux-gnu/release
-          mkdir -p corpus/peek corpus/open artifacts
+          mkdir -p corpus/peek corpus/device corpus/open artifacts
           "$bin/peek" corpus/peek seeds -max_total_time=60 -rss_limit_mb=512 -artifact_prefix=artifacts/
-          "$bin/open" corpus/open seeds -max_total_time=240 -rss_limit_mb=512 -artifact_prefix=artifacts/
+          "$bin/device" corpus/device seeds -max_total_time=120 -rss_limit_mb=512 -artifact_prefix=artifacts/
+          "$bin/open" corpus/open seeds -max_total_time=180 -rss_limit_mb=512 -artifact_prefix=artifacts/
       - name: Upload reproducers
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -71,3 +79,18 @@ jobs:
           name: vault-fuzz-artifacts
           path: crates/vault-format/fuzz/artifacts/
           retention-days: 14
+
+  # The vault format's full-file vector, rebuilt and read back by the independent Python implementation
+  # (argon2-cffi + libsodium via PyNaCl, hash-pinned wheels).
+  vault-vector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Independent check of tests/vectors/v1.bin
+        run: |
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary=:all: \
+            -r crates/vault-format/tests/vectors/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -I crates/vault-format/tests/vectors/verify_vector.py

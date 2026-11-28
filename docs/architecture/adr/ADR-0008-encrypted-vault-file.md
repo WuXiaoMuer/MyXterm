@@ -77,10 +77,16 @@ encryption". VAULT-002 already planned an opt-in vault file, so the rules and th
   fixes (VAULT-R1 B4, B5).
 
 ## Verification status (2026-11-28)
-- Format crate (phase 1): known-answer tests (RFC 9106 Argon2id, XChaCha20-Poly1305 IETF draft, CRC-32, NFC), the
-  full-file vector rebuilt byte for byte by an independent Python implementation (argon2-cffi, libsodium via PyNaCl),
-  tamper/truncation/rekey tests, a property test and two libFuzzer targets: all run on macOS (M1 Pro). Windows and
-  Linux: CI runs the unit tests; not verified locally.
+- Format crate (phase 1): known-answer tests (RFC 9106 Argon2id, also through the caller-owned-memory path the format
+  uses; XChaCha20-Poly1305 IETF draft; CRC-32; NFC; the normaliser's Unicode version pinned), tamper, truncation and
+  rekey tests, every header bit flipped with the checksum recomputed, a property test and three libFuzzer targets: all
+  run on macOS (M1 Pro). The KDF floor is proven through the public API by a separate package built without the test
+  hooks (`crates/vault-format/floor-check`). Windows and Linux: CI runs the unit tests; not verified locally.
+- Second implementation: `verify_vector.py` (argon2-cffi, libsodium via PyNaCl) rebuilds the full-file vector byte
+  for byte and reads it back. It runs in CI on every push and pull request (security workflow, `vault-vector` job,
+  hash-pinned wheels) and was run by hand on the dev Mac on 2026-11-28.
+- Fuzzing: time-boxed in CI (security workflow, `vault-fuzz` job; the corpus is cached between runs). A longer run is
+  still required before release.
 - KDF timings on the dev Mac: [`docs/performance/VAULT_KDF.md`](../../performance/VAULT_KDF.md). Windows and Linux:
   not measured (CI prints them, non-gating).
 - Not done: everything from phase 2 on (file store, locking, UI, biometrics, migration).

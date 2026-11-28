@@ -613,3 +613,69 @@ fn errors_display_without_secrets() {
     }
     assert!(Error::NewerFormat { format: 9 }.to_string().contains('9'));
 }
+
+/// The associated data, not only the checksum: flip every bit of the header **and recompute the checksum**, then try
+/// the password path and the device path. Nothing may open, and each failure is one of the expected classes.
+#[test]
+fn every_header_bit_flipped_with_a_recomputed_checksum_never_opens() {
+    let (bytes, d1, _) = sample();
+    let n = header_len(&bytes);
+    let allowed = |e: Error| {
+        matches!(
+            e,
+            Error::Damaged
+                | Error::WrongPassword
+                | Error::WrongDeviceKey
+                | Error::NotAVault
+                | Error::NewerFormat { .. }
+                | Error::ParamsOutOfRange
+        )
+    };
+    let mut wrong_password = 0;
+    for i in 0..n {
+        for bit in 0..8 {
+            let mut b = bytes.clone();
+            b[i] ^= 1 << bit;
+            // Recompute the CRC wherever the (possibly edited) header_len points, when it points inside the file.
+            let m = header_len(&b);
+            if (12..=4096).contains(&m) && b.len() >= m + 4 {
+                fix_crc(&mut b);
+            }
+            let e = class(vf::open(&b, PASSWORD));
+            assert!(allowed(e), "byte {i} bit {bit}: {e:?}");
+            if e == Error::WrongPassword {
+                wrong_password += 1;
+            }
+            let e = class(vf::open_with_device_key(&b, &d1));
+            assert!(allowed(e), "byte {i} bit {bit} (device): {e:?}");
+        }
+    }
+    // Slot-bound fields (ids, KDF parameters, salt, nonce, wrapped key) report "wrong password", as documented.
+    assert!(wrong_password > 0);
+}
+
+/// Parameters read back from a file never pass the floor check, even in this test build (only values made by the
+/// test-only constructor do). The same check without the test hooks lives in `floor-check`.
+#[test]
+fn params_read_from_a_file_are_refused_for_writing() {
+    let mut rng = SeqRng(10);
+    let (bytes, mut v) = vf::create(PASSWORD, small(), &mut rng).expect("create");
+    let weak = vf::peek(&bytes).expect("peek").kdf;
+    assert_eq!(
+        vf::create(PASSWORD, weak, &mut rng).err_class(),
+        Error::ParamsNotAllowed
+    );
+    let own = v.info().kdf;
+    assert_eq!(
+        v.rekey("new password", own, PAYLOAD, &mut rng).err_class(),
+        Error::ParamsNotAllowed
+    );
+    assert!(!weak.calibrated(std::time::Duration::ZERO).below_floor());
+}
+
+#[test]
+fn a_large_file_of_another_kind_is_not_a_vault() {
+    let mut other = vec![0u8; MAX_FILE_LEN + 1];
+    other[..4].copy_from_slice(b"PK\x03\x04");
+    assert_eq!(class(vf::open(&other, PASSWORD)), Error::NotAVault);
+}

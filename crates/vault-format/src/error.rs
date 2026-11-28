@@ -15,7 +15,8 @@ pub enum Error {
     /// The file is a vault but is damaged: truncated, header checksum wrong, layout invalid, or the payload does not
     /// authenticate under a key that did unwrap. Offer the backup copy.
     Damaged,
-    /// The header is intact but the master password does not unwrap the data key.
+    /// The header checksum is intact but the master password does not unwrap the data key. An edit of a slot-bound
+    /// header field with a recomputed checksum also lands here, so repeated failures should offer the backup too.
     WrongPassword,
     /// The header is intact but no device slot with this device key's id exists, or the key does not unwrap it.
     WrongDeviceKey,
@@ -29,9 +30,11 @@ pub enum Error {
     ParamsOutOfRange,
     /// The file or the payload is larger than the format allows (64 MiB file).
     TooLarge,
-    /// The file belongs to a different vault (another `vault_id`) than the unlocked one.
+    /// The file belongs to a different vault (another `vault_id`) than the unlocked one. Unauthenticated: read from
+    /// header bytes before any tag check, so it is a hint for the message, never a reason to change stored state.
     OtherVault,
-    /// The file was re-keyed (new data key) after this vault was unlocked; unlock it again.
+    /// The file was re-keyed (new data key) after this vault was unlocked; unlock it again. Unauthenticated, like
+    /// [`Error::OtherVault`].
     StaleKey,
     /// The new master password is empty or longer than [`crate::MAX_PASSWORD_BYTES`] after NFC normalisation.
     InvalidPassword,

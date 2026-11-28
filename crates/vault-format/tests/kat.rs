@@ -1,6 +1,8 @@
-//! Known-answer tests for every primitive the format uses, called the way the format calls them.
+//! Known-answer tests for every primitive the format uses. Argon2id runs both through the crate's allocating entry
+//! point and through `hash_password_into_with_memory` with our own block buffer, which is how the format calls it;
+//! XChaCha20-Poly1305 runs in place with a detached tag, as the format does.
 
-use argon2::{Algorithm, Argon2, AssociatedData, ParamsBuilder, Version};
+use argon2::{Algorithm, Argon2, AssociatedData, Block, ParamsBuilder, Version};
 use chacha20poly1305::{AeadInOut, KeyInit, XChaCha20Poly1305};
 use unicode_normalization::UnicodeNormalization;
 
@@ -35,6 +37,31 @@ fn argon2id_rfc9106_vector() {
             "0d 64 0d f5 8d 78 76 6c 08 c0 37 a3 4a 8b 53 c9 d0 1e f0 45 2d 75 b6 5e b5 25 20 e9 6b 01 e6 59"
         )
     );
+}
+
+const RFC9106_TAG: &str = "0d 64 0d f5 8d 78 76 6c 08 c0 37 a3 4a 8b 53 c9 d0 1e f0 45 2d 75 b6 5e b5 25 20 e9 6b 01 e6 59";
+
+/// The same RFC 9106 vector (p = 4 lanes) through `hash_password_into_with_memory` and a caller-owned block buffer,
+/// the path `kdf::derive` takes.
+#[test]
+fn argon2id_rfc9106_vector_with_own_memory() {
+    let params = ParamsBuilder::new()
+        .m_cost(32)
+        .t_cost(3)
+        .p_cost(4)
+        .data(AssociatedData::new(&[0x04; 12]).expect("ad"))
+        .output_len(32)
+        .build()
+        .expect("params");
+    let blocks_len = params.block_count();
+    let argon = Argon2::new_with_secret(&[0x03; 8], Algorithm::Argon2id, Version::V0x13, params)
+        .expect("argon2");
+    let mut blocks = vec![Block::new(); blocks_len];
+    let mut out = [0u8; 32];
+    argon
+        .hash_password_into_with_memory(&[0x01; 32], &[0x02; 16], &mut out, &mut blocks[..])
+        .expect("hash");
+    assert_eq!(out.to_vec(), hex(RFC9106_TAG));
 }
 
 /// draft-irtf-cfrg-xchacha-03 §A.3.1: AEAD_XChaCha20_Poly1305, encrypted in place with a detached tag (as the
@@ -106,6 +133,19 @@ fn nfc_normalisation() {
     assert_eq!(composed, "caf\u{e9}");
     assert_eq!(composed.as_bytes(), b"caf\xc3\xa9");
     assert_eq!("caf\u{e9}".nfc().collect::<String>(), "caf\u{e9}");
+    // Already-NFC text is reported as such (the fast path that skips the normalising iterator).
+    assert_eq!(
+        unicode_normalization::is_nfc_quick("caf\u{e9}".chars()),
+        unicode_normalization::IsNormalized::Yes
+    );
     // Hangul jamo compose to one syllable.
     assert_eq!("\u{1100}\u{1161}".nfc().collect::<String>(), "\u{ac00}");
+}
+
+/// NFC of code points that are unassigned in one Unicode version can change in a later one, which would lock a user
+/// out. Pin the Unicode version of the normaliser so an update is a deliberate change (re-check the vector, read the
+/// Unicode stability notes) rather than a silent one.
+#[test]
+fn unicode_version_is_pinned() {
+    assert_eq!(unicode_normalization::UNICODE_VERSION, (18, 0, 0));
 }

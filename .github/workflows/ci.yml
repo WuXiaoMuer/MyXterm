@@ -61,6 +61,16 @@ jobs:
         run: cargo nextest run --workspace --locked --no-fail-fast
       - name: Status page is current
         run: cargo xtask status --check
+      - name: Vault KDF floor without test hooks
+        # Run on its own so no other package's dev-dependency turns `insecure-test-hooks` on.
+        env:
+          MYXTERM_REQUIRE_NO_TEST_HOOKS: "1"
+        run: cargo nextest run -p myxterm-vault-format-floor-check --locked
+      - name: No vault test hooks in the app build
+        run: |
+          if cargo tree -p myxterm-desktop -e features --locked | grep -q insecure-test-hooks; then
+            echo "myxterm-desktop pulls in myxterm-vault-format/insecure-test-hooks"; exit 1
+          fi
       - name: Vault KDF timings (informational, never a gate)
         continue-on-error: true
         run: cargo run --profile fast -p vault-kdf --locked -- --quick

@@ -56,6 +56,11 @@ pub const MAX_SLOTS: usize = 4;
 pub const MAX_DEVICE_SLOTS: usize = MAX_SLOTS - 1;
 /// Longest master password in UTF-8 bytes, before and after NFC normalisation.
 pub const MAX_PASSWORD_BYTES: usize = 4096;
+/// True when this build has the `insecure-test-hooks` feature (tests only). The app's build must have it off; a
+/// check in `crates/vault-format/floor-check` and in CI asserts that.
+pub fn insecure_test_hooks_enabled() -> bool {
+    cfg!(feature = "insecure-test-hooks")
+}
 
 const PREAMBLE_LEN: usize = 12;
 const V1_FIXED_LEN: usize = 54;
@@ -382,9 +387,6 @@ struct Parsed<'a> {
 /// material is touched.
 fn parse<'a>(bytes: &'a [u8], limits: &Limits) -> Result<Parsed<'a>, Error> {
     let limits = limits.clamped();
-    if bytes.len() > limits.max_file_len {
-        return Err(Error::TooLarge);
-    }
     if bytes.len() < MAGIC.len() {
         return Err(if MAGIC.starts_with(bytes) {
             Error::Damaged
@@ -392,8 +394,12 @@ fn parse<'a>(bytes: &'a [u8], limits: &Limits) -> Result<Parsed<'a>, Error> {
             Error::NotAVault
         });
     }
+    // The magic first, so a large file of another kind says "not a vault" rather than "too large".
     if &bytes[..MAGIC.len()] != MAGIC {
         return Err(Error::NotAVault);
+    }
+    if bytes.len() > limits.max_file_len {
+        return Err(Error::TooLarge);
     }
     if bytes.len() < PREAMBLE_LEN {
         return Err(Error::Damaged);
@@ -520,6 +526,9 @@ fn encode_file(
 ) -> Result<Vec<u8>, Error> {
     let head = header.encode();
     let header_len = head.len() - 4;
+    if payload.len() > MAX_FILE_LEN {
+        return Err(Error::TooLarge);
+    }
     let payload_len = u32::try_from(payload.len()).map_err(|_| Error::TooLarge)?;
     let min = head.len() + NONCE_LEN + LEN_PREFIX + payload.len() + TAG_LEN;
     let total = min.div_ceil(PAD) * PAD;
@@ -548,6 +557,10 @@ fn new_key_material(
     params: KdfParams,
     rng: &mut dyn Rng,
 ) -> Result<(Key32, Header), Error> {
+    // The floor holds on every write, whatever the caller passes (for example parameters read from a weak file).
+    if !params.allowed_for_writing() {
+        return Err(Error::ParamsNotAllowed);
+    }
     let pw = kdf::normalize(password).ok_or(Error::InvalidPassword)?;
     let mut dk = new_key();
     rng.fill(&mut dk[..])?;
@@ -559,7 +572,8 @@ fn new_key_material(
         key_id,
         generation: 1,
         password: PasswordSlot {
-            params,
+            // As stored in the file: without the test-only marker, so `info().kdf` never passes the floor check.
+            params: KdfParams::from_raw(params.m_kib(), params.t(), params.p()),
             salt,
             nonce,
             wrapped: [0; WRAPPED_LEN],
@@ -679,8 +693,9 @@ impl Unlocked {
         self.header.generation
     }
 
-    /// True when the password slot's KDF parameters are below the creation floor; the caller should
-    /// [`Unlocked::rekey`] with the same password and current parameters.
+    /// True when the password slot's KDF parameters are below the creation floor. The caller then re-keys with the
+    /// same password and **fresh** parameters, `KdfParams::for_total_memory(..).calibrated(..)`, never with
+    /// `info().kdf` (the file's own weak values, which [`Unlocked::rekey`] refuses).
     pub fn kdf_below_floor(&self) -> bool {
         self.header.password.params.below_floor()
     }
@@ -715,6 +730,10 @@ impl Unlocked {
 
     /// Decrypt a file of this vault with the DK (no password, no KDF), whatever its generation. The state is
     /// unchanged. [`Error::OtherVault`] for another vault, [`Error::StaleKey`] after a re-key elsewhere.
+    ///
+    /// Both of those come from header bytes compared **before** any tag check, so anyone who can write the file
+    /// can provoke them. They are hints for the message, never a reason to drop the DK, delete a backup or change
+    /// stored state.
     pub fn read(&self, bytes: &[u8]) -> Result<Payload, Error> {
         let parsed = self.parse_own(bytes)?;
         decrypt_payload(&self.dk, &parsed)
@@ -722,6 +741,9 @@ impl Unlocked {
 
     /// Like [`Unlocked::read`], and on success adopt the file's header (generation and slots), for example after
     /// another process wrote a newer generation.
+    ///
+    /// It also adopts an **older** generation (an authentic older copy: rollback). The caller compares
+    /// [`Unlocked::generation`] before and after and decides; the store layer keeps "last seen generation".
     pub fn reload(&mut self, bytes: &[u8]) -> Result<Payload, Error> {
         let parsed = self.parse_own(bytes)?;
         let payload = decrypt_payload(&self.dk, &parsed)?;
