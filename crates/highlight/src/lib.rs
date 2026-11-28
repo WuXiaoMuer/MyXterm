@@ -155,6 +155,16 @@ impl RuleSet {
         RuleSet::built_in(
             "Network devices",
             &[
+                // Cisco IOS/IOS-XE/NX-OS and Arista EOS syslog mnemonics `%FACILITY-SEVERITY-MNEMONIC`: severities
+                // 0-3 (emergency..error) are errors, 4 a warning; 5-7 (notice..debug) stay plain.
+                (
+                    Role::Error,
+                    r"%[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)?-[0-3]-[A-Z0-9_]+\b",
+                ),
+                (
+                    Role::Warning,
+                    r"%[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)?-4-[A-Z0-9_]+\b",
+                ),
                 (
                     Role::Error,
                     r"(?i)\b(?:administratively down|line protocol is down|notconnect|err-disabled|idle|active\(?[0-9]*\)?\s+0)\b",
@@ -384,6 +394,44 @@ mod tests {
         assert!(down.contains(&("line protocol is down".into(), Role::Error)));
         assert!(
             roles(&h, "Neighbor 192.0.2.1 FULL/DR").contains(&("FULL/DR".into(), Role::Success))
+        );
+    }
+
+    #[test]
+    fn cisco_and_arista_severities_colour_by_level() {
+        let h = Highlighter::new([RuleSet::network()]);
+        let first = |line: &str| roles(&h, line).first().cloned();
+        assert_eq!(
+            first("%LINK-3-UPDOWN: Interface Gi0/1, changed state to down"),
+            Some(("%LINK-3-UPDOWN".into(), Role::Error))
+        );
+        assert_eq!(
+            first("%SYS-2-MALLOCFAIL: Memory allocation of 65536 bytes failed"),
+            Some(("%SYS-2-MALLOCFAIL".into(), Role::Error))
+        );
+        assert_eq!(
+            first("%OSPF-4-ERRRCV: Received invalid packet"),
+            Some(("%OSPF-4-ERRRCV".into(), Role::Warning))
+        );
+        // A sub-facility (`%FAC-SUB-SEV-MNEMONIC`) is read the same way.
+        assert_eq!(
+            first("%STP-SW-3-LOOP: loop detected"),
+            Some(("%STP-SW-3-LOOP".into(), Role::Error))
+        );
+        // Notice (5) and below are not coloured as a whole tag.
+        assert!(
+            !roles(
+                &h,
+                "%LINEPROTO-5-UPDOWN: Line protocol on Interface Vlan10, changed state to up"
+            )
+            .iter()
+            .any(|(t, _)| t.starts_with('%'))
+        );
+        // A percent sign in prose is not a tag.
+        assert!(
+            roles(&h, "CPU at 95% -3- idle")
+                .iter()
+                .all(|(t, _)| !t.starts_with('%'))
         );
     }
 
