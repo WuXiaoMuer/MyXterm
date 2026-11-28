@@ -755,12 +755,43 @@ impl Workspace {
                 cx.notify();
                 return;
             }
-            let view = cx.new(|cx| crate::rdp_view::RdpView::new(entry, window, cx));
+            // Only a session in the sessions file can keep a remembered password (an imported one can't).
+            let saved = self
+                .store
+                .as_ref()
+                .is_some_and(|s| s.get(&entry.id).is_some());
+            let view = cx.new(|cx| crate::rdp_view::RdpView::new(entry, saved, window, cx));
             let sub = cx.subscribe(
                 &view,
                 |ws, _, ev: &crate::rdp_view::RdpEvent, cx| match ev {
                     crate::rdp_view::RdpEvent::OpenInSystemClient(e) => {
                         ws.open_in_system_client(e, cx)
+                    }
+                    crate::rdp_view::RdpEvent::AssignCredential {
+                        session,
+                        credential,
+                        label,
+                    } => {
+                        let result = match ws.store.as_mut() {
+                            Some(store) => {
+                                crate::rdp_view::assign_credential(store, session, credential)
+                            }
+                            None => Err("saved sessions are unavailable".into()),
+                        };
+                        match result {
+                            Ok(()) => {
+                                ws.info = Some(format!(
+                                    "Password remembered as \u{201c}{label}\u{201d} in the {}.",
+                                    crate::credentials_view::store_name()
+                                ))
+                            }
+                            Err(e) => {
+                                ws.banner = Some(format!(
+                                    "The password was saved as \u{201c}{label}\u{201d}, but the session couldn't be updated: {e}. Pick the credential in the session editor."
+                                ))
+                            }
+                        }
+                        cx.notify();
                     }
                 },
             );

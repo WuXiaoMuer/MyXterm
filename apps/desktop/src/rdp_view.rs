@@ -109,6 +109,96 @@ fn stored_pin(host: &str, port: u16) -> Option<[u8; 32]> {
 pub enum RdpEvent {
     /// The user asked for the system client instead (fallback, RDP_EMBED_R1 Q6).
     OpenInSystemClient(Box<Entry>),
+    /// "Remember this password" after a successful NLA sign-in: the credential is already in the OS keychain;
+    /// the workspace assigns it to the saved session (one write of the sessions file, which never holds a secret).
+    AssignCredential {
+        session: String,
+        credential: String,
+        label: String,
+    },
+}
+
+/// What "Remember this password" does with the typed password it holds, for one update from the helper.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum RememberStep {
+    /// NLA sign-in succeeded (certificate verified, CredSSP accepted, connection finalized): store it now.
+    Store,
+    /// The outcome is known and it isn't a successful NLA sign-in: wipe it, store nothing.
+    Discard,
+    /// Still connecting.
+    Wait,
+}
+
+pub(crate) fn remember_step(u: &Update) -> RememberStep {
+    match u {
+        Update::Event(Event::Connected { nla: true, .. }) => RememberStep::Store,
+        Update::Event(Event::Connected { nla: false, .. })
+        | Update::Event(Event::Failed { .. })
+        | Update::Event(Event::Closed { .. })
+        | Update::Event(Event::CertUntrusted(_))
+        | Update::Event(Event::CertChanged { .. })
+        | Update::Exited(_) => RememberStep::Discard,
+        Update::Event(_) => RememberStep::Wait,
+    }
+}
+
+/// Creates the named credential for a remembered RDP password: label "RDP <session>", the typed user name, the
+/// secret in the store's keychain only, scoped to exactly the session's host. Returns (id, label).
+pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
+    store: &mut myxterm_vault::CredentialStore<S>,
+    session_name: &str,
+    host: &str,
+    username: &str,
+    password: &str,
+) -> Result<(String, String), String> {
+    let label: String = format!("RDP {session_name}")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(80)
+        .collect();
+    let mut cred = myxterm_vault::Credential::new(&label, myxterm_vault::Kind::Password);
+    cred.username = (!username.is_empty()).then(|| username.to_string());
+    cred.hosts = vec![host.to_string()];
+    let secret = myxterm_vault::Secret::from_slice(password.as_bytes());
+    let id = store.add(cred, &secret).map_err(|e| e.to_string())?;
+    Ok((id, label))
+}
+
+/// Points saved session `session` at credential `credential`: one update of the sessions file (an id, no secret).
+pub(crate) fn assign_credential(
+    store: &mut myxterm_sessions::Store,
+    session: &str,
+    credential: &str,
+) -> Result<(), String> {
+    let mut e = store
+        .get(session)
+        .cloned()
+        .ok_or_else(|| "the session no longer exists".to_string())?;
+    e.credential = Some(credential.to_string());
+    store.update(e).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// The typed password held for "Remember this password" until the sign-in outcome is known (zeroized on drop).
+pub(crate) struct PendingRemember {
+    pub(crate) username: String,
+    pub(crate) password: Zeroizing<String>,
+}
+
+/// Applies one helper update to a held password: on success `save` gets it (exactly once); on any other outcome it
+/// is wiped and nothing is saved; while connecting it stays held.
+pub(crate) fn settle<R>(
+    pending: &mut Option<PendingRemember>,
+    u: &Update,
+    save: impl FnOnce(PendingRemember) -> R,
+) -> Option<R> {
+    match remember_step(u) {
+        RememberStep::Wait => None,
+        RememberStep::Discard => {
+            *pending = None;
+            None
+        }
+        RememberStep::Store => pending.take().map(save),
+    }
 }
 
 enum Phase {
@@ -147,6 +237,11 @@ pub struct RdpView {
     /// The session's saved credential (label, its user name), used instead of the typed password when ticked.
     credential: Option<(String, String, Option<String>)>,
     use_credential: bool,
+    /// The session is in the sessions file (an imported, unsaved one can't keep a credential).
+    saved: bool,
+    /// "Remember this password in the keychain" (off by default; typed passwords on NLA sessions only).
+    remember: bool,
+    pending_remember: Option<PendingRemember>,
     phase: Phase,
     card_error: Option<String>,
     client: Option<Client>,
@@ -179,7 +274,7 @@ impl Focusable for RdpView {
 }
 
 impl RdpView {
-    pub fn new(entry: &Entry, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
+    pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
         let host = entry.host.trim().to_string();
         let port = entry.port.unwrap_or(RDP_PORT);
         let prod = entry
@@ -225,6 +320,9 @@ impl RdpView {
             user,
             password,
             use_credential: credential.is_some(),
+            saved,
+            remember: false,
+            pending_remember: None,
             credential,
             phase: Phase::Card,
             card_error: None,
@@ -362,6 +460,7 @@ impl RdpView {
     /// Connect pressed (or Reconnect).
     fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.card_error = None;
+        self.pending_remember = None;
         if self.prod && !self.armed {
             self.armed = true;
             self.card_error = Some(format!(
@@ -421,6 +520,13 @@ impl RdpView {
             } else {
                 let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
                 password.push_str(secret.expose());
+                if self.can_remember() && self.remember && !password.is_empty() {
+                    // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
+                    self.pending_remember = Some(PendingRemember {
+                        username: user.clone(),
+                        password: password.clone(),
+                    });
+                }
             }
             if user.is_empty() || password.is_empty() {
                 self.card_error = Some("Type the user name and password.".into());
@@ -471,7 +577,45 @@ impl RdpView {
         cx.notify();
     }
 
+    /// Whether the card offers "Remember this password": a saved session, NLA, typed password.
+    fn can_remember(&self) -> bool {
+        self.saved && !self.tls_only && !(self.use_credential && self.credential.is_some())
+    }
+
+    /// The sign-in outcome for a held password: store it (success) or wipe it (anything else).
+    fn settle_remember(&mut self, u: &Update, cx: &mut Context<Self>) {
+        if self.pending_remember.is_none() {
+            return;
+        }
+        let (name, host) = (self.entry.name.clone(), self.host.clone());
+        let outcome = settle(&mut self.pending_remember, u, |p| {
+            let saved = crate::credentials_view::open_store().and_then(|mut store| {
+                save_rdp_credential(&mut store, &name, &host, &p.username, &p.password)
+            });
+            (saved, p.username.clone())
+        });
+        match outcome {
+            Some((Ok((id, label)), username)) => {
+                self.credential = Some((id.clone(), label.clone(), Some(username)));
+                self.use_credential = true;
+                self.remember = false;
+                cx.emit(RdpEvent::AssignCredential {
+                    session: self.entry.id.clone(),
+                    credential: id,
+                    label,
+                });
+            }
+            Some((Err(e), _)) => {
+                self.card_error = Some(format!(
+                    "Signed in, but the password couldn't be remembered: {e}"
+                ));
+            }
+            None => {}
+        }
+    }
+
     fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.pending_remember = None;
         if let Some(cl) = self.client.take() {
             cl.kill();
         }
@@ -521,6 +665,7 @@ impl RdpView {
         let mut updates = Vec::new();
         cl.poll(&mut updates);
         for u in updates {
+            self.settle_remember(&u, cx);
             match u {
                 Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
                 Update::Event(Event::Connected { width, height, nla }) => {
@@ -973,11 +1118,54 @@ impl RdpView {
                 }
                 None => body = body.child(self.password.clone()),
             }
+            if self.can_remember() {
+                let on = self.remember;
+                body = body.child(
+                    div()
+                        .id("rdp-remember")
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .cursor_pointer()
+                        .text_size(px(size::UI_SECONDARY))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.remember = !this.remember;
+                            cx.notify();
+                        }))
+                        .child(crate::assets::icon(
+                            if on { "check" } else { "key" },
+                            12.0,
+                            color::TEXT_SECONDARY,
+                        ))
+                        .child(format!(
+                            "Remember this password in the {} (after a successful sign-in)",
+                            crate::credentials_view::store_name()
+                        )),
+                );
+            }
+            let stored = if self.use_credential && self.credential.is_some() {
+                "The saved credential's password is released from the keychain for this connection only."
+            } else if self.remember && self.can_remember() {
+                "It is stored in the keychain only if the sign-in succeeds, never in the sessions file."
+            } else {
+                "It is not stored."
+            };
             body = body.child(Self::note(
-                "The password goes only to this computer, inside Network Level Authentication, after its \
-                 certificate is verified. It is not stored.",
+                format!(
+                    "The password goes only to this computer, inside Network Level Authentication, after its \
+                     certificate is verified. {stored}"
+                ),
                 color::TEXT_TERTIARY,
             ));
+            if self.prod {
+                body = body.child(Self::note(
+                    format!(
+                        "PROD: the password is sent to the production host {}.",
+                        self.address()
+                    ),
+                    color::PROD_TEXT,
+                ));
+            }
         }
         if self.entry.desktop.tunnel_via.is_some() {
             body = body.child(Self::note(
@@ -1341,6 +1529,156 @@ mod tests {
         assert!(!is_release_chord(
             &Keystroke::parse("ctrl-alt-space").unwrap()
         ));
+    }
+
+    fn held(pw: &str) -> Option<PendingRemember> {
+        Some(PendingRemember {
+            username: "LAB\\alice".into(),
+            password: Zeroizing::new(pw.into()),
+        })
+    }
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "myxterm-rdp-remember-{}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_remembered_password_is_stored_only_after_a_successful_nla_sign_in() {
+        use myxterm_tlstrust::CertInfo;
+        let cert = CertInfo {
+            subject: String::new(),
+            issuer: String::new(),
+            sans: vec![],
+            not_before: None,
+            not_after: None,
+            sha256: [0; 32],
+            error: String::new(),
+        };
+        let failures: Vec<Vec<Update>> = vec![
+            vec![
+                Update::Event(Event::Stage(Stage::Tls)),
+                Update::Event(Event::CertUntrusted(Box::new(cert.clone()))),
+            ],
+            vec![Update::Event(Event::CertChanged {
+                pinned: [1; 32],
+                presented: Box::new(cert),
+            })],
+            vec![
+                Update::Event(Event::Stage(Stage::Authenticating)),
+                Update::Event(Event::Failed {
+                    kind: myxterm_rdp::FailKind::Authentication,
+                    message: "logon failure".into(),
+                }),
+                // A late success must not store a password that was already wiped.
+                Update::Event(Event::Connected {
+                    width: 800,
+                    height: 600,
+                    nla: true,
+                }),
+            ],
+            vec![Update::Exited(Some("crashed".into()))],
+            vec![Update::Event(Event::Closed {
+                reason: "bye".into(),
+            })],
+            // TLS-only: no NLA, so the server never verified the password.
+            vec![Update::Event(Event::Connected {
+                width: 800,
+                height: 600,
+                nla: false,
+            })],
+        ];
+        for seq in failures {
+            let mut pending = held("s3cret");
+            let mut saves = 0;
+            for u in &seq {
+                settle(&mut pending, u, |_| saves += 1);
+            }
+            assert_eq!(saves, 0, "{seq:?}");
+            assert!(
+                pending.is_none(),
+                "the held password is wiped once the outcome is known"
+            );
+        }
+        // Success: saved exactly once, with the typed user and password; later updates do nothing.
+        let mut pending = held("s3cret");
+        let mut got = Vec::new();
+        for u in [
+            Update::Event(Event::Stage(Stage::Authenticating)),
+            Update::Event(Event::Connected {
+                width: 1024,
+                height: 768,
+                nla: true,
+            }),
+            Update::Event(Event::Closed {
+                reason: String::new(),
+            }),
+        ] {
+            if let Some(p) = settle(&mut pending, &u, |p| {
+                (p.username.clone(), p.password.to_string())
+            }) {
+                got.push(p);
+            }
+        }
+        assert_eq!(got, vec![("LAB\\alice".to_string(), "s3cret".to_string())]);
+        assert!(pending.is_none());
+    }
+
+    #[test]
+    fn a_remembered_password_goes_to_the_keychain_and_never_into_the_sessions_file() {
+        let dir = tmp("vault");
+        let secrets = std::sync::Arc::new(myxterm_vault::MemoryStore::new());
+        let mut vault =
+            myxterm_vault::CredentialStore::load(dir.join("credentials.toml"), secrets.clone())
+                .unwrap();
+        let mut sessions = myxterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
+        let mut e = Entry {
+            name: "win-lab".into(),
+            host: "win01.lab.example".into(),
+            kind: myxterm_sessions::Kind::Rdp,
+            ..Entry::default()
+        };
+        e.desktop.embed = Some(true);
+        let session = sessions.add(e).unwrap();
+
+        let password = "Tr1cky-Pa55w0rd!";
+        let (id, label) = save_rdp_credential(
+            &mut vault,
+            "win-lab",
+            "win01.lab.example",
+            "LAB\\alice",
+            password,
+        )
+        .unwrap();
+        assert_eq!(label, "RDP win-lab");
+        assign_credential(&mut sessions, &session, &id).unwrap();
+
+        let text = std::fs::read_to_string(dir.join("sessions.toml")).unwrap();
+        assert!(!text.contains(password), "{text}");
+        assert!(text.contains(&format!("credential = \"{id}\"")), "{text}");
+        let index = std::fs::read_to_string(dir.join("credentials.toml")).unwrap();
+        assert!(
+            !index.contains(password),
+            "the credential index holds no secret: {index}"
+        );
+        // The secret is in the (keychain) store, released only for the session's host.
+        let rel = vault.release_for_host(&id, "win01.lab.example").unwrap();
+        assert_eq!(rel.secret.expose(), password.as_bytes());
+        assert_eq!(rel.username.as_deref(), Some("LAB\\alice"));
+        assert!(vault.release_for_host(&id, "other.example").is_err());
+        // The next connect finds it through the session.
+        let reloaded = myxterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
+        assert_eq!(
+            reloaded.get(&session).and_then(|e| e.credential.clone()),
+            Some(id)
+        );
+        // Assigning to a session that's gone is an error, not a new entry.
+        assert!(assign_credential(&mut sessions, "s-missing", "c").is_err());
     }
 
     #[test]
