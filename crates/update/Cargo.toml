@@ -1,0 +1,42 @@
+[package]
+name = "myxterm-update"
+version = "0.1.0"
+publish = false
+description = "MyXterm update checker and installer logic: signed metadata (minisign, two keys), schedule, skip/snooze, install kinds, journaled swap, start tracking and rollback"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# The network client. Flatpak builds compile it out (`--no-default-features` on the app): updates come from Flatpak.
+default = ["checker"]
+checker = ["dep:rustls", "dep:rustls-platform-verifier"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+semver = "1"
+sha2 = "0.10"
+# Signature verification only (Ed25519 + BLAKE2b, no dependencies). Never our own crypto (ENGINEERING_RULES §5).
+minisign-verify = "0.3"
+# Key ids for fingerprints (minisign-verify does not expose them).
+base64 = "0.22"
+# RFC 3339 dates in the metadata. Already in the graph (desktop, russh-sftp).
+jiff = { version = "1", default-features = false, features = ["std"] }
+# TLS with the OS trust store, on the aws-lc-rs provider the rest of MyXterm uses (ADR-0007).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"], optional = true }
+rustls-platform-verifier = { version = "0.7", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+# Atomic folder exchange for the swap (renamex_np RENAME_SWAP / renameat2 RENAME_EXCHANGE), safe API. In the graph.
+rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+# The per-user Internet Settings proxy (read only). Already in the graph.
+windows-registry = "0.6"
+
+[dev-dependencies]
+# Signing, for tests only: test keys are generated at test time and never shipped.
+minisign = "0.10"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }
+tempfile = "3"
