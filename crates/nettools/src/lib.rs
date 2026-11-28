@@ -678,7 +678,9 @@ mod tests {
             .unwrap()
             .port();
         let spec = format!("{open},{closed}");
-        let events = collect(|n| port_check("127.0.0.1", &spec, Duration::from_secs(2), n));
+        // Windows answers a refused connect only after its SYN retries (~2 s, even on loopback), so a 2 s timeout
+        // reported the closed port as filtered there (CI windows-latest). The app's default is 3 s.
+        let events = collect(|n| port_check("127.0.0.1", &spec, Duration::from_secs(5), n));
         assert_eq!(
             events.last(),
             Some(&Event::Finished(Outcome::Done)),
