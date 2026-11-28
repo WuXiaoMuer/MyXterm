@@ -427,12 +427,15 @@ fn rdp_file_stem(name: &str) -> String {
 /// Creates `path` (never overwrites; 0600 on Unix) with `content`.
 pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
-        let mut b = std::fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let b = {
             use std::os::unix::fs::DirBuilderExt;
+            let mut b = std::fs::DirBuilder::new();
             b.mode(0o700);
-        }
+            b
+        };
+        #[cfg(not(unix))]
+        let b = std::fs::DirBuilder::new();
         match b.create(parent) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

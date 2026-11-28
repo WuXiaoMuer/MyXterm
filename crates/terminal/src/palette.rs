@@ -67,7 +67,7 @@ impl Palette {
     pub fn light() -> Palette {
         Palette {
             foreground: 0x1E242D,
-            background: 0xFCFCFA,
+            background: 0xF0EFEB,
             cursor: 0x2F5FC4,
             cursor_text: 0xFFFFFF,
             selection: 0xC9D7EE,
@@ -83,13 +83,13 @@ impl Palette {
                 0x8B3CA8, // magenta
                 0x0F6E76, // cyan
                 0x5C6573, // white
-                0x6F7887, // bright black
-                0xD03A40, // bright red
-                0x1C7F3F, // bright green
-                0x9C6600, // bright yellow
-                0x3567CC, // bright blue
-                0x9F4BBD, // bright magenta
-                0x117880, // bright cyan
+                0x646D7B, // bright black
+                0xC4343A, // bright red
+                0x1A7439, // bright green
+                0x8F5D00, // bright yellow
+                0x2F5FC0, // bright blue
+                0x9444B2, // bright magenta
+                0x0F7078, // bright cyan
                 0x3A414C, // bright white
             ],
         }
@@ -326,7 +326,13 @@ mod tests {
 
     #[test]
     fn light_contrast() {
-        check(&Palette::light(), "light", 4.5, 3.0, 3.0);
+        let p = Palette::light();
+        // ENV_COLOUR_R1 §6.5: the softer Light TERMINAL plane (no near-white field for hours).
+        assert_eq!(
+            p.background, 0xF0EFEB,
+            "matches the app's Light TERMINAL plane"
+        );
+        check(&p, "light", 4.5, 3.0, 3.0);
     }
 
     #[test]
