@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="es">
+  <title>Noticias de MyXterm</title>
+  <subtitle>Publicaciones semanales sobre lo que ya funciona en MyXterm.</subtitle>
+  <id>tag:myxterm.org,2026:news-es</id>
+  <link rel="self" type="application/atom+xml" href="https://myxterm.org/es/news.xml"/>
+  <link rel="alternate" type="text/html" href="https://myxterm.org/es/news"/>
+  <updated>2026-11-28T00:00:00Z</updated>
+  <author><name>Pavel Stegnii</name></author>
+  <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>RDP en una pestaña: la primera compilación experimental</title>
+    <id>tag:myxterm.org,2026-11-28:es/news/rdp-in-a-tab</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/rdp-in-a-tab"/>
+    <published>2026-11-28T00:00:00Z</published>
+    <updated>2026-11-28T00:00:00Z</updated>
+    <summary>MyXterm ya puede mostrar un escritorio de Windows en su propia pestaña, junto a las sesiones SSH. Experimental y desactivado por defecto: cómo funciona.</summary>
+    <content type="html">&lt;p&gt;Hasta ahora una sesión RDP se abría en el cliente del sistema (Windows App en macOS, &lt;code&gt;mstsc&lt;/code&gt; en Windows, FreeRDP o Remmina en Linux), y eso sigue siendo lo predeterminado. Ahora el escritorio remoto también puede abrirse &lt;strong&gt;dentro de una pestaña de MyXterm&lt;/strong&gt;, con la misma franja de identidad y las mismas reglas de teclado que un panel SSH.&lt;/p&gt;
+&lt;p&gt;Es experimental. Se activa en &lt;strong&gt;Settings → Remote desktop → &quot;Open RDP sessions in a tab&quot;&lt;/strong&gt;, o por sesión con &lt;strong&gt;&quot;Open in: MyXterm tab&quot;&lt;/strong&gt; en el editor de sesiones.&lt;/p&gt;
+&lt;h2 id=&quot;cómo-funciona&quot;&gt;Cómo funciona&lt;/h2&gt;
+&lt;p&gt;El protocolo lo gestiona &lt;a href=&quot;https://github.com/Devolutions/IronRDP&quot;&gt;IronRDP&lt;/a&gt;, una implementación de código abierto en Rust, en un &lt;strong&gt;proceso auxiliar independiente para cada pestaña&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9c6d93e&quot;&gt;9c6d93e&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/13243c1&quot;&gt;13243c1&lt;/a&gt;). Si un servidor hace fallar ese proceso, solo se pierde esa pestaña. Todo lo que informa el proceso se trata como no confiable, y este termina al cerrarse MyXterm.&lt;/p&gt;
+&lt;p&gt;Solo se redibujan las partes que cambian, nada mientras la pestaña está oculta, y el escritorio sigue el tamaño de la ventana si el servidor lo permite. Un clic le da el teclado; ⌘; (macOS) o Ctrl+Shift+Space lo devuelven. &lt;strong&gt;Ctrl+Alt+Del&lt;/strong&gt; y &lt;strong&gt;Disconnect&lt;/strong&gt; están en la franja.&lt;/p&gt;
+&lt;h2 id=&quot;primero-el-certificado-después-la-contraseña&quot;&gt;Primero el certificado, después la contraseña&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;MyXterm comprueba él mismo el certificado del servidor, con el verificador del cliente FTPS. En la primera conexión se ven el certificado, su huella SHA-256 y por qué no es de confianza, y &lt;strong&gt;todavía no se ha enviado nada&lt;/strong&gt;. Se confía en él para ese host y puerto, y queda fijado. Si después cambia, la conexión se detiene sin excepciones, aunque el nuevo lo firme una autoridad de confianza.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;La contraseña solo se lee tras aceptar el certificado&lt;/strong&gt;, una vez por conexión y solo dentro de Network Level Authentication (NLA).&lt;/li&gt;
+&lt;li&gt;NLA es obligatoria por defecto. Una sesión puede permitir explícitamente TLS sin NLA, y entonces &lt;strong&gt;no se envía ninguna contraseña&lt;/strong&gt;: se inicia sesión en la pantalla de Windows. El antiguo modo «Standard RDP Security» no se ofrece nunca.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&quot;Remember this password in the keychain&quot;&lt;/strong&gt; está desactivado por defecto. Si se marca, la contraseña se guarda tras un inicio de sesión NLA correcto, como credencial solo para ese host. Si el servidor rechaza luego una contraseña guardada, MyXterm vuelve a preguntar; nunca reintenta solo, así que una contraseña caducada no bloquea una cuenta.&lt;/li&gt;
+&lt;li&gt;En producción, Connect requiere una segunda pulsación.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Antes hubo dos rondas de correcciones de seguridad (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a958f58&quot;&gt;a958f58&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/7794d4e&quot;&gt;7794d4e&lt;/a&gt;): se rechazan los bytes enviados en claro antes del cifrado, y una contraseña solo puede llegar a la conexión que la pidió.&lt;/p&gt;
+&lt;h2 id=&quot;qué-se-probó&quot;&gt;Qué se probó&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;En la CI con cada cambio: contra un servidor &lt;strong&gt;xrdp&lt;/strong&gt; real en Linux y contra servidores falsos que intentan rebajar la seguridad.&lt;/li&gt;
+&lt;li&gt;A mano el 28 de noviembre de 2026: desde macOS a &lt;strong&gt;Windows Server 2022&lt;/strong&gt; con NLA. Funcionaron la tarjeta del certificado, el escritorio, el ratón, el teclado, el cambio de tamaño, Ctrl+Alt+Del y Disconnect. Aparecieron dos fallos de teclado que se están corrigiendo: el texto escrito sin tecla física (dictado, algunas herramientas de escritura automática) llegaba como otra letra, y se perdía una tecla en ráfagas rápidas.&lt;/li&gt;
+&lt;li&gt;Sin probar: la pestaña en Windows y Linux, y el coste por fotograma con mucha actividad.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;lo-que-aún-falta&quot;&gt;Lo que aún falta&lt;/h2&gt;
+&lt;p&gt;Portapapeles, unidades e impresoras compartidas, audio, varios monitores, RD Gateway, reconexión automática y RDP por túnel SSH en la pestaña (una sesión tunelizada se abre de momento en el cliente del sistema). Los paquetes &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage y &lt;code&gt;.msi&lt;/code&gt; recibirán el proceso auxiliar después; hasta entonces ofrecen el cliente del sistema.&lt;/p&gt;
+&lt;p&gt;¿Ya se ha probado? Cuéntenos qué funcionó en una &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;incidencia&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <!-- news:end -->
+  <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
+  <!-- devlog:end -->
+</feed>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr">
+  <title>Actualités MyXterm</title>
+  <subtitle>Des articles chaque semaine sur ce qui fonctionne déjà dans MyXterm.</subtitle>
+  <id>tag:myxterm.org,2026:news-fr</id>
+  <link rel="self" type="application/atom+xml" href="https://myxterm.org/fr/news.xml"/>
+  <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news"/>
+  <updated>2026-11-28T00:00:00Z</updated>
+  <author><name>Pavel Stegnii</name></author>
+  <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>RDP dans un onglet : la première version expérimentale</title>
+    <id>tag:myxterm.org,2026-11-28:fr/news/rdp-in-a-tab</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/rdp-in-a-tab"/>
+    <published>2026-11-28T00:00:00Z</published>
+    <updated>2026-11-28T00:00:00Z</updated>
+    <summary>MyXterm peut désormais afficher un bureau Windows dans son propre onglet, à côté de vos sessions SSH. Expérimental et désactivé par défaut.</summary>
+    <content type="html">&lt;p&gt;Jusqu’ici, une session RDP s’ouvrait dans le client du système (Windows App sur macOS, &lt;code&gt;mstsc&lt;/code&gt; sous Windows, FreeRDP ou Remmina sous Linux). C’est toujours le cas par défaut. Nouveau : le bureau distant peut s’ouvrir &lt;strong&gt;dans un onglet MyXterm&lt;/strong&gt;, avec la même bande d’identité et les mêmes règles de clavier qu’un volet SSH.&lt;/p&gt;
+&lt;p&gt;C’est expérimental : activez-le dans &lt;strong&gt;Settings → Remote desktop → &quot;Open RDP sessions in a tab&quot;&lt;/strong&gt;, ou par session avec &lt;strong&gt;&quot;Open in: MyXterm tab&quot;&lt;/strong&gt; dans l’éditeur.&lt;/p&gt;
+&lt;h2 id=&quot;comment-ça-marche&quot;&gt;Comment ça marche&lt;/h2&gt;
+&lt;p&gt;Le protocole RDP est pris en charge par &lt;a href=&quot;https://github.com/Devolutions/IronRDP&quot;&gt;IronRDP&lt;/a&gt;, implémentation open source en Rust, dans un &lt;strong&gt;processus auxiliaire distinct pour chaque onglet&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9c6d93e&quot;&gt;9c6d93e&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/13243c1&quot;&gt;13243c1&lt;/a&gt;). Un serveur qui fait planter ce processus ne coûte que cet onglet. Ce qu’il transmet est traité comme non fiable, et il s’arrête avec MyXterm.&lt;/p&gt;
+&lt;p&gt;Seules les zones modifiées sont redessinées, rien tant que l’onglet est masqué, et le bureau suit la taille de la fenêtre si le serveur le permet. Cliquez dedans pour lui donner le clavier ; ⌘; (macOS) ou Ctrl+Shift+Space le reprend. &lt;strong&gt;Ctrl+Alt+Del&lt;/strong&gt; et &lt;strong&gt;Disconnect&lt;/strong&gt; sont dans la bande.&lt;/p&gt;
+&lt;h2 id=&quot;le-certificat-d-abord-le-mot-de-passe-ensuite&quot;&gt;Le certificat d’abord, le mot de passe ensuite&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;MyXterm vérifie lui-même le certificat du serveur, avec le vérificateur du client FTPS. À la première connexion, vous voyez le certificat, son empreinte SHA-256 et pourquoi il n’est pas approuvé, et &lt;strong&gt;rien n’a encore été envoyé&lt;/strong&gt;. Vous l’approuvez pour cet hôte et ce port, et il est épinglé. S’il change ensuite, c’est un arrêt net, même si le nouveau est signé par une autorité de confiance.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Le mot de passe n’est demandé qu’une fois le certificat accepté&lt;/strong&gt;, une fois par connexion, et uniquement dans l’authentification au niveau du réseau (NLA).&lt;/li&gt;
+&lt;li&gt;La NLA est exigée par défaut. Une session peut autoriser explicitement TLS sans NLA : alors &lt;strong&gt;aucun mot de passe n’est envoyé&lt;/strong&gt; et vous vous connectez sur l’écran d’ouverture de session de Windows. L’ancien mode « Standard RDP Security » n’est jamais proposé.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&quot;Remember this password in the keychain&quot;&lt;/strong&gt; est désactivé par défaut. Coché, il n’enregistre le mot de passe qu’après une connexion NLA réussie, comme identifiant nommé pour cet hôte seul. Si le serveur refuse ensuite un mot de passe enregistré, MyXterm vous le redemande ; il ne réessaie jamais seul, pour qu’un mot de passe périmé ne bloque pas un compte.&lt;/li&gt;
+&lt;li&gt;Une session de production demande un second appui sur Connect.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Deux séries de correctifs de sécurité ont précédé l’intégration (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a958f58&quot;&gt;a958f58&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/7794d4e&quot;&gt;7794d4e&lt;/a&gt;) : les octets en clair avant le chiffrement sont refusés, et un mot de passe ne peut atteindre que la connexion qui l’a demandé.&lt;/p&gt;
+&lt;h2 id=&quot;ce-qui-a-été-testé&quot;&gt;Ce qui a été testé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;En CI à chaque modification : contre un vrai serveur &lt;strong&gt;xrdp&lt;/strong&gt; sous Linux et des serveurs factices qui tentent d’abaisser la sécurité.&lt;/li&gt;
+&lt;li&gt;À la main le 28 novembre 2026 : de macOS vers &lt;strong&gt;Windows Server 2022&lt;/strong&gt; via NLA. Carte du certificat, bureau, souris, clavier, redimensionnement, Ctrl+Alt+Del et Disconnect ont fonctionné. Deux bugs de clavier, en cours de correction : un texte saisi sans touche physique (dictée, outils de saisie automatique) arrivait sous la mauvaise lettre, et une touche se perdait dans une rafale rapide.&lt;/li&gt;
+&lt;li&gt;Pas encore testé : l’onglet sur les bureaux Windows et Linux, et le coût d’une image sur un bureau chargé.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ce-qui-manque-encore&quot;&gt;Ce qui manque encore&lt;/h2&gt;
+&lt;p&gt;Presse-papiers, partage de disques et d’imprimantes, son, plusieurs écrans, RD Gateway, reconnexion automatique, et RDP par un tunnel SSH dans l’onglet (une session tunnelisée s’ouvre pour l’instant dans le client du système). Les paquets &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage et &lt;code&gt;.msi&lt;/code&gt; recevront ensuite le processus auxiliaire ; en attendant, ils proposent le client du système.&lt;/p&gt;
+&lt;p&gt;Essayé ? Dites-nous ce qui a marché dans un &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;ticket&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <!-- news:end -->
+  <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
+  <!-- devlog:end -->
+</feed>

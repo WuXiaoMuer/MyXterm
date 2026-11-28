@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/de/download">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="de_DE">
@@ -30,7 +39,6 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"download": "Download", "download_preview": "Unsignierte Vorschau herunterladen", "download_aria": "{name} herunterladen", "download_preview_aria": "Unsignierte Vorschau {name} herunterladen", "preview_plate": "PREVIEW", "preview_note": "Vorschau-Build (unsigniert, kein Release)", "sha256": "SHA-256 {hash}", "check_failed": "GitHub konnte nicht abgefragt werden.", "open_releases": "GitHub Releases öffnen", "not_released": "Noch nicht veröffentlicht", "see_build": "siehe Build aus dem Quellcode", "card_error": "Die Dateien konnten nicht bei GitHub abgefragt werden. {link}", "card_empty": "Noch kein Vorschau-Build. {link}", "card_empty_formats": "Noch kein Vorschau-Build. Formate bei Veröffentlichung: {formats}. {link}", "build_from_source": "Aus dem Quellcode bauen", "card_missing": "Noch nicht veröffentlicht: {list}.", "nothing_published": "Auf GitHub Releases ist noch nichts veröffentlicht.", "use_build": "Nutzen Sie {link}.", "build_from_source_lower": "den Build aus dem Quellcode", "latest_release": "Neuestes Release: {name}", "release_meta": "({tag}, {date})", "no_stable": "Noch kein stabiles Release.", "newest_preview": "Neuester Vorschau-Build (unsigniert, kein Release): {name}", "release_notes": "Release Notes", "release_fallback": "Release", "rate_limited": "Das API-Limit von GitHub für Ihr Netzwerk ist erreicht; versuchen Sie es in ein paar Minuten erneut.", "api_error": "GitHub hat mit einem Fehler geantwortet ({status}).", "load_failed": "Die Release-Liste konnte nicht geladen werden (offline oder vom Netzwerk blockiert).", "no_fetch": "Dieser Browser kann die Release-Liste nicht lesen. {link}", "list_build_meantime": "Bis dahin: {link}.", "entries_one": "{n} Eintrag auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_few": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_many": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_other": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "release_title_fallback": "Release", "no_files": "Keine Dateien angehängt.", "size_units": "B KB MB GB", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Einwilligung zu Analytics", "consent_text": "Darf diese Website Google Analytics nutzen, um Besuche zu zählen? Dabei werden Cookies gesetzt und Seitenaufrufe an Google gesendet. Ohne Ihre Zustimmung wird nichts geladen.", "consent_privacy": "Datenschutz", "consent_privacy_href": "/de/privacy#analytics", "consent_accept": "Akzeptieren", "consent_decline": "Ablehnen"}</script>
 </head>
 <body>
@@ -40,16 +48,16 @@
       <a class="wordmark" href="/de/">MyXterm</a>
       <nav class="site-nav" aria-label="Hauptnavigation">
         <ul>
-          <li><a href="/docs/" hreflang="en">Doku&nbsp;<span class="en-mark">(engl.)</span></a></li>
+          <li><a href="/de/docs/">Doku</a></li>
           <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
           <li><a href="/de/faq">FAQ</a></li>
-          <li><a href="/news" hreflang="en">News&nbsp;<span class="en-mark">(engl.)</span></a></li>
+          <li><a href="/de/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/download" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/download" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/download" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/download" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/download" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download" aria-current="page">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/docs/" hreflang="en">Doku&nbsp;<span class="en-mark">(engl.)</span></a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/news" hreflang="en">News&nbsp;<span class="en-mark">(engl.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -120,13 +128,13 @@ cargo run --release -p myxterm-desktop</code></pre>
       </div>
       <p data-i18n="fact">Probieren Sie es aus, ohne Ihre eigenen Daten anzufassen. Der Demo-Modus lädt ein fiktives Inventar und speichert nichts:</p>
 <pre><code>MYXTERM_DEMO=1 cargo run -p myxterm-desktop</code></pre>
-      <p data-i18n="fact">Weitere Details (Speicherorte der Daten, Build-Profile, das Entwickler-Gate): <a href="/docs/getting-started" hreflang="en">Getting started&nbsp;<span class="en-mark">(engl.)</span></a>.</p>
+      <p data-i18n="fact">Weitere Details (Speicherorte der Daten, Build-Profile, das Entwickler-Gate): <a href="/de/docs/getting-started">Getting started</a>.</p>
 
       <h2 id="verify">Bevor Sie einem Build vertrauen</h2>
       <ul data-i18n="fact">
         <li>Ein Build, den Sie selbst aus einem geprüften Commit kompilieren, ist heute der einzige, dessen Herkunft Sie verifizieren können.</li>
         <li>Die Update-Metadaten der Releases werden mit einem ed25519-Release-Schlüssel signiert, sobald es Releases gibt (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">Entwurf des Update-Systems</a>). Noch ist kein Signaturschlüssel im Einsatz.</li>
-        <li>Ein Problem gefunden? Lesen Sie, <a href="/docs/security#report" hreflang="en">wie Sie eine Schwachstelle melden&nbsp;<span class="en-mark">(engl.)</span></a>; bitte eröffnen Sie für Sicherheitsprobleme kein öffentliches Issue.</li>
+        <li>Ein Problem gefunden? Lesen Sie, <a href="/de/docs/security#report">wie Sie eine Schwachstelle melden</a>; bitte eröffnen Sie für Sicherheitsprobleme kein öffentliches Issue.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>
     </div>
@@ -139,14 +147,14 @@ cargo run --release -p myxterm-desktop</code></pre>
           <h2 class="footer-h">Website</h2>
           <ul>
             <li><a href="/de/download">Download</a></li>
-            <li><a href="/docs/" hreflang="en">Doku&nbsp;<span class="en-mark">(engl.)</span></a></li>
+            <li><a href="/de/docs/">Doku</a></li>
             <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
             <li><a href="/de/alternatives">Alternativen</a></li>
             <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
             <li><a href="/de/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">News&nbsp;<span class="en-mark">(engl.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Roadmap&nbsp;<span class="en-mark">(engl.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Sicherheit&nbsp;<span class="en-mark">(engl.)</span></a></li>
+            <li><a href="/de/news">News</a></li>
+            <li><a href="/de/docs/roadmap">Roadmap</a></li>
+            <li><a href="/de/docs/security">Sicherheit</a></li>
             <li><a href="/de/privacy">Datenschutz</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -164,8 +172,8 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Sprache">
           <h2 class="footer-h">Sprache</h2>
-          <ul><li><a href="/download" hreflang="en" lang="en">English</a></li><li><a href="/de/download" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/ru/download" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Die Übersetzung wartet noch auf Prüfung. Fehler in der Übersetzung können Sie in einem Issue auf GitHub melden: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/download" hreflang="en" lang="en">English</a></li><li><a href="/de/download" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/download" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Diese Übersetzung hat noch kein Muttersprachler geprüft. Helfen Sie mit, sie auf GitHub zu verbessern: <a href="/de/docs/contributing#translations">So helfen Sie bei der Übersetzung</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/pt-br/download-macos">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download-macos">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download-macos">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download-macos">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download-macos">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download-macos">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download-macos">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download-macos">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download-macos">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="pt_BR">
@@ -33,7 +42,6 @@
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Cliente SSH, cliente SFTP e gerenciador de conexões grátis e de código aberto para Mac (Apple silicon), com abas, túneis e segredos no Keychain.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS", "processorRequirements": "Apple silicon (arm64)", "url": "https://myxterm.org/pt-br/download-macos", "downloadUrl": "https://github.com/adramelech/MyXterm/releases", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"], "keywords": "cliente SSH grátis para Mac, cliente SFTP para Mac, gerenciador SSH para macOS, alternativa ao MobaXterm para Mac"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://myxterm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Baixar", "item": "https://myxterm.org/pt-br/download"}, {"@type": "ListItem", "position": 3, "name": "macOS", "item": "https://myxterm.org/pt-br/download-macos"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Existe MobaXterm para Mac?", "acceptedAnswer": {"@type": "Answer", "text": "O MobaXterm em si é um programa para Windows feito pela Mobatek; em 27/11/2026, o changelog dele indica Wine, PlayOnMac ou CrossOver aos usuários de macOS. O MyXterm é um projeto de código aberto separado, sem vínculo com a Mobatek, que roda nativamente no macOS e consegue importar arquivos de sessão do MobaXterm."}}, {"@type": "Question", "name": "O MyXterm roda em Macs com Intel?", "acceptedAnswer": {"@type": "Answer", "text": "Ainda não há pacote para Intel; os pacotes de prévia são para Apple silicon. Você pode compilá-lo a partir do código-fonte em um Mac com Intel, mas ninguém verificou isso ainda."}}, {"@type": "Question", "name": "Por que o macOS diz que o MyXterm não pode ser aberto?", "acceptedAnswer": {"@type": "Answer", "text": "O Gatekeeper bloqueia aplicativos que não são assinados com um Apple Developer ID e notarizados, e os builds de prévia ainda não são nem uma coisa nem outra. Abra-o uma vez, depois vá em Ajustes do Sistema, Privacidade e Segurança, e clique em Abrir Mesmo Assim. Builds assinados e notarizados estão a caminho."}}, {"@type": "Question", "name": "Qual versão do macOS eu preciso?", "acceptedAnswer": {"@type": "Answer", "text": "O aplicativo declara o macOS 13 Ventura como mínimo, mas até agora só foi executado no macOS 26. Relatos de versões mais antigas são bem-vindos."}}, {"@type": "Question", "name": "Onde o MyXterm guarda minhas senhas no Mac?", "acceptedAnswer": {"@type": "Answer", "text": "No seu chaveiro de login, como itens que não são sincronizados com as Chaves do iCloud. O MyXterm nunca grava uma senha em arquivo."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"download": "Baixar", "download_preview": "Baixar prévia não assinada", "download_aria": "Baixar {name}", "download_preview_aria": "Baixar prévia não assinada {name}", "preview_plate": "PREVIEW", "preview_note": "Build de prévia (não assinado, não é um release)", "sha256": "SHA-256 {hash}", "check_failed": "Não foi possível consultar o GitHub.", "open_releases": "Abrir o GitHub Releases", "not_released": "Ainda não lançado", "see_build": "veja como compilar a partir do código-fonte", "card_error": "Não foi possível consultar os arquivos no GitHub. {link}", "card_empty": "Ainda não há build de prévia. {link}", "card_empty_formats": "Ainda não há build de prévia. Formatos quando lançado: {formats}. {link}", "build_from_source": "Compilar a partir do código-fonte", "card_missing": "Ainda não publicado: {list}.", "nothing_published": "Nada publicado no GitHub Releases ainda.", "use_build": "Use {link}.", "build_from_source_lower": "a compilação a partir do código-fonte", "latest_release": "Último release: {name}", "release_meta": "({tag}, {date})", "no_stable": "Ainda não há release estável.", "newest_preview": "Build de prévia mais recente (não assinado, não é um release): {name}", "release_notes": "notas do release", "release_fallback": "release", "rate_limited": "O limite da API do GitHub para a sua rede foi atingido; tente de novo em alguns minutos.", "api_error": "O GitHub respondeu com um erro ({status}).", "load_failed": "Não foi possível carregar a lista de releases (sem conexão ou bloqueada pela rede).", "no_fetch": "Este navegador não consegue ler a lista de releases. {link}", "list_build_meantime": "{link}, enquanto isso.", "entries_one": "{n} entrada no GitHub Releases, as mais recentes primeiro. Entradas marcadas como PREVIEW são builds de teste não assinados, não releases.", "entries_few": "{n} entradas no GitHub Releases, as mais recentes primeiro. Entradas marcadas como PREVIEW são builds de teste não assinados, não releases.", "entries_many": "{n} entradas no GitHub Releases, as mais recentes primeiro. Entradas marcadas como PREVIEW são builds de teste não assinados, não releases.", "entries_other": "{n} entradas no GitHub Releases, as mais recentes primeiro. Entradas marcadas como PREVIEW são builds de teste não assinados, não releases.", "release_title_fallback": "Release", "no_files": "Nenhum arquivo anexado.", "size_units": "B KB MB GB", "decimal_separator": ",", "date": "{d}/{m}/{y}", "consent_label": "Consentimento para análise", "consent_text": "Este site pode usar o Google Analytics para contar visitas? Ele define cookies e envia visualizações de página ao Google. Nada é carregado a menos que você aceite.", "consent_privacy": "Privacidade", "consent_privacy_href": "/pt-br/privacy#analytics", "consent_accept": "Aceitar", "consent_decline": "Recusar"}</script>
 </head>
 <body>
@@ -43,16 +51,16 @@
       <a class="wordmark" href="/pt-br/">MyXterm</a>
       <nav class="site-nav" aria-label="Principal">
         <ul>
-          <li><a href="/docs/" hreflang="en">Documentação&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+          <li><a href="/pt-br/docs/">Documentação</a></li>
           <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
           <li><a href="/pt-br/faq">Perguntas</a></li>
-          <li><a href="/news" hreflang="en">Novidades&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+          <li><a href="/pt-br/news">Novidades</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/download-macos" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/download-macos" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil)"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/download-macos" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/download-macos" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download-macos" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download-macos" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/download-macos" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/download-macos" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download" aria-current="true">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/docs/" hreflang="en">Documentação&nbsp;<span class="en-mark">(em inglês)</span></a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/news" hreflang="en">Novidades&nbsp;<span class="en-mark">(em inglês)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -148,7 +156,7 @@
 git clone https://github.com/adramelech/MyXterm.git
 cd MyXterm
 cargo run --release -p myxterm-desktop</code></pre>
-      <p data-i18n="fact">Para obter um pacote <code>MyXterm.app</code>, execute <code>cargo build --release -p myxterm-desktop</code> e depois <code>cargo xtask bundle-macos</code>; o aplicativo fica em <code>target/release/MyXterm.app</code>. Um build que você mesmo fez não aciona o Gatekeeper. O <code>--release</code> (LTO fat) demora para compilar; <code>--profile fast</code> é mais rápido para experimentar. Mais: <a href="/docs/getting-started" hreflang="en">Primeiros passos&nbsp;<span class="en-mark">(em inglês)</span></a>.</p>
+      <p data-i18n="fact">Para obter um pacote <code>MyXterm.app</code>, execute <code>cargo build --release -p myxterm-desktop</code> e depois <code>cargo xtask bundle-macos</code>; o aplicativo fica em <code>target/release/MyXterm.app</code>. Um build que você mesmo fez não aciona o Gatekeeper. O <code>--release</code> (LTO fat) demora para compilar; <code>--profile fast</code> é mais rápido para experimentar. Mais: <a href="/pt-br/docs/getting-started">Primeiros passos</a>.</p>
 
       <h2 id="mac">O que muda no Mac</h2>
       <ul data-i18n="fact">
@@ -195,8 +203,8 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul>
         <li><a href="/pt-br/download">Todos os downloads</a>, ou as páginas do <a href="/pt-br/download-windows">Windows</a> e do <a href="/pt-br/download-linux">Linux</a></li>
         <li><a href="/pt-br/mobaxterm-alternative">Como o MyXterm se compara ao MobaXterm</a> e <a href="/pt-br/ssh-client-mac-linux">o MyXterm como cliente SSH para Mac e Linux</a></li>
-        <li><a href="/docs/getting-started" hreflang="en">Primeiros passos: compilar a partir do código-fonte&nbsp;<span class="en-mark">(em inglês)</span></a></li>
-        <li><a href="/docs/security" hreflang="en">Modelo de segurança&nbsp;<span class="en-mark">(em inglês)</span></a> e <a href="/docs/features" hreflang="en">o que já funciona&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+        <li><a href="/pt-br/docs/getting-started">Primeiros passos: compilar a partir do código-fonte</a></li>
+        <li><a href="/pt-br/docs/security">Modelo de segurança</a> e <a href="/pt-br/docs/features">o que já funciona</a></li>
       </ul>
       <script src="/assets/releases.js" defer></script>
     </div>
@@ -209,14 +217,14 @@ cargo run --release -p myxterm-desktop</code></pre>
           <h2 class="footer-h">Site</h2>
           <ul>
             <li><a href="/pt-br/download">Download</a></li>
-            <li><a href="/docs/" hreflang="en">Documentação&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+            <li><a href="/pt-br/docs/">Documentação</a></li>
             <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
             <li><a href="/pt-br/alternatives">Alternativas</a></li>
             <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
             <li><a href="/pt-br/faq">Perguntas</a></li>
-            <li><a href="/news" hreflang="en">Novidades&nbsp;<span class="en-mark">(em inglês)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Roadmap&nbsp;<span class="en-mark">(em inglês)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Segurança&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+            <li><a href="/pt-br/news">Novidades</a></li>
+            <li><a href="/pt-br/docs/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/docs/security">Segurança</a></li>
             <li><a href="/pt-br/privacy">Privacidade</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -234,8 +242,8 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Idioma">
           <h2 class="footer-h">Idioma</h2>
-          <ul><li><a href="/download-macos" hreflang="en" lang="en">English</a></li><li><a href="/pt-br/download-macos" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/download-macos" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Esta tradução ainda não foi revisada. Encontrou um erro? Abra uma issue no GitHub: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/download-macos" hreflang="en" lang="en">English</a></li><li><a href="/de/download-macos" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download-macos" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download-macos" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download-macos" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/download-macos" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-macos" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Esta tradução ainda não foi revisada por um falante nativo. Ajude a melhorá-la no GitHub: <a href="/pt-br/docs/contributing#translations">como ajudar com a tradução</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

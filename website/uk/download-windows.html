@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/uk/download-windows">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download-windows">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download-windows">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download-windows">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download-windows">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download-windows">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download-windows">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download-windows">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download-windows">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="uk_UA">
@@ -33,7 +42,6 @@
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Безкоштовний SSH-клієнт, SFTP-клієнт і менеджер підключень з відкритим кодом для Windows 10 і 11 (x64), з вкладками, тунелями й serial-консолями.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10, Windows 11", "processorRequirements": "x86-64", "url": "https://myxterm.org/uk/download-windows", "downloadUrl": "https://github.com/adramelech/MyXterm/releases", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"], "keywords": "безкоштовний SSH-клієнт для Windows, SFTP-клієнт для Windows, менеджер SSH-підключень, альтернатива PuTTY"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Завантажити", "item": "https://myxterm.org/uk/download"}, {"@type": "ListItem", "position": 3, "name": "Windows", "item": "https://myxterm.org/uk/download-windows"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Чи MyXterm — безкоштовний SSH-клієнт для Windows?", "acceptedAnswer": {"@type": "Answer", "text": "Так. MyXterm безкоштовний і має відкритий код за ліцензією Apache License 2.0, без платної редакції, без ліцензійного ключа й без облікового запису. Він на стадії пре-альфа: зараз є непідписані попередні збірки, а не підписаний реліз."}}, {"@type": "Question", "name": "Чому Windows SmartScreen попереджає про MyXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Бо попередні збірки поки не мають цифрового підпису коду, тож Windows показує «Невідомий видавець» (Unknown publisher). Для попередньої збірки, яку ви звірили з її SHA-256, виберіть «Докладніше» (More info), потім «Усе одно запустити» (Run anyway). Підписані збірки готуються; не вимикайте SmartScreen."}}, {"@type": "Question", "name": "Чи потрібні права адміністратора?", "acceptedAnswer": {"@type": "Answer", "text": "Для портативного .zip — ні: розпакуйте його будь-куди й запустіть myxterm.exe. Пакет .msi встановлюється для всіх користувачів у Program Files, тому Windows запитує дозвіл адміністратора."}}, {"@type": "Question", "name": "Чи може MyXterm імпортувати мої сесії MobaXterm на Windows?", "acceptedAnswer": {"@type": "Answer", "text": "Так. Команда File → Import MobaXterm Sessions читає експорт .mxtsessions або MobaXterm.ini й імпортує SSH-сесії разом з їхніми папками. Збережених паролів вона ніколи не читає. MyXterm не пов’язаний із Mobatek чи MobaXterm."}}, {"@type": "Question", "name": "Де MyXterm зберігає мої паролі на Windows?", "acceptedAnswer": {"@type": "Answer", "text": "У Диспетчері облікових даних Windows, для вашого користувача лише на цьому комп’ютері. MyXterm ніколи не записує пароль у файл."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"download": "Завантажити", "download_preview": "Завантажити непідписану попередню збірку", "download_aria": "Завантажити {name}", "download_preview_aria": "Завантажити непідписану попередню збірку {name}", "preview_plate": "PREVIEW", "preview_note": "Попередня збірка (непідписана, не реліз)", "sha256": "SHA-256 {hash}", "check_failed": "Не вдалося перевірити GitHub.", "open_releases": "Відкрити GitHub Releases", "not_released": "Ще не випущено", "see_build": "див. збирання з вихідного коду", "card_error": "Не вдалося перевірити файли на GitHub. {link}", "card_empty": "Попередньої збірки ще немає. {link}", "card_empty_formats": "Попередньої збірки ще немає. Формати після випуску: {formats}. {link}", "build_from_source": "Зібрати з вихідного коду", "card_missing": "Ще не опубліковано: {list}.", "nothing_published": "На GitHub Releases ще нічого не опубліковано.", "use_build": "Можна {link}.", "build_from_source_lower": "зібрати з вихідного коду", "latest_release": "Останній реліз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабільного релізу ще немає.", "newest_preview": "Найновіша попередня збірка (непідписана, не реліз): {name}", "release_notes": "примітки до релізу", "release_fallback": "реліз", "rate_limited": "Досягнуто ліміту API GitHub для вашої мережі; спробуйте ще раз за кілька хвилин.", "api_error": "GitHub відповів помилкою ({status}).", "load_failed": "Не вдалося завантажити список релізів (немає з’єднання з мережею або доступ заблоковано).", "no_fetch": "Цей браузер не може прочитати список релізів. {link}", "list_build_meantime": "Тим часом: {link}.", "entries_one": "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_few": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_many": "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_other": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "release_title_fallback": "Реліз", "no_files": "Файлів не додано.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
 </head>
 <body>
@@ -43,16 +51,16 @@
       <a class="wordmark" href="/uk/">MyXterm</a>
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
-          <li><a href="/docs/" hreflang="en">Документація&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/uk/docs/">Документація</a></li>
           <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
-          <li><a href="/news" hreflang="en">Новини&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/download-windows" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/download-windows" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/download-windows" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/download-windows" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download-windows" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download-windows" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download-windows" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download-windows" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download" aria-current="true">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/docs/" hreflang="en">Документація&nbsp;<span class="en-mark">(англ.)</span></a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/news" hreflang="en">Новини&nbsp;<span class="en-mark">(англ.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -158,7 +166,7 @@
 <pre><code>git clone https://github.com/adramelech/MyXterm.git
 cd MyXterm
 cargo run --release -p myxterm-desktop</code></pre>
-      <p data-i18n="fact">Програма опиниться в <code>target\release\myxterm.exe</code>. Збирання з <code>--release</code> (fat LTO) повільне; щоб просто спробувати, швидше <code>cargo run --profile fast -p myxterm-desktop</code>. Докладніше: <a href="/docs/getting-started" hreflang="en">Початок роботи&nbsp;<span class="en-mark">(англ.)</span></a>.</p>
+      <p data-i18n="fact">Програма опиниться в <code>target\release\myxterm.exe</code>. Збирання з <code>--release</code> (fat LTO) повільне; щоб просто спробувати, швидше <code>cargo run --profile fast -p myxterm-desktop</code>. Докладніше: <a href="/uk/docs/getting-started">Початок роботи</a>.</p>
 
       <h2 id="windows">Що інакше на Windows</h2>
       <ul data-i18n="fact">
@@ -204,8 +212,8 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul>
         <li><a href="/uk/download">Усі завантаження</a> або сторінки для <a href="/uk/download-macos">macOS</a> і <a href="/uk/download-linux">Linux</a></li>
         <li><a href="/uk/mobaxterm-alternative">Порівняння MyXterm і MobaXterm</a></li>
-        <li><a href="/docs/getting-started" hreflang="en">Початок роботи: збирання з вихідного коду&nbsp;<span class="en-mark">(англ.)</span></a></li>
-        <li><a href="/docs/security" hreflang="en">Модель безпеки&nbsp;<span class="en-mark">(англ.)</span></a> і <a href="/docs/features" hreflang="en">що працює вже сьогодні&nbsp;<span class="en-mark">(англ.)</span></a></li>
+        <li><a href="/uk/docs/getting-started">Початок роботи: збирання з вихідного коду</a></li>
+        <li><a href="/uk/docs/security">Модель безпеки</a> і <a href="/uk/docs/features">що працює вже сьогодні</a></li>
       </ul>
       <script src="/assets/releases.js" defer></script>
     </div>
@@ -218,14 +226,14 @@ cargo run --release -p myxterm-desktop</code></pre>
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
-            <li><a href="/docs/" hreflang="en">Документація&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
             <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
             <li><a href="/uk/alternatives">Альтернативи</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">Новини&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Дорожня карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Безпека&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -243,8 +251,8 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Мова">
           <h2 class="footer-h">Мова</h2>
-          <ul><li><a href="/download-windows" hreflang="en" lang="en">English</a></li><li><a href="/ru/download-windows" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-windows" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
-          <p class="small lang-credits">Переклад ще очікує на перевірку. Про помилку в перекладі можна повідомити в завданні на GitHub: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/download-windows" hreflang="en" lang="en">English</a></li><li><a href="/de/download-windows" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download-windows" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download-windows" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download-windows" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download-windows" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-windows" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

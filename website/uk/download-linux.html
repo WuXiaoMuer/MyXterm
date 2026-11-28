@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/uk/download-linux">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download-linux">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download-linux">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download-linux">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download-linux">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download-linux">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download-linux">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download-linux">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="uk_UA">
@@ -33,7 +42,6 @@
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Безкоштовний SSH-клієнт для Linux з відкритим кодом, а також SFTP-клієнт і менеджер підключень (x64; Wayland або X11, Vulkan), з вкладками, тунелями та serial-консолями.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Linux", "processorRequirements": "x86-64", "url": "https://myxterm.org/uk/download-linux", "downloadUrl": "https://github.com/adramelech/MyXterm/releases", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"], "keywords": "безкоштовний SSH-клієнт для Linux, SFTP-клієнт для Ubuntu, менеджер SSH-підключень для Linux, аналог MobaXterm для Linux"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Завантажити", "item": "https://myxterm.org/uk/download"}, {"@type": "ListItem", "position": 3, "name": "Linux", "item": "https://myxterm.org/uk/download-linux"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Чи є аналог MobaXterm для Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Сам MobaXterm — програма для Windows від Mobatek; станом на 27.11.2026 її список змін радить користувачам Linux Wine, PlayOnMac або CrossOver. MyXterm — окремий проєкт з відкритим кодом, не пов’язаний із Mobatek, який працює в Linux нативно й може імпортувати файли сесій MobaXterm."}}, {"@type": "Question", "name": "Який пакет для Linux обрати?", "acceptedAnswer": {"@type": "Answer", "text": ".deb — для Debian, Ubuntu та похідних від них, .rpm — для Fedora, RHEL і openSUSE, AppImage або .tar.gz — для всіх інших. Пакети є лише для x64."}}, {"@type": "Question", "name": "Чи є MyXterm SFTP-клієнтом для Ubuntu?", "acceptedAnswer": {"@type": "Answer", "text": "Так. На SSH-вкладці панель Files показує файли сервера через те саме підключення, а двопанельний Commander копіює файли між цим комп’ютером і сервером. Встановіть .deb командою sudo apt install ./ та ім’ям файлу."}}, {"@type": "Question", "name": "MyXterm не запускається. Що перевірити?", "acceptedAnswer": {"@type": "Answer", "text": "Що ви працюєте в графічному сеансі Wayland або X11 і що встановлено драйвер Vulkan: vulkaninfo --summary з пакета vulkan-tools має показати ваш GPU. Для AppImage також перевірте, чи доступний FUSE."}}, {"@type": "Question", "name": "Де MyXterm зберігає мої паролі в Linux?", "acceptedAnswer": {"@type": "Answer", "text": "У Secret Service вашого робочого середовища, наприклад GNOME Keyring, KWallet або KeePassXC. Без нього MyXterm не може зберігати паролі; запасного зберігання у файлі немає ніколи."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"download": "Завантажити", "download_preview": "Завантажити непідписану попередню збірку", "download_aria": "Завантажити {name}", "download_preview_aria": "Завантажити непідписану попередню збірку {name}", "preview_plate": "PREVIEW", "preview_note": "Попередня збірка (непідписана, не реліз)", "sha256": "SHA-256 {hash}", "check_failed": "Не вдалося перевірити GitHub.", "open_releases": "Відкрити GitHub Releases", "not_released": "Ще не випущено", "see_build": "див. збирання з вихідного коду", "card_error": "Не вдалося перевірити файли на GitHub. {link}", "card_empty": "Попередньої збірки ще немає. {link}", "card_empty_formats": "Попередньої збірки ще немає. Формати після випуску: {formats}. {link}", "build_from_source": "Зібрати з вихідного коду", "card_missing": "Ще не опубліковано: {list}.", "nothing_published": "На GitHub Releases ще нічого не опубліковано.", "use_build": "Можна {link}.", "build_from_source_lower": "зібрати з вихідного коду", "latest_release": "Останній реліз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабільного релізу ще немає.", "newest_preview": "Найновіша попередня збірка (непідписана, не реліз): {name}", "release_notes": "примітки до релізу", "release_fallback": "реліз", "rate_limited": "Досягнуто ліміту API GitHub для вашої мережі; спробуйте ще раз за кілька хвилин.", "api_error": "GitHub відповів помилкою ({status}).", "load_failed": "Не вдалося завантажити список релізів (немає з’єднання з мережею або доступ заблоковано).", "no_fetch": "Цей браузер не може прочитати список релізів. {link}", "list_build_meantime": "Тим часом: {link}.", "entries_one": "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_few": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_many": "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_other": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "release_title_fallback": "Реліз", "no_files": "Файлів не додано.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
 </head>
 <body>
@@ -43,16 +51,16 @@
       <a class="wordmark" href="/uk/">MyXterm</a>
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
-          <li><a href="/docs/" hreflang="en">Документація&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/uk/docs/">Документація</a></li>
           <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
-          <li><a href="/news" hreflang="en">Новини&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/download-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/download-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/download-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download-linux" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download" aria-current="true">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/docs/" hreflang="en">Документація&nbsp;<span class="en-mark">(англ.)</span></a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/news" hreflang="en">Новини&nbsp;<span class="en-mark">(англ.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -156,7 +164,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 git clone https://github.com/adramelech/MyXterm.git
 cd MyXterm
 cargo run --release -p myxterm-desktop</code></pre>
-      <p data-i18n="fact">В інших дистрибутивах встановіть відповідні пакети для розробки. <code>mold</code>, якщо його встановлено, пришвидшує компонування. <code>--release</code> (fat LTO) збирається повільно; <code>--profile fast</code> швидший, щоб просто спробувати. Докладніше: <a href="/docs/getting-started" hreflang="en">Getting started&nbsp;<span class="en-mark">(англ.)</span></a>.</p>
+      <p data-i18n="fact">В інших дистрибутивах встановіть відповідні пакети для розробки. <code>mold</code>, якщо його встановлено, пришвидшує компонування. <code>--release</code> (fat LTO) збирається повільно; <code>--profile fast</code> швидший, щоб просто спробувати. Докладніше: <a href="/uk/docs/getting-started">Getting started</a>.</p>
 
       <h2 id="linux">Що відрізняється в Linux</h2>
       <ul data-i18n="fact">
@@ -203,8 +211,8 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul>
         <li><a href="/uk/download">Усі завантаження</a> або сторінки для <a href="/uk/download-windows">Windows</a> і <a href="/uk/download-macos">macOS</a></li>
         <li><a href="/uk/mobaxterm-alternative">Порівняння MyXterm і MobaXterm</a> і <a href="/uk/ssh-client-mac-linux">MyXterm як SSH-клієнт для Mac і Linux</a></li>
-        <li><a href="/docs/getting-started" hreflang="en">Початок роботи: збирання з вихідного коду&nbsp;<span class="en-mark">(англ.)</span></a></li>
-        <li><a href="/docs/security" hreflang="en">Модель безпеки&nbsp;<span class="en-mark">(англ.)</span></a> і <a href="/docs/features" hreflang="en">що працює вже сьогодні&nbsp;<span class="en-mark">(англ.)</span></a></li>
+        <li><a href="/uk/docs/getting-started">Початок роботи: збирання з вихідного коду</a></li>
+        <li><a href="/uk/docs/security">Модель безпеки</a> і <a href="/uk/docs/features">що працює вже сьогодні</a></li>
       </ul>
       <script src="/assets/releases.js" defer></script>
     </div>
@@ -217,14 +225,14 @@ cargo run --release -p myxterm-desktop</code></pre>
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
-            <li><a href="/docs/" hreflang="en">Документація&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
             <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
             <li><a href="/uk/alternatives">Альтернативи</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">Новини&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Дорожня карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Безпека&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -242,8 +250,8 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Мова">
           <h2 class="footer-h">Мова</h2>
-          <ul><li><a href="/download-linux" hreflang="en" lang="en">English</a></li><li><a href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-linux" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
-          <p class="small lang-credits">Переклад ще очікує на перевірку. Про помилку в перекладі можна повідомити в завданні на GitHub: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/download-linux" hreflang="en" lang="en">English</a></li><li><a href="/de/download-linux" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download-linux" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download-linux" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-linux" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

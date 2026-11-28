@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/de/mobaxterm-alternative">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/mobaxterm-alternative">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/mobaxterm-alternative">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/mobaxterm-alternative">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/mobaxterm-alternative">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/mobaxterm-alternative">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/mobaxterm-alternative">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/mobaxterm-alternative">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/mobaxterm-alternative">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="de_DE">
@@ -30,7 +39,6 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"consent_label": "Einwilligung zu Analytics", "consent_text": "Darf diese Website Google Analytics nutzen, um Besuche zu zählen? Dabei werden Cookies gesetzt und Seitenaufrufe an Google gesendet. Ohne Ihre Zustimmung wird nichts geladen.", "consent_privacy": "Datenschutz", "consent_privacy_href": "/de/privacy#analytics", "consent_accept": "Akzeptieren", "consent_decline": "Ablehnen"}</script>
 </head>
 <body>
@@ -40,16 +48,16 @@
       <a class="wordmark" href="/de/">MyXterm</a>
       <nav class="site-nav" aria-label="Hauptnavigation">
         <ul>
-          <li><a href="/docs/" hreflang="en">Doku&nbsp;<span class="en-mark">(engl.)</span></a></li>
+          <li><a href="/de/docs/">Doku</a></li>
           <li><a href="/de/mobaxterm-alternative" aria-current="page">Vergleich</a></li>
           <li><a href="/de/faq">FAQ</a></li>
-          <li><a href="/news" hreflang="en">News&nbsp;<span class="en-mark">(engl.)</span></a></li>
+          <li><a href="/de/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/mobaxterm-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/mobaxterm-alternative" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/mobaxterm-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/mobaxterm-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/mobaxterm-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/mobaxterm-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/mobaxterm-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/mobaxterm-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/docs/" hreflang="en">Doku&nbsp;<span class="en-mark">(engl.)</span></a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/news" hreflang="en">News&nbsp;<span class="en-mark">(engl.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -124,7 +132,7 @@
         <li>MyXterm importiert Ihre SSH-Sessions und ihre Ordner; andere Session-Typen werden übersprungen und in der Zusammenfassung gezählt. Ein erneuter Import derselben Datei erzeugt keine Duplikate. Gespeicherte Passwörter werden nie ausgelesen: Hinterlegen Sie Zugangsdaten erneut in MyXterm, wo sie im Schlüsselbund des Betriebssystems landen.</li>
         <li>Markieren Sie Produktiv-Hosts mit der Umgebung PROD, damit sie Identitätsstreifen, Plakette und Bestätigungen bekommen.</li>
       </ol>
-      <p data-i18n="fact" class="small muted">Ein optionaler Import der in MobaXterm gespeicherten Passwörter (mit Ihrem Master-Passwort, direkt in den Schlüsselbund des Betriebssystems) ist <span class="st st-planned">geplant</span> <span class="id">VAULT-103</span>. Siehe <a href="/docs/features" hreflang="en">Funktionsstatus&nbsp;<span class="en-mark">(engl.)</span></a>.</p>
+      <p data-i18n="fact" class="small muted">Ein optionaler Import der in MobaXterm gespeicherten Passwörter (mit Ihrem Master-Passwort, direkt in den Schlüsselbund des Betriebssystems) ist <span class="st st-planned">geplant</span> <span class="id">VAULT-103</span>. Siehe <a href="/de/docs/features">Funktionsstatus</a>.</p>
 
       <p data-i18n="fact"><a href="/de/alternatives">Alle Alternativen im Vergleich</a> · <a href="/de/ssh-client-mac-linux">SSH-Client für Mac und Linux</a> · <a href="/de/termius-securecrt-alternative">Termius, SecureCRT und Royal TS im Vergleich</a> · Kostenloser SSH-Client für <a href="/de/download-macos">Mac</a>, <a href="/de/download-linux">Linux</a> und <a href="/de/download-windows">Windows</a> · <a href="/de/faq">FAQ</a></p>
     </div>
@@ -137,14 +145,14 @@
           <h2 class="footer-h">Website</h2>
           <ul>
             <li><a href="/de/download">Download</a></li>
-            <li><a href="/docs/" hreflang="en">Doku&nbsp;<span class="en-mark">(engl.)</span></a></li>
+            <li><a href="/de/docs/">Doku</a></li>
             <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
             <li><a href="/de/alternatives">Alternativen</a></li>
             <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
             <li><a href="/de/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">News&nbsp;<span class="en-mark">(engl.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Roadmap&nbsp;<span class="en-mark">(engl.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Sicherheit&nbsp;<span class="en-mark">(engl.)</span></a></li>
+            <li><a href="/de/news">News</a></li>
+            <li><a href="/de/docs/roadmap">Roadmap</a></li>
+            <li><a href="/de/docs/security">Sicherheit</a></li>
             <li><a href="/de/privacy">Datenschutz</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -162,8 +170,8 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Sprache">
           <h2 class="footer-h">Sprache</h2>
-          <ul><li><a href="/mobaxterm-alternative" hreflang="en" lang="en">English</a></li><li><a href="/de/mobaxterm-alternative" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/ru/mobaxterm-alternative" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Die Übersetzung wartet noch auf Prüfung. Fehler in der Übersetzung können Sie in einem Issue auf GitHub melden: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/mobaxterm-alternative" hreflang="en" lang="en">English</a></li><li><a href="/de/mobaxterm-alternative" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/mobaxterm-alternative" hreflang="es" lang="es">Español</a></li><li><a href="/fr/mobaxterm-alternative" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/mobaxterm-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/mobaxterm-alternative" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/mobaxterm-alternative" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Diese Übersetzung hat noch kein Muttersprachler geprüft. Helfen Sie mit, sie auf GitHub zu verbessern: <a href="/de/docs/contributing#translations">So helfen Sie bei der Übersetzung</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

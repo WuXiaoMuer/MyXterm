@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/fr/privacy">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/privacy">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/privacy">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/privacy">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/privacy">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/privacy">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/privacy">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/privacy">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/privacy">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="fr_FR">
@@ -30,7 +39,6 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"consent_label": "Consentement à l’analyse d’audience", "consent_text": "Ce site peut-il utiliser Google Analytics pour compter les visites ? Cela dépose des cookies et envoie les pages vues à Google. Rien n’est chargé si vous n’acceptez pas.", "consent_privacy": "Confidentialité", "consent_privacy_href": "/fr/privacy#analytics", "consent_accept": "Accepter", "consent_decline": "Refuser"}</script>
 </head>
 <body>
@@ -40,16 +48,16 @@
       <a class="wordmark" href="/fr/">MyXterm</a>
       <nav class="site-nav" aria-label="Navigation principale">
         <ul>
-          <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/docs/">Docs</a></li>
           <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
           <li><a href="/fr/faq">FAQ</a></li>
-          <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/news">Actualités</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/privacy" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/privacy" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/privacy" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/privacy" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/privacy" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/privacy" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/privacy" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/privacy" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -63,7 +71,7 @@
       <h2 id="site">Ce site</h2>
       <ul data-i18n="fact">
         <li><strong>Rien n’est chargé depuis d’autres sites tant que vous n’avez pas choisi.</strong> Chaque page, feuille de style, image et script est servi depuis <code>myxterm.org</code> même. Les seules exceptions sont la liste des versions de GitHub (voir plus bas) et Google Analytics, qui ne se charge qu’après un clic sur Accepter.</li>
-        <li><strong>En dehors de Google Analytics (seulement si vous l’acceptez), la seule requête vers un tiers</strong> est faite par votre navigateur sur la page de <a href="/fr/download">téléchargement</a>, les pages de téléchargement pour <a href="/fr/download-windows">Windows</a>, <a href="/fr/download-macos">macOS</a> et <a href="/fr/download-linux">Linux</a>, et la page des <a href="/releases" hreflang="en">versions&nbsp;<span class="en-mark">(en anglais)</span></a>&nbsp;: il demande à <code>api.github.com</code> la liste publique des versions de MyXterm. GitHub reçoit cette requête comme n’importe quelle autre (votre adresse IP et les informations de votre navigateur)&nbsp;; aucun cookie ni référent n’est envoyé avec elle. Son traitement par GitHub relève de la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>.</li>
+        <li><strong>En dehors de Google Analytics (seulement si vous l’acceptez), la seule requête vers un tiers</strong> est faite par votre navigateur sur la page de <a href="/fr/download">téléchargement</a>, les pages de téléchargement pour <a href="/fr/download-windows">Windows</a>, <a href="/fr/download-macos">macOS</a> et <a href="/fr/download-linux">Linux</a>, et la page des <a href="/fr/releases">versions</a>&nbsp;: il demande à <code>api.github.com</code> la liste publique des versions de MyXterm. GitHub reçoit cette requête comme n’importe quelle autre (votre adresse IP et les informations de votre navigateur)&nbsp;; aucun cookie ni référent n’est envoyé avec elle. Son traitement par GitHub relève de la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>.</li>
         <li>Ces pages conservent la liste des versions dans le <code>sessionStorage</code> de votre navigateur pendant 10 minutes, pour qu’un rechargement n’interroge pas GitHub à nouveau. Elle ne quitte jamais votre navigateur et disparaît à la fermeture de l’onglet.</li>
         <li>Le site est hébergé sur Cloudflare Pages. Comme tout hébergeur web, Cloudflare traite les requêtes nécessaires pour servir les pages (par exemple l’adresse IP et l’URL demandée). En dehors de Google Analytics, facultatif et décrit ci-dessous, MyXterm n’ajoute aucun outil d’analyse d’audience.</li>
         <li>Les liens vers GitHub (code source, tickets, discussions, fichiers des versions) mènent à github.com, où s’appliquent les règles propres à GitHub.</li>
@@ -97,14 +105,14 @@
           <h2 class="footer-h">Site</h2>
           <ul>
             <li><a href="/fr/download">Télécharger</a></li>
-            <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/docs/">Docs</a></li>
             <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
             <li><a href="/fr/alternatives">Alternatives</a></li>
             <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
             <li><a href="/fr/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Feuille de route&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Sécurité&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/news">Actualités</a></li>
+            <li><a href="/fr/docs/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/docs/security">Sécurité</a></li>
             <li><a href="/fr/privacy">Confidentialité</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -122,8 +130,8 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Langue">
           <h2 class="footer-h">Langue</h2>
-          <ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/fr/privacy" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/ru/privacy" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Traduction en attente de relecture. Vous pouvez signaler une erreur de traduction dans un ticket sur GitHub : <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/de/privacy" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/privacy" hreflang="es" lang="es">Español</a></li><li><a href="/fr/privacy" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/pt-br/privacy" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/privacy" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/privacy" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Cette traduction n’a pas encore été relue par un locuteur natif. Aidez à l’améliorer sur GitHub&nbsp;: <a href="/fr/docs/contributing#translations">comment aider à la traduction</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

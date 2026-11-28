@@ -442,7 +442,7 @@ def language_blocks(chrome, items, current, lang):
     header, footer = chrome
     label = (lang.s("language_label") if lang else "") or i18n.EN["strings"]["language_label"]
     credits = i18n.credits_html(lang) if lang else ""
-    header = i18n.set_markers(header, {"lang-header": i18n.header_switch(items, current)})
+    header = i18n.set_markers(header, {"lang-header": i18n.header_switch(items, current, label)})
     footer = i18n.set_markers(footer, {"lang-footer": i18n.footer_switch(items, current, label, credits)})
     return header, footer
 

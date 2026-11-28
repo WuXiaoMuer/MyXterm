@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/pt-br/termius-securecrt-alternative">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/termius-securecrt-alternative">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="pt_BR">
@@ -32,7 +41,6 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://myxterm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Alternativa ao Termius, SecureCRT e Royal TS", "item": "https://myxterm.org/pt-br/termius-securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "O MyXterm é uma alternativa grátis ao Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Para SSH e SFTP no desktop, sim: o MyXterm é grátis para todos sob Apache-2.0, sem conta e sem plano pago. Ele não tem aplicativos móveis nem sincronização entre dispositivos e está em pré-alfa, então o Termius está mais acabado hoje."}}, {"@type": "Question", "name": "O MyXterm importa minhas sessões do SecureCRT ou do PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. Ele importa sessões do SecureCRT a partir de uma exportação XML ou da pasta Config, e sessões do PuTTY a partir de uma exportação .reg ou da pasta ~/.putty/sessions, com as pastas delas. Senhas salvas nunca são lidas; você adiciona os segredos de novo, e eles vão para o chaveiro do sistema."}}, {"@type": "Question", "name": "O MyXterm substitui o Royal TS ou o Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Ainda não para quem trabalha muito com área de trabalho remota. O MyXterm mantém sessões RDP e VNC na mesma árvore, mas as abre no cliente do sistema; um visualizador embutido está planejado. Ele não tem compartilhamento em equipe. A importação do Royal TS está planejada."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"consent_label": "Consentimento para análise", "consent_text": "Este site pode usar o Google Analytics para contar visitas? Ele define cookies e envia visualizações de página ao Google. Nada é carregado a menos que você aceite.", "consent_privacy": "Privacidade", "consent_privacy_href": "/pt-br/privacy#analytics", "consent_accept": "Aceitar", "consent_decline": "Recusar"}</script>
 </head>
 <body>
@@ -42,16 +50,16 @@
       <a class="wordmark" href="/pt-br/">MyXterm</a>
       <nav class="site-nav" aria-label="Principal">
         <ul>
-          <li><a href="/docs/" hreflang="en">Documentação&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+          <li><a href="/pt-br/docs/">Documentação</a></li>
           <li><a href="/pt-br/mobaxterm-alternative" aria-current="true">Comparação</a></li>
           <li><a href="/pt-br/faq">Perguntas</a></li>
-          <li><a href="/news" hreflang="en">Novidades&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+          <li><a href="/pt-br/news">Novidades</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil)"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/termius-securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/termius-securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/termius-securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/termius-securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/docs/" hreflang="en">Documentação&nbsp;<span class="en-mark">(em inglês)</span></a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/news" hreflang="en">Novidades&nbsp;<span class="en-mark">(em inglês)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -86,7 +94,7 @@
       <ul data-i18n="fact">
         <li><strong>Grátis, sem nada guardado na manga.</strong> Uma edição sob Apache-2.0: sem plano pago, sem limite de conexões, sem chave de licença, sem cadastro. Empresas recebem todos os recursos.</li>
         <li><strong>Os segredos ficam no chaveiro do seu sistema.</strong> Keychain do macOS, Gerenciador de Credenciais do Windows ou o Secret Service do Linux; nunca um arquivo, nunca uma nuvem do MyXterm. Não há telemetria. Opcionalmente, uma credencial pode vir do 1Password, do Bitwarden ou do KeePassXC pelas ferramentas de linha de comando deles.</li>
-        <li><strong>Feito para hosts de produção.</strong> Todo painel remoto tem uma faixa de identidade que não pode ser ocultada (host, saltos, ambiente), produção é marcada como PROD por escrito, uma chave de host alterada bloqueia a conexão e a proteção de colagem fica sempre ativa em PROD. Veja o <a href="/docs/security" hreflang="en">modelo de segurança&nbsp;<span class="en-mark">(em inglês)</span></a>.</li>
+        <li><strong>Feito para hosts de produção.</strong> Todo painel remoto tem uma faixa de identidade que não pode ser ocultada (host, saltos, ambiente), produção é marcada como PROD por escrito, uma chave de host alterada bloqueia a conexão e a proteção de colagem fica sempre ativa em PROD. Veja o <a href="/pt-br/docs/security">modelo de segurança</a>.</li>
         <li><strong>Um gerenciador de conexões para inventários grandes.</strong> Uma árvore de sessões com pastas, tags de ambiente, favoritos e busca, projetada para mais de 10.000 sessões salvas, além de uma paleta de comandos para ir a qualquer host.</li>
         <li><strong>SFTP na mesma conexão.</strong> O painel Files em uma aba SSH reutiliza a conexão dessa aba (sem segundo login) e fica vinculado ao host dela; as transferências usam um arquivo temporário, uma renomeação atômica e uma verificação SHA-256 opcional.</li>
         <li><strong>Um único aplicativo de desktop nativo</strong> para macOS, Windows e Linux, escrito em Rust com interface renderizada pela GPU.</li>
@@ -94,7 +102,7 @@
 
       <h2 id="behind">Onde o MyXterm está atrás hoje</h2>
       <ul data-i18n="fact">
-        <li><strong>Maturidade.</strong> O MyXterm está em pré-alfa: a maioria dos recursos está parcial em relação à especificação (<a href="/docs/features" hreflang="en">status dos recursos&nbsp;<span class="en-mark">(em inglês)</span></a>), os builds são prévias não assinadas, o Windows teve uma verificação manual e o Linux nenhuma, e nenhuma auditoria de segurança humana ou de terceiros foi feita.</li>
+        <li><strong>Maturidade.</strong> O MyXterm está em pré-alfa: a maioria dos recursos está parcial em relação à especificação (<a href="/pt-br/docs/features">status dos recursos</a>), os builds são prévias não assinadas, o Windows teve uma verificação manual e o Linux nenhuma, e nenhuma auditoria de segurança humana ou de terceiros foi feita.</li>
         <li><strong>Sem aplicativos móveis e sem sincronização.</strong> Termius, Royal TS e Remote Desktop Manager listam aplicativos para iOS e Android; o MyXterm é só para desktop e não tem sincronização entre dispositivos nem cofre compartilhado de equipe.</li>
         <li><strong>Área de trabalho remota.</strong> Sessões RDP e VNC ficam na mesma árvore, mas abrem no cliente do sistema (Windows App ou Conexão de Área de Trabalho Remota, Remmina, FreeRDP, Compartilhamento de Tela). Um visualizador embutido está planejado.</li>
         <li><strong>Automação.</strong> O SecureCRT lista scripts; os snippets, macros e scripts de login do MyXterm estão planejados, não construídos.</li>
@@ -140,9 +148,9 @@
       <h2 id="more">Mais</h2>
       <ul>
         <li><a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm para Mac e Linux: a comparação completa</a></li>
-        <li>Uma página por ferramenta: <a href="/pt-br/alternatives">todas as alternativas</a>, incluindo <a href="/termius-alternative" hreflang="en">Termius&nbsp;<span class="en-mark">(em inglês)</span></a>, <a href="/securecrt-alternative" hreflang="en">SecureCRT&nbsp;<span class="en-mark">(em inglês)</span></a>, <a href="/royal-ts-alternative" hreflang="en">Royal TS&nbsp;<span class="en-mark">(em inglês)</span></a>, <a href="/remote-desktop-manager-alternative" hreflang="en">Remote Desktop Manager&nbsp;<span class="en-mark">(em inglês)</span></a>, <a href="/putty-alternative" hreflang="en">PuTTY&nbsp;<span class="en-mark">(em inglês)</span></a>, <a href="/tabby-alternative" hreflang="en">Tabby&nbsp;<span class="en-mark">(em inglês)</span></a> e <a href="/xshell-alternative" hreflang="en">Xshell&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+        <li>Uma página por ferramenta: <a href="/pt-br/alternatives">todas as alternativas</a>, incluindo <a href="/pt-br/termius-alternative">Termius</a>, <a href="/pt-br/securecrt-alternative">SecureCRT</a>, <a href="/pt-br/royal-ts-alternative">Royal TS</a>, <a href="/pt-br/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/pt-br/putty-alternative">PuTTY</a>, <a href="/pt-br/tabby-alternative">Tabby</a> e <a href="/pt-br/xshell-alternative">Xshell</a></li>
         <li>Downloads do cliente SSH grátis para <a href="/pt-br/download-windows">Windows</a>, <a href="/pt-br/download-macos">Mac</a> e <a href="/pt-br/download-linux">Linux</a></li>
-        <li><a href="/docs/features" hreflang="en">O que já funciona, recurso por recurso&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+        <li><a href="/pt-br/docs/features">O que já funciona, recurso por recurso</a></li>
       </ul>
       <p class="updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
     </div>
@@ -155,14 +163,14 @@
           <h2 class="footer-h">Site</h2>
           <ul>
             <li><a href="/pt-br/download">Download</a></li>
-            <li><a href="/docs/" hreflang="en">Documentação&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+            <li><a href="/pt-br/docs/">Documentação</a></li>
             <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
             <li><a href="/pt-br/alternatives">Alternativas</a></li>
             <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
             <li><a href="/pt-br/faq">Perguntas</a></li>
-            <li><a href="/news" hreflang="en">Novidades&nbsp;<span class="en-mark">(em inglês)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Roadmap&nbsp;<span class="en-mark">(em inglês)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Segurança&nbsp;<span class="en-mark">(em inglês)</span></a></li>
+            <li><a href="/pt-br/news">Novidades</a></li>
+            <li><a href="/pt-br/docs/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/docs/security">Segurança</a></li>
             <li><a href="/pt-br/privacy">Privacidade</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -180,8 +188,8 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Idioma">
           <h2 class="footer-h">Idioma</h2>
-          <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/pt-br/termius-securecrt-alternative" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Esta tradução ainda não foi revisada. Encontrou um erro? Abra uma issue no GitHub: <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/de/termius-securecrt-alternative" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/termius-securecrt-alternative" hreflang="es" lang="es">Español</a></li><li><a href="/fr/termius-securecrt-alternative" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/termius-securecrt-alternative" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/termius-securecrt-alternative" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Esta tradução ainda não foi revisada por um falante nativo. Ajude a melhorá-la no GitHub: <a href="/pt-br/docs/contributing#translations">como ajudar com a tradução</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

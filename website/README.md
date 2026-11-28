@@ -290,9 +290,11 @@ Every page of the site exists in every published language: the English pages are
 `scripts/website/i18n.py` writes `website/<lang>/` from them and the catalog `website/i18n/<lang>.toml` (keyed by a
 hash of each English text segment), and `news.py` writes each language's posts, posts block and feed from the
 translated drafts in `scripts/website/news/<lang>/`. `news.py build` runs both, so Cloudflare builds the translated
-pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Russian (`/ru/`) is published
-(indexable, approved by the site owner on 2026-11-28; no native reviewer is listed yet). Only `llms*.txt`, the commit
-lists of the development log and the app's own UI stay English.
+pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Six languages are published:
+German (`/de/`), Spanish (`/es/`), French (`/fr/`), Brazilian Portuguese (`/pt-br/`, hreflang `pt-BR`), Russian
+(`/ru/`) and Ukrainian (`/uk/`), all indexable on the site owner's approval of 2026-11-28; no native reviewer is
+listed for any of them yet. Only `llms*.txt`, the commit lists of the development log and the app's own UI stay
+English.
 
 ```bash
 python3 scripts/website/i18n.py extract            # after editing an English page: new and changed text gets stale_since
@@ -327,10 +329,12 @@ python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py
 - **Markers.** Every English template page carries three blocks (`i18n:alternates`, `i18n:lang-header`,
   `i18n:lang-footer`) that the build fills with hreflang links and the switcher. Keep them when editing the header or
   footer.
-- **Russian keywords:** `website/i18n/ru-keywords.md`; terms: `website/i18n/glossary.ru.md`. Contributor rules:
-  `CONTRIBUTING.md`, "Translating and reviewing the website".
-- After deploy, `curl -sI https://myxterm.org/ru` answers 308 to `/ru/` (seen on the preview deployment). Yandex
-  Webmaster for the Russian pages needs the owner's account.
+- **Keywords and terms per language:** `website/i18n/<lang>-keywords.md` and `website/i18n/glossary.<lang>.md`.
+  Contributor rules: `CONTRIBUTING.md`, "Translating and reviewing the website".
+- **Header language menu:** one `<details class="lang-menu">` for any number of languages (the current language's
+  name, its code on phones); the footer lists every language as plain links.
+- After deploy, `curl -sI https://myxterm.org/ru` answers 308 to `/ru/` (seen on the preview deployment; the same
+  holds for every language folder). Yandex Webmaster for the Russian and Ukrainian pages needs the owner's account.
 
 ## Search and LLM answers (SEO and GEO)
 

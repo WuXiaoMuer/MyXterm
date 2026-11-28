@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/fr/download-linux">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/download-linux">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download-linux">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download-linux">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download-linux">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download-linux">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download-linux">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download-linux">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="fr_FR">
@@ -33,7 +42,6 @@
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MyXterm", "description": "Client SSH gratuit et open source, client SFTP et gestionnaire de connexions pour Linux (x64 ; Wayland ou X11, Vulkan), avec onglets, tunnels et consoles série.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Linux", "processorRequirements": "x86-64", "url": "https://myxterm.org/fr/download-linux", "downloadUrl": "https://github.com/adramelech/MyXterm/releases", "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Pavel Stegnii"}, "sameAs": ["https://github.com/adramelech/MyXterm"], "keywords": "client SSH gratuit pour Linux, client SFTP pour Ubuntu, gestionnaire de connexions SSH pour Linux, alternative à MobaXterm pour Linux"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://myxterm.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Télécharger", "item": "https://myxterm.org/fr/download"}, {"@type": "ListItem", "position": 3, "name": "Linux", "item": "https://myxterm.org/fr/download-linux"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Existe-t-il une alternative à MobaXterm pour Linux ?", "acceptedAnswer": {"@type": "Answer", "text": "MobaXterm est un programme Windows édité par Mobatek ; au 27/11/2026, son journal des modifications oriente les utilisateurs de Linux vers Wine, PlayOnMac ou CrossOver. MyXterm est un projet open source distinct, sans lien avec Mobatek, qui fonctionne nativement sous Linux et peut importer les fichiers de sessions MobaXterm."}}, {"@type": "Question", "name": "Quel paquet Linux choisir ?", "acceptedAnswer": {"@type": "Answer", "text": "Le .deb sous Debian, Ubuntu et leurs dérivées, le .rpm sous Fedora, RHEL et openSUSE, et l’AppImage ou le .tar.gz partout ailleurs. Les paquets sont uniquement pour x64."}}, {"@type": "Question", "name": "MyXterm est-il un client SFTP pour Ubuntu ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Dans un onglet SSH, le dock Files parcourt le serveur par la même connexion, et le Commander à deux panneaux copie entre cet ordinateur et le serveur. Installez le .deb avec sudo apt install ./ suivi du nom du fichier."}}, {"@type": "Question", "name": "MyXterm ne démarre pas. Que vérifier ?", "acceptedAnswer": {"@type": "Answer", "text": "Que vous êtes dans une session de bureau Wayland ou X11 et qu’un pilote Vulkan est installé : vulkaninfo --summary, du paquet vulkan-tools, doit lister votre GPU. Pour l’AppImage, vérifiez aussi que FUSE est disponible."}}, {"@type": "Question", "name": "Où MyXterm conserve-t-il mes mots de passe sous Linux ?", "acceptedAnswer": {"@type": "Answer", "text": "Dans le Secret Service de votre bureau, par exemple GNOME Keyring, KWallet ou KeePassXC. Sans lui, MyXterm ne peut pas enregistrer de mots de passe ; il ne se replie jamais sur un fichier."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"download": "Télécharger", "download_preview": "Télécharger la préversion non signée", "download_aria": "Télécharger {name}", "download_preview_aria": "Télécharger la préversion non signée {name}", "preview_plate": "PREVIEW", "preview_note": "Préversion (non signée, pas une version publiée)", "sha256": "SHA-256 {hash}", "check_failed": "Impossible de consulter GitHub.", "open_releases": "Ouvrir GitHub Releases", "not_released": "Pas encore publié", "see_build": "voir la compilation depuis les sources", "card_error": "Impossible de consulter les fichiers sur GitHub. {link}", "card_empty": "Pas encore de préversion. {link}", "card_empty_formats": "Pas encore de préversion. Formats prévus à la publication : {formats}. {link}", "build_from_source": "Compiler depuis les sources", "card_missing": "Pas encore publié : {list}.", "nothing_published": "Rien n’est encore publié sur GitHub Releases.", "use_build": "Utilisez {link}.", "build_from_source_lower": "la compilation depuis les sources", "latest_release": "Dernière version : {name}", "release_meta": "({tag}, {date})", "no_stable": "Pas encore de version stable.", "newest_preview": "Préversion la plus récente (non signée, pas une version publiée) : {name}", "release_notes": "notes de version", "release_fallback": "version", "rate_limited": "La limite de l’API GitHub pour votre réseau est atteinte ; réessayez dans quelques minutes.", "api_error": "GitHub a répondu par une erreur ({status}).", "load_failed": "Impossible de charger la liste des versions (hors ligne, ou bloquée par le réseau).", "no_fetch": "Ce navigateur ne peut pas lire la liste des versions. {link}", "list_build_meantime": "{link} en attendant.", "entries_one": "{n} entrée sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées.", "entries_few": "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées.", "entries_many": "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées.", "entries_other": "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées.", "release_title_fallback": "Version", "no_files": "Aucun fichier joint.", "size_units": "o Ko Mo Go", "decimal_separator": ",", "date": "{d}/{m}/{y}", "consent_label": "Consentement à l’analyse d’audience", "consent_text": "Ce site peut-il utiliser Google Analytics pour compter les visites ? Cela dépose des cookies et envoie les pages vues à Google. Rien n’est chargé si vous n’acceptez pas.", "consent_privacy": "Confidentialité", "consent_privacy_href": "/fr/privacy#analytics", "consent_accept": "Accepter", "consent_decline": "Refuser"}</script>
 </head>
 <body>
@@ -43,16 +51,16 @@
       <a class="wordmark" href="/fr/">MyXterm</a>
       <nav class="site-nav" aria-label="Navigation principale">
         <ul>
-          <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/docs/">Docs</a></li>
           <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
           <li><a href="/fr/faq">FAQ</a></li>
-          <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/news">Actualités</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/download-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/download-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/download-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/download-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/download-linux" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download" aria-current="true">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -156,7 +164,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 git clone https://github.com/adramelech/MyXterm.git
 cd MyXterm
 cargo run --release -p myxterm-desktop</code></pre>
-      <p data-i18n="fact">Sur les autres distributions, installez les paquets de développement correspondants. <code>mold</code> accélère l’édition de liens s’il est installé. <code>--release</code> (LTO fat) est lent à compiler&nbsp;; <code>--profile fast</code> est plus rapide pour l’essayer. Plus d’informations&nbsp;: <a href="/docs/getting-started" hreflang="en">Prise en main&nbsp;<span class="en-mark">(en anglais)</span></a>.</p>
+      <p data-i18n="fact">Sur les autres distributions, installez les paquets de développement correspondants. <code>mold</code> accélère l’édition de liens s’il est installé. <code>--release</code> (LTO fat) est lent à compiler&nbsp;; <code>--profile fast</code> est plus rapide pour l’essayer. Plus d’informations&nbsp;: <a href="/fr/docs/getting-started">Prise en main</a>.</p>
 
       <h2 id="linux">Ce qui change sous Linux</h2>
       <ul data-i18n="fact">
@@ -203,8 +211,8 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul>
         <li><a href="/fr/download">Tous les téléchargements</a>, ou les pages pour <a href="/fr/download-windows">Windows</a> et <a href="/fr/download-macos">macOS</a></li>
         <li><a href="/fr/mobaxterm-alternative">MyXterm comparé à MobaXterm</a> et <a href="/fr/ssh-client-mac-linux">MyXterm comme client SSH pour Mac et Linux</a></li>
-        <li><a href="/docs/getting-started" hreflang="en">Prise en main&nbsp;: compiler depuis les sources&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-        <li><a href="/docs/security" hreflang="en">Modèle de sécurité&nbsp;<span class="en-mark">(en anglais)</span></a> et <a href="/docs/features" hreflang="en">ce qui fonctionne aujourd’hui&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+        <li><a href="/fr/docs/getting-started">Prise en main&nbsp;: compiler depuis les sources</a></li>
+        <li><a href="/fr/docs/security">Modèle de sécurité</a> et <a href="/fr/docs/features">ce qui fonctionne aujourd’hui</a></li>
       </ul>
       <script src="/assets/releases.js" defer></script>
     </div>
@@ -217,14 +225,14 @@ cargo run --release -p myxterm-desktop</code></pre>
           <h2 class="footer-h">Site</h2>
           <ul>
             <li><a href="/fr/download">Télécharger</a></li>
-            <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/docs/">Docs</a></li>
             <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
             <li><a href="/fr/alternatives">Alternatives</a></li>
             <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
             <li><a href="/fr/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Feuille de route&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Sécurité&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/news">Actualités</a></li>
+            <li><a href="/fr/docs/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/docs/security">Sécurité</a></li>
             <li><a href="/fr/privacy">Confidentialité</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -242,8 +250,8 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Langue">
           <h2 class="footer-h">Langue</h2>
-          <ul><li><a href="/download-linux" hreflang="en" lang="en">English</a></li><li><a href="/fr/download-linux" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Traduction en attente de relecture. Vous pouvez signaler une erreur de traduction dans un ticket sur GitHub : <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/download-linux" hreflang="en" lang="en">English</a></li><li><a href="/de/download-linux" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download-linux" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download-linux" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/pt-br/download-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-linux" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Cette traduction n’a pas encore été relue par un locuteur natif. Aidez à l’améliorer sur GitHub&nbsp;: <a href="/fr/docs/contributing#translations">comment aider à la traduction</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

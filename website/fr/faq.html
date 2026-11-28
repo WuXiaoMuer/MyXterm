@@ -12,7 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/fr/faq">
-  <!-- i18n:alternates:begin --><!-- i18n:alternates:end -->
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/faq">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/faq">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/faq">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/faq">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/faq">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/faq">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/faq">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/faq">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:locale" content="fr_FR">
@@ -31,7 +40,6 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "dateModified": "2026-11-28", "mainEntity": [{"@type": "Question", "name": "MyXterm est-il gratuit ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui, et il le restera pour toujours. MyXterm est open source sous Apache License 2.0. Il n’y a ni édition payante, ni fonction premium, ni clé de licence, ni abonnement, ni publicité. Les entreprises ont toutes les fonctions, y compris celles destinées à l’entreprise."}}, {"@type": "Question", "name": "Sur quelles plateformes fonctionne-t-il ?", "acceptedAnswer": {"@type": "Answer", "text": "macOS, Windows et Linux, sous la forme d’une seule application native. Aujourd’hui, il est développé et utilisé sur macOS avec Apple silicon. Les builds Windows et Linux compilent et passent la CI, mais n’ont pas encore été testés à la main, et les Mac Intel n’ont pas été vérifiés."}}, {"@type": "Question", "name": "Est-il prêt à l’emploi ?", "acceptedAnswer": {"@type": "Answer", "text": "Pas comme produit fini. MyXterm est en pré-alpha. Pas de version signée. Préversions non signées pour certaines plateformes, ou compilation depuis les sources. La plupart des fonctions marchent, mais sont partielles par rapport à leur spécification complète. Ne comptez pas sur des préversions non signées pour le travail en production."}}, {"@type": "Question", "name": "Où le télécharger ?", "acceptedAnswer": {"@type": "Answer", "text": "Depuis la page de téléchargement, qui pointe vers les fichiers sur GitHub Releases. Aujourd’hui, ce sont des préversions non signées pour certaines plateformes ; vous pouvez aussi compiler depuis les sources avec Rust 1.100 via cargo run --release -p myxterm-desktop."}}, {"@type": "Question", "name": "Où sont stockés mes mots de passe et mes clés ?", "acceptedAnswer": {"@type": "Answer", "text": "Uniquement dans le trousseau de votre système d’exploitation : le Trousseau macOS, le Gestionnaire d’identification Windows ou le Secret Service sous Linux. Il n’y a aucun repli en texte clair. En option, un identifiant peut provenir de 1Password, Bitwarden ou KeePassXC via leurs outils en ligne de commande, récupéré seulement quand il le faut et jamais mis en cache."}}, {"@type": "Question", "name": "MyXterm collecte-t-il de la télémétrie ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Il n’y a ni télémétrie, ni compte, ni service cloud, et il fonctionne hors ligne. Une vérification des mises à jour prévue demandera d’abord votre consentement, puis cherchera les nouvelles versions sur GitHub à l’aide de métadonnées signées, sans aucun pistage."}}, {"@type": "Question", "name": "Comment protège-t-il les hôtes de production ?", "acceptedAnswer": {"@type": "Answer", "text": "En signalant la production par un mot et en redemandant confirmation avant les actions risquées. Chaque volet distant a un bandeau d’identité impossible à masquer, avec l’hôte, les rebonds et l’environnement. PROD est signalé par une étiquette texte et un bandeau, pas seulement par une couleur. Les actions risquées sur PROD, comme fermer une session active, écraser ou supprimer un fichier distant, ou se reconnecter, redemandent confirmation et ne se valident jamais par la seule touche Entrée. Une clé d’hôte modifiée bloque net la connexion."}}, {"@type": "Question", "name": "Peut-il importer mes sessions MobaXterm ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. File, Import MobaXterm Sessions lit un export .mxtsessions ou le fichier MobaXterm.ini et importe les sessions SSH avec leurs dossiers. Les autres types de sessions sont ignorés et comptés. Il ne lit jamais les mots de passe enregistrés. Les imports PuTTY, SecureCRT et configuration OpenSSH existent aussi ; Royal TS est prévu. MyXterm n’a aucun lien avec Mobatek ni MobaXterm."}}, {"@type": "Question", "name": "Existe-t-il un MobaXterm pour Mac ou Linux ?", "acceptedAnswer": {"@type": "Answer", "text": "MobaXterm est un programme Windows édité par Mobatek ; au 27/11/2026, son journal des modifications oriente les utilisateurs de macOS et de Linux vers Wine, PlayOnMac ou CrossOver. MyXterm est un projet open source distinct, sans lien avec Mobatek, qui fonctionne nativement sous macOS et Linux comme sous Windows, et peut importer les fichiers de sessions MobaXterm."}}, {"@type": "Question", "name": "Est-ce une alternative à Termius, SecureCRT ou PuTTY ?", "acceptedAnswer": {"@type": "Answer", "text": "Pour le travail sur poste de travail, oui : MyXterm est un client SSH et un gestionnaire de connexions avec SFTP, tunnels et consoles série, gratuit sous Apache-2.0 et sans compte, qui importe les sessions PuTTY et SecureCRT. Il n’a ni applications mobiles ni synchronisation entre appareils, et il est en pré-alpha. La comparaison avec Termius, SecureCRT, Royal TS et d’autres donne les détails et les sources."}}, {"@type": "Question", "name": "Qui le développe ?", "acceptedAnswer": {"@type": "Answer", "text": "Pavel Stegnii développe MyXterm. Aucun audit de sécurité humain ou externe n’a encore été réalisé. Les contributions sont les bienvenues avec une signature DCO ; les questions et les idées vont dans GitHub Discussions."}}]}</script>
-  <meta name="robots" content="noindex">
   <script type="application/json" id="ui-strings">{"consent_label": "Consentement à l’analyse d’audience", "consent_text": "Ce site peut-il utiliser Google Analytics pour compter les visites ? Cela dépose des cookies et envoie les pages vues à Google. Rien n’est chargé si vous n’acceptez pas.", "consent_privacy": "Confidentialité", "consent_privacy_href": "/fr/privacy#analytics", "consent_accept": "Accepter", "consent_decline": "Refuser"}</script>
 </head>
 <body>
@@ -41,16 +49,16 @@
       <a class="wordmark" href="/fr/">MyXterm</a>
       <nav class="site-nav" aria-label="Navigation principale">
         <ul>
-          <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/docs/">Docs</a></li>
           <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
           <li><a href="/fr/faq" aria-current="page">FAQ</a></li>
-          <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+          <li><a href="/fr/news">Actualités</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/faq" hreflang="en" lang="en">English</a><a class="lang-link" href="/ru/faq" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/faq" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/faq" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/faq" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/faq" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/faq" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/faq" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -99,7 +107,7 @@
         <h3 id="who">Qui le développe&nbsp;?</h3>
         <p>Pavel Stegnii développe MyXterm. Aucun audit de sécurité humain ou externe n’a encore été réalisé. Les contributions sont les bienvenues avec une signature DCO&nbsp;; les questions et les idées vont dans <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>.</p>
       </section></div>
-      <p><a href="/fr/download">Télécharger</a> · <a href="/fr/mobaxterm-alternative">MyXterm ou MobaXterm</a> · <a href="/docs/security" hreflang="en">Modèle de sécurité&nbsp;<span class="en-mark">(en anglais)</span></a></p>
+      <p><a href="/fr/download">Télécharger</a> · <a href="/fr/mobaxterm-alternative">MyXterm ou MobaXterm</a> · <a href="/fr/docs/security">Modèle de sécurité</a></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -110,14 +118,14 @@
           <h2 class="footer-h">Site</h2>
           <ul>
             <li><a href="/fr/download">Télécharger</a></li>
-            <li><a href="/docs/" hreflang="en">Docs&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/docs/">Docs</a></li>
             <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
             <li><a href="/fr/alternatives">Alternatives</a></li>
             <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
             <li><a href="/fr/faq">FAQ</a></li>
-            <li><a href="/news" hreflang="en">Actualités&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Feuille de route&nbsp;<span class="en-mark">(en anglais)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Sécurité&nbsp;<span class="en-mark">(en anglais)</span></a></li>
+            <li><a href="/fr/news">Actualités</a></li>
+            <li><a href="/fr/docs/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/docs/security">Sécurité</a></li>
             <li><a href="/fr/privacy">Confidentialité</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -135,8 +143,8 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Langue">
           <h2 class="footer-h">Langue</h2>
-          <ul><li><a href="/faq" hreflang="en" lang="en">English</a></li><li><a href="/fr/faq" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/ru/faq" hreflang="ru" lang="ru">Русский</a></li></ul>
-          <p class="small lang-credits">Traduction en attente de relecture. Vous pouvez signaler une erreur de traduction dans un ticket sur GitHub : <a href="https://github.com/adramelech/MyXterm/issues">Issues</a></p>
+          <ul><li><a href="/faq" hreflang="en" lang="en">English</a></li><li><a href="/de/faq" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/faq" hreflang="es" lang="es">Español</a></li><li><a href="/fr/faq" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/pt-br/faq" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/faq" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/faq" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Cette traduction n’a pas encore été relue par un locuteur natif. Aidez à l’améliorer sur GitHub&nbsp;: <a href="/fr/docs/contributing#translations">comment aider à la traduction</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>

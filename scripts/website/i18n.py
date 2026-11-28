@@ -987,7 +987,8 @@ class PageRender:
     def check_terms(self, seg, tgt):
         errs = []
         for term in self.lang.config.get("keep", []):
-            if term in plain(seg.canon) and term not in plain(tgt):
+            # German compounds hyphenate names ("Royal-TS-Alternative"): that still keeps the name
+            if term in plain(seg.canon) and term not in plain(tgt) and term not in plain(tgt).replace("-", " "):
                 errs.append(f"keeps no {term!r} (protected term)")
         for pattern in self.lang.config.get("banned", []):
             if re.search(pattern, plain(tgt), re.I):
@@ -1063,10 +1064,19 @@ def switcher_items(page_id, current, langs, rendered):
     return items if len(items) > 1 else []
 
 
-def header_switch(items, current):
+def header_switch(items, current, label=None):
+    """The header's language menu: one <details> whatever the number of languages, so the header fits at 375 px.
+    The summary shows the current language (its code on phones); the list has every other language."""
+    if not items:
+        return ""
+    names = {c: n for c, n, _ in items}
+    label = label or EN["strings"]["language_label"]
     links = [f'<a class="lang-link" href="{esc_attr(h)}" hreflang="{c}" lang="{c}">{esc_text(n)}</a>'
              for c, n, h in items if c != current]
-    return "".join(links)
+    return (f'<details class="lang-menu"><summary aria-label="{esc_attr(label)}: {esc_attr(names.get(current, current))}">'
+            f'<span class="lang-name" lang="{current}">{esc_text(names.get(current, current))}</span>'
+            f'<span class="lang-code" aria-hidden="true">{esc_text(current.upper())}</span></summary>'
+            f'<nav aria-label="{esc_attr(label)}">{"".join(links)}</nav></details>')
 
 
 def footer_switch(items, current, label, credits=""):
@@ -1225,7 +1235,7 @@ def render_page(template, ctx, langs, share):
     items = switcher_items(template.id, lang.code, langs, ctx.rendered)
     blocks = {
         "alternates": alternates_html(cluster(template.id, langs, ctx.rendered)) if lang.indexable else "",
-        "lang-header": header_switch(items, lang.code),
+        "lang-header": header_switch(items, lang.code, lang.s("language_label") or None),
         "lang-footer": footer_switch(items, lang.code, lang.s("language_label") or EN["strings"]["language_label"],
                                      credits_html(lang)),
     }
@@ -1594,7 +1604,7 @@ def check_problems(today, site=None):
     problems += stale_problems(plan.langs, today)
     for path, text in plan.files.items():
         rel = path.relative_to(site).as_posix()
-        if rel.split("/", 1)[0] in plan.rendered and rel.split("/", 1)[-1] == "news.html":
+        if rel.split("/", 1)[0] in {folder_of(c) for c in plan.rendered} and rel.split("/", 1)[-1] == "news.html":
             continue  # news.py adds the posts block: `news.py check` compares this file
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             problems.append(f"{path.relative_to(site.parent)} is out of date; run python3 scripts/website/news.py build")
