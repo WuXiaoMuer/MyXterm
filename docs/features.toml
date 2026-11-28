@@ -1589,10 +1589,23 @@ id = "PROTO-006"
 name = "FTP/FTPS as a Files back end"
 area = "protocols"
 tier = "P2"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.4"
+notes = "2026-11-28 (FTP_COMMANDER_R1 step 3, slice 1, ADR-0007): crates/ftp protocol core only, no UI/app wiring and no RemoteFs trait yet. Own tokio + rustls (aws-lc-rs) client: one checked command builder (CR/LF/NUL refused, IAC doubled on raw connections, LIST never takes an argument), private control socket with one writer (source test), RFC 959 reply parser with 4 KiB line / 512-line caps and read timeouts, FEAT -> Features -> R1 Caps, MLSD (allow-listed facts, exact times) and CWD + bare LIST fallback (UNIX + DOS, approximate times), raw-byte names with non-UTF-8 flag, EPSV first / PASV with the reported IP ignored (opt-in flag) / IPv6 EPSV only, explicit FTPS with mandatory PBSZ 0 + PROT P (no downgrade, no CCC), platform verifier, untrusted-certificate details + SHA-256 pin per host:port, changed pin = hard stop, data TLS on the control session's config with certificate equality, PASS/ACCT redaction, fixed anonymous@, TCP keepalive (no NOOP timer), streamed RETR/STOR with 256 KiB buffers. Tests: unit tests + in-process mock server (plain, PASV bogus IP, IPv6, LIST fallback, CR/LF refusal, AUTH TLS/PROT refused, self-signed card, pin, changed pin, CA name check, data-cert mismatch, session reuse required). Not done: acc 1-2 integrity layer and B6 card, 4 second login (M11), 7 Commander UI, real-server fixtures (vsftpd/ProFTPD/pure-ftpd/IIS: not verified), fuzz target, Windows/Linux (not verified), binary-size delta."
+acceptance = '''
+1. Names with CR, LF or NUL are refused locally and nothing is sent; 0xFF is doubled on non-UTF-8 connections; no LIST line ever carries an argument (MLSD <abs path>, or CWD <abs path> + bare LIST); folders named -R, -la and with a leading space list correctly (R1 B1, B2, acc 11-12). [all]
+2. PASV: the data connection goes to the control peer's IP whatever address the reply names, unless the per-session opt-in is set; EPSV is tried first; an IPv6 control connection uses EPSV only; no active mode (R1 B3, acc 13). [all]
+3. Explicit FTPS: AUTH TLS, PBSZ 0 or PROT P refused = connection fails with no unencrypted fallback and no password sent where avoidable; CCC never sent; TLS >= 1.2 with the platform verifier; data connections reuse the control TLS session and must present the same certificate (R1 B4, acc 14-15, 17). [all]
+4. Untrusted certificate: typed error with subject, SANs, validity and SHA-256; a pin for host:port accepts exactly that certificate; a changed certificate is a hard stop showing both fingerprints (R1 Q2, acc 16). [all]
+5. Plain FTP only as an explicit stored mode, labelled unencrypted everywhere, first-connect card before PASS (R1 Q3, acc 26). [all]
+6. Listings: MLSD facts from the allow-list only, exact times; LIST (UNIX, DOS) times approximate and "newer only" disabled; unparseable lines counted; names with / \ NUL rejected; 4 KiB lines, 100k entries then truncated; non-UTF-8 names listed escaped with actions disabled (R1 M6, M7, Q6, acc 22-24). [all]
+7. PASS/ACCT never in any log, trace, error, session file or export (canary test); anonymous sends anonymous@ (m1, m2, acc 25). [all]
+8. Transfers streamed with bounded buffers; random 0 B / 1 B / 1 MiB files identical after a round trip; SHA-256 label only with HASH/XSHA256, else size (acc 18). [all]
+9. Real-server fixtures in Linux CI: vsftpd (require_ssl_reuse=YES), ProFTPD, pure-ftpd, one Windows-style server; TLS version recorded (R1 §6). [linux]
+10. Idle FTP session: no timer wakeups from the crate (OS TCP keepalive only); cargo deny green, no native-tls/openssl-sys, binary-size delta recorded (M12, acc 27-28). [all]
+'''
 
 [[feature]]
 id = "PROTO-007"
