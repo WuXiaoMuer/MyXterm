@@ -11,7 +11,10 @@
 //!   security (NLA / TLS only), keyboard state, and the band. PROD: Connect needs a second press; closing asks.
 //! - **Keyboard** (Q4): *released* until a click in the desktop or Enter; *captured* then: every key goes to the
 //!   remote (an app-level keystroke interceptor runs before the keymap) except the release chord
-//!   ([`RELEASE_CHORD`]) and the OS's own (⌘Q, ⌘Tab, ⌘H, ⌘M on macOS). Focus loss releases every key.
+//!   ([`RELEASE_CHORD`]) and the OS's own (⌘Q, ⌘Tab, ⌘H, ⌘M on macOS). Focus loss releases every key. Text keys
+//!   are left to the OS text-input system and what it commits is sent as Unicode (the pane is an
+//!   [`EntityInputHandler`]), so synthetic typing, IME, dead keys, dictation and the character viewer type the
+//!   right characters; key-ups recover a named key's press the platform dropped (`myxterm_rdp::input`).
 //! - **Drawing**: the framebuffer is cut into 256 px tiles; only damaged tiles are re-uploaded, at most once per
 //!   rendered frame, nothing while the tab is hidden (the helper is told to stop sending and the server to suppress
 //!   output). Unpatched GPUI has no sub-rect texture update (B3), so each damaged tile is a new image: allocation and
@@ -23,12 +26,13 @@ use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use gpui::{
-    App, Bounds, Context, Corners, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent,
+    App, Bounds, ClickEvent, Context, Corners, ElementInputHandler, EntityInputHandler,
+    EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent, KeyUpEvent, KeyboardButton,
     Keystroke, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, RenderImage, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point,
-    prelude::*, px, size as gsize,
+    Pixels, RenderImage, Role, ScrollDelta, ScrollEvent, Subscription, Task, Toggled,
+    UTF16Selection, Window, canvas, div, point, prelude::*, px, size as gsize,
 };
-use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel};
+use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
 use myxterm_rdp::proto::{Command, ConnectRequest, Event, SecretText, Security, Stage};
 use myxterm_rdp::{Client, Rect, Update};
 use myxterm_sessions::{Entry, RDP_PORT};
@@ -183,6 +187,93 @@ pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
     let secret = myxterm_vault::Secret::from_slice(password.as_bytes());
     let id = store.add(cred, &secret).map_err(|e| e.to_string())?;
     Ok((id, label))
+}
+
+/// The pane message after a "Remember this password" write: (text, is an error). Shown in the pane, never a dialog.
+pub(crate) fn remember_notice(
+    saved: &Result<(String, String), String>,
+    connected: bool,
+) -> (String, bool) {
+    match saved {
+        Ok((_, label)) => (
+            format!("Saved as credential \u{201c}{label}\u{201d}"),
+            false,
+        ),
+        Err(e) => {
+            let reason = e.trim().trim_end_matches('.');
+            let reason = if reason.is_empty() {
+                "unknown error"
+            } else {
+                reason
+            };
+            let tail = if connected {
+                "; you're connected anyway"
+            } else {
+                ""
+            };
+            (format!("Couldn't save the password: {reason}{tail}"), true)
+        }
+    }
+}
+
+/// A real checkbox (DES-007 §5.7, as in the session editor): a Tab stop with the focus ring, a 16 px box (on =
+/// accent fill + check, off = inset + 3:1 border), Space or a click toggles, exposed as a checkbox with its state.
+/// Enter is left to the card (it connects).
+fn checkbox(
+    id: &'static str,
+    on: bool,
+    text: String,
+    toggle: impl Fn(&mut RdpView, &mut Context<RdpView>) + 'static,
+    cx: &mut Context<RdpView>,
+) -> gpui::AnyElement {
+    crate::workspace::focusable(div().id(id))
+        .role(Role::CheckBox)
+        .aria_label(text.clone())
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .flex()
+        .items_center()
+        .gap_2()
+        .min_h(px(24.0))
+        .px_1()
+        .rounded(px(size::R_SM))
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+            if let ClickEvent::Keyboard(k) = ev
+                && k.button == KeyboardButton::Enter
+            {
+                return;
+            }
+            toggle(this, cx);
+            cx.notify();
+        }))
+        .child(
+            div()
+                .size(px(16.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::R_SM))
+                .when(!on, |d| {
+                    d.bg(c(color::APP))
+                        .border_1()
+                        .border_color(c(color::CONTROL_BORDER))
+                })
+                .when(on, |d| {
+                    d.bg(c(color::ACCENT_FILL)).child(crate::assets::icon(
+                        "check",
+                        12.0,
+                        color::ON_ACCENT,
+                    ))
+                }),
+        )
+        .child(
+            div()
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::TEXT))
+                .child(text),
+        )
+        .into_any_element()
 }
 
 /// Points saved session `session` at credential `credential`: one update of the sessions file (an id, no secret).
@@ -355,6 +446,11 @@ pub struct RdpView {
     focus: FocusHandle,
     captured: bool,
     keyboard: Keyboard,
+    /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
+    marked: Option<String>,
+    /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
+    /// next Connect: (text, is an error).
+    notice: Option<(String, bool)>,
     wheel: Wheel,
     buttons: u8,
     remote: (u16, u16),
@@ -442,6 +538,8 @@ impl RdpView {
             focus,
             captured: false,
             keyboard: Keyboard::new(),
+            marked: None,
+            notice: None,
             wheel: Wheel::default(),
             buttons: 0,
             remote: (0, 0),
@@ -518,6 +616,8 @@ impl RdpView {
     fn release_keyboard(&mut self, cx: &mut Context<Self>) {
         // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
         self.armed = None;
+        // A composition in progress is abandoned with the keyboard.
+        self.marked = None;
         let out = self.keyboard.release_all();
         if matches!(self.phase, Phase::Connected) {
             self.send(&out);
@@ -539,11 +639,21 @@ impl RdpView {
         {
             return false;
         }
+        if self.marked.is_some() {
+            return false; // An IME composition is in progress: every key belongs to the input method.
+        }
+        self.keyboard.note_down(&k.key);
         if is_release_chord(k) {
             self.release_keyboard(cx);
             return true;
         }
         if os_reserved(k) {
+            return false;
+        }
+        // Text goes through the OS text-input system: it knows the real characters, GPUI's keystroke may not
+        // (macOS reads a synthetic key event's key code 0 as "a"). The committed text arrives in
+        // `replace_text_in_range`. No keymap binding matches an unmodified printable key in this pane.
+        if is_text_key(&k.key, k.key_char.as_deref(), mods(&k.modifiers)) {
             return false;
         }
         let out = self
@@ -557,6 +667,7 @@ impl RdpView {
         window.focus(&self.focus, cx);
         if matches!(self.phase, Phase::Connected) && !self.captured {
             self.captured = true;
+            self.keyboard.begin_capture();
             cx.notify();
         }
     }
@@ -573,6 +684,7 @@ impl RdpView {
     /// Connect pressed (or Reconnect).
     fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.card_error = None;
+        self.notice = None;
         self.pending_remember = None;
         self.vault_task = None;
         if let Err(e) = tab_supported(&self.entry) {
@@ -794,8 +906,11 @@ impl RdpView {
         });
         self.save_task = Some(cx.spawn(async move |this, cx| {
             let (saved, username) = write.await;
-            let _ = this.update(cx, |v, cx| match saved {
-                Ok((id, label)) => {
+            let _ = this.update(cx, |v, cx| {
+                let connected = matches!(v.phase, Phase::Connected);
+                v.notice = Some(remember_notice(&saved, connected));
+                // Never retried by itself: a failure is shown and the password is already wiped.
+                if let Ok((id, label)) = saved {
                     v.credential = Some((id.clone(), label.clone(), Some(username)));
                     v.use_credential = true;
                     v.remember = false;
@@ -804,14 +919,8 @@ impl RdpView {
                         credential: id,
                         label,
                     });
-                    cx.notify();
                 }
-                Err(e) => {
-                    v.card_error = Some(format!(
-                        "Signed in, but the password couldn't be remembered: {e}"
-                    ));
-                    cx.notify();
-                }
+                cx.notify();
             });
         }));
     }
@@ -1128,6 +1237,25 @@ impl RdpView {
         }
     }
 
+    fn key_up(&mut self, ev: &KeyUpEvent, window: &mut Window, _: &mut Context<Self>) {
+        if !self.captured
+            || self.marked.is_some()
+            || !matches!(self.phase, Phase::Connected)
+            || !self.focus.is_focused(window)
+        {
+            return;
+        }
+        let out = self
+            .keyboard
+            .key_up(&ev.keystroke.key, mods(&ev.keystroke.modifiers));
+        self.send(&out);
+    }
+
+    /// Whether committed text goes to the remote now.
+    fn takes_text(&self) -> bool {
+        self.captured && matches!(self.phase, Phase::Connected)
+    }
+
     fn modifiers_changed(
         &mut self,
         ev: &ModifiersChangedEvent,
@@ -1245,7 +1373,13 @@ impl RdpView {
                     })
                     .when(connected, |d| {
                         d.child(
-                            strip_button("rdp-cad", "Ctrl+Alt+Del").on_click(cx.listener(
+                            strip_button("rdp-cad", "Ctrl+Alt+Del")
+                                .tooltip(crate::files_panel::tip(
+                                    "Sends Ctrl+Alt+Del to the remote computer. Clicking also releases the \
+                                     keyboard: click the desktop or press Enter to control it again.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(
                                 |this, _, window, cx| {
                                     let out = this.keyboard.ctrl_alt_del();
                                     this.send(&out);
@@ -1268,6 +1402,50 @@ impl RdpView {
                 None => crate::workspace::band(self.entry.environment.as_deref(), false)
                     .unwrap_or_else(|| div().h(px(size::BAND)).into_any_element()),
             })
+            .when_some(self.notice.clone(), |d, (text, error)| {
+                d.child(self.notice_row(text, error, cx))
+            })
+    }
+
+    /// The pane's message line, under the strip and outside the remote's pixels (never a dialog, never moves
+    /// focus). Announced as an alert (error) or a status.
+    fn notice_row(&self, text: String, error: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+        div()
+            .id("rdp-notice")
+            .role(if error { Role::Alert } else { Role::Status })
+            .aria_label(text.clone())
+            .flex_none()
+            .min_h(px(24.0))
+            .px_2()
+            .py_1()
+            .flex()
+            .items_center()
+            .gap_2()
+            .bg(c(color::APP))
+            .border_b_1()
+            .border_color(c(color::BORDER))
+            .text_size(px(size::UI_SECONDARY))
+            .child(crate::assets::icon(
+                if error { "warning" } else { "check" },
+                12.0,
+                if error { color::ERROR } else { color::OK },
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(c(if error { color::ERROR } else { color::TEXT }))
+                    .child(text),
+            )
+            .child(
+                strip_button("rdp-notice-dismiss", "Dismiss").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.notice = None;
+                        cx.notify();
+                    },
+                )),
+            )
+            .into_any_element()
     }
 
     fn card_frame(&self, title: String, body: gpui::Div) -> gpui::Div {
@@ -1327,24 +1505,13 @@ impl RdpView {
             match &self.credential {
                 Some((_, label, _)) => {
                     let on = self.use_credential;
-                    body = body.child(
-                        div()
-                            .id("rdp-use-cred")
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.use_credential = !this.use_credential;
-                                cx.notify();
-                            }))
-                            .child(crate::assets::icon(
-                                if on { "check" } else { "key" },
-                                12.0,
-                                color::TEXT_SECONDARY,
-                            ))
-                            .child(format!("Use the saved credential \u{201c}{label}\u{201d}")),
-                    );
+                    body = body.child(checkbox(
+                        "rdp-use-cred",
+                        on,
+                        format!("Use the saved credential \u{201c}{label}\u{201d}"),
+                        |this, _| this.use_credential = !this.use_credential,
+                        cx,
+                    ));
                     if !on {
                         body = body.child(self.password.clone());
                     }
@@ -1353,28 +1520,16 @@ impl RdpView {
             }
             if self.can_remember() {
                 let on = self.remember;
-                body = body.child(
-                    div()
-                        .id("rdp-remember")
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .cursor_pointer()
-                        .text_size(px(size::UI_SECONDARY))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.remember = !this.remember;
-                            cx.notify();
-                        }))
-                        .child(crate::assets::icon(
-                            if on { "check" } else { "key" },
-                            12.0,
-                            color::TEXT_SECONDARY,
-                        ))
-                        .child(format!(
-                            "Remember this password in the {} (after a successful sign-in)",
-                            crate::credentials_view::store_name()
-                        )),
-                );
+                body = body.child(checkbox(
+                    "rdp-remember",
+                    on,
+                    format!(
+                        "Remember this password in the {} (after a successful sign-in)",
+                        crate::credentials_view::store_name()
+                    ),
+                    |this, _| this.remember = !this.remember,
+                    cx,
+                ));
             }
             let stored = if self.use_credential && self.credential.is_some() {
                 "The saved credential's password is released from the keychain for this connection only."
@@ -1649,6 +1804,8 @@ impl Render for RdpView {
         let remote = self.remote;
         let bounds_cell = self.bounds.clone();
         let weak = cx.weak_entity();
+        let input_entity = cx.entity();
+        let input_focus = self.focus.clone();
         let surface = canvas(
             move |bounds, _window, cx| {
                 let old = bounds_cell.replace(bounds);
@@ -1659,7 +1816,13 @@ impl Render for RdpView {
                     });
                 }
             },
-            move |bounds, _, window, _cx| {
+            move |bounds, _, window, cx| {
+                // Committed text (typing, IME, dictation) reaches the pane only through the OS text-input system.
+                window.handle_input(
+                    &input_focus,
+                    ElementInputHandler::new(bounds, input_entity),
+                    cx,
+                );
                 if remote.0 == 0 || remote.1 == 0 {
                     return;
                 }
@@ -1711,6 +1874,7 @@ impl Render for RdpView {
                     .track_focus(&self.focus)
                     .key_context("RemoteDesktop")
                     .on_key_down(cx.listener(Self::key_down))
+                    .on_key_up(cx.listener(Self::key_up))
                     .on_modifiers_changed(cx.listener(Self::modifiers_changed))
                     .on_any_mouse_down(cx.listener(Self::mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::mouse_up))
@@ -1734,9 +1898,166 @@ impl Render for RdpView {
     }
 }
 
+fn utf16_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// OS text input while the keyboard is captured: committed text goes to the remote as Unicode; pre-edit text is
+/// held (not drawn over the remote's pixels) until the input method commits it.
+impl EntityInputHandler for RdpView {
+    fn text_for_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        adjusted_range: &mut Option<std::ops::Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        let units: Vec<u16> = self
+            .marked
+            .as_deref()
+            .unwrap_or("")
+            .encode_utf16()
+            .collect();
+        let end = range.end.min(units.len());
+        let start = range.start.min(end);
+        adjusted_range.replace(start..end);
+        Some(String::from_utf16_lossy(&units[start..end]))
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let len = self.marked.as_deref().map_or(0, utf16_len);
+        Some(UTF16Selection {
+            range: len..len,
+            reversed: false,
+        })
+    }
+
+    fn marked_text_range(
+        &self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<std::ops::Range<usize>> {
+        self.marked.as_deref().map(|m| 0..utf16_len(m))
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        if self.marked.take().is_some() {
+            self.keyboard.composition_changed();
+        }
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        _: Option<std::ops::Range<usize>>,
+        text: &str,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        if self.marked.take().is_some() {
+            // The commit's own key (Enter, Space...) went to the input method, not to the pane.
+            self.keyboard.composition_changed();
+        }
+        if !self.takes_text() || !self.focus.is_focused(window) {
+            return;
+        }
+        let out = self.keyboard.text(text);
+        self.send(&out);
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        _: Option<std::ops::Range<usize>>,
+        new_text: &str,
+        _: Option<std::ops::Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        if !self.takes_text() {
+            return;
+        }
+        self.keyboard.composition_changed();
+        self.marked = (!new_text.is_empty()).then(|| new_text.to_string());
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        _: std::ops::Range<usize>,
+        element_bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        // The candidate window opens at the desktop's top-left corner (the remote caret is unknown).
+        Some(Bounds::new(element_bounds.origin, gsize(px(1.0), px(20.0))))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        _: gpui::Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        None
+    }
+
+    fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
+        self.takes_text()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remember_reports_success_and_failure_in_the_pane() {
+        let ok: Result<(String, String), String> = Ok(("id-1".into(), "RDP win-lab".into()));
+        assert_eq!(
+            remember_notice(&ok, true),
+            (
+                "Saved as credential \u{201c}RDP win-lab\u{201d}".to_string(),
+                false
+            )
+        );
+        // The owner's case: macOS "Keychain Not Found" (a redirected HOME). Visible, an error, still connected.
+        let err: Result<(String, String), String> =
+            Err("The specified keychain could not be found.".into());
+        let (text, error) = remember_notice(&err, true);
+        assert!(error);
+        assert_eq!(
+            text,
+            "Couldn't save the password: The specified keychain could not be found; you're connected anyway"
+        );
+        // Already disconnected when the write failed: no claim about being connected.
+        let (text, _) = remember_notice(&err, false);
+        assert!(!text.contains("connected anyway"), "{text}");
+        let (text, _) = remember_notice(&Err("  ".into()), true);
+        assert!(text.contains("unknown error"), "{text}");
+    }
+
+    #[test]
+    fn a_failed_remember_write_is_never_retried() {
+        // The held password is consumed by the one write: nothing is left to retry with.
+        let mut pending = held("hunter2");
+        let connected = Update::Event(Event::Connected {
+            nla: true,
+            width: 1024,
+            height: 768,
+        });
+        let mut writes = 0;
+        let first = settle(&mut pending, &connected, |p| {
+            writes += 1;
+            p
+        });
+        assert!(first.is_some());
+        assert!(pending.is_none());
+        assert!(settle(&mut pending, &connected, |_| writes += 1).is_none());
+        assert_eq!(writes, 1);
+    }
 
     #[test]
     fn domains_split_only_on_backslash() {

@@ -3,12 +3,20 @@
 //! Keyboard. GPUI gives a key *name* and the typed text, not a physical key code (RDP_EMBED_R1 B3, P-12: the
 //! physical-code GPUI patch is not done). So:
 //! - Text without Ctrl/Alt/Cmd (and AltGr text: Ctrl+Alt with a printable character) goes as **Unicode** key
-//!   events: right on every layout, dead keys included, because the local OS has already composed it.
+//!   events: right on every layout, dead keys included, because the local OS has already composed it. The pane
+//!   leaves such keys ([`is_text_key`]) to the OS text-input system and sends what it commits ([`Keyboard::text`]),
+//!   never GPUI's guess: on macOS GPUI derives a key-down's text from its *key code* through the layout, so a key
+//!   event with no real physical key (key code 0 from synthetic typing, password-manager auto-type) reads as "a",
+//!   and IME commits, dictation and the character viewer arrive with no key event at all.
 //! - Everything else (Enter, Tab, arrows, F-keys, and every chord with Ctrl, Alt or Cmd) goes as **set-1
 //!   scancodes** for the key's US position. On a non-US layout a chord like Ctrl+Z uses the key named "z", which
 //!   may sit elsewhere on the physical keyboard: documented limitation until the GPUI patch lands.
 //! - Non-modifier keys are sent as press + release at key-down (local auto-repeat sends more key-downs), so a
 //!   missed key-up can never leave a key stuck. Modifiers follow the local state and are released on focus loss.
+//! - A key-down the platform swallowed before the pane saw it (macOS: a non-text key goes to the input context
+//!   first, and GPUI drops it when the context claims it without calling back) still has its key-up: a named key
+//!   whose key-up arrives with no key-down since its last key-up is sent then ([`Keyboard::key_up`]), once the
+//!   pane has seen that key pressed during this capture (so a key pressed before capture never leaks through).
 //! - Cmd (macOS) / Windows key → the remote Windows key.
 //!
 //! Mouse: absolute positions in remote pixels, mapped through the letterboxed fit of the desktop in the pane.
@@ -165,10 +173,76 @@ fn printable(key_char: Option<&str>) -> Option<&str> {
     (!t.is_empty() && t.chars().all(|c| !c.is_control())).then_some(t)
 }
 
+/// Whether a key-down is text the pane leaves to the OS text-input system (it then sends the committed text with
+/// [`Keyboard::text`]): printable, not a named key, and no Ctrl, Alt or Cmd, except AltGr (Ctrl+Alt) text.
+pub fn is_text_key(key: &str, key_char: Option<&str>, m: Mods) -> bool {
+    let altgr = m.control && m.alt && !m.platform;
+    printable(key_char).is_some()
+        && (altgr || !(m.control || m.alt || m.platform))
+        && !NAMED_TEXT_KEYS.contains(&key)
+}
+
+/// Keys that produce text but go as keys, so chords and repeat behave like keys.
+const NAMED_TEXT_KEYS: &[&str] = &["space", "enter", "tab", "escape", "backspace"];
+
+/// Most characters one text commit sends (dictation can commit a sentence; the input queue is bounded).
+pub const MAX_TEXT_COMMIT: usize = 200;
+
+/// Key-down / key-up pairing for the named keys (Backspace, arrows, Enter, F-keys...): finds a press the platform
+/// dropped before the pane saw it. Bounded: only names in the scancode table are tracked.
+#[derive(Debug, Default)]
+struct Pairing {
+    /// (key, a key-down arrived since its last key-up, a full press was seen during this capture)
+    keys: Vec<(String, bool, bool)>,
+}
+
+impl Pairing {
+    fn tracked(key: &str) -> bool {
+        key.chars().count() > 1 && scancode(key).is_some()
+    }
+
+    fn entry(&mut self, key: &str) -> Option<&mut (String, bool, bool)> {
+        if !Self::tracked(key) {
+            return None;
+        }
+        let i = match self.keys.iter().position(|e| e.0 == key) {
+            Some(i) => i,
+            None => {
+                self.keys.push((key.to_string(), false, false));
+                self.keys.len() - 1
+            }
+        };
+        self.keys.get_mut(i)
+    }
+
+    fn down(&mut self, key: &str) {
+        if let Some(e) = self.entry(key) {
+            e.1 = true;
+        }
+    }
+
+    /// True when this key-up had no key-down since the previous key-up of a key already seen pressed.
+    fn up(&mut self, key: &str) -> bool {
+        let Some(e) = self.entry(key) else {
+            return false;
+        };
+        if std::mem::take(&mut e.1) {
+            e.2 = true;
+            false
+        } else {
+            e.2
+        }
+    }
+}
+
 /// Keyboard state for one pane: what the remote believes is held.
 #[derive(Debug, Default)]
 pub struct Keyboard {
     remote: Mods,
+    pairing: Pairing,
+    /// The text of the last key-down sent as a key (Space, Win+R): the OS may commit it as text as well
+    /// (Windows posts WM_CHAR for every key-down), and it must not be typed twice.
+    sent_as_key: Option<String>,
 }
 
 impl Keyboard {
@@ -200,13 +274,71 @@ impl Keyboard {
         out
     }
 
+    /// An input-method composition started, changed or committed: the keys it consumed never reached the pane,
+    /// so their key-ups must not look like dropped presses.
+    pub fn composition_changed(&mut self) {
+        self.pairing = Pairing::default();
+    }
+
+    /// A capture began: forget key pairing from before it.
+    pub fn begin_capture(&mut self) {
+        self.pairing = Pairing::default();
+        self.sent_as_key = None;
+    }
+
+    /// Every key-down the pane sees while captured, before it decides what to do with it (pairing for
+    /// [`Self::key_up`]; a new key-down also ends the "already sent as a key" window of the previous one).
+    pub fn note_down(&mut self, key: &str) {
+        self.pairing.down(key);
+        self.sent_as_key = None;
+    }
+
     /// One key-down. `key` is GPUI's key name, `key_char` the typed text.
     pub fn key_down(&mut self, key: &str, key_char: Option<&str>, m: Mods) -> Vec<Command> {
+        let out = self.key_down_inner(key, key_char, m);
+        if out.iter().any(|c| matches!(c, Command::Key { .. })) {
+            self.sent_as_key = printable(key_char).map(str::to_string);
+        }
+        out
+    }
+
+    /// Text committed by the OS text-input system (typing, IME, dead keys, dictation, the character viewer) →
+    /// Unicode key events, with no modifier held on the remote. Control characters are never sent as text.
+    pub fn text(&mut self, text: &str) -> Vec<Command> {
+        if self.sent_as_key.take().as_deref() == Some(text) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut chars = text
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(MAX_TEXT_COMMIT)
+            .peekable();
+        if chars.peek().is_none() {
+            return out;
+        }
+        self.sync(Mods::default(), &mut out);
+        for ch in chars {
+            out.push(Command::Unicode { ch, down: true });
+            out.push(Command::Unicode { ch, down: false });
+        }
+        out
+    }
+
+    /// One key-up. Sends the press when the platform dropped this key's key-down (see the module docs); chords
+    /// (Ctrl, Alt or Cmd still held) are never replayed.
+    pub fn key_up(&mut self, key: &str, m: Mods) -> Vec<Command> {
+        if !self.pairing.up(key) || m.control || m.alt || m.platform {
+            return Vec::new();
+        }
+        self.key_down_inner(key, None, m)
+    }
+
+    fn key_down_inner(&mut self, key: &str, key_char: Option<&str>, m: Mods) -> Vec<Command> {
         let mut out = Vec::new();
         let altgr = m.control && m.alt && !m.platform;
         let text = printable(key_char).filter(|_| altgr || !(m.control || m.alt || m.platform));
-        // Space, Enter and Tab keep their key so chords and repeat behave like keys.
-        let named = matches!(key, "space" | "enter" | "tab" | "escape" | "backspace");
+        let named = NAMED_TEXT_KEYS.contains(&key);
         if let (Some(text), false) = (text, named) {
             // Text: the remote must see no modifier, or Windows treats it as a chord.
             self.sync(Mods::default(), &mut out);
@@ -242,6 +374,7 @@ impl Keyboard {
 
     /// Focus left the pane (or capture was released): nothing may stay held on the remote.
     pub fn release_all(&mut self) -> Vec<Command> {
+        self.begin_capture();
         let mut out = Vec::new();
         self.sync(Mods::default(), &mut out);
         out.push(Command::ReleaseAll);
@@ -510,6 +643,175 @@ mod tests {
                 (LCTRL, false)
             ]
         );
+    }
+
+    /// What the pane does with one key-down while captured: text keys go to the OS text system (nothing sent
+    /// now), everything else is sent as keys.
+    fn press(k: &mut Keyboard, key: &str, key_char: Option<&str>, m: Mods) -> Vec<Command> {
+        k.note_down(key);
+        if is_text_key(key, key_char, m) {
+            Vec::new()
+        } else {
+            k.key_down(key, key_char, m)
+        }
+    }
+
+    #[test]
+    fn synthetic_text_with_no_physical_key_is_sent_as_the_committed_text() {
+        // macOS: a synthetic key event (auto-type, scripted typing) carries key code 0, which GPUI reads through
+        // the layout as key "a" / text "a"; the OS text system commits the real characters.
+        let mut k = Keyboard::new();
+        let mut sent = Vec::new();
+        for real in "notepad".chars() {
+            let out = press(&mut k, "a", Some("a"), Mods::default());
+            assert!(
+                out.is_empty(),
+                "the keystroke itself sends nothing: {out:?}"
+            );
+            sent.extend(k.text(&real.to_string()));
+        }
+        assert_eq!(chars(&sent), "notepad");
+        assert!(keys(&sent).is_empty(), "no scancode for physical key 0 (A)");
+        // IME commits, dead-key composition, dictation and the character viewer: text with no matching key.
+        assert_eq!(chars(&k.text("日本")), "日本");
+        assert_eq!(chars(&k.text("é")), "é");
+        assert_eq!(chars(&k.text("👍")), "👍");
+        // Shift held for a capital: the remote must not see Shift while it gets the character.
+        let shift = Mods {
+            shift: true,
+            ..Mods::default()
+        };
+        let _ = k.modifiers_changed(shift);
+        assert!(press(&mut k, "a", Some("A"), shift).is_empty());
+        let out = k.text("A");
+        assert_eq!(keys(&out), vec![(LSHIFT, false)]);
+        assert_eq!(chars(&out), "A");
+    }
+
+    #[test]
+    fn real_keys_chords_and_non_text_keys_stay_scancodes() {
+        let none = Mods::default();
+        let ctrl = Mods {
+            control: true,
+            ..none
+        };
+        let cmd = Mods {
+            platform: true,
+            ..none
+        };
+        let alt = Mods { alt: true, ..none };
+        for (key, ch, m) in [
+            ("backspace", None, none),
+            ("enter", Some("\n"), none),
+            ("tab", Some("\t"), none),
+            ("space", Some(" "), none),
+            ("escape", None, none),
+            ("left", None, none),
+            ("f5", None, none),
+            ("c", Some("c"), ctrl),
+            ("r", Some("r"), cmd),
+            ("f", Some("ƒ"), alt),
+        ] {
+            assert!(!is_text_key(key, ch, m), "{key} {m:?}");
+        }
+        // AltGr text and plain letters are text.
+        let altgr = Mods {
+            control: true,
+            alt: true,
+            ..none
+        };
+        assert!(is_text_key("q", Some("@"), altgr));
+        assert!(is_text_key("a", Some("a"), none));
+        let mut k = Keyboard::new();
+        assert_eq!(
+            keys(&press(&mut k, "backspace", None, none)),
+            vec![(0x0E, true), (0x0E, false)]
+        );
+        assert_eq!(
+            keys(&press(&mut k, "c", Some("c"), ctrl)),
+            vec![(LCTRL, true), (0x2E, true), (0x2E, false)]
+        );
+    }
+
+    #[test]
+    fn text_commits_never_carry_control_characters_and_are_bounded() {
+        let mut k = Keyboard::new();
+        assert!(k.text("\u{8}\r\n\u{1b}").is_empty());
+        assert_eq!(chars(&k.text("a\nb")), "ab");
+        let long = "x".repeat(MAX_TEXT_COMMIT + 50);
+        assert_eq!(chars(&k.text(&long)).len(), MAX_TEXT_COMMIT);
+    }
+
+    #[test]
+    fn a_key_sent_as_a_key_is_not_typed_again_as_text() {
+        // Windows posts WM_CHAR for every key-down, also for Space, which already went as a scancode.
+        let mut k = Keyboard::new();
+        let out = press(&mut k, "space", Some(" "), Mods::default());
+        assert_eq!(keys(&out), vec![(0x39, true), (0x39, false)]);
+        assert!(k.text(" ").is_empty());
+        // Only that one echo is dropped: the same text later (dictation, the character viewer) is sent.
+        assert_eq!(chars(&k.text(" ")), " ");
+        // Different text right after a key is never dropped.
+        let _ = press(&mut k, "space", Some(" "), Mods::default());
+        assert_eq!(chars(&k.text("hello")), "hello");
+        // A text key in between ends the window.
+        let _ = press(&mut k, "space", Some(" "), Mods::default());
+        let _ = press(&mut k, "a", Some("a"), Mods::default());
+        assert_eq!(chars(&k.text(" ")), " ");
+    }
+
+    #[test]
+    fn rapid_repeats_lose_no_press_even_when_a_key_down_is_dropped() {
+        let none = Mods::default();
+        let mut k = Keyboard::new();
+        k.begin_capture();
+        let mut sent = Vec::new();
+        for i in 0..7 {
+            // The fourth key-down never reaches the pane (swallowed by the platform); its key-up does.
+            if i != 3 {
+                sent.extend(press(&mut k, "backspace", None, none));
+            }
+            sent.extend(k.key_up("backspace", none));
+        }
+        let presses = keys(&sent).iter().filter(|e| **e == (0x0E, true)).count();
+        let releases = keys(&sent).iter().filter(|e| **e == (0x0E, false)).count();
+        assert_eq!((presses, releases), (7, 7));
+        // Auto-repeat: many key-downs, one key-up: no extra press.
+        let mut sent = Vec::new();
+        for _ in 0..5 {
+            sent.extend(press(&mut k, "backspace", None, none));
+        }
+        sent.extend(k.key_up("backspace", none));
+        assert_eq!(
+            keys(&sent).iter().filter(|e| **e == (0x0E, true)).count(),
+            5
+        );
+    }
+
+    #[test]
+    fn a_key_up_never_replays_a_press_the_pane_did_not_own() {
+        let none = Mods::default();
+        let mut k = Keyboard::new();
+        k.begin_capture();
+        // Enter pressed before capture (it is what captured the keyboard): its key-up sends nothing.
+        assert!(k.key_up("enter", none).is_empty());
+        // Text keys are never replayed (the text is unknown).
+        let _ = press(&mut k, "a", Some("a"), none);
+        assert!(k.key_up("a", none).is_empty());
+        assert!(k.key_up("a", none).is_empty());
+        // Chords are never replayed.
+        let ctrl = Mods {
+            control: true,
+            ..none
+        };
+        let _ = press(&mut k, "delete", None, ctrl);
+        let _ = k.key_up("delete", ctrl);
+        assert!(k.key_up("delete", ctrl).is_empty());
+        // A new capture (or focus loss) forgets what was seen.
+        let _ = press(&mut k, "backspace", None, none);
+        let _ = k.key_up("backspace", none);
+        let _ = k.release_all();
+        assert!(k.key_up("backspace", none).is_empty());
     }
 
     #[test]
