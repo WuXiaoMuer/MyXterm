@@ -12,6 +12,8 @@ Both files are derived from the published HTML, so they cannot say anything the 
 - llms-full.txt: the main content of the overview, FAQ, feature status, security model, comparison, download and
   build pages converted to Markdown (navigation, scripts, screenshots, the live download buttons and the per-area
   feature tables are left out; links become absolute https://myxterm.org/... URLs).
+Both are English only: translated pages (website/<lang>/, written by i18n.py) are never read here; llms.txt names
+the languages that are indexable.
 Standard library only.
 """
 import argparse
@@ -20,6 +22,9 @@ import pathlib
 import re
 import sys
 import urllib.parse
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import i18n  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE = ROOT / "website"
@@ -318,7 +323,8 @@ def build_llms():
            f"Status (as of {updated(t.root)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
            "affiliated with Mobatek or MobaXterm.", "",
-           f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", ""]
+           f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", "",
+           language_line(), ""]
     for section, pages in INDEX:
         out.append(f"## {section}")
         out.append("")
@@ -336,6 +342,14 @@ def build_llms():
             "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): unsigned preview builds; no signed release yet",
             ""]
     return "\n".join(out)
+
+
+def language_line():
+    langs = i18n.indexable_languages(SITE)
+    if not langs:
+        return "Language: these files and the pages they describe are in English."
+    links = ", ".join(f"{name} ({BASE}{code}/)" for code, name in langs)
+    return f"Language: these files are in English and cover the English pages only. Translated pages: {links}."
 
 
 def published_posts():

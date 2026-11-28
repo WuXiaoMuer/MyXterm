@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+"""Tests for scripts/website/i18n.py. Run from the repository root:
+
+    python3 -m unittest scripts/website/i18n_test.py
+
+Tests that change pages or catalogs work on a temporary copy of website/, so the working tree is never touched.
+Standard library only.
+"""
+import datetime
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+import tomllib
+import unittest
+import xml.etree.ElementTree as ET
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import i18n  # noqa: E402
+import news  # noqa: E402
+from news_test import check_html  # noqa: E402
+
+TODAY = datetime.datetime.now(datetime.timezone.utc).date()
+RU_PAGES = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative",
+            "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "404"]
+
+
+def template(body, head=""):
+    src = (f'<!doctype html>\n<html lang="en">\n<head>\n<title>T</title>{head}\n</head>\n<body>\n<main id="main">'
+           f'<div class="wrap">\n{body}\n</div></main>\n</body>\n</html>\n')
+    return i18n.Template("index", src, "test.html")
+
+
+def lang_with(entries, **config):
+    cfg = {"code": "ru", "name": "Русский", "pages": ["index"], "strings": {"en_marker": "(англ.)"}}
+    cfg.update(config)
+    return i18n.Language("ru", cfg, entries, pathlib.Path("ru.toml"))
+
+
+def render_tgt(t, seg, tgt, rendered=None):
+    lang = lang_with({seg.key: {"src": seg.canon, "tgt": tgt}})
+    ctx = i18n.Ctx(lang, rendered or {"ru": {"index", "download"}}, i18n.Source(), [])
+    return i18n.PageRender(t, ctx).translated_run(seg, tgt)
+
+
+class Keys(unittest.TestCase):
+    def test_key_is_stable(self):
+        # A change to normalization would silently mark every translation stale: keep this literal.
+        t = template('<p>Get it on <a href="/download" class="x">the  download\n page</a> &middot; '
+                     '<code>a &lt;b&gt;</code><br></p>')
+        seg = t.segments[-1]
+        self.assertEqual(seg.canon, 'Get it on <a href="/download" class="x">the download page</a> · '
+                                    '<code>a &lt;b&gt;</code><br/>')
+        self.assertEqual(seg.key, "045ccfa21069")
+        self.assertEqual(i18n.key_of("Hello"), "185f8db32271")
+
+    def test_whitespace_and_entities_do_not_change_the_key(self):
+        a = template("<p>One&nbsp;two &amp; three</p>").segments[-1]
+        b = template("<p>\n   One two   &#38; three\n</p>").segments[-1]
+        self.assertEqual(a.key, b.key)
+        self.assertIn("&nbsp;", a.canon, "a no-break space is content, not whitespace")
+
+    def test_ids_and_aria_do_not_change_the_key(self):
+        a = template('<p><a href="/x" id="one" aria-current="page">Go</a></p>').segments[-1]
+        b = template('<p><a href="/x">Go</a></p>').segments[-1]
+        self.assertEqual(a.key, b.key)
+
+    def test_segments_cover_attributes_meta_title_and_json(self):
+        t = template('<p><img src="/a.png" alt="A picture"> Text</p>',
+                     head='<meta name="description" content="Desc">'
+                          '<script type="application/ld+json">{"@type": "Question", "name": "Q?", "url": "x"}</script>')
+        canons = {s.canon for s in t.segments}
+        self.assertTrue({"T", "Desc", "A picture", "<img/> Text", "Q?"} <= canons, canons)
+
+    def test_language_codes(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        try:
+            (tmp / "ua.toml").write_text('[language]\ncode = "ua"\n')
+            with self.assertRaises(i18n.I18nError):
+                i18n.load_language(tmp / "ua.toml")
+        finally:
+            shutil.rmtree(tmp)
+
+
+class UntrustedTranslations(unittest.TestCase):
+    def setUp(self):
+        self.t = template('<p>Read <a href="/download">the page</a> and run <code>ls -l</code>.</p>')
+        self.seg = self.t.segments[-1]
+
+    def test_valid_translation_renders_with_the_real_tags(self):
+        out, errs = render_tgt(self.t, self.seg, 'Выполните <code>ls -l</code> и прочитайте <a href="/download">страницу</a>.')
+        self.assertEqual(errs, [])
+        self.assertIn('<a href="/ru/download">страницу</a>', out)
+        self.assertIn("<code>ls -l</code>", out)
+
+    def test_changed_href_is_escaped(self):
+        out, errs = render_tgt(self.t, self.seg, 'См. <a href="https://evil.example/">страницу</a> <code>ls -l</code>.')
+        self.assertTrue(errs)
+        self.assertNotRegex(out, r"<a [^>]*evil")
+        self.assertIn("&lt;a href=", out)
+
+    def test_extra_attribute_is_escaped(self):
+        out, errs = render_tgt(self.t, self.seg, '<a href="/download" onclick="steal()">x</a> <code>ls -l</code>')
+        self.assertTrue(errs)
+        self.assertNotIn("<a href=\"/download\" onclick", out)
+        self.assertNotRegex(out, r"<a[^>]*onclick")
+
+    def test_script_and_raw_html_are_escaped(self):
+        for bad in ('<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '<svg onload=alert(1)>',
+                    '<a href="javascript:alert(1)">x</a>', '<iframe src="/"></iframe>', '<style>*{}</style>'):
+            out, errs = render_tgt(self.t, self.seg, f'<a href="/download">x</a> <code>ls -l</code> {bad}')
+            self.assertTrue(errs, bad)
+            self.assertNotRegex(out, r"<(script|img|svg|iframe|style)\b", bad)
+            self.assertNotRegex(out, r'<a [^>]*javascript:', bad)
+
+    def test_code_text_must_match(self):
+        out, errs = render_tgt(self.t, self.seg, '<a href="/download">x</a> <code>rm -rf /</code>')
+        self.assertTrue(errs)
+        self.assertNotIn("<code>rm -rf /</code>", out)
+
+    def test_dropped_link_is_an_error(self):
+        _, errs = render_tgt(self.t, self.seg, "Просто текст <code>ls -l</code>.")
+        self.assertTrue(any("missing" in e for e in errs), errs)
+
+    def test_each_source_tag_once_and_no_nested_links(self):
+        _, errs = render_tgt(self.t, self.seg, '<a href="/download"><a href="/download">x</a></a> <code>ls -l</code>')
+        self.assertTrue(errs)
+
+    def test_link_to_untranslated_page_is_marked_english(self):
+        t = template('<p>See <a href="/docs/">the docs</a>.</p>')
+        out, errs = render_tgt(t, t.segments[-1], 'См. <a href="/docs/">документацию</a>.')
+        self.assertEqual(errs, [])
+        self.assertIn('<a href="/docs/" hreflang="en">документацию&nbsp;<span class="en-mark">(англ.)</span></a>', out)
+
+    def test_text_segments_take_no_markup(self):
+        t = template('<p><img src="/a.png" alt="A picture"> x</p>')
+        seg = next(s for s in t.segments if s.canon == "A picture")
+        lang = lang_with({seg.key: {"src": seg.canon, "tgt": 'Картинка"><script>x</script>'}})
+        ctx = i18n.Ctx(lang, {"ru": {"index"}}, i18n.Source(), [])
+        html_out = i18n.render_page(t, ctx, [lang], 0.0)
+        self.assertTrue(ctx.problems)
+        self.assertNotIn("<script>x", html_out)
+        self.assertIn('alt="Картинка&quot;&gt;x"', html_out)
+
+
+class SiteCopy(unittest.TestCase):
+    """A temporary copy of website/ and scripts/website/."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="i18n-test-"))
+        shutil.copytree(ROOT / "website", self.tmp / "website")
+        self.site = self.tmp / "website"
+        self.cat = self.site / "i18n" / "ru.toml"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def lang(self):
+        return i18n.load_language(self.cat)
+
+    def save(self, lang):
+        self.cat.write_text(i18n.write_catalog(lang), encoding="utf-8")
+
+    def edit(self, file, old, new):
+        p = self.site / file
+        s = p.read_text(encoding="utf-8")
+        self.assertIn(old, s)
+        p.write_text(s.replace(old, new), encoding="utf-8")
+
+    def indexable(self):
+        lang = self.lang()
+        lang.config["indexable"] = True
+        lang.config["reviewers"] = [{"name": "Reviewer", "url": "https://github.com/example"}]
+        self.save(lang)
+
+    def not_indexable(self):
+        lang = self.lang()
+        lang.config["indexable"] = False
+        lang.config["reviewers"] = []
+        self.save(lang)
+
+    def page(self, plan, rel):
+        return plan.files[self.site / rel]
+
+
+class Stale(SiteCopy):
+    def test_changed_heading_renders_in_english_and_is_dated(self):
+        self.edit("faq.html", "<h1>Frequently asked questions</h1>", "<h1>Frequently asked questions, answered</h1>")
+        i18n.cmd_extract(TODAY, self.site)
+        lang = self.lang()
+        new = next(e for e in lang.entries.values() if e["src"] == "Frequently asked questions, answered")
+        self.assertEqual(new["stale_since"], TODAY)
+        self.assertEqual(new["old_src"], "Frequently asked questions")
+        self.assertEqual(new["tgt"], "Частые вопросы", "the old translation is carried over as a starting point")
+        plan = i18n.plan_files(self.site)  # not a fact: the build goes on
+        faq = self.page(plan, "ru/faq.html")
+        self.assertIn('<span lang="en">Frequently asked questions, answered</span>', faq)
+        self.assertNotIn("Частые вопросы</h1>", faq)
+
+    def test_check_wants_extract_after_an_english_edit(self):
+        self.edit("faq.html", "<h1>Frequently asked questions</h1>", "<h1>Questions</h1>")
+        problems, _ = i18n.check_problems(TODAY, self.site)
+        self.assertTrue(any("not up to date" in p for p in problems), problems)
+
+    def test_stale_fact_fails_the_build(self):
+        self.edit("faq.html", "There is no paid edition, no premium feature",
+                  "There is no paid edition, no hidden premium feature")
+        i18n.cmd_extract(TODAY, self.site)
+        with self.assertRaises(i18n.I18nError) as cm:
+            i18n.plan_files(self.site)
+        self.assertIn("fact", str(cm.exception))
+        with self.assertRaises(news.NewsError):
+            self._news_plan()
+
+    def _news_plan(self):
+        saved = news.SITE, news.SITEMAP, news.NEWS, news.FEED, news.OUT
+        news.SITE, news.NEWS, news.FEED = self.site, self.site / "news.html", self.site / "news.xml"
+        news.SITEMAP, news.OUT = self.site / "sitemap.xml", self.site / "news"
+        try:
+            return news.plan(TODAY)
+        finally:
+            news.SITE, news.SITEMAP, news.NEWS, news.FEED, news.OUT = saved
+
+    def test_fourteen_days(self):
+        lang = self.lang()
+        key = next(iter(lang.entries))
+        lang.entries[key]["stale_since"] = TODAY - datetime.timedelta(days=13)
+        self.assertEqual(i18n.stale_problems([lang], TODAY), [])
+        lang.entries[key]["stale_since"] = TODAY - datetime.timedelta(days=15)
+        self.assertEqual(len(i18n.stale_problems([lang], TODAY)), 1)
+
+    def mark_stale(self, page, share_min, share_max):
+        """Mark segments of one page stale (page-only ones first) until its English share is in the range."""
+        lang = self.lang()
+        t = i18n.Source(self.site).templates[page]
+        total = sum(s.words for s in t.segments if not s.derived)
+        done, stale = set(), 0
+        for s in sorted((s for s in t.segments if not s.derived), key=lambda s: len(lang.entries[s.key]["pages"])):
+            if stale / total > share_min:
+                break
+            if s.key in done or lang.entries[s.key]["pages"] != [page]:
+                continue
+            done.add(s.key)
+            lang.entries[s.key]["stale_since"] = TODAY
+            stale += sum(x.words for x in t.segments if x.key == s.key and not x.derived)
+        self.assertTrue(share_min < stale / total <= share_max, stale / total)
+        self.save(lang)
+
+    def test_more_than_15_percent_shows_a_note(self):
+        self.mark_stale("ssh-client-mac-linux", 0.16, 0.40)
+        plan = i18n.make_plan(self.site)
+        self.assertIn("ssh-client-mac-linux", plan.rendered["ru"])
+        page = self.page(plan, "ru/ssh-client-mac-linux.html")
+        self.assertIn('class="i18n-note i18n-partial"', page)
+        self.assertIn('<a href="/ssh-client-mac-linux" hreflang="en" lang="en">', page)
+
+    def test_more_than_40_percent_drops_the_page(self):
+        self.mark_stale("ssh-client-mac-linux", 0.41, 1.0)
+        self.indexable()
+        plan = i18n.make_plan(self.site)
+        self.assertNotIn("ssh-client-mac-linux", plan.rendered["ru"])
+        self.assertNotIn(self.site / "ru/ssh-client-mac-linux.html", plan.files)
+        self.assertIn("/ru/ssh-client-mac-linux /ssh-client-mac-linux 302", plan.files[self.site / "_redirects"])
+        moba = self.page(plan, "ru/mobaxterm-alternative.html")
+        self.assertIn('<a href="/ssh-client-mac-linux" hreflang="en">', moba, "links go to the English page")
+        english = self.page(plan, "ssh-client-mac-linux.html")
+        self.assertNotIn('hreflang="ru"', english)
+        self.assertNotIn("ru/ssh-client-mac-linux", str(i18n.sitemap_entries(self.site, plan)))
+        self.assertEqual(i18n.verify_output(plan, self.site), [])
+
+
+class Indexing(SiteCopy):
+    def test_unreviewed_language_is_noindex_and_hidden(self):
+        self.not_indexable()
+        plan = i18n.make_plan(self.site)
+        for pid in RU_PAGES:
+            page = self.page(plan, f"ru/{i18n.TEMPLATES[pid][1]}")
+            self.assertIn('<meta name="robots" content="noindex">', page, pid)
+            self.assertNotIn('rel="alternate" hreflang', page, pid)
+        for pid in RU_PAGES:
+            english = self.page(plan, i18n.TEMPLATES[pid][1])
+            self.assertNotIn("/ru/", english, f"{pid}: an unreviewed language is not linked from English pages")
+        self.assertEqual(i18n.sitemap_entries(self.site, plan), {})
+
+    def test_hreflang_is_reciprocal_when_indexable(self):
+        self.indexable()
+        plan = i18n.make_plan(self.site)
+        self.assertEqual(i18n.verify_output(plan, self.site), [])
+        for pid in RU_PAGES:
+            if pid == "404":
+                continue
+            path = i18n.TEMPLATES[pid][0]
+            en = i18n.heads(self.page(plan, i18n.TEMPLATES[pid][1])).alternates
+            ru = i18n.heads(self.page(plan, f"ru/{i18n.TEMPLATES[pid][1]}"))
+            want = [("en", f"https://myxterm.org/{path}"), ("ru", f"https://myxterm.org/ru/{path}"),
+                    ("x-default", f"https://myxterm.org/{path}")]
+            self.assertEqual(en, want, pid)
+            self.assertEqual(ru.alternates, want, pid)
+            self.assertIsNone(ru.robots, pid)
+            self.assertEqual(ru.canonical, f"https://myxterm.org/ru/{path}")
+            self.assertEqual(ru.lang, "ru")
+        english_home = self.page(plan, "index.html")
+        self.assertIn('<a class="lang-link" href="/ru/" hreflang="ru" lang="ru">Русский</a>', english_home)
+
+    def test_indexable_needs_a_reviewer(self):
+        lang = self.lang()
+        lang.config["indexable"] = True
+        lang.config["reviewers"] = []
+        self.save(lang)
+        self.assertTrue(any("reviewer" in p for p in i18n.make_plan(self.site).problems))
+
+    def test_sitemap_lists_exactly_the_indexable_urls(self):
+        self.indexable()
+        plan = i18n.make_plan(self.site)
+        posts = []
+        # new_sitemap reads files under news.SITE: point it at the copy
+        saved = news.SITE
+        news.SITE = self.site
+        try:
+            sitemap = news.new_sitemap(posts, (self.site / "news.html").read_text(encoding="utf-8"),
+                                       i18n.sitemap_entries(self.site, plan))
+        finally:
+            news.SITE = saved
+        locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text for u in ET.fromstring(sitemap)]
+        english = {news.BASE + p for p, _ in news.SITEMAP_PAGES}
+        russian = {news.BASE + "ru/" + i18n.TEMPLATES[p][0] for p in plan.rendered["ru"] if i18n.TEMPLATES[p][0] is not None}
+        self.assertEqual(set(locs), english | russian)
+        self.assertEqual(len(locs), len(set(locs)))
+        self.assertEqual(len(russian), 11)
+
+
+class RealSite(unittest.TestCase):
+    """The committed website/: what CI checks."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = i18n.make_plan()
+
+    def test_check_is_clean(self):
+        problems, _ = i18n.check_problems(TODAY)
+        self.assertEqual(problems, [])
+
+    def test_catalog_round_trip(self):
+        path = i18n.CATALOGS / "ru.toml"
+        lang = i18n.load_language(path)
+        self.assertEqual(i18n.write_catalog(lang), path.read_text(encoding="utf-8"))
+        tomllib.loads(path.read_text(encoding="utf-8"))
+
+    def test_every_russian_page_exists_and_is_valid(self):
+        for pid in RU_PAGES:
+            path = i18n.SITE / "ru" / i18n.TEMPLATES[pid][1]
+            self.assertTrue(path.exists(), path)
+            check_html(self, path)
+
+    def test_canonical_lang_and_links(self):
+        self.assertEqual(i18n.verify_output(self.plan), [])
+
+    def test_404(self):
+        text = (i18n.SITE / "ru" / "404.html").read_text(encoding="utf-8")
+        h = i18n.heads(text)
+        self.assertEqual(h.lang, "ru")
+        self.assertEqual(h.robots, "noindex")
+        self.assertIsNone(h.canonical)
+        self.assertIn("<h1>Страница не найдена</h1>", text)
+        for href in h.links:
+            if href.startswith("/") and not href.startswith("/assets/"):
+                ok = href.startswith("/ru/") or href in ("/", "/llms.txt") or href.startswith(("/docs", "/news", "/privacy"))
+                self.assertTrue(ok, href)
+        self.assertIn('href="/ru/download"', text)
+
+    def test_app_language_note_titles_and_descriptions(self):
+        for pid in RU_PAGES:
+            text = (i18n.SITE / "ru" / i18n.TEMPLATES[pid][1]).read_text(encoding="utf-8")
+            self.assertIn('<p class="i18n-note" role="note">Интерфейс приложения и трекер задач', text, pid)
+            title = re.search(r"<title>(.*?)</title>", text).group(1)
+            self.assertLessEqual(len(i18n.plain(title)), i18n.TITLE_MAX, title)
+            desc = re.search(r'<meta (?:data-i18n="fact" )?name="description" content="([^"]*)"', text).group(1)
+            self.assertLessEqual(len(i18n.plain(desc)), i18n.DESCRIPTION_MAX, desc)
+            self.assertIn('og:locale" content="ru_RU"', text) if pid != "404" else None
+
+    def test_pages_read_as_russian(self):
+        for pid in RU_PAGES:
+            text = (i18n.SITE / "ru" / i18n.TEMPLATES[pid][1]).read_text(encoding="utf-8")
+            main = text[text.index("<main"):text.index("</main>")]
+            main = re.sub(r"<(pre|code|kbd|svg)\b.*?</\1>", " ", main, flags=re.S)
+            letters = re.findall(r"[^\W\d_]", re.sub(r"<[^>]+>", " ", main))
+            cyr = sum(1 for c in letters if "Ѐ" <= c <= "ӿ")
+            self.assertGreater(cyr / len(letters), 0.6, f"{pid}: {cyr}/{len(letters)} Cyrillic letters")
+
+    def test_ui_strings_block(self):
+        text = (i18n.SITE / "ru" / "download.html").read_text(encoding="utf-8")
+        block = re.search(r'<script type="application/json" id="ui-strings">(.*?)</script>', text).group(1)
+        strings = __import__("json").loads(block)
+        self.assertEqual(strings["download"], "Скачать")
+        self.assertEqual(strings["date"], "{d}.{m}.{y}")
+        self.assertNotIn('id="ui-strings"', (i18n.SITE / "download.html").read_text(encoding="utf-8"))
+
+    def test_english_pages_link_russian_only_when_it_is_indexable(self):
+        indexable = i18n.load_language(i18n.CATALOGS / "ru.toml").config.get("indexable", False)
+        for pid in RU_PAGES:
+            text = (i18n.SITE / i18n.TEMPLATES[pid][1]).read_text(encoding="utf-8")
+            for m in i18n.MARKERS:
+                self.assertIn(f"<!-- i18n:{m}:begin -->", text, pid)
+            if indexable:
+                self.assertIn('hreflang="ru"', text, pid)
+            else:
+                self.assertNotIn('hreflang="ru"', text, pid)
+
+    def test_llms_stay_english(self):
+        llms = (i18n.SITE / "llms.txt").read_text(encoding="utf-8")
+        self.assertIn("Language: these files", llms)
+        full = (i18n.SITE / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertNotIn("/ru/", full)
+        self.assertNotRegex(full, "[а-яА-Я]")
+        # llms.txt may point to the Russian pages once they are indexable, but its own text stays English.
+        self.assertNotRegex(re.sub(r"\(https://myxterm\.org/ru/[^)]*\)|Русский", "", llms), "[а-яА-Я]")
+
+    def test_no_mention_of_how_the_text_was_made(self):
+        text = (i18n.CATALOGS / "ru.toml").read_text(encoding="utf-8")
+        for m in re.finditer(r"^tgt = (.*)$", text, re.M):
+            self.assertIsNone(i18n.banned_match(m.group(1)), m.group(1))
+
+
+if __name__ == "__main__":
+    unittest.main()

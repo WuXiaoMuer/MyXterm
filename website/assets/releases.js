@@ -4,8 +4,97 @@
 // Remote data is untrusted: it is only ever inserted with textContent, and links are accepted only
 // when they point into this repository's GitHub releases.
 // The selection logic (plan) is plain functions with no DOM, tested by scripts/website/releases.test.cjs.
+// Every visible sentence comes from STRINGS below. A translated page overrides them with a JSON data block
+// <script type="application/json" id="ui-strings"> written by scripts/website/i18n.py (keys missing there stay
+// English). {name} placeholders are filled with text or with a link node. The table must stay valid JSON: i18n.py
+// reads it between the i18n:strings markers.
 (function () {
   "use strict";
+
+  // i18n:strings:begin
+  var STRINGS = {
+    "download": "Download",
+    "download_preview": "Download unsigned preview",
+    "download_aria": "Download {name}",
+    "download_preview_aria": "Download unsigned preview {name}",
+    "preview_plate": "PREVIEW",
+    "preview_note": "Preview build (unsigned, not a release)",
+    "sha256": "SHA-256 {hash}",
+    "check_failed": "Couldn't check GitHub.",
+    "open_releases": "Open GitHub Releases",
+    "not_released": "Not released yet",
+    "see_build": "see build from source",
+    "card_error": "Couldn't check GitHub for files. {link}",
+    "card_empty": "No preview build yet. {link}",
+    "card_empty_formats": "No preview build yet. Formats when released: {formats}. {link}",
+    "build_from_source": "Build from source",
+    "card_missing": "Not published yet: {list}.",
+    "nothing_published": "Nothing published on GitHub Releases yet.",
+    "use_build": "Use {link}.",
+    "build_from_source_lower": "build from source",
+    "latest_release": "Latest release: {name}",
+    "release_meta": "({tag}, {date})",
+    "no_stable": "No stable release yet.",
+    "newest_preview": "Newest preview build (unsigned, not a release): {name}",
+    "release_notes": "release notes",
+    "release_fallback": "release",
+    "rate_limited": "GitHub's API limit for your network was reached; try again in a few minutes.",
+    "api_error": "GitHub answered with an error ({status}).",
+    "load_failed": "The release list could not be loaded (offline, or blocked by the network).",
+    "no_fetch": "This browser can't read the release list. {link}",
+    "list_build_meantime": "{link} in the meantime.",
+    "entries_one": "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases.",
+    "entries_few": "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases.",
+    "entries_many": "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases.",
+    "entries_other": "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases.",
+    "release_title_fallback": "Release",
+    "no_files": "No files attached.",
+    "size_units": "B KB MB GB",
+    "decimal_separator": ".",
+    "date": "{y}-{m}-{d}"
+  };
+  // i18n:strings:end
+  var UI = {};
+  var LANG = "en";
+
+  // The string for key with its {placeholders} filled: a list of strings, plus nodes where a value is a node.
+  function parts(key, vars) {
+    var s = Object.prototype.hasOwnProperty.call(UI, key) ? UI[key] : STRINGS[key];
+    if (typeof s !== "string") s = key;
+    var out = [];
+    var re = /\{([a-z_]+)\}/g, pos = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > pos) out.push(s.slice(pos, m.index));
+      var v = vars && Object.prototype.hasOwnProperty.call(vars, m[1]) ? vars[m[1]] : m[0];
+      out.push(typeof v === "string" || typeof v === "number" ? String(v) : v);
+      pos = re.lastIndex;
+    }
+    if (pos < s.length) out.push(s.slice(pos));
+    return out;
+  }
+
+  function t(key, vars) {
+    return parts(key, vars).map(function (x) { return typeof x === "string" ? x : ""; }).join("");
+  }
+
+  // Page-provided strings: only known keys with string values are taken.
+  function setStrings(obj, lang) {
+    UI = {};
+    if (obj && typeof obj === "object") {
+      Object.keys(obj).forEach(function (k) {
+        if (typeof obj[k] === "string" && Object.prototype.hasOwnProperty.call(STRINGS, k)) UI[k] = obj[k];
+      });
+    }
+    LANG = typeof lang === "string" && lang ? lang : "en";
+  }
+
+  // entries_<plural category> for n in the page language (one, few, many, other), else entries_other.
+  function plural(n) {
+    var cat = n === 1 ? "one" : "other";
+    try { cat = new Intl.PluralRules(LANG).select(n); } catch (e) { /* keep the English rule */ }
+    var key = "entries_" + cat;
+    return Object.prototype.hasOwnProperty.call(UI, key) || Object.prototype.hasOwnProperty.call(STRINGS, key) ? key : "entries_other";
+  }
 
   var REPO = "adramelech/MyXterm";
   var API = "https://api.github.com/repos/" + REPO + "/releases?per_page=30";
@@ -108,15 +197,16 @@
 
   function size(bytes) {
     if (typeof bytes !== "number" || !isFinite(bytes) || bytes < 0) return "";
-    var units = ["B", "KB", "MB", "GB"];
+    var units = t("size_units").split(" ");
+    if (units.length !== 4) units = STRINGS.size_units.split(" ");
     var i = 0;
     while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
-    return (i === 0 ? bytes : bytes.toFixed(1)) + " " + units[i];
+    return (i === 0 ? String(bytes) : bytes.toFixed(1).replace(".", t("decimal_separator"))) + " " + units[i];
   }
 
   function day(iso) {
-    var m = typeof iso === "string" ? /^(\d{4}-\d{2}-\d{2})/.exec(iso) : null;
-    return m ? m[1] : "";
+    var m = typeof iso === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+    return m ? t("date", { y: m[1], m: m[2], d: m[3] }) : "";
   }
 
   function sha256(asset) {
@@ -139,7 +229,8 @@
     return { kind: kind, available: available, missing: missing };
   }
 
-  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, cardSummary: cardSummary, SLOTS: SLOTS };
+  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, cardSummary: cardSummary, SLOTS: SLOTS,
+    STRINGS: STRINGS, setStrings: setStrings, parts: parts, t: t, plural: plural, size: size, day: day };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (typeof document === "undefined") return;
 
@@ -179,9 +270,9 @@
   }
 
   function errorText(err) {
-    if (err && err.rateLimited) return "GitHub's API limit for your network was reached; try again in a few minutes.";
-    if (err && err.status) return "GitHub answered with an error (" + err.status + ").";
-    return "The release list could not be loaded (offline, or blocked by the network).";
+    if (err && err.rateLimited) return t("rate_limited");
+    if (err && err.status) return t("api_error", { status: String(err.status) });
+    return t("load_failed");
   }
 
   // ---------- DOM helpers ----------
@@ -220,23 +311,23 @@
     var row = el("span", "dl-action");
     if (s.kind === "stable" || s.kind === "preview") {
       var preview = s.kind === "preview";
-      var a = link(s.asset.browser_download_url, preview ? "Download unsigned preview" : "Download", preview ? "btn" : "btn btn-primary");
-      a.setAttribute("aria-label", (preview ? "Download unsigned preview " : "Download ") + s.asset.name);
+      var a = link(s.asset.browser_download_url, t(preview ? "download_preview" : "download"), preview ? "btn" : "btn btn-primary");
+      a.setAttribute("aria-label", t(preview ? "download_preview_aria" : "download_aria", { name: s.asset.name }));
       row.appendChild(a);
-      if (preview) row.appendChild(el("span", "plate plate-warn", "PREVIEW"));
+      if (preview) row.appendChild(el("span", "plate plate-warn", t("preview_plate")));
       li.appendChild(row);
       var meta = [s.asset.name, size(s.asset.size), s.release.tag_name || "", day(s.release.published_at)].filter(Boolean).join(" · ");
       li.appendChild(el("span", "dl-meta mono", meta));
-      if (preview) li.appendChild(el("span", "dl-meta", "Preview build (unsigned, not a release)"));
+      if (preview) li.appendChild(el("span", "dl-meta", t("preview_note")));
       var h = sha256(s.asset);
-      if (h) li.appendChild(el("span", "dl-meta mono", "SHA-256 " + h));
+      if (h) li.appendChild(el("span", "dl-meta mono", t("sha256", { hash: h })));
     } else if (s.kind === "error") {
-      row.appendChild(el("span", "dl-none", "Couldn't check GitHub."));
-      row.appendChild(link(RELEASES_PAGE, "Open GitHub Releases", "small"));
+      row.appendChild(el("span", "dl-none", t("check_failed")));
+      row.appendChild(link(RELEASES_PAGE, t("open_releases"), "small"));
       li.appendChild(row);
     } else {
-      row.appendChild(el("span", "dl-none", "Not released yet"));
-      row.appendChild(link("#build", "see build from source", "small"));
+      row.appendChild(el("span", "dl-none", t("not_released")));
+      row.appendChild(link("#build", t("see_build"), "small"));
       li.appendChild(row);
     }
   }
@@ -254,16 +345,17 @@
     var sum = cardSummary(names, p);
     var line = el("p", "dl-empty small");
     if (sum.kind === "error") {
-      put(line, ["Couldn't check GitHub for files. ", link(RELEASES_PAGE, "Open GitHub Releases")]);
+      put(line, parts("card_error", { link: link(RELEASES_PAGE, t("open_releases")) }));
     } else if (sum.kind === "empty") {
       var formats = card.getAttribute("data-formats");
-      put(line, ["No preview build yet." + (formats ? " Formats when released: " + formats + "." : "") + " ", link("#build", "Build from source")]);
+      var build = link("#build", t("build_from_source"));
+      put(line, formats ? parts("card_empty_formats", { formats: formats, link: build }) : parts("card_empty", { link: build }));
     } else if (sum.kind === "some") {
       var labels = sum.missing.map(function (s) {
         var lab = byName[s].querySelector(".dl-label");
         return lab ? lab.textContent : s;
       });
-      put(line, ["Not published yet: " + labels.join(", ") + "."]);
+      put(line, parts("card_missing", { list: labels.join(", ") }));
     }
     var hideAll = sum.kind === "error" || sum.kind === "empty";
     list.hidden = hideAll;
@@ -290,20 +382,21 @@
       apply(p);
       var rel = p.stable || p.preview;
       if (!rel) {
-        put(status, [el("strong", null, "Nothing published on GitHub Releases yet."), " Use ", link("#build", "build from source"), "."]);
+        put(status, [el("strong", null, t("nothing_published")), " "].concat(parts("use_build", { link: link("#build", t("build_from_source_lower")) })));
         return;
       }
-      var parts = p.stable
-        ? [el("strong", null, "Latest release: " + (p.stable.name || p.stable.tag_name || "release")), " (" + (p.stable.tag_name || "") + ", " + day(p.stable.published_at) + ")"]
-        : [el("strong", null, "No stable release yet."), " Newest preview build (unsigned, not a release): " + (rel.name || rel.tag_name || "") + " (" + (rel.tag_name || "") + ", " + day(rel.published_at) + ")"];
-      parts.push(" · ");
-      parts.push(link(safeReleasePage(rel.html_url), "release notes"));
+      var meta = " " + t("release_meta", { tag: rel.tag_name || "", date: day(rel.published_at) });
+      var out = p.stable
+        ? [el("strong", null, t("latest_release", { name: p.stable.name || p.stable.tag_name || t("release_fallback") })), meta]
+        : [el("strong", null, t("no_stable")), " " + t("newest_preview", { name: rel.name || rel.tag_name || "" }) + meta];
+      out.push(" · ");
+      out.push(link(safeReleasePage(rel.html_url), t("release_notes")));
       var sums = sumsAsset(rel);
-      if (sums) { parts.push(" · "); parts.push(link(sums.browser_download_url, "SHA256SUMS")); }
-      put(status, parts);
+      if (sums) { out.push(" · "); out.push(link(sums.browser_download_url, "SHA256SUMS")); }
+      put(status, out);
     }).catch(function (err) {
       apply(plan(null, err));
-      put(status, [el("strong", null, "Couldn't check GitHub."), " " + errorText(err) + " ", link(RELEASES_PAGE, "Open GitHub Releases")]);
+      put(status, [el("strong", null, t("check_failed")), " " + errorText(err) + " ", link(RELEASES_PAGE, t("open_releases"))]);
     });
   }
 
@@ -313,15 +406,15 @@
       var rels = sorted(list);
       root.textContent = "";
       if (!rels.length) {
-        put(status, [el("strong", null, "Nothing published on GitHub Releases yet."), " ", link("/download#build", "Build from source"), " in the meantime."]);
+        put(status, [el("strong", null, t("nothing_published")), " "].concat(parts("list_build_meantime", { link: link("/download#build", t("build_from_source")) })));
         return;
       }
-      put(status, [rels.length + (rels.length === 1 ? " entry" : " entries") + " on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."]);
+      put(status, [t(plural(rels.length), { n: String(rels.length) })]);
       rels.forEach(function (rel) {
         var card = el("article", "card release");
         var h = el("h2");
-        h.appendChild(link(safeReleasePage(rel.html_url), rel.name || rel.tag_name || "Release"));
-        if (rel.prerelease) h.appendChild(el("span", "plate plate-warn", "PREVIEW"));
+        h.appendChild(link(safeReleasePage(rel.html_url), rel.name || rel.tag_name || t("release_title_fallback")));
+        if (rel.prerelease) h.appendChild(el("span", "plate plate-warn", t("preview_plate")));
         card.appendChild(h);
         card.appendChild(el("p", "muted small mono", (rel.tag_name || "") + " · " + day(rel.published_at)));
         if (typeof rel.body === "string" && rel.body.trim()) card.appendChild(el("div", "release-body", rel.body.slice(0, 20000)));
@@ -332,12 +425,12 @@
             var li = el("li");
             li.appendChild(link(a.browser_download_url, a.name));
             var hsum = sha256(a);
-            li.appendChild(el("span", "mono", size(a.size) + (hsum ? " · SHA-256 " + hsum : "")));
+            li.appendChild(el("span", "mono", size(a.size) + (hsum ? " · " + t("sha256", { hash: hsum }) : "")));
             ul.appendChild(li);
           });
           card.appendChild(ul);
         } else {
-          card.appendChild(el("p", "muted small", "No files attached."));
+          card.appendChild(el("p", "muted small", t("no_files")));
         }
         root.appendChild(card);
       });
@@ -346,13 +439,20 @@
     });
   }
 
+  function pageStrings() {
+    var node = document.getElementById("ui-strings");
+    if (!node) return;
+    try { setStrings(JSON.parse(node.textContent), document.documentElement.lang); } catch (e) { /* keep English */ }
+  }
+
   function start() {
     var status = document.getElementById("release-status");
     if (!status) return;
+    pageStrings();
     var platforms = document.getElementById("platforms");
     var list = document.getElementById("release-list");
     if (typeof fetch !== "function" || typeof Promise !== "function") {
-      put(status, ["This browser can't read the release list. ", link(RELEASES_PAGE, "Open GitHub Releases")]);
+      put(status, parts("no_fetch", { link: link(RELEASES_PAGE, t("open_releases")) }));
       return;
     }
     if (platforms) fillPlatforms(platforms, status);

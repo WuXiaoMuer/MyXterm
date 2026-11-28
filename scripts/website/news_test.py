@@ -62,7 +62,8 @@ def check_html(test, path):
     test.assertEqual(p.stack, [], f"{path.name}: unclosed {p.stack}")
     # CSP (website/_headers): no inline script except JSON-LD data, no inline style, no event handlers.
     for a in p.scripts:
-        test.assertTrue("src" in a or a.get("type") == "application/ld+json", f"{path.name}: inline script {a}")
+        test.assertTrue("src" in a or a.get("type") in ("application/ld+json", "application/json"),
+                        f"{path.name}: inline script {a}")
         if "src" in a:
             test.assertTrue(a["src"].startswith("/assets/"), f"{path.name}: script from {a['src']}")
     test.assertNotIn("<style", text, path.name)
@@ -72,7 +73,7 @@ def check_html(test, path):
         if tag in ("img", "link", "source") and a.get("rel") not in ("canonical", "alternate"):
             src = a.get("src") or a.get("href") or ""
             test.assertTrue(src.startswith("/"), f"{path.name}: <{tag}> loads {src} from another origin")
-    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S):
+    for block in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', text, re.S):
         json.loads(block)
 
 
@@ -179,7 +180,7 @@ class NewsBuild(unittest.TestCase):
         self.build("2026-12-08")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        static = [l for l in locs if "/news/" not in l]
+        static = [l for l in locs if "/news/" not in l and "/ru/" not in l]
         self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
         for path in ("download-windows", "download-macos", "download-linux"):
             self.assertIn(news.BASE + path, locs)

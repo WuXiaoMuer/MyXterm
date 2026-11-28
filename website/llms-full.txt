@@ -1278,7 +1278,7 @@ The result must equal the value on this page or the file's line in `SHA256SUMS`.
 | File | What it is | Pick it if |
 |---|---|---|
 | `myxterm-windows-x86_64-<tag>.zip` | Portable: `myxterm.exe`, licence files and an `UNSIGNED.txt` note in one folder. Nothing is installed. | You want to try it, have no administrator rights, or run it from a USB stick or a tools folder. |
-| `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. The release workflow builds it; as of 28 November 2026 no published preview includes one yet, so its button may say “Not released yet”. |
+| `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. Preview builds include it since `preview-3c63417` (28 November 2026): a per-machine install, unsigned like the .zip. |
 
 Microsoft Store and `winget` packages are planned once builds are signed.
 
@@ -1641,7 +1641,7 @@ As of 28 November 2026:
 
 - Every push to `main` and every pull request is built and tested in CI on Ubuntu 24.04. The release workflow builds the four packages, validates the desktop file and AppStream metadata, inspects the .deb and .rpm, and runs the AppImage with `--version`.
 - Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked.
-- When this page was written, no Linux file had been published on GitHub Releases yet; the card above shows the current state.
+- Since `preview-3c63417` (28 November 2026) the preview builds on GitHub Releases include the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above shows the current state.
 
 Reports from real Linux machines are very welcome: please [open an issue](https://github.com/adramelech/MyXterm/issues).
 

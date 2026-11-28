@@ -1,0 +1,37 @@
+# Website checks: the translation build (scripts/website/i18n.py) and the website script tests.
+# `i18n.py check` fails on structural errors in a catalog, a stale translated fact, text stale for more than 14 days,
+# broken hreflang/canonicals and generated pages that differ from what the build writes. Standard library Python and
+# the runner's Node only: no third-party actions besides checkout, no secrets.
+name: website
+
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", "scripts/website/**", ".github/workflows/website.yml"]
+  pull_request:
+    paths: ["website/**", "scripts/website/**", ".github/workflows/website.yml"]
+  schedule:
+    - cron: "0 6 * * 1" # weekly: the 14-day stale rule also applies when nobody pushes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # news lint checks that the commits posts link to exist
+      - name: Translations
+        run: python3 scripts/website/i18n.py check
+      - name: Python tests (i18n, news)
+        run: python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py
+      - name: Release script tests
+        run: node --test scripts/website/releases.test.cjs

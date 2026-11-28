@@ -28,6 +28,36 @@ This adds `Signed-off-by: Your Name <you@example.com>`, certifying you have the 
 See [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md). In short: Rust 1.100, then `cargo run -p myxterm-desktop`; run
 `./scripts/gate.sh` before every commit.
 
+## Translating and reviewing the website
+The website (myxterm.org) has translated pages under `/<lang>/`; the app itself and the issue tracker are in English
+(issues are also accepted in Russian). Translations are reviewed like code.
+
+- **Where:** one catalog per language, `website/i18n/<lang>.toml`, with that language's glossary
+  (`website/i18n/glossary.<lang>.md`) and keyword brief (`website/i18n/<lang>-keywords.md`). The pages in
+  `website/<lang>/` are generated: never edit them by hand.
+- **What is translated:** home, download and the three per-system pages, both comparison pages, the SSH client page,
+  the alternatives overview, FAQ, privacy and 404. **Not translated (yet):** the single-tool alternative pages, news, the docs pages, changelog, roadmap, `llms.txt`/`llms-full.txt`, the app UI
+  and screenshots (alt text and captions are translated). Product, protocol and app UI names stay in English; the
+  glossary lists them.
+- **How:** change only `tgt`. A translation may use only the tags of `src`, copied exactly (same `href`, `class`,
+  `datetime`), each once; `<code>` text stays as it is. Anything else is shown as escaped text and fails the check.
+  Then run `python3 scripts/website/i18n.py check` and `python3 scripts/website/news.py build`, and commit the
+  catalog together with the regenerated pages.
+- **Stale checks:** when the English changes, `python3 scripts/website/i18n.py extract` gives the new text an entry
+  with `stale_since` (and the previous translation with `old_src` as a starting point). Until you update `tgt` and
+  delete those two lines, that text appears in English. A page with more than 15 % of its words in English shows a
+  note; more than 40 % and the page is taken out (its URL redirects to English). Entries marked `fact = true`
+  (release and platform status, security, privacy, prices, comparisons) must never be stale: the build fails. CI fails
+  when anything has been stale for more than 14 days. `python3 scripts/website/i18n.py status --stale` lists what to do.
+- **Comparison pages:** every claim matches the English page, with the same sources and dates; the trademark
+  disclaimer is translated in full. Never call MyXterm a free/new/other version or a clone of a product it is compared
+  with; the phrases to avoid are in the glossary and in the catalog's `banned` list.
+- **Reviewing:** a native speaker reads the catalog (or the preview of the generated pages) and comments on the pull
+  request, or sends a pull request against the catalog. Reviewers are credited by name or handle, as they choose, on
+  that language's pages (`reviewers` in the catalog) and in the changelog. A language is indexed by search engines
+  (`indexable = true`) only after at least one native reviewer has approved its catalog.
+- Translations are contributions like any other: sign off every commit (DCO, `git commit -s`).
+
 ## Licensing of contributions
 By contributing, you agree that your contributions are licensed under the [Apache License 2.0](LICENSE).
 New dependencies must have licenses compatible with Apache-2.0 (checked by `cargo-deny`); copyleft components only as separate external programs.

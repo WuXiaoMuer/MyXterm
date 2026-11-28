@@ -1,14 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://myxterm.org/</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/download</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/download</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/download-windows</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/download-windows</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/download-macos</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/download-macos</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/download-linux</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/download-linux</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/mobaxterm-alternative</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/mobaxterm-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/ssh-client-mac-linux</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/ssh-client-mac-linux</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/termius-securecrt-alternative</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/termius-securecrt-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/alternatives</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/alternatives</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/putty-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/termius-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/securecrt-alternative</loc><lastmod>2026-11-28</lastmod></url>
@@ -17,8 +26,10 @@
   <url><loc>https://myxterm.org/remote-desktop-manager-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/tabby-alternative</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/faq</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/faq</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/news</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/privacy</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/privacy</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/docs/</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/docs/getting-started</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://myxterm.org/docs/features</loc><lastmod>2026-11-28</lastmod></url>

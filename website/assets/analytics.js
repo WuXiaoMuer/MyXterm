@@ -3,8 +3,33 @@
 //  - The choice is kept in localStorage (not a cookie) and can be changed with any [data-analytics-settings] button.
 //  - Global Privacy Control (navigator.globalPrivacyControl) counts as "Decline": no banner, nothing loaded.
 //  - Ads features are off: no Google signals, no ad personalisation.
+// The banner's text comes from STRINGS; a translated page overrides it with the JSON data block
+// <script type="application/json" id="ui-strings"> written by scripts/website/i18n.py (keys ending in _href are
+// links that i18n.py points at the translated page, not text).
 (function () {
   "use strict";
+
+  // i18n:strings:begin
+  var STRINGS = {
+    "consent_label": "Analytics consent",
+    "consent_text": "May this site use Google Analytics to count visits? It sets cookies and sends page views to Google. Nothing is loaded unless you accept.",
+    "consent_privacy": "Privacy",
+    "consent_privacy_href": "/privacy#analytics",
+    "consent_accept": "Accept",
+    "consent_decline": "Decline"
+  };
+  // i18n:strings:end
+
+  function text(key) {
+    var node = document.getElementById("ui-strings");
+    if (node) {
+      try {
+        var page = JSON.parse(node.textContent);
+        if (page && typeof page[key] === "string") return page[key];
+      } catch (e) { /* keep English */ }
+    }
+    return STRINGS[key];
+  }
 
   var ID = "G-H48F0XMTFN";
   var KEY = "myxterm-analytics";
@@ -86,17 +111,18 @@
     banner = document.createElement("section");
     banner.className = "consent";
     banner.setAttribute("role", "region");
-    banner.setAttribute("aria-label", "Analytics consent");
+    banner.setAttribute("aria-label", text("consent_label"));
     var p = document.createElement("p");
-    p.appendChild(document.createTextNode("May this site use Google Analytics to count visits? It sets cookies and sends page views to Google. Nothing is loaded unless you accept. "));
+    p.appendChild(document.createTextNode(text("consent_text") + " "));
     var a = document.createElement("a");
-    a.href = "/privacy#analytics";
-    a.textContent = "Privacy";
+    var href = text("consent_privacy_href");
+    a.href = /^\/[a-z0-9\/#-]*$/i.test(href) ? href : STRINGS.consent_privacy_href;
+    a.textContent = text("consent_privacy");
     p.appendChild(a);
     var actions = document.createElement("div");
     actions.className = "consent-actions";
-    actions.appendChild(button("Accept", "granted", true));
-    actions.appendChild(button("Decline", "denied", false));
+    actions.appendChild(button(text("consent_accept"), "granted", true));
+    actions.appendChild(button(text("consent_decline"), "denied", false));
     banner.appendChild(p);
     banner.appendChild(actions);
     document.body.appendChild(banner);
