@@ -5,7 +5,9 @@ use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, size};
-use crate::{ClearScrollback, Copy, Find, Paste, SendBreak, ZoomIn, ZoomOut, ZoomReset};
+use crate::{
+    ClearScrollback, Copy, Find, Paste, SendBreak, SendSavedPassword, ZoomIn, ZoomOut, ZoomReset,
+};
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
 use gpui::{
@@ -116,6 +118,38 @@ impl Identity {
     }
 }
 
+/// Telnet and serial consoles: the saved session's credential, sent only when the user presses "Send saved password"
+/// (VAULT_R1 §5). Never sent by itself on a matched prompt: the remote's text is untrusted and the channel has no
+/// server authentication, so whoever controls the wire or the device could print "Password:" to collect it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedPassword {
+    pub id: String,
+    pub label: String,
+    /// The scope host the vault checks: the Telnet host, or the serial port's device name ("ttyUSB0", "COM3").
+    pub host: String,
+}
+
+/// The scope host of a Telnet or serial session's saved password (see [`SavedPassword::host`]).
+pub fn saved_password_host(e: &myxterm_sessions::Entry) -> Option<String> {
+    let h = match e.kind {
+        myxterm_sessions::Kind::Telnet => e.host.trim().to_string(),
+        myxterm_sessions::Kind::Serial => {
+            let port = e.serial.port.trim();
+            port.rsplit(['/', '\\']).next().unwrap_or(port).to_string()
+        }
+        _ => return None,
+    };
+    (!h.is_empty()).then_some(h)
+}
+
+/// What one press of "Send saved password" writes: the secret and a carriage return, nothing else.
+pub fn saved_password_bytes(secret: &[u8]) -> Vec<u8> {
+    let mut v = Vec::with_capacity(secret.len() + 1);
+    v.extend_from_slice(secret);
+    v.push(b'\r');
+    v
+}
+
 pub enum TerminalEvent {
     TitleChanged,
     Exited,
@@ -135,6 +169,13 @@ pub enum TerminalEvent {
     DuplicateRequested,
     /// Something to tell the user about this pane's session log (a failure is a lasting warning, TERM-014).
     Log(crate::session_log::Tell),
+    /// "Remember this password" stored a password as `credential` (in the OS store already): point saved session
+    /// `session` at it (one write of the sessions file, which never holds a secret).
+    AssignCredential {
+        session: String,
+        credential: String,
+        label: String,
+    },
 }
 
 /// How [`TerminalView::restart`] starts the pane's next session.
@@ -190,6 +231,10 @@ pub struct TerminalView {
     bar_key_taken: bool,
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
+    /// Telnet / serial: the saved password offered as "Send saved password" (never sent by itself).
+    saved_password: Option<SavedPassword>,
+    /// The keychain read of a press in progress (one at a time).
+    _saved_task: Option<Task<()>>,
 }
 
 /// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
@@ -322,6 +367,8 @@ impl TerminalView {
             environment: None,
             bar_key_taken: false,
             log: None,
+            saved_password: None,
+            _saved_task: None,
         }
     }
 
@@ -354,6 +401,15 @@ impl TerminalView {
                 cx.notify();
             }
             AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+            AuthEvent::Remembered {
+                session,
+                credential,
+                label,
+            } => cx.emit(TerminalEvent::AssignCredential {
+                session: session.clone(),
+                credential: credential.clone(),
+                label: label.clone(),
+            }),
         }));
         self.auth = Some(auth);
     }
@@ -368,6 +424,72 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+    }
+
+    /// Telnet / serial: offer "Send saved password" for this credential (None hides it).
+    pub fn set_saved_password(&mut self, p: Option<SavedPassword>) {
+        self.saved_password = p;
+    }
+
+    /// "Send saved password" (Telnet / serial, VAULT_R1 §5): one press, one release of the session's credential for
+    /// exactly this host over an unencrypted channel, written to the session with a carriage return. The vault
+    /// refuses a credential without "may be sent unencrypted" or an explicit host, and any PROD session. The keychain
+    /// read runs off the UI thread. This is the only place that sends it: nothing in the output path does.
+    fn send_saved_password(
+        &mut self,
+        _: &SendSavedPassword,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(
+            self.identity,
+            Identity::Telnet { .. } | Identity::Serial { .. }
+        ) || self.exited
+            || self._saved_task.is_some()
+        {
+            return;
+        }
+        let Some(p) = self.saved_password.clone() else {
+            return;
+        };
+        let prod = self.link.prod();
+        let read = cx.background_executor().spawn(async move {
+            crate::ssh_tab::release_to(
+                &p.id,
+                &myxterm_vault::Destination {
+                    host: &p.host,
+                    encrypted: false,
+                    prod,
+                },
+            )
+            .map(|r| r.secret)
+            .map_err(|e| e.to_string())
+        });
+        let label = self
+            .saved_password
+            .as_ref()
+            .map(|p| p.label.clone())
+            .unwrap_or_default();
+        self._saved_task = Some(cx.spawn(async move |this, cx| {
+            let result = read.await;
+            let _ = this.update(cx, |v, cx| {
+                v._saved_task = None;
+                v.break_note = Some(match result {
+                    Ok(secret) if !v.exited => {
+                        v.session.scroll_to_bottom();
+                        v.session.write(saved_password_bytes(secret.expose()));
+                        (
+                            format!("Sent the saved password of \u{201c}{label}\u{201d}"),
+                            false,
+                        )
+                    }
+                    Ok(_) => ("Not sent: the session ended".into(), true),
+                    Err(e) => (format!("Saved password not sent: {e}"), true),
+                });
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 
     /// The pane's link state (reconnect bar).
@@ -1046,6 +1168,12 @@ impl TerminalView {
         });
         // The reason is on the reconnect bar under the terminal (SSH-012).
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
+        let saved_live = self.saved_password.is_some()
+            && !self.exited
+            && matches!(
+                self.identity,
+                Identity::Telnet { .. } | Identity::Serial { .. }
+            );
         let note = self.break_note.clone().filter(|_| !self.exited);
         div()
             .flex()
@@ -1188,6 +1316,49 @@ impl TerminalView {
                                     div()
                                         .text_color(c(color::TEXT_TERTIARY))
                                         .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
+                                ),
+                        )
+                    })
+                    .when(saved_live, |d| {
+                        let label = self
+                            .saved_password
+                            .as_ref()
+                            .map(|p| p.label.clone())
+                            .unwrap_or_default();
+                        d.child(
+                            div()
+                                .id("send-saved-password")
+                                .h(px(18.0))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .rounded(px(size::R_SM))
+                                .cursor_pointer()
+                                .border_1()
+                                .border_color(c(color::WARN))
+                                .hover(|s| s.bg(c(color::HOVER)))
+                                .text_size(px(11.0))
+                                .text_color(c(color::TEXT))
+                                .tooltip(crate::files_panel::tip(
+                                    "Types the saved password of this credential once, in clear text. Never sent by itself.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_saved_password(&SendSavedPassword, window, cx);
+                                    window.focus(&this.focus, cx);
+                                }))
+                                .child(crate::assets::icon("key", 11.0, color::WARN))
+                                .child(format!("Send saved password \u{201c}{label}\u{201d}"))
+                                .child(
+                                    div()
+                                        .text_color(c(color::WARN))
+                                        .child("unencrypted"),
+                                )
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(crate::platform::key("⌘⌥P", "Ctrl+Shift+Alt+P")),
                                 ),
                         )
                     })
@@ -1346,6 +1517,7 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::clear_scrollback))
                     .on_action(cx.listener(Self::open_find))
                     .on_action(cx.listener(Self::send_break))
+                    .on_action(cx.listener(Self::send_saved_password))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))
@@ -2080,6 +2252,43 @@ impl StripBand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// VAULT_R1 §5: Telnet and serial never send a saved password by themselves (no prompt matching). The only
+    /// callers of `send_saved_password` are the action binding (a key press) and the strip button (a click); the
+    /// output path (`handle`) never releases a credential.
+    #[test]
+    fn telnet_never_sends_the_saved_password_by_itself() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let calls: Vec<&str> = code
+            .match_indices("send_saved_password")
+            .map(|(at, _)| {
+                let line_start = code[..at].rfind('\n').map_or(0, |i| i + 1);
+                let line_end = code[at..].find('\n').map_or(code.len(), |i| at + i);
+                code[line_start..line_end].trim()
+            })
+            .collect();
+        assert_eq!(
+            calls,
+            vec![
+                "fn send_saved_password(",
+                "this.send_saved_password(&SendSavedPassword, window, cx);",
+                ".on_action(cx.listener(Self::send_saved_password))",
+            ],
+            "every use of send_saved_password"
+        );
+        assert_eq!(
+            code.matches("release_to(").count(),
+            1,
+            "one release, in send_saved_password"
+        );
+        let handle = code
+            .split("fn handle(")
+            .nth(1)
+            .and_then(|rest| rest.split("\n    fn ").next())
+            .expect("the output handler");
+        assert!(!handle.contains("saved_password") && !handle.contains("release"));
+    }
 
     #[test]
     fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {

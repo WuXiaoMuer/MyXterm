@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 mod ftp;
+pub mod ftp_signin;
 pub mod local;
 mod remote;
 mod sftp;

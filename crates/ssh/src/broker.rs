@@ -224,6 +224,34 @@ impl Prompt {
             && !self.host_key_first_use
             && self.host_key_status == Some(HostKeyStatus::Known)
     }
+
+    /// The rule for a hop's **own** stored secret (a jump host's credential from that jump host's own saved session,
+    /// scoped to exactly that host): as [`Prompt::may_release_stored_secret`] but on any hop. Never use it for the
+    /// target's credential: a target's secret never goes to a jump hop.
+    pub fn may_release_own_secret(&self) -> bool {
+        self.kind == PromptKind::Password
+            && self.attempt == 1
+            && !self.host_key_first_use
+            && self.host_key_status == Some(HostKeyStatus::Known)
+    }
+
+    /// A keyboard-interactive round that asks exactly one question with echo off (a password prompt as servers
+    /// with PAM send it). Its text is still server-chosen and never matched; a broker that answers it with a stored
+    /// secret must also require the first question of the attempt, the first attempt and a known host key
+    /// ([`Prompt::may_answer_with_stored_secret`]).
+    pub fn is_single_secret_question(&self) -> bool {
+        matches!(&self.kind, PromptKind::KeyboardInteractive { prompts, .. } if prompts.len() == 1 && !prompts[0].echo)
+    }
+
+    /// The engine half of answering a keyboard-interactive round with the hop's own stored password: one no-echo
+    /// question, first attempt, host key known before this connection. The broker adds: first question of the
+    /// attempt, at most once per connection, scope (host, port, user) and the vault's checks.
+    pub fn may_answer_with_stored_secret(&self) -> bool {
+        self.is_single_secret_question()
+            && self.attempt == 1
+            && !self.host_key_first_use
+            && self.host_key_status == Some(HostKeyStatus::Known)
+    }
 }
 
 /// A secret string that is zeroized on drop and never printed. Deliberately neither `Clone` nor `PartialEq`.
@@ -459,5 +487,56 @@ mod tests {
             !kbd.may_release_stored_secret(),
             "never for server-chosen prompts"
         );
+        assert!(kbd.may_answer_with_stored_secret());
+        assert!(!kbd.may_release_own_secret());
+        let two = Prompt {
+            kind: PromptKind::KeyboardInteractive {
+                name: Unverified::new(""),
+                instructions: Unverified::new(""),
+                prompts: vec![
+                    KbdPrompt {
+                        text: Unverified::line("Password:"),
+                        echo: false,
+                    },
+                    KbdPrompt {
+                        text: Unverified::line("Code:"),
+                        echo: false,
+                    },
+                ],
+            },
+            ..kbd.clone()
+        };
+        assert!(!two.may_answer_with_stored_secret(), "one question only");
+        let echo = Prompt {
+            kind: PromptKind::KeyboardInteractive {
+                name: Unverified::new(""),
+                instructions: Unverified::new(""),
+                prompts: vec![KbdPrompt {
+                    text: Unverified::line("User:"),
+                    echo: true,
+                }],
+            },
+            ..kbd.clone()
+        };
+        assert!(!echo.may_answer_with_stored_secret(), "never an echoed one");
+        assert!(
+            !Prompt {
+                attempt: 2,
+                ..kbd.clone()
+            }
+            .may_answer_with_stored_secret()
+        );
+        assert!(
+            !Prompt {
+                host_key_first_use: true,
+                host_key_status: Some(HostKeyStatus::AcceptedFirstUse),
+                ..kbd
+            }
+            .may_answer_with_stored_secret()
+        );
+        // A hop's own secret: any hop, same other rules.
+        assert!(jump.may_release_own_secret());
+        assert!(!retry.may_release_own_secret());
+        assert!(!first_use.may_release_own_secret());
     }
 }

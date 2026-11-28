@@ -8,7 +8,8 @@ mod support;
 
 use myxterm_ssh::{AgentSource, Answer, KnownHosts, PromptKind, PromptKindTag, Secret};
 use myxterm_sshterm::{
-    Ask, Card, CredentialPlan, Failure, HardStop, Hop, Reply, Request, Target, UiBroker, Vault,
+    Ask, Card, CredentialPlan, Failure, HardStop, Hop, JumpCredential, RememberOffer, RememberSlot,
+    Reply, Request, SignIn, Target, UiBroker, Vault,
 };
 use myxterm_terminal::{Palette, Session, Size};
 use myxterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret as VaultSecret};
@@ -63,6 +64,9 @@ fn password_server(pw: &str) -> TestServer {
     )
 }
 
+/// (hop index, session, credential id, label) of a `Request::Remembered`.
+type Remembered = (usize, String, String, String);
+
 /// What the fake pane saw.
 #[derive(Clone, Default)]
 struct PaneLog {
@@ -73,6 +77,8 @@ struct PaneLog {
     notes: Arc<Mutex<Vec<String>>>,
     failures: Arc<Mutex<Vec<Failure>>>,
     connected: Arc<Mutex<usize>>,
+    /// Every `Request::Remembered`.
+    remembered: Arc<Mutex<Vec<Remembered>>>,
 }
 
 impl PaneLog {
@@ -84,6 +90,9 @@ impl PaneLog {
     }
     fn failures(&self) -> Vec<Failure> {
         self.failures.lock().unwrap().clone()
+    }
+    fn remembered(&self) -> Vec<Remembered> {
+        self.remembered.lock().unwrap().clone()
     }
     fn everything(&self) -> String {
         let mut s = self.debug.lock().unwrap().join("\n");
@@ -106,7 +115,12 @@ fn card_line(card: &Card) -> String {
         }
         Ask::ConfirmRelease { hop, .. } => format!("confirm hop{}", hop.index),
     };
-    format!("{kind} | {}", card.note.as_deref().unwrap_or(""))
+    let remember = match &card.remember {
+        RememberOffer::None => String::new(),
+        RememberOffer::Offered { label, .. } => format!(" | remember:{label}"),
+        RememberOffer::Unavailable(why) => format!(" | no-remember:{why}"),
+    };
+    format!("{kind} | {}{remember}", card.note.as_deref().unwrap_or(""))
 }
 
 /// A pane on its own thread: records every request and answers cards with `answer`.
@@ -128,6 +142,16 @@ fn pane(
                 Request::Note(n) => l.notes.lock().unwrap().push(n.text),
                 Request::Failed(f) => l.failures.lock().unwrap().push(f),
                 Request::Connected(_) => *l.connected.lock().unwrap() += 1,
+                Request::Remembered {
+                    hop,
+                    session,
+                    credential,
+                    label,
+                } => l
+                    .remembered
+                    .lock()
+                    .unwrap()
+                    .push((hop.index, session, credential, label)),
                 _ => {}
             }
         }
@@ -201,13 +225,14 @@ struct Counting {
 }
 
 impl Vault for Counting {
-    fn release(
+    fn release_for(
         &self,
         id: &str,
         host: &str,
+        prod: bool,
     ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
         self.reads.fetch_add(1, Ordering::SeqCst);
-        self.inner.release(id, host)
+        self.inner.release_for(id, host, prod)
     }
     fn mark_rejected(&self, id: &str) {
         self.inner.mark_rejected(id)
@@ -483,16 +508,40 @@ fn jump_hop_never_gets_the_stored_password() {
     assert_eq!(server.count("auth:password"), 2);
 }
 
-#[test]
-fn keyboard_interactive_never_gets_the_stored_password() {
-    let server = TestServer::start(
+fn kbd_server(rounds: &[(&str, &str)], per_round: usize) -> TestServer {
+    TestServer::start(
         1,
         ServerOpts {
             methods: vec![MethodKind::KeyboardInteractive],
-            kbd_rounds: vec![("Password: ".into(), RIGHT.into())],
+            kbd_rounds: rounds
+                .iter()
+                .map(|(q, a)| (q.to_string(), a.to_string()))
+                .collect(),
+            kbd_prompts_per_round: per_round,
             ..Default::default()
         },
-    );
+    )
+}
+
+fn kbd_answer(answers: &'static [&'static str]) -> impl FnMut(&Card) -> Reply + Send + 'static {
+    let mut i = 0;
+    move |card| match &card.ask {
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::KeyboardInteractive { .. }) => {
+            let n = match &p.kind {
+                PromptKind::KeyboardInteractive { prompts, .. } => prompts.len(),
+                _ => 0,
+            };
+            let a = answers.get(i).copied().unwrap_or("");
+            i += 1;
+            Reply::Answer(Answer::Responses((0..n).map(|_| Secret::new(a)).collect()))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    }
+}
+
+#[test]
+fn keyboard_interactive_single_secret_question_gets_the_hosts_own_password_once() {
+    let server = kbd_server(&[("Password: ", RIGHT)], 1);
     let dir = tempfile::tempdir().unwrap();
     let t = target(&server, "alice", known_hosts(dir.path(), &server));
     let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
@@ -501,12 +550,26 @@ fn keyboard_interactive_never_gets_the_stored_password() {
         reads: AtomicUsize::new(0),
     });
     let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(counting.clone()));
-    let log = pane(rx, |card| match &card.ask {
-        Ask::Ssh(p) if matches!(p.kind, PromptKind::KeyboardInteractive { .. }) => {
-            Reply::Answer(Answer::Responses(vec![Secret::new(RIGHT)]))
-        }
-        _ => Reply::Answer(Answer::Cancel),
+    let log = pane(rx, |_| Reply::Answer(Answer::Cancel));
+    connect(&t, broker).expect("kbd with the stored password");
+    assert_eq!(counting.reads.load(Ordering::SeqCst), 1);
+    assert!(log.cards().is_empty(), "{:?}", log.cards());
+    assert_eq!(server.count("kbd:round0:ok"), 1);
+}
+
+#[test]
+fn keyboard_interactive_multi_question_rounds_never_get_the_stored_password() {
+    // Two questions in one round (password + code): the vault is never read, the card asks both.
+    let server = kbd_server(&[("Password: ", RIGHT)], 2);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
     });
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(counting.clone()));
+    let log = pane(rx, kbd_answer(&[RIGHT]));
     connect(&t, broker).expect("kbd");
     assert_eq!(
         counting.reads.load(Ordering::SeqCst),
@@ -515,7 +578,383 @@ fn keyboard_interactive_never_gets_the_stored_password() {
     );
     assert_eq!(log.cards().len(), 1);
     assert!(log.cards()[0].starts_with("kbd hop0"));
+}
+
+#[test]
+fn keyboard_interactive_second_round_is_never_answered_with_the_stored_password() {
+    // Round 0 "Password:" gets the stored password; round 1 (a one-time code) is a card, never the stored secret.
+    let server = kbd_server(&[("Password: ", RIGHT), ("Code: ", "424242")], 1);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log = pane(rx, kbd_answer(&["424242"]));
+    connect(&t, broker).expect("password + code");
+    let cards = log.cards();
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    assert!(cards[0].starts_with("kbd hop0 attempt1"));
+    assert!(
+        !cards[0].contains("remember:"),
+        "a code is never offered for remembering: {cards:?}"
+    );
     assert_eq!(server.count("kbd:round0:ok"), 1);
+    assert_eq!(server.count("kbd:round1:ok"), 1);
+    assert!(!store.lock().unwrap().is_rejected(&id));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// "Remember this password" (VAULT_R1 §5): stored only after the hop signed in, scoped to exactly that host.
+
+fn empty_vault(dir: &Path) -> Arc<Store> {
+    Arc::new(Mutex::new(
+        CredentialStore::load(dir.join("credentials.toml"), MemoryStore::new()).unwrap(),
+    ))
+}
+
+fn slot(server: &TestServer, user: &str, session: &str) -> RememberSlot {
+    RememberSlot {
+        host: "127.0.0.1".into(),
+        port: server.port(),
+        user: user.into(),
+        session: session.into(),
+    }
+}
+
+fn remember_password(pw: &'static str) -> impl FnMut(&Card) -> Reply + Send + 'static {
+    move |card| match &card.ask {
+        Ask::Ssh(p) if p.kind == PromptKind::Password => {
+            assert!(
+                matches!(card.remember, RememberOffer::Offered { .. }),
+                "offered: {:?}",
+                card.remember
+            );
+            Reply::AnswerAndRemember(Answer::Secret(Secret::new(pw)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    }
+}
+
+fn wait_remembered(log: &PaneLog) -> Remembered {
+    wait_for("remembered", || !log.remembered().is_empty());
+    log.remembered()[0].clone()
+}
+
+#[test]
+fn remembered_password_is_stored_after_success_scoped_to_the_host_and_used_next_time() {
+    let server = password_server(CANARY);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "alice", "sess-1")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, remember_password(CANARY));
+    let conn = connect(&t, broker).expect("typed password");
+    let (hop, session, id, label) = wait_remembered(&log);
+    assert_eq!((hop, session.as_str()), (0, "sess-1"));
+    assert_eq!(label, format!("alice@127.0.0.1:{}", server.port()));
+    assert!(
+        log.notes()
+            .iter()
+            .any(|n| n.contains("Password saved as credential")),
+        "{:?}",
+        log.notes()
+    );
+    {
+        let s = store.lock().unwrap();
+        let c = s.details(&id).unwrap();
+        assert_eq!(c.hosts, vec!["127.0.0.1".to_string()], "exactly that host");
+        assert_eq!(c.username.as_deref(), Some("alice"));
+        assert!(!c.allow_unencrypted);
+        assert!(!s.allows_host(&id, "127.0.0.2").unwrap());
+        // The index file never holds the secret.
+        let text = std::fs::read_to_string(dir.path().join("credentials.toml")).unwrap();
+        assert!(!text.contains(CANARY));
+    }
+    drop(conn);
+    assert!(!log.everything().contains(CANARY));
+
+    // Next connect: the session now carries the credential; it is sent by itself, no card.
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, Some("alice"))), Some(store.clone()));
+    let log2 = pane(rx, |_| Reply::Answer(Answer::Cancel));
+    connect(&t, broker).expect("stored password");
+    assert!(log2.cards().is_empty(), "{:?}", log2.cards());
+    assert_eq!(server.count("auth:password:alice:ok"), 2);
+}
+
+#[test]
+fn a_rejected_typed_password_is_never_remembered() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "alice", "sess-1")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    // Attempt 1: a wrong password with "Remember" ticked; attempt 2: the right one without.
+    let log = pane(rx, |card| match &card.ask {
+        Ask::Ssh(p) if p.kind == PromptKind::Password && p.attempt == 1 => {
+            Reply::AnswerAndRemember(Answer::Secret(Secret::new(CANARY)))
+        }
+        Ask::Ssh(p) if p.kind == PromptKind::Password => {
+            Reply::Answer(Answer::Secret(Secret::new(RIGHT)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    connect(&t, broker).expect("second attempt");
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(log.remembered().is_empty());
+    assert!(store.lock().unwrap().list().is_empty(), "nothing stored");
+    assert_eq!(server.count("auth:password:alice:bad"), 1);
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+}
+
+#[test]
+fn a_failed_sign_in_remembers_nothing() {
+    // The server rejects the password and the next card is cancelled: the connection fails.
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "alice", "sess-1")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, |card| match &card.ask {
+        Ask::Ssh(p) if p.kind == PromptKind::Password && p.attempt == 1 => {
+            Reply::AnswerAndRemember(Answer::Secret(Secret::new(CANARY)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    assert!(connect(&t, broker).is_err());
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(log.remembered().is_empty());
+    assert!(store.lock().unwrap().list().is_empty());
+}
+
+#[test]
+fn without_a_saved_session_the_card_says_why_it_cant_remember() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let (broker, rx) = UiBroker::with_sign_in(&t, SignIn::default(), Some(store.clone()));
+    let log = pane(rx, |card| match &card.ask {
+        // Even a pane that sends "remember" stores nothing when it wasn't offered.
+        Ask::Ssh(p) if p.kind == PromptKind::Password => {
+            Reply::AnswerAndRemember(Answer::Secret(Secret::new(RIGHT)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    connect(&t, broker).expect("typed");
+    std::thread::sleep(Duration::from_millis(200));
+    let cards = log.cards();
+    assert!(
+        cards[0].contains("no-remember:Save this connection as a session"),
+        "{cards:?}"
+    );
+    assert!(log.remembered().is_empty());
+    assert!(store.lock().unwrap().list().is_empty());
+}
+
+#[test]
+fn keyboard_interactive_one_secret_question_is_remembered() {
+    let server = kbd_server(&[("Password: ", CANARY)], 1);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "alice", "sess-k")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, |card| match &card.ask {
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::KeyboardInteractive { .. }) => {
+            assert!(matches!(card.remember, RememberOffer::Offered { .. }));
+            Reply::AnswerAndRemember(Answer::Responses(vec![Secret::new(CANARY)]))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    connect(&t, broker).expect("kbd");
+    let (_, session, id, _) = wait_remembered(&log);
+    assert_eq!(session, "sess-k");
+    let s = store.lock().unwrap();
+    assert_eq!(
+        s.release_for_host(&id, "127.0.0.1")
+            .unwrap()
+            .secret
+            .expose(),
+        CANARY.as_bytes()
+    );
+}
+
+#[test]
+fn a_second_keyboard_interactive_answer_is_never_remembered() {
+    // Password then a one-time code: the password card offers "Remember", the code card doesn't, and because a
+    // second question followed, nothing is stored at all (VAULT_R1 §5: only when there was exactly one question).
+    let server = kbd_server(&[("Password: ", RIGHT), ("Code: ", "424242")], 1);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "alice", "sess-k")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let mut round = 0;
+    let log = pane(rx, move |card| match &card.ask {
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::KeyboardInteractive { .. }) => {
+            round += 1;
+            let a = if round == 1 { RIGHT } else { "424242" };
+            Reply::AnswerAndRemember(Answer::Responses(vec![Secret::new(a)]))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    connect(&t, broker).expect("password + code");
+    std::thread::sleep(Duration::from_millis(200));
+    let cards = log.cards();
+    assert_eq!(cards.len(), 2, "{cards:?}");
+    assert!(cards[0].contains("remember:"));
+    assert!(!cards[1].contains("remember:"), "{cards:?}");
+    assert!(log.remembered().is_empty());
+    assert!(store.lock().unwrap().list().is_empty());
+}
+
+#[test]
+fn a_multi_question_round_offers_no_remember() {
+    let server = kbd_server(&[("Password: ", RIGHT)], 2);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "alice", "sess-k")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, kbd_answer(&[RIGHT]));
+    connect(&t, broker).expect("kbd");
+    assert!(!log.cards()[0].contains("remember"), "{:?}", log.cards());
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Jump hosts: each hop its own credential.
+
+#[test]
+fn each_hop_signs_in_with_its_own_credential_through_a_jump_host() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = target(&server, "alice", known_hosts(dir.path(), &server));
+    t.jumps.push(Hop::new("127.0.0.1", server.port(), "jumper"));
+    let mut store =
+        CredentialStore::load(dir.path().join("credentials.toml"), MemoryStore::new()).unwrap();
+    let mut add = |user: &str| {
+        let mut c = Credential::new(user, Kind::Password);
+        c.username = Some(user.into());
+        c.hosts = vec!["127.0.0.1".into()];
+        store.add(c, &VaultSecret::from(RIGHT.to_string())).unwrap()
+    };
+    let (jump_id, target_id) = (add("jumper"), add("alice"));
+    let store = Arc::new(Mutex::new(store));
+    let counting = Arc::new(Counting {
+        inner: store,
+        reads: AtomicUsize::new(0),
+    });
+    let sign_in = SignIn {
+        target: Some(plan(&target_id, Some("alice"))),
+        jumps: vec![JumpCredential {
+            host: "127.0.0.1".into(),
+            port: server.port(),
+            user: "jumper".into(),
+            plan: CredentialPlan {
+                label: "jumper".into(),
+                ..plan(&jump_id, Some("jumper"))
+            },
+        }],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(counting.clone()));
+    let log = pane(rx, |_| Reply::Answer(Answer::Cancel));
+    connect(&t, broker).expect("both hops from the vault");
+    assert!(log.cards().is_empty(), "{:?}", log.cards());
+    assert_eq!(
+        counting.reads.load(Ordering::SeqCst),
+        2,
+        "one release per hop"
+    );
+    assert_eq!(server.count("auth:password:jumper:ok"), 1);
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+    assert_eq!(server.count("auth:password"), 2);
+}
+
+#[test]
+fn a_jump_hosts_password_is_remembered_for_its_own_session() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = target(&server, "alice", known_hosts(dir.path(), &server));
+    t.jumps.push(Hop::new("127.0.0.1", server.port(), "jumper"));
+    let store = empty_vault(dir.path());
+    let sign_in = SignIn {
+        remember: vec![slot(&server, "jumper", "jump-session")],
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+    let log = pane(rx, |card| match &card.ask {
+        Ask::Ssh(p) if p.kind == PromptKind::Password && !p.hop.is_target() => {
+            Reply::AnswerAndRemember(Answer::Secret(Secret::new(RIGHT)))
+        }
+        Ask::Ssh(p) if p.kind == PromptKind::Password => {
+            // The target has no saved session here: no checkbox, and a "remember" reply is ignored.
+            assert!(
+                matches!(card.remember, RememberOffer::Unavailable(_)),
+                "{:?}",
+                card.remember
+            );
+            Reply::AnswerAndRemember(Answer::Secret(Secret::new(RIGHT)))
+        }
+        _ => Reply::Answer(Answer::Cancel),
+    });
+    connect(&t, broker).expect("typed on both hops");
+    let (hop, session, id, _) = wait_remembered(&log);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(log.remembered().len(), 1, "only the jump hop");
+    assert_eq!((hop, session.as_str()), (0, "jump-session"));
+    let c = store.lock().unwrap().details(&id).unwrap();
+    assert_eq!(c.username.as_deref(), Some("jumper"));
+    assert_eq!(c.hosts, vec!["127.0.0.1".to_string()]);
+}
+
+#[test]
+fn prod_sessions_never_get_an_any_host_credential() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    // No host list = any host.
+    let (store, id) = vault(dir.path(), &[], RIGHT, None);
+    let sign_in = |prod| SignIn {
+        target: Some(plan(&id, None)),
+        prod,
+        ..SignIn::default()
+    };
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in(true), Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    connect(&t, broker).expect("typed");
+    let cards = log.cards();
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    assert!(
+        cards[0].contains("isn't sent to a PROD session"),
+        "{cards:?}"
+    );
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+    // The same credential on a non-PROD session is released.
+    let (broker, rx) = UiBroker::with_sign_in(&t, sign_in(false), Some(store.clone()));
+    let log = pane(rx, |_| Reply::Answer(Answer::Cancel));
+    connect(&t, broker).expect("released");
+    assert!(log.cards().is_empty());
 }
 
 #[test]

@@ -58,6 +58,10 @@ pub struct Credential {
     pub require_presence: bool,
     /// Where the secret lives when it isn't in the keychain record (fetched at release time, never cached).
     pub source: Option<ExternalRef>,
+    /// "May be sent unencrypted" (plain FTP, Telnet, serial consoles; VAULT_R1 §5): set only by an explicit user
+    /// choice, never by default. Without it the secret is released only over an encrypted, authenticated channel.
+    /// Even with it: only to a host named in `hosts` (never an any-host credential) and never to a PROD session.
+    pub allow_unencrypted: bool,
 }
 
 impl Credential {
@@ -71,6 +75,7 @@ impl Credential {
             hosts: Vec::new(),
             require_presence: false,
             source: None,
+            allow_unencrypted: false,
         }
     }
 
@@ -86,6 +91,7 @@ impl Credential {
             kind: self.kind,
             require_presence: self.require_presence,
             provider: self.source.as_ref().map(ExternalRef::kind),
+            unencrypted: self.allow_unencrypted,
         }
     }
 
@@ -117,6 +123,11 @@ impl Credential {
                 ));
             }
         }
+        if self.allow_unencrypted && self.hosts.is_empty() {
+            return Err(Error::Invalid(
+                "a credential that may be sent unencrypted needs at least one allowed host (\"any host\" is not offered for it)".into(),
+            ));
+        }
         Ok(())
     }
 }
@@ -134,6 +145,14 @@ pub struct IndexEntry {
     /// Display hint only: the password manager that holds the secret (the reference itself is in the keychain).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<ProviderKind>,
+    /// Display hint only: "may be sent unencrypted" (the authoritative flag is in the keychain record; a mismatch
+    /// releases nothing).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub unencrypted: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 impl IndexEntry {
@@ -154,6 +173,53 @@ impl IndexEntry {
 pub struct Release {
     pub username: Option<String>,
     pub secret: Secret,
+}
+
+/// Where a released secret goes (VAULT_R1 §5): the host, whether the channel is encrypted and authenticated (SSH,
+/// FTPS with a verified certificate, RDP with NLA), and whether the session is PROD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Destination<'a> {
+    pub host: &'a str,
+    /// False for plain FTP, Telnet and serial consoles: only a credential with "may be sent unencrypted" that names
+    /// the host is released, and never to PROD.
+    pub encrypted: bool,
+    /// A PROD session: no any-host credential, no unencrypted channel.
+    pub prod: bool,
+}
+
+impl<'a> Destination<'a> {
+    /// An encrypted, authenticated channel to a non-PROD session.
+    pub fn encrypted(host: &'a str) -> Destination<'a> {
+        Destination {
+            host,
+            encrypted: true,
+            prod: false,
+        }
+    }
+}
+
+/// What "Remember this password" stores ([`CredentialStore::remember`]): a label (default `user@host`), the user
+/// name, the one host it belongs to and the explicit "may be sent unencrypted" choice.
+#[derive(Debug, Clone, Copy)]
+pub struct Remember<'a> {
+    pub label: &'a str,
+    pub username: Option<&'a str>,
+    pub host: &'a str,
+    pub allow_unencrypted: bool,
+}
+
+/// The default label of a remembered password: `user@host`, or `user@host:port` off the protocol's default port.
+pub fn default_label(username: Option<&str>, host: &str, port: Option<u16>) -> String {
+    let mut s = String::new();
+    if let Some(u) = username.filter(|u| !u.trim().is_empty()) {
+        s.push_str(u.trim());
+        s.push('@');
+    }
+    s.push_str(host.trim());
+    if let Some(p) = port {
+        s.push_str(&format!(":{p}"));
+    }
+    s
 }
 
 /// A release that passed the cheap, synchronous checks (rejected mark, record, scope, executable identity) and may
@@ -276,16 +342,22 @@ pub fn host_matches(pattern: &str, host: &str) -> bool {
 /// `source u8` (0 none, 1 1Password, 2 Bitwarden, 3 KeePassXC) followed by its fields: 1Password `u16 len | ref`;
 /// Bitwarden `u16 len | id | field u8` (0 = password); KeePassXC `u16 len | database path | u16 len | entry path`.
 /// With a source, the secret length is 0.
+///
+/// Version 3 (`"MXK" 0x03`, only written for credentials with a flag set) is version 2 plus `flags u8` right after
+/// the source byte(s): bit 0 = "may be sent unencrypted". Other bits must be 0. Older versions read as flags 0.
 struct Record {
     kind: Kind,
     username: Option<String>,
     hosts: Vec<String>,
     source: Option<ExternalRef>,
+    allow_unencrypted: bool,
     secret: Secret,
 }
 
 const RECORD_MAGIC: &[u8; 4] = b"MXK\x01";
 const RECORD_MAGIC_V2: &[u8; 4] = b"MXK\x02";
+const RECORD_MAGIC_V3: &[u8; 4] = b"MXK\x03";
+const FLAG_UNENCRYPTED: u8 = 0x01;
 
 fn push_text(out: &mut Vec<u8>, s: &str) {
     out.extend_from_slice(&(s.len() as u16).to_be_bytes());
@@ -297,7 +369,15 @@ impl Record {
         let mut out = Zeroizing::new(Vec::with_capacity(
             64 + self.secret.len() + self.hosts.iter().map(|h| h.len() + 2).sum::<usize>(),
         ));
-        out.extend_from_slice(if self.source.is_some() {
+        let flags = if self.allow_unencrypted {
+            FLAG_UNENCRYPTED
+        } else {
+            0
+        };
+        let v2_layout = flags != 0 || self.source.is_some();
+        out.extend_from_slice(if flags != 0 {
+            RECORD_MAGIC_V3
+        } else if self.source.is_some() {
             RECORD_MAGIC_V2
         } else {
             RECORD_MAGIC
@@ -319,6 +399,9 @@ impl Record {
             out.extend_from_slice(&(h.len() as u16).to_be_bytes());
             out.extend_from_slice(h.as_bytes());
         }
+        if v2_layout && self.source.is_none() {
+            out.push(0);
+        }
         if let Some(src) = &self.source {
             out.push(src.kind().tag());
             match src {
@@ -338,6 +421,9 @@ impl Record {
                     push_text(&mut out, entry_path);
                 }
             }
+        }
+        if flags != 0 {
+            out.push(flags);
         }
         out.extend_from_slice(&(self.secret.len() as u32).to_be_bytes());
         out.extend_from_slice(self.secret.expose());
@@ -361,9 +447,10 @@ impl Record {
             Error::Backend(format!("keychain record for `{id}` is malformed ({what})"))
         };
         let mut r = Reader(blob.expose());
-        let v2 = match r.take(4).ok_or_else(|| bad("short"))? {
-            m if m == RECORD_MAGIC => false,
-            m if m == RECORD_MAGIC_V2 => true,
+        let (v2, v3) = match r.take(4).ok_or_else(|| bad("short"))? {
+            m if m == RECORD_MAGIC => (false, false),
+            m if m == RECORD_MAGIC_V2 => (true, false),
+            m if m == RECORD_MAGIC_V3 => (true, true),
             _ => return Err(bad("unknown format or version")),
         };
         let kind = match r.u8().ok_or_else(|| bad("short"))? {
@@ -416,6 +503,14 @@ impl Record {
         } else {
             None
         };
+        let allow_unencrypted = if v3 {
+            match r.u8().ok_or_else(|| bad("short"))? {
+                FLAG_UNENCRYPTED => true,
+                _ => return Err(bad("flags")),
+            }
+        } else {
+            false
+        };
         let len = r.u32().ok_or_else(|| bad("short"))? as usize;
         let len_ok = if source.is_some() {
             len == 0
@@ -434,6 +529,7 @@ impl Record {
             username,
             hosts,
             source,
+            allow_unencrypted,
             secret,
         };
         // The record is authoritative, so it gets the same validation as user input (source: syntax only).
@@ -442,6 +538,7 @@ impl Record {
         probe.username = rec.username.clone();
         probe.hosts = rec.hosts.clone();
         probe.source = rec.source.clone();
+        probe.allow_unencrypted = rec.allow_unencrypted;
         probe.validate().map_err(|_| bad("invalid scope"))?;
         Ok(rec)
     }
@@ -689,7 +786,10 @@ impl<S: SecretStore> CredentialStore<S> {
             .get(id)?
             .ok_or_else(|| Error::MissingSecret(id.to_string()))?;
         let rec = Record::decode(id, &blob)?;
-        if rec.kind != entry.kind || rec.source.as_ref().map(ExternalRef::kind) != entry.provider {
+        if rec.kind != entry.kind
+            || rec.source.as_ref().map(ExternalRef::kind) != entry.provider
+            || rec.allow_unencrypted != entry.unencrypted
+        {
             return Err(Error::Inconsistent(id.to_string()));
         }
         Ok((entry, rec))
@@ -707,6 +807,7 @@ impl<S: SecretStore> CredentialStore<S> {
             hosts: rec.hosts,
             require_presence: e.require_presence,
             source: rec.source,
+            allow_unencrypted: rec.allow_unencrypted,
         })
     }
 
@@ -760,9 +861,34 @@ impl<S: SecretStore> CredentialStore<S> {
         }
     }
 
+    /// [`CredentialStore::release_for_host`] for an explicit [`Destination`]: also refuses an unencrypted channel
+    /// unless the record carries "may be sent unencrypted" and names the host, any unencrypted channel to a PROD
+    /// session, and an any-host credential to a PROD session (VAULT_R1 §5).
+    pub fn release_to(&self, id: &str, to: &Destination<'_>) -> Result<Release> {
+        let p = self.prepare_release_to(id, to)?;
+        match p.stored {
+            Some(secret) if p.source.is_none() => Ok(Release {
+                username: p.username,
+                secret,
+            }),
+            _ => Err(Error::Invalid(format!(
+                "this secret lives in {}; use prepare_release, fetch and finish_release",
+                p.provider()
+                    .map_or("a password manager", ProviderKind::name)
+            ))),
+        }
+    }
+
     /// Step 1 of a release, synchronous and cheap: rejected mark, keychain record, scope, and for an external source
-    /// the confirmed executable (nothing is run). The result says what the consent card shows.
+    /// the confirmed executable (nothing is run). The result says what the consent card shows. The destination is an
+    /// encrypted channel to a non-PROD session; see [`CredentialStore::prepare_release_to`] for the others.
     pub fn prepare_release(&self, id: &str, host: &str) -> Result<PendingRelease> {
+        self.prepare_release_to(id, &Destination::encrypted(host))
+    }
+
+    /// [`CredentialStore::prepare_release`] for an explicit [`Destination`] (channel encryption, PROD).
+    pub fn prepare_release_to(&self, id: &str, to: &Destination<'_>) -> Result<PendingRelease> {
+        let host = to.host;
         if self.rejected.contains(id) {
             return Err(Error::Rejected(id.to_string()));
         }
@@ -771,6 +897,15 @@ impl<S: SecretStore> CredentialStore<S> {
             return Err(Error::HostNotAllowed {
                 id: id.to_string(),
                 host: host.to_string(),
+            });
+        }
+        if to.prod && rec.hosts.is_empty() {
+            return Err(Error::AnyHostToProd(id.to_string()));
+        }
+        if !to.encrypted && (to.prod || !rec.allow_unencrypted || rec.hosts.is_empty()) {
+            return Err(Error::Unencrypted {
+                id: id.to_string(),
+                prod: to.prod,
             });
         }
         let executable = match &rec.source {
@@ -860,6 +995,34 @@ impl<S: SecretStore> CredentialStore<S> {
         self.rejected.remove(id);
     }
 
+    /// "Remember this password" (VAULT_R1 §5): a new named credential scoped to exactly `r.host`, holding `secret`.
+    /// Call it only after the protocol reported a successful sign-in with this secret. Refuses a host that is not
+    /// one exact name (a `*` would widen the scope) and never creates an any-host credential. Returns the new id.
+    pub fn remember(&mut self, r: &Remember<'_>, secret: &Secret) -> Result<String> {
+        let host = r.host.trim();
+        if host.is_empty() || host.contains('*') || !valid_pattern(host) {
+            return Err(Error::Invalid(format!(
+                "`{}` isn't one exact host name, so it can't be the scope of a remembered password",
+                host.escape_debug()
+            )));
+        }
+        let label: String = r
+            .label
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(MAX_LABEL)
+            .collect();
+        let mut c = Credential::new(label.trim(), Kind::Password);
+        c.username = r
+            .username
+            .map(str::trim)
+            .filter(|u| !u.is_empty())
+            .map(str::to_string);
+        c.hosts = vec![host.to_string()];
+        c.allow_unencrypted = r.allow_unencrypted;
+        self.add(c, secret)
+    }
+
     /// Adds a credential (a fresh id is assigned). The keychain record is written first; if that fails, nothing is
     /// saved. If saving the index then fails, the keychain item is deleted again.
     pub fn add(&mut self, credential: Credential, secret: &Secret) -> Result<String> {
@@ -907,6 +1070,7 @@ impl<S: SecretStore> CredentialStore<S> {
             username: credential.username.clone(),
             hosts: credential.hosts.clone(),
             source: credential.source.clone(),
+            allow_unencrypted: credential.allow_unencrypted,
             secret,
         };
         self.secrets.set(&id, &rec.encode_checked()?)?;
@@ -986,6 +1150,7 @@ impl<S: SecretStore> CredentialStore<S> {
             username: credential.username.clone(),
             hosts: credential.hosts.clone(),
             source: credential.source.clone(),
+            allow_unencrypted: credential.allow_unencrypted,
             secret,
         };
         self.secrets.set(id, &new_rec.encode_checked()?)?;

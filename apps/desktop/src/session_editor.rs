@@ -1231,9 +1231,14 @@ impl SessionEditor {
                 ))
                 .child(label)
         };
+        let ssh = self.kind == Kind::Ssh;
         let mut row = div().flex().flex_wrap().gap_2().child(chip(
             None,
-            "SSH keys / agent".into(),
+            if ssh {
+                "SSH keys / agent".into()
+            } else {
+                "None (type it)".into()
+            },
             self.credential.is_none(),
             cx,
         ));
@@ -1257,15 +1262,17 @@ impl SessionEditor {
                     .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
                     .child(if missing {
                         "This session's credential no longer exists. Pick another or use keys."
+                    } else if !ssh {
+                        TELNET_SAVED_HINT
                     } else if self.credentials.is_empty() {
                         "Add named logins in Shell > Credentials. Secrets stay in the system store."
                     } else if self.engine == Engine::Builtin {
-                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (never to a jump host)."
+                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (a jump host uses its own saved session's credential, never this one)."
                     } else {
                         "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
                     }),
             )
-            .when(self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
+            .when(ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
                     div()
                         .id("engine-hint")
@@ -1625,6 +1632,16 @@ impl SessionEditor {
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(client),
             )
+            // VAULT_R1 §5: no embedded VNC yet, and the system viewer takes a password only through its URL or
+            // command line (visible to other processes), so no "Remember this password" is offered for VNC.
+            .when(!rdp, |d| {
+                d.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(vnc_remember_note()),
+                )
+            })
     }
 
     /// Local shell picker (TERM-111): the platform default, every detected shell, and WSL distributions on Windows.
@@ -1811,7 +1828,8 @@ impl Render for SessionEditor {
                         ),
                 ),
         };
-        let picker = (self.kind == Kind::Ssh).then(|| self.credential_picker(cx));
+        let picker = matches!(self.kind, Kind::Ssh | Kind::Telnet | Kind::Serial)
+            .then(|| self.credential_picker(cx));
         let basic = div()
             .flex()
             .flex_col()
@@ -2119,6 +2137,18 @@ impl Render for SessionEditor {
                             ),
                     ),
             )
+    }
+}
+
+/// Telnet / serial credential hint (VAULT_R1 §5).
+const TELNET_SAVED_HINT: &str = "Never sent by itself. The tab shows Send saved password (one key press, one send) when the credential is marked \u{201c}May be sent unencrypted\u{201d} in Credentials and lists this host (for serial: the port name, e.g. ttyUSB0 or COM3). Never on PROD sessions.";
+
+/// Why VNC sessions have no "Remember this password" (the session editor's note).
+fn vnc_remember_note() -> &'static str {
+    match myxterm_vault::remember::offer(myxterm_vault::remember::Channel::NoSafePath, true, false)
+    {
+        myxterm_vault::remember::Offer::NotOffered(why) => why,
+        myxterm_vault::remember::Offer::Offered { .. } => "",
     }
 }
 

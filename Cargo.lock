@@ -3771,6 +3771,7 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "myxterm-ftp",
+ "myxterm-vault",
  "russh-sftp",
  "sha2 0.10.9",
  "tokio",

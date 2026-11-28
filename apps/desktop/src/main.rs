@@ -84,6 +84,7 @@ actions!(
         ShowOpenTabs,
         OpenTunnels,
         SendBreak,
+        SendSavedPassword,
         OpenNetTools,
         OpenCommander,
         FocusNextControl,
@@ -187,6 +188,12 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(
             k("cmd-alt-b", "ctrl-shift-alt-b"),
             SendBreak,
+            Some("Terminal"),
+        ),
+        // Telnet / serial "Send saved password" (VAULT_R1 §5): one press, one send; never automatic.
+        KeyBinding::new(
+            k("cmd-alt-p", "ctrl-shift-alt-p"),
+            SendSavedPassword,
             Some("Terminal"),
         ),
     ];
