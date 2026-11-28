@@ -1107,41 +1107,93 @@ impl Workspace {
         self.open_terminal(cmd, identity, session, window, cx);
     }
 
+    /// What the close sheet says about one live pane: its remote target (none for a local shell) and its own
+    /// session's environment (APP_REVIEW_R1 #14).
+    fn closing_pane(&self, p: &Pane, cx: &App) -> crate::close_sheet::LivePane {
+        use crate::close_sheet::{LivePane, Remote};
+        let saved = p
+            .session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .map(|e| e.name.clone());
+        let remote = match p.view.read(cx).identity() {
+            Identity::Local { .. } => None,
+            Identity::Ssh(t) => Some(Remote {
+                name: saved.unwrap_or_else(|| t.host.clone()),
+                address: t.label(),
+                jump: t.jump.clone(),
+            }),
+            Identity::Mosh { label, .. } => Some(Remote {
+                name: saved.unwrap_or_else(|| label.clone()),
+                address: format!("{label} (mosh)"),
+                jump: None,
+            }),
+            Identity::Telnet { host, port } => Some(Remote {
+                name: saved.unwrap_or_else(|| host.clone()),
+                address: if *port == myxterm_sessions::TELNET_PORT {
+                    format!("{host} (Telnet)")
+                } else {
+                    format!("{host}:{port} (Telnet)")
+                },
+                jump: None,
+            }),
+            Identity::Serial { port, settings, .. } => Some(Remote {
+                name: saved.unwrap_or_else(|| port.clone()),
+                address: format!("{port} {settings}"),
+                jump: None,
+            }),
+        };
+        LivePane {
+            remote,
+            env: self.session_env(p.session.as_deref()),
+        }
+    }
+
+    /// The close sheet's words for the pending close: every live pane it ends (APP_REVIEW_R1 #14).
+    fn close_sheet_text(&self, tabs: &[usize], cx: &App) -> crate::close_sheet::Sheet {
+        use crate::close_sheet::Scope;
+        let panes = |i: &usize| match self.tabs.get(*i) {
+            Some(Tab::Terminal(t)) => t.panes.as_slice(),
+            _ => &[],
+        };
+        let (scope, live): (Scope, Vec<_>) = match &self.pending_pane {
+            Some(v) => (
+                Scope::Pane,
+                (0..self.tabs.len())
+                    .flat_map(|i| panes(&i).iter())
+                    .filter(|p| &p.view == v)
+                    .map(|p| self.closing_pane(p, cx))
+                    .collect(),
+            ),
+            None => (
+                if self.pending_quit {
+                    Scope::Quit
+                } else if tabs.len() == 1 {
+                    Scope::Tab(
+                        self.tabs
+                            .get(tabs[0])
+                            .map(|t| self.tab_title(t, cx))
+                            .unwrap_or_default(),
+                    )
+                } else {
+                    Scope::Tabs(tabs.len())
+                },
+                tabs.iter()
+                    .flat_map(|i| panes(i).iter())
+                    .filter(|p| !p.view.read(cx).exited())
+                    .map(|p| self.closing_pane(p, cx))
+                    .collect(),
+            ),
+        };
+        crate::close_sheet::sheet(&scope, &live)
+    }
+
     /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
+    /// Remote closes name every host they disconnect (UI_SPEC §5, APP_REVIEW_R1 #14); Cancel is selected first.
     fn close_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let tabs = self.pending_close.as_ref()?;
-        let pane_prod = self.pending_pane.as_ref().is_some_and(|v| {
-            self.tabs.iter().any(|t| match t {
-                Tab::Terminal(tt) => tt
-                    .panes
-                    .iter()
-                    .any(|p| &p.view == v && self.pane_is_prod(p)),
-                _ => false,
-            })
-        });
-        let (live, prod) = if self.pending_pane.is_some() {
-            (1, pane_prod)
-        } else {
-            tabs.iter().fold((0, false), |(n, p), &i| {
-                let (l, pr) = self.live_panes(i, cx);
-                (n + l, p || pr)
-            })
-        };
-        let what = if self.pending_pane.is_some() {
-            "this pane".to_string()
-        } else if self.pending_quit {
-            "MyXterm".to_string()
-        } else if tabs.len() == 1 {
-            format!(
-                "\u{201c}{}\u{201d}",
-                self.tabs
-                    .get(tabs[0])
-                    .map(|t| self.tab_title(t, cx))
-                    .unwrap_or_default()
-            )
-        } else {
-            format!("{} tabs", tabs.len())
-        };
+        let sheet = self.close_sheet_text(tabs, cx);
+        let prod = sheet.prod;
         Some(
             div()
                 .absolute()
@@ -1191,7 +1243,11 @@ impl Workspace {
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
-                        .border_color(c(if prod { color::PROD } else { color::SEPARATOR_STRONG }))
+                        .border_color(c(if prod {
+                            color::PROD
+                        } else {
+                            color::SEPARATOR_STRONG
+                        }))
                         .rounded(px(size::R_XL))
                         .shadow(theme::elevation(3))
                         .flex()
@@ -1206,16 +1262,61 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .when(prod, |d| d.child(env_plate("prod", true)))
-                                .child(format!("Close {what}?")),
+                                .child(sheet.title.clone()),
                         )
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(format!(
-                                    "{live} live session{} will be disconnected. Anything still running there stops.",
-                                    if live == 1 { "" } else { "s" }
-                                )),
+                                .child(sheet.body.clone()),
                         )
+                        // One line per remote target: its own environment plate, then the hop chain to `user@host`.
+                        .when(!sheet.hosts.is_empty(), |d| {
+                            let mut list = div().flex().flex_col().gap_1();
+                            for h in &sheet.hosts {
+                                list = list.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .min_w_0()
+                                        .child(
+                                            div()
+                                                .w(px(44.0))
+                                                .flex_none()
+                                                .when_some(h.env.as_deref(), |d, e| {
+                                                    d.child(env_plate(e, true))
+                                                }),
+                                        )
+                                        .child(hop_chain(&h.address, h.jump.as_deref()))
+                                        .when(h.panes > 1, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_none()
+                                                    .text_size(px(size::UI_SECONDARY))
+                                                    .text_color(c(color::TEXT_TERTIARY))
+                                                    .child(format!("{} panes", h.panes)),
+                                            )
+                                        }),
+                                );
+                            }
+                            if sheet.more > 0 {
+                                list = list.child(
+                                    div()
+                                        .pl(px(52.0))
+                                        .text_size(px(size::UI_SECONDARY))
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(format!("and {} more", sheet.more)),
+                                );
+                            }
+                            d.child(list)
+                        })
+                        .when(!sheet.tail.is_empty(), |d| {
+                            d.child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(sheet.tail.clone()),
+                            )
+                        })
                         .child(
                             div()
                                 .text_size(px(size::CAPTION))
@@ -1233,26 +1334,37 @@ impl Workspace {
                                 .justify_end()
                                 .items_center()
                                 .gap_3()
-                                .child(Self::button("close-cancel", "close", "Cancel", false)
-                                    .when(!self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
-                                    .on_click(cx.listener(
-                                    |ws, _, window, cx| {
-                                        ws.pending_close = None;
-                                        ws.pending_quit = false;
-                                        ws.pending_pane = None;
-                                        ws.activate(ws.active, window, cx);
-                                    },
-                                )))
                                 .child(
-                                    Self::button_kind("close-confirm", "close", "Close and disconnect", ButtonKind::Danger)
-                                        // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
-                                        .when(prod, |d| d.bg(c(color::PROD)).text_color(c(color::ON_FILL)))
-                                        .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
+                                    Self::button("close-cancel", "close", "Cancel", false)
+                                        .when(!self.close_on_confirm, |d| {
+                                            d.shadow(theme::focus_ring())
+                                        })
                                         .on_click(cx.listener(|ws, _, window, cx| {
+                                            ws.pending_close = None;
+                                            ws.pending_quit = false;
+                                            ws.pending_pane = None;
+                                            ws.activate(ws.active, window, cx);
+                                        })),
+                                )
+                                .child(
+                                    Self::button_kind(
+                                        "close-confirm",
+                                        "close",
+                                        "Close and disconnect",
+                                        ButtonKind::Danger,
+                                    )
+                                    // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
+                                    .when(prod, |d| {
+                                        d.bg(c(color::PROD)).text_color(c(color::ON_FILL))
+                                    })
+                                    .when(self.close_on_confirm, |d| d.shadow(theme::focus_ring()))
+                                    .on_click(cx.listener(
+                                        |ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
                                                 ws.close_now(t, window, cx);
                                             }
-                                        })),
+                                        },
+                                    )),
                                 ),
                         ),
                 ),

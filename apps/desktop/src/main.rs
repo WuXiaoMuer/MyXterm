@@ -10,6 +10,7 @@ mod app_settings;
 mod assets;
 mod auth_card;
 mod backends;
+mod close_sheet;
 mod commander;
 mod connect;
 mod credentials_view;
