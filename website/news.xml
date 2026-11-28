@@ -8,6 +8,38 @@
   <updated>2026-11-28T19:46:10Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>RDP in a tab: the first experimental build</title>
+    <id>tag:myxterm.org,2026-11-28:news/rdp-in-a-tab</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/rdp-in-a-tab"/>
+    <published>2026-11-28T00:00:00Z</published>
+    <updated>2026-11-28T00:00:00Z</updated>
+    <summary>MyXterm can now show a Windows desktop in its own tab, next to your SSH sessions. Experimental and off by default: how it works and what is missing.</summary>
+    <content type="html">&lt;p&gt;Until now an RDP session opened your system&#x27;s own client (Windows App on macOS, &lt;code&gt;mstsc&lt;/code&gt; on Windows, FreeRDP or Remmina on Linux). That stays the default. New is a second way: the remote desktop opens &lt;strong&gt;inside a MyXterm tab&lt;/strong&gt;, with the same identity strip and keyboard rules as every SSH pane.&lt;/p&gt;
+&lt;p&gt;It is experimental. Turn it on in &lt;strong&gt;Settings → Remote desktop → &quot;Open RDP sessions in a tab&quot;&lt;/strong&gt;, or per session with &lt;strong&gt;&quot;Open in: MyXterm tab&quot;&lt;/strong&gt; in the session editor.&lt;/p&gt;
+&lt;h2 id=&quot;how-it-works&quot;&gt;How it works&lt;/h2&gt;
+&lt;p&gt;The RDP protocol is handled by &lt;a href=&quot;https://github.com/Devolutions/IronRDP&quot;&gt;IronRDP&lt;/a&gt;, an open-source Rust implementation, running in a &lt;strong&gt;separate helper process for each tab&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9c6d93e&quot;&gt;9c6d93e&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/13243c1&quot;&gt;13243c1&lt;/a&gt;). A server that crashes the helper costs you that one tab, nothing else. The app treats everything the helper reports as untrusted, and the helper exits when MyXterm goes away.&lt;/p&gt;
+&lt;p&gt;Only changed parts of the desktop are redrawn, nothing while the tab is hidden, and the remote desktop follows the window size when the server allows it. Click into it to give it the keyboard; ⌘; (macOS) or Ctrl+Shift+Space gives it back. &lt;strong&gt;Ctrl+Alt+Del&lt;/strong&gt; and &lt;strong&gt;Disconnect&lt;/strong&gt; sit in the strip.&lt;/p&gt;
+&lt;h2 id=&quot;certificates-first-password-second&quot;&gt;Certificates first, password second&lt;/h2&gt;
+&lt;p&gt;This is the part we cared about most.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;MyXterm checks the server&#x27;s certificate itself, with the same verifier the FTPS client uses. On the first connection you see the certificate, its SHA-256 fingerprint and why it isn&#x27;t trusted, and &lt;strong&gt;nothing has been sent yet&lt;/strong&gt;. You trust it for that host and port, and it is pinned. If the certificate later changes, that is a hard stop, even if the new one is signed by a trusted authority.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;The password is read only after the certificate has been accepted&lt;/strong&gt;, once per connection, and only inside Network Level Authentication (NLA).&lt;/li&gt;
+&lt;li&gt;NLA is required by default. A session can explicitly allow TLS without NLA, and then &lt;strong&gt;no password is sent at all&lt;/strong&gt;; you sign in on the Windows logon screen instead. The old &quot;Standard RDP Security&quot; mode is never offered.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&quot;Remember this password in the keychain&quot;&lt;/strong&gt; is off by default. When you tick it, the password is stored only after a successful NLA sign-in, as a named credential for that host only. If the server later rejects a saved password, MyXterm asks you again; it never retries on its own, so one stale password can&#x27;t lock an account.&lt;/li&gt;
+&lt;li&gt;A production session needs a second press on Connect.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Two rounds of security fixes went in before it landed (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a958f58&quot;&gt;a958f58&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/7794d4e&quot;&gt;7794d4e&lt;/a&gt;): bytes sent in the clear before encryption starts are refused, and a password can only reach the connection that asked for it.&lt;/p&gt;
+&lt;h2 id=&quot;what-was-tested&quot;&gt;What was tested&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;In CI on every change: against a real &lt;strong&gt;xrdp&lt;/strong&gt; server on Linux, plus fake servers that try to downgrade the security level.&lt;/li&gt;
+&lt;li&gt;By hand on 28 November 2026: from macOS to a &lt;strong&gt;Windows Server 2022&lt;/strong&gt; machine over NLA. Certificate card, desktop, mouse, keyboard, resizing, Ctrl+Alt+Del and Disconnect worked. Two keyboard bugs turned up and are being fixed: text typed without a physical key (dictation, some auto-type tools) arrived as the wrong letter, and one key in a fast burst was lost.&lt;/li&gt;
+&lt;li&gt;Not tested yet: the tab on Windows and Linux desktops, and the frame cost on a busy desktop.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-there-yet&quot;&gt;Not there yet&lt;/h2&gt;
+&lt;p&gt;Clipboard, drive and printer sharing, audio, multiple monitors, RD Gateway, auto-reconnect, and RDP through an SSH tunnel in the tab (a tunnelled session opens in the system client for now). The &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage and &lt;code&gt;.msi&lt;/code&gt; packages get the helper next; until then they offer the system client.&lt;/p&gt;
+&lt;p&gt;Tried it? Tell us what worked in an &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <!-- news:end -->
   <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
   <entry>

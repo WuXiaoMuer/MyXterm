@@ -103,6 +103,7 @@ class NewsBuild(unittest.TestCase):
 
     def test_schedule_is_twenty_mondays(self):
         posts = sorted(news.load_posts(), key=lambda p: p.date)
+        posts = [p for p in posts if p.kind == "weekly"]
         self.assertEqual(len(posts), 20)
         first = datetime.date(2026, 11, 30)
         self.assertEqual([p.date for p in posts], [first + datetime.timedelta(weeks=i) for i in range(20)])
@@ -110,9 +111,9 @@ class NewsBuild(unittest.TestCase):
     def test_two_posts_on_2026_12_08(self):
         self.build("2026-12-08")
         pages = sorted(p.name for p in (self.site / "news").glob("*"))
-        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html"])
+        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html", "rdp-in-a-tab.html"])
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 2)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 3)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -120,14 +121,16 @@ class NewsBuild(unittest.TestCase):
         ids = [e.find("a:id", ns).text for e in feed.findall("a:entry", ns)]
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
-                          "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree"])
+                          "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree",
+                          "tag:myxterm.org,2026-11-28:news/rdp-in-a-tab"])
         self.assertTrue(ids[0].endswith("news/production-safety"), "posts come first in the feed")
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
         self.assertEqual([l for l in locs if "/news/" in l],
                          ["https://myxterm.org/news/production-safety",
-                          "https://myxterm.org/news/hosts-page-and-sessions-tree"])
+                          "https://myxterm.org/news/hosts-page-and-sessions-tree",
+                          "https://myxterm.org/news/rdp-in-a-tab"])
         self.assertEqual(len(locs), len(set(locs)))
         llms = (self.site / "llms.txt").read_text(encoding="utf-8")
         self.assertIn("https://myxterm.org/news/production-safety", llms)
@@ -155,7 +158,7 @@ class NewsBuild(unittest.TestCase):
 
     def test_html_well_formed_and_csp_safe(self):
         self.build("2027-04-12")  # every post
-        self.assertEqual(len(list((self.site / "news").glob("*.html"))), 20)
+        self.assertEqual(len(list((self.site / "news").glob("*.html"))), len(news.load_posts()))
         for f in self.generated():
             check_html(self, f)
         ET.parse(self.site / "news.xml")
@@ -169,12 +172,12 @@ class NewsBuild(unittest.TestCase):
 
     def test_moving_back_in_time_removes_pages(self):
         self.build("2027-04-12")
-        self.build("2026-11-28")
+        self.build("2026-11-27")
         self.assertFalse((self.site / "news").exists())
         index = (self.site / "news.html").read_text(encoding="utf-8")
         self.assertIn("No posts yet.", index)
         self.assertNotIn("<loc>https://myxterm.org/news/", (self.site / "sitemap.xml").read_text(encoding="utf-8"))
-        self.assertEqual(self.run_news("check", "--today", "2026-11-28").returncode, 0)
+        self.assertEqual(self.run_news("check", "--today", "2026-11-27").returncode, 0)
 
     def test_sitemap_lists_every_page(self):
         self.build("2026-12-08")
