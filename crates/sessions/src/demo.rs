@@ -2,7 +2,7 @@
 //! screenshots, reviews and visual regression never need real host names. Enabled with `MYXTERM_DEMO=1`; it is
 //! loaded into a throw-away store in the temp directory and never touches the user's saved sessions.
 
-use crate::{Entry, Origin};
+use crate::{Entry, Kind, Origin, SerialOptions};
 
 /// (name, folder, host, user, environment, jump)
 type Demo = (
@@ -109,8 +109,85 @@ const HOSTS: &[Demo] = &[
     ("nas.home", &[], "nas.example", "admin", None, None),
 ];
 
+/// Non-SSH demo sessions, so screenshots show every connection kind: (name, folder, kind, host, port, user, env).
+type DemoOther = (
+    &'static str,
+    &'static [&'static str],
+    Kind,
+    &'static str,
+    Option<u16>,
+    Option<&'static str>,
+    Option<&'static str>,
+);
+
+const OTHER: &[DemoOther] = &[
+    (
+        "win-jump",
+        &["DC-West"],
+        Kind::Rdp,
+        "198.51.100.40",
+        None,
+        Some("ops"),
+        Some("staging"),
+    ),
+    (
+        "kvm-console",
+        &["Lab"],
+        Kind::Vnc,
+        "203.0.113.20",
+        Some(5901),
+        None,
+        Some("lab"),
+    ),
+    (
+        "old-sw-9",
+        &["Lab"],
+        Kind::Telnet,
+        "203.0.113.9",
+        None,
+        None,
+        Some("lab"),
+    ),
+    (
+        "mosh-edge",
+        &["DC-West"],
+        Kind::Mosh,
+        "198.51.100.12",
+        None,
+        Some("deploy"),
+        Some("staging"),
+    ),
+];
+
 /// The demo entries (saved-origin, stable `demo:` ids).
 pub fn inventory() -> Vec<Entry> {
+    let others = OTHER
+        .iter()
+        .map(|(name, folder, kind, host, port, user, env)| Entry {
+            id: format!("demo:{name}"),
+            name: (*name).to_string(),
+            folder: folder.iter().map(|s| (*s).to_string()).collect(),
+            host: (*host).to_string(),
+            user: user.map(str::to_string),
+            port: *port,
+            environment: env.map(str::to_string),
+            kind: *kind,
+            origin: Origin::Saved,
+            ..Entry::default()
+        })
+        .chain(std::iter::once(Entry {
+            id: "demo:console-usb0".into(),
+            name: "console-usb0".into(),
+            folder: vec!["Lab".into()],
+            kind: Kind::Serial,
+            serial: SerialOptions {
+                port: "/dev/ttyUSB0".into(),
+                ..SerialOptions::default()
+            },
+            environment: Some("lab".into()),
+            origin: Origin::Saved,
+            ..Entry::default()
+        }));
     HOSTS
         .iter()
         .map(|(name, folder, host, user, env, jump)| Entry {
@@ -127,6 +204,7 @@ pub fn inventory() -> Vec<Entry> {
             origin: Origin::Saved,
             ..Entry::default()
         })
+        .chain(others)
         .collect()
 }
 
@@ -135,6 +213,13 @@ mod tests {
     #[test]
     fn demo_hosts_are_documentation_addresses_only() {
         for e in super::inventory() {
+            if e.kind == crate::Kind::Serial {
+                assert!(
+                    e.host.is_empty(),
+                    "serial demo sessions have no network address"
+                );
+                continue;
+            }
             let doc_net = ["192.0.2.", "198.51.100.", "203.0.113."]
                 .iter()
                 .any(|p| e.host.starts_with(p));
@@ -143,6 +228,22 @@ mod tests {
                 "{} is not a reserved address",
                 e.host
             );
+        }
+    }
+
+    #[test]
+    fn demo_covers_every_remote_kind() {
+        use crate::Kind;
+        let kinds: Vec<Kind> = super::inventory().iter().map(|e| e.kind).collect();
+        for k in [
+            Kind::Ssh,
+            Kind::Mosh,
+            Kind::Telnet,
+            Kind::Serial,
+            Kind::Rdp,
+            Kind::Vnc,
+        ] {
+            assert!(kinds.contains(&k), "{k:?} missing from the demo inventory");
         }
     }
 }
