@@ -250,11 +250,13 @@ mod tests {
         let dir = PathBuf::from("/tmp/odd%dir");
         let cp = control_path(&dir, &t.id);
         let a = ssh_args(&t, &via("h"), Some(&cp)).expect("valid");
+        // The literal `%` is doubled for ssh; the separator is the platform's (`\\` on Windows, CI windows-latest).
+        assert!(cp.starts_with(&dir));
         assert!(has_opt(
             &a,
             &format!(
-                "ControlPath=/tmp/odd%%dir/{}",
-                cp.file_name().and_then(|f| f.to_str()).expect("name")
+                "ControlPath={}",
+                cp.display().to_string().replace('%', "%%")
             )
         ));
         assert!(has_opt(&a, "ControlMaster=yes"));

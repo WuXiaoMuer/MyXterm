@@ -1575,6 +1575,34 @@ mod tests {
         s.finish_release(p, secret)
     }
 
+    /// Windows can't yet stop a password-manager CLI and its helpers, so external sources are refused there, before
+    /// anything is stored (the Unix-only tests above cover the feature itself).
+    #[test]
+    fn windows_refuses_password_manager_sources() {
+        let p = tmp("ext-windows");
+        let store = TestStore::default();
+        let f = fake_providers(|| Ok(Secret::from_slice(CANARY.as_bytes())));
+        let mut s = confirmed_store(&p, &store, &f);
+        let r = s.add_external(op_credential());
+        if cfg!(windows) {
+            assert!(
+                matches!(
+                    r,
+                    Err(Error::Provider {
+                        problem: Problem::UnsupportedOs,
+                        ..
+                    })
+                ),
+                "{r:?}"
+            );
+            assert!(s.list().is_empty(), "nothing is stored");
+        } else {
+            assert!(r.is_ok(), "{r:?}");
+        }
+    }
+
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn external_source_lives_in_the_keychain_record_and_the_index_only_names_the_provider() {
         let p = tmp("ext-roundtrip");
@@ -1636,6 +1664,8 @@ mod tests {
         );
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn external_credentials_need_a_host_scope() {
         let p = tmp("ext-scope-required");
@@ -1664,6 +1694,8 @@ mod tests {
         assert_eq!(f.calls.load(Ordering::SeqCst), 0);
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn prepare_checks_scope_and_rejected_before_any_fetch_and_describes_the_card() {
         let p = tmp("ext-scope");
@@ -1724,6 +1756,8 @@ mod tests {
         assert_eq!(f.calls.load(Ordering::SeqCst), 2);
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn fetch_runs_on_a_worker_thread_not_the_callers() {
         let p = tmp("ext-thread");
@@ -1740,6 +1774,8 @@ mod tests {
         assert_ne!(CALLER.get(), WORKER.get());
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn an_unconfirmed_or_changed_executable_blocks_the_release() {
         let p = tmp("ext-trust");
@@ -1788,6 +1824,8 @@ mod tests {
         assert!(store.get("trust.onepassword").expect("get").is_none());
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn a_credential_changed_during_the_fetch_is_not_released() {
         let p = tmp("ext-generation");
@@ -1827,6 +1865,8 @@ mod tests {
         assert!(s.finish_release(pending, secret).is_err());
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn provider_failure_is_an_error_never_a_fallback() {
         let p = tmp("ext-fail");
@@ -1879,6 +1919,8 @@ mod tests {
     }
 
     /// F19: no unscoped route to a password or a provider.
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn secret_is_only_for_stored_key_passphrases() {
         let p = tmp("ext-secret");
@@ -1902,6 +1944,8 @@ mod tests {
         assert_eq!(f.calls.load(Ordering::SeqCst), 0);
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn external_credentials_reject_stored_secret_operations() {
         let p = tmp("ext-ops");
@@ -1959,6 +2003,8 @@ mod tests {
         );
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn index_provider_hint_disagreeing_with_the_record_releases_nothing() {
         let p = tmp("ext-inconsistent");
@@ -1989,6 +2035,8 @@ mod tests {
         assert_eq!(f.calls.load(Ordering::SeqCst), 0);
     }
 
+    // Password-manager sources are refused on Windows (see `windows_refuses_password_manager_sources`).
+    #[cfg(not(windows))]
     #[test]
     fn malformed_v2_records_are_errors() {
         let p = tmp("ext-malformed");
