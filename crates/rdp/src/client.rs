@@ -312,6 +312,15 @@ impl Client {
         }
     }
 
+    /// Queues one encoded command if there is room (see [`Outbox`]): never blocks, never drops.
+    pub fn try_send_frame(&self, frame: Frame) -> TrySend {
+        match self.input.try_send(frame) {
+            Ok(()) => TrySend::Sent,
+            Err(TrySendError::Full(back)) => TrySend::Full(back),
+            Err(TrySendError::Disconnected(_)) => TrySend::Gone,
+        }
+    }
+
     /// Takes everything that arrived since the last poll and re-arms the wake-up.
     pub fn poll(&self, out: &mut Vec<Update>) {
         self.pending.store(false, Ordering::Release);
@@ -459,8 +468,145 @@ fn reader(mut r: impl Read, shared: &Mutex<Shared>, wake: &dyn Fn()) -> std::io:
     Ok(())
 }
 
+/// One encoded command on its way to the helper (wiped when dropped: it may be text the user typed).
+pub type Frame = Zeroizing<Vec<u8>>;
+
+/// The result of offering one frame to the helper's input queue.
+pub enum TrySend {
+    Sent,
+    /// The queue is full: the frame comes back.
+    Full(Frame),
+    /// The helper is gone.
+    Gone,
+}
+
+/// What [`Outbox::flush`] left.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Flush {
+    /// Everything went out.
+    Empty,
+    /// The queue filled up: the rest waits (try again shortly).
+    Blocked,
+    /// The helper is gone: the backlog was discarded.
+    Gone,
+}
+
+/// The pane's input backlog in front of the helper's bounded queue: when the queue is full, input waits here in
+/// order instead of being dropped (a long text commit, a burst of keys on a slow link). Bounded too: past
+/// [`Outbox::MAX`] frames a whole new batch is refused (never part of one, so no key is left pressed) and counted.
+#[derive(Default)]
+pub struct Outbox {
+    queue: VecDeque<Frame>,
+    refused: usize,
+}
+
+impl Outbox {
+    /// About 32,000 typed characters (two frames each).
+    pub const MAX: usize = 65_536;
+
+    /// Appends one batch (the commands of one input event). False when it was refused (backlog full).
+    pub fn push_batch(&mut self, frames: Vec<Frame>) -> bool {
+        if self.queue.len() + frames.len() > Self::MAX {
+            self.refused += frames.len();
+            return false;
+        }
+        self.queue.extend(frames);
+        true
+    }
+
+    /// Hands frames to `send` in order until it is full or the backlog is empty.
+    pub fn flush(&mut self, mut send: impl FnMut(Frame) -> TrySend) -> Flush {
+        while let Some(f) = self.queue.pop_front() {
+            match send(f) {
+                TrySend::Sent => {}
+                TrySend::Full(back) => {
+                    self.queue.push_front(back);
+                    return Flush::Blocked;
+                }
+                TrySend::Gone => {
+                    self.queue.clear();
+                    return Flush::Gone;
+                }
+            }
+        }
+        Flush::Empty
+    }
+
+    pub fn len(&self) -> usize {
+        self.queue.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.queue.is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.queue.clear();
+    }
+
+    /// Frames refused since the last call (for a notice).
+    pub fn take_refused(&mut self) -> usize {
+        std::mem::take(&mut self.refused)
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{Flush, Frame, Outbox, TrySend};
+
+    fn frame(n: u8) -> Frame {
+        zeroize::Zeroizing::new(vec![n])
+    }
+
+    #[test]
+    fn a_full_queue_keeps_input_in_order_and_drops_nothing() {
+        let mut out = Outbox::default();
+        // 1,500 typed characters = 3,000 frames; the helper queue takes 512 at a time.
+        let batch: Vec<Frame> = (0..3000u32).map(|i| frame((i % 251) as u8)).collect();
+        assert!(out.push_batch(batch));
+        let mut delivered: Vec<u8> = Vec::new();
+        let mut room = 512;
+        let mut rounds = 0;
+        loop {
+            let r = out.flush(|f| {
+                if room == 0 {
+                    return TrySend::Full(f);
+                }
+                room -= 1;
+                delivered.push(f[0]);
+                TrySend::Sent
+            });
+            rounds += 1;
+            if r == Flush::Empty {
+                break;
+            }
+            assert_eq!(r, Flush::Blocked);
+            room = 512; // the writer drained the queue
+        }
+        assert_eq!(delivered.len(), 3000);
+        assert!(
+            delivered
+                .iter()
+                .enumerate()
+                .all(|(i, b)| *b == (i % 251) as u8),
+            "in order"
+        );
+        assert_eq!(rounds, 6);
+        assert_eq!(out.take_refused(), 0);
+    }
+
+    #[test]
+    fn the_backlog_is_bounded_by_whole_batches_and_cleared_when_the_helper_is_gone() {
+        let mut out = Outbox::default();
+        assert!(out.push_batch((0..Outbox::MAX - 1).map(|_| frame(1)).collect()));
+        // A key press + release never splits: the whole batch is refused and counted.
+        assert!(!out.push_batch(vec![frame(2), frame(3)]));
+        assert_eq!(out.len(), Outbox::MAX - 1);
+        assert_eq!(out.take_refused(), 2);
+        assert_eq!(out.flush(|_| TrySend::Gone), Flush::Gone);
+        assert!(out.is_empty());
+    }
+
     use super::*;
 
     fn stream(events: &[Event], rects: &[(Rect, Vec<u8>)]) -> Vec<u8> {

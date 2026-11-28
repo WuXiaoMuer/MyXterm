@@ -32,6 +32,7 @@ use gpui::{
     Pixels, RenderImage, Role, ScrollDelta, ScrollEvent, Subscription, Task, Toggled,
     UTF16Selection, Window, canvas, div, point, prelude::*, px, size as gsize,
 };
+use myxterm_rdp::client::{Flush, Outbox};
 use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
 use myxterm_rdp::proto::{Command, ConnectRequest, Event, SecretText, Security, Stage};
 use myxterm_rdp::{Client, Rect, Update};
@@ -453,6 +454,9 @@ pub struct RdpView {
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
     /// next Connect: (text, is an error).
     notice: Option<(String, bool)>,
+    /// Input waiting for room in the helper's queue (see [`Self::send`]).
+    outbox: Outbox,
+    drain: futures::channel::mpsc::UnboundedSender<()>,
     /// The ended card's raw error is expanded ("Details").
     details_open: bool,
     /// The ended card leads with "Open in system client" (the server needs something the tab can't do).
@@ -470,6 +474,7 @@ pub struct RdpView {
     visible: bool,
     wake: futures::channel::mpsc::UnboundedSender<()>,
     _wake_task: Task<()>,
+    _drain_task: Task<()>,
     _subs: Vec<Subscription>,
 }
 
@@ -506,6 +511,24 @@ impl RdpView {
                 if this.update(cx, |v, cx| v.pump(cx)).is_err() {
                     break;
                 }
+            }
+        });
+        // Drains the input outbox while the helper's queue is full; waits on the channel otherwise (no polling).
+        let (drain_tx, mut drain_rx) = futures::channel::mpsc::unbounded::<()>();
+        let drain_task = cx.spawn(async move |this, cx| {
+            use futures::StreamExt;
+            while drain_rx.next().await.is_some() {
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(4))
+                        .await;
+                    match this.update(cx, |v, _| v.flush_outbox()) {
+                        Ok(true) => {}
+                        Ok(false) => break,
+                        Err(_) => return,
+                    }
+                }
+                while drain_rx.try_recv().is_ok() {}
             }
         });
         let weak = cx.weak_entity();
@@ -546,6 +569,8 @@ impl RdpView {
             keyboard: Keyboard::new(),
             marked: None,
             notice: None,
+            outbox: Outbox::default(),
+            drain: drain_tx,
             details_open: false,
             ended_system_first: false,
             wheel: Wheel::default(),
@@ -561,6 +586,7 @@ impl RdpView {
             visible: true,
             wake: tx,
             _wake_task: wake_task,
+            _drain_task: drain_task,
             _subs: vec![intercept, blur],
         }
     }
@@ -615,9 +641,38 @@ impl RdpView {
         cx.notify();
     }
 
-    fn send(&self, cmds: &[Command]) {
-        if let Some(cl) = &self.client {
-            cl.send_all(cmds);
+    /// Input to the helper, in order, never dropped while the helper's queue is full: the rest waits in the
+    /// outbox and the drain task retries until it is empty (it runs only while there is a backlog).
+    fn send(&mut self, cmds: &[Command]) {
+        if cmds.is_empty() {
+            return;
+        }
+        if self.client.is_none() {
+            return;
+        }
+        if !self
+            .outbox
+            .push_batch(cmds.iter().map(Command::encode).collect())
+        {
+            self.notice = Some((
+                "Input faster than the connection accepts: some keys were not sent.".to_string(),
+                true,
+            ));
+        }
+        if self.flush_outbox() {
+            let _ = self.drain.unbounded_send(());
+        }
+    }
+
+    /// Offers the backlog to the helper. True while some of it still waits.
+    fn flush_outbox(&mut self) -> bool {
+        let Some(cl) = &self.client else {
+            self.outbox.clear();
+            return false;
+        };
+        match self.outbox.flush(|f| cl.try_send_frame(f)) {
+            Flush::Blocked => true,
+            Flush::Empty | Flush::Gone => false,
         }
     }
 
@@ -662,6 +717,7 @@ impl RdpView {
         // (macOS reads a synthetic key event's key code 0 as "a"). The committed text arrives in
         // `replace_text_in_range`. No keymap binding matches an unmodified printable key in this pane.
         if is_text_key(&k.key, k.key_char.as_deref(), mods(&k.modifiers)) {
+            self.keyboard.text_key_down(k.key_char.as_deref());
             return false;
         }
         let out = self
@@ -899,6 +955,7 @@ impl RdpView {
         if let Some(cl) = self.client.take() {
             cl.kill();
         }
+        self.outbox.clear();
         self.vault_task = None;
         self.sequence = None;
         self.gate = PasswordGate::new(self.gate.source());
