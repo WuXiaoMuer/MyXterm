@@ -63,9 +63,10 @@ Free, open-source remote-infrastructure workstation: terminals, SSH, SFTP, tunne
 Telnet, RDP/VNC launchers and a network toolbox in one fast, keyboard-first app. \
 Free and open source forever. No accounts. No telemetry. \
 This pre-release package is UNSIGNED: check it against the SHA256SUMS file of its release."""
-# $auto = what dpkg-shlibdeps finds in the binary. GPUI opens the Vulkan loader, xkbcommon-x11 and the display
-# libraries at run time, which shlibdeps can't see, so they are listed by hand. A Vulkan driver is recommended.
-depends = "$auto, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libfontconfig1, libfreetype6, libvulkan1"
+# $auto = what dpkg-shlibdeps finds linked into the binary (libc, libxcb, libxkbcommon, libxkbcommon-x11, checked in
+# CI). The Vulkan loader, fontconfig and freetype are opened at run time, which shlibdeps cannot see, so they are
+# listed by hand. A Vulkan driver is recommended.
+depends = "$auto, libfontconfig1, libfreetype6, libvulkan1"
 recommends = "mesa-vulkan-drivers | vulkan-icd"
 assets = [
     ["target/release/myxterm", "usr/bin/", "755"],
@@ -93,12 +94,9 @@ assets = [
 ]
 require-sh = false
 
-# The same run-time libraries as the .deb, by soname so they resolve on Fedora, openSUSE and RHEL alike
+# The libraries opened at run time (as for the .deb), by soname so they resolve on Fedora, openSUSE and RHEL alike
 # (the ldd-based auto-req adds what the binary links directly).
 [package.metadata.generate-rpm.requires]
-"libxkbcommon.so.0()(64bit)" = "*"
-"libxkbcommon-x11.so.0()(64bit)" = "*"
-"libxcb.so.1()(64bit)" = "*"
 "libfontconfig.so.1()(64bit)" = "*"
 "libfreetype.so.6()(64bit)" = "*"
 "libvulkan.so.1()(64bit)" = "*"

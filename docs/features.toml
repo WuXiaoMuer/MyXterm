@@ -1736,7 +1736,7 @@ acceptance = '''
 Regression requirements: REG-035, REG-056
 '''
 wave = 2
-notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions. | ARCH-001 (2026-11-27): narrowed. v1.0: DMG; per-user Windows installer (no admin) + ZIP; AppImage, deb, tar.gz. P1: MSIX, pkg, rpm, Flatpak | v0.1: cargo xtask bundle-macos builds an unsigned MyXterm.app (no DMG yet)"
+notes = "MobaXterm offers Installer (MSI) and Portable editions; 26.5 restricted install-folder permissions. | ARCH-001 (2026-11-27): narrowed. v1.0: DMG; per-user Windows installer (no admin) + ZIP; AppImage, deb, tar.gz. P1: MSIX, pkg, rpm, Flatpak | v0.1: cargo xtask bundle-macos builds an unsigned MyXterm.app (no DMG yet) | 2026-11-28: release-build.yml builds unsigned tar.gz, deb, rpm, AppImage (Linux), zip + dmg (macOS), zip + per-machine MSI (WiX 3.14) and SHA256SUMS; CI checks dpkg-deb/rpm metadata, AppImage --version, dmg mount + --version, MSI install/--version/uninstall on the runner. v* tags make a draft pre-release. Not done: signing, per-user no-admin Windows installer (ARCH-001), MSIX, pkg, Flatpak, install-dir ACL check, clean-VM install by hand."
 
 [[feature]]
 id = "APP-103"
