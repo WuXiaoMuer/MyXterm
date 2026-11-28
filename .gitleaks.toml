@@ -8,10 +8,11 @@ regexes = [
 useDefault = true
 
 [allowlist]
-description = "git-ignored build output and locally generated test-fixture keys (never committed)"
+description = "git-ignored build output, locally generated test-fixture keys (never committed), and the published vault-format test vector (fixed, public test keys)"
 paths = [
   '''(^|/)target/''',
   '''(^|/)test-infrastructure/ssh/\.generated/''',
+  '''^crates/vault-format/tests/vectors/v1\.json$''',
 ]
 # The IndexNow key is public by design: https://myxterm.org/<key>.txt serves it so search engines can check that
 # the submitter controls the site (.github/workflows/indexnow.yml). It grants nothing else.

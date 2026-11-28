@@ -1,0 +1,11 @@
+[package]
+name = "vault-kdf"
+version = "0.1.0"
+publish = false
+description = "Vault KDF timing: Argon2id derivation as the vault format runs it (m = 64/256 MiB, t = 3..10), calibration result, payload decrypt time"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+myxterm-vault-format = { path = "../../crates/vault-format" }

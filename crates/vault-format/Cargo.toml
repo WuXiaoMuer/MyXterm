@@ -1,0 +1,31 @@
+[package]
+name = "myxterm-vault-format"
+version = "0.1.0"
+publish = false
+description = "MyXterm encrypted vault file, format v1: Argon2id + XChaCha20-Poly1305 container (pure: no file IO, no clock)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# Test-only: KDF parameters below the creation floor and read access to the data key. Never enabled by the app or
+# the KDF benchmark; only this crate's own tests turn it on (through the dev-dependency below). Workspace-wide test
+# builds unify it on; `crates/vault-format/floor-check` is tested on its own to prove the floor without it.
+insecure-test-hooks = []
+
+[dependencies]
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["zeroize"] }
+# Not used directly: listed so feature unification turns on their `zeroize` features, which the `zeroize` features of
+# argon2 and chacha20poly1305 do not. blake2 (with digest and block-buffer) then wipes the BLAKE2b state and input
+# buffer that hash the password inside Argon2 when they are dropped; poly1305 wipes its state on drop.
+blake2 = { version = "0.11", default-features = false, features = ["zeroize"] }
+poly1305 = { version = "0.9", features = ["zeroize"] }
+crc32fast = "1.5"
+getrandom = "0.3"
+unicode-normalization = "0.1.25"
+zeroize = { version = "1.9", features = ["alloc"] }
+
+[dev-dependencies]
+myxterm-vault-format = { path = ".", features = ["insecure-test-hooks"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
