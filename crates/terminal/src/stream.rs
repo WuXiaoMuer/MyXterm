@@ -164,6 +164,7 @@ pub(crate) fn start(
     size: Size,
     tx: SyncSender<Out>,
     rx: Receiver<Out>,
+    tee: crate::tee::TeeReader,
 ) -> io::Result<Handle> {
     let shared = Arc::new(Shared {
         closed: AtomicBool::new(false),
@@ -176,7 +177,7 @@ pub(crate) fn start(
     let reader_shared = shared.clone();
     std::thread::Builder::new()
         .name("myxterm-stream-read".into())
-        .spawn(move || reader(spec, term, listener, reader_shared, rx))?;
+        .spawn(move || reader(spec, term, listener, reader_shared, rx, tee))?;
     Ok(Handle { tx, shared })
 }
 
@@ -217,6 +218,7 @@ fn reader(
     listener: Listener,
     shared: Arc<Shared>,
     rx: Receiver<Out>,
+    mut tee: crate::tee::TeeReader,
 ) {
     let mut parser: Processor<StdSyncHandler> = Processor::new();
     if let Some(msg) = &spec.connecting {
@@ -274,6 +276,8 @@ fn reader(
         match reader.read(&mut buf) {
             Ok(0) => break Some("closed by the remote end".to_string()),
             Ok(n) => {
+                // The output tee (session logging) sees exactly what the parser gets, before it.
+                tee.observe(&buf[..n]);
                 let mut t = term.lock();
                 parser.advance(&mut *t, &buf[..n]);
                 drop(t);
@@ -534,6 +538,43 @@ mod tests {
                 .send(bytes.to_vec())
                 .expect("send");
         }
+    }
+
+    /// TERM-014: the tee gets exactly the received bytes (not the locally drawn status lines), and while the input
+    /// lock is set nothing reaches the stream.
+    #[test]
+    fn the_output_tee_sees_received_bytes_only_and_the_input_lock_drops_writes() {
+        let r = rig();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let s2 = seen.clone();
+        r.session
+            .set_output_sink(Some(Box::new(move |b: &[u8]| {
+                s2.lock().expect("seen").extend_from_slice(b)
+            })))
+            .expect("streams can be observed");
+        assert!(r.session.can_observe_output());
+        r.feed(b"\x1b[31mremote\x1b[0m\r\n");
+        wait("tee", || seen.lock().expect("seen").ends_with(b"\r\n"));
+        assert_eq!(&*seen.lock().expect("seen"), b"\x1b[31mremote\x1b[0m\r\n");
+
+        let lock = r.session.input_lock();
+        lock.store(true, std::sync::atomic::Ordering::Release);
+        r.session.write(b"typed-while-locked".to_vec());
+        r.session.paste("pasted-while-locked");
+        std::thread::sleep(Duration::from_millis(100));
+        lock.store(false, std::sync::atomic::Ordering::Release);
+        r.session.write(b"after-unlock".to_vec());
+        wait("write", || {
+            String::from_utf8_lossy(&r.sink.0.lock().expect("sink")).contains("after-unlock")
+        });
+        let sent = String::from_utf8_lossy(&r.sink.0.lock().expect("sink")).into_owned();
+        assert!(!sent.contains("while-locked"), "{sent}");
+
+        // Removing the observer: later output isn't passed on.
+        r.session.set_output_sink(None).expect("remove");
+        r.feed(b"later\r\n");
+        wait("text", || screen(&r.session).contains("later"));
+        assert!(!String::from_utf8_lossy(&seen.lock().expect("seen")).contains("later"));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! policy file yet (P1), so the lock path is exercised by tests.
 
 use super::*;
-use crate::app_settings::ThemeChoice;
+use crate::app_settings::{LOG_ROTATE_MB, LogFormat, LogStamps, ThemeChoice};
 
 /// When a change takes effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 7] = [
+pub(crate) const SETTINGS: [SettingDef; 14] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -74,6 +74,70 @@ pub(crate) const SETTINGS: [SettingDef; 7] = [
         synonyms: &["font", "typeface", "mono", "size", "zoom"],
         needs: Needs::Now,
     },
+    // TERM-014 session logging.
+    SettingDef {
+        id: "log_sessions",
+        section: "Logging",
+        label: "Log sessions",
+        help: "Write what every new terminal pane receives to a file. Pane → Start or stop logging works any time.",
+        synonyms: &[
+            "log",
+            "record",
+            "transcript",
+            "capture",
+            "save output",
+            "history",
+        ],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_folder",
+        section: "Logging",
+        label: "Log folder",
+        help: "A full path, or ~/ for your home folder. Empty: the MyXterm data folder.",
+        synonyms: &["log", "directory", "path", "location"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_template",
+        section: "Logging",
+        label: "Log file name",
+        help: "{folder} {session} {host} {user} {date} {time} {pid}; / makes sub-folders. Characters the OS can't use become _.",
+        synonyms: &["log", "template", "file name", "pattern", "naming"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_format",
+        section: "Logging",
+        label: "Log format",
+        help: "Plain: the text as shown, colours and control codes removed. Raw: every byte as received (replay with cat).",
+        synonyms: &["log", "plain", "raw", "ansi", "escape", "text"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_timestamps",
+        section: "Logging",
+        label: "Timestamp each line",
+        help: "ISO 8601 with milliseconds, local time or UTC. Plain logs only.",
+        synonyms: &["log", "time", "timestamp", "date", "utc", "iso"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_rotate",
+        section: "Logging",
+        label: "New file after",
+        help: "Rotation never splits a line: a file ends at the first line end after the size.",
+        synonyms: &["log", "rotate", "rotation", "size", "split", "limit"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_lock_input",
+        section: "Logging",
+        label: "Lock input if logging fails",
+        help: "When a log can't be written (disk full, folder removed), nothing you type reaches the session until you retry or stop logging.",
+        synonyms: &["log", "lock", "audit", "compliance", "failure", "block"],
+        needs: Needs::Reconnect,
+    },
     SettingDef {
         id: "files_auto_open",
         section: "Files",
@@ -93,7 +157,7 @@ pub(crate) const SETTINGS: [SettingDef; 7] = [
 ];
 
 /// Sections in page order.
-const SECTIONS: [&str; 4] = ["Appearance", "Terminal", "Files", "Hosts"];
+const SECTIONS: [&str; 5] = ["Appearance", "Terminal", "Logging", "Files", "Hosts"];
 
 /// Whether `def` matches the search: every word must appear in its label, section, help or synonyms.
 pub(crate) fn matches(def: &SettingDef, query: &str) -> bool {
@@ -136,6 +200,48 @@ impl Workspace {
             );
             self.settings_search = Some(input);
         }
+        if self.log_inputs.is_none() {
+            let placeholder = crate::app_settings::default_log_folder()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "Full path of the log folder".into());
+            let folder = cx.new(|cx| {
+                TextInput::new(&placeholder, &self.log_settings.folder, cx)
+                    .mono()
+                    .first_line_paste()
+                    .max_len(1024)
+            });
+            let template = cx.new(|cx| {
+                TextInput::new(
+                    myxterm_sessionlog::DEFAULT_TEMPLATE,
+                    &self.log_settings.template,
+                    cx,
+                )
+                .mono()
+                .first_line_paste()
+                .max_len(256)
+            });
+            self._subs.push(cx.subscribe(
+                &folder,
+                |ws, input, _: &crate::text_input::InputEvent, cx| {
+                    ws.log_settings.folder = input.read(cx).text();
+                    ws.save_settings();
+                    cx.notify();
+                },
+            ));
+            self._subs.push(cx.subscribe(
+                &template,
+                |ws, input, _: &crate::text_input::InputEvent, cx| {
+                    // Only a valid template is saved; the row shows why another isn't.
+                    let t = input.read(cx).text();
+                    if myxterm_sessionlog::validate(&t).is_ok() {
+                        ws.log_settings.template = t;
+                        ws.save_settings();
+                    }
+                    cx.notify();
+                },
+            ));
+            self.log_inputs = Some((folder, template));
+        }
         let i = match self.tabs.iter().position(|t| matches!(t, Tab::Settings)) {
             Some(i) => i,
             None => {
@@ -158,6 +264,13 @@ impl Workspace {
             "command_bar_labels" => self.bar_labels != d.command_bar_labels,
             "files_auto_open" => self.files_auto != d.files_auto_open,
             "recent" => !self.recent.is_empty(),
+            "log_sessions" => self.log_settings.enabled != d.logging.enabled,
+            "log_folder" => self.log_settings.folder != d.logging.folder,
+            "log_template" => self.log_settings.template != d.logging.template,
+            "log_format" => self.log_settings.format != d.logging.format,
+            "log_timestamps" => self.log_settings.timestamps != d.logging.timestamps,
+            "log_rotate" => self.log_settings.rotate_mb != d.logging.rotate_mb,
+            "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             _ => false,
         }
     }
@@ -170,6 +283,28 @@ impl Workspace {
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
             "recent" => self.recent.clear(),
+            "log_sessions" => self.log_settings.enabled = d.logging.enabled,
+            "log_folder" | "log_template" => {
+                let folder = id == "log_folder";
+                let value = if folder {
+                    d.logging.folder.clone()
+                } else {
+                    d.logging.template.clone()
+                };
+                if let Some((f, t)) = self.log_inputs.clone() {
+                    let input = if folder { f } else { t };
+                    input.update(cx, |i, cx| i.set_text(&value, cx));
+                }
+                if folder {
+                    self.log_settings.folder = value;
+                } else {
+                    self.log_settings.template = value;
+                }
+            }
+            "log_format" => self.log_settings.format = d.logging.format,
+            "log_timestamps" => self.log_settings.timestamps = d.logging.timestamps,
+            "log_rotate" => self.log_settings.rotate_mb = d.logging.rotate_mb,
+            "log_lock_input" => self.log_settings.lock_input = d.logging.lock_input,
             _ => return,
         }
         self.save_settings();
@@ -325,6 +460,114 @@ impl Workspace {
                 .text_color(c(color::TEXT_SECONDARY))
                 .child(format!("{} saved", self.recent.len()))
                 .into_any_element(),
+            "log_sessions" => self
+                .switch(
+                    "set-log",
+                    self.log_settings.enabled,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.log_settings.enabled = !ws.log_settings.enabled;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "log_lock_input" => self
+                .switch(
+                    "set-log-lock",
+                    self.log_settings.lock_input,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.log_settings.lock_input = !ws.log_settings.lock_input;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "log_folder" | "log_template" => {
+                let input = self.log_inputs.as_ref().map(|(f, t)| {
+                    if id == "log_folder" {
+                        f.clone()
+                    } else {
+                        t.clone()
+                    }
+                });
+                let error = match (id, &input) {
+                    ("log_template", Some(t)) => myxterm_sessionlog::validate(&t.read(cx).text())
+                        .err()
+                        .map(|e| e.to_string()),
+                    ("log_folder", _) => self.log_settings.root().err(),
+                    _ => None,
+                };
+                div()
+                    .w(px(300.0))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .children(input)
+                    .when_some(error, |d, e| {
+                        d.child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::ERROR))
+                                .child(e),
+                        )
+                    })
+                    .into_any_element()
+            }
+            "log_format" => self
+                .segments(
+                    "set-log-format",
+                    &["Plain", "Raw"],
+                    usize::from(self.log_settings.format == LogFormat::Raw),
+                    locked.is_none(),
+                    cx,
+                    |ws, i| {
+                        ws.log_settings.format = if i == 1 {
+                            LogFormat::Raw
+                        } else {
+                            LogFormat::Plain
+                        };
+                    },
+                )
+                .into_any_element(),
+            "log_timestamps" => self
+                .segments(
+                    "set-log-time",
+                    &["Off", "Local", "UTC"],
+                    match self.log_settings.timestamps {
+                        LogStamps::Off => 0,
+                        LogStamps::Local => 1,
+                        LogStamps::Utc => 2,
+                    },
+                    locked.is_none(),
+                    cx,
+                    |ws, i| {
+                        ws.log_settings.timestamps = match i {
+                            1 => LogStamps::Local,
+                            2 => LogStamps::Utc,
+                            _ => LogStamps::Off,
+                        };
+                    },
+                )
+                .into_any_element(),
+            "log_rotate" => self
+                .segments(
+                    "set-log-rotate",
+                    &["Never", "10 MB", "100 MB", "1 GB"],
+                    LOG_ROTATE_MB
+                        .iter()
+                        .position(|m| *m == self.log_settings.rotate_mb)
+                        .unwrap_or(0),
+                    locked.is_none(),
+                    cx,
+                    |ws, i| {
+                        ws.log_settings.rotate_mb = LOG_ROTATE_MB[i.min(LOG_ROTATE_MB.len() - 1)]
+                    },
+                )
+                .into_any_element(),
             "terminal_font" => div()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
@@ -470,6 +713,59 @@ impl Workspace {
         track
     }
 
+    /// A segmented choice (like the theme picker); `pick` sets the setting, which is then saved.
+    fn segments(
+        &self,
+        group: &'static str,
+        labels: &[&'static str],
+        selected: usize,
+        enabled: bool,
+        cx: &mut Context<Self>,
+        pick: fn(&mut Workspace, usize),
+    ) -> impl IntoElement {
+        let mut track = div()
+            .flex()
+            .p(px(2.0))
+            .gap(px(2.0))
+            .rounded(px(size::R_LG))
+            .bg(c(theme::segment_track()))
+            .when(!enabled, |d| d.opacity(0.45));
+        for (i, label) in labels.iter().enumerate() {
+            let on = i == selected;
+            track = track.child(
+                focusable(div().id((group, i)))
+                    .h(px(26.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(if on {
+                        color::TEXT
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .when(on, |d| {
+                        d.bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .shadow(theme::elevation(1))
+                    })
+                    .when(enabled, |d| {
+                        d.on_click(cx.listener(move |ws, _, _, cx| {
+                            pick(ws, i);
+                            ws.save_settings();
+                            cx.notify();
+                        }))
+                    })
+                    .child(*label),
+            );
+        }
+        track
+    }
+
     /// An on/off switch: 36 × 20 track, accent fill when on (DES-007 accent discipline: checked = accent).
     fn switch(
         &self,
@@ -511,12 +807,19 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 7] = [
+const SETTING_RESET_IDS: [&str; 14] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
     "reset-ui-font",
     "reset-term-font",
+    "reset-log",
+    "reset-log-folder",
+    "reset-log-template",
+    "reset-log-format",
+    "reset-log-time",
+    "reset-log-rotate",
+    "reset-log-lock",
     "reset-files",
     "reset-recent",
 ];
@@ -587,6 +890,33 @@ mod tests {
             Some("set by your administrator")
         );
         assert_eq!(p.lock_of("theme"), None);
+    }
+
+    /// TERM-014: every logging option has a row in its own section, findable by "log".
+    #[test]
+    fn logging_rows_are_in_the_logging_section_and_found_by_log() {
+        let rows: Vec<&str> = SETTINGS
+            .iter()
+            .filter(|d| d.section == "Logging")
+            .map(|d| d.id)
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                "log_sessions",
+                "log_folder",
+                "log_template",
+                "log_format",
+                "log_timestamps",
+                "log_rotate",
+                "log_lock_input"
+            ]
+        );
+        for id in rows {
+            let d = SETTINGS.iter().find(|d| d.id == id).expect("row");
+            assert!(matches(d, "log"), "{id}");
+            assert_eq!(d.needs, Needs::Reconnect, "{id} applies to new logs");
+        }
     }
 
     #[test]

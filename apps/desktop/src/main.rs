@@ -22,6 +22,7 @@ mod reconnect;
 mod remote_desktop;
 mod secure_input;
 mod session_editor;
+mod session_log;
 mod shells;
 mod ssh_tab;
 mod terminal_view;
@@ -88,6 +89,7 @@ actions!(
         ToggleCommandBarLabels,
         ShowCommandBar,
         ReconnectDropped,
+        ToggleLogging,
         OpenSettings
     ]
 );

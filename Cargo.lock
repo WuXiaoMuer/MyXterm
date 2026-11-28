@@ -3734,6 +3734,7 @@ dependencies = [
  "myxterm-files",
  "myxterm-nettools",
  "myxterm-serial",
+ "myxterm-sessionlog",
  "myxterm-sessions",
  "myxterm-ssh",
  "myxterm-sshterm",
