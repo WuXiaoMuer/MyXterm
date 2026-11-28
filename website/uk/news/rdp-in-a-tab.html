@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RDP у вкладці: перша експериментальна збірка · Новини MyXterm</title>
+  <meta name="description" content="MyXterm тепер уміє показувати робочий стіл Windows у власній вкладці поруч із SSH-сесіями. Експериментально й вимкнено за замовчуванням: як це влаштовано.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Новини MyXterm" href="/uk/news.xml">
+  <link rel="canonical" href="https://myxterm.org/uk/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/rdp-in-a-tab">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="RDP у вкладці: перша експериментальна збірка">
+  <meta property="og:description" content="MyXterm тепер уміє показувати робочий стіл Windows у власній вкладці поруч із SSH-сесіями. Експериментально й вимкнено за замовчуванням: як це влаштовано.">
+  <meta property="og:url" content="https://myxterm.org/uk/news/rdp-in-a-tab">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-11-28">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RDP у вкладці: перша експериментальна збірка">
+  <meta name="twitter:description" content="MyXterm тепер уміє показувати робочий стіл Windows у власній вкладці поруч із SSH-сесіями. Експериментально й вимкнено за замовчуванням: як це влаштовано.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "RDP у вкладці: перша експериментальна збірка", "description": "MyXterm тепер уміє показувати робочий стіл Windows у власній вкладці поруч із SSH-сесіями. Експериментально й вимкнено за замовчуванням: як це влаштовано.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "url": "https://myxterm.org/uk/news/rdp-in-a-tab", "mainEntityOfPage": "https://myxterm.org/uk/news/rdp-in-a-tab", "inLanguage": "uk", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Новини", "item": "https://myxterm.org/uk/news"}, {"@type": "ListItem", "position": 2, "name": "RDP у вкладці: перша експериментальна збірка", "item": "https://myxterm.org/uk/news/rdp-in-a-tab"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/news" aria-current="page">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/rdp-in-a-tab" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/rdp-in-a-tab" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub — англійською. Завдання можна писати й українською.</p>
+      <p class="breadcrumbs"><a href="/uk/news">Новини</a> / RDP у вкладці: перша експериментальна збірка</p>
+      <article class="doc post">
+<h1>RDP у вкладці: перша експериментальна збірка</h1>
+<p class="doc-meta">Опубліковано <time datetime="2026-11-28">28 листопада 2026 р.</time> · <a href="/uk/news.xml">Atom-стрічка</a></p>
+<p>Досі сесія RDP відкривалася в системному клієнті (Windows App на macOS, <code>mstsc</code> у Windows, FreeRDP або Remmina в Linux). За замовчуванням так і лишається. Нове — другий спосіб: віддалений робочий стіл відкривається <strong>прямо у вкладці MyXterm</strong>, з тією самою смугою ідентифікації й тими самими правилами клавіатури, що й у будь-якої панелі SSH.</p>
+<p>Режим експериментальний. Увімкніть його в <strong>Settings → Remote desktop → "Open RDP sessions in a tab"</strong> або для окремої сесії через <strong>"Open in: MyXterm tab"</strong> у редакторі сесії.</p>
+<h2 id="як-це-влаштовано">Як це влаштовано</h2>
+<p>Протокол RDP обробляє <a href="https://github.com/Devolutions/IronRDP">IronRDP</a> — реалізація RDP на Rust із відкритим кодом, яка працює в <strong>окремому допоміжному процесі для кожної вкладки</strong> (<a href="https://github.com/adramelech/MyXterm/commit/9c6d93e">9c6d93e</a>, <a href="https://github.com/adramelech/MyXterm/commit/13243c1">13243c1</a>). Якщо сервер обвалить допоміжний процес, ви втратите лише цю вкладку, і більше нічого. Усе, що повідомляє цей процес, застосунок вважає недовіреними даними, а сам процес завершується, коли закривається MyXterm.</p>
+<p>Перемальовуються лише змінені частини робочого столу, прихована вкладка не малюється взагалі, а віддалений робочий стіл підлаштовується під розмір вікна, якщо сервер це дозволяє. Клацніть по ньому, щоб передати йому клавіатуру; ⌘; (macOS) або Ctrl+Shift+Space повертає її назад. <strong>Ctrl+Alt+Del</strong> і <strong>Disconnect</strong> розташовано на смузі ідентифікації.</p>
+<h2 id="спершу-сертифікат-потім-пароль">Спершу сертифікат, потім пароль</h2>
+<p>Цій частині ми приділили найбільше уваги.</p>
+<ul>
+<li>MyXterm сам перевіряє сертифікат сервера тим самим механізмом, що й клієнт FTPS. Під час першого підключення ви бачите сертифікат, його відбиток SHA-256 і причину, з якої йому немає довіри, і при цьому <strong>ще нічого не надіслано</strong>. Ви довіряєте йому для цього хоста й порту, і його буде закріплено. Якщо згодом сертифікат зміниться, це жорстка зупинка, навіть якщо новий підписано довіреним центром сертифікації.</li>
+<li><strong>Пароль запитується лише після прийняття сертифіката</strong>, один раз на підключення і лише всередині автентифікації на рівні мережі (NLA).</li>
+<li>NLA за замовчуванням обов’язкова. Сесія може явно дозволити TLS без NLA, і тоді <strong>пароль не надсилається взагалі</strong>: ви входите на екрані входу Windows. Старий режим «Standard RDP Security» не пропонується ніколи.</li>
+<li><strong>"Remember this password in the keychain"</strong> за замовчуванням вимкнено. Якщо позначити цей пункт, пароль зберігається лише після успішного входу через NLA — як іменовані облікові дані лише для цього хоста. Якщо сервер згодом відхилить збережений пароль, MyXterm спитає вас знову; сам він ніколи не повторює спроби, тож один застарілий пароль не заблокує обліковий запис.</li>
+<li>Для продакшн-сесії потрібно натиснути Connect удруге.</li>
+</ul>
+<p>До випуску пройшли два раунди виправлень безпеки (<a href="https://github.com/adramelech/MyXterm/commit/a958f58">a958f58</a>, <a href="https://github.com/adramelech/MyXterm/commit/7794d4e">7794d4e</a>): байти, надіслані відкритим текстом до початку шифрування, відкидаються, а пароль може потрапити лише в те підключення, яке його запитало.</p>
+<h2 id="що-перевірено">Що перевірено</h2>
+<ul>
+<li>У CI під час кожної зміни: на справжньому сервері <strong>xrdp</strong> у Linux і на підроблених серверах, які намагаються знизити рівень захисту.</li>
+<li>Вручну 28 листопада 2026 р.: з macOS на машину з <strong>Windows Server 2022</strong> через NLA. Картка сертифіката, робочий стіл, миша, клавіатура, зміна розміру, Ctrl+Alt+Del і Disconnect працювали. Знайшлися дві помилки клавіатури, їх виправляють: текст, введений без фізичної клавіші (диктування, деякі засоби автонабору), надходив не тією літерою, а одна клавіша у швидкій серії губилася.</li>
+<li>Ще не перевірено: вкладку на робочих столах Windows і Linux і вартість кадру на завантаженому робочому столі.</li>
+</ul>
+<h2 id="чого-поки-немає">Чого поки немає</h2>
+<p>Спільного буфера обміну, переспрямування дисків і принтерів, звуку, кількох моніторів, RD Gateway, автоматичного повторного підключення та RDP через SSH-тунель у вкладці (сесія через тунель поки відкривається в системному клієнті). Пакети <code>.deb</code>, <code>.rpm</code>, AppImage і <code>.msi</code> отримають допоміжний процес наступними; доти вони пропонують системний клієнт.</p>
+<p>Уже спробували? Розкажіть, що спрацювало, у <a href="https://github.com/adramelech/MyXterm/issues">завданні на GitHub</a>.</p>
+<nav class="post-nav" aria-label="Інші новини"><a href="/uk/news">Усі новини</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a></li><li><a href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/rdp-in-a-tab" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/rdp-in-a-tab" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/news/rdp-in-a-tab" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

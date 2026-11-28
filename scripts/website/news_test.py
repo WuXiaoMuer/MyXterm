@@ -127,13 +127,12 @@ class NewsBuild(unittest.TestCase):
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
+        posts = ["production-safety", "hosts-page-and-sessions-tree", "rdp-in-a-tab"]
+        langs = sorted(l.folder for l in news.news_languages() if l.indexable)
+        self.assertIn("ru", langs)
         self.assertEqual([l for l in locs if "/news/" in l],
-                         ["https://myxterm.org/news/production-safety",
-                          "https://myxterm.org/news/hosts-page-and-sessions-tree",
-                          "https://myxterm.org/news/rdp-in-a-tab",
-                          "https://myxterm.org/ru/news/production-safety",
-                          "https://myxterm.org/ru/news/hosts-page-and-sessions-tree",
-                          "https://myxterm.org/ru/news/rdp-in-a-tab"])
+                         [f"https://myxterm.org/news/{p}" for p in posts]
+                         + [f"https://myxterm.org/{f}/news/{p}" for f in langs for p in posts])
         ru = (self.site / "ru/news/production-safety.html").read_text(encoding="utf-8")
         self.assertIn('<html lang="ru">', ru)
         self.assertIn('<link rel="canonical" href="https://myxterm.org/ru/news/production-safety">', ru)
@@ -144,6 +143,7 @@ class NewsBuild(unittest.TestCase):
         for a in alts:
             self.assertIn(a, ru)
             self.assertIn(a, en)
+        self.assertIn('<link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/production-safety">', en)
         self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
         self.assertIn('href="/ru/news/hosts-page-and-sessions-tree" rel="prev"', ru)
         self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
@@ -207,7 +207,8 @@ class NewsBuild(unittest.TestCase):
         self.build("2026-12-08")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        static = [l for l in locs if "/news/" not in l and "/ru/" not in l]
+        folders = tuple(f"{news.BASE}{l.folder}/" for l in news.news_languages())
+        static = [l for l in locs if "/news/" not in l and not l.startswith(folders)]
         self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
         for path in ("download-windows", "download-macos", "download-linux"):
             self.assertIn(news.BASE + path, locs)

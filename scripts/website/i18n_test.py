@@ -283,7 +283,7 @@ class Indexing(SiteCopy):
         for pid in RU_PAGES:
             english = self.page(plan, i18n.TEMPLATES[pid][1])
             self.assertNotIn("/ru/", english, f"{pid}: an unreviewed language is not linked from English pages")
-        self.assertEqual(i18n.sitemap_entries(self.site, plan), {})
+        self.assertNotIn("ru/", str(i18n.sitemap_entries(self.site, plan)))
 
     def test_hreflang_is_reciprocal_when_indexable(self):
         self.indexable()
@@ -295,8 +295,11 @@ class Indexing(SiteCopy):
             path = i18n.TEMPLATES[pid][0]
             en = i18n.heads(self.page(plan, i18n.TEMPLATES[pid][1])).alternates
             ru = i18n.heads(self.page(plan, f"ru/{i18n.TEMPLATES[pid][1]}"))
-            want = [("en", f"https://myxterm.org/{path}"), ("ru", f"https://myxterm.org/ru/{path}"),
-                    ("x-default", f"https://myxterm.org/{path}")]
+            others = sorted((l for l in plan.langs if l.indexable and pid in plan.rendered[l.code]), key=lambda l: l.code)
+            self.assertIn("ru", [l.code for l in others])
+            want = ([("en", f"https://myxterm.org/{path}")]
+                    + [(l.code, f"https://myxterm.org/{l.folder}/{path}") for l in others]
+                    + [("x-default", f"https://myxterm.org/{path}")])
             self.assertEqual(en, want, pid)
             self.assertEqual(ru.alternates, want, pid)
             self.assertIsNone(ru.robots, pid)
@@ -350,10 +353,50 @@ class Indexing(SiteCopy):
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text for u in ET.fromstring(sitemap)]
         listed = {p for p, _ in news.SITEMAP_PAGES}
         english = {news.BASE + p for p in listed}
-        russian = {news.BASE + "ru/" + i18n.TEMPLATES[p][0] for p in plan.rendered["ru"] if i18n.TEMPLATES[p][0] in listed}
-        self.assertEqual(set(locs), english | russian)
+        translated = set()
+        for lang in plan.langs:
+            if not lang.indexable:
+                continue
+            urls = {news.BASE + f"{lang.folder}/" + i18n.TEMPLATES[p][0] for p in plan.rendered[lang.code]
+                    if i18n.TEMPLATES[p][0] in listed}
+            self.assertEqual(len(urls), len(english), f"every page of the sitemap exists in {lang.code}")
+            translated |= urls
+        self.assertEqual(set(locs), english | translated)
         self.assertEqual(len(locs), len(set(locs)))
-        self.assertEqual(len(russian), len(english), "every page of the sitemap exists in Russian")
+
+
+class RegionCode(SiteCopy):
+    """A language with a region code (pt-BR) lives in a lower-case folder; hreflang and <html lang> keep the code."""
+
+    def setUp(self):
+        super().setUp()
+        self.cat = self.site / "i18n" / "pt-BR.toml"
+
+    def test_folder_is_lower_case(self):
+        self.assertEqual(i18n.folder_of("pt-BR"), "pt-br")
+        self.assertEqual(i18n.folder_of("ru"), "ru")
+
+    def test_indexable_region_language(self):
+        self.indexable()
+        plan = i18n.make_plan(self.site)
+        self.assertEqual(plan.problems, [])
+        self.assertEqual(i18n.verify_output(plan, self.site), [])
+        self.assertIn(self.site / "pt-br" / "download.html", plan.files)
+        self.assertFalse(any("pt-BR" in p.parts for p in plan.files))
+        page = i18n.heads(self.page(plan, "pt-br/download.html"))
+        self.assertEqual(page.lang, "pt-BR")
+        self.assertEqual(page.canonical, "https://myxterm.org/pt-br/download")
+        self.assertIn(("pt-BR", "https://myxterm.org/pt-br/download"), page.alternates)
+        self.assertIn('href="/pt-br/download-macos"', self.page(plan, "pt-br/download.html"))
+        english = self.page(plan, "download.html")
+        self.assertIn('hreflang="pt-BR" href="https://myxterm.org/pt-br/download"', english)
+        self.assertIn("pt-br/download", i18n.sitemap_entries(self.site, plan)["download"])
+
+    def test_unreviewed_region_language_is_noindex(self):
+        self.not_indexable()
+        plan = i18n.make_plan(self.site)
+        self.assertIn('<meta name="robots" content="noindex">', self.page(plan, "pt-br/index.html"))
+        self.assertNotIn("/pt-br/", self.page(plan, "index.html"))
 
 
 class RealSite(unittest.TestCase):
@@ -391,7 +434,8 @@ class RealSite(unittest.TestCase):
         self.assertIn("<h1>Страница не найдена</h1>", text)
         for href in h.links:
             if href.startswith("/") and not href.startswith("/assets/"):
-                ok = href.startswith("/ru/") or href in ("/", "/llms.txt") or href.startswith(("/docs", "/news", "/privacy"))
+                folders = tuple(f"/{l.folder}/" for l in i18n.languages())
+                ok = href.startswith(folders) or href in ("/", "/llms.txt") or href.startswith(("/docs", "/news", "/privacy"))
                 self.assertTrue(ok, href)
         self.assertIn('href="/ru/download"', text)
 
@@ -442,7 +486,8 @@ class RealSite(unittest.TestCase):
         self.assertNotIn("/ru/", full)
         self.assertNotRegex(full, "[а-яА-Я]")
         # llms.txt may point to the Russian pages once they are indexable, but its own text stays English.
-        self.assertNotRegex(re.sub(r"\(https://myxterm\.org/ru/[^)]*\)|Русский", "", llms), "[а-яА-Я]")
+        # llms.txt names the translated pages in its Language line; everything else stays English.
+        self.assertNotRegex(re.sub(r"^Language: .*$", "", llms, flags=re.M), "[а-яА-ЯіїєІЇЄ]")
 
     def test_no_english_only_links_in_russian(self):
         for path in sorted((i18n.SITE / "ru").rglob("*.html")):

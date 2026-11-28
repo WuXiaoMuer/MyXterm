@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="de">
+  <title>MyXterm-News</title>
+  <subtitle>Wöchentliche Beiträge darüber, was in MyXterm schon funktioniert.</subtitle>
+  <id>tag:myxterm.org,2026:news-de</id>
+  <link rel="self" type="application/atom+xml" href="https://myxterm.org/de/news.xml"/>
+  <link rel="alternate" type="text/html" href="https://myxterm.org/de/news"/>
+  <updated>2026-11-28T00:00:00Z</updated>
+  <author><name>Pavel Stegnii</name></author>
+  <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>RDP im Tab: der erste experimentelle Build</title>
+    <id>tag:myxterm.org,2026-11-28:de/news/rdp-in-a-tab</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/rdp-in-a-tab"/>
+    <published>2026-11-28T00:00:00Z</published>
+    <updated>2026-11-28T00:00:00Z</updated>
+    <summary>MyXterm zeigt jetzt einen Windows-Desktop in einem eigenen Tab neben Ihren SSH-Sessions. Experimentell und standardmäßig aus: wie es funktioniert, was fehlt.</summary>
+    <content type="html">&lt;p&gt;Bisher öffnete eine RDP-Session den Client Ihres Systems (Windows App unter macOS, &lt;code&gt;mstsc&lt;/code&gt; unter Windows, FreeRDP oder Remmina unter Linux). Das bleibt die Vorgabe. Neu ist ein zweiter Weg: Der Remote-Desktop öffnet sich &lt;strong&gt;in einem MyXterm-Tab&lt;/strong&gt;, mit demselben Identitätsstreifen und denselben Tastaturregeln wie jeder SSH-Bereich.&lt;/p&gt;
+&lt;p&gt;Er ist experimentell. Schalten Sie ihn unter &lt;strong&gt;Settings → Remote desktop → „Open RDP sessions in a tab“&lt;/strong&gt; ein oder pro Session mit &lt;strong&gt;„Open in: MyXterm tab“&lt;/strong&gt; im Session-Editor.&lt;/p&gt;
+&lt;h2 id=&quot;wie-es-funktioniert&quot;&gt;Wie es funktioniert&lt;/h2&gt;
+&lt;p&gt;Das RDP-Protokoll übernimmt &lt;a href=&quot;https://github.com/Devolutions/IronRDP&quot;&gt;IronRDP&lt;/a&gt;, eine Open-Source-Implementierung in Rust, die in einem &lt;strong&gt;eigenen Hilfsprozess pro Tab&lt;/strong&gt; läuft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9c6d93e&quot;&gt;9c6d93e&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/13243c1&quot;&gt;13243c1&lt;/a&gt;). Ein Server, der den Hilfsprozess zum Absturz bringt, kostet Sie diesen einen Tab, sonst nichts. Die App behandelt alles, was der Hilfsprozess meldet, als nicht vertrauenswürdig, und der Hilfsprozess beendet sich, wenn MyXterm verschwindet.&lt;/p&gt;
+&lt;p&gt;Neu gezeichnet werden nur geänderte Teile des Desktops, nichts, solange der Tab verborgen ist, und der Remote-Desktop folgt der Fenstergröße, wenn der Server das zulässt. Klicken Sie hinein, um ihm die Tastatur zu geben; ⌘; (macOS) oder Ctrl+Shift+Space holt sie zurück. &lt;strong&gt;Ctrl+Alt+Del&lt;/strong&gt; und &lt;strong&gt;Disconnect&lt;/strong&gt; sitzen im Streifen.&lt;/p&gt;
+&lt;h2 id=&quot;erst-das-zertifikat-dann-das-passwort&quot;&gt;Erst das Zertifikat, dann das Passwort&lt;/h2&gt;
+&lt;p&gt;Das ist der Teil, auf den wir am meisten geachtet haben.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;MyXterm prüft das Zertifikat des Servers selbst, mit derselben Prüfung, die auch der FTPS-Client nutzt. Bei der ersten Verbindung sehen Sie das Zertifikat, seinen SHA-256-Fingerprint und den Grund, warum ihm nicht vertraut wird, und &lt;strong&gt;es wurde noch nichts gesendet&lt;/strong&gt;. Sie vertrauen ihm für diesen Host und Port, und es wird festgeschrieben. Ändert sich das Zertifikat später, führt das zum harten Abbruch, auch wenn das neue von einer vertrauenswürdigen Stelle signiert ist.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Das Passwort wird erst gelesen, nachdem das Zertifikat akzeptiert wurde&lt;/strong&gt;, einmal pro Verbindung und nur innerhalb der Authentifizierung auf Netzwerkebene (NLA).&lt;/li&gt;
+&lt;li&gt;NLA ist standardmäßig Pflicht. Eine Session kann ausdrücklich TLS ohne NLA erlauben, und dann wird &lt;strong&gt;überhaupt kein Passwort gesendet&lt;/strong&gt;; Sie melden sich stattdessen am Anmeldebildschirm von Windows an. Der alte Modus „Standard RDP Security“ wird nie angeboten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;„Remember this password in the keychain“&lt;/strong&gt; ist standardmäßig aus. Setzen Sie das Häkchen, wird das Passwort erst nach einer erfolgreichen NLA-Anmeldung gespeichert, als benannter Zugangsdatensatz nur für diesen Host. Lehnt der Server ein gespeichertes Passwort später ab, fragt MyXterm Sie erneut; von selbst versucht es nie noch einmal, ein einziges veraltetes Passwort kann also kein Konto sperren.&lt;/li&gt;
+&lt;li&gt;Eine Produktiv-Session braucht einen zweiten Druck auf Connect.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vor der Aufnahme gab es zwei Runden mit Sicherheitskorrekturen (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a958f58&quot;&gt;a958f58&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/7794d4e&quot;&gt;7794d4e&lt;/a&gt;): Bytes, die vor Beginn der Verschlüsselung im Klartext gesendet werden, werden abgewiesen, und ein Passwort kann nur die Verbindung erreichen, die danach gefragt hat.&lt;/p&gt;
+&lt;h2 id=&quot;was-getestet-wurde&quot;&gt;Was getestet wurde&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;In der CI bei jeder Änderung: gegen einen echten &lt;strong&gt;xrdp&lt;/strong&gt;-Server unter Linux sowie gegen gefälschte Server, die versuchen, die Sicherheitsstufe herabzusetzen.&lt;/li&gt;
+&lt;li&gt;Von Hand am 28. November 2026: von macOS zu einer Maschine mit &lt;strong&gt;Windows Server 2022&lt;/strong&gt; über NLA. Zertifikatskarte, Desktop, Maus, Tastatur, Größenänderung, Ctrl+Alt+Del und Disconnect funktionierten. Zwei Tastaturfehler tauchten auf und werden behoben: Text, der ohne physische Taste eingegeben wurde (Diktat, manche Auto-Type-Werkzeuge), kam als falscher Buchstabe an, und eine Taste in einer schnellen Folge ging verloren.&lt;/li&gt;
+&lt;li&gt;Noch nicht getestet: der Tab auf Windows- und Linux-Desktops und die Kosten pro Frame bei einem belebten Desktop.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;noch-nicht-da&quot;&gt;Noch nicht da&lt;/h2&gt;
+&lt;p&gt;Zwischenablage, Laufwerks- und Druckerfreigabe, Audio, mehrere Monitore, RD Gateway, automatisches Wiederverbinden und RDP durch einen SSH-Tunnel im Tab (eine getunnelte Session öffnet vorerst im System-Client). Die Pakete &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage und &lt;code&gt;.msi&lt;/code&gt; bekommen den Hilfsprozess als Nächstes; bis dahin bieten sie den System-Client an.&lt;/p&gt;
+&lt;p&gt;Schon ausprobiert? Erzählen Sie uns in einem &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;Issue&lt;/a&gt;, was funktioniert hat.&lt;/p&gt;</content>
+  </entry>
+  <!-- news:end -->
+  <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
+  <!-- devlog:end -->
+</feed>

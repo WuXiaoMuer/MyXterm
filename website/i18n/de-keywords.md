@@ -1,0 +1,65 @@
+# German keyword brief for myxterm.org/de/
+
+How German-speaking network engineers, sysadmins and SREs (Germany, Austria, Switzerland) search for this kind of
+tool, and which phrase each translated page is written around. Written on 28 November 2026, before the German titles
+and headings.
+
+**Evidence.** No keyword-volume data was available (Google Keyword Planner needs an account: an owner action; Google
+Search Console has no German data until /de/ is indexed). Each term below is marked:
+
+- **observed**: the phrase appears in the title or text of a German page found on 28 November 2026 (source given);
+- **observed (snippet)**: seen in a search result title or summary, the page itself was not opened;
+- **guess**: a natural phrasing for this audience that was not seen in a source. Treat it as a hypothesis to check
+  against Keyword Planner and, after launch, against Search Console queries for /de/.
+
+Nothing here says how often a phrase is searched. Rankings are measured after launch, not assumed.
+
+## Terms
+
+| Term | Status | Source / note |
+|---|---|---|
+| SSH-Client, SSH-Clients | observed (snippet) | giga.de, "SSH-Clients: SFTP-/Terminal-Zugriff und die PuTTY-Alternativen" (title from the result); netzwelt.de download category "SSH-Clients, Telnet-Programme und Kommandozeilen" |
+| PuTTY-Alternative(n) | observed (snippet) | same giga.de title; computerwoche.de, "KiTTY: alternativer PuTTY-Client mit Zusatzfunktionen" |
+| SSH-Verbindungsmanager | observed (snippet) | korben.info/de, "SSH Pilot – Ein super SSH-Verbindungsmanager für Linux / macOS"; korben.info/de, "SSH-List – Ein SSH-Verbindungsmanager in Rust" |
+| Verbindungsmanager (without SSH) | observed (snippet) | the same titles; also how German write-ups describe Ásbrú and Gnome Connection Manager |
+| kostenlose Open-Source-Alternative zu Termius | observed (snippet) | korben.info/de, "Termix – Die kostenlose Open-Source-Alternative zu Termius" |
+| FTP-Client für Mac | observed (snippet) | computerwoche.de, "Cyberduck – der FTP-Client für Mac-Profis"; "SFTP-Client für Mac" is the guess built from it |
+| kostenloser SSH-Client für Windows / Mac / Linux | guess | "kostenlos" is the usual German qualifier in download portals (heise.de/download, netzwelt.de list PuTTY and MobaXterm as free downloads, snippets) |
+| SSH-Client mit Tabs | guess | German write-ups say "Tabs" rather than "Registerkarten" for terminal tabs (techrepublic.com/de, Ásbrú and SSH Pilot descriptions, snippets) |
+| MobaXterm-Alternative, Alternative zu MobaXterm | guess | no German title seen; English "MobaXterm alternative Mac" results dominate German searches (macpaw.com, setapp.com, alternativeto.net) |
+| MobaXterm-Alternative für Mac / für Linux | guess | MobaXterm itself is Windows-only (Mobatek changelog, cited on the pages) |
+| Gibt es MobaXterm für Mac? | guess | question form; used only as a question answered with the sourced fact |
+| SFTP-Client für Ubuntu | guess | |
+| SecureCRT-Alternative | guess | no German result seen; the English form is used in German IT texts |
+| Jump-Host, Sprunghost | guess | German admins mostly write "Jump-Host"; "Sprunghost" is rare; the site writes "Jump-Host" |
+| serielle Konsole | guess | standard German term; "Console-Kabel" in network-gear manuals |
+
+Context, not for the pages: German search results for these queries also list KiTTY, Bitvise, SmarTTY, mRemoteNG,
+Solar-PuTTY, electerm and the OpenSSH client built into Windows 10/11 (computerbase.de, "PuTTY adé: Windows 10 erhält
+nativen SSH-Client und -Server", snippet). The comparison pages compare only the products the English pages compare.
+
+## One primary phrase per page
+
+Same rule as the English map in website/README.md ("Search terms"): primary phrase first in the title (at most 60
+characters, brand last), in the description (at most 155), the H1 and the first sentence; secondary phrases a few
+times as natural sentences. No phrase makes a claim stronger than the English page.
+
+| Page | Primary | Secondary |
+|---|---|---|
+| /de/ | kostenloser SSH-Client und Verbindungsmanager | SSH-Verbindungsmanager; SSH-Client mit Tabs; MobaXterm-Alternative |
+| /de/download | MyXterm herunterladen / Download | SSH-Client für Windows, macOS und Linux |
+| /de/download-windows | kostenloser SSH-Client für Windows | SFTP-Client für Windows; PuTTY-Alternative mit Tabs |
+| /de/download-macos | kostenloser SSH-Client für Mac | SFTP-Client für Mac; „Gibt es MobaXterm für den Mac?“ (only as a question, FAQ) |
+| /de/download-linux | kostenloser SSH-Client für Linux | SFTP-Client für Ubuntu; SSH-Verbindungsmanager für Linux |
+| /de/mobaxterm-alternative | MobaXterm-Alternative für Mac und Linux | Open-Source-Alternative zu MobaXterm |
+| /de/ssh-client-mac-linux | SSH-Client für Mac und Linux | SSH-Manager für Mac; Terminal mit Tabs |
+| /de/termius-securecrt-alternative | Alternative zu Termius und SecureCRT | Alternative zu Royal TS; SSH-Clients im Vergleich |
+| /de/alternatives | Alternativen zu PuTTY, Termius, SecureCRT | SSH-Verbindungsmanager im Vergleich |
+| /de/faq | question forms: „Ist MyXterm kostenlos?“, „Gibt es MobaXterm für Mac oder Linux?“ | wo SSH-Passwörter gespeichert werden |
+
+## To do with an account (owner)
+
+- Google Keyword Planner: volumes for the primary phrases above, "SSH-Client" vs "SSH Client", "kostenlos" vs
+  "gratis", "Verbindungsmanager" vs "Session-Manager".
+- After /de/ is indexable: Search Console queries and impressions filtered by /de/ after 30/60/90 days, compared
+  with this table; Bing Webmaster Tools (the site already sends IndexNow).
