@@ -170,7 +170,7 @@ pub fn parse(text: &str, home: &Path, depth: u8, import: &mut Import) {
 /// Imports `~/.ssh/config` if it exists.
 pub fn import_user_config() -> Import {
     let mut import = Import::default();
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+    let Some(home) = myxterm_paths::home_dir() else {
         return import;
     };
     let path = home.join(".ssh/config");

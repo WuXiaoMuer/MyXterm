@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RDP en una pestaña: la primera compilación experimental · Noticias de MyXterm</title>
+  <meta name="description" content="MyXterm ya puede mostrar un escritorio de Windows en su propia pestaña, junto a las sesiones SSH. Experimental y desactivado por defecto: cómo funciona.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Noticias de MyXterm" href="/es/news.xml">
+  <link rel="canonical" href="https://myxterm.org/es/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/rdp-in-a-tab">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/rdp-in-a-tab">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="RDP en una pestaña: la primera compilación experimental">
+  <meta property="og:description" content="MyXterm ya puede mostrar un escritorio de Windows en su propia pestaña, junto a las sesiones SSH. Experimental y desactivado por defecto: cómo funciona.">
+  <meta property="og:url" content="https://myxterm.org/es/news/rdp-in-a-tab">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-11-28">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RDP en una pestaña: la primera compilación experimental">
+  <meta name="twitter:description" content="MyXterm ya puede mostrar un escritorio de Windows en su propia pestaña, junto a las sesiones SSH. Experimental y desactivado por defecto: cómo funciona.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "RDP en una pestaña: la primera compilación experimental", "description": "MyXterm ya puede mostrar un escritorio de Windows en su propia pestaña, junto a las sesiones SSH. Experimental y desactivado por defecto: cómo funciona.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "url": "https://myxterm.org/es/news/rdp-in-a-tab", "mainEntityOfPage": "https://myxterm.org/es/news/rdp-in-a-tab", "inLanguage": "es", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Noticias", "item": "https://myxterm.org/es/news"}, {"@type": "ListItem", "position": 2, "name": "RDP en una pestaña: la primera compilación experimental", "item": "https://myxterm.org/es/news/rdp-in-a-tab"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/es/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/es/docs/">Documentación</a></li>
+          <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+          <li><a href="/es/faq">Preguntas frecuentes</a></li>
+          <li><a href="/es/news" aria-current="page">Noticias</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/rdp-in-a-tab" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/news/rdp-in-a-tab" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/es/download">Descargar</a>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés. Las incidencias se leen en inglés (también se aceptan en ruso).</p>
+      <p class="breadcrumbs"><a href="/es/news">Noticias</a> / RDP en una pestaña: la primera compilación experimental</p>
+      <article class="doc post">
+<h1>RDP en una pestaña: la primera compilación experimental</h1>
+<p class="doc-meta">Publicado <time datetime="2026-11-28">28 de noviembre de 2026</time> · <a href="/es/news.xml">feed Atom</a></p>
+<p>Hasta ahora una sesión RDP se abría en el cliente del sistema (Windows App en macOS, <code>mstsc</code> en Windows, FreeRDP o Remmina en Linux), y eso sigue siendo lo predeterminado. Ahora el escritorio remoto también puede abrirse <strong>dentro de una pestaña de MyXterm</strong>, con la misma franja de identidad y las mismas reglas de teclado que un panel SSH.</p>
+<p>Es experimental. Se activa en <strong>Settings → Remote desktop → "Open RDP sessions in a tab"</strong>, o por sesión con <strong>"Open in: MyXterm tab"</strong> en el editor de sesiones.</p>
+<h2 id="cómo-funciona">Cómo funciona</h2>
+<p>El protocolo lo gestiona <a href="https://github.com/Devolutions/IronRDP">IronRDP</a>, una implementación de código abierto en Rust, en un <strong>proceso auxiliar independiente para cada pestaña</strong> (<a href="https://github.com/adramelech/MyXterm/commit/9c6d93e">9c6d93e</a>, <a href="https://github.com/adramelech/MyXterm/commit/13243c1">13243c1</a>). Si un servidor hace fallar ese proceso, solo se pierde esa pestaña. Todo lo que informa el proceso se trata como no confiable, y este termina al cerrarse MyXterm.</p>
+<p>Solo se redibujan las partes que cambian, nada mientras la pestaña está oculta, y el escritorio sigue el tamaño de la ventana si el servidor lo permite. Un clic le da el teclado; ⌘; (macOS) o Ctrl+Shift+Space lo devuelven. <strong>Ctrl+Alt+Del</strong> y <strong>Disconnect</strong> están en la franja.</p>
+<h2 id="primero-el-certificado-después-la-contraseña">Primero el certificado, después la contraseña</h2>
+<ul>
+<li>MyXterm comprueba él mismo el certificado del servidor, con el verificador del cliente FTPS. En la primera conexión se ven el certificado, su huella SHA-256 y por qué no es de confianza, y <strong>todavía no se ha enviado nada</strong>. Se confía en él para ese host y puerto, y queda fijado. Si después cambia, la conexión se detiene sin excepciones, aunque el nuevo lo firme una autoridad de confianza.</li>
+<li><strong>La contraseña solo se lee tras aceptar el certificado</strong>, una vez por conexión y solo dentro de Network Level Authentication (NLA).</li>
+<li>NLA es obligatoria por defecto. Una sesión puede permitir explícitamente TLS sin NLA, y entonces <strong>no se envía ninguna contraseña</strong>: se inicia sesión en la pantalla de Windows. El antiguo modo «Standard RDP Security» no se ofrece nunca.</li>
+<li><strong>"Remember this password in the keychain"</strong> está desactivado por defecto. Si se marca, la contraseña se guarda tras un inicio de sesión NLA correcto, como credencial solo para ese host. Si el servidor rechaza luego una contraseña guardada, MyXterm vuelve a preguntar; nunca reintenta solo, así que una contraseña caducada no bloquea una cuenta.</li>
+<li>En producción, Connect requiere una segunda pulsación.</li>
+</ul>
+<p>Antes hubo dos rondas de correcciones de seguridad (<a href="https://github.com/adramelech/MyXterm/commit/a958f58">a958f58</a>, <a href="https://github.com/adramelech/MyXterm/commit/7794d4e">7794d4e</a>): se rechazan los bytes enviados en claro antes del cifrado, y una contraseña solo puede llegar a la conexión que la pidió.</p>
+<h2 id="qué-se-probó">Qué se probó</h2>
+<ul>
+<li>En la CI con cada cambio: contra un servidor <strong>xrdp</strong> real en Linux y contra servidores falsos que intentan rebajar la seguridad.</li>
+<li>A mano el 28 de noviembre de 2026: desde macOS a <strong>Windows Server 2022</strong> con NLA. Funcionaron la tarjeta del certificado, el escritorio, el ratón, el teclado, el cambio de tamaño, Ctrl+Alt+Del y Disconnect. Aparecieron dos fallos de teclado que se están corrigiendo: el texto escrito sin tecla física (dictado, algunas herramientas de escritura automática) llegaba como otra letra, y se perdía una tecla en ráfagas rápidas.</li>
+<li>Sin probar: la pestaña en Windows y Linux, y el coste por fotograma con mucha actividad.</li>
+</ul>
+<h2 id="lo-que-aún-falta">Lo que aún falta</h2>
+<p>Portapapeles, unidades e impresoras compartidas, audio, varios monitores, RD Gateway, reconexión automática y RDP por túnel SSH en la pestaña (una sesión tunelizada se abre de momento en el cliente del sistema). Los paquetes <code>.deb</code>, <code>.rpm</code>, AppImage y <code>.msi</code> recibirán el proceso auxiliar después; hasta entonces ofrecen el cliente del sistema.</p>
+<p>¿Ya se ha probado? Cuéntenos qué funcionó en una <a href="https://github.com/adramelech/MyXterm/issues">incidencia</a>.</p>
+<nav class="post-nav" aria-label="Más noticias"><a href="/es/news">Todas las noticias</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuito y de código abierto para siempre. Sin cuentas. Sin telemetría.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Sitio">
+          <h2 class="footer-h">Sitio</h2>
+          <ul>
+            <li><a href="/es/download">Descargar</a></li>
+            <li><a href="/es/docs/">Documentación</a></li>
+            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
+            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
+            <li><a href="/es/faq">Preguntas frecuentes</a></li>
+            <li><a href="/es/news">Noticias</a></li>
+            <li><a href="/es/docs/roadmap">Hoja de ruta</a></li>
+            <li><a href="/es/docs/security">Seguridad</a></li>
+            <li><a href="/es/privacy">Privacidad</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositorio</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Incidencias (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discusiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versiones</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de seguridad</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a></li><li><a href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/rdp-in-a-tab" hreflang="es" lang="es" aria-current="true">Español</a></li><li><a href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/rdp-in-a-tab" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/news/rdp-in-a-tab" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Ningún hablante nativo ha revisado aún esta traducción. Ayude a mejorarla en GitHub: <a href="/es/docs/contributing#translations">cómo ayudar con la traducción</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -13,9 +13,16 @@ license.workspace = true
 name = "myxterm"
 path = "src/main.rs"
 
+[features]
+default = ["update-checker"]
+# The network update checker (UPD-001). Flatpak builds use --no-default-features: Flatpak delivers updates and the
+# checker is compiled out (no network code for it in the binary).
+update-checker = ["myxterm-update/checker"]
+
 [dependencies]
 myxterm-terminal = { path = "../../crates/terminal" }
 myxterm-sessions = { path = "../../crates/sessions" }
+myxterm-paths = { path = "../../crates/paths" }
 myxterm-files = { path = "../../crates/files" }
 myxterm-vault = { path = "../../crates/vault" }
 myxterm-tunnels = { path = "../../crates/tunnels" }
@@ -34,6 +41,8 @@ myxterm-tlstrust = { path = "../../crates/tlstrust" }
 myxterm-kbd-probe = { path = "../../crates/kbd-probe" }
 # Only to wrap BGRA tiles of a remote desktop as GPUI images (already in the graph through GPUI; no codecs).
 image = { version = "0.25", default-features = false }
+myxterm-update = { path = "../../crates/update", default-features = false }
+serde_json = "1"
 # Only the queue types between the auth broker and the pane (runtime-agnostic channels).
 tokio = { version = "1.47", features = ["sync"] }
 zeroize = "1.7"
@@ -49,6 +58,11 @@ jiff = { version = "1", default-features = false, features = ["std", "tz-system"
 # Pinned Zed revision (M02 gate 1). `runtime_shaders`: no Xcode Metal Toolchain needed (see benchmarks/results/2026-11-27-gpui-gate1).
 gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["font-kit", "runtime_shaders"] }
+
+# Windows: icon and version resource in myxterm.exe (build.rs). Already in the graph through GPUI's manifest;
+# does nothing on other targets.
+[build-dependencies]
+embed-resource = "3"
 
 # Linux needs a display backend: without these GPUI's Linux platform is headless-only (Zed itself enables both).
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -6,6 +6,8 @@ Status (as of 2026-11-28): pre-alpha · Unsigned preview builds for some platfor
 
 The full text of the main pages, as one Markdown file: https://myxterm.org/llms-full.txt
 
+Language: these files are in English and cover the English pages only. Translated pages: Deutsch (https://myxterm.org/de/), Español (https://myxterm.org/es/), Français (https://myxterm.org/fr/), Português (Brasil) (https://myxterm.org/pt-br/), Русский (https://myxterm.org/ru/), Українська (https://myxterm.org/uk/).
+
 ## Product
 
 - [Overview](https://myxterm.org/): MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows: tabs, SFTP, tunnels. No account. Pre-alpha.
@@ -40,6 +42,10 @@ The full text of the main pages, as one Markdown file: https://myxterm.org/llms-
 
 - [News and development log](https://myxterm.org/news): MyXterm news: weekly posts about what works and what changed, plus the full development log generated from git with a link to every commit.
 - [Releases (read live from GitHub)](https://myxterm.org/releases): Every MyXterm release and preview build, read live from the public GitHub Releases API.
+
+## News
+
+- [RDP in a tab: the first experimental build](https://myxterm.org/news/rdp-in-a-tab) (2026-11-28): MyXterm can now show a Windows desktop in its own tab, next to your SSH sessions. Experimental and off by default: how it works and what is missing.
 
 ## Source
 

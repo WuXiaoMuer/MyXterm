@@ -20,7 +20,10 @@ Useful environment variables:
 - `MYXTERM_WINDOW=1280x800`: initial window size (screenshots, small-screen checks).
 
 Data lives in `~/Library/Application Support/MyXterm` (macOS), `%APPDATA%\MyXterm` (Windows) and
-`$XDG_CONFIG_HOME/myxterm` (Linux). Secrets are only ever in the OS keychain.
+`$XDG_CONFIG_HOME/myxterm` (Linux). Secrets are only ever in the OS keychain. A `MyXterm.portable` file next to the
+binary switches to portable mode (everything in `data/` beside it; ADR-0010, `docs/user/DATA_LOCATIONS.md`): to try it,
+`touch target/fast/MyXterm.portable` and run `target/fast/myxterm --paths`. Only `crates/paths` may resolve data
+directories; `crates/paths/tests/only_resolver.rs` enforces it.
 
 ## Profiles
 - `--profile fast`: optimized with debug info. This is the everyday development build.

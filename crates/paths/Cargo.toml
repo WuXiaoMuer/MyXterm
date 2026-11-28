@@ -1,0 +1,13 @@
+[package]
+name = "myxterm-paths"
+version = "0.1.0"
+publish = false
+description = "MyXterm data locations: the one place that resolves the per-user profile directories and portable mode (APP-101)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"

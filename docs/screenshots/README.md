@@ -1,8 +1,8 @@
 # Screenshots
 
 1440 × 900 PNG captures of the real app in demo mode (`MYXTERM_DEMO=1`: invented hosts on RFC 5737 / `.example`
-addresses, a neutral `demo@myxterm` prompt), taken with `screencapture -x -o -l <window id>` on macOS 2026-11-28 after
-the ENV_COLOUR_R1 redesign. Used by the README and the website (`website/assets/`).
+addresses, a neutral `demo@myxterm` prompt), taken with `screencapture -x -o -l <window id>` on macOS 2026-11-29 (scaled to 1×), after the
+APP_REVIEW_R1 changes and the editor/start-page layout fixes. Used by the README and the website (`website/assets/`).
 
 | File | Shows |
 |---|---|

@@ -1510,6 +1510,7 @@ impl Workspace {
         match &self.store {
             None => Some("Saved sessions are unavailable"),
             Some(s) if s.read_only() => Some("Saved by a newer MyXterm: read-only here"),
+            Some(s) if s.locked().is_some() => Some("The portable data folder is read-only"),
             Some(_) if self.tree.locked => Some("The session tree is locked (Settings › Hosts)"),
             Some(_) => None,
         }

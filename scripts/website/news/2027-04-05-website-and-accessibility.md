@@ -13,7 +13,7 @@ This site went up on 28 November 2026 ([b10c857](https://github.com/adramelech/M
 
 ## How the site is built
 
-The site is plain HTML and CSS, served by Cloudflare Pages, with two small scripts of our own: one fills the download buttons from the GitHub Releases API, and one opens screenshots in a viewer. There are no web fonts, no frameworks, no analytics and no cookies. The response headers set a strict Content Security Policy (`default-src 'none'`, scripts, styles and images only from this site), and the only request to another site is the release list from `api.github.com` on the Download and Releases pages. The [privacy page](/privacy) says exactly that.
+The site is plain HTML and CSS, served by Cloudflare Pages, with a few small scripts of our own: one fills the download buttons from the GitHub Releases API, one opens screenshots in a viewer, and one asks before it loads Google Analytics. There are no web fonts and no frameworks. Until you accept analytics the site sets no cookies, and the only request to another site is the release list from `api.github.com` on the Download and Releases pages. The response headers set a strict Content Security Policy (`default-src 'none'`; scripts, styles and images from this site, plus Google's analytics script once you accept it). The [privacy page](/privacy) says exactly that.
 
 A few rules keep it honest ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 

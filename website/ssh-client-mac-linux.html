@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SSH client for Mac and Linux with SFTP and tabs | MyXterm</title>
-  <meta name="description" content="A free, open-source SSH client and SSH manager for Mac and Linux: tabs and split panes, SFTP, jump hosts, tunnels, serial consoles, keychain secrets.">
+  <meta data-i18n="fact" name="description" content="A free, open-source SSH client and SSH manager for Mac and Linux: tabs and split panes, SFTP, jump hosts, tunnels, serial consoles, keychain secrets.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -12,6 +12,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/ssh-client-mac-linux">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/ssh-client-mac-linux">
+  <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="SSH client for Mac and Linux with SFTP and tabs | MyXterm">
@@ -43,6 +53,7 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/ssh-client-mac-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/ssh-client-mac-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/ssh-client-mac-linux" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/ssh-client-mac-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/ssh-client-mac-linux" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/ssh-client-mac-linux" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
       <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
@@ -51,13 +62,13 @@
     <div class="wrap">
       <h1>SSH client for Mac and Linux, with SFTP, tabs and tunnels</h1>
       
-      <p class="lede">MyXterm is a free, open-source SSH client and SSH manager for the Mac and Linux, and Windows too: a multi-session terminal with tabs, split panes and SFTP. It keeps your saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first app, so you don't need a Windows tool under Wine or five separate utilities.</p>
-      <p class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Linux builds in CI, not hand-tested</span></p>
+      <p data-i18n="fact" class="lede">MyXterm is a free, open-source SSH client and SSH manager for the Mac and Linux, and Windows too: a multi-session terminal with tabs, split panes and SFTP. It keeps your saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first app, so you don't need a Windows tool under Wine or five separate utilities.</p>
+      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Linux builds in CI, not hand-tested</span></p>
 
       <figure class="detail-figure"><a class="zoom detail-frame" href="/assets/shots1120/terminal-split-dark.png"><img src="/assets/crops/split-detail.png" width="760" height="180" alt="Two local zsh panes side by side, each with its own identity strip."></a><figcaption>Split terminals on macOS. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="ssh">SSH client</h2>
-      <ul>
+      <ul data-i18n="fact">
         <li>Use your system OpenSSH (your <code>~/.ssh/config</code>, agent and keys work as they do in a terminal), or the built-in SSH engine with sign-in inside the pane: password, keyboard-interactive and MFA, keys, agent.</li>
         <li>Host-key card with the fingerprint on first connection; a changed host key is a hard stop.</li>
         <li>Jump hosts (ProxyJump chains), shown as a hop chain on host cards and in the status bar.</li>
@@ -66,14 +77,14 @@
       </ul>
 
       <h2 id="sftp">SFTP client</h2>
-      <ul>
+      <ul data-i18n="fact">
         <li>The Files dock opens on SSH tabs over the same connection: no second sign-in, and it always shows the host it is bound to.</li>
         <li>A two-panel Commander (this computer and the server) with Total Commander keys.</li>
         <li>Verified transfers: a temporary file, an atomic rename and an optional SHA-256 check before a transfer counts as done; an existing file is never overwritten silently.</li>
       </ul>
 
       <h2 id="more">Terminal and tools</h2>
-      <ul>
+      <ul data-i18n="fact">
         <li>GPU-rendered terminal with tabs and split panes, your own shells (zsh, bash, fish, nushell, pwsh), scrollback search and a paste guard.</li>
         <li>SSH tunnels (local, remote, SOCKS) that listen on loopback by default.</li>
         <li>Serial consoles with vendor presets for network gear, Telnet (marked unencrypted) and mosh.</li>
@@ -82,7 +93,7 @@
       </ul>
 
       <h2 id="platform">Made for each platform</h2>
-      <div class="grid-2">
+      <div data-i18n="fact" class="grid-2">
         <div class="card">
           <h3>macOS</h3>
           <p>Native menu bar, <kbd>⌘</kbd> shortcuts, the macOS Keychain for secrets, mosh from Homebrew or MacPorts found even when the app starts with a minimal PATH. Developed and run on Apple silicon; Intel Macs not checked yet.</p>
@@ -92,14 +103,14 @@
           <p>Wayland and X11, <kbd>Ctrl+Shift</kbd> shortcuts so plain <kbd>Ctrl</kbd> keys stay with the shell, Secret Service for secrets, serial ports with a <code>dialout</code> hint. Builds in CI; hands-on testing still to do, and reports are welcome.</p>
         </div>
       </div>
-      <p>Secrets are only ever stored in the OS keychain, never in a file. There are no accounts and no telemetry, and it works offline.</p>
-      <p><a class="btn btn-primary" href="/download-macos">Download for Mac</a> <a class="btn" href="/download-linux">Download for Linux</a> <a class="btn" href="/mobaxterm-alternative">MobaXterm alternative: compare</a></p>
+      <p data-i18n="fact">Secrets are only ever stored in the OS keychain, never in a file. There are no accounts and no telemetry, and it works offline.</p>
+      <p data-i18n="fact"><a class="btn btn-primary" href="/download-macos">Download for Mac</a> <a class="btn" href="/download-linux">Download for Linux</a> <a class="btn" href="/mobaxterm-alternative">MobaXterm alternative: compare</a></p>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
-      <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <div class="footer-cols">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div data-i18n="fact" class="footer-cols">
         <nav aria-label="Site">
           <h2 class="footer-h">Site</h2>
           <ul>
@@ -126,9 +137,15 @@
             <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
           </ul>
         </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/ssh-client-mac-linux" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/ssh-client-mac-linux" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/ssh-client-mac-linux" hreflang="es" lang="es">Español</a></li><li><a href="/fr/ssh-client-mac-linux" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/ssh-client-mac-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/ssh-client-mac-linux" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/ssh-client-mac-linux" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>

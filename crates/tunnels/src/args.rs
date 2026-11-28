@@ -11,13 +11,27 @@ pub fn control_dir() -> Option<PathBuf> {
     use std::sync::OnceLock;
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        let home = PathBuf::from(std::env::var_os("HOME")?);
-        let preferred = if cfg!(target_os = "macos") {
-            home.join("Library/Caches/MyXterm/tun")
-        } else if let Some(run) = std::env::var_os("XDG_RUNTIME_DIR").filter(|r| !r.is_empty()) {
-            PathBuf::from(run).join("myxterm-tun")
-        } else {
-            home.join(".cache/myxterm/tun")
+        use std::os::unix::fs::MetadataExt;
+        let home = myxterm_paths::home_dir()?;
+        let layout = myxterm_paths::layout();
+        // Sockets are runtime files: a portable copy keeps them out of its data folder and out of the profile, in
+        // $XDG_RUNTIME_DIR or the temp directory (APP-101).
+        let cache = layout
+            .cache_dir()
+            .filter(|_| !layout.is_portable())
+            .map(|c| c.join("tun"));
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|r| r.is_absolute())
+            .map(|r| r.join("myxterm-tun"));
+        let preferred = match (cfg!(target_os = "macos"), cache, runtime) {
+            (true, Some(c), _) => c,
+            (_, _, Some(r)) => r,
+            (_, Some(c), None) => c,
+            (_, None, None) => {
+                let uid = std::fs::metadata(&home).ok()?.uid();
+                std::env::temp_dir().join(format!("myxterm-tun-{uid}"))
+            }
         };
         secure_dir(&home, preferred)
     })

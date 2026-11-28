@@ -162,9 +162,7 @@ fn expand_home(p: &str) -> String {
 }
 
 fn dirs_home() -> Option<PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from)
+    crate::platform::home_dir()
 }
 
 /// One line about how each provider unlocks, shown under the source chips.
@@ -592,6 +590,13 @@ impl CredentialsView {
         let Some(form) = self.form.as_mut() else {
             return;
         };
+        if matches!(form.mode, FormMode::Add)
+            && let Err(why) = index_writable()
+        {
+            form.error = Some(why);
+            cx.notify();
+            return;
+        }
         if matches!(form.mode, FormMode::Add) && form.source.is_some() {
             return self.submit_external(window, cx);
         }
@@ -1146,6 +1151,23 @@ impl CredentialsView {
     }
 }
 
+/// The secret store's name, capitalised for a label of its own.
+pub(crate) fn store_name_title() -> String {
+    let n = store_name();
+    let mut c = n.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
+}
+
+/// Adding a credential writes the index next to the sessions file: refused while that folder is read-only.
+fn index_writable() -> Result<(), String> {
+    if std::env::var_os("MYXTERM_DEMO").is_some() {
+        return Ok(());
+    }
+    myxterm_sessions::data_writable()
+}
+
 pub(crate) fn store_name() -> &'static str {
     if std::env::var_os("MYXTERM_DEMO").is_some() {
         "demo memory store (discarded on quit)"
@@ -1185,7 +1207,22 @@ impl Render for CredentialsView {
                                 "Named logins shared by many sessions. Secrets are kept only in the {} or in your password manager (1Password, Bitwarden, KeePassXC); MyXterm never shows them.",
                                 store_name()
                             )),
-                    ),
+                    )
+                    // APP-101: the list travels with a portable folder, the keychain secrets don't.
+                    .when(myxterm_paths::is_portable(), |d| {
+                        d.child(
+                            div()
+                                .id("cred-portable-note")
+                                .pt_1()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::WARN))
+                                .child(crate::workspace::plate("PORTABLE".into(), color::LOCAL, false))
+                                .child(crate::about::PORTABLE_PASSWORDS),
+                        )
+                    }),
             )
             .when(
                 self.form.is_none() && self.store.as_ref().is_ok_and(|st| !st.list().is_empty()),
