@@ -10,6 +10,7 @@ mod app_settings;
 mod assets;
 mod auth_card;
 mod backends;
+mod close_sheet;
 mod commander;
 mod connect;
 mod credentials_view;
@@ -29,6 +30,7 @@ mod session_log;
 mod session_tree;
 mod shells;
 mod ssh_tab;
+mod tab_overflow;
 mod terminal_view;
 mod text_input;
 mod theme;
@@ -79,6 +81,7 @@ actions!(
         Find,
         OpenCredentials,
         OpenPalette,
+        ShowOpenTabs,
         OpenTunnels,
         SendBreak,
         OpenNetTools,

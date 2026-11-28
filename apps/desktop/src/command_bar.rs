@@ -95,7 +95,8 @@ const BUTTONS: [Btn; 10] = [
 ];
 const GROUPS: usize = 4;
 
-const SEARCH_LABEL: &str = "Search or connect";
+/// APP_REVIEW_R1 #7: the field names its scope; the tooltip adds "or type user@host to connect".
+const SEARCH_LABEL: &str = "Search tabs, hosts or commands";
 /// Fixed sizes (logical px) used both to render and to decide what fits.
 const PAD: f32 = 8.0; // row padding at each end
 const ICON_BTN: f32 = 30.0; // icon-only button (16 px icon + padding)
@@ -105,7 +106,16 @@ const ROW_GAP: f32 = 2.0; // flex gap between the bar's items
 const MENU_PAD: f32 = 16.0; // horizontal padding of a menu title
 const CAPTION_BTN: f32 = 40.0; // a drawn window control
 const MIN_DRAG: f32 = 48.0; // empty space always left for dragging the window
-const SEARCH_W: f32 = 220.0; // the search field with its text (DES-007 R2 #11)
+const SEARCH_W: f32 = 220.0; // the search field's minimum width with its text (DES-007 R2 #11)
+const SEARCH_PAD: f32 = 7.0; // the field's horizontal padding
+const SEARCH_ICON: f32 = 14.0;
+/// The shortcut keycaps at the field's right end (16 px caps, 2 px apart): "⌘ K" or "Ctrl ⇧ K".
+const SEARCH_CAPS: f32 = if crate::platform::IS_MAC { 34.0 } else { 70.0 };
+
+/// Width of the search field showing its text and shortcut, so neither is ever clipped.
+fn search_field_w(text_w: f32) -> f32 {
+    (2.0 * SEARCH_PAD + SEARCH_ICON + LABEL_GAP + text_w + LABEL_GAP + SEARCH_CAPS).max(SEARCH_W)
+}
 
 /// Measured text widths (UI font, 12 px), computed once.
 pub(super) struct Metrics {
@@ -171,7 +181,7 @@ pub(crate) fn fit(i: &FitInput) -> Fit {
             w += ICON_BTN; // »
         }
         w += if f.search_text {
-            SEARCH_W.max(ICON_BTN + LABEL_GAP + i.search_text_w)
+            search_field_w(i.search_text_w)
         } else {
             ICON_BTN
         };
@@ -199,7 +209,54 @@ pub(crate) fn fit(i: &FitInput) -> Fit {
     f
 }
 
+/// Why the Files button is greyed (and the menus' / palette's reason for the same command).
+pub(crate) const FILES_NEEDS_SSH: &str = "Select an SSH pane to open its files";
+
+/// The Files button's state (APP_REVIEW_R1 #11): enabled and naming the bound target when the focused pane is an
+/// SSH pane; greyed with the reason otherwise. An open panel can always be closed, so the button stays enabled
+/// while the dock shows even without an SSH pane. `target`: the focused pane's `user@host` (and hop chain) and
+/// whether it is PROD (UI_SPEC §5: PROD is named wherever the target is).
+pub(crate) fn files_button(
+    target: Option<(&str, bool)>,
+    dock_open: bool,
+    keys: &str,
+) -> (bool, String) {
+    match (target, dock_open) {
+        (Some((label, prod)), _) => (
+            true,
+            format!(
+                "Files for {label}{}  {keys}",
+                if prod { " (PROD)" } else { "" }
+            ),
+        ),
+        (None, true) => (
+            true,
+            format!("Hide the Files panel. {FILES_NEEDS_SSH}  {keys}"),
+        ),
+        (None, false) => (false, FILES_NEEDS_SSH.to_string()),
+    }
+}
+
 impl Workspace {
+    /// The focused pane's SSH target as shown to the user (`user@host[:port]`, plus `via jump`), and whether that
+    /// pane is PROD; `None` when the active tab isn't a terminal or its focused pane isn't SSH.
+    pub(super) fn focused_ssh_target(&self, cx: &App) -> Option<(String, bool)> {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            return None;
+        };
+        let pane = t.pane();
+        match pane.view.read(cx).identity() {
+            Identity::Ssh(target) => {
+                let mut label = target.label();
+                if let Some(j) = &target.jump {
+                    label.push_str(" via ");
+                    label.push_str(j);
+                }
+                Some((label, self.pane_is_prod(pane)))
+            }
+            _ => None,
+        }
+    }
     /// Height of the pinned bar (0 when unpinned).
     pub(super) fn bar_height(&self) -> f32 {
         if self.bar_pinned {
@@ -378,30 +435,36 @@ impl Workspace {
             }
             let Some(cmd) = find(b.cmd) else { continue };
             // One rule for "can't act now" with the menus and the palette (command_blocked), and its reason is the
-            // tooltip (R3 C4). Files stays enabled: it is a window-level toggle that follows you across tabs and
-            // shows the focused SSH pane's files (its panel says so on a local tab).
+            // tooltip (R3 C4). Files (APP_REVIEW_R1 #11) is greyed unless the focused pane is SSH or the panel is
+            // open (so it can always be closed); its tooltip names the focused pane's own target.
             let blocked = self.command_blocked(b.cmd, cx);
-            let enabled = blocked.is_none();
-            let multi_on = b.cmd == "a-multi" && broadcast;
-            let active = match b.cmd {
-                "a-files" => self.files_open,
-                _ => false,
+            let dock_open = b.cmd == "a-files" && self.dock_visible(cx);
+            let files = (b.cmd == "a-files").then(|| {
+                let target = self.focused_ssh_target(cx);
+                files_button(
+                    target.as_ref().map(|(l, prod)| (l.as_str(), *prod)),
+                    dock_open,
+                    cmd.shortcut,
+                )
+            });
+            let enabled = match &files {
+                Some((on, _)) => *on,
+                None => blocked.is_none(),
             };
+            let multi_on = b.cmd == "a-multi" && broadcast;
+            let active = dock_open;
             let label: SharedString = if multi_on {
                 format!("Multi-input · {receiving}").into()
             } else {
                 b.label.into()
             };
             // Tooltips name what the button acts on (DES-006 Q7).
-            let keys = cmd.shortcut;
             let tip_text: SharedString = match (b.cmd, blocked) {
+                ("a-files", _) => files.map(|(_, tip)| tip).unwrap_or_default(),
                 (_, Some(why)) => format!("{}: {}", b.label, why.to_lowercase()),
                 ("a-connect", _) => format!(
                     "Connect: user@host, an ssh command, or a saved name  {}",
                     crate::platform::key("⌘K", "Ctrl+Shift+K")
-                ),
-                ("a-files", _) => format!(
-                    "Files panel: the files of the focused SSH pane, over its connection  {keys}"
                 ),
                 ("a-split-r", _) => match &focused_label {
                     Some(l) => format!(
@@ -543,7 +606,7 @@ impl Workspace {
                     ),
                     &[],
                 ))
-                .when(f.search_text, |d| d.w(px(SEARCH_W)))
+                .when(f.search_text, |d| d.w(px(search_field_w(search_w))))
                 .child(icon("search", 14.0, color::TEXT_TERTIARY))
                 .when(f.search_text, |d| {
                     let mut caps = div().ml_auto().flex().items_center().gap(px(2.0));
@@ -600,6 +663,19 @@ impl Workspace {
 
     /// The tab bar's right end: ☰ (shows the bar) while unpinned, and the drawn window controls when the bar that
     /// would hold them is unpinned.
+    /// The least width [`Self::tab_bar_tail`] takes (its 8 px minimum, the ☰ button while unpinned, drawn window
+    /// controls), so the tab bar knows how many tabs fit (APP_REVIEW_R1 #6).
+    pub(super) fn tab_bar_tail_w(&self, window: &Window) -> f32 {
+        let mut w = 8.0 + 4.0; // min width + right padding
+        if !self.bar_pinned {
+            w += ICON_BTN;
+            if Self::csd(window) {
+                w += self.caption_count(window) as f32 * CAPTION_BTN;
+            }
+        }
+        w
+    }
+
     pub(super) fn tab_bar_tail(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let unpinned = !self.bar_pinned;
         div()
@@ -897,6 +973,36 @@ mod tests {
         assert!(f.menus_folded);
         let f = run(480.0, None, true);
         assert!(!f.search_text);
+    }
+
+    #[test]
+    fn search_field_names_its_scope_and_fits_text_and_shortcut() {
+        assert_eq!(SEARCH_LABEL, "Search tabs, hosts or commands");
+        assert_eq!(search_field_w(10.0), SEARCH_W);
+        // A long label widens the field: padding, icon, text and keycaps all inside it.
+        let w = search_field_w(200.0);
+        assert!(w >= 2.0 * SEARCH_PAD + SEARCH_ICON + 200.0 + SEARCH_CAPS + 2.0 * LABEL_GAP);
+    }
+
+    #[test]
+    fn files_button_names_the_focused_ssh_target() {
+        let (on, tip) = files_button(Some(("admin@192.0.2.1", false)), false, "⌘⇧L");
+        assert!(on);
+        assert_eq!(tip, "Files for admin@192.0.2.1  ⌘⇧L");
+        let (on, tip) = files_button(Some(("admin@fw via bastion", true)), true, "⌘⇧L");
+        assert!(on);
+        assert_eq!(tip, "Files for admin@fw via bastion (PROD)  ⌘⇧L");
+    }
+
+    #[test]
+    fn files_button_is_greyed_without_an_ssh_pane_unless_the_panel_is_open() {
+        let (on, tip) = files_button(None, false, "⌘⇧L");
+        assert!(!on);
+        assert_eq!(tip, "Select an SSH pane to open its files");
+        // An open panel can always be closed.
+        let (on, tip) = files_button(None, true, "⌘⇧L");
+        assert!(on);
+        assert!(tip.starts_with("Hide the Files panel. Select an SSH pane"));
     }
 
     #[test]
