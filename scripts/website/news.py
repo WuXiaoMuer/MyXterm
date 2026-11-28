@@ -73,7 +73,7 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
           "November", "December"]
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 REQUIRED = ("title", "slug", "publish", "summary")
-OPTIONAL = ("image", "image_alt", "image_full", "image_caption")
+OPTIONAL = ("image", "image_alt", "image_full", "image_caption", "kind")
 # Editorial rule: posts talk about the software and the work, never about how it was written.
 BANNED = re.compile(r"\b(?:AI|A\.I\.|Claude|Anthropic|Fable|Astra|Codex|GPT|LLM|reviewers?|chatbot)\b", re.I)
 WORDS_MIN, WORDS_MAX, SUMMARY_MAX = 250, 600, 160
@@ -96,6 +96,8 @@ class Post:
         self.image_alt = meta.get("image_alt", "")
         self.image_full = meta.get("image_full")
         self.image_caption = meta.get("image_caption", "")
+        # "weekly" (the Monday series) or "announcement" (news that can't wait for Monday).
+        self.kind = meta.get("kind", "weekly")
 
     @property
     def url(self):
@@ -154,7 +156,7 @@ def parse_draft(path):
         meta["image"] = asset_path(meta["image"], "image", where)
         if not meta.get("image_alt"):
             raise NewsError(f"{where}: image needs image_alt")
-    elif any(k in meta for k in OPTIONAL):
+    elif any(k in meta for k in OPTIONAL if k.startswith("image")):
         raise NewsError(f"{where}: image_alt, image_full and image_caption need image")
     if "image_full" in meta:
         meta["image_full"] = asset_path(meta["image_full"], "image_full", where)
@@ -709,7 +711,9 @@ def cmd_lint():
         if p.date in dates:
             problems.append(f"{where}: same publish date as {dates[p.date]}")
         dates[p.date] = where
-        if p.date.weekday() != 0:
+        if p.kind not in ("weekly", "announcement"):
+            problems.append(f"{where}: kind must be weekly or announcement, not {p.kind!r}")
+        elif p.kind == "weekly" and p.date.weekday() != 0:
             problems.append(f"{where}: {p.date} is not a Monday")
         r = Renderer(where, set(by_slug), set(by_slug))
         r.render(p.body)
