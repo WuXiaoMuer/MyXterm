@@ -1,0 +1,82 @@
+# cargo-deny for the RDP engine helper (its own workspace and lockfile, RDP_EMBED_R1 B1, P-14).
+# Same policy as the repo's deny.toml (licences, bans, sources); only the advisory exception below differs.
+# Run from the repo root:
+#   cargo deny --manifest-path engines/rdp-engine/Cargo.toml --config engines/rdp-engine/deny.toml check
+
+[graph]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+unmaintained = "workspace"
+ignore = [
+    # rsa 0.10.0-rc.18 (Marvin timing side channel on RSA *private-key decryption*), pinned by picky 7.0.0-rc.26
+    # and sspi 0.23.0 (IronRDP). Not reachable here: the engine signs in with user name + password over NTLM and
+    # passes no Kerberos configuration, so sspi's RSA private-key paths (smart card, PKU2U, Kerberos PKINIT) never
+    # run, and the client holds no RSA private key. Fixed in rsa 0.10.0; remove this entry as soon as sspi/picky
+    # release on it. Review by 2027-01-31, and before Kerberos or smart-card sign-in is enabled.
+    { id = "RUSTSEC-2023-0071", reason = "RSA private-key paths unused (NTLM password only); upstream pin; review 2027-01-31" },
+]
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+]
+confidence-threshold = 0.93
+exceptions = []
+unused-allowed-license = "allow"
+
+[licenses.private]
+ignore = false
+registries = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+allow-workspace = false
+deny = [
+    { crate = "libssh-rs-sys", reason = "statically links LGPL-2.1 libssh; license metadata says MIT" },
+    { crate = "libssh-rs", reason = "wrapper for libssh-rs-sys (LGPL-2.1 libssh)" },
+    # Codecs that would bring C code or patent questions into the helper are not in this slice (RDP_EMBED_R1 Q3.6).
+    { crate = "openh264", reason = "H.264 is P2 and needs its own review (licensing, C code)" },
+    { crate = "openh264-sys2", reason = "H.264 is P2 and needs its own review (licensing, C code)" },
+]
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

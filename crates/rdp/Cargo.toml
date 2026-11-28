@@ -1,0 +1,19 @@
+[package]
+name = "myxterm-rdp"
+version = "0.1.0"
+publish = false
+description = "MyXterm RDP sessions, app side (PROTO-003 slice): helper-process client, versioned pipe protocol, bounded framebuffer with damage, key/mouse mapping. No protocol engine here: that is the myxterm-rdp-engine helper"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+myxterm-tlstrust = { path = "../tlstrust" }
+zeroize = "1.7"
+
+# Windows: the helper runs in a job object with KILL_ON_JOB_CLOSE, so it dies with the app even if the app is killed
+# (RDP_EMBED_R1 Q2). Safe wrapper over the Win32 job API (MIT OR Apache-2.0), on the windows crate already in the graph.
+[target.'cfg(windows)'.dependencies]
+win32job = "=2.1.0"
+
+[dev-dependencies]

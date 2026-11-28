@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-exclude = ["prototypes", "crates/vault-format/fuzz"]
-members = ["xtask", "benchmarks/mxbench", "benchmarks/tree-index", "benchmarks/vault-kdf", "crates/paths", "crates/terminal", "crates/pty-tap", "crates/sessions", "crates/files", "crates/vault", "crates/vault-format", "crates/vault-format/floor-check", "crates/ssh", "crates/sshterm", "crates/tunnels", "crates/nettools", "crates/serial", "crates/telnet", "crates/ftp", "crates/highlight", "crates/sessionlog", "crates/update", "apps/desktop"]
+exclude = ["prototypes", "engines", "crates/vault-format/fuzz"]
+members = ["xtask", "benchmarks/mxbench", "benchmarks/tree-index", "benchmarks/vault-kdf", "crates/paths", "crates/terminal", "crates/pty-tap", "crates/kbd-probe", "crates/sessions", "crates/files", "crates/vault", "crates/vault-format", "crates/vault-format/floor-check", "crates/ssh", "crates/sshterm", "crates/tunnels", "crates/nettools", "crates/serial", "crates/telnet", "crates/ftp", "crates/highlight", "crates/sessionlog", "crates/update", "crates/tlstrust", "crates/rdp", "apps/desktop"]
 
 [workspace.package]
 edition = "2024"

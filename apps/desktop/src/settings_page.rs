@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 20] = [
+pub(crate) const SETTINGS: [SettingDef; 21] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -201,6 +201,21 @@ pub(crate) const SETTINGS: [SettingDef; 20] = [
         ],
         needs: Needs::Now,
     },
+    SettingDef {
+        id: "rdp_in_tab",
+        section: "Remote desktop",
+        label: "Open RDP sessions in a tab (experimental)",
+        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Requires Network Level Authentication unless a session allows TLS only. No clipboard, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins.",
+        synonyms: &[
+            "rdp",
+            "remote desktop",
+            "windows",
+            "embedded",
+            "mstsc",
+            "tab",
+        ],
+        needs: Needs::Reconnect,
+    },
     // APP-101: where everything is kept, and what portable mode means for passwords. Information rows, no control.
     SettingDef {
         id: "data_location",
@@ -253,12 +268,13 @@ pub(crate) const SETTINGS: [SettingDef; 20] = [
 ];
 
 /// Sections in page order.
-const SECTIONS: [&str; 7] = [
+const SECTIONS: [&str; 8] = [
     "Appearance",
     "Terminal",
     "Logging",
     "Files",
     "Hosts",
+    "Remote desktop",
     "Security",
     "Updates",
 ];
@@ -378,6 +394,7 @@ impl Workspace {
             "log_rotate" => self.log_settings.rotate_mb != d.logging.rotate_mb,
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
+            "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
             _ => false,
         }
     }
@@ -389,6 +406,7 @@ impl Workspace {
             "command_bar_pinned" => self.bar_pinned = d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
+            "rdp_in_tab" => self.rdp_in_tab = d.rdp_in_tab,
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -604,6 +622,19 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.files_auto = !ws.files_auto;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "rdp_in_tab" => self
+                .switch(
+                    "set-rdp-tab",
+                    self.rdp_in_tab,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.rdp_in_tab = !ws.rdp_in_tab;
                         ws.save_settings();
                         cx.notify();
                     },
@@ -1030,7 +1061,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 20] = [
+const SETTING_RESET_IDS: [&str; 21] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1048,6 +1079,7 @@ const SETTING_RESET_IDS: [&str; 20] = [
     "reset-files",
     "reset-recent",
     "reset-tree-lock",
+    "reset-rdp-tab",
     "reset-data-location",
     "reset-saved-passwords",
     "reset-updates",

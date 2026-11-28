@@ -267,6 +267,14 @@ pub struct DesktopOptions {
     /// FreeRDP clients only: accept the server certificate on first use (`/cert:tofu`). Off unless ticked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub cert_tofu: bool,
+    /// RDP (PROTO-003): `Some(true)` always opens in a MyXterm tab, `Some(false)` always in the system client,
+    /// `None` follows the app setting "Open RDP sessions in a tab".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embed: Option<bool>,
+    /// RDP in a tab: allow TLS without Network Level Authentication. Insecure, per session, never a fallback; no
+    /// password is sent (the remote logon screen asks).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tls_without_nla: bool,
 }
 
 impl DesktopOptions {
@@ -1598,6 +1606,8 @@ mod tests {
         let rdp = r.get(&rdp_id).expect("rdp");
         assert_eq!(rdp.kind, Kind::Rdp);
         assert!(rdp.desktop.fullscreen && !rdp.desktop.cert_tofu);
+        assert!(rdp.desktop.embed.is_none() && !rdp.desktop.tls_without_nla);
+        assert!(!text.contains("embed") && !text.contains("tls_without_nla"));
         assert_eq!(rdp.label(), "rdp ops@win01.lab.example:3389 · via SSH");
         assert_eq!(r.get(&vnc_id).expect("vnc").label(), "vnc 192.0.2.30:5901");
         assert_eq!(
@@ -1610,6 +1620,23 @@ mod tests {
             "WSL Ubuntu-24.04 · ~/src"
         );
         assert!(Kind::Rdp.is_remote_desktop() && !Kind::Mosh.is_remote_desktop());
+    }
+
+    #[test]
+    fn rdp_tab_options_round_trip() {
+        let p = tmp("rdp-embed");
+        let mut s = Store::load(&p).expect("load");
+        let mut rdp = entry("win", "win02.lab.example", None, None);
+        rdp.kind = Kind::Rdp;
+        rdp.desktop.embed = Some(false);
+        rdp.desktop.tls_without_nla = true;
+        let id = s.add(rdp).expect("add");
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("embed = false") && text.contains("tls_without_nla = true"));
+        let r = Store::load(&p).expect("reload");
+        let d = &r.get(&id).expect("rdp").desktop;
+        assert_eq!(d.embed, Some(false));
+        assert!(d.tls_without_nla);
     }
 
     #[test]

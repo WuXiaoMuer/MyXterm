@@ -91,6 +91,10 @@ pub struct SessionEditor {
     /// RDP/VNC: full screen, FreeRDP trust-on-first-use, and the saved SSH session carrying a tunnel.
     fullscreen: bool,
     cert_tofu: bool,
+    /// RDP: open in a MyXterm tab (Some(true)), the system client (Some(false)) or as Settings says (None).
+    embed: Option<bool>,
+    /// RDP in a tab: TLS without NLA allowed (insecure, explicit).
+    tls_without_nla: bool,
     tunnel_via: Option<String>,
     /// Saved SSH sessions (id, name) offered as tunnel carriers.
     tunnel_hosts: Vec<(String, String)>,
@@ -385,6 +389,8 @@ impl SessionEditor {
             vnc_port,
             fullscreen: base.desktop.fullscreen,
             cert_tofu: base.desktop.cert_tofu,
+            embed: base.desktop.embed,
+            tls_without_nla: base.desktop.tls_without_nla,
             tunnel_via: base.desktop.tunnel_via.clone(),
             tunnel_hosts: Vec::new(),
             via_query,
@@ -544,12 +550,15 @@ impl SessionEditor {
                 e.port = parse_num::<u16>("port", &self.text(field, cx))?.filter(|p| *p != default);
                 e.jump = None;
                 e.identity_file = None;
-                e.credential = None;
+                // RDP in a tab can sign in with a named credential (its password goes to NLA only).
+                e.credential = if rdp { self.credential.clone() } else { None };
                 e.ssh = Default::default();
                 e.desktop = myxterm_sessions::DesktopOptions {
                     tunnel_via: self.tunnel_via.clone(),
                     fullscreen: rdp && self.fullscreen,
                     cert_tofu: rdp && self.cert_tofu,
+                    embed: if rdp { self.embed } else { None },
+                    tls_without_nla: rdp && self.tls_without_nla,
                 };
                 let t = crate::remote_desktop::target(&e)?;
                 e.name = none_if_empty(self.text(&self.name, cx))
@@ -1231,9 +1240,14 @@ impl SessionEditor {
                 ))
                 .child(label)
         };
+        let rdp = self.kind == Kind::Rdp;
         let mut row = div().flex().flex_wrap().gap_2().child(chip(
             None,
-            "SSH keys / agent".into(),
+            if rdp {
+                "Type the password".into()
+            } else {
+                "SSH keys / agent".into()
+            },
             self.credential.is_none(),
             cx,
         ));
@@ -1257,6 +1271,8 @@ impl SessionEditor {
                     .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
                     .child(if missing {
                         "This session's credential no longer exists. Pick another or use keys."
+                    } else if rdp {
+                        "RDP in a tab only: the credential's password is sent for you inside Network Level Authentication, after the server's certificate is verified. The system client always asks itself."
                     } else if self.credentials.is_empty() {
                         "Add named logins in Shell > Credentials. Secrets stay in the system store."
                     } else if self.engine == Engine::Builtin {
@@ -1265,7 +1281,7 @@ impl SessionEditor {
                         "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
                     }),
             )
-            .when(self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
+            .when(self.credential.is_some() && !missing && !rdp && self.engine == Engine::System, |d| {
                 d.child(
                     div()
                         .id("engine-hint")
@@ -1575,6 +1591,55 @@ impl SessionEditor {
                     cx,
                 ));
         }
+        // PROTO-003: where this RDP session opens. "Settings" follows "Open RDP sessions in a tab".
+        let open_in = rdp.then(|| {
+            let chip = |key: &'static str,
+                        label: &'static str,
+                        value: Option<bool>,
+                        on: bool,
+                        cx: &mut Context<Self>| {
+                Self::chip(SharedString::from(key), label.to_string(), on, cx).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.embed = value;
+                        cx.notify();
+                    }),
+                )
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(Self::label("Open in"))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_1()
+                        .child(chip("embed-auto", "As in Settings", None, self.embed.is_none(), cx))
+                        .child(chip(
+                            "embed-tab",
+                            "MyXterm tab (experimental)",
+                            Some(true),
+                            self.embed == Some(true),
+                            cx,
+                        ))
+                        .child(chip(
+                            "embed-system",
+                            "System client",
+                            Some(false),
+                            self.embed == Some(false),
+                            cx,
+                        )),
+                )
+                .child(Self::checkbox(
+                    "o-tls-only",
+                    self.tls_without_nla,
+                    "In a tab: allow TLS without NLA (insecure)",
+                    Some("for servers without Network Level Authentication; the remote logon screen asks for the password, MyXterm sends none"),
+                    |t| t.tls_without_nla = !t.tls_without_nla,
+                    cx,
+                ))
+        });
         let client = match (crate::remote_desktop::Os::current(), rdp) {
             (crate::remote_desktop::Os::Mac, true) => {
                 "Opens in Microsoft's Windows App (or FreeRDP from Homebrew). It asks for the password; MyXterm never stores or passes one."
@@ -1619,6 +1684,7 @@ impl SessionEditor {
                     ),
             )
             .when(rdp, |d| d.child(checks))
+            .children(open_in)
             .child(
                 div()
                     .text_size(px(size::UI_SECONDARY))
@@ -1811,7 +1877,7 @@ impl Render for SessionEditor {
                         ),
                 ),
         };
-        let picker = (self.kind == Kind::Ssh).then(|| self.credential_picker(cx));
+        let picker = matches!(self.kind, Kind::Ssh | Kind::Rdp).then(|| self.credential_picker(cx));
         let basic = div()
             .flex()
             .flex_col()

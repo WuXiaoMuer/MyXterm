@@ -1,0 +1,19 @@
+[package]
+name = "myxterm-tlstrust"
+version = "0.1.0"
+publish = false
+description = "MyXterm TLS server trust shared by FTPS and RDP: platform verifier, per host:port certificate pins (changed = hard stop), certificate card details"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# rustls on the aws-lc-rs provider (already in the build through russh); no ring, no native-tls/openssl.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+# Certificate details (subject, SANs, validity) for the "untrusted certificate" card only; never used to decide trust.
+x509-parser = { version = "0.18", default-features = false }
+sha2 = "0.10"
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }

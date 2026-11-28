@@ -1168,7 +1168,7 @@ fn index_writable() -> Result<(), String> {
     myxterm_sessions::data_writable()
 }
 
-fn store_name() -> &'static str {
+pub(crate) fn store_name() -> &'static str {
     if std::env::var_os("MYXTERM_DEMO").is_some() {
         "demo memory store (discarded on quit)"
     } else if cfg!(target_os = "macos") {

@@ -26,6 +26,7 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     if !status.success() {
         return Err(format!("{profile} build failed"));
     }
+    build_rdp_engine(root, profile)?;
     let out = root.join("target").join(profile);
     let app = out.join("MyXterm.app");
     let macos = app.join("Contents/MacOS");
@@ -37,6 +38,12 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     std::fs::create_dir_all(&resources).map_err(|e| e.to_string())?;
     std::fs::copy(out.join("myxterm"), macos.join("MyXterm"))
         .map_err(|e| format!("copy binary: {e}"))?;
+    // The RDP helper sits next to the app's executable, where the app looks for it (PROTO-003).
+    std::fs::copy(
+        out.join("myxterm-rdp-engine"),
+        macos.join("myxterm-rdp-engine"),
+    )
+    .map_err(|e| format!("copy RDP engine: {e}"))?;
     for doc in ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"] {
         let _ = std::fs::copy(root.join(doc), resources.join(doc));
     }
@@ -49,6 +56,27 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
         "built {} ({version}, {commit}, {profile}); unsigned",
         app.display()
     ))
+}
+
+/// Builds `myxterm-rdp-engine` (its own workspace, RDP_EMBED_R1 B1) into the same `target/<profile>`.
+pub fn build_rdp_engine(root: &Path, profile: &str) -> Result<(), String> {
+    let status = Command::new("cargo")
+        .args([
+            "build",
+            "--profile",
+            profile,
+            "--manifest-path",
+            "engines/rdp-engine/Cargo.toml",
+            "--target-dir",
+            "target",
+        ])
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("cargo: {e}"))?;
+    if !status.success() {
+        return Err(format!("RDP engine {profile} build failed"));
+    }
+    Ok(())
 }
 
 /// `MYXTERM_VERSION` (set by the release workflow from the tag), else the desktop crate's version.

@@ -61,6 +61,12 @@ jobs:
         run: cargo nextest run --workspace --locked --no-fail-fast
       - name: Status page is current
         run: cargo xtask status --check
+      # The RDP engine helper is its own workspace (IronRDP's lockfile can't share the app's): same gate.
+      - name: RDP engine (fmt, clippy, tests against fake servers)
+        run: |
+          cargo fmt --manifest-path engines/rdp-engine/Cargo.toml --check
+          cargo clippy --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
+          cargo nextest run --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked --no-fail-fast
       # UPD-001: a build without the update checker (the Flatpak build) contains none of its symbols.
       - name: Flatpak build has no update-checker symbol
         run: cargo xtask flatpak-symbols
@@ -107,17 +113,19 @@ jobs:
         continue-on-error: true
         run: cargo run --profile fast -p vault-kdf --locked -- --quick
       - name: Build the desktop app (fast profile)
-        run: cargo build --profile fast -p myxterm-desktop --locked
+        run: |
+          cargo build --profile fast -p myxterm-desktop --locked
+          cargo build --profile fast --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
       - name: Launch smoke check
         run: |
           target/fast/myxterm --version
-          ls -l target/fast/myxterm
+          ls -l target/fast/myxterm target/fast/myxterm-rdp-engine
       - name: Package (unsigned)
         if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
         run: |
           dir="myxterm-linux-x86_64-${MYXTERM_COMMIT}"
           mkdir "$dir"
-          cp target/fast/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir/"
+          cp target/fast/myxterm target/fast/myxterm-rdp-engine LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir/"
           cat > "$dir/UNSIGNED.txt" <<EOF
           MyXterm CI preview build ${MYXTERM_COMMIT} (Linux x86_64, glibc; fast profile, not a release build).
           Unsigned, untested beyond a launch smoke check, kept for 7 days. Do not use against production hosts.
@@ -134,6 +142,56 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+  # PROTO-003: the RDP engine against a real RDP server. xrdp from Ubuntu's archive on this runner (loopback only),
+  # a throwaway user whose random password exists only in this job (masked), and the ignored-by-default
+  # integration test. xrdp has no NLA, so this covers TLS, the certificate card and pin, frames, input, resize
+  # refusal and disconnect, and that an NLA-only session is refused; NLA against Windows is not covered here.
+  rdp-interop:
+    name: rdp-interop (xrdp, ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: engines/rdp-engine -> ../../target
+      - name: Install mold
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mold
+      - name: Build the engine and its tests
+        run: cargo test --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked --no-run
+      - name: Install and start xrdp
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends xrdp ssl-cert
+          # xrdp reads the snakeoil key through the ssl-cert group (Ubuntu's packaging note).
+          sudo adduser xrdp ssl-cert
+          sudo systemctl restart xrdp
+          # Wait for the listener without connecting to it (a probe connection shows up in xrdp's log as a failed
+          # X.224 Connection Request).
+          for i in $(seq 1 30); do
+            if ss -ltn | grep -q ':3389 '; then echo "xrdp is listening"; break; fi
+            sleep 1
+          done
+          systemctl is-active xrdp xrdp-sesman
+          xrdp --version || true
+          ss -ltnp | grep 3389
+      - name: RDP integration test against xrdp
+        run: |
+          pw="$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)"
+          echo "::add-mask::$pw"
+          sudo useradd -m -s /bin/bash rdptest
+          echo "rdptest:$pw" | sudo chpasswd
+          MYXTERM_RDP_TEST=1 MYXTERM_RDP_TEST_USER=rdptest MYXTERM_RDP_TEST_PASSWORD="$pw" \
+            cargo test --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked \
+            --test xrdp -- --ignored --nocapture
+      - name: xrdp accepted the password sent on the explicit TLS-only opt-in
+        run: |
+          sudo journalctl -u xrdp -u xrdp-sesman --no-pager | grep -E "login successful for user rdptest|created session \(access granted\): username rdptest"
+      - name: xrdp logs (on failure)
+        if: failure()
+        run: sudo journalctl -u xrdp -u xrdp-sesman --no-pager | tail -150 || true
 
   # UPD-001: a PR that changes what installed copies trust (the public keys, RELEASE_KEY_SEQ, the update source
   # constants) must carry the `update-keys` label, set by the owner (CODEOWNERS also requires the owner's review).

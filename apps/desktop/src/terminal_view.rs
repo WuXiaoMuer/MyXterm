@@ -2071,6 +2071,16 @@ pub(crate) fn strip_spec(identity: &Identity, environment: Option<&str>) -> Stri
     }
 }
 
+/// The same rule for a remote pane that isn't a terminal (an RDP tab): `(environment plate, plain band colour)`;
+/// a `None` band colour means the environment's own band.
+pub(crate) fn strip_spec_remote(environment: Option<&str>) -> (Option<String>, Option<u32>) {
+    let classified = environment.filter(|e| crate::workspace::env_style(Some(e)).is_some());
+    match classified {
+        Some(e) => (Some(e.to_string()), None),
+        None => (None, Some(color::SEPARATOR_STRONG)),
+    }
+}
+
 impl StripBand {
     fn into_spec(self, env: Option<String>) -> StripSpec {
         StripSpec { env, band: self }

@@ -22,6 +22,7 @@ mod keys;
 mod nettools_view;
 mod palette;
 mod platform;
+mod rdp_view;
 mod reconnect;
 mod remote_desktop;
 mod secure_input;

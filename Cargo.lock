@@ -3769,11 +3769,14 @@ dependencies = [
  "futures",
  "gpui",
  "gpui_platform",
+ "image",
  "jiff",
  "myxterm-files",
  "myxterm-highlight",
+ "myxterm-kbd-probe",
  "myxterm-nettools",
  "myxterm-paths",
+ "myxterm-rdp",
  "myxterm-serial",
  "myxterm-sessionlog",
  "myxterm-sessions",
@@ -3781,6 +3784,7 @@ dependencies = [
  "myxterm-sshterm",
  "myxterm-telnet",
  "myxterm-terminal",
+ "myxterm-tlstrust",
  "myxterm-tunnels",
  "myxterm-update",
  "myxterm-vault",
@@ -3809,15 +3813,13 @@ dependencies = [
 name = "myxterm-ftp"
 version = "0.1.0"
 dependencies = [
+ "myxterm-tlstrust",
  "rcgen",
  "rustls",
- "rustls-platform-verifier",
- "sha2 0.10.9",
  "socket2",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
- "x509-parser",
  "zeroize",
 ]
 
@@ -3827,6 +3829,10 @@ version = "0.1.0"
 dependencies = [
  "regex",
 ]
+
+[[package]]
+name = "myxterm-kbd-probe"
+version = "0.1.0"
 
 [[package]]
 name = "myxterm-nettools"
@@ -3848,6 +3854,15 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "polling",
+]
+
+[[package]]
+name = "myxterm-rdp"
+version = "0.1.0"
+dependencies = [
+ "myxterm-tlstrust",
+ "win32job",
+ "zeroize",
 ]
 
 [[package]]
@@ -3921,6 +3936,17 @@ dependencies = [
  "alacritty_terminal",
  "memchr",
  "myxterm-pty-tap",
+]
+
+[[package]]
+name = "myxterm-tlstrust"
+version = "0.1.0"
+dependencies = [
+ "rcgen",
+ "rustls",
+ "rustls-platform-verifier",
+ "sha2 0.10.9",
+ "x509-parser",
 ]
 
 [[package]]
@@ -7762,6 +7788,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bae2f2b2b816647a1cab1acc91f5bd20812d53cb344382635ec2181940c8034f"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "win32job"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "21b25acac91041257d64f5625690b626133e0ca9e4e17814552b5803b1a82f7c"
+dependencies = [
+ "thiserror 1.0.69",
+ "windows 0.62.2",
 ]
 
 [[package]]

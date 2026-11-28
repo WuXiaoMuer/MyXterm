@@ -110,7 +110,11 @@ jobs:
           cache-on-failure: true
       - name: Build (release profile)
         if: runner.os != 'macOS'
-        run: cargo build --release -p myxterm-desktop --locked
+        run: |
+          cargo build --release -p myxterm-desktop --locked
+          # The RDP helper (PROTO-003, its own workspace). Only the zip / tar.gz carry it so far; deb, rpm, AppImage
+          # and MSI do not yet, so "RDP in a tab" falls back to "engine not installed" there.
+          cargo build --release --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
       - name: Build MyXterm.app (release profile)
         if: runner.os == 'macOS'
         run: |
@@ -138,6 +142,7 @@ jobs:
             Linux)
               target/release/myxterm --version
               cp target/release/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
+              if [ -f target/release/myxterm-rdp-engine ]; then cp target/release/myxterm-rdp-engine "$PKG_DIR/"; fi
               echo "$note Needs libxkbcommon(-x11), libxcb, fontconfig, freetype, Wayland or X11, a Vulkan driver." > "$PKG_DIR/UNSIGNED.txt"
               tar -czf "$PKG_DIR.tar.gz" "$PKG_DIR"
               echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;

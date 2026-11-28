@@ -137,6 +137,8 @@ enum Tab {
     Settings,
     /// Two-panel Commander over an SSH tab's connection (SFTP-005).
     Commander(Entity<CommanderView>),
+    /// A remote desktop in a tab (PROTO-003, experimental): one helper process per tab.
+    Rdp(Entity<crate::rdp_view::RdpView>),
     /// The Updates page (UPD-001/002), rendered by the workspace (it owns the updater).
     Updates,
 }
@@ -166,6 +168,7 @@ impl Tab {
             Tab::Tunnels(v) => v.entity_id().as_u64(),
             Tab::NetTools(v) => v.entity_id().as_u64(),
             Tab::Commander(v) => v.entity_id().as_u64(),
+            Tab::Rdp(v) => v.entity_id().as_u64(),
         }
     }
 
@@ -180,6 +183,7 @@ impl Tab {
             Tab::Settings => "Settings".into(),
             Tab::Updates => "Updates".into(),
             Tab::Commander(v) => v.read(cx).title(),
+            Tab::Rdp(v) => v.read(cx).title(),
             Tab::Home => "Hosts".into(),
         }
     }
@@ -192,6 +196,7 @@ impl Tab {
             Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Settings | Tab::Updates => None,
             Tab::Commander(v) => Some(v.clone().into()),
+            Tab::Rdp(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
         }
     }
@@ -206,6 +211,7 @@ impl Tab {
             Tab::Settings => "gear",
             Tab::Updates => "arrow-down",
             Tab::Commander(_) => "columns",
+            Tab::Rdp(_) => kind_icon(Kind::Rdp),
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
             // The focused pane's kind, in the same glyph family as the sidebar (SESSION_TREE_R1 §3.3).
             Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
@@ -280,6 +286,10 @@ pub struct Workspace {
     tunnels: Option<Entity<TunnelsView>>,
     /// RDP/VNC launcher (SESS-111), created on first use; owns the tunnels it starts.
     desktops: Option<Entity<crate::remote_desktop::Launcher>>,
+    /// "Open RDP sessions in a tab (experimental)" (PROTO-003), default off; a session can override it.
+    rdp_in_tab: bool,
+    /// Saved session id of each RDP tab (by view entity).
+    rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
     pending_quit: bool,
     /// The one box (⌘K / Ctrl+Shift+K, alias ⌘⇧P): open tabs, hosts, commands and user@host in one fuzzy list.
@@ -506,6 +516,8 @@ impl Workspace {
             pending_quit: false,
             tunnels: None,
             desktops: None,
+            rdp_in_tab: settings.rdp_in_tab,
+            rdp_ids: std::collections::HashMap::new(),
             palette: None,
             home_list: None,
             theme_choice: settings.theme,
@@ -677,7 +689,7 @@ impl Workspace {
         }
         match entry.kind {
             Kind::Rdp | Kind::Vnc => {
-                self.open_remote_desktop(entry, cx);
+                self.open_remote_desktop(entry, window, cx);
                 return;
             }
             Kind::Mosh => {
@@ -790,9 +802,87 @@ impl Workspace {
         Ok(pane)
     }
 
-    /// RDP/VNC (SESS-111): hands the session to the system client; no tab opens. The outcome (or the PROD
-    /// confirmation request) arrives as a banner notice.
-    fn open_remote_desktop(&mut self, entry: &Entry, cx: &mut Context<Self>) {
+    /// Whether an RDP session opens in a MyXterm tab: the session's own choice, else the app setting (default off).
+    fn rdp_in_tab(&self, entry: &Entry) -> bool {
+        entry.kind == Kind::Rdp && entry.desktop.embed.unwrap_or(self.rdp_in_tab)
+    }
+
+    /// Whether RDP tab `v` shows saved session `id` (kept here because `is_open` has no `App` to read the view).
+    fn rdp_session_is(&self, v: &Entity<crate::rdp_view::RdpView>, id: &str) -> bool {
+        self.rdp_ids.get(&v.entity_id()).is_some_and(|s| s == id)
+    }
+
+    /// RDP/VNC: RDP opens in a tab when [`Self::rdp_in_tab`] says so (PROTO-003, experimental); otherwise, and for
+    /// VNC, the session goes to the system client (SESS-111) with the outcome (or the PROD confirmation request) as
+    /// a banner notice.
+    fn open_remote_desktop(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rdp_in_tab(entry) {
+            // Tunnelled sessions can't be dialled from a tab yet (it would reach the host directly): the system
+            // client, which uses the tunnel, opens instead.
+            if let Err(m) = crate::rdp_view::tab_supported(entry) {
+                self.info = Some(m);
+                self.open_in_system_client(entry, cx);
+                return;
+            }
+            if let Err(m) = crate::remote_desktop::target(entry) {
+                self.banner = Some(format!(
+                    "Can't open \"{}\": {m}. Edit the session.",
+                    entry.name
+                ));
+                cx.notify();
+                return;
+            }
+            // Only a session in the sessions file can keep a remembered password (an imported one can't).
+            let saved = self
+                .store
+                .as_ref()
+                .is_some_and(|s| s.get(&entry.id).is_some());
+            let view = cx.new(|cx| crate::rdp_view::RdpView::new(entry, saved, window, cx));
+            let sub = cx.subscribe(
+                &view,
+                |ws, _, ev: &crate::rdp_view::RdpEvent, cx| match ev {
+                    crate::rdp_view::RdpEvent::OpenInSystemClient(e) => {
+                        ws.open_in_system_client(e, cx)
+                    }
+                    crate::rdp_view::RdpEvent::AssignCredential {
+                        session,
+                        credential,
+                        label,
+                    } => {
+                        let result = match ws.store.as_mut() {
+                            Some(store) => {
+                                crate::rdp_view::assign_credential(store, session, credential)
+                            }
+                            None => Err("saved sessions are unavailable".into()),
+                        };
+                        match result {
+                            Ok(()) => {
+                                ws.info = Some(format!(
+                                    "Password remembered as \u{201c}{label}\u{201d} in the {}.",
+                                    crate::credentials_view::store_name()
+                                ))
+                            }
+                            Err(e) => {
+                                ws.banner = Some(format!(
+                                    "The password was saved as \u{201c}{label}\u{201d}, but the session couldn't be updated: {e}. Pick the credential in the session editor."
+                                ))
+                            }
+                        }
+                        cx.notify();
+                    }
+                },
+            );
+            self._subs.push(sub);
+            self.rdp_ids.insert(view.entity_id(), entry.id.clone());
+            self.tabs.push(Tab::Rdp(view));
+            self.activate(self.tabs.len() - 1, window, cx);
+            return;
+        }
+        self.open_in_system_client(entry, cx);
+    }
+
+    /// The system client launcher (SESS-111), also the "Open in system client" fallback of an RDP tab.
+    fn open_in_system_client(&mut self, entry: &Entry, cx: &mut Context<Self>) {
         let via = entry
             .desktop
             .tunnel_via
@@ -1538,6 +1628,7 @@ impl Workspace {
             Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Commander(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Rdp(v)) => window.focus(&v.focus_handle(cx), cx),
             _ => window.focus(&self.focus, cx),
         }
     }
@@ -1571,8 +1662,22 @@ impl Workspace {
                 None => window.focus(&self.focus, cx),
             },
             Tab::Commander(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Rdp(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Updates => window.focus(&self.focus, cx),
             Tab::Home => window.focus(&self.home_focus, cx),
+        }
+        // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10).
+        let rdp: Vec<(usize, Entity<crate::rdp_view::RdpView>)> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter_map(|(j, t)| match t {
+                Tab::Rdp(v) => Some((j, v.clone())),
+                _ => None,
+            })
+            .collect();
+        for (j, v) in rdp {
+            v.update(cx, |v, cx| v.set_visible(j == i, window, cx));
         }
         cx.notify();
     }
@@ -1866,6 +1971,10 @@ impl Workspace {
                 });
                 (live.len(), prod)
             }
+            Some(Tab::Rdp(v)) => {
+                let v = v.read(cx);
+                (usize::from(v.is_live()), v.is_live() && v.is_prod())
+            }
             _ => (0, false),
         }
     }
@@ -2101,9 +2210,11 @@ impl Workspace {
     }
 
     fn is_open(&self, id: &str) -> bool {
-        self.tabs
-            .iter()
-            .any(|t| matches!(t, Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(id))))
+        self.tabs.iter().any(|t| match t {
+            Tab::Terminal(tt) => tt.panes.iter().any(|p| p.session.as_deref() == Some(id)),
+            Tab::Rdp(v) => self.rdp_session_is(v, id),
+            _ => false,
+        })
     }
 
     fn entry_by_id(&self, id: &str) -> Option<&Entry> {
@@ -2131,6 +2242,7 @@ impl Workspace {
                     .map(|p| self.session_env(p.session.as_deref())),
             ),
             Tab::Commander(v) => v.read(cx).environment(),
+            Tab::Rdp(v) => v.read(cx).environment(),
             _ => None,
         }
     }
@@ -2731,7 +2843,8 @@ impl Workspace {
                 | Tab::NetTools(_)
                 | Tab::Settings
                 | Tab::Updates
-                | Tab::Commander(_),
+                | Tab::Commander(_)
+                | Tab::Rdp(_),
             ) => {}
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
@@ -4801,6 +4914,7 @@ impl Workspace {
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
             lock_arrangement: self.tree.locked,
+            rdp_in_tab: self.rdp_in_tab,
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));

@@ -17,6 +17,12 @@ fn rejected() -> &'static Mutex<HashSet<String>> {
     R.get_or_init(Mutex::default)
 }
 
+/// A server refused the secret of `id`: it is not released again in this app run until it is rotated (no
+/// automatic retry with a rejected secret).
+pub fn mark_rejected(id: &str) {
+    AppVault.mark_rejected(id);
+}
+
 /// The user rotated or replaced the secret of `id`: it may be released again.
 pub fn clear_rejected(id: &str) {
     rejected()
@@ -54,6 +60,22 @@ impl Vault for AppVault {
             .unwrap_or_else(|p| p.into_inner())
             .insert(id.to_string());
     }
+}
+
+/// The saved session's credential for an RDP tab: (id, label, its user name). No secret is read here. Credentials
+/// whose secret lives in a password manager are not offered (not fetched at sign-in yet, VAULT_102_R1).
+pub fn credential_label(entry: &Entry) -> Option<(String, String, Option<String>)> {
+    let plan = plan_for(entry)?;
+    if plan.external.is_some() {
+        return None;
+    }
+    Some((plan.id, plan.label, plan.username))
+}
+
+/// Releases a stored credential's secret for `host` (scope, rejected marks and presence rules as for SSH). The
+/// caller moves the secret into exactly one connection request and drops it.
+pub fn release_for_host(id: &str, host: &str) -> Result<myxterm_vault::Release, String> {
+    AppVault.release(id, host).map_err(|e| e.to_string())
 }
 
 /// The saved session's credential, read before connecting: index row plus the user name and source kind from the
