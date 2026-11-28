@@ -95,7 +95,8 @@ const BUTTONS: [Btn; 10] = [
 ];
 const GROUPS: usize = 4;
 
-const SEARCH_LABEL: &str = "Search or connect";
+/// APP_REVIEW_R1 #7: the field names its scope; the tooltip adds "or type user@host to connect".
+const SEARCH_LABEL: &str = "Search tabs, hosts or commands";
 /// Fixed sizes (logical px) used both to render and to decide what fits.
 const PAD: f32 = 8.0; // row padding at each end
 const ICON_BTN: f32 = 30.0; // icon-only button (16 px icon + padding)
@@ -105,7 +106,16 @@ const ROW_GAP: f32 = 2.0; // flex gap between the bar's items
 const MENU_PAD: f32 = 16.0; // horizontal padding of a menu title
 const CAPTION_BTN: f32 = 40.0; // a drawn window control
 const MIN_DRAG: f32 = 48.0; // empty space always left for dragging the window
-const SEARCH_W: f32 = 220.0; // the search field with its text (DES-007 R2 #11)
+const SEARCH_W: f32 = 220.0; // the search field's minimum width with its text (DES-007 R2 #11)
+const SEARCH_PAD: f32 = 7.0; // the field's horizontal padding
+const SEARCH_ICON: f32 = 14.0;
+/// The shortcut keycaps at the field's right end (16 px caps, 2 px apart): "⌘ K" or "Ctrl ⇧ K".
+const SEARCH_CAPS: f32 = if crate::platform::IS_MAC { 34.0 } else { 70.0 };
+
+/// Width of the search field showing its text and shortcut, so neither is ever clipped.
+fn search_field_w(text_w: f32) -> f32 {
+    (2.0 * SEARCH_PAD + SEARCH_ICON + LABEL_GAP + text_w + LABEL_GAP + SEARCH_CAPS).max(SEARCH_W)
+}
 
 /// Measured text widths (UI font, 12 px), computed once.
 pub(super) struct Metrics {
@@ -171,7 +181,7 @@ pub(crate) fn fit(i: &FitInput) -> Fit {
             w += ICON_BTN; // »
         }
         w += if f.search_text {
-            SEARCH_W.max(ICON_BTN + LABEL_GAP + i.search_text_w)
+            search_field_w(i.search_text_w)
         } else {
             ICON_BTN
         };
@@ -543,7 +553,7 @@ impl Workspace {
                     ),
                     &[],
                 ))
-                .when(f.search_text, |d| d.w(px(SEARCH_W)))
+                .when(f.search_text, |d| d.w(px(search_field_w(search_w))))
                 .child(icon("search", 14.0, color::TEXT_TERTIARY))
                 .when(f.search_text, |d| {
                     let mut caps = div().ml_auto().flex().items_center().gap(px(2.0));
@@ -888,6 +898,15 @@ mod tests {
     #[test]
     fn labels_off_is_honoured_at_any_width() {
         assert_eq!(run(4000.0, None, false).labels, [false; GROUPS]);
+    }
+
+    #[test]
+    fn search_field_names_its_scope_and_fits_text_and_shortcut() {
+        assert_eq!(SEARCH_LABEL, "Search tabs, hosts or commands");
+        assert_eq!(search_field_w(10.0), SEARCH_W);
+        // A long label widens the field: padding, icon, text and keycaps all inside it.
+        let w = search_field_w(200.0);
+        assert!(w >= 2.0 * SEARCH_PAD + SEARCH_ICON + 200.0 + SEARCH_CAPS + 2.0 * LABEL_GAP);
     }
 
     #[test]

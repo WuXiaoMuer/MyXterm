@@ -415,20 +415,17 @@ fn target_of(e: &Entry) -> SshTarget {
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         let side_filter = cx.new(|cx| {
-            TextInput::new("Filter hosts", "", cx)
+            TextInput::new("Filter this tree", "", cx)
                 .bare()
                 .first_line_paste()
                 .max_len(256)
         });
         let home_filter = cx.new(|cx| {
-            TextInput::new(
-                "Search hosts by name, address, user, folder or environment",
-                "",
-                cx,
-            )
-            .bare()
-            .first_line_paste()
-            .max_len(256)
+            // APP_REVIEW_R1 #7: each search names its scope (the tree, saved sessions, the one box).
+            TextInput::new("Search saved sessions", "", cx)
+                .bare()
+                .first_line_paste()
+                .max_len(256)
         });
         let settings = crate::app_settings::load();
         let (store, banner) = match myxterm_sessions::data_dir()
@@ -4027,6 +4024,10 @@ impl Workspace {
                     .child(
                         div()
                             .id("home-search")
+                            .tooltip(crate::files_panel::tip(
+                                "Search saved sessions by name, address, user, folder or environment",
+                                &[],
+                            ))
                             .on_key_down(cx.listener(Self::filter_key))
                             .on_mouse_down(
                                 MouseButton::Left,
