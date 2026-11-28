@@ -51,6 +51,7 @@ recommended option for each open decision. The owner can reverse any of these at
 - Optional purchases: Apple Developer ID, Windows code-signing certificate, perf-lab machines, trademark search/filing.
 - Provide a Windows machine or VM (for manual Windows checks and MobaXterm Home Edition comparisons) when available.
 - Keep myxterm.org auto-renew on (expires 2027-11-27).
+- **Website go-live (Fable WEBSITE_R1):** decide whether to connect myxterm.org to Cloudflare Pages and promote the site; get the trademark opinion (Decision 7, T13.4) before promoting it. Checklist: `website/README.md` → Owner decisions before launch.
 - Optional: approve a one-time history rewrite (force-push) to drop ~400 MB of build artifacts accidentally committed in `174c603` and untracked in `115296d`. Not a security problem (dependency test data, no project secrets): repo size, plus local paths with the macOS account name. Without approval, it stays.
 - Optional: open Ghostty.app once by hand (Gatekeeper first-launch check), so its baseline can run.
 

@@ -8,44 +8,50 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/security">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="MyXterm security model | MyXterm docs">
   <meta property="og:description" content="MyXterm security principles, production-safety rules and how to report a vulnerability.">
   <meta property="og:url" content="https://myxterm.org/docs/security">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MyXterm security model | MyXterm docs">
   <meta name="twitter:description" content="MyXterm security principles, production-safety rules and how to report a vulnerability.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
-  <link rel="stylesheet" href="../assets/site.css">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Security model", "item": "https://myxterm.org/docs/security"}]}</script>
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="../index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="../index.html">Overview</a></li>
-        <li><a href="../download.html">Download</a></li>
-        <li><a href="../docs/index.html" aria-current="true">Docs</a></li>
-        <li><a href="../mobaxterm-alternative.html">vs MobaXterm</a></li>
-        <li><a href="../faq.html">FAQ</a></li>
-        <li><a href="../news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href="/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="breadcrumbs"><a href="index.html">Docs</a> / Security model</p>
+      <p class="breadcrumbs"><a href="/docs/">Docs</a> / Security model</p>
       <article class="doc">
       <h1>Security model</h1>
-      <p class="doc-meta">Sources: the engineering constitution <a href="https://github.com/adramelech/MyXterm/blob/main/CLAUDE.md">CLAUDE.md</a> (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="changelog.html">changelog</a>, rendered at commit <code>da005fb</code>.</p>
+      <p class="doc-meta">Sources: the engineering constitution <a href="https://github.com/adramelech/MyXterm/blob/main/CLAUDE.md">CLAUDE.md</a> (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="/docs/changelog">changelog</a>, rendered at commit <code>5d3d432</code>.</p>
       <p class="callout" role="note">MyXterm is pre-alpha and has not had a security audit yet (planned for milestone M13). This page separates the <strong>rules</strong> every feature must follow from what is <strong>in the app today</strong>. Production safety is specified as a release-gating test suite; that suite is planned (<span class="id">SAFE-001</span>), so today's protections are partial.</p>
 
       <h2 id="priorities">Priorities</h2>
@@ -93,7 +99,7 @@
       </ul>
 
       <h2 id="process">How it is checked</h2>
-      <p>Every change passes <code>scripts/gate.sh</code>: fmt, clippy with warnings as errors, tests, <code>cargo deny</code> (licences, advisories, sources) and gitleaks (secrets). An independent AI reviewer, Fable, reviews security-relevant work at fixed gates (SSH, SFTP/transfers, vault, threat model, release readiness, any critical finding); its reviews are kept word for word in <a href="https://github.com/adramelech/MyXterm/tree/main/docs/reviews">docs/reviews</a>.</p>
+      <p>Every change passes <code>scripts/gate.sh</code>: fmt, clippy with warnings as errors, tests, <code>cargo deny</code> (licences, advisories, sources) and gitleaks (secrets). A second AI model, Fable, reviews security-relevant work at fixed gates (SSH, SFTP/transfers, vault, threat model, release readiness, any critical finding); its reviews are kept word for word in <a href="https://github.com/adramelech/MyXterm/tree/main/docs/reviews">docs/reviews</a>. No human or third-party security audit has been done yet.</p>
 
       <h2 id="report">Reporting a vulnerability</h2>
       <ul>
@@ -103,15 +109,39 @@
       </ul>
       <p>Acknowledgement within <strong>3 business days</strong>, an initial assessment within <strong>10 business days</strong>, coordinated disclosure (normally &le; 90 days) with a GitHub Security Advisory, and a permanent regression test for each fix. SECURITY.md: <q>Pre-alpha: nothing is released yet.</q> Once releases exist, the latest stable release and the previous minor release receive security fixes.</p>
       </article>
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security" aria-current="page">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog">Changelog</a></li></ul></nav>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="../faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>

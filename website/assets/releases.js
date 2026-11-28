@@ -1,8 +1,9 @@
 // MyXterm website: reads the public GitHub Releases API (no token) and fills
-//  - the per-platform buttons on download.html (#platforms), and
-//  - the release list on releases.html (#release-list).
-// Remote data is untrusted: it is only ever inserted with textContent, and links are
-// accepted only when they point into this repository's GitHub releases.
+//  - the per-platform download buttons on /download (#platforms), and
+//  - the release list on /releases (#release-list).
+// Remote data is untrusted: it is only ever inserted with textContent, and links are accepted only
+// when they point into this repository's GitHub releases.
+// The selection logic (plan) is plain functions with no DOM, tested by scripts/website/releases.test.cjs.
 (function () {
   "use strict";
 
@@ -10,41 +11,99 @@
   var API = "https://api.github.com/repos/" + REPO + "/releases?per_page=30";
   var RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
   var DOWNLOAD_PREFIX = "https://github.com/" + REPO + "/releases/download/";
-  var CACHE_KEY = "myxterm-releases-v1";
+  var CACHE_KEY = "myxterm-releases-v2";
   var CACHE_MS = 10 * 60 * 1000; // unauthenticated API: 60 requests per hour per IP
 
-  // Asset name patterns. The release workflow must produce names that match these.
-  var ASSETS = {
-    "win-zip": [/windows.*(x86_64|x64|amd64).*\.zip$/i],
-    "win-msi": [/windows.*(x86_64|x64|amd64).*\.msi$/i, /(x86_64|x64|amd64).*\.msi$/i],
-    "mac-arm": [/macos.*(arm64|aarch64).*\.dmg$/i, /macos.*(arm64|aarch64).*\.zip$/i],
-    "mac-intel": [/macos.*(x86_64|x64|intel).*\.dmg$/i, /macos.*(x86_64|x64|intel).*\.zip$/i],
-    "deb": [/(amd64|x86_64).*\.deb$/i, /\.deb$/i],
-    "rpm": [/(x86_64|amd64).*\.rpm$/i, /\.rpm$/i],
-    "appimage": [/(x86_64|amd64).*\.AppImage$/i, /\.AppImage$/i],
-    "tar": [/linux.*(x86_64|amd64).*\.tar\.gz$/i, /linux.*\.tar\.gz$/i]
+  var ARM = /(arm64|aarch64)/i;
+  var X64 = /(x86_64|x64|amd64)/i;
+  // Symbol, debug and signature files are never offered as a download button.
+  var EXCLUDE = /(dsym|\.pdb|[-_.]pdb[-_.]|symbols?|debug|dbgsym|debuginfo|\.sig$|\.asc$|\.sha256$)/i;
+
+  // Slot -> architecture rule + ordered name patterns. The release workflow must produce matching names.
+  var SLOTS = {
+    "win-zip": { arch: "x64", patterns: [/windows.*\.zip$/i] },
+    "win-msi": { arch: "x64", patterns: [/windows.*\.msi$/i, /\.msi$/i] },
+    "mac-arm": { arch: "arm64", patterns: [/macos.*\.dmg$/i, /macos.*\.zip$/i] },
+    "mac-intel": { arch: "x64", patterns: [/macos.*\.dmg$/i, /macos.*\.zip$/i] },
+    "deb": { arch: "x64", patterns: [/\.deb$/i] },
+    "rpm": { arch: "x64", patterns: [/\.rpm$/i] },
+    "appimage": { arch: "x64", patterns: [/\.AppImage$/i] },
+    "tar": { arch: "x64", patterns: [/linux.*\.tar\.gz$/i] }
   };
   var SUMS = /^SHA256SUMS(\.txt)?$/i;
 
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.textContent = String(text);
-    return e;
-  }
-
-  function link(href, text, cls) {
-    var a = el("a", cls, text);
-    a.href = href;
-    return a;
-  }
-
+  // ---------- pure logic ----------
   function safeDownload(url) {
     return typeof url === "string" && url.indexOf(DOWNLOAD_PREFIX) === 0 ? url : null;
   }
 
   function safeReleasePage(url) {
     return typeof url === "string" && url.indexOf(RELEASES_PAGE + "/") === 0 ? url : RELEASES_PAGE;
+  }
+
+  function archOk(name, arch) {
+    if (arch === "arm64") return ARM.test(name) && !X64.test(name);
+    return X64.test(name) && !ARM.test(name);
+  }
+
+  function pickAsset(release, slot) {
+    var rule = SLOTS[slot];
+    var assets = release && Array.isArray(release.assets) ? release.assets : [];
+    if (!rule) return null;
+    for (var i = 0; i < rule.patterns.length; i++) {
+      for (var j = 0; j < assets.length; j++) {
+        var a = assets[j];
+        if (!a || typeof a.name !== "string" || !safeDownload(a.browser_download_url)) continue;
+        if (EXCLUDE.test(a.name) || !archOk(a.name, rule.arch)) continue;
+        if (rule.patterns[i].test(a.name)) return a;
+      }
+    }
+    return null;
+  }
+
+  function sumsAsset(release) {
+    var assets = release && Array.isArray(release.assets) ? release.assets : [];
+    for (var j = 0; j < assets.length; j++) {
+      var a = assets[j];
+      if (a && typeof a.name === "string" && SUMS.test(a.name) && safeDownload(a.browser_download_url)) return a;
+    }
+    return null;
+  }
+
+  function time(rel) {
+    var t = Date.parse((rel && (rel.published_at || rel.created_at)) || "");
+    return isNaN(t) ? 0 : t;
+  }
+
+  function sorted(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter(function (r) { return r && typeof r === "object" && !r.draft; })
+      .sort(function (a, b) { return time(b) - time(a); });
+  }
+
+  // plan(list) -> { stable, preview, slots: { slot: { kind: "stable"|"preview"|"none", asset, release } } }
+  // plan(null, error) -> every slot { kind: "error" }
+  function plan(list, error) {
+    var slots = {};
+    var names = Object.keys(SLOTS);
+    if (error) {
+      names.forEach(function (s) { slots[s] = { kind: "error" }; });
+      return { error: error, slots: slots, stable: null, preview: null };
+    }
+    var rels = sorted(list);
+    var stables = rels.filter(function (r) { return !r.prerelease; });
+    var previews = rels.filter(function (r) { return !!r.prerelease; });
+    var stable = stables[0] || null;
+    names.forEach(function (s) {
+      var a = stable ? pickAsset(stable, s) : null;
+      if (a) { slots[s] = { kind: "stable", asset: a, release: stable }; return; }
+      for (var i = 0; i < previews.length; i++) {
+        var p = pickAsset(previews[i], s);
+        if (p) { slots[s] = { kind: "preview", asset: p, release: previews[i] }; return; }
+      }
+      slots[s] = { kind: "none" };
+    });
+    return { slots: slots, stable: stable, preview: previews[0] || null, releases: rels };
   }
 
   function size(bytes) {
@@ -56,8 +115,7 @@
   }
 
   function day(iso) {
-    if (typeof iso !== "string") return "";
-    var m = /^(\d{4}-\d{2}-\d{2})/.exec(iso);
+    var m = typeof iso === "string" ? /^(\d{4}-\d{2}-\d{2})/.exec(iso) : null;
     return m ? m[1] : "";
   }
 
@@ -66,6 +124,11 @@
     return /^sha256:[0-9a-f]{64}$/i.test(d) ? d.slice(7).toLowerCase() : "";
   }
 
+  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, SLOTS: SLOTS };
+  if (typeof module !== "undefined" && module.exports) { module.exports = api; }
+  if (typeof document === "undefined") return;
+
+  // ---------- network ----------
   function readCache() {
     try {
       var raw = window.sessionStorage.getItem(CACHE_KEY);
@@ -95,24 +158,39 @@
       })
       .then(function (data) {
         if (!Array.isArray(data)) throw new Error("Unexpected response");
-        var list = data.filter(function (rel) { return rel && !rel.draft; });
-        writeCache(list);
-        return list;
+        writeCache(data);
+        return data;
       });
   }
 
   function errorText(err) {
-    if (err && err.rateLimited) return "GitHub's API rate limit for your network was reached. Try again in a few minutes.";
+    if (err && err.rateLimited) return "GitHub's API limit for your network was reached; try again in a few minutes.";
     if (err && err.status) return "GitHub answered with an error (" + err.status + ").";
     return "The release list could not be loaded (offline, or blocked by the network).";
   }
 
-  // ---------- OS detection (only to highlight a card) ----------
+  // ---------- DOM helpers ----------
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+
+  function link(href, text, cls) {
+    var a = el("a", cls, text);
+    a.href = href;
+    return a;
+  }
+
+  function put(node, parts) {
+    node.textContent = "";
+    for (var i = 0; i < parts.length; i++) node.appendChild(typeof parts[i] === "string" ? document.createTextNode(parts[i]) : parts[i]);
+  }
+
   function visitorOs() {
     var p = "";
-    try {
-      p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "";
-    } catch (e) { p = ""; }
+    try { p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || ""; } catch (e) { p = ""; }
     p = String(p).toLowerCase();
     if (p.indexOf("win") !== -1) return "windows";
     if (p.indexOf("mac") !== -1 && !/iphone|ipad/.test(p)) return "macos";
@@ -120,119 +198,94 @@
     return "";
   }
 
-  // ---------- download.html ----------
-  function pickAsset(assets, patterns) {
-    for (var i = 0; i < patterns.length; i++) {
-      for (var j = 0; j < assets.length; j++) {
-        var a = assets[j];
-        if (a && typeof a.name === "string" && patterns[i].test(a.name) && safeDownload(a.browser_download_url)) return a;
-      }
+  // ---------- /download ----------
+  function renderSlot(li, s) {
+    var old = li.querySelectorAll(".dl-action, .dl-meta");
+    for (var k = 0; k < old.length; k++) old[k].remove();
+    var row = el("span", "dl-action");
+    if (s.kind === "stable" || s.kind === "preview") {
+      var preview = s.kind === "preview";
+      var a = link(s.asset.browser_download_url, preview ? "Download unsigned preview" : "Download", preview ? "btn" : "btn btn-primary");
+      a.setAttribute("aria-label", (preview ? "Download unsigned preview " : "Download ") + s.asset.name);
+      row.appendChild(a);
+      if (preview) row.appendChild(el("span", "plate plate-warn", "PREVIEW"));
+      li.appendChild(row);
+      var meta = [s.asset.name, size(s.asset.size), s.release.tag_name || "", day(s.release.published_at)].filter(Boolean).join(" · ");
+      li.appendChild(el("span", "dl-meta mono", meta));
+      if (preview) li.appendChild(el("span", "dl-meta", "Preview build (unsigned, not a release)"));
+      var h = sha256(s.asset);
+      if (h) li.appendChild(el("span", "dl-meta mono", "SHA-256 " + h));
+    } else if (s.kind === "error") {
+      row.appendChild(el("span", "dl-none", "Couldn't check GitHub."));
+      row.appendChild(link(RELEASES_PAGE, "Open GitHub Releases", "small"));
+      li.appendChild(row);
+    } else {
+      row.appendChild(el("span", "dl-none", "Not released yet"));
+      row.appendChild(link("#build", "see build from source", "small"));
+      li.appendChild(row);
     }
-    return null;
-  }
-
-  function notReleased(li) {
-    var row = el("span", "dl-action");
-    var b = el("span", "btn btn-disabled", "Not released yet");
-    b.setAttribute("aria-disabled", "true");
-    row.appendChild(b);
-    row.appendChild(document.createTextNode(" "));
-    row.appendChild(link("#build", "see build from source", "small"));
-    li.appendChild(row);
-  }
-
-  function released(li, asset, rel) {
-    var row = el("span", "dl-action");
-    var a = link(asset.browser_download_url, "Download", "btn btn-primary");
-    a.setAttribute("aria-label", "Download " + asset.name);
-    row.appendChild(a);
-    li.appendChild(row);
-    var meta = el("span", "dl-meta mono");
-    meta.textContent = asset.name + " · " + size(asset.size) + " · " + (rel.tag_name || "") + " · " + day(rel.published_at);
-    li.appendChild(meta);
-    var h = sha256(asset);
-    if (h) li.appendChild(el("span", "dl-meta mono", "SHA-256 " + h));
   }
 
   function fillPlatforms(root, status) {
     var os = visitorOs();
-    if (os) {
-      var mine = root.querySelector('[data-os="' + os + '"]');
-      if (mine) {
-        mine.classList.add("is-yours");
-        var badge = mine.querySelector(".yours");
-        if (badge) badge.hidden = false;
-      }
+    var mine = os ? root.querySelector('[data-os="' + os + '"]') : null;
+    if (mine) {
+      mine.classList.add("is-yours");
+      var badge = mine.querySelector(".yours");
+      if (badge) badge.hidden = false;
     }
     var slots = root.querySelectorAll("[data-asset]");
-    function clearSlots() {
-      for (var i = 0; i < slots.length; i++) {
-        var old = slots[i].querySelectorAll(".dl-action, .dl-meta");
-        for (var k = 0; k < old.length; k++) old[k].remove();
-      }
+    function apply(p) {
+      for (var i = 0; i < slots.length; i++) renderSlot(slots[i], p.slots[slots[i].getAttribute("data-asset")] || { kind: "none" });
     }
-    function setStatus(nodes) {
-      status.textContent = "";
-      for (var i = 0; i < nodes.length; i++) status.appendChild(typeof nodes[i] === "string" ? document.createTextNode(nodes[i]) : nodes[i]);
-    }
-
     load().then(function (list) {
-      clearSlots();
-      var rel = list[0];
+      var p = plan(list);
+      apply(p);
+      var rel = p.stable || p.preview;
       if (!rel) {
-        for (var i = 0; i < slots.length; i++) notReleased(slots[i]);
-        setStatus([el("strong", null, "No release published yet."), " Nothing to download here; use ", link("#build", "build from source"), " or watch ", link(RELEASES_PAGE, "GitHub Releases"), "."]);
+        put(status, [el("strong", null, "Nothing published on GitHub Releases yet."), " Use ", link("#build", "build from source"), "."]);
         return;
       }
-      var assets = Array.isArray(rel.assets) ? rel.assets : [];
-      var found = 0;
-      for (var s = 0; s < slots.length; s++) {
-        var asset = pickAsset(assets, ASSETS[slots[s].getAttribute("data-asset")] || []);
-        if (asset) { released(slots[s], asset, rel); found++; } else { notReleased(slots[s]); }
-      }
-      var parts = [el("strong", null, "Latest: " + (rel.name || rel.tag_name || "release")), " (" + (rel.tag_name || "") + ", " + day(rel.published_at) + (rel.prerelease ? ", pre-release" : "") + ") · ",
-        link(safeReleasePage(rel.html_url), "release notes")];
-      var sums = pickAsset(assets, [SUMS]);
+      var parts = p.stable
+        ? [el("strong", null, "Latest release: " + (p.stable.name || p.stable.tag_name || "release")), " (" + (p.stable.tag_name || "") + ", " + day(p.stable.published_at) + ")"]
+        : [el("strong", null, "No stable release yet."), " Newest preview build (unsigned, not a release): " + (rel.name || rel.tag_name || "") + " (" + (rel.tag_name || "") + ", " + day(rel.published_at) + ")"];
+      parts.push(" · ");
+      parts.push(link(safeReleasePage(rel.html_url), "release notes"));
+      var sums = sumsAsset(rel);
       if (sums) { parts.push(" · "); parts.push(link(sums.browser_download_url, "SHA256SUMS")); }
-      if (!found) parts.push(" · this release has no files for these platforms yet");
-      setStatus(parts);
+      put(status, parts);
     }).catch(function (err) {
-      clearSlots();
-      for (var i = 0; i < slots.length; i++) notReleased(slots[i]);
-      setStatus([el("strong", null, "Could not check releases."), " " + errorText(err) + " ", link(RELEASES_PAGE, "Open GitHub Releases"), "."]);
+      apply(plan(null, err));
+      put(status, [el("strong", null, "Couldn't check GitHub."), " " + errorText(err) + " ", link(RELEASES_PAGE, "Open GitHub Releases")]);
     });
   }
 
-  // ---------- releases.html ----------
+  // ---------- /releases ----------
   function renderList(root, status) {
     load().then(function (list) {
+      var rels = sorted(list);
       root.textContent = "";
-      if (!list.length) {
-        status.textContent = "";
-        status.appendChild(el("strong", null, "No releases yet."));
-        status.appendChild(document.createTextNode(" MyXterm is pre-alpha and nothing has been published. "));
-        status.appendChild(link("download.html#build", "Build from source"));
-        status.appendChild(document.createTextNode(" in the meantime."));
+      if (!rels.length) {
+        put(status, [el("strong", null, "Nothing published on GitHub Releases yet."), " ", link("/download#build", "Build from source"), " in the meantime."]);
         return;
       }
-      status.textContent = list.length + (list.length === 1 ? " release" : " releases") + " on GitHub, newest first.";
-      list.forEach(function (rel) {
+      put(status, [rels.length + (rels.length === 1 ? " entry" : " entries") + " on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."]);
+      rels.forEach(function (rel) {
         var card = el("article", "card release");
         var h = el("h2");
         h.appendChild(link(safeReleasePage(rel.html_url), rel.name || rel.tag_name || "Release"));
-        if (rel.prerelease) h.appendChild(el("span", "plate plate-warn", "PRE-RELEASE"));
+        if (rel.prerelease) h.appendChild(el("span", "plate plate-warn", "PREVIEW"));
         card.appendChild(h);
         card.appendChild(el("p", "muted small mono", (rel.tag_name || "") + " · " + day(rel.published_at)));
         if (typeof rel.body === "string" && rel.body.trim()) card.appendChild(el("div", "release-body", rel.body.slice(0, 20000)));
-        var assets = (Array.isArray(rel.assets) ? rel.assets : []).filter(function (a) { return a && safeDownload(a.browser_download_url); });
+        var assets = (Array.isArray(rel.assets) ? rel.assets : []).filter(function (a) { return a && typeof a.name === "string" && safeDownload(a.browser_download_url); });
         if (assets.length) {
           var ul = el("ul", "asset-list");
           assets.forEach(function (a) {
             var li = el("li");
             li.appendChild(link(a.browser_download_url, a.name));
-            var meta = size(a.size);
             var hsum = sha256(a);
-            li.appendChild(el("span", "mono", meta + (hsum ? " · SHA-256 " + hsum : "")));
+            li.appendChild(el("span", "mono", size(a.size) + (hsum ? " · SHA-256 " + hsum : "")));
             ul.appendChild(li);
           });
           card.appendChild(ul);
@@ -242,22 +295,17 @@
         root.appendChild(card);
       });
     }).catch(function (err) {
-      status.textContent = "";
-      status.appendChild(el("strong", null, "Could not load releases. "));
-      status.appendChild(document.createTextNode(errorText(err) + " "));
-      status.appendChild(link(RELEASES_PAGE, "Open GitHub Releases"));
+      put(status, [el("strong", null, "Couldn't check GitHub."), " " + errorText(err) + " ", link(RELEASES_PAGE, "Open GitHub Releases")]);
     });
   }
 
   function start() {
     var status = document.getElementById("release-status");
+    if (!status) return;
     var platforms = document.getElementById("platforms");
     var list = document.getElementById("release-list");
-    if (!status) return;
     if (typeof fetch !== "function" || typeof Promise !== "function") {
-      status.textContent = "";
-      status.appendChild(document.createTextNode("This browser can't read the release list. "));
-      status.appendChild(link(RELEASES_PAGE, "Open GitHub Releases"));
+      put(status, ["This browser can't read the release list. ", link(RELEASES_PAGE, "Open GitHub Releases")]);
       return;
     }
     if (platforms) fillPlatforms(platforms, status);

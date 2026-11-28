@@ -8,49 +8,57 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#EDECE8" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://myxterm.org/docs/changelog">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="MyXterm changelog | MyXterm docs">
   <meta property="og:description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
   <meta property="og:url" content="https://myxterm.org/docs/changelog">
-  <meta property="og:image" content="https://myxterm.org/assets/hosts-dark.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MyXterm changelog | MyXterm docs">
   <meta name="twitter:description" content="Every notable change to MyXterm, rendered from CHANGELOG.md.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/hosts-dark.png">
-  <link rel="stylesheet" href="../assets/site.css">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 2, "name": "Changelog", "item": "https://myxterm.org/docs/changelog"}]}</script>
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="../index.html">MyXterm</a>
+      <a class="wordmark" href="/">MyXterm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
-        <li><a href="../index.html">Overview</a></li>
-        <li><a href="../download.html">Download</a></li>
-        <li><a href="../docs/index.html" aria-current="true">Docs</a></li>
-        <li><a href="../mobaxterm-alternative.html">vs MobaXterm</a></li>
-        <li><a href="../faq.html">FAQ</a></li>
-        <li><a href="../news.html">News</a></li>
-        <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href="/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/mobaxterm-alternative">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/news">Devlog</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="breadcrumbs"><a href="index.html">Docs</a> / Changelog</p>
+      <p class="breadcrumbs"><a href="/docs/">Docs</a> / Changelog</p>
       <article class="doc changelog">
       <h1>Changelog</h1>
-      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>da005fb</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="../news.html">development log</a>.</p>
+      <p class="doc-meta">Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>5d3d432</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.</p>
 <p>All notable changes are documented here. Format: <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>; versioning: <a href="https://semver.org/">SemVer</a>.</p>
 <h2 id="unreleased">[Unreleased]</h2>
 <h3 id="added">Added</h3>
 <ul>
-<li><strong>Output highlighting (TERM-015, first slice)</strong>: terminal output is coloured like MobaXterm: errors and failures red, warnings amber, success / up / established green, IPv4/IPv6 addresses, MAC addresses, interface names (Gi0/1, eth0, ae1.100), URLs and syslog timestamps marked. Settings &gt; Terminal &gt; Highlight output (on by default). Only text the server left uncoloured is touched, nothing in full-screen apps, and copied text and logs are unchanged.
+<li><strong>Quieter environment colour, softer Light theme, folder icons (Fable ENV_COLOUR_R1)</strong>: in lists (sidebar, Hosts cards and list view, tunnels) only PROD keeps its red tag; staging and lab are a small coloured square plus a grey label, right-aligned in one column; a collapsed folder that holds production says "N prod". Only PROD cards have the red edge, group summaries list prod first, cards no longer repeat the connection icon, and an open session is a small ring instead of a green dot. Sidebar rows now span the full width (the local row was a pill), the address column shows only in a sidebar at least 320 px wide, section labels are small caps, and folders have a filled slate folder icon in the same column as the session icons. The Light theme is about 5 % darker with no pure white and borderless cards; the status bar no longer repeats LOCAL. The identity strip, tab, palette, confirmations and editor header are unchanged.
+</li>
+<li><strong>Output highlighting (TERM-015, first slice)</strong>: terminal output is coloured by meaning: errors and failures red, warnings amber, success / up / established green, IPv4/IPv6 addresses, MAC addresses, interface names (Gi0/1, eth0, ae1.100), URLs and syslog timestamps marked. Settings &gt; Terminal &gt; Highlight output (on by default). Only text the server left uncoloured is touched, nothing in full-screen apps, and copied text and logs are unchanged.
 </li>
 <li><strong>FTP/FTPS in the transfer engine (PROTO-006, engine only; not in the app yet)</strong>: the Files engine can run over an FTP or FTPS login with the same temp files, conflict questions, folder copy and verification as SFTP, and says honestly where FTP is weaker: uploads are "checked by name", "SHA-256 verified" only on servers with HASH SHA-256 or XSHA256 (never MD5/CRC), otherwise "size verified"; a commit onto a free name is probed just before the rename; a replace renames over the old file where the server allows it, else puts the old file aside and back on failure. On servers that can't rename at all, an upload stops before writing anything and asks for an explicit in-place write (never automatic). Under the hood the SFTP code now sits behind one back-end boundary with no change in behaviour (all existing engine tests unchanged and passing).
 </li>
@@ -95,6 +103,10 @@
 </ul>
 <h3 id="fixed">Fixed</h3>
 <ul>
+<li>Telnet: a server that asks for the terminal type before it has formally accepted our offer (seen on a public BBS) now gets <code>xterm-256color</code>; the request used to be ignored, so the server never learnt the terminal type.
+</li>
+<li>Built-in SSH engine: with chacha20-poly1305 or AES-GCM the negotiated MAC is reported as <code>&lt;implicit&gt;</code> (as <code>ssh -v</code> does) instead of naming an HMAC that isn't used.
+</li>
 <li>Hosts list view: a single click selects a row; double-click or Enter connects (it connected on one click, unlike the cards).
 </li>
 <li>The command palette no longer stays on screen without keyboard focus after a tab opens behind it.
@@ -304,15 +316,39 @@
 </li>
 </ul>
       </article>
+      <nav class="docs-nav" aria-label="Documentation pages"><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/getting-started">Getting started</a></li><li><a href="/docs/features">Features and status</a></li><li><a href="/docs/roadmap">Roadmap</a></li><li><a href="/docs/security">Security model</a></li><li><a href="/docs/contributing">Contributing</a></li><li><a href="/docs/changelog" aria-current="page">Changelog</a></li></ul></nav>
     </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
       <p><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
-      <nav aria-label="GitHub"><p><a href="https://github.com/adramelech/MyXterm">Repository</a> &middot; <a href="https://github.com/adramelech/MyXterm/issues">Issues</a> &middot; <a href="https://github.com/adramelech/MyXterm/releases">Releases</a> &middot; <a href="https://github.com/adramelech/MyXterm/security">Security policy</a> &middot; <a href="../faq.html">FAQ</a></p></nav>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a></p>
-      <p>Developed by Pavel Stegnii &middot; <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Releases page asks the public GitHub API for the release list.</p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/mobaxterm-alternative">Compare</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">Devlog</a></li>
+            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p>MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site sets no cookies and loads nothing from other sites; the Download and Releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>).</p>
     </div>
   </footer>
 </body>

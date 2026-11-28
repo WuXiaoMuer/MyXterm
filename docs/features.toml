@@ -2705,7 +2705,7 @@ acceptance = '''
 # Added 2026-11-27 from docs/research/GAP_ANALYSIS_2026-11-27.md §5 (lead-approved).
 [[feature]]
 id = "TERM-120"
-name = "Tile view: show N tabs/sessions as an auto grid in one tab (2/4 presets like MobaXterm, up to 16), entry point for broadcast"
+name = "Tile view: show N tabs/sessions as an auto grid in one tab (2 and 4 pane presets, up to 16), entry point for broadcast"
 area = "terminal"
 tier = "P0"
 status = "planned"
