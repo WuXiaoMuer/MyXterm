@@ -6,7 +6,5 @@ useDefault = true
 description = "git-ignored build output and locally generated test-fixture keys (never committed)"
 paths = [
   '''(^|/)target/''',
-  '''^test-infrastructure/ssh/\.generated/''',
-  # Local agent worktrees (git-ignored); each worktree runs its own scan before committing.
-  '''^\.claude/worktrees/''',
+  '''(^|/)test-infrastructure/ssh/\.generated/''',
 ]
