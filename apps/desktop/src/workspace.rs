@@ -3850,6 +3850,7 @@ impl Workspace {
     ) -> gpui::Stateful<gpui::Div> {
         focusable(div().id(id))
             .w(px(284.0))
+            .max_w_full()
             .h(px(72.0))
             .px_4()
             .flex()
@@ -3872,8 +3873,12 @@ impl Workspace {
                     color::TEXT_TERTIARY
                 },
             ))
+            // The text column may shrink below its text's width, so the subtitle wraps inside the tile (it spilled
+            // past the right edge at ~700 px, owner report); two lines at most, the rest ends in "…".
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .gap(px(2.0))
@@ -3892,6 +3897,8 @@ impl Workspace {
                         div()
                             .text_size(px(12.0))
                             .text_color(c(color::TEXT_TERTIARY))
+                            .line_clamp(2)
+                            .text_ellipsis()
                             .child(sub),
                     ),
             )
