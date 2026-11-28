@@ -4380,11 +4380,11 @@ fact = true
 src = "Your sessions and settings stay in a local folder on your computer; secrets are stored only in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service)."
 tgt = "Ваші сесії та налаштування зберігаються в локальній теці на вашому комп’ютері; секрети зберігаються лише в сховищі ключів ОС (В’язка ключів macOS, Диспетчер облікових даних Windows, Secret Service у Linux)."
 
-[segments.0459e788cf4b]
+[segments.8972f834031e]
 pages = ["privacy"]
 fact = true
-src = '''A check for new versions is planned. It will ask for your consent first, then read signed release metadata from GitHub with no tracking (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>).'''
-tgt = '''Перевірку нових версій заплановано. Вона спершу попросить вашої згоди, а потім читатиме підписані метадані релізів із GitHub без стеження (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">проєкт системи оновлень</a>).'''
+src = '''The check for new versions asks for your consent first and makes no network connection until you answer. Once on, it reads two small signed files (<code>latest.json</code> and its signature) from GitHub, or from myxterm.org if GitHub has none: no cookies, no identifiers, no version or system details, a generic user agent. GitHub sees your IP address, as with any download. It can be turned off at any time, and organisations can point it at their own mirror (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). Until the project's signing keys exist, released builds make no update check at all.'''
+tgt = '''Перевірка нових версій спершу питає вашої згоди і не відкриває жодного мережевого з'єднання, доки ви не відповісте. Коли її ввімкнено, вона читає два невеликі підписані файли (<code>latest.json</code> і його підпис) з GitHub або, якщо на GitHub їх немає, з myxterm.org: без cookies, без ідентифікаторів, без відомостей про версію та систему, із загальним User-Agent. GitHub бачить вашу IP-адресу, як під час будь-якого завантаження. Її можна вимкнути будь-коли, а організації можуть спрямувати її на власне дзеркало (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">проєкт системи оновлень</a>). Поки ключів підпису проєкту не створено, опубліковані збірки взагалі не перевіряють оновлення.'''
 
 [segments.ef0bb8401ab1]
 pages = ["privacy"]
