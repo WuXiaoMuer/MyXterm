@@ -138,7 +138,13 @@ fn wait_for_frame(c: &Client, rx: &Receiver<()>) -> (u16, u16) {
         }
         let drawn = c.with_framebuffer(|fb| {
             let damaged = !fb.take_damage().is_empty();
-            damaged && fb.data().as_chunks::<4>().0.iter().any(|p| p[0] | p[1] | p[2] != 0)
+            damaged
+                && fb
+                    .data()
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|p| p[0] | p[1] | p[2] != 0)
         });
         if drawn && size != (0, 0) {
             return size;

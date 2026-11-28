@@ -26,6 +26,12 @@ myxterm-ssh = { path = "../../crates/ssh" }
 myxterm-sshterm = { path = "../../crates/sshterm" }
 myxterm-sessionlog = { path = "../../crates/sessionlog" }
 myxterm-highlight = { path = "../../crates/highlight" }
+# RDP in a tab (PROTO-003): the helper-process client and the shared certificate pins. IronRDP itself is in the
+# separate myxterm-rdp-engine executable, never linked here (RDP_EMBED_R1 B1).
+myxterm-rdp = { path = "../../crates/rdp" }
+myxterm-tlstrust = { path = "../../crates/tlstrust" }
+# Only to wrap BGRA tiles of a remote desktop as GPUI images (already in the graph through GPUI; no codecs).
+image = { version = "0.25", default-features = false }
 # Only the queue types between the auth broker and the pane (runtime-agnostic channels).
 tokio = { version = "1.47", features = ["sync"] }
 zeroize = "1.7"

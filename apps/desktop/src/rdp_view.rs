@@ -1,0 +1,1356 @@
+//! RDP in a tab (PROTO-003 first slice; experimental, behind the "Open RDP sessions in a tab" setting).
+//!
+//! The protocol runs in a `myxterm-rdp-engine` helper process per tab (RDP_EMBED_R1 B1); this view supervises it
+//! through `myxterm_rdp::Client`, draws its framebuffer and forwards input.
+//!
+//! - **Cards before pixels** (Q3.10): sign-in, certificate trust, changed certificate, connecting and ended states
+//!   are drawn by MyXterm in place of the remote image, never over a live one. Credentials are asked only in the
+//!   pre-connect card: typed into a [`SecureInput`] or released from the vault, moved into the helper's request and
+//!   wiped here. Nothing is written anywhere else.
+//! - **Identity strip** above the desktop, outside the remote's pixels (UI_SPEC §5): environment plate, host,
+//!   security (NLA / TLS only), keyboard state, and the band. PROD: Connect needs a second press; closing asks.
+//! - **Keyboard** (Q4): *released* until a click in the desktop or Enter; *captured* then: every key goes to the
+//!   remote (an app-level keystroke interceptor runs before the keymap) except the release chord
+//!   ([`RELEASE_CHORD`]) and the OS's own (⌘Q, ⌘Tab, ⌘H, ⌘M on macOS). Focus loss releases every key.
+//! - **Drawing**: the framebuffer is cut into 256 px tiles; only damaged tiles are re-uploaded, at most once per
+//!   rendered frame, nothing while the tab is hidden (the helper is told to stop sending and the server to suppress
+//!   output). Unpatched GPUI has no sub-rect texture update (B3), so each damaged tile is a new image: allocation and
+//!   upload per damaged tile, not zero (P-7 is not met yet).
+//! - **Resize**: a settled pane size (debounced) asks the server over Display Control; servers without it are scaled
+//!   to fit, aspect kept.
+
+use crate::secure_input::SecureInput;
+use crate::text_input::TextInput;
+use crate::theme::{self, c, color, size};
+use gpui::{
+    App, Bounds, Context, Corners, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent,
+    Keystroke, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    Pixels, RenderImage, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point,
+    prelude::*, px, size as gsize,
+};
+use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, Security, Stage};
+use myxterm_rdp::{Client, Rect, Update};
+use myxterm_sessions::{Entry, RDP_PORT};
+use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+use zeroize::Zeroizing;
+
+/// Releases a captured keyboard (shown in the strip). Not Ctrl+Alt+key (AltGr, UI_SPEC §6).
+pub const RELEASE_CHORD: &str = crate::platform::key("⌘;", "Ctrl+Shift+Space");
+
+const TILE: u16 = 256;
+const RESIZE_DEBOUNCE: Duration = Duration::from_millis(300);
+/// Desktop size before the pane has been measured.
+const DEFAULT_SIZE: (u16, u16) = (1280, 800);
+
+fn is_release_chord(k: &Keystroke) -> bool {
+    let m = &k.modifiers;
+    if cfg!(target_os = "macos") {
+        k.key == ";" && m.platform && !m.control && !m.alt
+    } else {
+        k.key == "space" && m.control && m.shift && !m.alt && !m.platform
+    }
+}
+
+/// Chords the OS or the app keeps even while the keyboard is captured.
+fn os_reserved(k: &Keystroke) -> bool {
+    cfg!(target_os = "macos")
+        && k.modifiers.platform
+        && matches!(k.key.as_str(), "q" | "tab" | "h" | "m" | "`")
+}
+
+fn mods(m: &gpui::Modifiers) -> Mods {
+    Mods {
+        control: m.control,
+        alt: m.alt,
+        shift: m.shift,
+        platform: m.platform,
+    }
+}
+
+fn button_index(b: MouseButton) -> Option<u8> {
+    Some(match b {
+        MouseButton::Left => 0,
+        MouseButton::Middle => 1,
+        MouseButton::Right => 2,
+        MouseButton::Navigate(gpui::NavigationDirection::Back) => 3,
+        MouseButton::Navigate(gpui::NavigationDirection::Forward) => 4,
+    })
+}
+
+/// `DOMAIN\user` → (`DOMAIN`, `user`); anything else (`user`, `user@domain`) is the user name as typed.
+pub fn split_domain(user: &str) -> (String, String) {
+    match user.split_once('\\') {
+        Some((d, u)) if !d.is_empty() && !u.is_empty() => (d.to_string(), u.to_string()),
+        _ => (String::new(), user.to_string()),
+    }
+}
+
+/// Where RDP certificate pins live: next to the sessions file. Not secrets.
+fn pins_path() -> Option<std::path::PathBuf> {
+    if std::env::var_os("MYXTERM_DEMO").is_some() {
+        return None;
+    }
+    myxterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
+}
+
+fn stored_pin(host: &str, port: u16) -> Option<[u8; 32]> {
+    let p = pins_path()?;
+    myxterm_tlstrust::pins::PinStore::open(&p)
+        .ok()?
+        .get(myxterm_rdp::PIN_SCOPE, host, port)
+        .map(|p| p.0)
+}
+
+pub enum RdpEvent {
+    /// The user asked for the system client instead (fallback, RDP_EMBED_R1 Q6).
+    OpenInSystemClient(Box<Entry>),
+}
+
+enum Phase {
+    /// Before connecting: credentials, Connect, Open in system client.
+    Card,
+    Connecting(Stage),
+    /// First use: the certificate isn't trusted by the OS. No default button.
+    Trust(Box<CertInfo>),
+    /// The pinned certificate changed: hard stop.
+    Changed {
+        pinned: [u8; 32],
+        presented: Box<CertInfo>,
+    },
+    Connected,
+    Ended {
+        text: String,
+        error: bool,
+    },
+}
+
+struct Tile {
+    rect: Rect,
+    image: Arc<RenderImage>,
+}
+
+pub struct RdpView {
+    entry: Entry,
+    host: String,
+    port: u16,
+    prod: bool,
+    /// PROD: the first Connect press armed; the second connects (UI_SPEC §5).
+    armed: bool,
+    tls_only: bool,
+    user: gpui::Entity<TextInput>,
+    password: gpui::Entity<SecureInput>,
+    /// The session's saved credential (label, its user name), used instead of the typed password when ticked.
+    credential: Option<(String, String, Option<String>)>,
+    use_credential: bool,
+    phase: Phase,
+    card_error: Option<String>,
+    client: Option<Client>,
+    nla: bool,
+    focus: FocusHandle,
+    captured: bool,
+    keyboard: Keyboard,
+    wheel: Wheel,
+    buttons: u8,
+    remote: (u16, u16),
+    generation: u64,
+    tiles: Vec<Tile>,
+    retired: Vec<Arc<RenderImage>>,
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    requested: (u16, u16),
+    resize_task: Option<Task<()>>,
+    resize_unavailable: bool,
+    visible: bool,
+    wake: futures::channel::mpsc::UnboundedSender<()>,
+    _wake_task: Task<()>,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<RdpEvent> for RdpView {}
+
+impl Focusable for RdpView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl RdpView {
+    pub fn new(entry: &Entry, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
+        let host = entry.host.trim().to_string();
+        let port = entry.port.unwrap_or(RDP_PORT);
+        let prod = entry
+            .environment
+            .as_deref()
+            .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
+        let credential = crate::ssh_tab::credential_label(entry);
+        let user_value = entry
+            .user
+            .clone()
+            .or_else(|| credential.as_ref().and_then(|c| c.2.clone()))
+            .unwrap_or_default();
+        let user =
+            cx.new(|cx| TextInput::new("User name (DOMAIN\\user or user@domain)", &user_value, cx));
+        let password = cx.new(|cx| SecureInput::new("Password", cx));
+        let focus = cx.focus_handle();
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+        let wake_task = cx.spawn(async move |this, cx| {
+            use futures::StreamExt;
+            while rx.next().await.is_some() {
+                if this.update(cx, |v, cx| v.pump(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        let weak = cx.weak_entity();
+        let intercept = cx.intercept_keystrokes(move |ev, window, cx| {
+            let took = weak
+                .update(cx, |v, cx| v.intercept(&ev.keystroke, window, cx))
+                .unwrap_or(false);
+            if took {
+                cx.stop_propagation();
+            }
+        });
+        let blur = cx.on_blur(&focus, window, |this, _, cx| this.release_keyboard(cx));
+        RdpView {
+            entry: entry.clone(),
+            host,
+            port,
+            prod,
+            armed: false,
+            tls_only: entry.desktop.tls_without_nla,
+            user,
+            password,
+            use_credential: credential.is_some(),
+            credential,
+            phase: Phase::Card,
+            card_error: None,
+            client: None,
+            nla: false,
+            focus,
+            captured: false,
+            keyboard: Keyboard::new(),
+            wheel: Wheel::default(),
+            buttons: 0,
+            remote: (0, 0),
+            generation: 0,
+            tiles: Vec::new(),
+            retired: Vec::new(),
+            bounds: Rc::new(Cell::new(Bounds::default())),
+            requested: (0, 0),
+            resize_task: None,
+            resize_unavailable: false,
+            visible: true,
+            wake: tx,
+            _wake_task: wake_task,
+            _subs: vec![intercept, blur],
+        }
+    }
+
+    pub fn title(&self) -> String {
+        self.entry.name.clone()
+    }
+
+    pub fn environment(&self) -> Option<String> {
+        self.entry.environment.clone()
+    }
+
+    pub fn is_prod(&self) -> bool {
+        self.prod
+    }
+
+    /// A connection is up or being set up (the close guard asks first).
+    pub fn is_live(&self) -> bool {
+        matches!(self.phase, Phase::Connected | Phase::Connecting(_))
+    }
+
+    fn address(&self) -> String {
+        if self.host.contains(':') {
+            format!("[{}]:{}", self.host, self.port)
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
+    }
+
+    /// The tab became visible or hidden. Hidden: the helper stops sending frames (and asks the server to suppress
+    /// output), the GPU tiles are released, the keyboard is let go.
+    pub fn set_visible(&mut self, v: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.visible == v {
+            return;
+        }
+        self.visible = v;
+        if let Some(cl) = &self.client {
+            cl.send(&Command::Visible(v));
+            if v {
+                cl.with_framebuffer(|fb| fb.damage_all());
+            }
+        }
+        if !v {
+            self.release_keyboard(cx);
+            for t in self.tiles.drain(..) {
+                let _ = window.drop_image(t.image);
+            }
+            for img in self.retired.drain(..) {
+                let _ = window.drop_image(img);
+            }
+        }
+        cx.notify();
+    }
+
+    fn send(&self, cmds: &[Command]) {
+        if let Some(cl) = &self.client {
+            cl.send_all(cmds);
+        }
+    }
+
+    fn release_keyboard(&mut self, cx: &mut Context<Self>) {
+        let out = self.keyboard.release_all();
+        if matches!(self.phase, Phase::Connected) {
+            self.send(&out);
+        }
+        if self.buttons != 0 {
+            self.buttons = 0;
+        }
+        if self.captured {
+            self.captured = false;
+            cx.notify();
+        }
+    }
+
+    /// The keystroke interceptor: returns true when the keystroke went to the remote (the keymap never sees it).
+    fn intercept(&mut self, k: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.captured
+            || !matches!(self.phase, Phase::Connected)
+            || !self.focus.is_focused(window)
+        {
+            return false;
+        }
+        if is_release_chord(k) {
+            self.release_keyboard(cx);
+            return true;
+        }
+        if os_reserved(k) {
+            return false;
+        }
+        let out = self
+            .keyboard
+            .key_down(&k.key, k.key_char.as_deref(), mods(&k.modifiers));
+        self.send(&out);
+        true
+    }
+
+    fn capture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        if matches!(self.phase, Phase::Connected) && !self.captured {
+            self.captured = true;
+            cx.notify();
+        }
+    }
+
+    fn pane_size(&self) -> (u16, u16) {
+        let b = self.bounds.get();
+        let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+        if w < 50.0 || h < 50.0 {
+            return DEFAULT_SIZE;
+        }
+        (w.floor() as u16, h.floor() as u16)
+    }
+
+    /// Connect pressed (or Reconnect).
+    fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.card_error = None;
+        if self.prod && !self.armed {
+            self.armed = true;
+            self.card_error = Some(format!(
+                "PROD: press Connect again to connect to {}.",
+                self.address()
+            ));
+            cx.notify();
+            return;
+        }
+        self.armed = false;
+        let Some(engine) = myxterm_rdp::engine_path() else {
+            self.phase = Phase::Ended {
+                text: format!(
+                    "The RDP engine ({}) isn't installed next to MyXterm. Use Open in system client.",
+                    myxterm_rdp::ENGINE_NAME
+                ),
+                error: true,
+            };
+            cx.notify();
+            return;
+        };
+        let typed_user = self.user.read(cx).text().trim().to_string();
+        let mut user = typed_user.clone();
+        let mut password = Zeroizing::new(String::new());
+        let security = if self.tls_only {
+            Security::TlsOnly
+        } else {
+            Security::Nla
+        };
+        if security == Security::Nla {
+            if self.use_credential
+                && let Some((id, _, _)) = &self.credential
+            {
+                match crate::ssh_tab::release_for_host(id, &self.host) {
+                    Ok(rel) => {
+                        if user.is_empty()
+                            && let Some(u) = rel.username.clone()
+                        {
+                            user = u;
+                        }
+                        match std::str::from_utf8(rel.secret.expose()) {
+                            Ok(s) => password.push_str(s),
+                            Err(_) => {
+                                self.card_error =
+                                    Some("The saved password isn't valid text.".into());
+                                cx.notify();
+                                return;
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        self.card_error = Some(format!("The saved credential can't be used: {e}"));
+                        cx.notify();
+                        return;
+                    }
+                }
+            } else {
+                let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
+                password.push_str(secret.expose());
+            }
+            if user.is_empty() || password.is_empty() {
+                self.card_error = Some("Type the user name and password.".into());
+                cx.notify();
+                return;
+            }
+        }
+        let (domain, username) = split_domain(&user);
+        let (width, height) = self.pane_size();
+        self.requested = (width, height);
+        let request = ConnectRequest {
+            address_host: self.host.clone(),
+            address_port: self.port,
+            server_name: self.host.clone(),
+            width,
+            height,
+            scale: 100,
+            security,
+            pin: stored_pin(&self.host, self.port),
+            username,
+            domain,
+            password,
+            // Never from the app: a TLS-only session signs in on the remote logon screen (RDP_EMBED_R1 Q3.2).
+            send_password_without_nla: false,
+        };
+        let wake = self.wake.clone();
+        match Client::spawn(
+            &engine,
+            request,
+            Box::new(move || {
+                let _ = wake.unbounded_send(());
+            }),
+        ) {
+            Ok(cl) => {
+                self.client = Some(cl);
+                self.phase = Phase::Connecting(Stage::Connecting);
+                self.resize_unavailable = false;
+                self.remote = (0, 0);
+                window.focus(&self.focus, cx);
+            }
+            Err(e) => {
+                self.phase = Phase::Ended {
+                    text: format!("Couldn't start the RDP engine: {e}"),
+                    error: true,
+                };
+            }
+        }
+        cx.notify();
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        if let Some(cl) = self.client.take() {
+            cl.kill();
+        }
+        self.phase = Phase::Card;
+        cx.notify();
+    }
+
+    fn disconnect(&mut self, cx: &mut Context<Self>) {
+        self.release_keyboard(cx);
+        if let Some(cl) = &self.client {
+            cl.disconnect();
+        }
+    }
+
+    fn trust(&mut self, cx: &mut Context<Self>) {
+        let Phase::Trust(info) = &self.phase else {
+            return;
+        };
+        let pin = CertPin(info.sha256);
+        let saved = pins_path()
+            .ok_or_else(|| "no data folder".to_string())
+            .and_then(|p| {
+                myxterm_tlstrust::pins::PinStore::open(&p)
+                    .and_then(|mut s| s.set(myxterm_rdp::PIN_SCOPE, &self.host, self.port, pin))
+                    .map_err(|e| e.to_string())
+            });
+        self.phase = Phase::Card;
+        match saved {
+            Ok(()) => {
+                // Connecting again is the user's next, explicit step (a credential release is never automatic).
+                self.card_error = Some(if self.use_credential && self.credential.is_some() {
+                    "Certificate trusted for this host and port. Press Connect.".into()
+                } else {
+                    "Certificate trusted for this host and port. The password was not sent: type it again and \
+                     press Connect."
+                        .into()
+                });
+            }
+            Err(e) => self.card_error = Some(format!("Couldn't save the trusted certificate: {e}")),
+        }
+        cx.notify();
+    }
+
+    /// Everything the helper sent since the last wake-up.
+    fn pump(&mut self, cx: &mut Context<Self>) {
+        let Some(cl) = &self.client else { return };
+        let mut updates = Vec::new();
+        cl.poll(&mut updates);
+        for u in updates {
+            match u {
+                Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
+                Update::Event(Event::Connected { width, height, nla }) => {
+                    self.phase = Phase::Connected;
+                    self.remote = (width, height);
+                    self.nla = nla;
+                    if !self.visible {
+                        self.send(&[Command::Visible(false)]);
+                    }
+                    // The pane may have changed size while signing in.
+                    self.schedule_resize(cx);
+                }
+                Update::Event(Event::DesktopSize { width, height }) => {
+                    self.remote = (width, height)
+                }
+                Update::Event(Event::CertUntrusted(info)) => self.phase = Phase::Trust(info),
+                Update::Event(Event::CertChanged { pinned, presented }) => {
+                    self.phase = Phase::Changed { pinned, presented }
+                }
+                Update::Event(Event::Failed { kind, message }) => {
+                    self.phase = Phase::Ended {
+                        text: myxterm_rdp::fail_text(kind, &message),
+                        error: true,
+                    }
+                }
+                Update::Event(Event::Closed { reason }) => {
+                    self.phase = Phase::Ended {
+                        text: if reason.is_empty() {
+                            "Disconnected.".into()
+                        } else {
+                            format!("Disconnected: {reason}.")
+                        },
+                        error: false,
+                    }
+                }
+                Update::Event(Event::ResizeUnavailable) => self.resize_unavailable = true,
+                Update::Event(_) => {}
+                Update::Exited(why) => {
+                    if self.is_live() {
+                        self.phase = Phase::Ended {
+                            text: why.clone().unwrap_or_else(|| "Disconnected.".into()),
+                            error: why.is_some(),
+                        };
+                    }
+                    self.client = None;
+                    self.captured = false;
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn pane_resized(&mut self, cx: &mut Context<Self>) {
+        self.schedule_resize(cx);
+    }
+
+    /// Debounced: overlays and transient layout changes never resize the remote, only a settled pane size.
+    fn schedule_resize(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.phase, Phase::Connected) || self.resize_unavailable {
+            return;
+        }
+        self.resize_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESIZE_DEBOUNCE).await;
+            let _ = this.update(cx, |v, _| {
+                let want = v.pane_size();
+                if v.requested != want && matches!(v.phase, Phase::Connected) {
+                    v.requested = want;
+                    v.send(&[Command::Resize {
+                        width: want.0,
+                        height: want.1,
+                        scale: 100,
+                    }]);
+                }
+            });
+        }));
+    }
+
+    /// Re-uploads the damaged tiles (all of them after a size change). Called from render, so at most once per
+    /// rendered frame however many updates arrived.
+    fn upload(&mut self) {
+        let Some(cl) = &self.client else { return };
+        let tiles = &mut self.tiles;
+        let retired = &mut self.retired;
+        let generation = &mut self.generation;
+        cl.with_framebuffer(|fb| {
+            let (w, h) = (fb.width(), fb.height());
+            if w == 0 || h == 0 {
+                return;
+            }
+            let damage = fb.take_damage();
+            if fb.generation() != *generation || tiles.is_empty() {
+                *generation = fb.generation();
+                retired.extend(tiles.drain(..).map(|t| t.image));
+                let mut y = 0;
+                while y < h {
+                    let th = TILE.min(h - y);
+                    let mut x = 0;
+                    while x < w {
+                        let tw = TILE.min(w - x);
+                        let rect = Rect { x, y, w: tw, h: th };
+                        if let Some(image) = tile_image(fb, rect) {
+                            tiles.push(Tile { rect, image });
+                        }
+                        x += tw;
+                    }
+                    y += th;
+                }
+                return;
+            }
+            if damage.is_empty() {
+                return;
+            }
+            for t in tiles.iter_mut() {
+                if (damage.is_full() || damage.rects().iter().any(|r| r.intersects(&t.rect)))
+                    && let Some(image) = tile_image(fb, t.rect)
+                {
+                    retired.push(std::mem::replace(&mut t.image, image));
+                }
+            }
+        });
+    }
+
+    fn remote_point(&self, pos: gpui::Point<Pixels>) -> Option<(u16, u16)> {
+        if !matches!(self.phase, Phase::Connected) || self.remote.0 == 0 {
+            return None;
+        }
+        let b = self.bounds.get();
+        let fit = Fit::new(
+            f32::from(b.size.width),
+            f32::from(b.size.height),
+            self.remote.0,
+            self.remote.1,
+        );
+        Some(fit.to_remote(f32::from(pos.x - b.origin.x), f32::from(pos.y - b.origin.y)))
+    }
+
+    fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        let Some((x, y)) = self.remote_point(ev.position) else {
+            return;
+        };
+        if !self.captured {
+            // The first click takes the keyboard; it is also delivered (as in every remote desktop client).
+            self.capture(window, cx);
+        }
+        if let Some(b) = button_index(ev.button) {
+            self.buttons |= 1 << b;
+            self.send(&[
+                Command::MouseMove { x, y },
+                Command::MouseButton {
+                    button: b,
+                    down: true,
+                },
+            ]);
+        }
+        cx.stop_propagation();
+    }
+
+    fn mouse_up(&mut self, ev: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(b) = button_index(ev.button) else {
+            return;
+        };
+        if self.buttons & (1 << b) == 0 {
+            return;
+        }
+        self.buttons &= !(1 << b);
+        let mut cmds = Vec::with_capacity(2);
+        if let Some((x, y)) = self.remote_point(ev.position) {
+            cmds.push(Command::MouseMove { x, y });
+        }
+        cmds.push(Command::MouseButton {
+            button: b,
+            down: false,
+        });
+        self.send(&cmds);
+        cx.stop_propagation();
+    }
+
+    fn mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, _: &mut Context<Self>) {
+        let Some((x, y)) = self.remote_point(ev.position) else {
+            return;
+        };
+        // A release we never saw (it happened outside the pane): let go on the remote too.
+        if self.buttons != 0 && ev.pressed_button.is_none() {
+            let held = self.buttons;
+            self.buttons = 0;
+            for b in 0..5u8 {
+                if held & (1 << b) != 0 {
+                    self.send(&[Command::MouseButton {
+                        button: b,
+                        down: false,
+                    }]);
+                }
+            }
+        }
+        self.send(&[Command::MouseMove { x, y }]);
+    }
+
+    fn scroll(&mut self, ev: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.remote_point(ev.position).is_none() {
+            return;
+        }
+        let out = match ev.delta {
+            ScrollDelta::Pixels(p) => self.wheel.scroll(f32::from(p.x), f32::from(p.y), false),
+            ScrollDelta::Lines(p) => self.wheel.scroll(p.x, p.y, true),
+        };
+        self.send(&out);
+        cx.stop_propagation();
+    }
+
+    fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = ev.keystroke.key.as_str();
+        match &self.phase {
+            Phase::Connected if !self.captured && key == "enter" => {
+                self.capture(window, cx);
+                cx.stop_propagation();
+            }
+            Phase::Card if key == "enter" => {
+                self.connect(window, cx);
+                cx.stop_propagation();
+            }
+            Phase::Connecting(_) if key == "escape" => {
+                self.cancel(cx);
+                cx.stop_propagation();
+            }
+            _ => {}
+        }
+    }
+
+    fn modifiers_changed(
+        &mut self,
+        ev: &ModifiersChangedEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        if self.captured && matches!(self.phase, Phase::Connected) {
+            let out = self.keyboard.modifiers_changed(mods(&ev.modifiers));
+            self.send(&out);
+        }
+    }
+}
+
+/// One tile as an image. The helper's alpha byte is forced opaque (remote pixels are never transparent).
+fn tile_image(fb: &myxterm_rdp::Framebuffer, r: Rect) -> Option<Arc<RenderImage>> {
+    let mut buf = vec![0u8; usize::from(r.w) * usize::from(r.h) * 4];
+    fb.copy_rect(r, &mut buf).ok()?;
+    for px in buf.as_chunks_mut::<4>().0 {
+        px[3] = 0xFF;
+    }
+    let img = image::RgbaImage::from_raw(u32::from(r.w), u32::from(r.h), buf)?;
+    Some(Arc::new(RenderImage::new([image::Frame::new(img)])))
+}
+
+fn stage_text(s: Stage) -> &'static str {
+    match s {
+        Stage::Connecting => "Connecting…",
+        Stage::Tls => "Checking the server's certificate…",
+        Stage::Authenticating => "Signing in (Network Level Authentication)…",
+        Stage::Negotiating => "Setting up the desktop…",
+    }
+}
+
+fn when(ts: Option<i64>) -> String {
+    match ts.and_then(|t| jiff::Timestamp::from_second(t).ok()) {
+        Some(t) => t.strftime("%Y-%m-%d").to_string(),
+        None => "?".into(),
+    }
+}
+
+impl RdpView {
+    fn strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let spec = crate::terminal_view::strip_spec_remote(self.entry.environment.as_deref());
+        let user = self.user.read(cx).text();
+        let label = if user.trim().is_empty() {
+            self.address()
+        } else {
+            format!("{}@{}", user.trim(), self.address())
+        };
+        let (sec_text, sec_col, sec_warn) = match (&self.phase, self.tls_only) {
+            (Phase::Connected, _) if self.nla => ("NLA", color::OK, false),
+            (_, true) => ("TLS only · no NLA", color::WARN, true),
+            _ => ("NLA required", color::TEXT_TERTIARY, false),
+        };
+        let connected = matches!(self.phase, Phase::Connected);
+        let kb = if !connected {
+            None
+        } else if self.captured {
+            Some(format!("keyboard captured · {RELEASE_CHORD} releases"))
+        } else {
+            Some("click or press Enter to control".to_string())
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .child(
+                div()
+                    .h(px(size::IDENTITY_STRIP))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .bg(c(if focused { color::RAISED } else { color::APP }))
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .when_some(spec.0.clone(), |d, env| {
+                        d.child(crate::workspace::env_plate(&env, true))
+                    })
+                    .child(
+                        div()
+                            .font_family(theme::MONO_FONT)
+                            .text_color(c(if focused {
+                                color::TEXT
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child("RDP · in tab (experimental)"),
+                    )
+                    .child(crate::workspace::plate(sec_text.into(), sec_col, sec_warn))
+                    .when(self.resize_unavailable && connected, |d| {
+                        d.child(
+                            div()
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(format!("{}×{} scaled", self.remote.0, self.remote.1)),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .when_some(kb, |d, t| {
+                        d.child(
+                            div()
+                                .text_color(c(if self.captured {
+                                    color::ACCENT
+                                } else {
+                                    color::TEXT_TERTIARY
+                                }))
+                                .child(t),
+                        )
+                    })
+                    .when(connected, |d| {
+                        d.child(
+                            strip_button("rdp-cad", "Ctrl+Alt+Del").on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    let out = this.keyboard.ctrl_alt_del();
+                                    this.send(&out);
+                                    window.focus(&this.focus, cx);
+                                },
+                            )),
+                        )
+                        .child(
+                            strip_button("rdp-disconnect", "Disconnect")
+                                .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
+                        )
+                    }),
+            )
+            .child(match spec.1 {
+                Some(col) => div()
+                    .h(px(size::BAND))
+                    .flex_none()
+                    .bg(c(col))
+                    .into_any_element(),
+                None => crate::workspace::band(self.entry.environment.as_deref(), false)
+                    .unwrap_or_else(|| div().h(px(size::BAND)).into_any_element()),
+            })
+    }
+
+    fn card_frame(&self, title: String, body: gpui::Div) -> gpui::Div {
+        div()
+            .w(px(460.0))
+            .max_w_full()
+            .p_4()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .rounded(px(size::R_LG))
+            .bg(c(color::SURFACE))
+            .border_1()
+            .border_color(c(if self.prod {
+                color::PROD
+            } else {
+                color::BORDER
+            }))
+            .shadow(theme::elevation(2))
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .when(self.prod, |d| {
+                        d.child(crate::workspace::plate("PROD".into(), color::PROD, true))
+                    })
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(14.0))
+                            .child(title),
+                    ),
+            )
+            .child(body)
+    }
+
+    fn note(text: impl Into<gpui::SharedString>, col: u32) -> gpui::Div {
+        div()
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(col))
+            .child(text.into())
+    }
+
+    fn sign_in_card(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let mut body = div().flex().flex_col().gap_2();
+        if self.tls_only {
+            body = body.child(Self::note(
+                "TLS without Network Level Authentication (insecure, chosen for this session). The server's own \
+                 logon screen asks for the password; MyXterm sends none.",
+                color::WARN,
+            ));
+        } else {
+            body = body.child(self.user.clone());
+            match &self.credential {
+                Some((_, label, _)) => {
+                    let on = self.use_credential;
+                    body = body.child(
+                        div()
+                            .id("rdp-use-cred")
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.use_credential = !this.use_credential;
+                                cx.notify();
+                            }))
+                            .child(crate::assets::icon(
+                                if on { "check" } else { "key" },
+                                12.0,
+                                color::TEXT_SECONDARY,
+                            ))
+                            .child(format!("Use the saved credential \u{201c}{label}\u{201d}")),
+                    );
+                    if !on {
+                        body = body.child(self.password.clone());
+                    }
+                }
+                None => body = body.child(self.password.clone()),
+            }
+            body = body.child(Self::note(
+                "The password goes only to this computer, inside Network Level Authentication, after its \
+                 certificate is verified. It is not stored.",
+                color::TEXT_TERTIARY,
+            ));
+        }
+        if self.entry.desktop.tunnel_via.is_some() {
+            body = body.child(Self::note(
+                "This session's SSH tunnel is not used in a tab yet: connecting directly.",
+                color::WARN,
+            ));
+        }
+        if let Some(e) = &self.card_error {
+            body = body.child(Self::note(
+                e.clone(),
+                if self.armed {
+                    color::PROD_TEXT
+                } else {
+                    color::WARN
+                },
+            ));
+        }
+        body = body.child(
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    crate::workspace::Workspace::button("rdp-connect", "plug", "Connect", true)
+                        .on_click(cx.listener(|this, _, window, cx| this.connect(window, cx))),
+                )
+                .child(self.system_client_button(cx)),
+        );
+        self.card_frame(format!("Remote Desktop · {}", self.address()), body)
+    }
+
+    fn system_client_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        crate::workspace::Workspace::button("rdp-system", "", "Open in system client", false)
+            .on_click(cx.listener(|this, _, _, cx| {
+                cx.emit(RdpEvent::OpenInSystemClient(Box::new(this.entry.clone())))
+            }))
+    }
+
+    fn cert_lines(info: &CertInfo) -> gpui::Div {
+        let row = |k: &'static str, v: String| {
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    div()
+                        .w(px(84.0))
+                        .flex_none()
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(k),
+                )
+                .child(div().flex_1().min_w_0().child(v))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .text_size(px(size::UI_SECONDARY))
+            .child(row("Subject", info.subject.clone()))
+            .child(row("Issuer", info.issuer.clone()))
+            .child(row(
+                "Names",
+                if info.sans.is_empty() {
+                    "(none)".into()
+                } else {
+                    info.sans.join(", ")
+                },
+            ))
+            .child(row(
+                "Valid",
+                format!("{} to {}", when(info.not_before), when(info.not_after)),
+            ))
+            .child(row("Why", info.error.clone()))
+            .child(row("SHA-256", fingerprint_hex(&info.sha256)).font_family(theme::MONO_FONT))
+    }
+
+    fn trust_card(&self, info: &CertInfo, cx: &mut Context<Self>) -> gpui::Div {
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(
+                format!(
+                    "This computer doesn't trust the certificate {} presented. Nothing was sent.",
+                    self.address()
+                ),
+                color::TEXT_SECONDARY,
+            ))
+            .child(Self::cert_lines(info))
+            .child(Self::note(
+                "If you trust it, your password will be sent to this computer. Compare the fingerprint with \
+                 the one its administrator sees (Remote Desktop certificate).",
+                color::WARN,
+            ))
+            // No default button: Enter does nothing here (UI_SPEC §5).
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        crate::workspace::Workspace::button(
+                            "rdp-trust",
+                            "",
+                            "Trust for this host and port",
+                            false,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.trust(cx))),
+                    )
+                    .child(
+                        crate::workspace::Workspace::button("rdp-trust-cancel", "", "Cancel", false)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.phase = Phase::Card;
+                                cx.notify();
+                            })),
+                    ),
+            );
+        self.card_frame("Untrusted certificate".into(), body)
+    }
+
+    fn changed_card(
+        &self,
+        pinned: &[u8; 32],
+        presented: &CertInfo,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let file = pins_path()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "cert_pins.txt".into());
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(
+                format!(
+                    "The certificate of {} is not the one you trusted. MyXterm stopped before sending anything.",
+                    self.address()
+                ),
+                color::ERROR,
+            ))
+            .child(
+                Self::note(format!("Trusted:   {}", fingerprint_hex(pinned)), color::TEXT_SECONDARY)
+                    .font_family(theme::MONO_FONT),
+            )
+            .child(Self::cert_lines(presented))
+            .child(Self::note(
+                format!(
+                    "If the server's certificate was replaced on purpose, remove the line \u{201c}rdp {}\u{201d} \
+                     from {file} and connect again.",
+                    self.address().to_ascii_lowercase()
+                ),
+                color::TEXT_TERTIARY,
+            ))
+            .child(
+                crate::workspace::Workspace::button("rdp-changed-back", "", "Back", false).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.phase = Phase::Card;
+                        cx.notify();
+                    }),
+                ),
+            );
+        self.card_frame("Certificate changed".into(), body)
+    }
+
+    fn connecting_card(&self, s: Stage, cx: &mut Context<Self>) -> gpui::Div {
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(stage_text(s), color::TEXT_SECONDARY))
+            .child(
+                crate::workspace::Workspace::button("rdp-cancel", "", "Cancel", false)
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+            );
+        self.card_frame(format!("Remote Desktop · {}", self.address()), body)
+    }
+
+    fn ended_card(&self, text: &str, error: bool, cx: &mut Context<Self>) -> gpui::Div {
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(
+                text.to_string(),
+                if error {
+                    color::ERROR
+                } else {
+                    color::TEXT_SECONDARY
+                },
+            ))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        crate::workspace::Workspace::button(
+                            "rdp-reconnect",
+                            "refresh",
+                            "Reconnect",
+                            true,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            // Back to the card: credentials are asked again (none were kept).
+                            this.phase = Phase::Card;
+                            this.card_error = None;
+                            cx.notify();
+                        })),
+                    )
+                    .child(self.system_client_button(cx)),
+            );
+        self.card_frame(format!("Remote Desktop · {}", self.address()), body)
+    }
+}
+
+fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .h(px(18.0))
+        .px_2()
+        .flex()
+        .items_center()
+        .rounded(px(size::R_SM))
+        .cursor_pointer()
+        .border_1()
+        .border_color(c(color::BORDER))
+        .hover(|s| s.bg(c(color::HOVER)))
+        .text_size(px(11.0))
+        .text_color(c(color::TEXT))
+        .child(label)
+}
+
+impl Render for RdpView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        for img in self.retired.drain(..) {
+            let _ = window.drop_image(img);
+        }
+        let connected = matches!(self.phase, Phase::Connected);
+        if connected && self.visible {
+            self.upload();
+        }
+        let focused = self.focus.contains_focused(window, cx);
+        let tiles: Vec<(Rect, Arc<RenderImage>)> = if connected {
+            self.tiles
+                .iter()
+                .map(|t| (t.rect, t.image.clone()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let remote = self.remote;
+        let bounds_cell = self.bounds.clone();
+        let weak = cx.weak_entity();
+        let surface = canvas(
+            move |bounds, _window, cx| {
+                let old = bounds_cell.replace(bounds);
+                if old.size != bounds.size {
+                    let weak = weak.clone();
+                    cx.defer(move |cx| {
+                        let _ = weak.update(cx, |v, cx| v.pane_resized(cx));
+                    });
+                }
+            },
+            move |bounds, _, window, _cx| {
+                if remote.0 == 0 || remote.1 == 0 {
+                    return;
+                }
+                let fit = Fit::new(
+                    f32::from(bounds.size.width),
+                    f32::from(bounds.size.height),
+                    remote.0,
+                    remote.1,
+                );
+                let scale = fit.w / f32::from(remote.0);
+                for (r, img) in tiles {
+                    let origin = point(
+                        bounds.origin.x + px(fit.x + f32::from(r.x) * scale),
+                        bounds.origin.y + px(fit.y + f32::from(r.y) * scale),
+                    );
+                    let tb = Bounds {
+                        origin,
+                        size: gsize(px(f32::from(r.w) * scale), px(f32::from(r.h) * scale)),
+                    };
+                    let _ = window.paint_image(tb, tb, Corners::default(), img, 0, false);
+                }
+            },
+        )
+        .absolute()
+        .size_full();
+
+        let overlay = match &self.phase {
+            Phase::Connected => None,
+            Phase::Card => Some(self.sign_in_card(cx)),
+            Phase::Connecting(s) => Some(self.connecting_card(*s, cx)),
+            Phase::Trust(info) => Some(self.trust_card(info, cx)),
+            Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
+            Phase::Ended { text, error } => Some(self.ended_card(text, *error, cx)),
+        };
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(self.strip(focused, cx))
+            .child(
+                div()
+                    .id("rdp-desktop")
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .overflow_hidden()
+                    .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
+                    .track_focus(&self.focus)
+                    .key_context("RemoteDesktop")
+                    .on_key_down(cx.listener(Self::key_down))
+                    .on_modifiers_changed(cx.listener(Self::modifiers_changed))
+                    .on_any_mouse_down(cx.listener(Self::mouse_down))
+                    .capture_any_mouse_up(cx.listener(Self::mouse_up))
+                    .on_mouse_move(cx.listener(Self::mouse_move))
+                    .on_scroll(cx.listener(Self::scroll))
+                    .when(connected, |d| d.cursor_default())
+                    .child(surface)
+                    .when_some(overlay, |d, card| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .p_4()
+                                .child(card),
+                        )
+                    }),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn domains_split_only_on_backslash() {
+        assert_eq!(split_domain("LAB\\alice"), ("LAB".into(), "alice".into()));
+        assert_eq!(
+            split_domain("alice@lab.example"),
+            (String::new(), "alice@lab.example".into())
+        );
+        assert_eq!(split_domain("alice"), (String::new(), "alice".into()));
+        assert_eq!(split_domain("\\alice"), (String::new(), "\\alice".into()));
+    }
+
+    #[test]
+    fn release_chord_is_never_ctrl_alt() {
+        let mut k = Keystroke::parse(if cfg!(target_os = "macos") {
+            "cmd-;"
+        } else {
+            "ctrl-shift-space"
+        })
+        .unwrap();
+        assert!(is_release_chord(&k));
+        k.modifiers.alt = true;
+        assert!(!is_release_chord(&k));
+        assert!(!is_release_chord(
+            &Keystroke::parse("ctrl-alt-space").unwrap()
+        ));
+    }
+
+    #[test]
+    fn mouse_buttons_map_to_rdp_indices() {
+        assert_eq!(button_index(MouseButton::Left), Some(0));
+        assert_eq!(button_index(MouseButton::Middle), Some(1));
+        assert_eq!(button_index(MouseButton::Right), Some(2));
+        assert_eq!(
+            button_index(MouseButton::Navigate(gpui::NavigationDirection::Forward)),
+            Some(4)
+        );
+    }
+}

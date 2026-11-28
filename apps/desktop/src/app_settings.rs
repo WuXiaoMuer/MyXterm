@@ -48,6 +48,10 @@ pub struct Settings {
     /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
     #[serde(default)]
     pub lock_arrangement: bool,
+    /// "Open RDP sessions in a tab (experimental)" (PROTO-003). Off: RDP opens in the system client as before. A
+    /// session's own "Open in" choice wins over this.
+    #[serde(default)]
+    pub rdp_in_tab: bool,
 }
 
 /// Session log format (see `myxterm_sessionlog::Format`).
@@ -192,6 +196,7 @@ impl Default for Settings {
             logging: LogSettings::default(),
             collapsed_folders: None,
             lock_arrangement: false,
+            rdp_in_tab: false,
         }
     }
 }
