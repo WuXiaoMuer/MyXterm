@@ -116,16 +116,23 @@ enum Tab {
     Commander(Entity<CommanderView>),
 }
 
+/// The last component of a working directory for a tab title: `~` for the home directory, `/` for the root.
+fn dir_label(path: &str, home: Option<&str>) -> String {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.is_empty() {
+        return "/".into();
+    }
+    if home.is_some_and(|h| h.trim_end_matches('/') == trimmed) {
+        return "~".into();
+    }
+    trimmed.rsplit('/').next().unwrap_or(trimmed).to_string()
+}
+
 impl Tab {
-    fn title(&self, cx: &App) -> String {
+    /// Title of a tool tab (terminal tabs: `Workspace::tab_title`, which knows session names).
+    fn tool_title(&self, cx: &App) -> String {
         match self {
-            Tab::Terminal(t) => {
-                let title = t.pane().view.read(cx).title().to_string();
-                match t.panes.len() {
-                    1 => title,
-                    n => format!("{title} +{}", n - 1),
-                }
-            }
+            Tab::Terminal(t) => t.pane().view.read(cx).title().to_string(),
             Tab::About(_) => "About MyXterm".into(),
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
@@ -1092,7 +1099,7 @@ impl Workspace {
                 "\u{201c}{}\u{201d}",
                 self.tabs
                     .get(tabs[0])
-                    .map(|t| t.title(cx))
+                    .map(|t| self.tab_title(t, cx))
                     .unwrap_or_default()
             )
         } else {
@@ -2026,6 +2033,53 @@ impl Workspace {
         }
     }
 
+    /// A pane's stable title (Fable R3 T6): local = the last component of its OSC 7 directory, else the shell;
+    /// remote = the saved session's name, else what it was opened with (`user@host`). Never the remote-set title,
+    /// which changes with every prompt.
+    fn pane_title(&self, p: &Pane, cx: &App) -> String {
+        let v = p.view.read(cx);
+        if let Identity::Local { shell } = v.identity() {
+            return match v.cwd() {
+                Some(d) if !d.path.is_empty() => {
+                    let home = std::env::var("HOME").ok();
+                    dir_label(&d.path, home.as_deref())
+                }
+                _ => shell.clone(),
+            };
+        }
+        p.session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .map(|e| e.name.clone())
+            .unwrap_or_else(|| v.identity().default_title())
+    }
+
+    /// The tab's title: a split shows its first pane's, so the title doesn't follow focus around the tab.
+    fn tab_title(&self, tab: &Tab, cx: &App) -> String {
+        match tab {
+            Tab::Terminal(t) => self.pane_title(&t.panes[0], cx),
+            _ => tab.tool_title(cx),
+        }
+    }
+
+    /// A split tab's tooltip: every pane with its environment, the focused one marked.
+    fn tab_tooltip(&self, t: &TermTab, cx: &App) -> String {
+        t.panes
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let env = self
+                    .session_env(p.session.as_deref())
+                    .map(|e| format!(" · {}", e.to_uppercase()))
+                    .unwrap_or_default();
+                let what = p.view.read(cx).identity().default_title();
+                let focus = if i == t.focused { "  (focused)" } else { "" };
+                format!("{}. {} — {what}{env}{focus}", i + 1, self.pane_title(p, cx))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let filter_focused = self.filter_focus.is_focused(window);
         let rows = self.rows();
@@ -2378,13 +2432,15 @@ impl Workspace {
     }
 
     fn tab_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // DES-007 §5.3: inset pills, 4 px apart, no separators and no accent line.
+        // DES-007 §5.3: inset pills, 4 px apart, no accent line. R3 T5: a 1 × 14 divider in the gap between two
+        // inactive, unhovered tabs, so fixed-width inactive tabs still read as separate targets.
+        let dark = theme::theme() == theme::Theme::Dark;
+        let n_tabs = self.tabs.len();
         let mut bar = div()
             .h(px(size::TAB_BAR))
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(4.0))
             .px(px(4.0))
             .bg(c(color::APP))
             .border_b_1()
@@ -2400,6 +2456,12 @@ impl Workspace {
             let group: gpui::SharedString = format!("tab-{i}").into();
             let env = self.tab_env(tab, cx);
             let prod = env_style(env.as_deref()).is_some_and(|(col, _)| col == color::PROD);
+            let (panes, tooltip) = match tab {
+                Tab::Terminal(t) if t.panes.len() > 1 => {
+                    (t.panes.len(), Some(self.tab_tooltip(t, cx)))
+                }
+                _ => (1, None),
+            };
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
                 .relative()
@@ -2419,7 +2481,8 @@ impl Workspace {
                     d.bg(c(color::RAISED))
                         .border_1()
                         .border_color(c(color::BORDER))
-                        .shadow(theme::elevation(1))
+                        // R3 T5: the shadow is invisible on dark planes; Light keeps it.
+                        .when(!dark, |d| d.shadow(theme::elevation(1)))
                 })
                 .when(!active, |d| {
                     d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
@@ -2497,16 +2560,42 @@ impl Workspace {
                             .text_ellipsis()
                             .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                             .when(exited, |d| d.text_color(c(color::TEXT_TERTIARY)))
-                            .child(tab.title(cx)),
+                            .child(self.tab_title(tab, cx)),
                     )
+                    // R3 T6: the pane count is a quiet chip, not "+1" in the title (that read as unread count).
+                    .when(panes > 1, |d| d.child(count_chip(panes)))
                     .when(prod, |d| d.child(plate("PROD".into(), color::PROD, false)))
                     .when(exited, |d| {
                         d.child(icon("disconnected", 14.0, color::TEXT_TERTIARY))
                     })
                     .when(waiting, |d| d.child(icon("key", 12.0, color::WARN)))
-                    .child(close);
+                    .child(close)
+                    .when_some(tooltip, |d, text| {
+                        d.tooltip(crate::files_panel::tip(text, &[]))
+                    });
             }
             bar = bar.child(t);
+            // The 4 px gap after this tab; between two tabs it carries the divider, which hides while either tab is
+            // active or hovered (each level of the slot hides on one neighbour's hover).
+            let next_active = i + 1 == self.active;
+            let divider = i + 1 < n_tabs && !active && !next_active;
+            bar = bar.child(
+                div()
+                    .w(px(4.0))
+                    .h(px(14.0))
+                    .flex_none()
+                    .flex()
+                    .justify_center()
+                    .when(divider, |d| {
+                        d.group_hover(group.clone(), |s| s.opacity(0.0)).child(
+                            div()
+                                .w(px(1.0))
+                                .h_full()
+                                .bg(c(color::SEPARATOR))
+                                .group_hover(format!("tab-{}", i + 1), |s| s.opacity(0.0)),
+                        )
+                    }),
+            );
         }
         bar.child(
             div()
@@ -3217,6 +3306,25 @@ pub(crate) fn keycap(k: &'static str) -> gpui::Div {
         .font_weight(FontWeight::MEDIUM)
         .text_color(c(color::TEXT_SECONDARY))
         .child(k)
+}
+
+/// A split tab's pane count (Fable R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
+pub(crate) fn count_chip(n: usize) -> gpui::Div {
+    div()
+        .h(px(16.0))
+        .min_w(px(16.0))
+        .px(px(4.0))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(px(size::R_SM))
+        .bg(c(color::HOVER))
+        .font_family(theme::MONO_FONT)
+        .text_size(px(size::TAG))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(color::TEXT_TERTIARY))
+        .child(n.to_string())
 }
 
 /// Keycap plates plus a label, e.g. [⌘][K] Connect (DES-004 §3.4).
@@ -5812,6 +5920,19 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R3 T6: a local tab is named after its working directory, stably.
+    #[test]
+    fn local_tab_titles_use_the_last_directory_component() {
+        let home = Some("/Users/ops");
+        assert_eq!(dir_label("/Users/ops/src/myxterm", home), "myxterm");
+        assert_eq!(dir_label("/Users/ops/src/myxterm/", home), "myxterm");
+        assert_eq!(dir_label("/Users/ops", home), "~");
+        assert_eq!(dir_label("/Users/ops/", home), "~");
+        assert_eq!(dir_label("/", home), "/");
+        assert_eq!(dir_label("/var/log", None), "log");
+        assert_eq!(dir_label("/Users/ops", None), "ops");
+    }
 
     #[test]
     fn a_split_tab_carries_its_most_severe_environment() {
