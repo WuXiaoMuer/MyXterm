@@ -307,6 +307,9 @@ fn main() {
                 // client-side, and the top row then draws the window controls itself.
                 window_decorations: (!platform::IS_MAC).then_some(gpui::WindowDecorations::Server),
                 window_min_size: Some(size(px(480.0), px(300.0))),
+                // Linux: Wayland app_id and X11 WM_CLASS. Must equal the installed desktop file's name
+                // (packaging/linux/org.myxterm.MyXterm.desktop) so docks and task switchers group the window under it.
+                app_id: Some(about::APP_ID.into()),
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| {

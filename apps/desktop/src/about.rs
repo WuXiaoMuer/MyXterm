@@ -11,9 +11,13 @@ pub const WEBSITE: &str = "https://myxterm.org";
 pub const REPOSITORY: &str = "https://github.com/adramelech/MyXterm";
 pub const LICENSE: &str = "Apache-2.0";
 pub const STATEMENT: &str = "Free and open source forever. No accounts. No telemetry.";
+/// Desktop id: the Linux desktop file name, the Wayland app_id / X11 WM_CLASS and the macOS bundle id.
+pub const APP_ID: &str = "org.myxterm.MyXterm";
 
+/// The release workflow sets `MYXTERM_VERSION` from the tag (`v0.4.0` gives `0.4.0`, a branch build
+/// `0.0.0-dev+<commit>`) so the binary reports the same version as its package; other builds use the crate version.
 pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+    option_env!("MYXTERM_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
 pub fn commit() -> &'static str {
