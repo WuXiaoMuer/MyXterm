@@ -14,7 +14,7 @@ pub struct Cmd {
     pub action: fn() -> Box<dyn gpui::Action>,
 }
 
-/// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (Fable DES-006).
+/// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
 pub const MENUS: [&str; 6] = ["Session", "Edit", "View", "Pane", "Tools", "Help"];
 
 /// Every app command, grouped by `section` (one of [`MENUS`]) in menu order. The command bar, the menus, the macOS
@@ -438,7 +438,7 @@ pub struct Sources<'a> {
     pub hidden: &'a dyn Fn(&str) -> bool,
 }
 
-/// The curated commands of the empty state (Fable R3 P1), in this order.
+/// The curated commands of the empty state (design review R3 P1), in this order.
 pub const EMPTY_COMMANDS: [&str; 6] = [
     "a-new",
     "a-local",
@@ -549,7 +549,7 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
     (out, total)
 }
 
-/// The row Enter acts on right after the list changes (Fable R3 P3). A tab, a command or a typed `user@host` is
+/// The row Enter acts on right after the list changes (design review R3 P3). A tab, a command or a typed `user@host` is
 /// preselected; a saved host never is (UI_SPEC §5: Enter right after opening must never connect anywhere, and the
 /// first host can be PROD), so then nothing is selected and the footer says only "↓ Choose".
 pub fn preselect(items: &[Item]) -> Option<usize> {
@@ -825,7 +825,7 @@ mod tests {
 
     #[test]
     fn every_tool_tab_is_reachable_without_a_native_menu_bar() {
-        // Windows/Linux have no native menu bar: the ☰ menu and the palette are the only way in (Fable R2 F2.1).
+        // Windows/Linux have no native menu bar: the ☰ menu and the palette are the only way in (design review R2 F2.1).
         let ids: Vec<&str> = commands().iter().map(|c| c.id).collect();
         for id in [
             "a-creds",
@@ -869,7 +869,7 @@ mod tests {
         }
     }
 
-    /// Fable DES-006: short menus that never scroll, every command in exactly one of them, in menu order.
+    /// DES-006: short menus that never scroll, every command in exactly one of them, in menu order.
     #[test]
     fn menus_are_short_contiguous_and_cover_every_command() {
         let cmds = commands();

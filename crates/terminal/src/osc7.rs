@@ -9,7 +9,7 @@
 //!
 //! The scanner sits on the PTY read path, so it never allocates per byte: in the ground state it only looks for ESC,
 //! and a capture buffer of at most [`MAX_OSC7_LEN`] bytes is reused. [`Osc7Watcher`] adds what the PTY thread needs
-//! under hostile output (Fable R1 M6): repeats are dropped before parsing, parsing reuses buffers, and reports are
+//! under hostile output (design review R1 M6): repeats are dropped before parsing, parsing reuses buffers, and reports are
 //! coalesced into a latest-only [`CwdSlot`] with at most one pending wake-up, so a flood can't grow a queue.
 
 use std::sync::{Arc, Mutex};
@@ -34,7 +34,7 @@ pub fn parse_osc7(payload: &[u8]) -> Option<WorkingDir> {
 }
 
 /// Invisible Unicode format characters (bidi overrides and isolates, zero-width, soft hyphen, BOM): they pass
-/// `char::is_control` but can make a displayed path lie about itself (Fable R1 M5).
+/// `char::is_control` but can make a displayed path lie about itself (design review R1 M5).
 fn is_format_char(c: char) -> bool {
     matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
         | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}')
@@ -119,7 +119,7 @@ fn percent_decode_into(s: &[u8], out: &mut Vec<u8>) -> bool {
 
 /// Whether an OSC 7 host names the machine a session is bound to: an exact, case-insensitive match with one of
 /// `bound` (the session's own host, or what `hostname` printed on it). No short-name or prefix rules: `web01` does not
-/// match `web01.prod.example`, and `10` does not match `10.0.0.5` (Fable R1 M5). An empty host never matches.
+/// match `web01.prod.example`, and `10` does not match `10.0.0.5` (design review R1 M5). An empty host never matches.
 pub fn same_host(reported: &str, bound: &[&str]) -> bool {
     !reported.is_empty()
         && bound
@@ -471,7 +471,7 @@ mod tests {
             "WEB01.example.com",
             &["10.0.0.5", "web01.example.com"]
         ));
-        // Fable R1 M5: no short-name or first-octet rules.
+        // Design review R1 M5: no short-name or first-octet rules.
         assert!(
             !same_host("web01", &["web01.prod.example"]),
             "nested short name"
@@ -526,7 +526,7 @@ mod tests {
         assert_eq!(slot.latest().map(|d| d.path), Some("/a".into()));
     }
 
-    /// Throughput probe for the PTY hot path (CLAUDE.md §4: measure first). Run with
+    /// Throughput probe for the PTY hot path (ENGINEERING_RULES §4: measure first). Run with
     /// `cargo test --profile fast -p myxterm-terminal osc7_scanner_throughput -- --ignored --nocapture`.
     #[test]
     #[ignore]

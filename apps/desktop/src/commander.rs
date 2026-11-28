@@ -15,7 +15,7 @@
 //! and a button in the function bar (MacBooks need Fn for F-keys).
 //!
 //! Performance: both lists are virtualized; local listings run off the UI thread; nothing polls (refresh on demand
-//! and after own operations, CLAUDE.md §4).
+//! and after own operations, ENGINEERING_RULES §4).
 
 use crate::assets::icon;
 use crate::file_conn::{ConflictCard, Conn, ConnEvent, FileConn, Outcome, TransferModel};

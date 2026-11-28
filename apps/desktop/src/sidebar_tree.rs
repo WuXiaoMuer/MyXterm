@@ -1,4 +1,4 @@
-//! The Sessions sidebar tree (Fable SESSION_TREE_R1): a virtualized list (`uniform_list`) over the cached index in
+//! The Sessions sidebar tree (SESSION_TREE_R1): a virtualized list (`uniform_list`) over the cached index in
 //! `session_tree`, rebuilt only when the store, the filter or the collapse state changes; its own keyboard focus
 //! with the full navigation table of R1 §1.8; collapse state persisted in `settings.toml`; and the confirmation
 //! sheet that guards "Open all" (R1 F7).

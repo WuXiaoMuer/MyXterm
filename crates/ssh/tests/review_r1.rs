@@ -1,4 +1,4 @@
-//! Regression tests for the findings of Fable's SSH engine review R1 (`docs/reviews/ssh/SSH_ENGINE_R1.md`), against the
+//! Regression tests for the findings of the SSH engine design review R1 (SSH_ENGINE_R1), against the
 //! in-process russh server. Each test names the finding it guards.
 
 mod support;

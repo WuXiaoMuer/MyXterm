@@ -3,7 +3,7 @@
 //! With "Open Files automatically" on, every SSH pane quietly tries SFTP on its own connection once its shell is up
 //! (built-in engine: after the shell opens; system ssh: after the terminal's first frame, then the engine waits for
 //! the signed-in control master). SFTP availability is the only signal: nothing is inferred from prompt or banner
-//! text (CLAUDE.md §5). The dock then follows the active tab: open where SFTP is up, closed on local, telnet, serial
+//! text (ENGINEERING_RULES §5). The dock then follows the active tab: open where SFTP is up, closed on local, telnet, serial
 //! and tool tabs and on SSH tabs whose server has no SFTP (network devices), unless the user toggled it on that tab.
 
 /// A pane's SFTP, as far as the dock is concerned.

@@ -4,7 +4,7 @@
 //!
 //! Item layout: the `default` collection, attributes `{application: <service>, id: <credential id>}` (service =
 //! [`crate::service_name`]), label `MyXterm credential <id>`, content type `application/octet-stream`. No hostnames in
-//! attributes or label; the scope is inside the secret. Secret Service protects per user, not per app (Fable DES-005
+//! attributes or label; the scope is inside the secret. Secret Service protects per user, not per app (DES-005
 //! §4.8).
 //!
 //! No Secret Service on the bus (headless box, no session bus, no default collection) is [`Error::Unavailable`]: the

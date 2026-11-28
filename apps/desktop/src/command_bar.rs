@@ -1,4 +1,4 @@
-//! The command bar (Fable DES-006): one 34 px row across the top of the window, the same on every OS.
+//! The command bar (DES-006): one 34 px row across the top of the window, the same on every OS.
 //!
 //! Left to right: the macOS traffic lights (macOS) or the menu titles Session · Edit · View · Pane · Tools · Help
 //! (Windows/Linux; macOS has them in the native menu bar), ten labelled buttons in four groups, empty space that drags
@@ -392,7 +392,7 @@ impl Workspace {
             } else {
                 b.label.into()
             };
-            // Tooltips name what the button acts on (Fable DES-006 Q7).
+            // Tooltips name what the button acts on (DES-006 Q7).
             let keys = cmd.shortcut;
             let tip_text: SharedString = match (b.cmd, blocked) {
                 (_, Some(why)) => format!("{}: {}", b.label, why.to_lowercase()),

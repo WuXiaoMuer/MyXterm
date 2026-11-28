@@ -44,7 +44,7 @@ use command_bar::MENU_IDS;
 struct PaletteState {
     input: Entity<TextInput>,
     /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
-    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, Fable R3 P3).
+    /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
 }
 
@@ -98,7 +98,7 @@ struct TermTab {
     layout: Layout,
     /// Multi-input: keystrokes and pastes in the focused pane go to every pane of this tab.
     broadcast: bool,
-    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; Fable UI R2 B1).
+    /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; UI review R2 B1).
     broadcast_prod: bool,
 }
 
@@ -269,7 +269,7 @@ pub struct Workspace {
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
     theme_choice: crate::app_settings::ThemeChoice,
-    /// Command bar (Fable DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
+    /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
     bar_pinned: bool,
     bar_labels: bool,
@@ -283,7 +283,7 @@ pub struct Workspace {
     /// Tab keys (`Tab::key`), most recently activated first: the palette's "Open tabs" order.
     tab_mru: Vec<u64>,
     /// The last focus move was Tab / Shift+Tab: inputs then show the full focus ring, not only the accent border
-    /// (Fable R3 C5: an input focused automatically on tab activation stays quiet).
+    /// (design review R3 C5: an input focused automatically on tab activation stays quiet).
     tab_nav: bool,
     /// The Settings page's search field (created when the page first opens).
     settings_search: Option<Entity<TextInput>>,
@@ -1155,7 +1155,7 @@ impl Workspace {
                     div()
                         .track_focus(&self.close_focus)
                         .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
-                            // Keyboard path (Fable UI R2 B2/B3): Cancel is selected first; Tab / arrows move between
+                            // Keyboard path (UI review R2 B2/B3): Cancel is selected first; Tab / arrows move between
                             // the two buttons; Enter or Space presses the selected one. Enter alone never disconnects.
                             match ev.keystroke.key.as_str() {
                                 "escape" => {
@@ -1930,7 +1930,7 @@ impl Workspace {
     }
 
     /// The tab's environment: the most severe one across all its panes, so a split with an unfocused PROD pane still
-    /// carries PROD in the tab bar (Fable PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
+    /// carries PROD in the tab bar (PREMIUM_R3 T2). The status bar keeps the focused pane's (where keys go).
     fn tab_env(&self, tab: &Tab, cx: &App) -> Option<String> {
         match tab {
             Tab::Terminal(t) => most_severe_env(
@@ -1943,7 +1943,7 @@ impl Workspace {
         }
     }
 
-    /// A pane's stable title (Fable R3 T6): local = the last component of its OSC 7 directory, else the shell;
+    /// A pane's stable title (design review R3 T6): local = the last component of its OSC 7 directory, else the shell;
     /// remote = the saved session's name, else what it was opened with (`user@host`). Never the remote-set title,
     /// which changes with every prompt.
     fn pane_title(&self, p: &Pane, cx: &App) -> String {
@@ -2993,7 +2993,7 @@ pub(crate) fn band(env: Option<&str>, vertical: bool) -> Option<gpui::AnyElement
     })
 }
 
-/// Keyboard focus ring (Fable UI R2 #1): every clickable control is a Tab stop and shows this ring only when it
+/// Keyboard focus ring (UI review R2 #1): every clickable control is a Tab stop and shows this ring only when it
 /// was reached with the keyboard. Enter / Space activate it (GPUI keyboard click).
 pub(crate) fn focusable<E: InteractiveElement + StatefulInteractiveElement + Styled>(e: E) -> E {
     // DES-007 §5: a 2 px accent ring drawn as a shadow, so focusing never changes the control's size or reads as
@@ -3040,7 +3040,7 @@ pub(crate) fn env_plate(env: &str, filled: bool) -> gpui::Div {
     plate(env_label(env), col, filled)
 }
 
-/// How an environment is drawn in a list (Fable ENV_COLOUR_R1 §2.1): colour in lists belongs to PROD.
+/// How an environment is drawn in a list (ENV_COLOUR_R1 §2.1): colour in lists belongs to PROD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ListMark {
     /// PROD: the tinted plate (2 px outline in high contrast).
@@ -3184,7 +3184,7 @@ pub(crate) fn keycap(k: &'static str) -> gpui::Div {
         .child(k)
 }
 
-/// A split tab's pane count (Fable R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
+/// A split tab's pane count (design review R3 T6): keycap-shaped, tertiary, so it never reads as an unread badge.
 pub(crate) fn count_chip(n: usize) -> gpui::Div {
     div()
         .h(px(16.0))
@@ -3885,7 +3885,7 @@ impl Workspace {
         }
         let list_mode = self.home_list.unwrap_or(total > 200);
         if list_mode && !groups.is_empty() {
-            // Dense, virtualized list (CLAUDE.md §4: virtualize every list; 10k sessions stay smooth).
+            // Dense, virtualized list (ENGINEERING_RULES §4: virtualize every list; 10k sessions stay smooth).
             let n = self.home_flat().len();
             // R2 #2: capped at 960 px so a wide window doesn't stretch the address column across the screen.
             let list = div()
@@ -4883,7 +4883,7 @@ impl Workspace {
             MenuTarget::Menu(which) => {
                 let which = *which;
                 let name = crate::palette::MENUS.get(which).copied().unwrap_or("");
-                // Pane-scoped commands act on the focused pane: say which one (Fable DES-006 Q7).
+                // Pane-scoped commands act on the focused pane: say which one (DES-006 Q7).
                 if name == "Pane"
                     && let Some(Tab::Terminal(t)) = self.tabs.get(self.active)
                 {
@@ -5539,7 +5539,7 @@ impl Workspace {
                             .child(label),
                     )
                     .when(pane_count > 1, |d| d.child(count_chip(pane_count)))
-                    // An open host focuses its tab: say so (Fable R3 P1).
+                    // An open host focuses its tab: say so (design review R3 P1).
                     .when(open, |d| {
                         d.child(
                             div()
@@ -5891,7 +5891,7 @@ mod tests {
     #[test]
     fn a_split_tab_carries_its_most_severe_environment() {
         let envs = |v: &[Option<&str>]| v.iter().map(|e| e.map(str::to_string)).collect::<Vec<_>>();
-        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (Fable PREMIUM_R3 T2).
+        // Lab focused on the left, PROD unfocused on the right: the tab still says PROD (PREMIUM_R3 T2).
         assert_eq!(
             most_severe_env(envs(&[Some("lab"), Some("prod")]).into_iter()).as_deref(),
             Some("prod")

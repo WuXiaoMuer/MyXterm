@@ -1,4 +1,4 @@
-//! The Sessions tree's index (Fable SESSION_TREE_R1 §0 F1/F3, §4 #2): folders and sessions in tree order, built
+//! The Sessions tree's index (SESSION_TREE_R1 §0 F1/F3, §4 #2): folders and sessions in tree order, built
 //! once per store change, never per frame. Rows refer to entries by index (no `Entry` clone per row), folders carry
 //! recursive counts, and each entry's lower-cased search text is computed here once, so a filter keystroke is a
 //! scan of precomputed strings.
@@ -219,7 +219,7 @@ impl Index {
     }
 }
 
-/// The "N prod" a folder row shows (Fable ENV_COLOUR_R1 §2.5): collapsing must not hide production, so a
+/// The "N prod" a folder row shows (ENV_COLOUR_R1 §2.5): collapsing must not hide production, so a
 /// collapsed folder holding PROD sessions (recursively) reports how many; an expanded one reports nothing (its PROD
 /// rows are visible). Read from the index's recursive count, never computed per frame. There is no environment
 /// roll-up: a folder never shows a derived plate.

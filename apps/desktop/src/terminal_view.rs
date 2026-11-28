@@ -21,7 +21,7 @@ use unicode_width::UnicodeWidthChar;
 #[path = "find_bar.rs"]
 mod find_bar;
 
-/// Inner padding of the terminal pane in logical px (Fable VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
+/// Inner padding of the terminal pane in logical px (VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
 const PAD_X: f32 = 8.0;
 const PAD_Y: f32 = 6.0;
 
@@ -359,7 +359,7 @@ impl TerminalView {
     }
 
     /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
-    /// (Fable PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
     pub fn bind_session(
         &mut self,
         session: Option<String>,
@@ -2015,7 +2015,7 @@ fn paint_text(
     paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
 }
 
-/// What the identity strip leads with, and its band (Fable PREMIUM_R3 T1, T3).
+/// What the identity strip leads with, and its band (PREMIUM_R3 T1, T3).
 #[derive(Debug, PartialEq)]
 pub(crate) struct StripSpec {
     /// The environment plate, filled, first on the strip (remote panes of a classified session).

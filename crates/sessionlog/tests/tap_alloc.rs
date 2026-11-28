@@ -1,4 +1,4 @@
-//! Counting-allocator check for the session-log producer on the PTY / stream read path (CLAUDE.md §4): once its
+//! Counting-allocator check for the session-log producer on the PTY / stream read path (ENGINEERING_RULES §4): once its
 //! queue buffers have grown, `Tap::observe` allocates nothing on the observing thread. The test's own
 //! `#[global_allocator]` lives in this test binary only.
 

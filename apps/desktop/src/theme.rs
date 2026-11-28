@@ -4,7 +4,7 @@ use gpui::{Hsla, rgb};
 use std::sync::atomic::{AtomicU8, Ordering};
 
 /// The app theme. `color::*` constants are *roles* (their dark values double as keys); [`c`] maps a role to the
-/// active theme's colour, so every view follows a theme switch without touching call sites (Fable UI R2 #2).
+/// active theme's colour, so every view follows a theme switch without touching call sites (UI review R2 #2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Dark,
@@ -153,7 +153,7 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
     match t {
         Theme::Dark => role,
         Theme::Light => match role {
-            // Fable ENV_COLOUR_R1 §6.3: every plane about 5 % lower, no pure white, the page-to-card step widened so
+            // ENV_COLOUR_R1 §6.3: every plane about 5 % lower, no pure white, the page-to-card step widened so
             // cards separate by tone; primary text softer and tertiary darker (it must hold 4.5:1 on hover/selected).
             TERMINAL => 0xF0EFEB,
             APP => 0xE1E0DA,
@@ -224,7 +224,7 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
 }
 
 pub mod color {
-    //! Dark values double as the role keys (all distinct; a test checks it). DES-007 (Fable PREMIUM_R1 §3):
+    //! Dark values double as the role keys (all distinct; a test checks it). DES-007 (PREMIUM_R1 §3):
     //! neutral graphite planes, fills instead of outlines, one saturated accent.
     pub const TERMINAL: u32 = 0x0E0F12; // P0: terminal, page background
     pub const APP: u32 = 0x131418; // P1: command bar, tab bar, status bar, field insets
@@ -261,7 +261,7 @@ pub mod color {
     pub const STG_MARK: u32 = 0xE9A23C;
     pub const LAB_MARK: u32 = 0x35BFAB;
     pub const ON_FILL: u32 = 0x0B0C0F; // text on env/status fills
-    /// The folder glyph in the session tree (Fable ENV_COLOUR_R1 §7): one fixed low-chroma slate with a blue cast,
+    /// The folder glyph in the session tree (ENV_COLOUR_R1 §7): one fixed low-chroma slate with a blue cast,
     /// never an environment or status colour, never user-set. A non-text mark: >= 3:1 on every row plane.
     pub const FOLDER: u32 = 0x8793AE;
 }
@@ -269,7 +269,7 @@ pub mod color {
 /// Comfortable density (UI_SPEC §9), in logical pixels.
 pub mod size {
     pub const TAB_BAR: f32 = 36.0;
-    /// The command bar row (menus + labelled buttons; Fable DES-006: one 34 px row, labels beside icons).
+    /// The command bar row (menus + labelled buttons; DES-006: one 34 px row, labels beside icons).
     pub const COMMAND_BAR: f32 = 36.0;
     pub const IDENTITY_STRIP: f32 = 24.0;
     pub const STATUS_BAR: f32 = 24.0;
@@ -401,7 +401,7 @@ mod tests {
         for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
             let r = |role| resolve(t, role);
             let text_min = if t == Theme::HighContrast { 7.0 } else { 4.5 };
-            // Rows hover and select (Fable ENV_COLOUR_R1 §8.1): text roles, env marks and plates are checked on
+            // Rows hover and select (ENV_COLOUR_R1 §8.1): text roles, env marks and plates are checked on
             // HOVER and SELECTED too. A pair that is exempt is named here, with what it is held to instead.
             let text_floor = |fg: u32, plane: u32| -> f64 {
                 match (t, fg, plane) {
@@ -485,7 +485,7 @@ mod tests {
                 for plane in [TERMINAL, APP, SURFACE, RAISED, HOVER, SELECTED] {
                     let v = ratio(r(fg), blend(r(tint), alpha, r(plane)));
                     let min = match (t, tint, plane) {
-                        // No ERROR- or ACCENT-tinted plate sits in a hoverable / selectable row today (Fable §6.4:
+                        // No ERROR- or ACCENT-tinted plate sits in a hoverable / selectable row today (ENV_COLOUR_R1 §6.4:
                         // Light ERROR on HOVER 4.38; Dark ERROR 4.13 / 4.05, ACCENT on SELECTED 4.45). Held to 4.0.
                         (_, ERROR, HOVER | SELECTED) | (Theme::Dark, ACCENT, SELECTED) => 4.0,
                         _ => text_min,

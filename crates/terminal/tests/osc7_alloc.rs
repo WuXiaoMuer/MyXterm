@@ -1,4 +1,4 @@
-//! Counting-allocator check for the OSC 7 watcher on the PTY read path (CLAUDE.md §4, Fable R1 M6): after warm-up,
+//! Counting-allocator check for the OSC 7 watcher on the PTY read path (ENGINEERING_RULES §4, design review R1 M6): after warm-up,
 //! plain output, colour output and a flood of alternating reports allocate nothing on the observing thread.
 //! The test's own `#[global_allocator]` lives in this test binary only.
 
