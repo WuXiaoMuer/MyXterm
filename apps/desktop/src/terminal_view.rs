@@ -133,6 +133,8 @@ pub enum TerminalEvent {
     ReconnectRequested(Request),
     /// "Duplicate as new tab" on the reconnect bar.
     DuplicateRequested,
+    /// Something to tell the user about this pane's session log (a failure is a lasting warning, TERM-014).
+    Log(crate::session_log::Tell),
 }
 
 /// How [`TerminalView::restart`] starts the pane's next session.
@@ -186,6 +188,20 @@ pub struct TerminalView {
     link: Link,
     /// key_down already gave this keystroke to the reconnect bar (so the committed-text path skips it).
     bar_key_taken: bool,
+    /// The pane's session log (TERM-014).
+    log: Option<PaneLog>,
+}
+
+/// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
+/// state the identity strip shows.
+struct PaneLog {
+    logger: myxterm_sessionlog::Logger,
+    settings: crate::app_settings::LogSettings,
+    names: myxterm_sessionlog::Names,
+    state: crate::session_log::LogState,
+    /// Required by policy (PROD): Stop is refused.
+    forced: bool,
+    _events: Task<()>,
 }
 
 struct PendingPaste {
@@ -305,6 +321,7 @@ impl TerminalView {
             link: Link::default(),
             environment: None,
             bar_key_taken: false,
+            log: None,
         }
     }
 
@@ -430,10 +447,112 @@ impl TerminalView {
             bar.update(cx, |b, cx| b.set_result(None, cx));
         }
         self.link.started();
+        // A running log continues on the new session, in a new file (the old session's tap ended with it).
+        if let Some(old) = self.log.take() {
+            let (settings, names, forced) = (old.settings.clone(), old.names.clone(), old.forced);
+            drop(old);
+            if let Err(e) = self.start_logging(&settings, names, forced, cx) {
+                cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(e)));
+            }
+        }
         cx.emit(TerminalEvent::TitleChanged);
         cx.emit(TerminalEvent::Attention);
         cx.notify();
         Ok(())
+    }
+
+    /// Starts logging what this pane receives (TERM-014). The file is created off the UI thread; the strip shows LOG
+    /// once it is open, or the failure. Demo mode never logs. With "lock input on failure", the session's input
+    /// lock is set by the logger itself the moment a write fails, so no keystroke slips through before the UI hears.
+    pub fn start_logging(
+        &mut self,
+        settings: &crate::app_settings::LogSettings,
+        names: myxterm_sessionlog::Names,
+        forced: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        crate::app_settings::logging_allowed().map_err(str::to_string)?;
+        if !self.session.can_observe_output() {
+            return Err(
+                "Can't log this pane: output of local shells can't be logged on this platform yet."
+                    .into(),
+            );
+        }
+        self.end_log();
+        let config = settings.config(Some(self.session.input_lock()))?;
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<myxterm_sessionlog::Event>();
+        let logger = myxterm_sessionlog::start(config, names.clone(), move |e| {
+            let _ = tx.unbounded_send(e);
+        })
+        .map_err(|e| format!("Can't start logging: {e}"))?;
+        let mut tap = logger.tap();
+        self.session
+            .set_output_sink(Some(Box::new(move |b: &[u8]| tap.observe(b))))
+            .map_err(|e| format!("Can't start logging: {e}"))?;
+        let events = cx.spawn(async move |this, cx| {
+            while let Some(e) = rx.next().await {
+                if this.update(cx, |v, cx| v.on_log_event(e, cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.log = Some(PaneLog {
+            logger,
+            settings: settings.clone(),
+            names,
+            state: crate::session_log::LogState::Starting,
+            forced,
+            _events: events,
+        });
+        cx.notify();
+        Ok(())
+    }
+
+    /// Stops logging (queued output is still written). Refused when a policy requires logging on this pane.
+    pub fn stop_logging(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
+        if self.log.as_ref().is_some_and(|l| l.forced) {
+            return Err(
+                "Logging can't be stopped: a policy requires it for production sessions.".into(),
+            );
+        }
+        self.end_log();
+        cx.notify();
+        Ok(())
+    }
+
+    /// After a failure: a new file, and input flows again once it is open.
+    pub fn retry_logging(&mut self, cx: &mut Context<Self>) {
+        if let Some(l) = &mut self.log {
+            l.logger.retry();
+            cx.notify();
+        }
+    }
+
+    fn end_log(&mut self) {
+        if let Some(l) = self.log.take() {
+            let _ = self.session.set_output_sink(None);
+            drop(l);
+            // Stopping resolves a failure: whatever the logger locked is unlocked.
+            self.session
+                .input_lock()
+                .store(false, std::sync::atomic::Ordering::Release);
+        }
+    }
+
+    fn on_log_event(&mut self, e: myxterm_sessionlog::Event, cx: &mut Context<Self>) {
+        let (state, tell) = crate::session_log::on_event(&e);
+        if let (Some(l), Some(s)) = (self.log.as_mut(), state) {
+            l.state = s;
+        }
+        if let Some(t) = tell {
+            cx.emit(TerminalEvent::Log(t));
+        }
+        cx.notify();
+    }
+
+    /// The pane's log state, when logging.
+    pub fn log_state(&self) -> Option<&crate::session_log::LogState> {
+        self.log.as_ref().map(|l| &l.state)
     }
 
     /// The reconnect couldn't be started: the bar shows why and offers it again.
@@ -920,6 +1039,11 @@ impl TerminalView {
         } else {
             None
         };
+        // TERM-014: LOG while logging; a loud failure state (with Retry / Stop) when it fails.
+        let log = self.log.as_ref().map(|l| {
+            let failed = matches!(l.state, crate::session_log::LogState::Failed(_));
+            (failed, failed && l.settings.lock_input)
+        });
         // The reason is on the reconnect bar under the terminal (SSH-012).
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
         let note = self.break_note.clone().filter(|_| !self.exited);
@@ -982,6 +1106,48 @@ impl TerminalView {
                     .when_some(state, |d, (label, col)| {
                         d.child(crate::workspace::plate(label.to_string(), col, false))
                     })
+                    .when_some(log, |d, (failed, locked)| {
+                        if !failed {
+                            return d.child(crate::workspace::plate(
+                                "LOG".into(),
+                                color::OK,
+                                false,
+                            ));
+                        }
+                        d.child(crate::workspace::plate(
+                            "LOG FAILED".into(),
+                            color::ERROR,
+                            true,
+                        ))
+                        .when(locked, |d| {
+                            d.child(
+                                div()
+                                    .text_color(c(color::ERROR))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("input locked"),
+                            )
+                        })
+                        .child(
+                            Self::strip_button("log-retry", "Retry").on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.retry_logging(cx);
+                                    window.focus(&this.focus, cx);
+                                },
+                            )),
+                        )
+                        .child(
+                            Self::strip_button("log-stop", "Stop logging").on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    if let Err(e) = this.stop_logging(cx) {
+                                        cx.emit(TerminalEvent::Log(
+                                            crate::session_log::Tell::Warn(e),
+                                        ));
+                                    }
+                                    window.focus(&this.focus, cx);
+                                },
+                            )),
+                        )
+                    })
                     .child(div().flex_1())
                     .when_some(note, |d, (n, err)| {
                         d.child(
@@ -1033,6 +1199,24 @@ impl TerminalView {
                     .bg(c(col))
                     .into_any_element(),
             })
+    }
+
+    /// A small bordered button in the identity strip.
+    fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .h(px(18.0))
+            .px_2()
+            .flex()
+            .items_center()
+            .rounded(px(size::R_SM))
+            .cursor_pointer()
+            .border_1()
+            .border_color(c(color::BORDER))
+            .hover(|s| s.bg(c(color::HOVER)))
+            .text_size(px(11.0))
+            .text_color(c(color::TEXT))
+            .child(label)
     }
 
     fn overlay(&self) -> Option<impl IntoElement> {

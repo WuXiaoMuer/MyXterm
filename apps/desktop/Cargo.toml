@@ -22,6 +22,7 @@ myxterm-telnet = { path = "../../crates/telnet" }
 myxterm-nettools = { path = "../../crates/nettools" }
 myxterm-ssh = { path = "../../crates/ssh" }
 myxterm-sshterm = { path = "../../crates/sshterm" }
+myxterm-sessionlog = { path = "../../crates/sessionlog" }
 # Only the queue types between the auth broker and the pane (runtime-agnostic channels).
 tokio = { version = "1.47", features = ["sync"] }
 zeroize = "1.7"

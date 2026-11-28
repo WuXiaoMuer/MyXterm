@@ -32,6 +32,124 @@ pub struct Settings {
     /// without SFTP (switches, routers) keep it closed and quiet.
     #[serde(default = "yes")]
     pub files_auto_open: bool,
+    /// Session logging (TERM-014), the `[logging]` table.
+    #[serde(default)]
+    pub logging: LogSettings,
+}
+
+/// Session log format (see `myxterm_sessionlog::Format`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum LogFormat {
+    #[default]
+    Plain,
+    Raw,
+}
+
+/// Per-line timestamps in plain logs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum LogStamps {
+    #[default]
+    Off,
+    Local,
+    Utc,
+}
+
+/// Rotation sizes offered in Settings, in MB (0 = never rotate).
+pub const LOG_ROTATE_MB: [u32; 4] = [0, 10, 100, 1000];
+
+/// Session logging preferences. Off by default; nothing here is a secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LogSettings {
+    /// Every new terminal pane starts logging (Pane → Start or stop logging works either way).
+    pub enabled: bool,
+    /// Log folder; empty = `<data dir>/logs`. `~/` means the home folder.
+    pub folder: String,
+    pub template: String,
+    pub format: LogFormat,
+    pub timestamps: LogStamps,
+    /// Start a new file after this many MB (0 = never).
+    pub rotate_mb: u32,
+    /// While logging is failed, nothing typed reaches the session until the user retries or stops logging.
+    pub lock_input: bool,
+}
+
+impl Default for LogSettings {
+    fn default() -> Self {
+        LogSettings {
+            enabled: false,
+            folder: String::new(),
+            template: myxterm_sessionlog::DEFAULT_TEMPLATE.to_string(),
+            format: LogFormat::Plain,
+            timestamps: LogStamps::Off,
+            rotate_mb: 0,
+            lock_input: false,
+        }
+    }
+}
+
+/// Where logs go when the folder setting is empty.
+pub fn default_log_folder() -> Option<PathBuf> {
+    myxterm_sessions::data_dir().map(|d| d.join("logs"))
+}
+
+impl LogSettings {
+    /// The log folder: the setting (`~/` expanded; must be a full path) or the default under the data folder.
+    pub fn root(&self) -> Result<PathBuf, String> {
+        let f = self.folder.trim();
+        if f.is_empty() {
+            return default_log_folder()
+                .ok_or_else(|| "No home folder: choose a log folder in Settings.".to_string());
+        }
+        let p = match f.strip_prefix("~/").or_else(|| f.strip_prefix("~\\")) {
+            Some(rest) => crate::platform::home_dir()
+                .ok_or_else(|| "No home folder to expand ~ in the log folder.".to_string())?
+                .join(rest),
+            None => PathBuf::from(f),
+        };
+        if !p.is_absolute() {
+            return Err("The log folder must be a full path (or start with ~/).".into());
+        }
+        Ok(p)
+    }
+
+    /// The logger configuration for a pane (the input lock is the pane session's own).
+    pub fn config(
+        &self,
+        input_lock: Option<myxterm_terminal::InputLock>,
+    ) -> Result<myxterm_sessionlog::Config, String> {
+        myxterm_sessionlog::validate(&self.template).map_err(|e| {
+            format!("Can't start logging: the file name template is invalid ({e}).")
+        })?;
+        Ok(myxterm_sessionlog::Config {
+            root: self
+                .root()
+                .map_err(|e| format!("Can't start logging: {e}"))?,
+            template: self.template.clone(),
+            format: match self.format {
+                LogFormat::Plain => myxterm_sessionlog::Format::Plain,
+                LogFormat::Raw => myxterm_sessionlog::Format::Raw,
+            },
+            timestamps: match self.timestamps {
+                LogStamps::Off => myxterm_sessionlog::Timestamps::Off,
+                LogStamps::Local => myxterm_sessionlog::Timestamps::Local,
+                LogStamps::Utc => myxterm_sessionlog::Timestamps::Utc,
+            },
+            rotate_bytes: (self.rotate_mb > 0).then(|| u64::from(self.rotate_mb) * 1_000_000),
+            input_lock: if self.lock_input { input_lock } else { None },
+        })
+    }
+}
+
+/// Whether this run may write session logs: demo mode never does.
+pub fn logging_allowed() -> Result<(), &'static str> {
+    if std::env::var_os("MYXTERM_DEMO").is_some() {
+        Err("Demo mode never writes session logs.")
+    } else {
+        Ok(())
+    }
 }
 
 /// How many recent sessions the Hosts page shows.
@@ -56,6 +174,7 @@ impl Default for Settings {
             command_bar_labels: true,
             files_auto_open: true,
             recent: Vec::new(),
+            logging: LogSettings::default(),
         }
     }
 }
@@ -144,5 +263,72 @@ mod tests {
         assert!(text.contains("files_auto_open = false"), "{text}");
         let back: Settings = toml::from_str(&text).expect("de");
         assert_eq!(back, off);
+    }
+
+    #[test]
+    fn logging_is_off_by_default_and_round_trips() {
+        let old: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(
+            !old.logging.enabled,
+            "files from before logging never start logging"
+        );
+        assert_eq!(old.logging, LogSettings::default());
+        assert_eq!(old.logging.template, myxterm_sessionlog::DEFAULT_TEMPLATE);
+        let on = Settings {
+            logging: LogSettings {
+                enabled: true,
+                folder: "~/MyXterm logs".into(),
+                template: "{host}_{date}.log".into(),
+                format: LogFormat::Raw,
+                timestamps: LogStamps::Utc,
+                rotate_mb: 100,
+                lock_input: true,
+            },
+            ..Settings::default()
+        };
+        let text = toml::to_string(&on).expect("ser");
+        assert!(text.contains("[logging]"), "{text}");
+        let back: Settings = toml::from_str(&text).expect("de");
+        assert_eq!(back, on);
+        // A partial table keeps the defaults for the rest.
+        let partial: Settings = toml::from_str("[logging]\nenabled = true").expect("partial");
+        assert!(partial.logging.enabled);
+        assert_eq!(
+            partial.logging.template,
+            myxterm_sessionlog::DEFAULT_TEMPLATE
+        );
+    }
+
+    #[test]
+    fn the_log_folder_is_a_full_path_and_the_config_follows_the_settings() {
+        let mut l = LogSettings {
+            folder: "relative/logs".into(),
+            ..LogSettings::default()
+        };
+        assert!(l.root().is_err());
+        if crate::platform::home_dir().is_some() {
+            l.folder = "~/logs".into();
+            assert!(l.root().expect("home").ends_with("logs"));
+        }
+        let abs = std::env::temp_dir().join("myxterm-logs");
+        l.folder = abs.to_string_lossy().into_owned();
+        assert_eq!(l.root().expect("abs"), abs);
+        let lock = myxterm_terminal::InputLock::default();
+        let c = l.config(Some(lock.clone())).expect("config");
+        assert!(c.input_lock.is_none(), "lock only when asked for");
+        assert_eq!(c.rotate_bytes, None);
+        l.lock_input = true;
+        l.rotate_mb = 10;
+        l.format = LogFormat::Raw;
+        let c = l.config(Some(lock)).expect("config");
+        assert!(c.input_lock.is_some());
+        assert_eq!(c.rotate_bytes, Some(10_000_000));
+        assert_eq!(c.format, myxterm_sessionlog::Format::Raw);
+        l.template = "{nope}".into();
+        assert!(
+            l.config(None)
+                .expect_err("bad template")
+                .contains("template")
+        );
     }
 }

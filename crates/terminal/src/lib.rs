@@ -13,6 +13,7 @@ mod osc7;
 mod palette;
 mod search;
 mod stream;
+mod tee;
 
 pub use osc7::{
     CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
@@ -24,6 +25,7 @@ pub use search::{
     SearchResults, build_pattern,
 };
 pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Stream, StreamControl, StreamSpec};
+pub use tee::{InputLock, OutputSink};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
@@ -117,6 +119,8 @@ struct Listener {
     output: Arc<AtomicBool>,
     /// How the child exited (PTY sessions): "exit code 255", "killed by signal 9".
     exit: Arc<Mutex<Option<String>>>,
+    /// While set, the terminal's own replies are dropped too ([`Session::input_lock`]).
+    input_lock: InputLock,
 }
 
 /// "exit code N" or "killed by signal N" for a child's exit status.
@@ -152,6 +156,7 @@ impl EventListener for Listener {
             }
             Event::Exit => (self.notify)(Notice::Exited),
             // Replies the terminal must send back to the application (DSR, DA, …).
+            Event::PtyWrite(_) if tee::locked(&self.input_lock) => {}
             Event::PtyWrite(text) => match self.sender.get() {
                 Some(ReplySink::Pty(s)) => {
                     let _ = s.send(Msg::Input(Cow::Owned(text.into_bytes())));
@@ -214,20 +219,25 @@ pub struct Snapshot {
     pub alt_screen: bool,
 }
 
-/// Feeds the PTY tap's chunks to the OSC 7 watcher.
+/// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging).
 #[cfg(unix)]
-struct Osc7Observer(Osc7Watcher);
+struct PtyObserver {
+    osc7: Osc7Watcher,
+    tee: tee::TeeReader,
+}
 
 #[cfg(unix)]
-impl myxterm_pty_tap::Observer for Osc7Observer {
+impl myxterm_pty_tap::Observer for PtyObserver {
     fn observe(&mut self, bytes: &[u8]) {
-        self.0.observe(bytes);
+        self.tee.observe(bytes);
+        self.osc7.observe(bytes);
     }
 }
 
-/// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports are seen (`myxterm-pty-tap`).
+/// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports and the output tee see every chunk
+/// (`myxterm-pty-tap`).
 #[cfg(unix)]
-type LoopPty = myxterm_pty_tap::TapPty<Osc7Observer>;
+type LoopPty = myxterm_pty_tap::TapPty<PtyObserver>;
 #[cfg(not(unix))]
 type LoopPty = tty::Pty;
 
@@ -255,6 +265,9 @@ pub struct Session {
     cwd: Arc<CwdSlot>,
     /// The child's exit status, once it exited (PTY sessions).
     exit: Arc<Mutex<Option<String>>>,
+    /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
+    tee: Option<Arc<tee::Tee>>,
+    input_lock: InputLock,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -285,12 +298,14 @@ impl Session {
         let clipboard = Arc::new(Mutex::new(None));
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
+        let input_lock = InputLock::default();
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
             clipboard: clipboard.clone(),
             output: output_since_find.clone(),
             exit: exit.clone(),
+            input_lock: input_lock.clone(),
         };
 
         let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
@@ -326,11 +341,22 @@ impl Session {
         seed(&term, prelude);
         let cwd = CwdSlot::new();
         #[cfg(unix)]
+        let tee = Arc::new(tee::Tee::default());
+        #[cfg(unix)]
         let pty = {
             let notify = listener.notify.clone();
             let watcher = Osc7Watcher::new(cwd.clone(), Arc::new(move || notify(Notice::Cwd)));
-            myxterm_pty_tap::TapPty::new(pty, Osc7Observer(watcher))?
+            let observer = PtyObserver {
+                osc7: watcher,
+                tee: tee::TeeReader::new(tee.clone()),
+            };
+            myxterm_pty_tap::TapPty::new(pty, observer)?
         };
+        // Windows: the ConPTY reader can't be wrapped (see myxterm-pty-tap), so its output can't be observed yet.
+        #[cfg(unix)]
+        let tee = Some(tee);
+        #[cfg(not(unix))]
+        let tee = None;
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
@@ -344,6 +370,8 @@ impl Session {
             output_since_find,
             cwd,
             exit,
+            tee,
+            input_lock,
         })
     }
 
@@ -370,12 +398,14 @@ impl Session {
         let clipboard = Arc::new(Mutex::new(None));
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
+        let input_lock = InputLock::default();
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
             clipboard: clipboard.clone(),
             output: output_since_find.clone(),
             exit: exit.clone(),
+            input_lock: input_lock.clone(),
         };
         let config = Config {
             scrolling_history: SCROLLBACK_LINES,
@@ -386,7 +416,9 @@ impl Session {
         seed(&term, prelude);
         let (tx, rx) = std::sync::mpsc::sync_channel(INPUT_QUEUE);
         let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
-        let handle = stream::start(spec, term.clone(), listener, size, tx, rx)?;
+        let tee = Arc::new(tee::Tee::default());
+        let reader_tee = tee::TeeReader::new(tee.clone());
+        let handle = stream::start(spec, term.clone(), listener, size, tx, rx, reader_tee)?;
         Ok(Session {
             term,
             io: Io::Stream(handle),
@@ -396,17 +428,49 @@ impl Session {
             output_since_find,
             cwd: CwdSlot::new(),
             exit,
+            tee: Some(tee),
+            input_lock,
         })
     }
 
-    /// Writes user input (keystrokes, paste) to the child or stream.
+    /// Writes user input (keystrokes, paste) to the child or stream. Dropped while the input lock is set.
     pub fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) {
+        if tee::locked(&self.input_lock) {
+            return;
+        }
         match &self.io {
             Io::Pty { sender, .. } => {
                 let _ = sender.send(Msg::Input(bytes.into()));
             }
             Io::Stream(h) => h.write(bytes.into()),
         }
+    }
+
+    /// Installs (or with `None` removes) the observer of received output (session logging, TERM-014). It sees each
+    /// chunk the VT parser gets from the next chunk on; locally drawn status lines are not passed on. Never waits
+    /// for the I/O thread. `Unsupported` where output can't be observed yet (local shells on Windows).
+    pub fn set_output_sink(&self, sink: Option<OutputSink>) -> std::io::Result<()> {
+        match &self.tee {
+            Some(t) => {
+                t.set(sink);
+                Ok(())
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "output of local shells can't be logged on this platform yet",
+            )),
+        }
+    }
+
+    /// Whether [`Session::set_output_sink`] works for this session.
+    pub fn can_observe_output(&self) -> bool {
+        self.tee.is_some()
+    }
+
+    /// The session's input lock: while set, nothing reaches the child or stream (typed input, pastes and the
+    /// terminal's own replies alike).
+    pub fn input_lock(&self) -> InputLock {
+        self.input_lock.clone()
     }
 
     /// The OSC 7 report that arrived since the last call, if any (after a [`Notice::Cwd`]).
@@ -947,6 +1011,60 @@ mod tests {
             !snap.lines.iter().any(|l| l.text.contains("file://")),
             "OSC 7 is not printed"
         );
+    }
+
+    /// TERM-014 / REG-029: a password typed at a prompt that turned echo off never reaches the output tee (which is
+    /// all session logging sees); the prompt and what follows do.
+    #[test]
+    fn a_no_echo_password_never_reaches_the_output_tee() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "stty -echo; printf 'Password: '; read pw; stty echo; printf '\\ngot %s chars\\n' \"${#pw}\"; sleep 2"
+                    .into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let s2 = seen.clone();
+        s.set_output_sink(Some(Box::new(move |b: &[u8]| {
+            s2.lock().expect("seen").extend_from_slice(b)
+        })))
+        .expect("PTY output can be observed on Unix");
+        assert!(wait_for(&s, "Password:"));
+        s.write(b"hunter2-s3cret\r".to_vec());
+        assert!(wait_for(&s, "got 14 chars"));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline
+            && !String::from_utf8_lossy(&seen.lock().expect("seen")).contains("chars")
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let logged = String::from_utf8_lossy(&seen.lock().expect("seen")).into_owned();
+        assert!(logged.contains("got 14 chars"), "{logged:?}");
+        assert!(!logged.contains("hunter2"), "secret in the tee: {logged:?}");
+        assert!(!s.transcript().contains("hunter2"));
+    }
+
+    /// TERM-014 "lock input on failure": while the lock is set, typed bytes and pastes never reach the PTY.
+    #[test]
+    fn the_input_lock_keeps_every_byte_from_the_pty() {
+        let cmd = Command {
+            program: Some("/bin/cat".into()),
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        let lock = s.input_lock();
+        lock.store(true, Ordering::Release);
+        s.write(b"locked-typing\r".to_vec());
+        s.paste("locked-paste\n");
+        std::thread::sleep(Duration::from_millis(300));
+        lock.store(false, Ordering::Release);
+        s.write(b"unlocked\r".to_vec());
+        assert!(wait_for(&s, "unlocked"));
+        assert!(!s.transcript().contains("locked-"), "{}", s.transcript());
     }
 
     #[test]

@@ -346,6 +346,10 @@ pub struct Workspace {
     files_open: bool,
     /// "Open Files automatically" (files_auto).
     files_auto: bool,
+    /// Session logging preferences (TERM-014).
+    log_settings: crate::app_settings::LogSettings,
+    /// The Settings page's log folder and file name fields (created with the page).
+    log_inputs: Option<(Entity<TextInput>, Entity<TextInput>)>,
     store: Option<Store>,
     imported: Vec<Entry>,
     filter: String,
@@ -507,6 +511,8 @@ impl Workspace {
             sidebar_open: true,
             files_open: false,
             files_auto: settings.files_auto_open,
+            log_settings: settings.logging.clone(),
+            log_inputs: None,
             store,
             imported,
             filter: String::new(),
@@ -844,6 +850,7 @@ impl Workspace {
                 TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),
                 TerminalEvent::ReconnectRequested(req) => ws.reconnect_pane(view, req, cx),
                 TerminalEvent::DuplicateRequested => ws.duplicate_pane(view, window, cx),
+                TerminalEvent::Log(t) => ws.tell_log(t.clone(), cx),
             },
         );
         self._subs.push(sub);
@@ -851,6 +858,11 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let env = self.session_env(session.as_deref());
         view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
+        // TERM-014: "Log sessions" (or a policy for PROD) starts the pane's log at once. Demo mode never logs.
+        let forced = crate::session_log::LogPolicy::current().forces(prod);
+        if (self.log_settings.enabled || forced) && !self.demo {
+            self.start_pane_log(&view, session.as_deref(), forced, cx);
+        }
         if matches!(view.read(cx).identity(), Identity::Ssh(t) if !t.is_builtin()) {
             self.auto_files(&view, None, window, cx);
         }
@@ -2886,6 +2898,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
             .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
+            .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
             .on_action(
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
@@ -4569,6 +4582,56 @@ impl Workspace {
         false
     }
 
+    /// Starts the log of `view` with the current settings; a refusal is a warning banner.
+    fn start_pane_log(
+        &mut self,
+        view: &Entity<TerminalView>,
+        session: Option<&str>,
+        forced: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let entry = session.and_then(|id| self.entry_by_id(id)).cloned();
+        let settings = self.log_settings.clone();
+        let r = view.update(cx, |v, cx| {
+            let names = crate::session_log::names_for(v.identity(), entry.as_ref(), v.title());
+            v.start_logging(&settings, names, forced, cx)
+        });
+        if let Err(e) = r {
+            self.banner = Some(e);
+            cx.notify();
+        }
+    }
+
+    /// Pane → Start or stop logging, for the focused pane of the active tab.
+    fn toggle_logging(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            self.banner = Some("Open a terminal tab first, then start logging.".into());
+            cx.notify();
+            return;
+        };
+        let (view, session) = (t.pane().view.clone(), t.pane().session.clone());
+        if view.read(cx).log_state().is_some() {
+            if let Err(e) = view.update(cx, |v, cx| v.stop_logging(cx)) {
+                self.banner = Some(e);
+            } else {
+                self.info = Some("Logging stopped.".into());
+            }
+            cx.notify();
+            return;
+        }
+        let prod = self.session_is_prod(session.as_deref());
+        let forced = crate::session_log::LogPolicy::current().forces(prod);
+        self.start_pane_log(&view, session.as_deref(), forced, cx);
+    }
+
+    fn tell_log(&mut self, t: crate::session_log::Tell, cx: &mut Context<Self>) {
+        match t {
+            crate::session_log::Tell::Warn(m) => self.banner = Some(m),
+            crate::session_log::Tell::Info(m) => self.info = Some(m),
+        }
+        cx.notify();
+    }
+
     fn save_settings(&mut self) {
         let s = crate::app_settings::Settings {
             theme: self.theme_choice,
@@ -4576,6 +4639,7 @@ impl Workspace {
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
             recent: self.recent.clone(),
+            logging: self.log_settings.clone(),
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
@@ -4596,7 +4660,7 @@ impl Workspace {
                 Some("No dropped connection in this tab")
             }
             "a-split-r" | "a-split-d" | "a-find" | "a-clear" | "a-zoom-in" | "a-zoom-out"
-            | "a-zoom-0"
+            | "a-zoom-0" | "a-log"
                 if term.is_none() =>
             {
                 Some("Needs a terminal tab")
@@ -4627,6 +4691,8 @@ impl Workspace {
             "a-multi" => {
                 matches!(self.tabs.get(self.active), Some(Tab::Terminal(t)) if t.broadcast)
             }
+            "a-log" => matches!(self.tabs.get(self.active),
+                Some(Tab::Terminal(t)) if t.pane().view.read(cx).log_state().is_some()),
             "a-theme-system" => self.theme_choice == T::System,
             "a-theme-dark" => self.theme_choice == T::Dark,
             "a-theme-light" => self.theme_choice == T::Light,

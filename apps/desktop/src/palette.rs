@@ -299,6 +299,15 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘⌥I", "Ctrl+Shift+I"),
             ToggleMultiInput
         ),
+        // TERM-014: per pane; the strip shows LOG while it runs.
+        c!(
+            "a-log",
+            "Pane",
+            "file",
+            "Start or stop logging",
+            "",
+            ToggleLogging
+        ),
         c!(
             "a-next-tab",
             "Pane",
@@ -832,6 +841,16 @@ mod tests {
         ] {
             assert!(ids.contains(&id), "{id} missing from the command list");
         }
+    }
+
+    /// TERM-014: Start or stop logging is in the Pane menu (and so in the palette and the macOS menu bar).
+    #[test]
+    fn logging_is_a_pane_command() {
+        let cmds = commands();
+        let log = cmds.iter().find(|c| c.id == "a-log").expect("a-log");
+        assert_eq!(log.section, "Pane");
+        assert!(fuzzy_score("log", log.label).is_some());
+        assert!(fuzzy_score("stop logging", log.label).is_some());
     }
 
     #[test]
