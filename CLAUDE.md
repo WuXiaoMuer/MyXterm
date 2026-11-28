@@ -97,4 +97,4 @@ Dev host: MacBook Pro M1 Pro (8 CPU / 14 GPU cores), 16 GB, ~50 GB free disk, 12
 Homebrew rustup (+ x86_64-apple-darwin target), nextest/deny/audit/llvm-cov/hyperfine/just installed. Docker via colima (start it when needed).
 Details: `docs/ENVIRONMENT.md`, `docs/ACCESS_STATUS.md`.
 Windows/Linux verification only via GitHub Actions and Docker/VMs.
-GitHub: repo `adramelech/MyXterm` (PRIVATE, owner-chosen account `adramelech`), token has `repo` + `workflow` scopes.
+GitHub: repo `adramelech/MyXterm` (PUBLIC since 2026-11-28 at the owner's request, owner-chosen account `adramelech`; main is branch-protected), token has `repo` + `workflow` scopes.
