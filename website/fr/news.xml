@@ -5,9 +5,50 @@
   <id>tag:myxterm.org,2026:news-fr</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/fr/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news"/>
-  <updated>2026-11-28T00:00:00Z</updated>
+  <updated>2026-11-29T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes</title>
+    <id>tag:myxterm.org,2026-11-29:fr/news/rdp-clipboard-and-linux-packages</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>Texte et fichiers passent dans les deux sens entre votre ordinateur et un onglet RDP. Plus des corrections pour les paquets Linux et le thème High contrast.</summary>
+    <content type="html">&lt;p&gt;Ce travail est en relecture et en test ; il arrivera dans la prochaine préversion une fois les relectures terminées. D&#x27;abord les nouveautés, ensuite les corrections.&lt;/p&gt;
+&lt;h2 id=&quot;nouveautés&quot;&gt;Nouveautés&lt;/h2&gt;
+&lt;h3 id=&quot;copier-coller-du-texte-dans-les-onglets-rdp&quot;&gt;Copier-coller du texte dans les onglets RDP&lt;/h3&gt;
+&lt;p&gt;Le texte passe maintenant dans les deux sens entre votre ordinateur et la session distante (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/501154b&quot;&gt;501154b&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Copiez sur votre Mac ou PC, cliquez dans le bureau distant et collez. Sous macOS, &lt;strong&gt;⌘C, ⌘X et ⌘V&lt;/strong&gt; fonctionnent aussi dans la session distante ; ils sont envoyés comme Ctrl+C/X/V, comme le fait le client Mac de Microsoft.&lt;/li&gt;
+&lt;li&gt;Copiez dans la session distante et collez sur votre ordinateur.&lt;/li&gt;
+&lt;li&gt;Votre texte ne part que lorsque le distant le demande pendant que cet onglet a votre clavier ; jusqu&#x27;à 1 Mo, jamais tronqué.&lt;/li&gt;
+&lt;li&gt;Un distant qui copie quelque chose de lui-même ne peut pas remplacer votre presse-papiers : le texte n&#x27;y arrive que juste après votre travail dans l&#x27;onglet. Sinon, &lt;strong&gt;Copy remote text&lt;/strong&gt; apparaît dans la bande de l&#x27;onglet.&lt;/li&gt;
+&lt;li&gt;Sur les hôtes de production (PROD), votre texte ne part qu&#x27;au collage, et coller plusieurs lignes demande un second appui.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vérifié à la main avec Windows Server 2022.&lt;/p&gt;
+&lt;h3 id=&quot;copier-des-fichiers-vers-et-depuis-les-onglets-rdp&quot;&gt;Copier des fichiers vers et depuis les onglets RDP&lt;/h3&gt;
+&lt;p&gt;Les fichiers fonctionnent aussi, dans les deux sens (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e3b3dd9&quot;&gt;e3b3dd9&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Depuis votre ordinateur :&lt;/strong&gt; copiez des fichiers dans le Finder ou l&#x27;Explorateur et appuyez sur ⌘V ou Ctrl+V dans un dossier distant. Vous pouvez aussi déposer des fichiers sur le bureau distant ou utiliser &lt;strong&gt;Send files…&lt;/strong&gt;. Quand vous quittez l&#x27;onglet, les fichiers sont retirés du presse-papiers distant.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Depuis le distant :&lt;/strong&gt; copiez-y des fichiers ; les petites copies (jusqu&#x27;à 256 Mo et 200 fichiers) arrivent dans votre presse-papiers, prêtes à coller dans le Finder ou l&#x27;Explorateur. Les plus grosses attendent &lt;strong&gt;Copy to clipboard&lt;/strong&gt; ou &lt;strong&gt;Save remote files…&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;Rien n&#x27;est jamais écrasé : un fichier qui existe déjà reçoit un nouveau nom, comme « report (1).pdf ». Les noms dangereux sont ignorés et listés. Les fichiers enregistrés sont marqués comme téléchargés, comme le ferait un navigateur.&lt;/li&gt;
+&lt;li&gt;Pas pour les hôtes PROD. Les dossiers ne sont pas encore copiés.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vérifié avec Windows Server 2022 : deux fichiers dans chaque sens sont arrivés octet pour octet.&lt;/p&gt;
+&lt;h3 id=&quot;rdp-dans-un-onglet-depuis-les-paquets-linux&quot;&gt;RDP dans un onglet depuis les paquets Linux&lt;/h3&gt;
+&lt;p&gt;Les paquets &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt; et AppImage incluent désormais l&#x27;assistant RDP, donc RDP dans un onglet fonctionne dès l&#x27;installation (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/65b0e65&quot;&gt;65b0e65&lt;/a&gt;). Sur un ordinateur sans client RDP à lui (ni Remmina ni FreeRDP), les sessions RDP s&#x27;ouvrent dans un onglet MyXterm au lieu d&#x27;afficher une erreur (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/1a71b27&quot;&gt;1a71b27&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Paquets Linux sur des systèmes plus anciens.&lt;/strong&gt; Le &lt;code&gt;.rpm&lt;/code&gt; ne s&#x27;installait pas sur Rocky Linux 9, car le programme demandait une bibliothèque C plus récente que celle de RHEL 9, Debian 12 ou Ubuntu 22.04. Il est maintenant compilé pour ces systèmes et les suivants, et la compilation le vérifie (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/388e297&quot;&gt;388e297&lt;/a&gt;). Vérifié sur Rocky Linux 9.9 : il s&#x27;installe et démarre.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;L&#x27;archive Linux portable sur un bureau Ubuntu tout neuf.&lt;/strong&gt; Le &lt;code&gt;.tar.gz&lt;/code&gt; ne démarrait pas, car il manque deux petites bibliothèques de clavier dans une installation Ubuntu normale. L&#x27;archive et l&#x27;AppImage les embarquent désormais (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e2d7a8a&quot;&gt;e2d7a8a&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Texte blanc dans le thème High contrast.&lt;/strong&gt; Le texte du terminal en blanc pur était dessiné en noir sur noir, si bien que les commandes et presque toute la sortie disparaissaient. Trouvé sous Linux ; tous les systèmes étaient touchés (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/c1e37f6&quot;&gt;c1e37f6&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deux corrections du presse-papiers trouvées pendant les tests :&lt;/strong&gt; une note « files on the remote clipboard » restée périmée, et Save qui interrompait une copie vers le presse-papiers encore en cours (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/0ee3695&quot;&gt;0ee3695&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;p&gt;Copier des fichiers depuis une session Windows et les coller dans le Finder, copier-coller avec des serveurs xrdp et GNOME, enregistrer sur des clés USB en FAT ou exFAT, et les très grosses copies.&lt;/p&gt;
+&lt;p&gt;Vous avez essayé ? Dites-nous ce qui a marché dans une &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>RDP dans un onglet : la première version expérimentale</title>
     <id>tag:myxterm.org,2026-11-28:fr/news/rdp-in-a-tab</id>

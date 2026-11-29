@@ -121,9 +121,17 @@ class NewsBuild(unittest.TestCase):
     def test_two_posts_on_2026_12_08(self):
         self.build("2026-12-08")
         pages = sorted(p.name for p in (self.site / "news").glob("*"))
-        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html", "rdp-in-a-tab.html"])
+        self.assertEqual(
+            pages,
+            [
+                "hosts-page-and-sessions-tree.html",
+                "production-safety.html",
+                "rdp-clipboard-and-linux-packages.html",
+                "rdp-in-a-tab.html",
+            ],
+        )
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 3)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 4)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -132,12 +140,13 @@ class NewsBuild(unittest.TestCase):
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
                           "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree",
+                          "tag:myxterm.org,2026-11-29:news/rdp-clipboard-and-linux-packages",
                           "tag:myxterm.org,2026-11-28:news/rdp-in-a-tab"])
         self.assertTrue(ids[0].endswith("news/production-safety"), "posts come first in the feed")
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        posts = ["production-safety", "hosts-page-and-sessions-tree", "rdp-in-a-tab"]
+        posts = ["production-safety", "hosts-page-and-sessions-tree", "rdp-clipboard-and-linux-packages", "rdp-in-a-tab"]
         langs = sorted(l.folder for l in news.news_languages() if l.indexable)
         self.assertIn("ru", langs)
         self.assertEqual([l for l in locs if "/news/" in l],
@@ -160,9 +169,9 @@ class NewsBuild(unittest.TestCase):
         self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
         self.assertNotIn('class="en-mark"', ru)
         index = (self.site / "ru/news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 3)
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 4)
         feed = ET.parse(self.site / "ru/news.xml").getroot()
-        self.assertEqual(len(feed.findall("a:entry", ns)), 3)
+        self.assertEqual(len(feed.findall("a:entry", ns)), 4)
         self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
         check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))
