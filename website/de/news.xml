@@ -5,9 +5,50 @@
   <id>tag:myxterm.org,2026:news-de</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/de/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/de/news"/>
-  <updated>2026-11-28T00:00:00Z</updated>
+  <updated>2026-11-29T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Kopieren und Einfügen in RDP-Tabs und Linux-Pakete für mehr Systeme</title>
+    <id>tag:myxterm.org,2026-11-29:de/news/rdp-clipboard-and-linux-packages</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/rdp-clipboard-and-linux-packages"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>Text und Dateien gehen jetzt in beide Richtungen zwischen Ihrem Rechner und einem RDP-Tab. Dazu Korrekturen für Linux-Pakete und das High-contrast-Design.</summary>
+    <content type="html">&lt;p&gt;Diese Arbeit ist in Prüfung und im Test; sie kommt in die nächste Vorschau-Version, sobald die Prüfungen durch sind. Zuerst das Neue, dann die Korrekturen.&lt;/p&gt;
+&lt;h2 id=&quot;neu&quot;&gt;Neu&lt;/h2&gt;
+&lt;h3 id=&quot;text-kopieren-und-einfügen-in-rdp-tabs&quot;&gt;Text kopieren und einfügen in RDP-Tabs&lt;/h3&gt;
+&lt;p&gt;Text geht jetzt in beide Richtungen zwischen Ihrem Rechner und der entfernten Sitzung (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/501154b&quot;&gt;501154b&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Auf dem Mac oder PC kopieren, in den entfernten Desktop klicken und einfügen. Unter macOS funktionieren &lt;strong&gt;⌘C, ⌘X und ⌘V&lt;/strong&gt; auch in der entfernten Sitzung; sie werden als Strg+C/X/V gesendet, wie es Microsofts eigener Mac-Client tut.&lt;/li&gt;
+&lt;li&gt;In der entfernten Sitzung kopieren und auf Ihrem Rechner einfügen.&lt;/li&gt;
+&lt;li&gt;Ihr Text geht nur hinüber, wenn die Gegenseite ihn anfordert, während der Tab Ihre Tastatur hat; bis 1 MB, nie abgeschnitten.&lt;/li&gt;
+&lt;li&gt;Eine Gegenseite, die von sich aus etwas kopiert, kann Ihre Zwischenablage nicht ersetzen: Text kommt dort nur direkt nach Ihrer Arbeit im Tab an. Sonst erscheint &lt;strong&gt;Copy remote text&lt;/strong&gt; in der Leiste des Tabs.&lt;/li&gt;
+&lt;li&gt;Bei Produktions-Hosts (PROD) geht Ihr Text nur beim Einfügen hinüber, und mehrzeiliges Einfügen braucht einen zweiten Druck.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Von Hand gegen Windows Server 2022 geprüft.&lt;/p&gt;
+&lt;h3 id=&quot;dateien-in-rdp-tabs-und-aus-ihnen-kopieren&quot;&gt;Dateien in RDP-Tabs und aus ihnen kopieren&lt;/h3&gt;
+&lt;p&gt;Auch Dateien funktionieren, in beide Richtungen (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e3b3dd9&quot;&gt;e3b3dd9&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Von Ihrem Rechner:&lt;/strong&gt; Dateien im Finder oder Explorer kopieren und in einem entfernten Ordner ⌘V oder Strg+V drücken. Sie können Dateien auch auf den entfernten Desktop ziehen oder &lt;strong&gt;Send files…&lt;/strong&gt; nutzen. Verlassen Sie den Tab, werden die Dateien aus der entfernten Zwischenablage genommen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Von der Gegenseite:&lt;/strong&gt; Dateien dort kopieren; kleine Kopien (bis 256 MB und 200 Dateien) landen in Ihrer Zwischenablage, bereit zum Einfügen im Finder oder Explorer. Größere warten auf &lt;strong&gt;Copy to clipboard&lt;/strong&gt; oder &lt;strong&gt;Save remote files…&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;Nichts wird überschrieben: Eine Datei, die es schon gibt, bekommt einen neuen Namen wie „report (1).pdf&quot;. Gefährliche Namen werden übersprungen und aufgelistet. Gespeicherte Dateien werden wie bei einem Browser als heruntergeladen markiert.&lt;/li&gt;
+&lt;li&gt;Nicht für PROD-Hosts. Ordner werden noch nicht kopiert.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Gegen Windows Server 2022 geprüft: je zwei Dateien kamen in jede Richtung Byte für Byte an.&lt;/p&gt;
+&lt;h3 id=&quot;rdp-im-tab-aus-den-linux-paketen&quot;&gt;RDP im Tab aus den Linux-Paketen&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt; und AppImage enthalten jetzt den RDP-Helfer, sodass RDP im Tab gleich nach der Installation funktioniert (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/65b0e65&quot;&gt;65b0e65&lt;/a&gt;). Auf einem Rechner ohne eigenen RDP-Client (ohne Remmina oder FreeRDP) öffnen sich RDP-Sitzungen in einem MyXterm-Tab statt mit einer Fehlermeldung (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/1a71b27&quot;&gt;1a71b27&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;behoben&quot;&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Linux-Pakete auf älteren Systemen.&lt;/strong&gt; Das &lt;code&gt;.rpm&lt;/code&gt; ließ sich auf Rocky Linux 9 nicht installieren, weil das Programm eine neuere C-Bibliothek brauchte, als RHEL 9, Debian 12 oder Ubuntu 22.04 haben. Es wird jetzt für diese Systeme und neuere gebaut, und der Build prüft das (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/388e297&quot;&gt;388e297&lt;/a&gt;). Auf Rocky Linux 9.9 geprüft: Es installiert sich und startet.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Das portable Linux-Archiv auf einem frischen Ubuntu-Desktop.&lt;/strong&gt; Das &lt;code&gt;.tar.gz&lt;/code&gt; startete nicht, weil einer normalen Ubuntu-Installation zwei kleine Tastatur-Bibliotheken fehlen. Archiv und AppImage bringen sie jetzt mit (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e2d7a8a&quot;&gt;e2d7a8a&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Weißer Text im High-contrast-Design.&lt;/strong&gt; Reinweißer Terminaltext wurde schwarz auf schwarz gezeichnet, sodass Befehle und die meiste Ausgabe verschwanden. Unter Linux gefunden; betroffen waren alle Systeme (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/c1e37f6&quot;&gt;c1e37f6&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Zwei Zwischenablage-Korrekturen aus dem Test:&lt;/strong&gt; ein veralteter Hinweis „files on the remote clipboard&quot; und Save, das eine noch laufende Kopie in die Zwischenablage abbrach (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/0ee3695&quot;&gt;0ee3695&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;noch-nicht-geprüft&quot;&gt;Noch nicht geprüft&lt;/h2&gt;
+&lt;p&gt;Dateien aus einer Windows-Sitzung kopieren und im Finder einfügen, Kopieren und Einfügen mit xrdp- und GNOME-Servern, Speichern auf USB-Sticks mit FAT oder exFAT und sehr große Kopien.&lt;/p&gt;
+&lt;p&gt;Ausprobiert? Sagen Sie uns in einem &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;Issue&lt;/a&gt;, was funktioniert hat.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>RDP im Tab: der erste experimentelle Build</title>
     <id>tag:myxterm.org,2026-11-28:de/news/rdp-in-a-tab</id>
