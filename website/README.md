@@ -1,7 +1,7 @@
 # MyXterm website (myxterm.org)
 
-Plain static HTML and CSS with two small vanilla scripts. No framework, no external fonts, CDNs, trackers or
-analytics. Everything the site serves is in this folder; the helper scripts that regenerate parts of it live in
+Plain static HTML and CSS with a few small vanilla scripts. No framework, no external fonts or CDNs; the only
+third-party scripts are Google Tag Manager and Google Analytics (see "Analytics"). Everything the site serves is in this folder; the helper scripts that regenerate parts of it live in
 `scripts/website/` (outside the deployed folder). The only build step renders the scheduled news posts that are
 due (see "Scheduled news"); with no post due it changes nothing.
 
@@ -365,10 +365,10 @@ When a page's content changes, update its "Last updated" date (and `dateModified
 
 ## Privacy and security
 
-- No cookies, no analytics, no third-party fonts or scripts. The only cross-origin request is the browser's call to
-  `api.github.com` on `/download` and `/releases` (explained on `/privacy`).
-- `_headers` sets a CSP of `default-src 'none'` with `self` for scripts, styles, images and fonts and
-  `connect-src https://api.github.com`, plus `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`.
+- No third-party fonts. Cross-origin requests: Google Tag Manager and Google Analytics (see "Analytics") and the
+  browser's call to `api.github.com` on `/download` and `/releases` (both explained on `/privacy`).
+- `_headers` sets a CSP of `default-src 'none'` with `self` for scripts, styles, images and fonts,
+  `www.googletagmanager.com` for scripts, Google Analytics hosts for beacons and `api.github.com`, plus `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`.
   No inline scripts or styles (the JSON-LD blocks are non-executable data).
 - Release data is inserted with `textContent` only.
 - Platform icons on the download buttons and cards are inline SVG (`fill="currentColor"`, `aria-hidden`), no
@@ -377,10 +377,24 @@ When a page's content changes, update its "Last updated" date (and `dateModified
   for this site, not the Microsoft logo. Every footer carries the Apple/Microsoft/Linus Torvalds trademark line.
 
 ## Analytics
-Google Analytics 4 (measurement ID `G-H48F0XMTFN`, property "myxterm.org") is optional for visitors:
-`assets/analytics.js` shows a consent banner and loads Google's script only after "Accept". The choice is stored in
-localStorage (`myxterm-analytics`), Global Privacy Control counts as "Decline", "Decline" removes the `_ga*` cookies,
-and Google signals and ad personalisation are off. Every page includes `/assets/analytics.js` (news posts get it
-from the template in `scripts/website/news.py`). The CSP in `_headers` allows only `www.googletagmanager.com` for
-scripts and `*.google-analytics.com`, `*.analytics.google.com` for beacons. If the wording on `/privacy` and in the
-footers changes, keep it true to what the script does.
+Every page loads Google Tag Manager (container `GTM-TGWDWL9G`) and Google Analytics 4 (measurement ID `G-H48F0XMTFN`,
+property "myxterm.org") for every visitor, with no consent banner (owner decision, 2026-11-29). Each page's `<head>`
+starts with:
+
+```html
+<script src="/assets/consent-default.js"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+```
+
+- `assets/consent-default.js` (synchronous, before the GTM tag; the CSP allows no inline scripts, so the dataLayer
+  setup of Google's inline snippet lives here) sets Google consent mode: `analytics_storage` granted, every ad signal
+  (`ad_storage`, `ad_user_data`, `ad_personalization`) denied, `ads_data_redaction` on, `url_passthrough` off, and
+  pushes the `gtm.start` event. Global Privacy Control or a stored opt-out (localStorage `myxterm-analytics` =
+  `denied`) denies `analytics_storage` and sets `window["ga-disable-G-H48F0XMTFN"]`.
+- `assets/analytics.js` (deferred) loads `gtag.js` for `G-H48F0XMTFN` unless GPC or opt-out, with Google signals and
+  ad personalisation off, and fills the `[data-analytics-control]` opt-out button on `/privacy#analytics`. Opting out
+  removes the `_ga*` cookies and reloads.
+- The GTM `<noscript><iframe>` fallback is left out (the CSP has no frames), and GTM "Custom HTML" tags are blocked by
+  the CSP. Don't add a second Google tag for `G-H48F0XMTFN` inside the container: page views would be counted twice.
+- News posts get both tags from the template in `scripts/website/news.py`; `i18n.py build` copies the head to every
+  translated page. If the wording on `/privacy` or in the footers changes, keep it true to what the scripts do.

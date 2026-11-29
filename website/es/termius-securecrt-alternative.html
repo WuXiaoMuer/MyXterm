@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Alternativa a Termius y SecureCRT, código abierto | MyXterm</title>
   <meta data-i18n="fact" name="description" content="MyXterm, gestor SSH gratuito y de código abierto, frente a Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY y Tabby, con fuentes y fechas.">
   <meta name="color-scheme" content="dark light">
@@ -41,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://myxterm.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Alternativa a Termius, SecureCRT y Royal TS", "item": "https://myxterm.org/es/termius-securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Es MyXterm una alternativa gratuita a Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Para SSH y SFTP en el escritorio, sí: MyXterm es gratuito para todos bajo Apache-2.0, sin cuenta y sin plan de pago. No tiene aplicaciones móviles ni sincronización entre dispositivos, y está en fase prealfa, así que hoy Termius está más acabado."}}, {"@type": "Question", "name": "¿Puede MyXterm importar mis sesiones de SecureCRT o PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Importa sesiones de SecureCRT desde una exportación XML o la carpeta Config, y sesiones de PuTTY desde una exportación .reg o la carpeta ~/.putty/sessions, con sus carpetas. Las contraseñas guardadas nunca se leen; los secretos se vuelven a añadir y van al llavero del sistema operativo."}}, {"@type": "Question", "name": "¿Sustituye MyXterm a Royal TS o a Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Todavía no para un trabajo centrado en el escritorio remoto. MyXterm guarda las sesiones RDP y VNC en el mismo árbol, pero las abre en el cliente del sistema; hay previsto un visor integrado. No permite compartir con un equipo. La importación desde Royal TS está prevista."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Consentimiento de analítica", "consent_text": "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte.", "consent_privacy": "Privacidad", "consent_privacy_href": "/es/privacy#analytics", "consent_accept": "Aceptar", "consent_decline": "Rechazar"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics está activado en este navegador.", "analytics_off": "La analítica está desactivada: Google Analytics no se ejecuta en este navegador.", "analytics_gpc": "El navegador envía Global Privacy Control, así que Google Analytics está desactivado.", "analytics_opt_out": "Desactivar la analítica", "analytics_opt_in": "Volver a activar la analítica"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -194,7 +196,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
       <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
     </div>

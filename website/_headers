@@ -1,7 +1,10 @@
 # Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
 # Cross-origin requests: the Releases API call made by assets/releases.js (/download, /download-windows,
-# /download-macos, /download-linux, /releases) to api.github.com, and Google Analytics (googletagmanager.com,
-# google-analytics.com), which assets/analytics.js loads only after the visitor accepts it.
+# /download-macos, /download-linux, /releases) to api.github.com, and Google: every page's literal Google Tag Manager
+# tag (www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G) and the Google Analytics script that assets/analytics.js loads
+# (gtag.js, beacons to *.google-analytics.com / *.analytics.google.com) unless the visitor opted out or sends GPC.
+# The dataLayer setup of Google's inline snippet is in assets/consent-default.js. GTM "Custom HTML" tags and the
+# <noscript><iframe> fallback are blocked by this policy on purpose (no 'unsafe-inline', no 'unsafe-eval', no frames).
 # JSON-LD blocks (<script type="application/ld+json">) and the UI strings of translated pages
 # (<script type="application/json" id="ui-strings">) are data, not executed; no inline scripts are allowed.
 
@@ -26,6 +29,12 @@
   Cache-Control: no-cache
 
 /assets/lightbox.js
+  Cache-Control: no-cache
+
+/assets/analytics.js
+  Cache-Control: no-cache
+
+/assets/consent-default.js
   Cache-Control: no-cache
 
 # Images may be cached for an hour.
