@@ -146,6 +146,146 @@ pub fn mark_downloaded(path: &Path) {
     let _ = path;
 }
 
+/// Remote files copied with ⌘C/Ctrl+C in the tab are downloaded for the local clipboard only up to this total;
+/// larger copies use "Save remote files…" (the download is the user's own act, but still bounded).
+pub const AUTO_COPY_MAX_BYTES: u64 = 2 << 30;
+
+/// Where files copied from a remote wait to be pasted locally: `<cache>/rdp-clipboard`, private to the user.
+pub fn staging_root() -> Option<PathBuf> {
+    myxterm_paths::cache_dir().map(|c| c.join("rdp-clipboard"))
+}
+
+/// Whether `p` is a staged copy (so a paste back into the remote never re-offers what came from it).
+pub fn is_staged(p: &Path) -> bool {
+    staging_root().is_some_and(|r| p.starts_with(r))
+}
+
+/// A fresh private folder for one copy. Earlier copies are removed (only one copy is ever on the clipboard).
+pub fn new_staging_dir() -> std::io::Result<PathBuf> {
+    let root = staging_root().ok_or_else(|| std::io::Error::other("no cache folder"))?;
+    if let Ok(entries) = std::fs::read_dir(&root) {
+        for e in entries.flatten() {
+            if e.file_type().is_ok_and(|t| t.is_dir() && !t.is_symlink()) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+    let dir = root.join(random_hex());
+    let mut b = std::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(&dir)?;
+    Ok(dir)
+}
+
+/// Puts files on the OS clipboard as files (Finder, Explorer and Files can paste them). GPUI writes text only, so
+/// the OS's own tool does it, with the paths as plain arguments or a list file, never through a shell.
+pub fn put_files_on_clipboard(paths: &[PathBuf]) -> Result<(), String> {
+    if paths.is_empty() {
+        return Err("no files".into());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        const SCRIPT: &str = "function run(argv) { ObjC.import('AppKit'); \
+            var pb = $.NSPasteboard.generalPasteboard; pb.clearContents; \
+            var a = $.NSMutableArray.alloc.init; \
+            for (var i = 0; i < argv.length; i++) { a.addObject($.NSURL.fileURLWithPath(argv[i])); } \
+            return pb.writeObjects(a) ? 'ok' : 'failed'; }";
+        let out = std::process::Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", SCRIPT])
+            .args(paths)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .map_err(|e| e.to_string())?;
+        if String::from_utf8_lossy(&out.stdout).trim() == "ok" {
+            Ok(())
+        } else {
+            Err("macOS refused the clipboard update".into())
+        }
+    }
+    #[cfg(windows)]
+    {
+        // The list goes in a file beside the copies; the script names it through an environment variable.
+        let list = paths[0]
+            .parent()
+            .ok_or("no folder")?
+            .join(".clipboard-list.txt");
+        let text: String = paths
+            .iter()
+            .map(|p| format!("{}\r\n", p.display()))
+            .collect();
+        std::fs::write(&list, text).map_err(|e| e.to_string())?;
+        let status = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Set-Clipboard -LiteralPath (Get-Content -LiteralPath $env:MYXTERM_CLIP_LIST -Encoding UTF8)",
+            ])
+            .env("MYXTERM_CLIP_LIST", &list)
+            .stdin(std::process::Stdio::null())
+            .status()
+            .map_err(|e| e.to_string());
+        let _ = std::fs::remove_file(&list);
+        match status? {
+            s if s.success() => Ok(()),
+            _ => Err("Windows refused the clipboard update".into()),
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        // GNOME Files / Nautilus format; KDE and others read text/uri-list. Best effort (not verified).
+        let uris: Vec<String> = paths.iter().map(|p| file_uri(p)).collect();
+        let body = format!("copy\n{}", uris.join("\n"));
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+        let mut cmd = if wayland {
+            let mut c = std::process::Command::new("wl-copy");
+            c.args(["--type", "x-special/gnome-copied-files"]);
+            c
+        } else {
+            let mut c = std::process::Command::new("xclip");
+            c.args([
+                "-selection",
+                "clipboard",
+                "-t",
+                "x-special/gnome-copied-files",
+            ]);
+            c
+        };
+        let mut child = cmd
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|_| {
+                "needs wl-copy (Wayland) or xclip (X11) to put files on the clipboard".to_string()
+            })?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin
+                .write_all(body.as_bytes())
+                .map_err(|e| e.to_string())?;
+        }
+        // xclip and wl-copy stay to serve the clipboard; don't wait for them.
+        Ok(())
+    }
+}
+
+/// `file://` URI with percent-encoding (Linux clipboard formats).
+#[cfg(not(any(target_os = "macos", windows)))]
+fn file_uri(p: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    let mut out = String::from("file://");
+    for &b in p.as_os_str().as_bytes() {
+        if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 /// One remote file to save.
 #[derive(Debug, Clone)]
 pub struct Planned {

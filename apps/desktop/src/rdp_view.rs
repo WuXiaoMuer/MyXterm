@@ -90,17 +90,35 @@ fn remote_copy(captured: bool, since_input: Option<Duration>) -> RemoteCopy {
     }
 }
 
-/// File paths on the OS clipboard (files copied in Finder or Explorer), if any.
+/// File paths on the OS clipboard (files copied in Finder or Explorer), if any. Copies that came from a remote
+/// (the staging folder) don't count: they are never offered back (RDP_CLIPBOARD_R1 B6, for files).
 fn clipboard_paths(cx: &mut gpui::App) -> Option<Vec<PathBuf>> {
     cx.read_from_clipboard()?
         .entries()
         .iter()
         .find_map(|e| match e {
-            gpui::ClipboardEntry::ExternalPaths(p) if !p.paths().is_empty() => {
-                Some(p.paths().to_vec())
+            gpui::ClipboardEntry::ExternalPaths(p) => {
+                let own: Vec<PathBuf> = p
+                    .paths()
+                    .iter()
+                    .filter(|p| !crate::rdp_files::is_staged(p))
+                    .cloned()
+                    .collect();
+                (!own.is_empty()).then_some(own)
             }
             _ => None,
         })
+}
+
+/// "3.2 GB", "740 MB" for notices.
+fn human_size(bytes: u64) -> String {
+    const GB: u64 = 1 << 30;
+    const MB: u64 = 1 << 20;
+    if bytes >= GB {
+        format!("{:.1} GB", bytes as f64 / GB as f64)
+    } else {
+        format!("{} MB", bytes.div_ceil(MB))
+    }
 }
 
 /// "Skipped: a (why), b (why)…" for the strip notice.
@@ -615,6 +633,8 @@ pub struct RdpView {
     dl_asked: u32,
     /// Cancel asked while a piece was being written.
     dl_cancel: bool,
+    /// The save in progress is a copy for the local clipboard (into the staging folder), not a Save into a folder.
+    dl_clipboard: bool,
     /// Local files on the remote clipboard.
     offer: Option<Offer>,
     offers: u32,
@@ -761,6 +781,7 @@ impl RdpView {
             saving: None,
             dl_asked: 0,
             dl_cancel: false,
+            dl_clipboard: false,
             offer: None,
             offers: 0,
             offer_notice: None,
@@ -1046,6 +1067,55 @@ impl RdpView {
         .detach();
     }
 
+    /// Downloads the remote's copied files into a private staging folder and puts them on the local clipboard, so
+    /// ⌘V / Ctrl+V in Finder or Explorer pastes them. Bounded by [`crate::rdp_files::AUTO_COPY_MAX_BYTES`].
+    fn copy_remote_files(&mut self, list: u32, files: &[RemoteFile], cx: &mut Context<Self>) {
+        if self.saving.is_some() {
+            return;
+        }
+        let plan = crate::rdp_files::plan(files);
+        let total: u64 = plan.files.iter().map(|f| f.size).sum();
+        if plan.files.is_empty() {
+            return; // "Save remote files…" explains what was skipped
+        }
+        if total > crate::rdp_files::AUTO_COPY_MAX_BYTES {
+            self.notice = Some((
+                format!(
+                    "The remote copied {} of files: too much to put on the clipboard. Use \u{201c}Save remote files\u{2026}\u{201d}.",
+                    human_size(total)
+                ),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        self.saving = Some((0, total));
+        self.dl_clipboard = true;
+        self.dl_cancel = false;
+        let task = cx.background_spawn(async move { crate::rdp_files::new_staging_dir() });
+        cx.spawn(async move |this, cx| {
+            let dir = task.await;
+            let _ = this.update(cx, |v, cx| match dir {
+                Ok(dir) if v.remote_files.as_ref().map(|r| r.0) == Some(list) && !v.dl_cancel => {
+                    let d = Download::new(list, dir, plan);
+                    v.download_advance(d, None, cx);
+                }
+                Ok(_) => {
+                    v.saving = None;
+                    v.dl_clipboard = false;
+                    cx.notify();
+                }
+                Err(e) => {
+                    v.saving = None;
+                    v.dl_clipboard = false;
+                    v.notice = Some((format!("Couldn't copy the files: {e}."), true));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     fn start_download(
         &mut self,
         list: u32,
@@ -1053,6 +1123,7 @@ impl RdpView {
         dir: PathBuf,
         cx: &mut Context<Self>,
     ) {
+        self.dl_clipboard = false;
         if self.remote_files.as_ref().map(|r| r.0) != Some(list) || self.saving.is_some() {
             self.notice = Some((
                 "The remote's clipboard changed: copy the files there again.".into(),
@@ -1144,6 +1215,43 @@ impl RdpView {
     fn finish_download(&mut self, d: Download, stopped: bool, cx: &mut Context<Self>) {
         self.saving = None;
         self.download = None;
+        if std::mem::take(&mut self.dl_clipboard)
+            && !stopped
+            && d.failed.is_empty()
+            && !d.saved.is_empty()
+        {
+            let paths = d.saved.clone();
+            let n = paths.len();
+            let skipped = skipped_text(&d.skipped);
+            let task = cx
+                .background_spawn(async move { crate::rdp_files::put_files_on_clipboard(&paths) });
+            cx.spawn(async move |this, cx| {
+                let result = task.await;
+                let _ = this.update(cx, |v, cx| {
+                    v.notice = Some(match result {
+                        Ok(()) => (
+                            format!(
+                                "{n} file{} on your clipboard: paste {} in {} ({}). {skipped}",
+                                if n == 1 { "" } else { "s" },
+                                if n == 1 { "it" } else { "them" },
+                                if cfg!(target_os = "macos") { "Finder" } else { "a folder" },
+                                if cfg!(target_os = "macos") { "\u{2318}V" } else { "Ctrl+V" },
+                            )
+                            .trim_end()
+                            .to_string(),
+                            !skipped.is_empty(),
+                        ),
+                        Err(e) => (
+                            format!("Couldn't put the files on the clipboard: {e}. Use \u{201c}Save remote files\u{2026}\u{201d}."),
+                            true,
+                        ),
+                    });
+                    cx.notify();
+                });
+            })
+            .detach();
+            return;
+        }
         let n = d.saved.len();
         let mut text = format!(
             "{}Saved {n} file{} to {}.",
@@ -1877,7 +1985,15 @@ impl RdpView {
                 Update::Event(Event::RemoteFiles { list, files }) => {
                     self.remote_took_clipboard();
                     if self.clip_files {
-                        self.remote_files = Some((list, files));
+                        // Right after your own copy in this tab, the files come to your clipboard; otherwise
+                        // (or when too large) they wait for "Save remote files…".
+                        let yours =
+                            remote_copy(self.captured, self.last_input.map(|t| t.elapsed()))
+                                == RemoteCopy::Write;
+                        self.remote_files = Some((list, files.clone()));
+                        if yours {
+                            self.copy_remote_files(list, &files, cx);
+                        }
                     }
                 }
                 Update::Event(Event::RemoteFilesRefused { count }) => {
@@ -2267,8 +2383,9 @@ impl RdpView {
                     })
                     .when_some(self.saving, |d, (done, total)| {
                         let pct = (done * 100).checked_div(total).unwrap_or(100).min(100);
+                        let verb = if self.dl_clipboard { "Copying" } else { "Saving" };
                         d.child(
-                            strip_button("rdp-cancel-save", format!("Saving {pct} % · Cancel"))
+                            strip_button("rdp-cancel-save", format!("{verb} {pct} % · Cancel"))
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_download(cx))),
                         )
                     })
