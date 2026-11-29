@@ -2116,7 +2116,7 @@ id = "SSH-106"
 name = "Per-session algorithm preference ordering (KEX, host-key, cipher, MAC) incl. post-quantum hybrids (mlkem768x25519-sha256, sntrup761x25519) and 'don't advertise known host-key algs'"
 area = "ssh"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
@@ -2128,7 +2128,7 @@ acceptance = '''
 Regression requirements: REG-031, REG-039, REG-055
 '''
 wave = 2
-notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred. | ARCH-001 (2026-11-27): narrowed. v1.0: sensible default order incl. library PQ KEX + per-host legacy opt-in (SSH-015). P1: sortable preference editor"
+notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred. | ARCH-001 (2026-11-27): narrowed. v1.0: sensible default order incl. library PQ KEX + per-host legacy opt-in (SSH-015). P1: sortable preference editor | 2026-11-29: post-quantum mlkem768x25519-sha256 leads the built-in engine's KEX list (test client::tests::post_quantum_key_exchange_is_offered_first); negotiated live with github.com (PUBLIC_INTEROP_2026-11-28) and OpenSSH 10.2 (lab probe). System-ssh engine follows the OS/user OpenSSH policy: macOS 26's built-in default puts ecdh-sha2-nistp256 first, so it negotiates NIST P-256 there; not overridden, because a command-line KexAlgorithms would also override the user's own ssh_config. Per-session algorithm order UI not built."
 
 [[feature]]
 id = "SSH-107"

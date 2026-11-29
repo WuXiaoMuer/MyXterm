@@ -42,7 +42,9 @@ fn kind_blurb(k: Kind) -> &'static str {
         Kind::Mosh => "SSH that survives roaming and sleep (needs mosh on both ends).",
         Kind::Telnet => "Plain-text terminal for legacy devices. Unencrypted.",
         Kind::Serial => "A console port on this computer (USB or built-in).",
-        Kind::Rdp => "Windows desktop, opened in the system RDP client.",
+        Kind::Rdp => {
+            "Remote desktop (Windows, xrdp, GNOME): in a MyXterm tab or the system RDP client, as set in \u{201c}Open in\u{201d} below."
+        }
         Kind::Vnc => "Remote screen, opened in the system VNC viewer.",
         Kind::Local => "A shell on this computer.",
     }

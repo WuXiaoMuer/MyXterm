@@ -152,6 +152,9 @@ pub enum Launch {
 pub struct TerminalView {
     session: Session,
     focus: FocusHandle,
+    /// When you last typed in this pane (not input mirrored from another pane): a remote program's clipboard write
+    /// (OSC 52) is applied only right after (TERM-020).
+    typed_at: Option<std::time::Instant>,
     palette: Palette,
     palette_theme: crate::theme::Theme,
     identity: Identity,
@@ -295,6 +298,7 @@ impl TerminalView {
         TerminalView {
             session,
             focus: cx.focus_handle(),
+            typed_at: None,
             palette: crate::theme::terminal_palette(),
             palette_theme: crate::theme::theme(),
             identity,
@@ -625,6 +629,7 @@ impl TerminalView {
         if self.broadcast {
             cx.emit(TerminalEvent::Input(bytes.clone()));
         }
+        self.typed_at = Some(std::time::Instant::now());
         self.session.write(bytes);
     }
 
@@ -672,8 +677,14 @@ impl TerminalView {
                 }
             }
         }
-        // OSC 52 clipboard writes from remote programs are dropped in v0.1 (never applied silently).
-        let _ = self.session.take_clipboard_request();
+        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only right after you typed
+        // in this pane, and only up to 1 MB, so a remote program can't replace your clipboard on its own. Reads are
+        // never answered (REG-014).
+        if let Some(text) = self.session.take_clipboard_request()
+            && osc52_allowed(self.typed_at.map(|t| t.elapsed()), text.len())
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        }
         cx.notify();
     }
 
@@ -806,6 +817,18 @@ impl TerminalView {
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         let (col, row) = self.cell_at(ev.position);
+        // ⌘-click (Ctrl-click on Windows/Linux) on a web address opens it in the browser (TERM-107).
+        if ev.modifiers.secondary(cx) && ev.click_count == 1 {
+            let snap = self.session.snapshot(&self.palette);
+            if let Some(url) = snap
+                .lines
+                .get(usize::from(row))
+                .and_then(|l| url_at(&l.text, usize::from(col)))
+            {
+                cx.open_url(&url);
+                return;
+            }
+        }
         let kind = match ev.click_count {
             2 => SelectKind::Word,
             n if n >= 3 => SelectKind::Line,
@@ -2087,8 +2110,114 @@ impl StripBand {
     }
 }
 
+/// The web address under display column `col` of a terminal line, if any: `http://` or `https://` only (never
+/// `file:`, `javascript:` or custom schemes), surrounding brackets, quotes and trailing punctuation trimmed, no
+/// control characters, at most 2048 characters (TERM-107).
+fn url_at(text: &str, col: usize) -> Option<String> {
+    // Display column → byte offset (wide characters take two columns).
+    let mut c = 0usize;
+    let mut at = None;
+    for (i, ch) in text.char_indices() {
+        let w = UnicodeWidthChar::width(ch).unwrap_or(0);
+        if col >= c && col < c + w.max(1) {
+            at = Some(i);
+            break;
+        }
+        c += w;
+    }
+    let at = at?;
+    let is_sep = |ch: char| ch.is_whitespace() || matches!(ch, '"' | '\'' | '<' | '>' | '`' | '|');
+    let start = text[..at].rfind(is_sep).map_or(0, |i| {
+        i + text[i..].chars().next().map_or(1, char::len_utf8)
+    });
+    let end = text[at..].find(is_sep).map_or(text.len(), |i| at + i);
+    let mut word = &text[start..end];
+    word = word.trim_start_matches(['(', '[', '{']);
+    // Trailing punctuation, and a closing bracket that has no opening one inside the address.
+    loop {
+        let trimmed = word.trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        let unbalanced = |open: char, close: char| {
+            trimmed.ends_with(close)
+                && trimmed.matches(open).count() < trimmed.matches(close).count()
+        };
+        let next = if unbalanced('(', ')') || unbalanced('[', ']') || unbalanced('{', '}') {
+            &trimmed[..trimmed.len() - 1]
+        } else {
+            trimmed
+        };
+        if next.len() == word.len() {
+            break;
+        }
+        word = next;
+    }
+    let lower = word.to_ascii_lowercase();
+    let scheme_ok = lower.starts_with("https://") || lower.starts_with("http://");
+    let rest = word.split_once("://").map_or("", |(_, r)| r);
+    if !scheme_ok || rest.is_empty() || word.len() > 2048 || word.chars().any(char::is_control) {
+        return None;
+    }
+    Some(word.to_string())
+}
+
+/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only within 3 s of your own
+/// typing in that pane, and at most 1 MB.
+fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
+    since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn web_addresses_under_the_pointer_are_found_and_nothing_else_opens() {
+        use super::url_at;
+        let line =
+            "see https://myxterm.org/news/rdp-in-a-tab. and (http://example.test/a_(b)) done";
+        assert_eq!(
+            url_at(line, 6).as_deref(),
+            Some("https://myxterm.org/news/rdp-in-a-tab")
+        );
+        assert_eq!(
+            url_at(line, 50).as_deref(),
+            Some("http://example.test/a_(b)")
+        );
+        assert_eq!(url_at(line, 1), None, "plain word");
+        for bad in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "ssh://host",
+            "https://",
+            "ftp://x.test",
+        ] {
+            assert_eq!(url_at(bad, 2), None, "{bad}");
+        }
+        // Wide characters before the address shift columns by two each.
+        let wide = "日本 https://a.test/x";
+        assert_eq!(url_at(wide, 6).as_deref(), Some("https://a.test/x"));
+        assert_eq!(
+            url_at("<https://a.test/q?x=1&y=2>", 3).as_deref(),
+            Some("https://a.test/q?x=1&y=2")
+        );
+    }
+
+    #[test]
+    fn remote_clipboard_writes_need_recent_typing_and_a_size_cap() {
+        use super::osc52_allowed;
+        use std::time::Duration;
+        assert!(
+            osc52_allowed(Some(Duration::from_millis(200)), 10),
+            "a yank right after a keystroke"
+        );
+        assert!(!osc52_allowed(None, 10), "nothing typed in this pane");
+        assert!(
+            !osc52_allowed(Some(Duration::from_secs(30)), 10),
+            "a program writing on its own"
+        );
+        assert!(
+            !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
+            "over 1 MB"
+        );
+    }
+
     /// The paint code draws palette and server colours with `lit`, never with the role resolver `c`
     /// (theme::literal_colours_ignore_roles explains the high-contrast bug this prevents).
     #[test]
