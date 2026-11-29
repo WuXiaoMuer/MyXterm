@@ -788,10 +788,11 @@ id = "SSH-010"
 name = "Proxies: SOCKS5, HTTP CONNECT, ProxyCommand (structured args)"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.4"
+notes = "v1 (2026-11-29): session model (ssh.proxy {kind socks5|http, host, port, username, credential} and ssh.proxy_command argv, serde defaults, validated); crates/ssh/src/proxy.rs: SOCKS5 (RFC 1928 + RFC 1929 user/pass, names as ATYP=DOMAIN) and HTTP CONNECT (Basic), hostile-reply unit tests (version/reserved bytes, truncation, 16 KiB header cap, exact reply consumption); built-in engine: proxy or ProxyCommand child (no shell, kill_on_drop) in front of the first hop, also before a jump chain. System OpenSSH engine: SOCKS5/HTTP via `myxterm --proxy-connect <kind> <host> <port> %h %p` (safe-charset words, exe single-quoted), no proxy sign-in (refused with a pointer to the built-in engine); user ProxyCommand argv single-quoted per word for $SHELL -c, backslashes refused (fish), not offered on Windows. Session editor: Network page > Proxy (None/SOCKS5/HTTP CONNECT/Command, host, port, user, proxy-password credential on the built-in engine). Acceptance 1: crates/ssh/tests/proxy.rs socks5_no_auth_sends_the_name_and_carries_ssh, socks5_user_pass_in_front_of_a_jump_chain, http_connect_without_and_with_basic_auth, http_proxy_in_front_of_a_jump_chain, system_openssh_uses_the_proxy_connect_helper (real OpenSSH client, Unix). Acceptance 2: proxy_command_gets_literal_argv_and_dies_with_the_session (AWS-SSM-style stdio fixture, hostile args), apps/desktop connect::tests::hostile_proxy_command_arguments_reach_the_program_literally (system engine, sh/bash/zsh). Acceptance 3: proxy_command_gets_literal_argv_and_dies_with_the_session (child that ignores EOF is gone after the session closes), stdio_helper_tunnels_both_ways_and_exits_on_eof. Not yet: grandchildren of a ProxyCommand (e.g. session-manager-plugin under aws) are not killed as a process group; ProxyCommand stderr is discarded; Windows and Linux not verified locally (CI only); proxy UI not inspected in the running app; no proxy password prompt (stored credential only); a real AWS SSM endpoint not tested."
 acceptance = '''
 1. SOCKS5 (no auth, user/pass) and HTTP CONNECT (no auth, basic) fixtures connect, also combined with a jump host (REG-054). [all]
 2. ProxyCommand runs with structured argv and no shell: arguments containing spaces, ;, $(...) and backticks reach the child literally (REG-033); an AWS-SSM-style command fixture connects (REG-054). [all]

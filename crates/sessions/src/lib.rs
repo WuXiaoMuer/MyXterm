@@ -213,6 +213,115 @@ pub struct SshOptions {
     /// Which SSH implementation opens the terminal. Written only when it differs from this platform's default.
     #[serde(default, skip_serializing_if = "Engine::is_platform_default")]
     pub engine: Engine,
+    /// ProxyCommand as an argv list (SSH-010): element 0 is the program (absolute path or bare name), each later
+    /// element one argument; `%h %p %r %%` are filled in. Never a shell string. Exclusive with `proxy`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proxy_command: Vec<String>,
+    /// SOCKS5 / HTTP CONNECT proxy in front of the first hop (SSH-010).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<Proxy>,
+}
+
+/// Proxy protocol (SSH-010).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProxyKind {
+    Socks5,
+    Http,
+}
+
+/// A SOCKS5 or HTTP CONNECT proxy. The password, if any, is a named credential (OS keychain), never this file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Proxy {
+    pub kind: ProxyKind,
+    pub host: String,
+    pub port: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    /// Id of a named credential whose secret is the proxy password (built-in engine). Its login name is used when
+    /// `username` is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
+}
+
+/// Proxy host names: letters, digits and `. - _ :` (IPv6 literals), not starting with `-`, at most 253 bytes. The
+/// set is safe unquoted in any shell, which the system-OpenSSH engine relies on.
+pub fn valid_proxy_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 253
+        && !h.starts_with('-')
+        && h.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
+impl Proxy {
+    /// Host, port 1–65535, user name (printable, no spaces, ≤ 255 bytes, not an option, no `:` for HTTP Basic).
+    pub fn validate(&self) -> Result<(), String> {
+        if !valid_proxy_host(&self.host) {
+            return Err(format!(
+                "invalid proxy host `{}` (letters, digits and . - _ : only)",
+                self.host
+            ));
+        }
+        if self.port == 0 {
+            return Err("proxy port must be 1–65535".into());
+        }
+        if let Some(u) = &self.username {
+            let bad = u.is_empty()
+                || u.len() > 255
+                || u.starts_with('-')
+                || u.chars().any(|c| c.is_control() || c.is_whitespace())
+                || (self.kind == ProxyKind::Http && u.contains(':'));
+            if bad {
+                return Err(format!("invalid proxy user name `{u}`"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// ProxyCommand argv rules: 1–64 elements of at most 4096 bytes, no control characters, element 0 an absolute path
+/// (`/x`, `C:\x`, `\\server\x`) or a bare program name and never an option, and only the `%h %p %r %%` tokens.
+pub fn validate_proxy_command(argv: &[String]) -> Result<(), String> {
+    let Some(program) = argv.first() else {
+        return Err("the proxy command is empty".into());
+    };
+    if argv.len() > 64 {
+        return Err("the proxy command has more than 64 arguments".into());
+    }
+    for a in argv {
+        if a.len() > 4096 {
+            return Err("a proxy command argument is too long".into());
+        }
+        if a.chars().any(char::is_control) {
+            return Err("the proxy command can't contain control characters".into());
+        }
+        let mut it = a.chars();
+        while let Some(c) = it.next() {
+            if c == '%' && !matches!(it.next(), Some('h' | 'p' | 'r' | '%')) {
+                return Err(format!(
+                    "`{a}`: only %h, %p, %r and %% are allowed in the proxy command"
+                ));
+            }
+        }
+    }
+    let b = program.as_bytes();
+    let absolute = program.starts_with('/')
+        || program.starts_with("\\\\")
+        || (b.len() >= 3
+            && b[0].is_ascii_alphabetic()
+            && b[1] == b':'
+            && matches!(b[2], b'\\' | b'/'));
+    let bare = program
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+'));
+    if program.is_empty() || program.starts_with('-') || !(absolute || bare) {
+        return Err(format!(
+            "the proxy program must be an absolute path or a plain program name, not `{program}`"
+        ));
+    }
+    Ok(())
 }
 
 /// The SSH implementation behind a session's terminal (ADR-0004).
@@ -249,6 +358,20 @@ impl Default for Engine {
 impl SshOptions {
     pub fn is_default(&self) -> bool {
         *self == SshOptions::default()
+    }
+
+    /// The proxy settings, validated (SSH-010).
+    pub fn validate_proxy(&self) -> Result<(), String> {
+        if self.proxy.is_some() && !self.proxy_command.is_empty() {
+            return Err("choose either a proxy or a proxy command, not both".into());
+        }
+        if let Some(p) = &self.proxy {
+            p.validate()?;
+        }
+        if !self.proxy_command.is_empty() {
+            validate_proxy_command(&self.proxy_command)?;
+        }
+        Ok(())
     }
 }
 
@@ -1665,5 +1788,105 @@ mod tests {
         assert!(e.matches("west ops"));
         assert!(e.matches("STAGING"));
         assert!(!e.matches("east"));
+    }
+
+    #[test]
+    fn proxy_settings_round_trip_and_old_files_load() {
+        let mut e = entry("db", "db.example", Some("ops"), None);
+        e.ssh.proxy = Some(Proxy {
+            kind: ProxyKind::Socks5,
+            host: "proxy.corp".into(),
+            port: 1080,
+            username: Some("ana".into()),
+            credential: Some("c-1".into()),
+        });
+        let file = File {
+            version: 1,
+            folders: Vec::new(),
+            sessions: vec![e.clone()],
+        };
+        let text = toml::to_string(&file).expect("serialise");
+        assert!(text.contains("kind = \"socks5\""), "{text}");
+        assert!(!text.contains("proxy_command"), "empty argv is not written");
+        let back: File = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.sessions[0].ssh, e.ssh);
+
+        let mut c = entry("ssm", "i-0abc", Some("ec2-user"), None);
+        c.ssh.proxy_command = vec![
+            "aws".into(),
+            "ssm".into(),
+            "start-session".into(),
+            "--target".into(),
+            "%h".into(),
+            "a b; $(x)".into(),
+        ];
+        let text = toml::to_string(&File {
+            version: 1,
+            folders: Vec::new(),
+            sessions: vec![c.clone()],
+        })
+        .expect("serialise");
+        let back: File = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.sessions[0].ssh.proxy_command, c.ssh.proxy_command);
+
+        // A file written before SSH-010 has neither field.
+        let old: File =
+            toml::from_str("[[session]]\nid = \"s\"\nname = \"x\"\nhost = \"h\"\n[session.ssh]\ncompression = true\n")
+                .expect("old file");
+        assert!(old.sessions[0].ssh.proxy.is_none());
+        assert!(old.sessions[0].ssh.proxy_command.is_empty());
+        assert!(toml::from_str::<Proxy>("kind = \"socks4\"\nhost = \"h\"\nport = 1").is_err());
+    }
+
+    #[test]
+    fn proxy_validation() {
+        let ok = Proxy {
+            kind: ProxyKind::Http,
+            host: "10.0.0.5".into(),
+            port: 3128,
+            username: None,
+            credential: None,
+        };
+        assert!(ok.validate().is_ok());
+        let bad = |f: &dyn Fn(&mut Proxy)| {
+            let mut p = ok.clone();
+            f(&mut p);
+            p.validate().is_err()
+        };
+        assert!(bad(&|p| p.host = String::new()));
+        assert!(bad(&|p| p.host = "-oProxyCommand=x".into()));
+        assert!(bad(&|p| p.host = "a b".into()));
+        assert!(bad(&|p| p.host = "$(id)".into()));
+        assert!(bad(&|p| p.host = "h%h".into()));
+        assert!(bad(&|p| p.port = 0));
+        assert!(bad(&|p| p.username = Some("a:b".into())));
+        assert!(bad(&|p| p.username = Some("a\nb".into())));
+        assert!(bad(&|p| p.username = Some("-l".into())));
+
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(
+            validate_proxy_command(&v(&["aws", "ssm", "start-session", "--target", "%h"])).is_ok()
+        );
+        assert!(validate_proxy_command(&v(&["/opt/bin/nc", "%h", "%p"])).is_ok());
+        assert!(validate_proxy_command(&v(&["C:\\Tools\\plink.exe", "-nc", "%h:%p"])).is_ok());
+        for argv in [
+            v(&[]),
+            v(&["-oProxyCommand=evil"]),
+            v(&["bin/nc"]),
+            v(&["nc host"]),
+            v(&["nc", "a\nb"]),
+            v(&["nc", "%C"]),
+            v(&["nc", "50%"]),
+        ] {
+            assert!(validate_proxy_command(&argv).is_err(), "{argv:?}");
+        }
+        let mut o = SshOptions {
+            proxy: Some(ok),
+            proxy_command: v(&["nc", "%h", "%p"]),
+            ..SshOptions::default()
+        };
+        assert!(o.validate_proxy().is_err(), "both at once");
+        o.proxy = None;
+        assert!(o.validate_proxy().is_ok());
     }
 }

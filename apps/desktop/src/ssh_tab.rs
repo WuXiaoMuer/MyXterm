@@ -136,6 +136,16 @@ pub fn prepare(
         // The credential's login name, decided before connecting (VAULT_SESSION_EDITOR_R1 §3.3).
         target.user = plan.as_ref().and_then(|p| p.username.clone());
     }
+    // A proxy credential's login name stands in for an empty proxy user name (SSH-010). No secret is read here.
+    if let Some(p) = target.options.proxy.as_mut()
+        && p.username.is_none()
+        && let Some(id) = p.credential.as_deref()
+    {
+        p.username = crate::credentials_view::open_store()
+            .ok()
+            .and_then(|store| store.details(id).ok())
+            .and_then(|d| d.username);
+    }
     let t = target.builtin(connect::local_user().as_deref())?;
     let vault: Arc<dyn Vault> = Arc::new(AppVault);
     let (broker, requests) = UiBroker::new(&t, plan, Some(vault));

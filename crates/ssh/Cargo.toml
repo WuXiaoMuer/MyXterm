@@ -12,7 +12,7 @@ myxterm-paths = { path = "../paths" }
 # ADR-0004. Default features: aws-lc-rs crypto backend, RSA, zlib compression.
 russh = "0.65.4"
 russh-sftp = "4"
-tokio = { version = "1.47", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+tokio = { version = "1.47", features = ["rt", "net", "io-util", "time", "sync", "macros", "process"] }
 bytes = "1.7"
 thiserror = "2"
 zeroize = "1.7"
@@ -21,6 +21,13 @@ hmac = "0.13"
 sha1 = "0.11"
 data-encoding = "2.3"
 getrandom = "0.4"
+
+# Test fixture for ProxyCommand (SSH-010): a stdio relay used as the proxy program in integration tests. Not shipped.
+[[bin]]
+name = "myxterm-proxy-fixture"
+path = "src/bin/proxy_fixture.rs"
+test = false
+doc = false
 
 [dev-dependencies]
 tempfile = "3"
