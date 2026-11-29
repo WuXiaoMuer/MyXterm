@@ -28,8 +28,8 @@ pub mod shell;
 pub mod target;
 
 pub use broker::{
-    Ask, Card, Connected, CredentialPlan, Failure, HardStop, HopSummary, Note, NoteLevel, Reply,
-    Request, Step, UiBroker, Vault,
+    Ask, Card, Connected, CredentialPlan, Failure, HardStop, HopSummary, Note, NoteLevel,
+    ProxyCredential, Reply, Request, Step, UiBroker, Vault,
 };
 pub use files::EngineLink;
 pub use shell::{stream_spec, stream_spec_linked};

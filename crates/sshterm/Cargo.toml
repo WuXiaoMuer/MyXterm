@@ -15,6 +15,7 @@ myxterm-terminal = { path = "../terminal" }
 myxterm-vault = { path = "../vault" }
 bytes = "1.7"
 tokio = { version = "1.47", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
+zeroize = "1.7"
 
 [dev-dependencies]
 # The in-process russh test server of crates/ssh (tests/support/mod.rs), included by path.
