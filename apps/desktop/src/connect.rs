@@ -34,75 +34,96 @@ impl SshTarget {
     /// Options shared by the terminal and the Files panel, so OpenSSH's `%C` resolves to the same control socket.
     fn shared_options(&self) -> Vec<String> {
         let mut args = Vec::new();
+        // SSH-010: terminal and Files go through the same proxy (Files never bypasses it). `from_entry` refuses a
+        // proxy that can't be expressed (and a proxy with jump hosts), so the fail-closed value is only a backstop:
+        // a proxied session never connects directly.
+        let proxied = self.has_proxy();
+        let proxy = match self.proxy_option() {
+            Ok(v) if !(proxied && self.jump.is_some()) => v,
+            _ => Some(FAIL_CLOSED.to_string()),
+        };
         if let Some(dir) = control_dir() {
+            // A proxied session never shares a master with a direct one (or with another route) to the same
+            // user@host:port: `%C` doesn't cover the ProxyCommand, so a proxied session's socket is named after
+            // a hash of its route and destination instead (`p` + 40 hex, as long as `%C`) (R1 B3).
+            let name = match &proxy {
+                Some(v) => format!(
+                    "p{}",
+                    route_tag(&format!(
+                        "{v}\0{}\0{}",
+                        self.destination(),
+                        self.port.unwrap_or(22)
+                    ))
+                ),
+                None => "%C".to_string(),
+            };
             args.extend([
                 "-o".to_string(),
-                format!("ControlPath={}/%C", dir.display()),
+                format!("ControlPath={}/{name}", dir.display()),
             ]);
         }
         if let Some(p) = self.port {
             args.extend(["-p".to_string(), p.to_string()]);
         }
-        if let Some(j) = &self.jump {
-            args.extend(["-J".to_string(), j.clone()]);
+        match &proxy {
+            // ProxyCommand before anything that could set ProxyJump: OpenSSH keeps the first of the two (R1 B1).
+            Some(v) => args.extend(["-o".to_string(), format!("ProxyCommand={v}")]),
+            None => {
+                if let Some(j) = &self.jump {
+                    args.extend(["-J".to_string(), j.clone()]);
+                }
+            }
         }
         if let Some(i) = &self.identity_file {
             args.extend(["-i".to_string(), i.clone()]);
         }
-        // SSH-010: terminal and Files go through the same proxy (Files never bypasses it). `from_entry` refuses a
-        // proxy that can't be expressed, so the fail-closed branch is only a backstop: never a silent direct connection.
-        match self.proxy_option() {
-            Ok(Some(v)) => args.extend(["-o".to_string(), format!("ProxyCommand={v}")]),
-            Ok(None) => {}
-            Err(_) => args.extend(["-o".to_string(), format!("ProxyCommand={FAIL_CLOSED}")]),
-        }
         args
     }
 
-    /// The system-OpenSSH `ProxyCommand` value for this session's proxy, if any.
+    /// The session goes through a SOCKS5/HTTP proxy or a ProxyCommand.
+    pub fn has_proxy(&self) -> bool {
+        self.options.proxy.is_some() || !self.options.proxy_command.is_empty()
+    }
+
+    /// The system-OpenSSH `ProxyCommand` value for this session's proxy, if any. OpenSSH expands `%` tokens in it
+    /// and runs it with the user's shell (`$SHELL -c "exec ..."`), so no user text ever reaches the shell (R1 B5):
+    /// - SOCKS5/HTTP: `<this executable> --proxy-connect <socks5|http> <host> <port> %h %p`. Host is letters, digits
+    ///   and `. - _ :` only, port digits. No proxy sign-in here: proxy passwords need the built-in engine.
+    /// - A ProxyCommand argv: `<this executable> --proxy-exec <hex argv> %h %p`. The helper decodes the argv and
+    ///   starts it with no shell (exec on Unix); `%r` is filled in here from the session's user.
     ///
-    /// OpenSSH expands `%` tokens in it and runs it with the user's shell (`$SHELL -c "exec ..."`), so every word is
-    /// either from a strict character set or single-quoted:
-    /// - SOCKS5/HTTP: `<this executable, quoted> --proxy-connect <socks5|http> <host> <port> %h %p`. Host is letters,
-    ///   digits and `. - _ :` only, port digits, so nothing a shell would interpret is reachable. %h/%p are filled in by
-    ///   OpenSSH from the destination it was given (already validated by MyXterm; OpenSSH also refuses shell
-    ///   metacharacters in names it expands). No proxy sign-in here: proxy passwords need the built-in engine.
-    /// - A ProxyCommand argv: each element single-quoted for a POSIX shell (`'` → `'\''`), `%h %p %r %%` kept as
-    ///   OpenSSH tokens. Elements with a backslash are refused, because non-POSIX login shells (fish) treat it as an
-    ///   escape even inside single quotes. Not offered on Windows, whose OpenSSH runs the string without a POSIX shell.
+    /// `%h`/`%p` come from OpenSSH's own destination, which MyXterm validated (OpenSSH also refuses shell
+    /// metacharacters in names it expands); the helpers check them again.
     pub fn proxy_option(&self) -> Result<Option<String>, String> {
         let o = &self.options;
+        if !self.has_proxy() {
+            return Ok(None);
+        }
+        let exe = std::env::current_exe()
+            .map_err(|e| format!("can't find MyXterm's own program for the proxy helper: {e}"))?;
+        let exe = quote_program(&exe)?;
         if let Some(p) = &o.proxy {
             if !myxterm_sessions::valid_proxy_host(&p.host) || p.port == 0 {
                 return Err("invalid proxy host or port".into());
             }
-            let exe = std::env::current_exe().map_err(|e| {
-                format!("can't find MyXterm's own program for the proxy helper: {e}")
-            })?;
             let kind = match p.kind {
                 ProxyKind::Socks5 => "socks5",
                 ProxyKind::Http => "http",
             };
             return Ok(Some(format!(
-                "{} --proxy-connect {kind} {} {} %h %p",
-                quote_program(&exe)?,
-                p.host,
-                p.port
+                "{exe} --proxy-connect {kind} {} {} %h %p",
+                p.host, p.port
             )));
         }
-        if o.proxy_command.is_empty() {
-            return Ok(None);
-        }
         myxterm_sessions::validate_proxy_command(&o.proxy_command)?;
-        if cfg!(windows) {
-            return Err("a proxy command needs the built-in SSH engine on Windows".into());
-        }
-        let words = o
-            .proxy_command
-            .iter()
-            .map(|a| sh_quote_token(a))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Some(words.join(" ")))
+        let user = self
+            .user
+            .clone()
+            .or_else(local_user)
+            .ok_or("no user name for %r: set Username in the session")?;
+        let argv = myxterm_ssh::proxy::fill_user(&o.proxy_command, &user)?;
+        let hex = myxterm_ssh::proxy::encode_argv(&argv)?;
+        Ok(Some(format!("{exe} --proxy-exec {hex} %h %p")))
     }
 
     fn destination(&self) -> String {
@@ -266,46 +287,42 @@ const FAIL_CLOSED: &str = if cfg!(windows) {
     "false"
 };
 
-/// One ProxyCommand word for OpenSSH + a POSIX shell: plain if it only has `[A-Za-z0-9_@%+:,./-]`, else
-/// single-quoted. `%` tokens stay for OpenSSH (validated to `%h %p %r %%`). Backslashes are refused (fish).
-pub(crate) fn sh_quote_token(a: &str) -> Result<String, String> {
-    if a.chars().any(char::is_control) {
-        return Err("the proxy command can't contain control characters".into());
+/// MyXterm's own executable as the first ProxyCommand word (R1 B5, S4). OpenSSH expands `%` tokens and then hands
+/// the string to the user's shell, so the path must be absolute (never resolved against ssh's working directory),
+/// still exist (not replaced by an update: Linux reports `... (deleted)`), and use only characters that mean nothing
+/// to any shell inside quotes: letters, digits, space and `/ . _ - + , : @`. It is single-quoted on Unix and
+/// double-quoted on Windows (`\` allowed there; `%` and `"` refused, since cmd.exe would expand `%NAME%`).
+fn quote_program(exe: &std::path::Path) -> Result<String, String> {
+    let unusable = |why: &str| {
+        format!("MyXterm's program path {why}; use the built-in SSH engine for proxies")
+    };
+    if !exe.is_absolute() {
+        return Err(unusable("isn't absolute"));
     }
-    if a.contains('\\') {
-        return Err(format!(
-            "`{a}`: backslashes in a proxy command need the built-in SSH engine"
+    if !exe.is_file() {
+        return Err(unusable(
+            "no longer exists (replaced by an update? restart MyXterm)",
         ));
     }
-    let plain = !a.is_empty()
-        && a.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_@%+:,./-".contains(&b));
-    Ok(if plain {
-        a.to_string()
-    } else {
-        format!("'{}'", a.replace('\'', r"'\''"))
-    })
-}
-
-/// MyXterm's own executable as the first ProxyCommand word: `%` doubled (OpenSSH tokens), then quoted for the
-/// shell (POSIX single quotes; double quotes on Windows, whose OpenSSH starts the command line directly).
-fn quote_program(exe: &std::path::Path) -> Result<String, String> {
-    let s = exe
-        .to_str()
-        .ok_or("MyXterm's program path isn't valid text; use the built-in SSH engine for proxies")?
-        .replace('%', "%%");
+    let s = exe.to_str().ok_or_else(|| unusable("isn't valid text"))?;
+    let safe = |c: char| c.is_ascii_alphanumeric() || " /._-+,:@".contains(c);
     if cfg!(windows) {
-        if s.contains('"') || s.chars().any(char::is_control) {
-            return Err(
-                "MyXterm's program path can't be quoted; use the built-in SSH engine".into(),
-            );
+        if !s.chars().all(|c| safe(c) || matches!(c, '\\' | '(' | ')')) {
+            return Err(unusable("has characters that can't be quoted safely"));
         }
         return Ok(format!("\"{s}\""));
     }
-    sh_quote_token(&s).map_err(|_| {
-        "MyXterm's program path has a backslash; use the built-in SSH engine for proxies"
-            .to_string()
-    })
+    if !s.chars().all(safe) {
+        return Err(unusable(
+            "has characters that can't be quoted safely for every shell",
+        ));
+    }
+    Ok(format!("'{s}'"))
+}
+
+/// Short tag of a proxy route, for the control socket name (R1 B3).
+fn route_tag(route: &str) -> String {
+    myxterm_ssh::proxy::route_tag(route)
 }
 
 /// Private directory for OpenSSH control sockets: owned by the user, mode 0700, short enough for the 104-byte
@@ -340,7 +357,8 @@ pub fn control_dir() -> Option<std::path::PathBuf> {
 }
 
 /// The first directory whose control sockets fit the 104-byte `sun_path` limit: 41 = "/" + the 40-character `%C`
-/// hash, and the bound leaves room for the random suffix ssh adds to the socket while it creates it.
+/// hash (a proxied session's `p<39 hex>` name is as long), and the bound leaves room for the random suffix ssh adds to
+/// the socket while it creates it.
 #[cfg(unix)]
 fn pick_control_dir(
     candidates: impl IntoIterator<Item = std::path::PathBuf>,
@@ -551,6 +569,11 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
         options: e.ssh.clone(),
     };
     if !t.is_builtin() {
+        if t.has_proxy() && t.jump.is_some() {
+            return Err(
+                "system ssh can't combine a proxy with jump hosts (it would drop the proxy): turn on the built-in SSH engine in Advanced SSH, or remove the jump hosts".into(),
+            );
+        }
         if t.options
             .proxy
             .as_ref()
@@ -785,28 +808,15 @@ impl SshTarget {
             return Ok(Some(myxterm_ssh::Proxy::Command(o.proxy_command.clone())));
         }
         let Some(p) = &o.proxy else { return Ok(None) };
-        let auth = match (&p.credential, &p.username) {
-            (None, None) => None,
-            (None, Some(_)) => {
-                return Err(
-                    "the proxy user name needs a password: choose a credential for the proxy, or clear the user name".into(),
-                );
-            }
-            (Some(_), None) => {
-                return Err(
-                    "the proxy credential has no login name: set the proxy user name".into(),
-                );
-            }
-            (Some(id), Some(user)) => {
-                let (id, host) = (id.clone(), p.host.clone());
-                Some(myxterm_ssh::ProxyAuth::new(user.clone(), move || {
-                    let rel = crate::ssh_tab::release_for_host(&id, &host)?;
-                    String::from_utf8(rel.secret.expose().to_vec())
-                        .map(zeroize::Zeroizing::new)
-                        .map_err(|_| "the saved proxy password isn't valid text".to_string())
-                }))
-            }
-        };
+        if p.credential.is_none() && p.username.is_some() {
+            return Err(
+                "the proxy user name needs a password: choose a credential for the proxy, or clear the user name".into(),
+            );
+        }
+        // A proxy credential's sign-in is attached by `ssh_tab::prepare` through the connection's broker, which
+        // enforces the vault's gates (SSH_PROXIES_R1 B6). Without it the proxy gets no credentials (it then refuses
+        // the connection; nothing is ever sent elsewhere).
+        let auth = None;
         Ok(Some(myxterm_ssh::Proxy::Server(myxterm_ssh::ProxyServer {
             kind: match p.kind {
                 ProxyKind::Socks5 => myxterm_ssh::ProxyKind::Socks5,
@@ -1123,84 +1133,204 @@ mod tests {
         assert!(split_args("   ").unwrap().is_empty());
     }
 
-    #[test]
-    fn proxy_command_words_are_quoted_for_the_shell() {
-        assert_eq!(sh_quote_token("%h").unwrap(), "%h");
-        assert_eq!(sh_quote_token("/usr/bin/nc").unwrap(), "/usr/bin/nc");
-        assert_eq!(sh_quote_token("a b").unwrap(), "'a b'");
-        assert_eq!(sh_quote_token("it's").unwrap(), r"'it'\''s'");
-        assert_eq!(sh_quote_token("A=1").unwrap(), "'A=1'");
-        assert_eq!(sh_quote_token("").unwrap(), "''");
-        assert!(sh_quote_token(r"a\b").is_err());
-        assert!(sh_quote_token("a\nb").is_err());
-    }
-
-    /// REG-033 on the system engine: the ProxyCommand string, expanded the way OpenSSH does and run the way it does
-    /// (`$SHELL -c "exec <command>"`), hands every hostile argument to the program literally and runs nothing else.
-    #[cfg(unix)]
+    /// REG-033 / R1 B5 on the system engine: user text reaches OpenSSH's `$SHELL -c` only as hex. The words after
+    /// the quoted executable are `--proxy-exec`, `[0-9a-f]+`, `%h`, `%p`; the helper's decoding gives back every
+    /// hostile argument literally, with `%r` filled in from the session (backslash kept). The run under sh, bash,
+    /// zsh, dash, ksh, csh and tcsh is crates/ssh/tests/proxy.rs `proxy_exec_argv_survives_every_shell`.
     #[test]
     fn hostile_proxy_command_arguments_reach_the_program_literally() {
         use myxterm_sessions::Engine;
-        let dir = std::env::temp_dir().join(format!("myxterm-reg033-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let canary = dir.join("pwned");
-        let c = canary.display().to_string();
         let hostile = [
-            "two words".to_string(),
-            format!("; touch {c}"),
-            format!("$(touch {c})"),
-            format!("`touch {c}`"),
-            format!("' ; touch {c}; '"),
-            "\"double\" & | > < * ? ! # ~".to_string(),
-            "%h:%p".to_string(),
+            "two words",
+            "; touch x",
+            "$(touch x)",
+            "`touch x`",
+            "' ; touch x; '",
+            "a!b x!#:1y !!",
+            r"C:\path \back",
+            "%h:%p %r 100%%",
         ];
-        let mut e = myxterm_sessions::entry("db", "db.example", Some("ops"), None);
+        let mut e = myxterm_sessions::entry("db", "db.example", Some(r"CORP\ops"), None);
         e.ssh.engine = Engine::System;
-        // The program prints each argument in brackets; `%%s` is OpenSSH's literal `%s`.
-        e.ssh.proxy_command = [
-            "/bin/sh".to_string(),
-            "-c".into(),
-            "for a in \"$@\"; do printf '[%%s]' \"$a\"; done".into(),
-            "argv0".into(),
-        ]
-        .into_iter()
-        .chain(hostile.iter().cloned())
-        .collect();
+        e.ssh.proxy_command = std::iter::once("/usr/bin/prog")
+            .chain(hostile)
+            .map(String::from)
+            .collect();
         let t = from_entry(&e).expect("valid");
         let v = t.proxy_option().unwrap().unwrap();
-        // OpenSSH's percent expansion, left to right.
-        let mut cmd = String::new();
-        let mut it = v.chars();
-        while let Some(ch) = it.next() {
-            if ch != '%' {
-                cmd.push(ch);
-                continue;
-            }
-            match it.next() {
-                Some('h') => cmd.push_str("db.example"),
-                Some('p') => cmd.push_str("22"),
-                Some('r') => cmd.push_str("ops"),
-                Some('%') => cmd.push('%'),
-                o => panic!("unexpected token {o:?}"),
-            }
-        }
-        let want: String = hostile
-            .iter()
-            .map(|a| format!("[{}]", a.replace("%h:%p", "db.example:22")))
-            .collect();
-        for shell in ["/bin/sh", "/bin/bash", "/bin/zsh"] {
-            if !std::path::Path::new(shell).exists() {
-                continue;
-            }
-            let out = std::process::Command::new(shell)
-                .arg("-c")
-                .arg(format!("exec {cmd}"))
-                .output()
+        let exe = quote_program(&std::env::current_exe().unwrap()).unwrap();
+        let rest = v
+            .strip_prefix(&format!("{exe} "))
+            .expect("starts with the helper");
+        let words: Vec<&str> = rest.split(' ').collect();
+        assert_eq!(words.len(), 4, "{rest}");
+        assert_eq!((words[0], words[2], words[3]), ("--proxy-exec", "%h", "%p"));
+        assert!(words[1].chars().all(|c| c.is_ascii_hexdigit()), "{rest}");
+        let argv =
+            myxterm_ssh::proxy::exec_argv(&[words[1].into(), "db.example".into(), "22".into()])
                 .unwrap();
-            assert_eq!(String::from_utf8_lossy(&out.stdout), want, "{shell}");
-            assert!(!canary.exists(), "{shell} ran an injected command");
+        let mut want = vec!["/usr/bin/prog".to_string()];
+        want.extend(hostile[..7].iter().map(|s| s.to_string()));
+        want.push(r"db.example:22 CORP\ops 100%".into());
+        assert_eq!(argv, want);
+        // Backslashes and Windows no longer need the built-in engine.
+        assert!(!v.contains('\\'));
+    }
+
+    /// Runs `ssh -G` (no connection) with the arguments MyXterm builds and returns the effective config, or `None`
+    /// where no ssh client is installed.
+    fn ssh_g(args: &[String]) -> Option<String> {
+        let ssh = [
+            "/usr/bin/ssh",
+            "/opt/homebrew/bin/ssh",
+            "/usr/local/bin/ssh",
+        ]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).exists())?;
+        let out = std::process::Command::new(ssh)
+            .args(["-G", "-F", "/dev/null"])
+            .args(args)
+            .output()
+            .ok()?;
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        Some(String::from_utf8_lossy(&out.stdout).to_string())
+    }
+
+    /// R1 B1: OpenSSH drops a ProxyCommand once a jump host is set. The system engine refuses proxy + jump hosts, and
+    /// a target built around that check still never emits `-J` next to a proxy (it fails closed). Checked on
+    /// `ssh -G` output, not on the argv.
+    #[test]
+    fn system_engine_never_lets_a_jump_host_replace_the_proxy() {
+        use myxterm_sessions::{Engine, ProxyKind};
+        let mut e = myxterm_sessions::entry("db", "db.example", Some("ops"), None);
+        e.ssh.engine = Engine::System;
+        e.ssh.proxy = Some(proxy(ProxyKind::Socks5));
+        let t = from_entry(&e).expect("valid");
+        if let Some(g) = ssh_g(&t.command().args) {
+            let pc = g
+                .lines()
+                .find(|l| l.starts_with("proxycommand "))
+                .unwrap_or_default();
+            assert!(pc.contains("--proxy-connect socks5 proxy.corp 1080"), "{g}");
+            assert!(!g.lines().any(|l| l.starts_with("proxyjump ")), "{g}");
         }
+        e.jump = Some("ops@bastion.example".into());
+        let err = from_entry(&e).unwrap_err();
+        assert!(err.contains("jump hosts"), "{err}");
+        e.ssh.proxy = None;
+        e.ssh.proxy_command = vec!["nc".into(), "%h".into(), "%p".into()];
+        assert!(from_entry(&e).is_err());
+        // Backstop: a target that skipped from_entry.
+        let mut raw = from_entry(&myxterm_sessions::entry(
+            "db",
+            "db.example",
+            Some("ops"),
+            None,
+        ))
+        .unwrap();
+        raw.jump = Some("bastion.example".into());
+        raw.options.proxy = Some(proxy(ProxyKind::Http));
+        raw.options.engine = Engine::System;
+        let args = raw.command().args;
+        assert!(!args.iter().any(|a| a == "-J"), "{args:?}");
+        assert!(
+            args.iter()
+                .any(|a| a == &format!("ProxyCommand={FAIL_CLOSED}")),
+            "{args:?}"
+        );
+        if let Some(g) = ssh_g(&args) {
+            assert!(
+                g.lines()
+                    .any(|l| l == format!("proxycommand {FAIL_CLOSED}")),
+                "{g}"
+            );
+            assert!(!g.lines().any(|l| l.starts_with("proxyjump ")), "{g}");
+        }
+        // The built-in engine carries proxy + jump itself.
+        let mut b = myxterm_sessions::entry("db", "db.example", Some("ops"), None);
+        b.ssh.engine = Engine::Builtin;
+        b.jump = Some("ops@bastion.example".into());
+        b.ssh.proxy = Some(proxy(ProxyKind::Socks5));
+        assert!(
+            from_entry(&b)
+                .unwrap()
+                .builtin(Some("me"))
+                .unwrap()
+                .proxy
+                .is_some()
+        );
+    }
+
+    /// R1 B3: `%C` doesn't cover the ProxyCommand, so a proxied session gets its own control socket and never
+    /// attaches to a direct session's master to the same user@host:port (terminal and Files alike).
+    #[cfg(unix)]
+    #[test]
+    fn proxied_and_direct_sessions_never_share_a_control_master() {
+        use myxterm_sessions::{Engine, ProxyKind};
+        if control_dir().is_none() {
+            return;
+        }
+        let path = |t: &SshTarget| {
+            t.command()
+                .args
+                .iter()
+                .find_map(|a| a.strip_prefix("ControlPath=").map(str::to_string))
+                .expect("control path")
+        };
+        let mut e = myxterm_sessions::entry("db", "db.example", Some("ops"), None);
+        e.ssh.engine = Engine::System;
+        let direct = path(&from_entry(&e).unwrap());
+        assert!(direct.ends_with("/%C"), "{direct}");
+        e.ssh.proxy = Some(proxy(ProxyKind::Socks5));
+        let socks = from_entry(&e).unwrap();
+        let s = path(&socks);
+        e.ssh.proxy = Some(proxy(ProxyKind::Http));
+        let h = path(&from_entry(&e).unwrap());
+        e.ssh.proxy = None;
+        e.ssh.proxy_command = vec!["nc".into(), "%h".into(), "%p".into()];
+        let c = path(&from_entry(&e).unwrap());
+        let all = [&direct, &s, &h, &c];
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+        let name = s.rsplit('/').next().unwrap();
+        assert!(
+            name.starts_with('p') && name.len() == 40 && !name.contains('%'),
+            "{s}"
+        );
+        // Files uses the same socket as its terminal.
+        let files = socks.files_remote().unwrap();
+        assert!(
+            files
+                .options
+                .iter()
+                .any(|o| o == &format!("ControlPath={s}")),
+            "{:?}",
+            files.options
+        );
+        // The socket name is as long as a `%C` one, so it fits wherever those do.
+        assert_eq!(s.len(), direct.replace("%C", &"0".repeat(40)).len(), "{s}");
+    }
+
+    /// R1 S4: the helper word is an absolute path that exists and has no shell-special characters.
+    #[cfg(unix)]
+    #[test]
+    fn the_helper_path_must_be_absolute_existing_and_plain() {
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(quote_program(&exe).unwrap(), format!("'{}'", exe.display()));
+        assert!(quote_program(std::path::Path::new("myxterm")).is_err());
+        assert!(quote_program(std::path::Path::new("/nonexistent/myxterm (deleted)")).is_err());
+        let dir = std::env::temp_dir().join(format!("myxterm-s4-{}!x", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("myxterm");
+        std::fs::write(&f, b"").unwrap();
+        assert!(quote_program(&f).is_err(), "`!` in the path");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1226,9 +1356,8 @@ mod tests {
         e.ssh.proxy.as_mut().unwrap().username = Some("ana".into());
         let b = from_entry(&e).unwrap().builtin(Some("me")).unwrap();
         match &b.proxy {
-            Some(myxterm_ssh::Proxy::Server(p)) => {
-                assert_eq!(p.auth.as_ref().unwrap().username, "ana")
-            }
+            // The sign-in is attached by ssh_tab::prepare through the broker (vault gates), never here.
+            Some(myxterm_ssh::Proxy::Server(p)) => assert!(p.auth.is_none()),
             o => panic!("{o:?}"),
         }
         e.ssh.proxy.as_mut().unwrap().credential = None;

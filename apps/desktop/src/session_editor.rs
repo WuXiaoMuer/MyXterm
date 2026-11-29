@@ -1430,7 +1430,7 @@ impl SessionEditor {
                         if self.engine == Engine::Builtin {
                             "Run directly, never through a shell: each word reaches the program as written. It is stopped when the session closes."
                         } else {
-                            "System ssh runs it through your login shell; MyXterm quotes every word so it arrives as written."
+                            "System ssh hands it to MyXterm's helper, which starts it directly: your shell never sees the words. Jump hosts need the built-in engine."
                         },
                         false,
                     ));
@@ -1463,9 +1463,9 @@ impl SessionEditor {
                 }
                 g = g.child(hint(
                     if self.proxy_mode == ProxyMode::Socks5 {
-                        "Host names are resolved by the proxy (no local DNS lookup). With jump hosts, the proxy carries the first one."
+                        "Host names are resolved by the proxy (no local DNS lookup). With jump hosts (built-in engine only), the proxy carries the first one."
                     } else {
-                        "With jump hosts, the proxy carries the first one."
+                        "With jump hosts (built-in engine only), the proxy carries the first one."
                     },
                     false,
                 ));
@@ -1513,7 +1513,7 @@ impl SessionEditor {
                     .child(if missing {
                         "This proxy credential no longer exists. Pick another."
                     } else {
-                        "Sent only to the proxy, never to an SSH server. The credential must allow the proxy host; its login is used when Proxy user is empty."
+                        "Sent only to the proxy, never to an SSH server, and not encrypted. The credential's host list must include the proxy host; its login is used when Proxy user is empty."
                     }),
             )
     }

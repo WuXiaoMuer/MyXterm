@@ -427,7 +427,7 @@ pub(crate) fn kind_note(k: Kind) -> Option<&'static str> {
     }
 }
 
-fn target_of(e: &Entry) -> SshTarget {
+fn target_of(e: &Entry) -> Result<SshTarget, String> {
     if e.user.is_none()
         && let Some(id) = &e.credential
         && let Some(user) = crate::credentials_view::open_store()
@@ -440,15 +440,27 @@ fn target_of(e: &Entry) -> SshTarget {
         e.user = Some(user);
         return target_of(&e);
     }
-    // Saved entries are validated when edited; an entry that still fails (hand-edited file) falls back to the plain
-    // destination and its error is shown by the editor.
-    connect::from_entry(e).unwrap_or_else(|_| SshTarget {
-        user: e.user.clone(),
-        host: e.host.clone(),
-        port: e.port,
-        jump: e.jump.clone(),
-        identity_file: e.identity_file.clone(),
-        options: Default::default(),
+    target_from_entry(e)
+}
+
+/// The SSH target of a saved session. Entries are validated when edited; one that still fails (hand-edited or synced
+/// file) falls back to the plain destination, whose error the editor shows. Never for a session with a proxy: that
+/// fallback would connect directly, so a proxy session that fails validation doesn't open (SSH_PROXIES_R1 B2).
+pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
+    connect::from_entry(e).or_else(|m| {
+        if e.ssh.proxy.is_some() || !e.ssh.proxy_command.is_empty() {
+            return Err(format!(
+                "{m}. This session uses a proxy, so it isn't opened without it: edit the session."
+            ));
+        }
+        Ok(SshTarget {
+            user: e.user.clone(),
+            host: e.host.clone(),
+            port: e.port,
+            jump: e.jump.clone(),
+            identity_file: e.identity_file.clone(),
+            options: Default::default(),
+        })
     })
 }
 
@@ -738,7 +750,14 @@ impl Workspace {
             }
             Kind::Ssh | Kind::Local => {}
         }
-        let target = target_of(entry);
+        let target = match target_of(entry) {
+            Ok(t) => t,
+            Err(m) => {
+                self.banner = Some(format!("Can't open \"{}\": {m}", entry.name));
+                cx.notify();
+                return;
+            }
+        };
         self.open_ssh(target, Some(entry.id.clone()), window, cx);
     }
 
@@ -5135,8 +5154,16 @@ impl Workspace {
                     items = items.child(
                         Self::menu_item("m-copy", "", "Copy as ssh command".into(), false)
                             .on_click(cx.listener(move |ws, _, _, cx| {
-                                let cmd = connect::display_command(&target_of(&e3));
-                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(cmd));
+                                match target_of(&e3) {
+                                    Ok(t) => {
+                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                            connect::display_command(&t),
+                                        ))
+                                    }
+                                    Err(m) => {
+                                        ws.banner = Some(format!("Can't copy the ssh command: {m}"))
+                                    }
+                                }
                                 ws.menu = None;
                                 cx.notify();
                             })),
@@ -6315,6 +6342,42 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// SSH_PROXIES_R1 B2: a proxy session that fails validation never becomes a direct target; other broken entries
+    /// keep the old display fallback.
+    #[test]
+    fn an_invalid_proxy_session_never_opens_directly() {
+        let mut e = myxterm_sessions::entry("db", "db.example", Some("ops"), None);
+        e.ssh.engine = myxterm_sessions::Engine::System;
+        let bad_proxy = |e: &mut Entry| {
+            e.ssh.proxy = Some(myxterm_sessions::Proxy {
+                kind: myxterm_sessions::ProxyKind::Socks5,
+                host: "$(bad)".into(),
+                port: 1080,
+                username: None,
+                credential: None,
+            })
+        };
+        let cases: [fn(&mut Entry); 3] = [
+            bad_proxy,
+            |e| e.ssh.proxy_command = vec!["-oProxyCommand=x".into()],
+            |e| {
+                e.ssh.proxy_command = vec!["nc".into(), "%h".into()];
+                e.jump = Some("bastion.example".into());
+            },
+        ];
+        for f in cases {
+            let mut x = e.clone();
+            f(&mut x);
+            let err = target_from_entry(&x).unwrap_err();
+            assert!(err.contains("proxy"), "{err}");
+        }
+        // No proxy: the plain fallback stays (its error shows in the editor).
+        let mut x = e.clone();
+        x.ssh.keepalive_secs = Some(0);
+        let t = target_from_entry(&x).unwrap();
+        assert!(!t.has_proxy());
+    }
 
     /// R3 T6: a local tab is named after its working directory, stably.
     #[test]

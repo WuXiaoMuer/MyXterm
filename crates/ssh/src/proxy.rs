@@ -48,31 +48,47 @@ impl ProxyKind {
     }
 }
 
-/// Fetches the proxy password when the connection needs it (from the vault, off the UI thread). Called at most once
-/// per connection attempt, on a blocking thread.
-pub type PasswordSource = Arc<dyn Fn() -> Result<Zeroizing<String>, String> + Send + Sync>;
+/// The proxy password, being fetched (from the vault, possibly after a consent card in the pane).
+pub type PasswordFuture =
+    Pin<Box<dyn std::future::Future<Output = Result<Zeroizing<String>, String>> + Send>>;
+
+/// Fetches the proxy password when the connection needs it. Called at most once per connection attempt, before the
+/// connect timeout starts (a consent card or an OS keychain prompt may wait for the user).
+pub type PasswordSource = Arc<dyn Fn() -> PasswordFuture + Send + Sync>;
 
 /// Proxy sign-in: SOCKS5 username/password or HTTP Basic.
 #[derive(Clone)]
 pub struct ProxyAuth {
     pub username: String,
     pub password: PasswordSource,
+    /// Called when the proxy refuses the password (RFC 1929 failure, HTTP 407 after Basic), so a stored secret is
+    /// marked rejected and never re-sent automatically.
+    pub on_rejected: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl ProxyAuth {
     pub fn new(
         username: impl Into<String>,
-        password: impl Fn() -> Result<Zeroizing<String>, String> + Send + Sync + 'static,
+        password: impl Fn() -> PasswordFuture + Send + Sync + 'static,
     ) -> ProxyAuth {
         ProxyAuth {
             username: username.into(),
             password: Arc::new(password),
+            on_rejected: None,
         }
     }
 
     /// A password already in memory (tests, a password typed for this connection).
     pub fn fixed(username: impl Into<String>, password: Zeroizing<String>) -> ProxyAuth {
-        ProxyAuth::new(username, move || Ok(password.clone()))
+        ProxyAuth::new(username, move || {
+            let p = password.clone();
+            Box::pin(async move { Ok(p) })
+        })
+    }
+
+    pub fn with_on_rejected(mut self, f: impl Fn() + Send + Sync + 'static) -> ProxyAuth {
+        self.on_rejected = Some(Arc::new(f));
+        self
     }
 }
 
@@ -463,7 +479,11 @@ pub mod http {
         if authority.chars().any(|c| c.is_control() || c == ' ') {
             return Err(ProxyError::Config("invalid target host".into()));
         }
-        let mut v = Zeroizing::new(Vec::with_capacity(256));
+        // Exact capacity up front: a growing Vec would leave unwiped copies of the Basic header behind (R1 S3).
+        let auth_len = creds.map_or(0, |(u, p)| 29 + (u.len() + 1 + p.len()).div_ceil(3) * 4);
+        let mut v = Zeroizing::new(Vec::with_capacity(
+            "CONNECT  HTTP/1.1\r\nHost: \r\n\r\n".len() + 2 * authority.len() + auth_len,
+        ));
         v.extend_from_slice(
             format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n").as_bytes(),
         );
@@ -598,14 +618,21 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
     }
 }
 
-/// TCP to the proxy, then the handshake, all within `timeout`. The password is fetched (blocking thread) only after the
-/// TCP connection is up.
+/// The password first (it may wait for the user, so it is outside the timeout: R1 S2), then TCP to the proxy and the
+/// handshake within `timeout`. A refused password is reported through [`ProxyAuth::on_rejected`].
 pub(crate) async fn connect_via(
     p: &ProxyServer,
     host: &str,
     port: u16,
     timeout: Duration,
 ) -> Result<tokio::net::TcpStream, ProxyError> {
+    let password =
+        match &p.auth {
+            None => None,
+            Some(a) => Some((a.password)().await.map_err(|e| {
+                ProxyError::Config(format!("the proxy password is unavailable: {e}"))
+            })?),
+        };
     let work = async {
         let mut tcp = tokio::net::TcpStream::connect((p.host.as_str(), p.port))
             .await
@@ -613,19 +640,6 @@ pub(crate) async fn connect_via(
                 ProxyError::Io(format!("can't reach the proxy {}:{}: {e}", p.host, p.port))
             })?;
         let _ = tcp.set_nodelay(true);
-        let password = match &p.auth {
-            None => None,
-            Some(a) => {
-                let src = a.password.clone();
-                let pw = tokio::task::spawn_blocking(move || src())
-                    .await
-                    .map_err(|_| ProxyError::Config("the proxy password could not be read".into()))?
-                    .map_err(|e| {
-                        ProxyError::Config(format!("the proxy password is unavailable: {e}"))
-                    })?;
-                Some(pw)
-            }
-        };
         let creds = p
             .auth
             .as_ref()
@@ -634,9 +648,15 @@ pub(crate) async fn connect_via(
         handshake(&mut tcp, p.kind, host, port, creds).await?;
         Ok(tcp)
     };
-    tokio::time::timeout(timeout, work)
+    let r = tokio::time::timeout(timeout, work)
         .await
-        .map_err(|_| ProxyError::Io(format!("proxy handshake timed out after {timeout:?}")))?
+        .map_err(|_| ProxyError::Io(format!("proxy handshake timed out after {timeout:?}")))?;
+    if matches!(r, Err(ProxyError::AuthRejected))
+        && let Some(f) = p.auth.as_ref().and_then(|a| a.on_rejected.as_ref())
+    {
+        f();
+    }
+    r
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -748,7 +768,7 @@ fn stdio_run(args: &[String], timeout: Duration) -> Result<(), String> {
     if !valid_proxy_host(phost) {
         return Err(format!("invalid proxy host {phost:?}"));
     }
-    if !valid_proxy_host(thost) {
+    if !valid_exec_host(thost) {
         return Err(format!("invalid target host {thost:?}"));
     }
     let pport = parse_port(pport, "proxy")?;
@@ -774,6 +794,155 @@ fn stdio_run(args: &[String], timeout: Duration) -> Result<(), String> {
     };
     drop(rt);
     relay_stdio(sock).map_err(|e| e.to_string())
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// `--proxy-exec`: the system-OpenSSH engine's user ProxyCommand without the user's shell (R1 B5).
+//
+// OpenSSH runs a ProxyCommand with `$SHELL -c "exec ..."`, and no single quoting scheme is right for every shell (csh
+// and tcsh run history substitution inside single quotes; PowerShell, nushell and others quote differently). So user
+// text never reaches the shell: the ProxyCommand is `<myxterm> --proxy-exec <hex argv> %h %p`, whose words are only
+// `[0-9a-f]`, the quoted executable and two OpenSSH tokens, and the helper decodes the argv, fills in `%h %p` as
+// literal values and starts the program directly (exec on Unix), like the built-in engine does.
+
+/// 39 hex digits naming a proxy route (SHA-1 of the ProxyCommand string and destination), for a control socket name:
+/// a proxied and a direct session never share an OpenSSH master. Not a security boundary on its own.
+pub fn route_tag(route: &str) -> String {
+    use sha1::Digest;
+    let d = sha1::Sha1::digest(route.as_bytes());
+    let mut hex = data_encoding::HEXLOWER.encode(&d);
+    hex.truncate(39);
+    hex
+}
+
+/// Upper bound for the hex-encoded argv (OpenSSH and the OS limit command lines; 32 KiB of arguments is plenty).
+pub const MAX_EXEC_HEX: usize = 64 * 1024;
+
+/// Hex of the NUL-separated argv (elements can't contain NUL: [`validate_command`] refuses control characters).
+pub fn encode_argv(argv: &[String]) -> Result<String, String> {
+    validate_command(argv)?;
+    let hex = data_encoding::HEXLOWER.encode(argv.join("\0").as_bytes());
+    if hex.len() > MAX_EXEC_HEX {
+        return Err("the proxy command is too long".into());
+    }
+    Ok(hex)
+}
+
+/// The inverse of [`encode_argv`], validated again (the helper trusts nothing on its command line).
+pub fn decode_argv(hex: &str) -> Result<Vec<String>, String> {
+    if hex.len() > MAX_EXEC_HEX {
+        return Err("the proxy command is too long".into());
+    }
+    let bytes = data_encoding::HEXLOWER
+        .decode(hex.as_bytes())
+        .map_err(|_| "the proxy command is not valid hex".to_string())?;
+    let text =
+        String::from_utf8(bytes).map_err(|_| "the proxy command is not valid text".to_string())?;
+    let argv: Vec<String> = text.split('\0').map(str::to_string).collect();
+    validate_command(&argv)?;
+    Ok(argv)
+}
+
+/// Replaces `%r` with `user` (MyXterm knows the session's user; OpenSSH's `%r` would reach the shell unquoted) and
+/// keeps `%h %p %%` for the helper.
+pub fn fill_user(argv: &[String], user: &str) -> Result<Vec<String>, String> {
+    validate_command(argv)?;
+    if user.is_empty() || user.chars().any(|c| c.is_control() || c == '%') {
+        return Err("invalid user name for %r".into());
+    }
+    Ok(argv
+        .iter()
+        .map(|a| {
+            let mut out = String::with_capacity(a.len());
+            let mut it = a.chars();
+            while let Some(c) = it.next() {
+                if c != '%' {
+                    out.push(c);
+                    continue;
+                }
+                match it.next() {
+                    Some('r') => out.push_str(user),
+                    Some(o) => {
+                        out.push('%');
+                        out.push(o);
+                    }
+                    None => out.push('%'),
+                }
+            }
+            out
+        })
+        .collect())
+}
+
+/// Target names the helper accepts for `%h`: what MyXterm's own host check allows (letters, digits, `. - _ : %`).
+fn valid_exec_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 253
+        && !h.starts_with('-')
+        && h.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '%'))
+}
+
+/// `<hex argv> <host> <port>`: decode, fill in `%h %p %%`, start the program with no shell. On Unix the helper
+/// becomes the program (exec), so OpenSSH's own kill reaches it. Returns the exit code (only on failure on Unix).
+pub fn exec_main(args: &[String]) -> i32 {
+    match exec_run(args) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("myxterm proxy: {e}");
+            1
+        }
+    }
+}
+
+/// The argv the helper would start for `args` (tests; the same checks as [`exec_main`]).
+pub fn exec_argv(args: &[String]) -> Result<Vec<String>, String> {
+    let [hex, host, port] = args else {
+        return Err("usage: --proxy-exec <hex argv> <host> <port>".into());
+    };
+    let argv = decode_argv(hex)?;
+    if !valid_exec_host(host) {
+        return Err(format!("invalid target host {host:?}"));
+    }
+    let port = parse_port(port, "target")?;
+    argv.iter()
+        .map(|a| {
+            let mut out = String::with_capacity(a.len());
+            let mut it = a.chars();
+            while let Some(c) = it.next() {
+                if c != '%' {
+                    out.push(c);
+                    continue;
+                }
+                match it.next() {
+                    Some('h') => out.push_str(host),
+                    Some('p') => out.push_str(&port.to_string()),
+                    Some('%') => out.push('%'),
+                    _ => return Err("unexpected token in the proxy command".to_string()),
+                }
+            }
+            Ok(out)
+        })
+        .collect()
+}
+
+fn exec_run(args: &[String]) -> Result<i32, String> {
+    let argv = exec_argv(args)?;
+    let mut cmd = std::process::Command::new(&argv[0]);
+    cmd.args(&argv[1..]).env_remove("BW_SESSION");
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let e = cmd.exec();
+        Err(format!("can't start {:?}: {e}", argv[0]))
+    }
+    #[cfg(not(unix))]
+    {
+        let status = cmd
+            .status()
+            .map_err(|e| format!("can't start {:?}: {e}", argv[0]))?;
+        Ok(status.code().unwrap_or(1))
+    }
 }
 
 /// Copies stdin → socket on a thread and socket → stdout here, unbuffered (stdout's line buffering would hold
@@ -904,6 +1073,11 @@ mod tests {
             b"CONNECT db.example:22 HTTP/1.1\r\nHost: db.example:22\r\n\r\n".as_slice()
         );
         let r = http::request("2001:db8::1", 22, Some(("ana", "s3cret"))).unwrap();
+        assert_eq!(
+            r.capacity(),
+            r.len(),
+            "exact capacity: no unwiped reallocation (R1 S3)"
+        );
         let text = String::from_utf8(r.to_vec()).unwrap();
         assert!(
             text.starts_with("CONNECT [2001:db8::1]:22 HTTP/1.1\r\n"),

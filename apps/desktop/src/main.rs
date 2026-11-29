@@ -282,6 +282,12 @@ fn main() {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(myxterm_ssh::proxy::stdio_main(&args));
     }
+    // ... and its ProxyCommand runner: `myxterm --proxy-exec <hex argv> <host> <port>` starts the decoded argv with
+    // no shell (SSH_PROXIES_R1 B5).
+    if std::env::args().nth(1).as_deref() == Some("--proxy-exec") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(myxterm_ssh::proxy::exec_main(&args));
+    }
     STARTED.get_or_init(std::time::Instant::now);
     // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
     // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).

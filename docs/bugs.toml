@@ -219,7 +219,7 @@ title = "URI handler and launch-argument injection"
 expected = "Crafted myxterm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated."
 status = "not_implemented"
 # Partial (SSH-010): ProxyCommand argv only; URI handler, .session files and CLI arguments not covered yet.
-test = "crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session; apps/desktop connect::tests::hostile_proxy_command_arguments_reach_the_program_literally"
+test = "crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session; crates/ssh/tests/proxy.rs::proxy_exec_argv_survives_every_shell; apps/desktop connect::tests::hostile_proxy_command_arguments_reach_the_program_literally"
 
 [[regression]]
 id = "REG-034"

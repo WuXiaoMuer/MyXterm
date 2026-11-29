@@ -78,6 +78,23 @@ pub fn release_for_host(id: &str, host: &str) -> Result<myxterm_vault::Release, 
     AppVault.release(id, host).map_err(|e| e.to_string())
 }
 
+/// A proxy's stored credential, read before connecting (no secret): its plan and whether its host scope is set.
+fn proxy_credential(id: &str) -> Option<myxterm_sshterm::ProxyCredential> {
+    let store = crate::credentials_view::open_store().ok()?;
+    let row = store.get(id)?.clone();
+    let details = store.details(id).ok()?;
+    Some(myxterm_sshterm::ProxyCredential {
+        scoped: !details.hosts.is_empty(),
+        plan: CredentialPlan {
+            id: row.id,
+            label: row.label,
+            username: details.username.clone(),
+            require_presence: row.require_presence,
+            external: row.provider.or_else(|| details.source.map(|s| s.kind())),
+        },
+    })
+}
+
 /// The saved session's credential, read before connecting: index row plus the user name and source kind from the
 /// keychain record. No secret is read here.
 fn plan_for(entry: &Entry) -> Option<CredentialPlan> {
@@ -136,19 +153,19 @@ pub fn prepare(
         // The credential's login name, decided before connecting (VAULT_SESSION_EDITOR_R1 §3.3).
         target.user = plan.as_ref().and_then(|p| p.username.clone());
     }
-    // A proxy credential's login name stands in for an empty proxy user name (SSH-010). No secret is read here.
-    if let Some(p) = target.options.proxy.as_mut()
-        && p.username.is_none()
-        && let Some(id) = p.credential.as_deref()
-    {
-        p.username = crate::credentials_view::open_store()
-            .ok()
-            .and_then(|store| store.details(id).ok())
-            .and_then(|d| d.username);
-    }
-    let t = target.builtin(connect::local_user().as_deref())?;
+    let mut t = target.builtin(connect::local_user().as_deref())?;
     let vault: Arc<dyn Vault> = Arc::new(AppVault);
     let (broker, requests) = UiBroker::new(&t, plan, Some(vault));
+    // Proxy sign-in with a stored credential goes through the broker's gates (SSH_PROXIES_R1 B6); any refusal stops
+    // the connection here, before anything is sent.
+    if let Some(p) = &target.options.proxy
+        && let Some(id) = p.credential.as_deref()
+        && let Some(myxterm_ssh::Proxy::Server(server)) = t.proxy.as_mut()
+    {
+        let cred = proxy_credential(id).ok_or("the proxy's credential no longer exists")?;
+        let auth = broker.proxy_auth(cred, p.username.as_deref(), server)?;
+        server.auth = Some(auth);
+    }
     if target.options.compression {
         broker.note(
             NoteLevel::Info,

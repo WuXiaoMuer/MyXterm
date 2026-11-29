@@ -14,6 +14,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("connect") => std::process::exit(myxterm_ssh::proxy::stdio_main(&args[1..])),
+        Some("exec") => std::process::exit(myxterm_ssh::proxy::exec_main(&args[1..])),
         Some("relay") if args.len() >= 3 => std::process::exit(relay(&args[1..])),
         _ => {
             eprintln!(

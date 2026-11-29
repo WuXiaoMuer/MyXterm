@@ -266,8 +266,19 @@ async fn socks5_user_pass_in_front_of_a_jump_chain() {
 
     // A wrong proxy password: a proxy error naming the first hop, and no SSH server saw a connection.
     let before = jump.count("auth:");
-    c.proxy = Some(server(ProxyKind::Socks5, proxy.port, fixed("ana", "nope")));
+    let rejected = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let r2 = rejected.clone();
+    let auth =
+        ProxyAuth::fixed("ana", Zeroizing::new("nope".to_string())).with_on_rejected(move || {
+            r2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+    c.proxy = Some(server(ProxyKind::Socks5, proxy.port, Some(auth)));
     let err = connect(c, ScriptBroker::new(vec![])).await.unwrap_err();
+    assert_eq!(
+        rejected.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a refused proxy password is reported so it is marked rejected (R1 B6)"
+    );
     match &err {
         Error::Proxy { hop, message, .. } => {
             assert_eq!(hop.index, 0);
@@ -647,4 +658,184 @@ async fn system_openssh_uses_the_proxy_connect_helper() {
             proxy.events()
         );
     }
+}
+
+/// The system engine's user ProxyCommand (R1 B5): `<helper> exec <hex argv> %h %p`, run the way OpenSSH runs it
+/// (`$SHELL -c "exec ..."`) under every shell on this machine, csh and tcsh included. Words with `!`, `!!`, `!#:n`,
+/// backticks, `$(...)`, quotes and backslashes reach the program literally, `%r` is MyXterm's own user name (with a
+/// backslash), and nothing else runs.
+#[cfg(unix)]
+#[tokio::test]
+async fn proxy_exec_argv_survives_every_shell() {
+    use myxterm_ssh::proxy::{encode_argv, fill_user};
+    let target = echo().await;
+    let d = tempfile::tempdir().unwrap();
+    let canary = d.path().join("pwned");
+    let c = canary.display().to_string();
+    let record = d.path().join("record");
+    let hostile = [
+        format!("`touch {c}`"),
+        "x!#:1y".to_string(),
+        format!("$(touch {c})"),
+        "a!b".to_string(),
+        "!!".to_string(),
+        format!("' ; touch {c}; '"),
+        "\"dq\" & | > < * ? # ~ \\back".to_string(),
+        "100%% %r".to_string(),
+    ];
+    let mut argv = vec![
+        FIXTURE.to_string(),
+        "relay".into(),
+        "%h".into(),
+        "%p".into(),
+        "--record".into(),
+        record.display().to_string(),
+    ];
+    argv.extend(hostile.iter().cloned());
+    let argv = fill_user(&argv, r"CORP\ops").unwrap();
+    let pc = format!("'{FIXTURE}' exec {} %h %p", encode_argv(&argv).unwrap());
+    // Only hex, the quoted helper and OpenSSH's own tokens reach the shell.
+    let words: Vec<&str> = pc.split_once("' ").unwrap().1.split(' ').collect();
+    assert!(
+        words
+            .iter()
+            .all(|w| w.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '%')),
+        "{words:?}"
+    );
+    let cmd = pc
+        .replace("%h", "127.0.0.1")
+        .replace("%p", &target.to_string());
+    let mut want = vec![
+        "127.0.0.1".to_string(),
+        target.to_string(),
+        "--record".into(),
+        record.display().to_string(),
+    ];
+    want.extend(hostile[..7].iter().cloned());
+    want.push(r"100% CORP\ops".into());
+    let mut ran = 0;
+    for shell in [
+        "/bin/sh",
+        "/bin/bash",
+        "/bin/zsh",
+        "/bin/dash",
+        "/bin/ksh",
+        "/bin/csh",
+        "/bin/tcsh",
+    ] {
+        if !Path::new(shell).exists() {
+            continue;
+        }
+        ran += 1;
+        let _ = std::fs::remove_file(&record);
+        let mut child = tokio::process::Command::new(shell)
+            .arg("-c")
+            .arg(format!("exec {cmd}"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let mut stdout = child.stdout.take().unwrap();
+        stdin.write_all(b"ping").await.unwrap();
+        let mut got = [0u8; 4];
+        tokio::time::timeout(Duration::from_secs(10), stdout.read_exact(&mut got))
+            .await
+            .unwrap_or_else(|_| panic!("{shell}: no echo"))
+            .unwrap_or_else(|e| panic!("{shell}: {e}"));
+        assert_eq!(&got, b"ping", "{shell}");
+        drop(stdin);
+        let _ = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+        let (_, args) = read_record(&record);
+        assert_eq!(args, want, "{shell}: arguments arrive literally");
+        assert!(!canary.exists(), "{shell} ran an injected command");
+    }
+    assert!(ran > 0);
+}
+
+/// The helper refuses a tampered or option-looking argv and hostile %h/%p values.
+#[test]
+fn proxy_exec_refuses_bad_input() {
+    use myxterm_ssh::proxy::{encode_argv, exec_argv};
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let hex = encode_argv(&s(&["nc", "%h", "%p"])).unwrap();
+    assert_eq!(
+        exec_argv(&s(&[&hex, "db.example", "22"])).unwrap(),
+        s(&["nc", "db.example", "22"])
+    );
+    let opt = data_encoding::HEXLOWER.encode(b"-oProxyCommand=x");
+    let nl = data_encoding::HEXLOWER.encode(b"nc\0a\nb");
+    let r = data_encoding::HEXLOWER.encode(b"nc\0%r");
+    for bad in [
+        s(&[&opt, "h", "22"]),
+        s(&[&nl, "h", "22"]),
+        s(&[&r, "h", "22"]),
+        s(&["zz", "h", "22"]),
+        s(&[&hex, "$(id)", "22"]),
+        s(&[&hex, "-oX", "22"]),
+        s(&[&hex, "h", "0"]),
+        s(&[&hex, "h"]),
+    ] {
+        assert!(exec_argv(&bad).is_err(), "{bad:?}");
+    }
+}
+
+/// Real OpenSSH with the `--proxy-exec` form: the AWS-SSM-style relay connects to the in-process server.
+#[cfg(unix)]
+#[tokio::test]
+async fn system_openssh_runs_a_proxy_command_through_proxy_exec() {
+    use myxterm_ssh::proxy::encode_argv;
+    use std::os::unix::fs::PermissionsExt;
+    let Some(ssh) = [
+        "/usr/bin/ssh",
+        "/opt/homebrew/bin/ssh",
+        "/usr/local/bin/ssh",
+    ]
+    .into_iter()
+    .find(|p| Path::new(p).exists()) else {
+        eprintln!("no ssh client: skipped");
+        return;
+    };
+    let key = ed25519(42);
+    let target = TestServer::start(
+        43,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey],
+            accepted_key: Some(key.public_key().clone()),
+            ..Default::default()
+        },
+    );
+    let (d, kh) = tmp();
+    trust(&kh, "127.0.0.1", &target);
+    let key_path = write_key(d.path(), "id", &key);
+    std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let argv: Vec<String> = [FIXTURE, "relay", "%h", "%p", "a!b `x`"]
+        .map(String::from)
+        .to_vec();
+    let pc = format!("'{FIXTURE}' exec {} %h %p", encode_argv(&argv).unwrap());
+    let out = tokio::process::Command::new(ssh)
+        .args(["-F", "/dev/null", "-o", "BatchMode=yes"])
+        .args(["-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none"])
+        .args(["-o", "StrictHostKeyChecking=yes"])
+        .arg("-o")
+        .arg(format!("UserKnownHostsFile={}", kh.display()))
+        .arg("-o")
+        .arg(format!("ProxyCommand={pc}"))
+        .arg("-i")
+        .arg(&key_path)
+        .args(["-p", &target.port().to_string(), "-l", "tester"])
+        .args(["--", "127.0.0.1", "hostname"])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(7),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.stdout, b"ran: hostname\n");
 }
