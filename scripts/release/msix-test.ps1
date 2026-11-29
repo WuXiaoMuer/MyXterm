@@ -141,8 +141,15 @@ try {
   Write-Output $out
   if ($LASTEXITCODE -ne 0 -or $out -notmatch [regex]::Escape($ExpectVersion)) { Fail "running $real directly failed: exit $LASTEXITCODE" }
   $engine = Join-Path $dir 'myxterm-rdp-engine.exe'
-  $p = Start-Process -FilePath $engine -Wait -PassThru -NoNewWindow -RedirectStandardError (Join-Path $Work 'engine.err')
-  Write-Output "myxterm-rdp-engine.exe run directly: exit $($p.ExitCode) ($((Get-Content -Raw (Join-Path $Work 'engine.err')).Trim()))"
+  # CreateProcess, as OpenSSH and the app do (Start-Process asks for more access to the process than it needs).
+  $psi = New-Object System.Diagnostics.ProcessStartInfo $engine
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardError = $true
+  $psi.RedirectStandardOutput = $true
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $engineErr = $p.StandardError.ReadToEnd()
+  $p.WaitForExit()
+  Write-Output "myxterm-rdp-engine.exe run directly: exit $($p.ExitCode) ($($engineErr.Trim()))"
   if ($p.ExitCode -ne 2) { Fail 'the RDP helper did not start from outside the package' }
 
   Step 'GUI start through the Start menu entry (informational: a headless runner may have no usable GPU)'
