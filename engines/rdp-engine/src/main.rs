@@ -364,8 +364,9 @@ fn with_clipboard(
     if mode == myxterm_rdp::proto::ClipboardMode::Off {
         return connector;
     }
+    let files = mode == myxterm_rdp::proto::ClipboardMode::TextAndFiles;
     connector.with_static_channel(ironrdp_cliprdr::CliprdrClient::new(Box::new(
-        clipboard::Bridge::new(clip.clone()),
+        clipboard::Bridge::new(clip.clone(), files),
     )))
 }
 
@@ -1491,8 +1492,24 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
                         lock_clip(&s).offer_text();
                         clip_flush(&mut s, out).await
                     }
-                    Command::ClipboardText { id, text } => {
+                                        Command::ClipboardText { id, text } => {
                         lock_clip(&s).answer_text(id, text);
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::FetchChunk { list, index, offset, len } => {
+                        lock_clip(&s).fetch_chunk(list, index, offset, len, Instant::now());
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::OfferFiles { generation, files } => {
+                        lock_clip(&s).offer_files(generation, files);
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::WithdrawFiles => {
+                        lock_clip(&s).withdraw_files();
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::FileChunk { stream, data } => {
+                        lock_clip(&s).answer_chunk(stream, data);
                         clip_flush(&mut s, out).await
                     }
                     other => input(&mut s, &mut db, other, out).await,
@@ -1633,6 +1650,20 @@ fn lock_clip(s: &Session) -> std::sync::MutexGuard<'_, clipboard::Shared> {
 /// is dropped (the clipboard must never end the session); a write failure is a network failure like any other.
 async fn clip_flush(s: &mut Session, out: &mut Out) -> Result<(), Fail> {
     use clipboard::Action;
+    // The crate's lock and transfer timeouts only advance when driven (R1 B3); this runs at every clipboard event
+    // and deadline, never on a timer of its own.
+    if let Some(c) = s
+        .stage
+        .get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+        && let Ok(messages) = c.drive_timeouts()
+        && let Ok(frame) = s.stage.process_svc_processor_messages(messages)
+        && !frame.is_empty()
+    {
+        s.framed
+            .write_all(&frame)
+            .await
+            .map_err(|e| (FailKind::Network, FailPhase::Session, e.to_string()))?;
+    }
     let (actions, events) = lock_clip(s).take();
     for e in &events {
         let _ = out.event(e);
@@ -1651,6 +1682,9 @@ async fn clip_flush(s: &mut Session, out: &mut Out) -> Result<(), Fail> {
             Action::Advertise(f) => c.initiate_copy(&f),
             Action::Fetch(id) => c.initiate_paste(id),
             Action::Answer(r) => c.submit_format_data(r),
+            Action::RequestContents(r) => c.request_file_contents(r),
+            Action::SubmitContents(r) => c.submit_file_contents(r),
+            Action::OfferFiles(f) => c.initiate_file_copy(f),
         };
         let Ok(messages) = messages else { continue };
         let Ok(frame) = s.stage.process_svc_processor_messages(messages) else {

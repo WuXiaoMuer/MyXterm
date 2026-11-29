@@ -17,7 +17,7 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 7;
+pub const VERSION: u16 = 8;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
@@ -188,6 +188,34 @@ impl FailKind {
 }
 
 /// What the app asks the helper to connect to. Holds no password (see [`Command::Password`]).
+/// One piece of a file transfer, either way (RDP_CLIPBOARD_R1 Q3: small pieces, one at a time).
+pub const MAX_CHUNK: usize = 1 << 20;
+/// Files the app may offer to the remote at once (RDP_CLIPBOARD_R1 B2).
+pub const MAX_OFFER_FILES: usize = 1000;
+/// Entries of a remote file list passed to the app (RDP_CLIPBOARD_R1 B12: keeps the message under [`MAX_MESSAGE`]).
+pub const MAX_REMOTE_FILES: usize = 4000;
+/// A file name crossing the pipe, in UTF-8 bytes (base names only).
+pub const MAX_FILE_NAME: usize = 255;
+
+/// A local file offered to the remote: base name, size, modification time (Unix seconds).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalFile {
+    pub name: String,
+    pub size: u64,
+    pub mtime: u64,
+}
+
+/// One entry of a remote file list, with its index in the remote's list (the index the remote expects back).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteFile {
+    pub index: u32,
+    pub name: String,
+    pub size: Option<u64>,
+    pub dir: bool,
+    /// Inside a copied folder (has a relative path): not saved in this version.
+    pub nested: bool,
+}
+
 /// Whether clipboard text may cross the pipe: all of it or nothing (RDP_CLIPBOARD_R1 B6).
 pub fn clipboard_text_fits(s: &str) -> bool {
     s.len() <= MAX_CLIPBOARD_TEXT
@@ -327,6 +355,26 @@ pub enum Command {
         id: u32,
         text: Option<String>,
     },
+    /// Fetch bytes of remote file `index` of list `list` (at most [`MAX_CHUNK`]; one fetch at a time).
+    FetchChunk {
+        list: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+    },
+    /// Offer local files to the remote clipboard (an explicit user act only: RDP_CLIPBOARD_R1 B5). `generation`
+    /// identifies this offer in [`Event::NeedChunk`].
+    OfferFiles {
+        generation: u32,
+        files: Vec<LocalFile>,
+    },
+    /// Withdraw the current file offer.
+    WithdrawFiles,
+    /// Answer to [`Event::NeedChunk`]: the bytes, or `None` = refused.
+    FileChunk {
+        stream: u32,
+        data: Option<Vec<u8>>,
+    },
 }
 
 /// Helper → app.
@@ -396,6 +444,29 @@ pub enum Event {
     NeedText {
         id: u32,
     },
+    /// The remote copied files: metadata only, nothing is downloaded until the app asks.
+    RemoteFiles {
+        list: u32,
+        files: Vec<RemoteFile>,
+    },
+    /// The remote copied more files than [`MAX_REMOTE_FILES`] (or names too long): nothing offered.
+    RemoteFilesRefused {
+        count: u32,
+    },
+    /// The bytes of the outstanding [`Command::FetchChunk`] (no more than asked).
+    RemoteChunk {
+        data: Vec<u8>,
+    },
+    /// The outstanding fetch failed (refused, timed out or the remote's clipboard changed).
+    ChunkFailed,
+    /// The server asks for bytes of offered file `index` of offer `generation`; answer with [`Command::FileChunk`].
+    NeedChunk {
+        generation: u32,
+        stream: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+    },
 }
 
 pub mod tag {
@@ -414,6 +485,10 @@ pub mod tag {
     pub const DISCONNECT: u8 = 0x30;
     pub const CLIPBOARD_AVAILABLE: u8 = 0x40;
     pub const CLIPBOARD_TEXT: u8 = 0x41;
+    pub const FETCH_CHUNK: u8 = 0x42;
+    pub const OFFER_FILES: u8 = 0x43;
+    pub const WITHDRAW_FILES: u8 = 0x44;
+    pub const FILE_CHUNK: u8 = 0x45;
 
     pub const HELLO_ACK: u8 = 0x81;
     pub const STAGE: u8 = 0x82;
@@ -432,6 +507,11 @@ pub mod tag {
     pub const REMOTE_TEXT: u8 = 0x91;
     pub const REMOTE_TEXT_TOO_LARGE: u8 = 0x92;
     pub const NEED_TEXT: u8 = 0x93;
+    pub const REMOTE_FILES: u8 = 0x94;
+    pub const REMOTE_FILES_REFUSED: u8 = 0x95;
+    pub const REMOTE_CHUNK: u8 = 0x96;
+    pub const CHUNK_FAILED: u8 = 0x97;
+    pub const NEED_CHUNK: u8 = 0x98;
 }
 
 #[derive(Debug)]
@@ -502,6 +582,12 @@ impl Writer {
     }
     fn bool(&mut self, v: bool) -> &mut Self {
         self.u8(v as u8)
+    }
+    /// A chunk: u32 length and the bytes (callers keep it within [`MAX_CHUNK`]).
+    fn chunk(&mut self, d: &[u8]) -> &mut Self {
+        self.u32(u32::try_from(d.len()).unwrap_or(u32::MAX));
+        self.buf.extend_from_slice(d);
+        self
     }
     /// Clipboard text: u32 length and the whole text, never cut (RDP_CLIPBOARD_R1 B6). Callers only build messages
     /// with text that [`clipboard_text_fits`]; anything longer fails to decode on the other side.
@@ -588,6 +674,21 @@ impl<'a> Reader<'a> {
         let mut out = [0u8; 32];
         out.copy_from_slice(self.take(32)?);
         Ok(out)
+    }
+    fn chunk(&mut self) -> Result<Vec<u8>, DecodeError> {
+        let n = self.u32()? as usize;
+        if n > MAX_CHUNK {
+            return Err(DecodeError("chunk too large"));
+        }
+        Ok(self.take(n)?.to_vec())
+    }
+    /// A file name: a [`Self::str`] of at most [`MAX_FILE_NAME`] bytes.
+    fn file_name(&mut self) -> Result<String, DecodeError> {
+        let s = self.str()?;
+        if s.is_empty() || s.len() > MAX_FILE_NAME {
+            return Err(DecodeError("bad file name"));
+        }
+        Ok(s)
     }
     fn clip_text(&mut self) -> Result<String, DecodeError> {
         let n = self.u32()? as usize;
@@ -737,6 +838,33 @@ impl Command {
             }
             Command::Disconnect => Writer::new(DISCONNECT).finish(),
             Command::ClipboardAvailable => Writer::new(CLIPBOARD_AVAILABLE).finish(),
+            Command::FetchChunk {
+                list,
+                index,
+                offset,
+                len,
+            } => {
+                let mut w = Writer::new(FETCH_CHUNK);
+                w.u32(*list).u32(*index).u64(*offset).u32(*len);
+                w.finish()
+            }
+            Command::OfferFiles { generation, files } => {
+                let mut w = Writer::new(OFFER_FILES);
+                w.u32(*generation).u32(files.len() as u32);
+                for f in files {
+                    w.str(&f.name).u64(f.size).u64(f.mtime);
+                }
+                w.finish()
+            }
+            Command::WithdrawFiles => Writer::new(WITHDRAW_FILES).finish(),
+            Command::FileChunk { stream, data } => {
+                let mut w = Writer::new(FILE_CHUNK);
+                w.u32(*stream).bool(data.is_some());
+                if let Some(d) = data {
+                    w.chunk(d);
+                }
+                w.finish()
+            }
             Command::ClipboardText { id, text } => {
                 let mut w = Writer::new(CLIPBOARD_TEXT);
                 w.u32(*id).bool(text.is_some());
@@ -833,6 +961,43 @@ impl Command {
             }
             tag::DISCONNECT => Command::Disconnect,
             tag::CLIPBOARD_AVAILABLE => Command::ClipboardAvailable,
+            tag::FETCH_CHUNK => {
+                let list = r.u32()?;
+                let index = r.u32()?;
+                let offset = r.u64()?;
+                let len = r.u32()?;
+                if len == 0 || len as usize > MAX_CHUNK {
+                    return Err(DecodeError("bad chunk length"));
+                }
+                Command::FetchChunk {
+                    list,
+                    index,
+                    offset,
+                    len,
+                }
+            }
+            tag::OFFER_FILES => {
+                let generation = r.u32()?;
+                let n = r.u32()? as usize;
+                if n == 0 || n > MAX_OFFER_FILES {
+                    return Err(DecodeError("bad file count"));
+                }
+                let mut files = Vec::with_capacity(n);
+                for _ in 0..n {
+                    files.push(LocalFile {
+                        name: r.file_name()?,
+                        size: r.u64()?,
+                        mtime: r.u64()?,
+                    });
+                }
+                Command::OfferFiles { generation, files }
+            }
+            tag::WITHDRAW_FILES => Command::WithdrawFiles,
+            tag::FILE_CHUNK => {
+                let stream = r.u32()?;
+                let data = if r.bool()? { Some(r.chunk()?) } else { None };
+                Command::FileChunk { stream, data }
+            }
             tag::CLIPBOARD_TEXT => {
                 let id = r.u32()?;
                 let text = if r.bool()? {
@@ -927,6 +1092,45 @@ impl Event {
                 w.u32(*id);
                 w.finish()
             }
+            Event::RemoteFiles { list, files } => {
+                let mut w = Writer::new(REMOTE_FILES);
+                w.u32(*list).u32(files.len() as u32);
+                for f in files {
+                    w.u32(f.index)
+                        .str(&f.name)
+                        .bool(f.size.is_some())
+                        .u64(f.size.unwrap_or(0))
+                        .bool(f.dir)
+                        .bool(f.nested);
+                }
+                w.finish()
+            }
+            Event::RemoteFilesRefused { count } => {
+                let mut w = Writer::new(REMOTE_FILES_REFUSED);
+                w.u32(*count);
+                w.finish()
+            }
+            Event::RemoteChunk { data } => {
+                let mut w = Writer::new(REMOTE_CHUNK);
+                w.chunk(data);
+                w.finish()
+            }
+            Event::ChunkFailed => Writer::new(CHUNK_FAILED).finish(),
+            Event::NeedChunk {
+                generation,
+                stream,
+                index,
+                offset,
+                len,
+            } => {
+                let mut w = Writer::new(NEED_CHUNK);
+                w.u32(*generation)
+                    .u32(*stream)
+                    .u32(*index)
+                    .u64(*offset)
+                    .u32(*len);
+                w.finish()
+            }
         }
     }
 
@@ -980,6 +1184,48 @@ impl Event {
             tag::REMOTE_TEXT => Event::RemoteText(r.clip_text()?),
             tag::REMOTE_TEXT_TOO_LARGE => Event::RemoteTextTooLarge,
             tag::NEED_TEXT => Event::NeedText { id: r.u32()? },
+            tag::REMOTE_FILES => {
+                let list = r.u32()?;
+                let n = r.u32()? as usize;
+                if n == 0 || n > MAX_REMOTE_FILES {
+                    return Err(DecodeError("bad file count"));
+                }
+                let mut files = Vec::with_capacity(n);
+                for _ in 0..n {
+                    let index = r.u32()?;
+                    let name = r.file_name()?;
+                    let has_size = r.bool()?;
+                    let size = r.u64()?;
+                    files.push(RemoteFile {
+                        index,
+                        name,
+                        size: has_size.then_some(size),
+                        dir: r.bool()?,
+                        nested: r.bool()?,
+                    });
+                }
+                Event::RemoteFiles { list, files }
+            }
+            tag::REMOTE_FILES_REFUSED => Event::RemoteFilesRefused { count: r.u32()? },
+            tag::REMOTE_CHUNK => Event::RemoteChunk { data: r.chunk()? },
+            tag::CHUNK_FAILED => Event::ChunkFailed,
+            tag::NEED_CHUNK => {
+                let generation = r.u32()?;
+                let stream = r.u32()?;
+                let index = r.u32()?;
+                let offset = r.u64()?;
+                let len = r.u32()?;
+                if len as usize > MAX_CHUNK {
+                    return Err(DecodeError("bad chunk length"));
+                }
+                Event::NeedChunk {
+                    generation,
+                    stream,
+                    index,
+                    offset,
+                    len,
+                }
+            }
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -1131,6 +1377,29 @@ mod tests {
             Command::ClipboardText {
                 id: 9,
                 text: Some("héllo\r\nwörld 🙂".into()),
+            },
+            Command::FetchChunk {
+                list: 3,
+                index: 2,
+                offset: u64::MAX - 5,
+                len: MAX_CHUNK as u32,
+            },
+            Command::OfferFiles {
+                generation: 4,
+                files: vec![LocalFile {
+                    name: "a.txt".into(),
+                    size: 10,
+                    mtime: 1_700_000_000,
+                }],
+            },
+            Command::WithdrawFiles,
+            Command::FileChunk {
+                stream: 1,
+                data: None,
+            },
+            Command::FileChunk {
+                stream: 2,
+                data: Some(vec![0, 1, 2]),
             },
         ];
         for c in all {
@@ -1289,6 +1558,36 @@ mod tests {
             Event::RemoteText(String::new()),
             Event::RemoteTextTooLarge,
             Event::NeedText { id: u32::MAX },
+            Event::RemoteFiles {
+                list: 1,
+                files: vec![
+                    RemoteFile {
+                        index: 0,
+                        name: "report.pdf".into(),
+                        size: Some(5),
+                        dir: false,
+                        nested: false,
+                    },
+                    RemoteFile {
+                        index: 7,
+                        name: "logs".into(),
+                        size: None,
+                        dir: true,
+                        nested: true,
+                    },
+                ],
+            },
+            Event::RemoteFilesRefused { count: 100_000 },
+            Event::RemoteChunk { data: vec![9; 300] },
+            Event::RemoteChunk { data: Vec::new() },
+            Event::ChunkFailed,
+            Event::NeedChunk {
+                generation: 2,
+                stream: 5,
+                index: 0,
+                offset: 1 << 40,
+                len: 65536,
+            },
         ];
         for e in all {
             let bytes = e.encode();
@@ -1328,6 +1627,56 @@ mod tests {
             Event::decode(tag, &payload).unwrap(),
             Event::RemoteText(exact)
         );
+    }
+
+    #[test]
+    fn file_messages_are_bounded() {
+        // Chunk over the cap, zero-length fetch, empty or oversize file lists, empty or long names.
+        let mut big = ((MAX_CHUNK + 1) as u32).to_le_bytes().to_vec();
+        big.extend([0u8; 4]);
+        assert!(Event::decode(tag::REMOTE_CHUNK, &big).is_err());
+        let fetch = |len: u32| {
+            let mut p = Vec::new();
+            p.extend(1u32.to_le_bytes());
+            p.extend(0u32.to_le_bytes());
+            p.extend(0u64.to_le_bytes());
+            p.extend(len.to_le_bytes());
+            Command::decode(tag::FETCH_CHUNK, &p)
+        };
+        assert!(fetch(0).is_err());
+        assert!(fetch(MAX_CHUNK as u32 + 1).is_err());
+        assert!(fetch(4096).is_ok());
+        let files = |n: u32| {
+            let mut p = 1u32.to_le_bytes().to_vec();
+            p.extend(n.to_le_bytes());
+            Event::decode(tag::REMOTE_FILES, &p)
+        };
+        assert!(files(0).is_err());
+        assert!(files(MAX_REMOTE_FILES as u32 + 1).is_err());
+        let long = Command::OfferFiles {
+            generation: 1,
+            files: vec![LocalFile {
+                name: "x".repeat(MAX_FILE_NAME + 1),
+                size: 1,
+                mtime: 0,
+            }],
+        };
+        let bytes = long.encode();
+        let (t, payload) = frame(&bytes);
+        assert!(Command::decode(t, &payload).is_err());
+        let empty_name = Event::RemoteFiles {
+            list: 1,
+            files: vec![RemoteFile {
+                index: 0,
+                name: String::new(),
+                size: None,
+                dir: false,
+                nested: false,
+            }],
+        };
+        let bytes = empty_name.encode();
+        let (t, payload) = frame(&bytes);
+        assert!(Event::decode(t, &payload).is_err());
     }
 
     #[test]

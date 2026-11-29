@@ -164,14 +164,24 @@ impl Sequence {
                 Event::ClipboardReady
                 | Event::RemoteText(_)
                 | Event::RemoteTextTooLarge
-                | Event::NeedText { .. },
+                | Event::NeedText { .. }
+                | Event::RemoteFiles { .. }
+                | Event::RemoteFilesRefused { .. }
+                | Event::RemoteChunk { .. }
+                | Event::ChunkFailed
+                | Event::NeedChunk { .. },
             ) => self.step,
             (
                 _,
                 Event::ClipboardReady
                 | Event::RemoteText(_)
                 | Event::RemoteTextTooLarge
-                | Event::NeedText { .. },
+                | Event::NeedText { .. }
+                | Event::RemoteFiles { .. }
+                | Event::RemoteFilesRefused { .. }
+                | Event::RemoteChunk { .. }
+                | Event::ChunkFailed
+                | Event::NeedChunk { .. },
             ) => {
                 return Err(OutOfOrder("clipboard before connecting"));
             }
