@@ -55,13 +55,14 @@
           <li><a href="/uk/docs/">Документація</a></li>
           <li><a href="/uk/mobaxterm-alternative" aria-current="true">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/tabby-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/tabby-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/tabby-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/tabby-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/tabby-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/tabby-alternative" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -84,7 +85,7 @@
             <tr><th scope="row">Ліцензія</th><td data-label="Tabby">MIT <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Apache-2.0</td></tr>
             <tr><th scope="row">На чому побудовано</th><td data-label="Tabby">Electron (вказано в його <code>package.json</code>) <a class="src" href="#s-tabby-pkg">[2]</a></td><td data-label="MyXterm">Rust, нативний інтерфейс із відмальовуванням на GPU</td></tr>
             <tr><th scope="row">Стан релізів</th><td data-label="Tabby">v1.0.238, опубліковано 7&nbsp;жовтня 2026&nbsp;р. <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Пре-альфа; підписаного релізу немає</td></tr>
-            <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2-клієнт із менеджером підключень; переспрямування X11 і портів; автоматичні jump-хости; переспрямування агента, зокрема Pageant; скрипти входу <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 з ланцюжками ProxyJump <span class="st st-partial">частково</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">частково</span> <span class="id">SSH-005</span>; рушій переспрямування портів <span class="st st-partial">частково</span> <span class="id">TUN-001</span>; переспрямування X11 і агента, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">SSH-018</span> <span class="id">SSH-017</span> <span class="id">AUTO-107</span></td></tr>
+            <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2-клієнт із менеджером підключень; переспрямування X11 і портів; автоматичні jump-хости; переспрямування агента, зокрема Pageant; скрипти входу <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 з ланцюжками ProxyJump <span class="st st-partial">частково</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">частково</span> <span class="id">SSH-005</span>; рушій переспрямування портів <span class="st st-partial">частково</span> <span class="id">TUN-001</span>; переспрямування агента <span class="st st-partial">частково</span> <span class="id">SSH-017</span>; переспрямування X11, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">Секрети</th><td data-label="Tabby">Вбудований зашифрований контейнер для SSH-секретів і конфігурації <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Лише сховище ключів ОС, без запасного зберігання у файлі <span class="st st-partial">частково</span> <span class="id">VAULT-001</span></td></tr>
             <tr><th scope="row">Файли</th><td data-label="Tabby">Передавання Zmodem із сесій SSH і в них <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Панель SFTP Files і двопанельний Commander на підключенні вкладки <span class="st st-partial">частково</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>; ZMODEM <span class="st st-planned">заплановано</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Serial і Telnet</th><td data-label="Tabby">Вбудований serial-термінал; клієнт Telnet <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Serial із профілями виробників і BREAK; Telnet <span class="st st-partial">частково</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span></td></tr>
@@ -177,7 +178,7 @@
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
-            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
             <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>

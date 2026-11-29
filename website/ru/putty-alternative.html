@@ -55,13 +55,14 @@
           <li><a href="/ru/docs/">Документация</a></li>
           <li><a href="/ru/mobaxterm-alternative" aria-current="true">Сравнение</a></li>
           <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
           <li><a href="/ru/news">Новости</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/putty-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/putty-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/putty-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/putty-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/putty-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/putty-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -115,7 +116,7 @@
       <ul data-i18n="fact">
         <li><strong>Зрелость.</strong> Пре-альфа: большинство функций реализовано частично по сравнению со спецификацией, сборки&nbsp;— неподписанные предварительные, на Windows была одна ручная проверка, на Linux&nbsp;— ни одной, а аудита безопасности людьми или третьей стороной не проводилось.</li>
         <li><strong>Ключи PuTTY.</strong> Чтение файлов <code>.ppk</code> пока не проверялось. Сначала преобразуйте их в формат OpenSSH в PuTTYgen (см. ниже).</li>
-        <li><strong>Проброс портов.</strong> Движок туннелей (локальные, удалённые, SOCKS, по умолчанию только loopback) есть, но его вкладка ещё в работе <span class="st st-partial">частично</span> <span class="id">TUN-001</span>. Проброс X11 <span class="st st-planned">в планах</span> <span class="id">SSH-018</span> и проброс агента <span class="st st-planned">в планах</span> <span class="id">SSH-017</span> не сделаны.</li>
+        <li><strong>Проброс портов.</strong> Движок туннелей (локальные, удалённые, SOCKS, по умолчанию только loopback) есть, но его вкладка ещё в работе <span class="st st-partial">частично</span> <span class="id">TUN-001</span>. Проброс X11 <span class="st st-planned">в планах</span> <span class="id">SSH-018</span> не сделан; для проброса агента <span class="st st-partial">частично</span> <span class="id">SSH-017</span> есть настройка сессии с предупреждением, но ни в одном из двух SSH-движков она ещё не проверена.</li>
         <li><strong>Типы импортируемых сессий.</strong> Импорт из PuTTY переносит только SSH-сессии. Сессии Telnet, serial, raw и Rlogin пропускаются и учитываются в итоговой сводке; их нужно создать заново вручную.</li>
       </ul>
 
@@ -188,7 +189,7 @@
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
             <li><a href="/ru/news">Новости</a></li>
-            <li><a href="/ru/docs/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
             <li><a href="/ru/docs/security">Безопасность</a></li>
             <li><a href="/ru/privacy">Конфиденциальность</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>

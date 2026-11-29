@@ -3917,6 +3917,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac 0.13.0",
  "myxterm-paths",
+ "myxterm-ssh",
  "russh",
  "russh-sftp",
  "sha1",
@@ -3938,6 +3939,7 @@ dependencies = [
  "russh",
  "tempfile",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ use crate::channel::ChannelStream;
 use crate::config::{AgentSource, ConnectConfig, HopConfig};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
+use crate::proxy::{self, Proxy};
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
 use russh::keys::agent::client::{AgentClient, AgentStream};
@@ -548,9 +549,39 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
     let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));
     phase(ConnectPhase::Connecting);
 
+    // Only a direct TCP connection has a meaningful peer address; via a proxy it stays None.
     let mut peer_addr = None;
-    let handshake = match prev {
-        None => {
+    let handshake = match (prev, &cfg.proxy) {
+        (None, Some(Proxy::Server(p))) => {
+            let what = format!("{} {}:{}", p.kind.name(), p.host, p.port);
+            let tcp = proxy::connect_via(p, &hop_cfg.host, hop_cfg.port, cfg.timeout)
+                .await
+                .map_err(|e| Error::Proxy {
+                    hop: label.clone().into(),
+                    proxy: what,
+                    message: e.to_string(),
+                })?;
+            phase(ConnectPhase::KeyExchange);
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
+                .await
+        }
+        (None, Some(Proxy::Command(argv))) => {
+            let proxy_err = |message: String| Error::Proxy {
+                hop: label.clone().into(),
+                proxy: "command".into(),
+                message,
+            };
+            let argv = proxy::expand_command(argv, &hop_cfg.host, hop_cfg.port, &hop_cfg.user)
+                .map_err(proxy_err)?;
+            let child = proxy::ChildStream::spawn(&argv)
+                .map_err(|e| proxy_err(format!("can't start {:?}: {e}", argv[0])))?;
+            phase(ConnectPhase::KeyExchange);
+            // The child lives inside russh's session task: when the transport ends, the stream is dropped and the
+            // child killed (REG-057).
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, child, handler))
+                .await
+        }
+        (None, None) => {
             let tcp = tokio::time::timeout(
                 cfg.timeout,
                 tokio::net::TcpStream::connect((hop_cfg.host.as_str(), hop_cfg.port)),
@@ -571,7 +602,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
                 .await
         }
-        Some(outer) => {
+        (Some(outer), _) => {
             let ch = tokio::time::timeout(
                 cfg.timeout,
                 outer.channel_open_direct_tcpip(

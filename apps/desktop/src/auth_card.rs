@@ -186,7 +186,7 @@ impl AuthPane {
                 }
                 PromptKind::HostKey { .. } => {}
             },
-            Ask::ConfirmRelease { .. } => {}
+            Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => {}
         }
         self.active = Some(Active { card, fields });
     }
@@ -255,7 +255,7 @@ impl AuthPane {
                 PromptKind::HostKey { .. } if !self.prod => Reply::TrustAndSave,
                 PromptKind::HostKey { .. } => return,
             },
-            Ask::ConfirmRelease { .. } => Reply::Confirm(true),
+            Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => Reply::Confirm(true),
         };
         self.finish(reply, window, cx);
     }
@@ -263,7 +263,7 @@ impl AuthPane {
     fn cancel(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
         let Some(a) = &self.active else { return };
         let reply = match &a.card.ask {
-            Ask::ConfirmRelease { .. } => Reply::Confirm(false),
+            Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => Reply::Confirm(false),
             Ask::Ssh(_) => {
                 for f in &a.fields {
                     drop(f.take(cx)); // wipe whatever was typed
@@ -539,6 +539,15 @@ impl AuthPane {
                     btn("cr-type", "close", "Type it instead", false)
                         .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
                 ),
+            Ask::ConfirmProxyRelease { .. } => row
+                .child(
+                    btn("cpr-send", "key", "Send to the proxy", true)
+                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                )
+                .child(
+                    btn("cpr-cancel", "close", "Cancel", false)
+                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                ),
         }
     }
 
@@ -674,6 +683,22 @@ impl AuthPane {
                 )))
                 .child(self.buttons(cx))
                 .child(hint("Enter: send · Esc: type the password instead".into())),
+            Ask::ConfirmProxyRelease {
+                proxy,
+                user,
+                credential,
+            } => frame(prod)
+                .child(header("key", "Sign in to the proxy?".into(), None, prod))
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
+                    "\"{credential}\" asks for confirmation before each use. Send it as {user} to the {proxy} proxy?"
+                )))
+                .child(
+                    div()
+                        .text_color(c(color::WARN))
+                        .child("Proxy sign-in is not encrypted: anyone on the path to the proxy can read it."),
+                )
+                .child(self.buttons(cx))
+                .child(hint("Enter: send · Esc: cancel this connection".into())),
         };
         Some(body)
     }
