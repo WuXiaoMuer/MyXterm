@@ -34,6 +34,9 @@ mod alloc_cap;
 mod gfx;
 #[cfg(test)]
 mod gfx_tests;
+mod redirect;
+#[cfg(test)]
+mod redirect_tests;
 
 #[global_allocator]
 static ALLOC: alloc_cap::Capped = alloc_cap::Capped;
@@ -328,6 +331,23 @@ struct Session {
     /// When the last graphics resets happened (bounded, for the rate limit).
     resets: std::collections::VecDeque<Instant>,
     resets_seen: u32,
+    /// Where this connection goes and how it signed in (for a handover).
+    leg: Leg,
+    /// The password-free connector configuration (a handover's connection starts from it).
+    config: ironrdp_connector::Config,
+}
+
+/// One connection's identity, kept for a server handover.
+#[derive(Clone)]
+struct Leg {
+    /// The address actually connected to (a handover reconnects here, never re-resolving the name).
+    peer: std::net::SocketAddr,
+    server_name: String,
+    legacy_graphics: bool,
+    /// The first connection signed in with NLA (a handover is followed only then).
+    nla: bool,
+    /// Handovers followed so far.
+    handovers: u8,
 }
 
 /// A typed failure: kind, phase, raw text for Details.
@@ -468,17 +488,10 @@ async fn connect(
     .map_err(|e| net(e.to_string()))?;
     let _ = tcp.set_nodelay(true);
     let client_addr = tcp.local_addr().map_err(|e| net(e.to_string()))?;
+    let peer = tcp.peer_addr().map_err(|e| net(e.to_string()))?;
 
     let config = connector_config(req)?;
-    let mut drdynvc = ironrdp_dvc::DrdynvcClient::new()
-        .with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
-    let gfx_diag = if req.legacy_graphics {
-        None
-    } else {
-        let (pipeline, diag) = gfx::client();
-        drdynvc = drdynvc.with_dynamic_channel(pipeline);
-        Some(diag)
-    };
+    let (drdynvc, gfx_diag) = dynamic_channels(req.legacy_graphics);
     let mut connector = ClientConnector::new(config, client_addr).with_static_channel(drdynvc);
 
     phase.set(FailPhase::X224);
@@ -608,20 +621,69 @@ async fn connect(
     })?;
     let result = match outcome {
         ConnectionOutcome::Connected(r) => r,
-        // Q3.7: a redirect target is a new host with its own pin and card. Not in this slice.
+        // Q3.7: a redirection during the connection sequence (load balancing) is not followed; a handover in the
+        // connected session is (see `handover`).
         ConnectionOutcome::Redirected(_) => {
             return Err((
-                FailKind::Protocol,
+                FailKind::RedirectRefused,
                 FailPhase::Capabilities,
-                "the server redirected the connection to another computer (load balancing), which this \
-                 version doesn't follow yet. Use \"Open in system client\""
+                "the server redirected the connection during sign-in (load balancing to another session host), \
+                 which this version doesn't follow. Use \"Open in system client\""
                     .into(),
             ));
         }
     };
+    let leg = Leg {
+        peer,
+        server_name: req.server_name.clone(),
+        legacy_graphics: req.legacy_graphics,
+        nla,
+        handovers: 0,
+    };
+    let session = session_from(
+        result,
+        framed,
+        activation_config,
+        gfx_diag,
+        leg,
+        FailPhase::Capabilities,
+    )?;
+    let _ = out.event(&Event::Connected {
+        width: session.image.width(),
+        height: session.image.height(),
+        nla,
+    });
+    let _ = out.flush();
+    Ok(Some(session))
+}
+
+/// Drdynvc with Display Control and, unless legacy graphics, the graphics pipeline.
+fn dynamic_channels(legacy_graphics: bool) -> (ironrdp_dvc::DrdynvcClient, Option<gfx::Shared>) {
+    let mut drdynvc = ironrdp_dvc::DrdynvcClient::new()
+        .with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
+    let gfx_diag = if legacy_graphics {
+        None
+    } else {
+        let (pipeline, diag) = gfx::client();
+        drdynvc = drdynvc.with_dynamic_channel(pipeline);
+        Some(diag)
+    };
+    (drdynvc, gfx_diag)
+}
+
+/// The active session for a finished connection sequence.
+fn session_from(
+    result: ironrdp_connector::ConnectionResult,
+    framed: ironrdp_tokio::TokioFramed<Tls>,
+    activation_config: ironrdp_connector::Config,
+    gfx_diag: Option<gfx::Shared>,
+    leg: Leg,
+    phase: FailPhase,
+) -> Result<Session, Fail> {
     let (w, h) = (result.desktop_size.width, result.desktop_size.height);
-    check_size(w, h).map_err(|e| (FailKind::Protocol, FailPhase::Capabilities, e.to_string()))?;
+    check_size(w, h).map_err(|e| (FailKind::Protocol, phase, e.to_string()))?;
     let image = DecodedImage::new(PixelFormat::BgrA32, w, h);
+    let config = activation_config.clone();
     let refresh_rect_support = result.refresh_rect_support;
     let suppress_output_support = result.suppress_output_support;
     // Not the result's factory: that one holds a copy of the configuration with the password, for the whole session
@@ -645,13 +707,7 @@ async fn connect(
         pointer_software_rendering: false,
     }
     .build();
-    let _ = out.event(&Event::Connected {
-        width: w,
-        height: h,
-        nla,
-    });
-    let _ = out.flush();
-    Ok(Some(Session {
+    Ok(Session {
         framed,
         stage,
         image,
@@ -663,7 +719,207 @@ async fn connect(
         reported: (w, h),
         resets: std::collections::VecDeque::with_capacity(MAX_RESETS + 1),
         resets_seen: 0,
-    }))
+        leg,
+        config,
+    })
+}
+
+/// How long a whole handover (reconnect, TLS, RDSTLS, connection sequence) may take.
+const HANDOVER_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Follows a server handover (see `redirect`): a new connection to the same address with RDSTLS and the one-time
+/// credentials, accepting only the certificate the redirection named. The old connection is already closed.
+async fn follow_handover(
+    leg: &Leg,
+    config: &ironrdp_connector::Config,
+    h: &redirect::Handover,
+) -> Result<Session, Fail> {
+    use ironrdp_pdu::nego::{
+        ConnectionRequest, ConnectionRequestWithOpaqueRoutingToken, OpaqueRoutingToken,
+        RequestFlags, SecurityProtocol,
+    };
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let rfail = |kind: FailKind, m: String| (kind, FailPhase::Redirection, m);
+    let net = |e: std::io::Error| rfail(FailKind::Network, e.to_string());
+    let mut tcp = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect(leg.peer))
+        .await
+        .map_err(|_| rfail(FailKind::Network, "timed out reconnecting".into()))?
+        .map_err(net)?;
+    let _ = tcp.set_nodelay(true);
+    let client_addr = tcp.local_addr().map_err(net)?;
+    // X.224 with the routing token, asking for RDSTLS (and SSL, as FreeRDP does); only RDSTLS is accepted, since
+    // TLS alone would mean putting the one-time password into the Client Info PDU.
+    let request = ConnectionRequestWithOpaqueRoutingToken {
+        request: ConnectionRequest {
+            nego_data: None,
+            flags: RequestFlags::empty(),
+            protocol: SecurityProtocol::RDSTLS | SecurityProtocol::SSL,
+            correlation_info: None,
+        },
+        routing_token: OpaqueRoutingToken(h.routing_token.clone()),
+    };
+    let bytes = ironrdp_core::encode_vec(&ironrdp_pdu::x224::X224(request))
+        .map_err(|e| rfail(FailKind::Engine, e.to_string()))?;
+    tcp.write_all(&bytes).await.map_err(net)?;
+    let mut framed = ironrdp_tokio::TokioFramed::new(tcp);
+    let confirm = framed
+        .read_by_hint(&ironrdp_pdu::X224_HINT)
+        .await
+        .map_err(net)?;
+    let selected =
+        match ironrdp_core::decode::<ironrdp_pdu::x224::X224<nego::ConnectionConfirm>>(&confirm)
+            .map_err(|e| rfail(FailKind::Protocol, e.to_string()))?
+            .0
+        {
+            nego::ConnectionConfirm::Response { protocol, .. } => protocol,
+            nego::ConnectionConfirm::Failure { code } => {
+                return Err(rfail(
+                    FailKind::Protocol,
+                    format!("the server refused the handover connection ({code:?})"),
+                ));
+            }
+        };
+    if selected != SecurityProtocol::RDSTLS {
+        return Err(rfail(
+            FailKind::RedirectRefused,
+            format!(
+                "for the handover the server selected {} instead of RDSTLS; MyXterm doesn't send the one-time \
+                 password any other way",
+                negotiation::describe(selected.bits())
+            ),
+        ));
+    }
+    let (tcp, leftover) = framed.into_inner();
+    if !leftover.is_empty() {
+        return Err(rfail(
+            FailKind::Protocol,
+            "the server sent data before the TLS handshake of the handover".into(),
+        ));
+    }
+    // Only the certificate the redirection named (it came over the verified first connection); the handshake
+    // signature is verified as for any pin. No trust card on this leg: any other certificate is a hard stop.
+    let trust = TlsTrust::new(
+        &leg.server_name,
+        &Trust::Platform,
+        Some(CertPin(h.certificate_sha256)),
+    )
+    .map_err(|e| rfail(FailKind::Tls, e.0))?;
+    let mut tls = match tokio_rustls::TlsConnector::from(trust.config.clone())
+        .connect(trust.name.clone(), tcp)
+        .await
+    {
+        Ok(s) => s,
+        Err(e) => {
+            trust.handshake_failed();
+            return Err(match trust.take_failure() {
+                Some(_) => rfail(
+                    FailKind::Tls,
+                    "the computer presented another certificate than the one the redirection named; nothing \
+                     was sent"
+                        .into(),
+                ),
+                None => rfail(FailKind::Tls, myxterm_tlstrust::describe_handshake_io_error(&e)),
+            });
+        }
+    };
+    let cert = trust
+        .accepted_certificate()
+        .ok_or_else(|| rfail(FailKind::Tls, "no server certificate".into()))?;
+    let server_public_key = public_key(&cert).ok_or_else(|| {
+        rfail(
+            FailKind::Tls,
+            "the certificate has no readable public key".into(),
+        )
+    })?;
+    // RDSTLS: the server's capabilities, our one-time credentials, the server's verdict.
+    let mut caps = [0u8; redirect::CAPABILITIES_LEN];
+    tls.read_exact(&mut caps).await.map_err(net)?;
+    redirect::check_capabilities(&caps).map_err(|m| rfail(FailKind::Protocol, m))?;
+    let auth = redirect::auth_request(h).map_err(|m| rfail(FailKind::Engine, m))?;
+    tls.write_all(&auth).await.map_err(net)?;
+    tls.flush().await.map_err(net)?;
+    drop(auth);
+    let mut rsp = [0u8; redirect::AUTH_RESPONSE_LEN];
+    tls.read_exact(&mut rsp).await.map_err(net)?;
+    match redirect::check_auth_response(&rsp) {
+        Ok(()) => {}
+        Err(redirect::AuthFailure::Malformed) => {
+            return Err(rfail(
+                FailKind::Protocol,
+                "the RDSTLS answer is malformed".into(),
+            ));
+        }
+        Err(redirect::AuthFailure::Refused(code)) => {
+            return Err(rfail(
+                FailKind::Authentication,
+                format!(
+                    "RDSTLS result 0x{code:08x} ({})",
+                    redirect::result_name(code)
+                ),
+            ));
+        }
+    }
+    // The rest of the connection sequence is IronRDP's, started where its own security negotiation would have
+    // left it. Client Info: the handover's user name, no password, no autologon (the one-time password went
+    // through RDSTLS only).
+    let mut cfg = config.clone();
+    cfg.credentials = Credentials::UsernamePassword {
+        username: h.username.to_string(),
+        password: String::new(),
+    };
+    cfg.domain = None;
+    cfg.autologon = false;
+    let activation_config = password_free(&cfg);
+    let (drdynvc, gfx_diag) = dynamic_channels(leg.legacy_graphics);
+    let mut connector = ClientConnector::new(cfg, client_addr)
+        .with_static_channel(drdynvc)
+        .with_cluster_data(ironrdp_pdu::gcc::ClientClusterData {
+            flags: ironrdp_pdu::gcc::RedirectionFlags::REDIRECTION_SUPPORTED
+                | ironrdp_pdu::gcc::RedirectionFlags::REDIRECTED_SESSION_FIELD_VALID,
+            redirection_version: ironrdp_pdu::gcc::RedirectionVersion::V4,
+            redirected_session_id: h.session_id,
+        });
+    connector.state = ClientConnectorState::EnhancedSecurityUpgrade {
+        selected_protocol: SecurityProtocol::RDSTLS,
+    };
+    let should_upgrade = ironrdp_async::skip_connect_begin(&mut connector);
+    let upgraded = ironrdp_async::mark_as_upgraded(should_upgrade, &mut connector);
+    let mut framed = ironrdp_tokio::TokioFramed::new(tls);
+    let outcome = ironrdp_async::connect_finalize(
+        upgraded,
+        connector,
+        &mut framed,
+        &mut NoNetwork,
+        ironrdp_connector::ServerName::new(leg.server_name.clone()),
+        server_public_key,
+        None,
+    )
+    .await
+    .map_err(|e| {
+        let (kind, _, text) = connector_fail(&e, FailPhase::Redirection, leg.legacy_graphics);
+        (kind, FailPhase::Redirection, text)
+    })?;
+    let result = match outcome {
+        ConnectionOutcome::Connected(r) => r,
+        ConnectionOutcome::Redirected(_) => {
+            return Err(rfail(
+                FailKind::RedirectRefused,
+                "the server redirected again during the handover's connection sequence".into(),
+            ));
+        }
+    };
+    let next = Leg {
+        handovers: leg.handovers + 1,
+        ..leg.clone()
+    };
+    session_from(
+        result,
+        framed,
+        activation_config,
+        gfx_diag,
+        next,
+        FailPhase::Redirection,
+    )
 }
 
 fn plaintext_before_tls() -> Fail {
@@ -857,6 +1113,8 @@ async fn write(framed: &mut ironrdp_tokio::TokioFramed<Tls>, frame: &[u8]) -> Re
 enum Flow {
     Continue,
     Closed(String),
+    /// The server handed the session over (Server Redirection PDU).
+    Redirect(Box<ironrdp_pdu::rdp::server_redirection::ServerRedirectionPdu>),
 }
 
 async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mut Out) {
@@ -894,6 +1152,23 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
                         let _ = out.event(&Event::Closed { reason });
                         let _ = out.flush();
                         return;
+                    }
+                    Ok(Flow::Redirect(pdu)) => {
+                        match handover(s, *pdu, rx, out).await {
+                            Some(next) => {
+                                s = next;
+                                db = Database::new();
+                                stale = false;
+                                pending_resize = None;
+                                if !visible {
+                                    // The new server doesn't know the tab is hidden.
+                                    let _ = set_visible(&mut s, true, &mut visible, &mut stale, out).await;
+                                    let _ = set_visible(&mut s, false, &mut visible, &mut stale, out).await;
+                                }
+                                continue;
+                            }
+                            None => return,
+                        }
                     }
                     Err(f) => return out.fail(with_gfx_notes(&s, f)),
                 }
@@ -955,6 +1230,88 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
                 let _ = out.flush();
                 return;
             }
+        }
+    }
+}
+
+/// A server handover from the session loop: checks it, closes the old connection, follows it. `None`: the session
+/// ended (a card or a goodbye was already sent).
+async fn handover(
+    s: Session,
+    pdu: ironrdp_pdu::rdp::server_redirection::ServerRedirectionPdu,
+    rx: &mut mpsc::Receiver<Command>,
+    out: &mut Out,
+) -> Option<Session> {
+    let refuse = |out: &mut Out, m: String| {
+        out.fail((FailKind::RedirectRefused, FailPhase::Session, m));
+    };
+    // Secrets out of the PDU first (wiped whatever happens next).
+    let h = match redirect::handover(pdu) {
+        Ok(h) => h,
+        Err(redirect::Refused(m)) => {
+            refuse(out, m);
+            return None;
+        }
+    };
+    if !s.leg.nla {
+        refuse(
+            out,
+            "the server asked to hand the session over after a sign-in without NLA; MyXterm follows a \
+             handover only after NLA"
+                .into(),
+        );
+        return None;
+    }
+    if s.leg.handovers >= myxterm_rdp::sequence::MAX_HANDOVERS {
+        refuse(
+            out,
+            "the server asked for another handover; MyXterm follows at most two".into(),
+        );
+        return None;
+    }
+    let _ = out.event(&Event::Stage(Stage::Redirecting));
+    let _ = out.flush();
+    let leg = s.leg.clone();
+    let config = s.config.clone();
+    // The old connection ends before the new one starts (the server hands the socket over).
+    drop(s);
+    // Input queued for the old desktop is dropped; a Disconnect ends everything.
+    if let Drain::Gone = drain_early(rx) {
+        return None;
+    }
+    let follow = tokio::time::timeout(HANDOVER_TIMEOUT, follow_handover(&leg, &config, &h));
+    let result = tokio::select! {
+        r = follow => r.unwrap_or_else(|_| Err((
+            FailKind::Network,
+            FailPhase::Redirection,
+            "the handover timed out".into(),
+        ))),
+        _ = wait_for_disconnect(rx) => return None,
+    };
+    drop(h);
+    match result {
+        Ok(next) => {
+            let _ = out.event(&Event::Redirected {
+                width: next.image.width(),
+                height: next.image.height(),
+            });
+            let _ = out.flush();
+            Some(next)
+        }
+        Err(f) => {
+            out.fail(f);
+            None
+        }
+    }
+}
+
+/// Resolves when the app disconnects or goes away; other commands (input for a desktop that isn't there) are
+/// dropped.
+async fn wait_for_disconnect(rx: &mut mpsc::Receiver<Command>) {
+    loop {
+        match rx.recv().await {
+            Some(Command::Disconnect) | None => return,
+            Some(_) => {}
         }
     }
 }
@@ -1101,13 +1458,20 @@ async fn process(
     out: &mut Out,
 ) -> Result<Flow, Fail> {
     let received_at = s.framed.last_read_at();
-    let outputs = s
-        .stage
-        .process(&mut s.image, action, payload, received_at)
-        .map_err(|e| {
-            let text = e.to_string();
-            (FailKind::Protocol, session_phase(s, &text), text)
-        })?;
+    let outputs = match s.stage.process(&mut s.image, action, payload, received_at) {
+        Ok(o) => o,
+        Err(e) => {
+            // Only on this failure path: a FreeRDP-based server's Server Redirection PDU, which IronRDP refuses
+            // (Share Control PDU version set). See `redirect`.
+            if action == ironrdp_pdu::Action::X224
+                && let Some(pdu) = redirect::decode_versioned_redirection(payload)
+            {
+                return Ok(Flow::Redirect(Box::new(pdu)));
+            }
+            let text = format!("{}", e.report());
+            return Err((FailKind::Protocol, session_phase(s, &text), text));
+        }
+    };
     // The pipeline's own checks, the size and memory limits: before any pixel or size leaves the helper.
     check_after_process(s, Instant::now())?;
     if (s.image.width(), s.image.height()) != s.reported {
@@ -1152,12 +1516,7 @@ async fn process(
                     drew = true;
                 }
             }
-            ActiveStageOutput::ServerRedirection(_) => {
-                return Ok(Flow::Closed(
-                    "the server redirected the session to another computer, which this version doesn't follow yet"
-                        .into(),
-                ));
-            }
+            ActiveStageOutput::ServerRedirection(pdu) => return Ok(Flow::Redirect(pdu)),
             _ => {}
         }
     }

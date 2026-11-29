@@ -10,11 +10,17 @@
 //!   requires NLA.
 //! - `Connected` only after `NeedPassword`, once, and its `nla` flag must equal the one `NeedPassword` carried.
 //! - `DesktopSize`, `FrameEnd`, `ResizeUnavailable` only while connected.
+//! - A server handover (`Stage(Redirecting)` then `Redirected`) only while connected, only after an NLA sign-in, at
+//!   most [`MAX_HANDOVERS`] times; during it nothing but `Redirected`, `Failed` (redirection or engine phase) and
+//!   `Closed`: no password request, no certificate card, no frames.
 //! - `Failed` / `Closed` at any time before the end; a failure's phase must fit the step (X.224 before TLS,
 //!   CredSSP only on the NLA path after the password, graphics and session only once connected). Nothing after
 //!   the end.
 
 use crate::proto::{Event, FailPhase, NlaPolicy, Stage};
+
+/// Server handovers followed per connection (GNOME's remote login hands over to the greeter, then to the session).
+pub const MAX_HANDOVERS: u8 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
@@ -25,6 +31,8 @@ enum Step {
     /// The helper asked for the password (certificate verified), for CredSSP (`true`) or Client Info (`false`).
     Verified(bool),
     Connected(bool),
+    /// Following a server redirection (after an NLA sign-in).
+    Redirecting,
     Ended,
 }
 
@@ -33,6 +41,7 @@ pub struct Sequence {
     policy: NlaPolicy,
     pin: Option<[u8; 32]>,
     step: Step,
+    handovers: u8,
 }
 
 /// Why an event was refused (shown in the error card).
@@ -52,6 +61,7 @@ impl Sequence {
             policy,
             pin,
             step: Step::Start,
+            handovers: 0,
         }
     }
 
@@ -63,8 +73,14 @@ impl Sequence {
     pub fn nla(&self) -> Option<bool> {
         match self.step {
             Step::Verified(n) | Step::Connected(n) => Some(n),
+            Step::Redirecting => Some(true),
             _ => None,
         }
+    }
+
+    /// How many server handovers this connection followed.
+    pub fn handovers(&self) -> u8 {
+        self.handovers
     }
 
     fn phase_fits(&self, phase: FailPhase) -> bool {
@@ -77,6 +93,7 @@ impl Sequence {
                 | (Step::Verified(true), CredSsp | Capabilities)
                 | (Step::Verified(false), Capabilities)
                 | (Step::Connected(_), Gfx | Session | Capabilities)
+                | (Step::Redirecting, Redirection)
         )
     }
 
@@ -93,6 +110,16 @@ impl Sequence {
             }
             (_, Event::Closed { .. }) => Ended,
             (_, Event::HelloAck { .. }) => return Err(OutOfOrder("second hello")),
+            (Connected(true), Event::Stage(Stage::Redirecting))
+                if self.handovers < MAX_HANDOVERS =>
+            {
+                self.handovers += 1;
+                Redirecting
+            }
+            (Redirecting, Event::Redirected { .. }) => Connected(true),
+            (_, Event::Redirected { .. }) => {
+                return Err(OutOfOrder("handover finished without one under way"));
+            }
             (Start, Event::Stage(Stage::Tls)) => Tls,
             (Start, Event::Stage(Stage::Connecting)) => Start,
             (Verified(true), Event::Stage(Stage::Authenticating)) => self.step,
@@ -394,6 +421,88 @@ mod tests {
                 "{phase:?} after {before:?}"
             );
         }
+    }
+
+    fn nla_connected() -> Sequence {
+        let mut s = Sequence::new(PREFER, None);
+        run(
+            &mut s,
+            &[
+                Event::Stage(Stage::Tls),
+                Event::NeedPassword {
+                    nonce: 1,
+                    nla: true,
+                },
+                connected(true),
+            ],
+        )
+        .unwrap();
+        s
+    }
+
+    #[test]
+    fn a_handover_follows_an_nla_sign_in_at_most_twice() {
+        let mut s = nla_connected();
+        let redirected = Event::Redirected {
+            width: 1024,
+            height: 768,
+        };
+        for _ in 0..MAX_HANDOVERS {
+            s.check(&Event::Stage(Stage::Redirecting)).unwrap();
+            // Nothing secret or visual during it.
+            let mut probe = nla_connected();
+            probe.check(&Event::Stage(Stage::Redirecting)).unwrap();
+            for bad in [
+                Event::NeedPassword {
+                    nonce: 2,
+                    nla: true,
+                },
+                Event::CertUntrusted(cert()),
+                Event::FrameEnd,
+                Event::DesktopSize {
+                    width: 1,
+                    height: 1,
+                },
+                connected(true),
+                failed(FailPhase::Session),
+            ] {
+                let mut p = nla_connected();
+                p.check(&Event::Stage(Stage::Redirecting)).unwrap();
+                assert!(p.check(&bad).is_err(), "{bad:?} during a handover");
+            }
+            s.check(&redirected).unwrap();
+            s.check(&Event::FrameEnd).unwrap();
+        }
+        assert_eq!(s.handovers(), MAX_HANDOVERS);
+        assert!(
+            s.check(&Event::Stage(Stage::Redirecting)).is_err(),
+            "a third handover"
+        );
+        // A redirection failure has its phase.
+        let mut s = nla_connected();
+        s.check(&Event::Stage(Stage::Redirecting)).unwrap();
+        s.check(&failed(FailPhase::Redirection)).unwrap();
+        // No handover after a sign-in without NLA, none before connecting, no stray Redirected.
+        let mut s = Sequence::new(PREFER, None);
+        run(
+            &mut s,
+            &[
+                Event::Stage(Stage::Tls),
+                Event::NeedPassword {
+                    nonce: 1,
+                    nla: false,
+                },
+                connected(false),
+            ],
+        )
+        .unwrap();
+        assert!(s.check(&Event::Stage(Stage::Redirecting)).is_err());
+        let mut s = Sequence::new(PREFER, None);
+        assert!(s.check(&Event::Stage(Stage::Redirecting)).is_err());
+        let mut s = nla_connected();
+        assert!(s.check(&redirected).is_err());
+        let mut s = nla_connected();
+        assert!(s.check(&failed(FailPhase::Redirection)).is_err());
     }
 
     #[test]

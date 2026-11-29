@@ -451,7 +451,9 @@ fn reader(mut r: impl Read, shared: &Mutex<Shared>, wake: &dyn Fn()) -> std::io:
                 continue;
             }
             _ if !hello => return Err(proto::DecodeError("no hello").into()),
-            Event::Connected { width, height, .. } | Event::DesktopSize { width, height } => {
+            Event::Connected { width, height, .. }
+            | Event::DesktopSize { width, height }
+            | Event::Redirected { width, height } => {
                 let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
                 if let Err(e) = s.fb.resize(*width, *height) {
                     return Err(std::io::Error::other(e.to_string()));

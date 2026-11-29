@@ -17,7 +17,7 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 5;
+pub const VERSION: u16 = 6;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
@@ -40,6 +40,9 @@ pub enum Stage {
     Tls,
     Authenticating,
     Negotiating,
+    /// The server handed the session over (Server Redirection + RDSTLS, e.g. GNOME's remote login): the helper
+    /// reconnects to the same address. Only while connected.
+    Redirecting,
 }
 
 /// Typed failures the UI turns into cards.
@@ -72,6 +75,9 @@ pub enum FailKind {
     GraphicsPipeline,
     /// The helper reached its memory ceiling (a hostile or broken server, or a desktop too large for it).
     MemoryLimit,
+    /// A server redirection MyXterm doesn't follow: to another computer, of a kind it doesn't support, too many,
+    /// or after a sign-in without NLA.
+    RedirectRefused,
 }
 
 /// Where in the connection a failure happened (the card's first words).
@@ -92,6 +98,8 @@ pub enum FailPhase {
     Session,
     /// The helper itself (version, request, memory).
     Engine,
+    /// Following a server redirection (reconnect with RDSTLS).
+    Redirection,
 }
 
 impl FailPhase {
@@ -105,6 +113,7 @@ impl FailPhase {
             FailPhase::Gfx => 5,
             FailPhase::Session => 6,
             FailPhase::Engine => 7,
+            FailPhase::Redirection => 8,
         }
     }
 
@@ -118,6 +127,7 @@ impl FailPhase {
             5 => FailPhase::Gfx,
             6 => FailPhase::Session,
             7 => FailPhase::Engine,
+            8 => FailPhase::Redirection,
             _ => return None,
         })
     }
@@ -133,6 +143,7 @@ impl FailPhase {
             FailPhase::Gfx => "Graphics pipeline (GFX)",
             FailPhase::Session => "Session",
             FailPhase::Engine => "RDP engine",
+            FailPhase::Redirection => "Server redirection (RDSTLS)",
         }
     }
 }
@@ -151,6 +162,7 @@ impl FailKind {
             FailKind::UnsupportedSecurity => 8,
             FailKind::GraphicsPipeline => 9,
             FailKind::MemoryLimit => 10,
+            FailKind::RedirectRefused => 11,
         }
     }
 
@@ -167,6 +179,7 @@ impl FailKind {
             8 => FailKind::UnsupportedSecurity,
             9 => FailKind::GraphicsPipeline,
             10 => FailKind::MemoryLimit,
+            11 => FailKind::RedirectRefused,
             _ => return None,
         })
     }
@@ -323,6 +336,12 @@ pub enum Event {
         nonce: u64,
         nla: bool,
     },
+    /// The handover finished (after `Stage(Redirecting)`): connected again, on the same address, with a new desktop
+    /// of this size (black until drawn). No password was asked for.
+    Redirected {
+        width: u16,
+        height: u16,
+    },
 }
 
 pub mod tag {
@@ -352,6 +371,7 @@ pub mod tag {
     pub const CLOSED: u8 = 0x8A;
     pub const RESIZE_UNAVAILABLE: u8 = 0x8B;
     pub const NEED_PASSWORD: u8 = 0x8C;
+    pub const REDIRECTED: u8 = 0x8D;
 }
 
 #[derive(Debug)]
@@ -559,6 +579,7 @@ fn stage_code(s: Stage) -> u8 {
         Stage::Tls => 1,
         Stage::Authenticating => 2,
         Stage::Negotiating => 3,
+        Stage::Redirecting => 4,
     }
 }
 
@@ -791,6 +812,11 @@ impl Event {
                 w.u64(*nonce).bool(*nla);
                 w.finish()
             }
+            Event::Redirected { width, height } => {
+                let mut w = Writer::new(REDIRECTED);
+                w.u16(*width).u16(*height);
+                w.finish()
+            }
         }
     }
 
@@ -804,6 +830,7 @@ impl Event {
                 1 => Stage::Tls,
                 2 => Stage::Authenticating,
                 3 => Stage::Negotiating,
+                4 => Stage::Redirecting,
                 _ => return Err(DecodeError("bad stage")),
             }),
             tag::CONNECTED => Event::Connected {
@@ -834,6 +861,10 @@ impl Event {
             tag::NEED_PASSWORD => Event::NeedPassword {
                 nonce: r.u64()?,
                 nla: r.bool()?,
+            },
+            tag::REDIRECTED => Event::Redirected {
+                width: r.u16()?,
+                height: r.u16()?,
             },
             _ => return Err(DecodeError("unknown event")),
         };
@@ -1052,6 +1083,7 @@ mod tests {
             FailKind::UnsupportedSecurity,
             FailKind::GraphicsPipeline,
             FailKind::MemoryLimit,
+            FailKind::RedirectRefused,
         ];
         for k in all {
             assert_eq!(FailKind::from_code(k.code()), Some(k));
@@ -1066,6 +1098,7 @@ mod tests {
             FailPhase::Gfx,
             FailPhase::Session,
             FailPhase::Engine,
+            FailPhase::Redirection,
         ];
         for p in phases {
             assert_eq!(FailPhase::from_code(p.code()), Some(p));
@@ -1119,6 +1152,11 @@ mod tests {
             Event::NeedPassword {
                 nonce: 1,
                 nla: false,
+            },
+            Event::Stage(Stage::Redirecting),
+            Event::Redirected {
+                width: 1920,
+                height: 1080,
             },
         ];
         for e in all {

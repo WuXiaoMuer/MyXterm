@@ -487,6 +487,8 @@ pub struct RdpView {
     card_error: Option<String>,
     client: Option<Client>,
     nla: bool,
+    /// Server handovers followed on this connection (GNOME remote login).
+    handovers: u8,
     focus: FocusHandle,
     captured: bool,
     keyboard: Keyboard,
@@ -613,6 +615,7 @@ impl RdpView {
             card_error: None,
             client: None,
             nla: false,
+            handovers: 0,
             focus,
             captured: false,
             keyboard: Keyboard::new(),
@@ -1215,7 +1218,27 @@ impl RdpView {
             }
             self.settle_remember(&u, cx);
             match u {
+                Update::Event(Event::Stage(Stage::Redirecting)) => {
+                    // The server hands the session over: nothing typed for the old desktop goes anywhere, the picture
+                    // is cleared, and the keyboard is let go until the new desktop is up.
+                    self.release_keyboard(cx);
+                    self.outbox.clear();
+                    if let Some(cl) = &self.client {
+                        cl.with_framebuffer(|fb| fb.damage_all());
+                    }
+                    self.phase = Phase::Connecting(Stage::Redirecting);
+                }
                 Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
+                Update::Event(Event::Redirected { width, height }) => {
+                    self.handovers += 1;
+                    self.phase = Phase::Connected;
+                    self.remote = (width, height);
+                    self.resize_unavailable = false;
+                    if !self.visible {
+                        self.send(&[Command::Visible(false)]);
+                    }
+                    self.schedule_resize(cx);
+                }
                 Update::Event(Event::Connected { width, height, nla }) => {
                     // An NLA sign-in completed: a later fall to TLS on this host is a downgrade (A-1).
                     if nla
@@ -1231,6 +1254,7 @@ impl RdpView {
                     self.phase = Phase::Connected;
                     self.remote = (width, height);
                     self.nla = nla;
+                    self.handovers = 0;
                     if !self.visible {
                         self.send(&[Command::Visible(false)]);
                     }
@@ -1546,6 +1570,9 @@ fn stage_text(s: Stage) -> &'static str {
         Stage::Tls => "Checking the server's certificate…",
         Stage::Authenticating => "Signing in (Network Level Authentication)…",
         Stage::Negotiating => "Setting up the desktop…",
+        Stage::Redirecting => {
+            "The server is handing the session over (same computer, one-time sign-in)…"
+        }
     }
 }
 
@@ -1567,6 +1594,9 @@ impl RdpView {
         };
         // Connected: what the connection did (cross-checked by the Sequence), for the whole life of the tab.
         let (sec_text, sec_col, sec_warn) = match (&self.phase, self.policy) {
+            (Phase::Connected, _) if self.nla && self.handovers > 0 => {
+                ("NLA · handed over", color::OK, false)
+            }
             (Phase::Connected, _) if self.nla => ("NLA", color::OK, false),
             (Phase::Connected, _) => ("TLS · no NLA", color::WARN, true),
             (_, NlaPolicy::Require) => ("NLA required", color::TEXT_TERTIARY, false),

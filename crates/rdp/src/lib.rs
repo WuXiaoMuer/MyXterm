@@ -122,6 +122,10 @@ pub fn failure_card(
                 .into(),
             "Open it in the system client, or check the server's security settings.".into(),
         ),
+        FailKind::Authentication if phase == FailPhase::Redirection => (
+            "the server refused the handover sign-in (RDSTLS)".into(),
+            "Reconnect to sign in again; the one-time handover credentials are not reused.".into(),
+        ),
         FailKind::Authentication if wrong_credentials(detail) => (
             "wrong user name or password".into(),
             "Check the keyboard layout and Caps Lock, then reconnect.".into(),
@@ -160,6 +164,14 @@ pub fn failure_card(
             "the RDP engine reached its memory limit and ended the session".into(),
             "Use a smaller window, reconnect with legacy graphics, or open it in the system client.".into(),
         ),
+        FailKind::RedirectRefused => (
+            "the server asked to continue the session elsewhere, which MyXterm doesn't follow (named under \
+             Details). Nothing secret was sent"
+                .into(),
+            "MyXterm follows only a handover to the same computer after an NLA sign-in (GNOME's remote login). \
+             Open it in the system client, or connect to the target directly."
+                .into(),
+        ),
     };
     let offer_legacy_graphics =
         !ctx.legacy_graphics && matches!(kind, FailKind::GraphicsPipeline | FailKind::MemoryLimit);
@@ -173,7 +185,9 @@ pub fn failure_card(
         details,
         system_client_first: matches!(
             kind,
-            FailKind::GraphicsPipelineRequired | FailKind::UnsupportedSecurity
+            FailKind::GraphicsPipelineRequired
+                | FailKind::UnsupportedSecurity
+                | FailKind::RedirectRefused
         ),
         offer_legacy_graphics,
     }
@@ -262,8 +276,9 @@ mod tests {
             FailKind::UnsupportedSecurity,
             FailKind::GraphicsPipeline,
             FailKind::MemoryLimit,
+            FailKind::RedirectRefused,
         ] {
-            for phase in [FailPhase::X224, FailPhase::Gfx] {
+            for phase in [FailPhase::X224, FailPhase::Gfx, FailPhase::Redirection] {
                 let c = failure_card(kind, phase, raw, PREFER);
                 assert!(c.summary.starts_with(phase.label()), "{kind:?}");
                 assert!(
@@ -301,6 +316,26 @@ mod tests {
         assert!(c.summary.contains("PROTOCOL_SSL"));
         assert!(c.summary.contains(REQUIRE_NLA_SETTING));
         assert!(c.summary.contains("interfering"));
+    }
+
+    #[test]
+    fn redirection_cards_name_the_phase_and_never_say_wrong_password() {
+        let c = failure_card(
+            FailKind::Authentication,
+            FailPhase::Redirection,
+            "RDSTLS result 0x0000052e",
+            PREFER,
+        );
+        assert!(c.summary.starts_with("Server redirection (RDSTLS): "));
+        assert!(!c.summary.contains("wrong user name"));
+        let c = failure_card(
+            FailKind::RedirectRefused,
+            FailPhase::Redirection,
+            "",
+            PREFER,
+        );
+        assert!(c.system_client_first);
+        assert!(c.summary.contains("same computer"));
     }
 
     #[test]
