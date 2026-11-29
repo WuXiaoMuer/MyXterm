@@ -10,7 +10,7 @@
 #      inside WindowsApps, data folders, Credential Manager);
 #   4. where the test files landed: the real %APPDATA%\MyXterm / %LOCALAPPDATA%\MyXterm, not the package's private
 #      LocalCache (MSIX file-system virtualization is off);
-#   5. the package folder's executables run from outside the package too (a system-OpenSSH ProxyCommand does that);
+#   5. the package's myxterm.exe runs from outside the package too (a system-OpenSSH ProxyCommand does that);
 #   6. Remove-AppxPackage: package and alias gone; the user's data and Credential Manager entries stay.
 # Usage: msix-test.ps1 -Msix <unsigned .msix> -ExpectVersion <what myxterm --version prints>
 param(
@@ -135,7 +135,7 @@ try {
   if ($cred -notmatch [regex]::Escape($credTarget)) { Fail "$credTarget is not visible outside the package" }
   Write-Output "Credential Manager entry $credTarget is visible outside the package"
 
-  Step 'the package files run from outside the package (as a system-OpenSSH ProxyCommand would)'
+  Step 'myxterm.exe runs by its full path from outside the package (as a system-OpenSSH ProxyCommand would)'
   $real = Join-Path $dir 'myxterm.exe'
   $out = & $real --version | Out-String
   Write-Output $out
@@ -146,11 +146,17 @@ try {
   $psi.UseShellExecute = $false
   $psi.RedirectStandardError = $true
   $psi.RedirectStandardOutput = $true
-  $p = [System.Diagnostics.Process]::Start($psi)
-  $engineErr = $p.StandardError.ReadToEnd()
-  $p.WaitForExit()
-  Write-Output "myxterm-rdp-engine.exe run directly: exit $($p.ExitCode) ($($engineErr.Trim()))"
-  if ($p.ExitCode -ne 2) { Fail 'the RDP helper did not start from outside the package' }
+  # Informational: only the app starts the helper, from inside the package (checked by --self-check above). Windows
+  # refused an outside start of it on the first CI run ("Access is denied"; only the declared app executable may be
+  # started from outside), which is fine: nothing outside the package needs to.
+  try {
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $engineErr = $p.StandardError.ReadToEnd()
+    $p.WaitForExit()
+    Write-Output "myxterm-rdp-engine.exe started from outside the package: exit $($p.ExitCode) ($($engineErr.Trim()))"
+  } catch {
+    Write-Output "myxterm-rdp-engine.exe started from outside the package: refused ($($_.Exception.InnerException.Message)); not needed, the app starts it from inside"
+  }
 
   Step 'GUI start through the Start menu entry (informational: a headless runner may have no usable GPU)'
   $appId = "shell:AppsFolder\$($pkg.PackageFamilyName)!MyXterm"

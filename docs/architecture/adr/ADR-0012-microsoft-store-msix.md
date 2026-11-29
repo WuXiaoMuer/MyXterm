@@ -40,8 +40,10 @@ submits; the project builds the package.
    support except LTSC 2019, which ships without the Store; those users keep the MSI or zip).
 5. **Helpers use the real executable path**: the RDP helper is found next to `std::env::current_exe()`, and the system
    OpenSSH `ProxyCommand` names that path. Started through the alias, `current_exe()` is the package's own file under
-   `C:\Program Files\WindowsApps\…`; the CI test checks this from inside the package (`myxterm --self-check`) and that the
-   files there also run when started from outside the package (as OpenSSH does).
+   `C:\Program Files\WindowsApps\…`; the CI test checks this from inside the package (`myxterm --self-check`: relaunch, `--proxy-exec`,
+   the RDP helper) and that `myxterm.exe` there also runs when started by its full path from outside the package (as
+   OpenSSH does for a `ProxyCommand`). The RDP helper cannot be started from outside the package (Windows refuses it,
+   seen in CI); only the app starts it, from inside, so this needs nothing.
 6. **Saved passwords** stay in Windows Credential Manager, unchanged: a packaged full-trust process uses the same
    per-user store (checked in CI from inside the package, and that uninstalling keeps the entry).
 7. **Identity values** (`Name`, `Publisher`, `PublisherDisplayName`) live in `packaging/msix/store-identity.json`; the

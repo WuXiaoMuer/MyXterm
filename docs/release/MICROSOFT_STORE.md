@@ -113,8 +113,11 @@ the certificate nor the signed copy is uploaded):
    program; the app relaunches itself (`--version`) and through `--proxy-exec`; the RDP helper starts; config and cache
    folders written and read back; a Credential Manager entry stored and read back.
 4. From outside the package: the test files are in the real `%APPDATA%\MyXterm` and `%LOCALAPPDATA%\MyXterm` and **not**
-   in `%LOCALAPPDATA%\Packages\<family>\LocalCache`; the credential is visible; `myxterm.exe` and the RDP helper in the
-   package folder start when run directly (what a system OpenSSH `ProxyCommand` does).
+   in `%LOCALAPPDATA%\Packages\<family>\LocalCache`; the credential is visible; `myxterm.exe` in the package folder
+   starts when run directly by its full path (what a system OpenSSH `ProxyCommand` does). The RDP helper is also
+   tried that way, informationally: Windows refused it on the runner ("Access is denied": only the package's declared
+   app executable may be started from outside the package). Nothing needs that; the app starts the helper from inside
+   the package (step 3).
 5. Informational only: a Start-menu launch; whether a `myxterm` process is running 15 s later (a headless runner may
    have no usable GPU, so a miss is a warning, not a failure).
 6. `Remove-AppxPackage`: package and alias gone; a user-data fixture, the files the app wrote and both Credential
