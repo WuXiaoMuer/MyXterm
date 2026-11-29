@@ -5,7 +5,7 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-11-29T00:00:00Z</updated>
+  <updated>2026-11-29T18:07:14Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
@@ -84,11 +84,18 @@
   <!-- news:end -->
   <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
   <entry>
+    <title>MyXterm devlog, 2026-11-29</title>
+    <id>tag:myxterm.org,2026-11-29:devlog</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-29"/>
+    <updated>2026-11-29T18:07:14Z</updated>
+    <summary>18 commits landed on 2026-11-29. (18 commits)</summary>
+  </entry>
+  <entry>
     <title>MyXterm devlog, 2026-11-28</title>
     <id>tag:myxterm.org,2026-11-28:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-28"/>
-    <updated>2026-11-28T20:46:19Z</updated>
-    <summary>A redesign of the whole interface (host cards, command bar and menus, a Settings page, toasts), the two-panel Commander, Files opening by itself on SSH tabs, an in-pane reconnect bar, session logging, output highlighting, the FTP/FTPS engine and a sessions tree with folders and drag and drop. Internal milestone 3 merged this into main through the first pull request. (138 commits)</summary>
+    <updated>2026-11-28T21:59:16Z</updated>
+    <summary>A redesign of the whole interface (host cards, command bar and menus, a Settings page, toasts), the two-panel Commander, Files opening by itself on SSH tabs, an in-pane reconnect bar, session logging, output highlighting, the FTP/FTPS engine and a sessions tree with folders and drag and drop. Internal milestone 3 merged this into main through the first pull request. (183 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-11-27</title>

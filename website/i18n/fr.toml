@@ -4384,6 +4384,12 @@ fact = true
 src = "<strong>App:</strong> dark, light and high-contrast themes, the command palette, a network toolbox, update checks that ask first, portable mode"
 tgt = "<strong>Application&nbsp;:</strong> thèmes sombre, clair et à contraste élevé, la palette de commandes, une boîte à outils réseau, des vérifications de mise à jour qui demandent d’abord, un mode portable"
 
+[segments.3c1f50539285]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Just landed:</strong> post-quantum ML-KEM key exchange first in the built-in SSH engine <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; clipboard from the remote over OSC 52, guarded <span class="st st-partial">partial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-click on web addresses; small UI fixes, including <code>rdp://</code> in the Connect box'''
+tgt = '''<strong>Tout juste arrivé&nbsp;:</strong> échange de clés post-quantique ML-KEM en premier dans le moteur SSH intégré <span class="st st-partial">partiel</span> <span class="id">SSH-106</span>&nbsp;; presse-papiers depuis la machine distante via OSC 52, protégé <span class="st st-partial">partiel</span> <span class="id">TERM-007</span>&nbsp;; Cmd/Ctrl-clic sur les adresses web&nbsp;; petites corrections de l’interface, dont <code>rdp://</code> dans la zone Connect'''
+
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
 fact = true
@@ -4420,23 +4426,11 @@ fact = true
 src = '''Run a command on several hosts, with per-host results <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
 tgt = '''Lancer une commande sur plusieurs hôtes, avec un résultat par hôte <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
 
-[segments.5046d409dc80]
+[segments.726700a36e0e]
 pages = ["roadmap"]
 fact = true
-src = '''Post-quantum ML-KEM key exchange first <span class="id">SSH-106</span> (<a href="https://github.com/adramelech/MyXterm/pull/37">#37</a>)'''
-tgt = '''Échange de clés post-quantique ML-KEM en premier <span class="id">SSH-106</span> (<a href="https://github.com/adramelech/MyXterm/pull/37">#37</a>)'''
-
-[segments.70269e9972b1]
-pages = ["roadmap"]
-fact = true
-src = '''Clipboard from the remote (OSC 52, guarded) and Cmd/Ctrl-click on web addresses (<a href="https://github.com/adramelech/MyXterm/pull/34">#34</a>)'''
-tgt = '''Presse-papiers depuis la machine distante (OSC 52, protégé) et Cmd/Ctrl-clic sur les adresses web (<a href="https://github.com/adramelech/MyXterm/pull/34">#34</a>)'''
-
-[segments.52f17b99e8c2]
-pages = ["roadmap"]
-fact = true
-src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>), resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>), small UI fixes (<a href="https://github.com/adramelech/MyXterm/pull/32">#32</a>)'''
-tgt = '''Mots de passe mémorisés pour SSH, FTP et Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>), volets redimensionnables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>), petites corrections de l’interface (<a href="https://github.com/adramelech/MyXterm/pull/32">#32</a>)'''
+src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) and resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
+tgt = '''Mots de passe mémorisés pour SSH, FTP et Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) et volets redimensionnables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
 
 [segments.d7b24aaf011e]
 pages = ["roadmap"]
@@ -7817,6 +7811,36 @@ pages = ["news"]
 src = '''Last commit <strong><time/></strong> · <strong><data/></strong> commits since <time/> (merges not listed) · <a href="https://github.com/adramelech/MyXterm/commits/main">All commits on GitHub</a>'''
 tgt = '''Dernier commit <strong><time/></strong> · commits depuis le <time/>&nbsp;: <strong><data/></strong> (fusions non listées) · <a href="https://github.com/adramelech/MyXterm/commits/main">Tous les commits sur GitHub</a>'''
 
+[segments.430d86bee4b6]
+pages = ["news"]
+src = "Every commit of <time/> (<data/>)"
+tgt = "Tous les commits du <time/> (<data/>)"
+
+[segments.8935c869176b]
+pages = ["news"]
+src = '''New <span class="muted small">(<data/>)</span>'''
+tgt = '''Nouveautés <span class="muted small">(<data/>)</span>'''
+
+[segments.42e850f2e2d2]
+pages = ["news"]
+src = '''Fixed <span class="muted small">(<data/>)</span>'''
+tgt = '''Corrections <span class="muted small">(<data/>)</span>'''
+
+[segments.96037deffd8d]
+pages = ["news"]
+src = '''Security <span class="muted small">(<data/>)</span>'''
+tgt = '''Sécurité <span class="muted small">(<data/>)</span>'''
+
+[segments.6465d1ef5aae]
+pages = ["news"]
+src = '''Design, research and docs <span class="muted small">(<data/>)</span>'''
+tgt = '''Conception, recherche et documentation <span class="muted small">(<data/>)</span>'''
+
+[segments.911cc8383785]
+pages = ["news"]
+src = '''Under the hood <span class="muted small">(<data/>)</span>'''
+tgt = '''Sous le capot <span class="muted small">(<data/>)</span>'''
+
 [segments.e9c0cb71b9e2]
 pages = ["news"]
 src = "A redesign of the whole interface (host cards, command bar and menus, a Settings page, toasts), the two-panel Commander, Files opening by itself on SSH tabs, an in-pane reconnect bar, session logging, output highlighting, the FTP/FTPS engine and a sessions tree with folders and drag and drop. Internal milestone 3 merged this into main through the first pull request."
@@ -7837,35 +7861,10 @@ pages = ["news"]
 src = '''The commit calls it v0.3; there is no tag, release or download for it. <a href="https://github.com/adramelech/MyXterm/commit/da005fbdd78af48ec38cd4a39194e9d97b45acd6">Commit da005fb</a>'''
 tgt = '''Le commit l’appelle v0.3&nbsp;; il n’existe pour lui ni tag, ni version publiée, ni téléchargement. <a href="https://github.com/adramelech/MyXterm/commit/da005fbdd78af48ec38cd4a39194e9d97b45acd6">Commit da005fb</a>'''
 
-[segments.430d86bee4b6]
-pages = ["news"]
-src = "Every commit of <time/> (<data/>)"
-tgt = "Tous les commits du <time/> (<data/>)"
-
-[segments.8935c869176b]
-pages = ["news"]
-src = '''New <span class="muted small">(<data/>)</span>'''
-tgt = '''Nouveautés <span class="muted small">(<data/>)</span>'''
-
-[segments.42e850f2e2d2]
-pages = ["news"]
-src = '''Fixed <span class="muted small">(<data/>)</span>'''
-tgt = '''Corrections <span class="muted small">(<data/>)</span>'''
-
 [segments.f128c3e56451]
 pages = ["news"]
 src = '''Performance <span class="muted small">(<data/>)</span>'''
 tgt = '''Performances <span class="muted small">(<data/>)</span>'''
-
-[segments.6465d1ef5aae]
-pages = ["news"]
-src = '''Design, research and docs <span class="muted small">(<data/>)</span>'''
-tgt = '''Conception, recherche et documentation <span class="muted small">(<data/>)</span>'''
-
-[segments.911cc8383785]
-pages = ["news"]
-src = '''Under the hood <span class="muted small">(<data/>)</span>'''
-tgt = '''Sous le capot <span class="muted small">(<data/>)</span>'''
 
 [segments.fd0d3beb25c5]
 pages = ["news"]
