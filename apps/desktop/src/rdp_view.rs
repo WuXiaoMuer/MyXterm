@@ -618,6 +618,8 @@ pub struct RdpView {
     /// Local files on the remote clipboard.
     offer: Option<Offer>,
     offers: u32,
+    /// The strip notice is the "files on the remote clipboard" note (cleared when the offer ends).
+    offer_notice: Option<String>,
     /// Server file requests being read now.
     serving: usize,
     /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
@@ -761,6 +763,7 @@ impl RdpView {
             dl_cancel: false,
             offer: None,
             offers: 0,
+            offer_notice: None,
             serving: 0,
             marked: None,
             notice: None,
@@ -1232,6 +1235,7 @@ impl RdpView {
             text.push(' ');
             text.push_str(&skipped_text(&skipped));
         }
+        self.offer_notice = Some(text.clone());
         self.notice = Some((text, !skipped.is_empty()));
         cx.notify();
     }
@@ -1240,6 +1244,21 @@ impl RdpView {
     fn withdraw_offer(&mut self) {
         if self.offer.take().is_some() {
             self.send(&[Command::WithdrawFiles]);
+        }
+        self.clear_offer_notice();
+    }
+
+    /// The remote copied something: it owns the clipboard now, so our offer is gone (the helper dropped it too).
+    fn remote_took_clipboard(&mut self) {
+        self.offer = None;
+        self.clear_offer_notice();
+    }
+
+    fn clear_offer_notice(&mut self) {
+        if let Some(text) = self.offer_notice.take()
+            && self.notice.as_ref().is_some_and(|(t, _)| *t == text)
+        {
+            self.notice = None;
         }
     }
 
@@ -1851,8 +1870,12 @@ impl RdpView {
                     }
                 }
                 Update::Event(Event::NeedText { id }) => self.answer_need_text(id, cx),
-                Update::Event(Event::RemoteText(t)) => self.remote_text(t, cx),
+                Update::Event(Event::RemoteText(t)) => {
+                    self.remote_took_clipboard();
+                    self.remote_text(t, cx)
+                }
                 Update::Event(Event::RemoteFiles { list, files }) => {
+                    self.remote_took_clipboard();
                     if self.clip_files {
                         self.remote_files = Some((list, files));
                     }
