@@ -255,11 +255,13 @@ pub fn put_files_on_clipboard(paths: &[PathBuf]) -> Result<(), String> {
     }
     #[cfg(target_os = "macos")]
     {
+        // A JS array bridged with `$()`: an NSMutableArray built in JXA put only its first URL on the pasteboard
+        // (seen live with two files, 2026-11-29). The item count is checked so a short write is an error.
         const SCRIPT: &str = "function run(argv) { ObjC.import('AppKit'); \
             var pb = $.NSPasteboard.generalPasteboard; pb.clearContents; \
-            var a = $.NSMutableArray.alloc.init; \
-            for (var i = 0; i < argv.length; i++) { a.addObject($.NSURL.fileURLWithPath(argv[i])); } \
-            return pb.writeObjects(a) ? 'ok' : 'failed'; }";
+            var a = []; \
+            for (var i = 0; i < argv.length; i++) { a.push($.NSURL.fileURLWithPath(argv[i])); } \
+            return pb.writeObjects($(a)) && pb.pasteboardItems.count == argv.length ? 'ok' : 'failed'; }";
         let out = std::process::Command::new("/usr/bin/osascript")
             .args(["-l", "JavaScript", "-e", SCRIPT])
             .args(paths)
