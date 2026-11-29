@@ -52,6 +52,9 @@ pub struct Settings {
     /// a tab when no system client is installed and the helper is. A session's own "Open in" choice wins over this.
     #[serde(default)]
     pub rdp_in_tab: bool,
+    /// "Clipboard in RDP tabs" (docs/design/RDP_CLIPBOARD.md §6). Off: the clipboard channel isn't registered.
+    #[serde(default = "yes")]
+    pub rdp_clipboard: bool,
 }
 
 /// Session log format (see `myxterm_sessionlog::Format`).
@@ -203,6 +206,7 @@ impl Default for Settings {
             collapsed_folders: None,
             lock_arrangement: false,
             rdp_in_tab: false,
+            rdp_clipboard: true,
         }
     }
 }

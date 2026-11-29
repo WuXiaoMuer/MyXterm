@@ -288,6 +288,7 @@ pub struct Workspace {
     desktops: Option<Entity<crate::remote_desktop::Launcher>>,
     /// "Open RDP sessions in a tab (experimental)" (PROTO-003), default off; a session can override it.
     rdp_in_tab: bool,
+    rdp_clipboard: bool,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
@@ -517,6 +518,10 @@ impl Workspace {
             tunnels: None,
             desktops: None,
             rdp_in_tab: settings.rdp_in_tab,
+            rdp_clipboard: {
+                crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
+                settings.rdp_clipboard
+            },
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
             home_list: None,
@@ -4934,6 +4939,7 @@ impl Workspace {
             collapsed_folders: self.tree.collapsed_for_settings(),
             lock_arrangement: self.tree.locked,
             rdp_in_tab: self.rdp_in_tab,
+            rdp_clipboard: self.rdp_clipboard,
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));

@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 21] = [
+pub(crate) const SETTINGS: [SettingDef; 22] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -205,7 +205,7 @@ pub(crate) const SETTINGS: [SettingDef; 21] = [
         id: "rdp_in_tab",
         section: "Remote desktop",
         label: "Open RDP sessions in a tab (experimental)",
-        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. No clipboard, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
+        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. Text clipboard works; no file copy, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
         synonyms: &[
             "rdp",
             "remote desktop",
@@ -214,6 +214,14 @@ pub(crate) const SETTINGS: [SettingDef; 21] = [
             "mstsc",
             "tab",
         ],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "rdp_clipboard",
+        section: "Remote desktop",
+        label: "Clipboard in RDP tabs",
+        help: "Copy and paste text between this computer and the remote session. Your text goes to the remote only when it asks while you are working in that tab; text the remote copies reaches your clipboard only right after you used the tab (otherwise \u{201c}Copy remote text\u{201d} appears). PROD hosts get your text only when you paste, and multi-line text needs a second paste press. On macOS, \u{2318}C, \u{2318}X and \u{2318}V are sent as Ctrl. Files: not yet.",
+        synonyms: &["clipboard", "copy", "paste", "rdp", "remote desktop"],
         needs: Needs::Reconnect,
     },
     // APP-101: where everything is kept, and what portable mode means for passwords. Information rows, no control.
@@ -395,6 +403,7 @@ impl Workspace {
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
             "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
+            "rdp_clipboard" => self.rdp_clipboard != d.rdp_clipboard,
             _ => false,
         }
     }
@@ -407,6 +416,10 @@ impl Workspace {
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
             "rdp_in_tab" => self.rdp_in_tab = d.rdp_in_tab,
+            "rdp_clipboard" => {
+                self.rdp_clipboard = d.rdp_clipboard;
+                crate::rdp_view::set_clipboard_allowed(self.rdp_clipboard);
+            }
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -635,6 +648,20 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.rdp_in_tab = !ws.rdp_in_tab;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "rdp_clipboard" => self
+                .switch(
+                    "set-rdp-clipboard",
+                    self.rdp_clipboard,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.rdp_clipboard = !ws.rdp_clipboard;
+                        crate::rdp_view::set_clipboard_allowed(ws.rdp_clipboard);
                         ws.save_settings();
                         cx.notify();
                     },
@@ -1061,7 +1088,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 21] = [
+const SETTING_RESET_IDS: [&str; 22] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1080,6 +1107,7 @@ const SETTING_RESET_IDS: [&str; 21] = [
     "reset-recent",
     "reset-tree-lock",
     "reset-rdp-tab",
+    "reset-rdp-clipboard",
     "reset-data-location",
     "reset-saved-passwords",
     "reset-updates",

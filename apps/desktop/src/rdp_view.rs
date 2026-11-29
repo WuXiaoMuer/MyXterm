@@ -35,14 +35,18 @@ use gpui::{
 use myxterm_rdp::client::{Flush, Outbox};
 use myxterm_rdp::host_security::{HostSecurity, TlsGate};
 use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, NlaPolicy, SecretText, Stage};
+use myxterm_rdp::proto::{
+    ClipboardMode, Command, ConnectRequest, Event, NlaPolicy, SecretText, Stage,
+    clipboard_text_fits,
+};
 use myxterm_rdp::{Client, Rect, Update};
 use myxterm_sessions::{Entry, RDP_PORT};
 use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 /// Releases a captured keyboard (shown in the strip). Not Ctrl+Alt+key (AltGr, UI_SPEC §6).
@@ -52,6 +56,64 @@ const TILE: u16 = 256;
 const RESIZE_DEBOUNCE: Duration = Duration::from_millis(300);
 /// Desktop size before the pane has been measured.
 const DEFAULT_SIZE: (u16, u16) = (1280, 800);
+
+/// Settings > Remote desktop > "Clipboard in RDP tabs" (RDP_CLIPBOARD.md §6). Off: the channel isn't even registered.
+static CLIPBOARD_ALLOWED: AtomicBool = AtomicBool::new(true);
+
+/// Applies the clipboard setting to RDP tabs connected from now on.
+pub fn set_clipboard_allowed(on: bool) {
+    CLIPBOARD_ALLOWED.store(on, Ordering::Relaxed);
+}
+
+/// Remote text reaches the local clipboard only this soon after the user's last input in that pane
+/// (RDP_CLIPBOARD_R1 Q1): a remote that copies on its own can't swap the clipboard behind the user's back.
+const REMOTE_COPY_WINDOW: Duration = Duration::from_secs(3);
+
+/// A second paste press confirming a multi-line paste into a PROD host must come this soon (RDP_CLIPBOARD_R1 B7).
+const PROD_CONFIRM_WINDOW: Duration = Duration::from_secs(5);
+
+/// What remote text may do on arrival.
+#[derive(Debug, PartialEq, Eq)]
+enum RemoteCopy {
+    /// Straight to the OS clipboard.
+    Write,
+    /// Kept in the pane; "Copy remote text" in the strip puts it on the clipboard.
+    Hold,
+}
+
+fn remote_copy(captured: bool, since_input: Option<Duration>) -> RemoteCopy {
+    match since_input {
+        Some(d) if captured && d <= REMOTE_COPY_WINDOW => RemoteCopy::Write,
+        _ => RemoteCopy::Hold,
+    }
+}
+
+fn text_hash(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    h.finish()
+}
+
+/// macOS: ⌘C, ⌘X and ⌘V mean copy, cut and paste in the remote session too, so they go as Ctrl+key (as Microsoft's
+/// Mac client does), not as Win+key (Win+V is Windows' clipboard history). Other ⌘ chords are unchanged.
+fn clipboard_chord(key: &str, m: Mods, mac: bool) -> Mods {
+    if mac && m.platform && !m.control && !m.alt && matches!(key, "c" | "x" | "v") {
+        Mods {
+            control: true,
+            platform: false,
+            ..m
+        }
+    } else {
+        m
+    }
+}
+
+/// Paste in the remote: Ctrl+V (after [`clipboard_chord`]) or Shift+Insert.
+fn is_paste(key: &str, m: Mods) -> bool {
+    (key == "v" && m.control && !m.alt && !m.platform)
+        || (key == "insert" && m.shift && !m.control && !m.alt && !m.platform)
+}
 
 fn is_release_chord(k: &Keystroke) -> bool {
     let m = &k.modifiers;
@@ -492,6 +554,18 @@ pub struct RdpView {
     focus: FocusHandle,
     captured: bool,
     keyboard: Keyboard,
+    /// The helper's clipboard channel is up.
+    clip_ready: bool,
+    /// The local text last advertised (hash): not re-advertised on every focus.
+    clip_offered: Option<u64>,
+    /// The text this pane last put on the OS clipboard from the remote (hash): never offered back (R1 B6).
+    remote_echo: Option<u64>,
+    /// When input last went to the remote from this pane.
+    last_input: Option<Instant>,
+    /// Remote text held because it arrived without recent input (see [`RemoteCopy::Hold`]).
+    remote_held: Option<Zeroizing<String>>,
+    /// A multi-line paste into a PROD host waiting for its confirming second press: (text hash, asked at).
+    prod_paste: Option<(u64, Instant)>,
     /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
     marked: Option<String>,
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
@@ -619,6 +693,12 @@ impl RdpView {
             focus,
             captured: false,
             keyboard: Keyboard::new(),
+            clip_ready: false,
+            clip_offered: None,
+            remote_echo: None,
+            last_input: None,
+            remote_held: None,
+            prod_paste: None,
             marked: None,
             notice: None,
             outbox: Outbox::default(),
@@ -772,11 +852,100 @@ impl RdpView {
             self.keyboard.text_key_down(k.key_char.as_deref());
             return false;
         }
-        let out = self
-            .keyboard
-            .key_down(&k.key, k.key_char.as_deref(), mods(&k.modifiers));
+        let m = clipboard_chord(&k.key, mods(&k.modifiers), cfg!(target_os = "macos"));
+        if is_paste(&k.key, m) && !self.before_paste(cx) {
+            return true; // a PROD multi-line paste waits for its confirming second press
+        }
+        let out = self.keyboard.key_down(&k.key, k.key_char.as_deref(), m);
+        self.last_input = Some(Instant::now());
         self.send(&out);
         true
+    }
+
+    /// Advertises the local text clipboard to the remote (content only on request: [`Event::NeedText`]).
+    /// `explicit`: the user pressed paste in this pane. Never for text this pane copied from the remote (R1 B6), never
+    /// implicitly for a PROD host (R1 B7).
+    fn offer_clipboard(&mut self, explicit: bool, cx: &mut Context<Self>) {
+        if !self.clip_ready || (self.prod && !explicit) {
+            return;
+        }
+        let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) else {
+            return;
+        };
+        let h = text_hash(&text);
+        if Some(h) == self.remote_echo || (!explicit && Some(h) == self.clip_offered) {
+            return;
+        }
+        if !clipboard_text_fits(&text) {
+            if explicit {
+                self.notice = Some((
+                    "The clipboard holds more than 1 MB of text: it wasn't offered to the remote."
+                        .into(),
+                    true,
+                ));
+            }
+            return;
+        }
+        self.clip_offered = Some(h);
+        self.send(&[Command::ClipboardAvailable]);
+    }
+
+    /// Runs before a paste chord goes to the remote. False: hold it back (PROD multi-line paste, first press).
+    fn before_paste(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.prod && self.clip_ready {
+            let text = cx.read_from_clipboard().and_then(|i| i.text());
+            if let Some(t) = text.filter(|t| t.trim_end().contains('\n')) {
+                let h = text_hash(&t);
+                let confirmed = self
+                    .prod_paste
+                    .is_some_and(|(ph, at)| ph == h && at.elapsed() <= PROD_CONFIRM_WINDOW);
+                if !confirmed {
+                    let lines = t.trim_end().lines().count();
+                    self.prod_paste = Some((h, Instant::now()));
+                    self.notice = Some((
+                        format!(
+                            "PROD host: press paste again within 5 s to paste {lines} lines into {}.",
+                            self.host
+                        ),
+                        true,
+                    ));
+                    cx.notify();
+                    return false;
+                }
+                self.prod_paste = None;
+                self.notice = None;
+            }
+        }
+        self.offer_clipboard(true, cx);
+        true
+    }
+
+    /// The server asks for the advertised text: sent only while this pane still has the keyboard.
+    fn answer_need_text(&mut self, id: u32, cx: &mut Context<Self>) {
+        let text = if self.captured {
+            cx.read_from_clipboard()
+                .and_then(|i| i.text())
+                .filter(|t| clipboard_text_fits(t) && Some(text_hash(t)) != self.remote_echo)
+        } else {
+            None
+        };
+        self.send(&[Command::ClipboardText { id, text }]);
+    }
+
+    fn remote_text(&mut self, text: String, cx: &mut Context<Self>) {
+        let since = self.last_input.map(|t| t.elapsed());
+        match remote_copy(self.captured, since) {
+            RemoteCopy::Write => self.copy_remote(text, cx),
+            RemoteCopy::Hold => {
+                self.remote_held = Some(Zeroizing::new(text));
+            }
+        }
+    }
+
+    fn copy_remote(&mut self, text: String, cx: &mut Context<Self>) {
+        self.remote_echo = Some(text_hash(&text));
+        self.clip_offered = None;
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
     }
 
     fn capture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -784,6 +953,7 @@ impl RdpView {
         if matches!(self.phase, Phase::Connected) && !self.captured {
             self.captured = true;
             self.keyboard.begin_capture();
+            self.offer_clipboard(false, cx);
             cx.notify();
         }
     }
@@ -880,7 +1050,15 @@ impl RdpView {
             username,
             domain,
             legacy_graphics,
+            clipboard: if CLIPBOARD_ALLOWED.load(Ordering::Relaxed) {
+                ClipboardMode::Text
+            } else {
+                ClipboardMode::Off
+            },
         };
+        self.clip_ready = false;
+        self.clip_offered = None;
+        self.remote_held = None;
         let wake = self.wake.clone();
         match Client::spawn(
             &engine,
@@ -1323,6 +1501,20 @@ impl RdpView {
                     }
                 }
                 Update::Event(Event::ResizeUnavailable) => self.resize_unavailable = true,
+                Update::Event(Event::ClipboardReady) => {
+                    self.clip_ready = true;
+                    if self.captured {
+                        self.offer_clipboard(false, cx);
+                    }
+                }
+                Update::Event(Event::NeedText { id }) => self.answer_need_text(id, cx),
+                Update::Event(Event::RemoteText(t)) => self.remote_text(t, cx),
+                Update::Event(Event::RemoteTextTooLarge) => {
+                    self.notice = Some((
+                        "The remote copied more than 1 MB of text: it wasn't transferred.".into(),
+                        true,
+                    ));
+                }
                 Update::Event(_) => {}
                 Update::Exited(why) => {
                     if self.is_live() {
@@ -1334,6 +1526,9 @@ impl RdpView {
                     }
                     self.client = None;
                     self.captured = false;
+                    self.clip_ready = false;
+                    self.remote_held = None;
+                    self.prod_paste = None;
                     // A keychain read still running belongs to this finished attempt: drop it.
                     self.vault_task = None;
                     self.sequence = None;
@@ -1437,6 +1632,7 @@ impl RdpView {
             // The first click takes the keyboard; it is also delivered (as in every remote desktop client).
             self.capture(window, cx);
         }
+        self.last_input = Some(Instant::now());
         if let Some(b) = button_index(ev.button) {
             self.buttons |= 1 << b;
             self.send(&[
@@ -1661,6 +1857,22 @@ impl RdpView {
                                     color::TEXT_TERTIARY
                                 }))
                                 .child(t),
+                        )
+                    })
+                    .when(connected && self.remote_held.is_some(), |d| {
+                        d.child(
+                            strip_button("rdp-copy-remote", "Copy remote text")
+                                .tooltip(crate::files_panel::tip(
+                                    "The remote copied text while you weren't working in this pane, so it \
+                                     wasn't put on your clipboard. Click to copy it.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(t) = this.remote_held.take() {
+                                        this.copy_remote(t.to_string(), cx);
+                                        cx.notify();
+                                    }
+                                })),
                         )
                     })
                     .when(connected, |d| {
@@ -2438,6 +2650,9 @@ impl EntityInputHandler for RdpView {
             return;
         }
         let out = self.keyboard.text(text);
+        if !out.is_empty() {
+            self.last_input = Some(Instant::now());
+        }
         self.send(&out);
     }
 
@@ -2483,6 +2698,86 @@ impl EntityInputHandler for RdpView {
 
 #[cfg(test)]
 mod tests {
+    use super::{RemoteCopy, clipboard_chord, is_paste, remote_copy};
+    use myxterm_rdp::input::Mods;
+    use std::time::Duration;
+
+    fn m(control: bool, alt: bool, shift: bool, platform: bool) -> Mods {
+        Mods {
+            control,
+            alt,
+            shift,
+            platform,
+        }
+    }
+
+    #[test]
+    fn remote_text_reaches_the_clipboard_only_right_after_input_in_the_pane() {
+        let recent = Some(Duration::from_millis(500));
+        assert_eq!(remote_copy(true, recent), RemoteCopy::Write);
+        assert_eq!(
+            remote_copy(false, recent),
+            RemoteCopy::Hold,
+            "pane not focused"
+        );
+        assert_eq!(remote_copy(true, None), RemoteCopy::Hold, "no input yet");
+        assert_eq!(
+            remote_copy(true, Some(Duration::from_secs(10))),
+            RemoteCopy::Hold,
+            "a remote copying on its own"
+        );
+    }
+
+    #[test]
+    fn cmd_c_x_v_go_as_ctrl_on_macos_only() {
+        let cmd = m(false, false, false, true);
+        assert_eq!(
+            clipboard_chord("v", cmd, true),
+            m(true, false, false, false)
+        );
+        assert_eq!(
+            clipboard_chord("c", cmd, true),
+            m(true, false, false, false)
+        );
+        assert_eq!(
+            clipboard_chord("x", m(false, false, true, true), true),
+            m(true, false, true, false)
+        );
+        assert_eq!(
+            clipboard_chord("v", cmd, false),
+            cmd,
+            "elsewhere Super+V stays"
+        );
+        assert_eq!(
+            clipboard_chord("r", cmd, true),
+            cmd,
+            "other chords unchanged"
+        );
+        assert_eq!(
+            clipboard_chord("v", m(false, true, false, true), true),
+            m(false, true, false, true)
+        );
+    }
+
+    #[test]
+    fn paste_is_ctrl_v_or_shift_insert() {
+        assert!(is_paste("v", m(true, false, false, false)));
+        assert!(
+            is_paste("v", m(true, false, true, false)),
+            "Ctrl+Shift+V (terminals)"
+        );
+        assert!(is_paste("insert", m(false, false, true, false)));
+        assert!(!is_paste("v", m(false, false, false, false)));
+        assert!(
+            !is_paste("v", m(true, true, false, false)),
+            "AltGr+V is a character"
+        );
+        assert!(
+            !is_paste("v", m(false, false, false, true)),
+            "Super+V is the remote's clipboard history"
+        );
+    }
+
     use super::*;
 
     #[test]
