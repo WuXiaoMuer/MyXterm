@@ -145,8 +145,9 @@ jobs:
               # lacks (libxkbcommon-x11-0, libxcb-xkb1); the .deb and .rpm declare them instead. Licences go along.
               rm -rf target/bundle-libs && mkdir -p target/bundle-libs/licenses
               cp -L /usr/lib64/libxkbcommon-x11.so.0 /usr/lib64/libxcb-xkb.so.1 target/bundle-libs/
-              cp -L "$(rpm -qL libxkbcommon-x11 | grep -m1 -i license)" target/bundle-libs/licenses/libxkbcommon-LICENSE
-              cp -L "$(rpm -qL libxcb | grep -m1 -i copying)" target/bundle-libs/licenses/libxcb-COPYING
+              lic() { f=$(find /usr/share/licenses -ipath "*/$1*/*" -type f | sort | head -n1); [ -n "$f" ] || { echo "::error::no licence file for $1"; exit 1; }; echo "$f"; }
+              cp -L "$(lic libxkbcommon)" target/bundle-libs/licenses/libxkbcommon-LICENSE
+              cp -L "$(lic libxcb)" target/bundle-libs/licenses/libxcb-COPYING
             '
           sudo chown -R "$(id -u):$(id -g)" target "$HOME/.cargo"
       - name: Linux binaries need at most glibc 2.34
