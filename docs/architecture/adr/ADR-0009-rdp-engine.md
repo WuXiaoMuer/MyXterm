@@ -53,6 +53,18 @@ NLA, but two common Linux servers failed:
    selected or required, and the next step; the raw text sits under Details. Advice that weakens a setting is worded
    by the app from its own state and warns that something on the network may be interfering.
 
+8. **Server handover** (GNOME Remote Desktop's remote login: NLA, then a Server Redirection PDU in the connected
+   session, then RDSTLS). Followed only after an NLA sign-in, at most twice per connection, only for a redirection of
+   exactly that shape (load-balance info, user name, one-time password marked for RDSTLS, redirection GUID, target
+   certificate; anything naming another computer, a domain or a smart card is refused with a card). The helper
+   reconnects to the address it is connected to (never re-resolved) with the routing token, requests RDSTLS and
+   accepts only RDSTLS, accepts only the certificate the PDU named (whole-DER pin, handshake signature verified; no
+   trust card), then runs the RDSTLS exchange (MyXterm's code: IronRDP has none) and continues IronRDP's connection
+   sequence with the handover's user name and no password. The one-time password and GUID stay in zeroizing buffers in
+   the helper; nothing of the redirection reaches the app, the keychain or a log. FreeRDP-based servers set the Share
+   Control PDU version on this PDU (`0x001A`), which IronRDP refuses; the helper decodes exactly that case itself, only
+   after IronRDP failed. A redirection during the connection sequence (load balancing) is still refused.
+
 ## Alternatives considered
 - Keep "Require NLA" as the default and offer TLS only when unticked: safer by default, but every xrdp session needs
   a manual change. The design review's condition instead: *Prefer* only together with the per-host record.
