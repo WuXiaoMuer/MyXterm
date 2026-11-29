@@ -1215,12 +1215,17 @@ impl Render for CredentialsView {
                                 .id("cred-portable-note")
                                 .pt_1()
                                 .flex()
-                                .items_center()
+                                .items_start()
                                 .gap_2()
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::WARN))
-                                .child(crate::workspace::plate("PORTABLE".into(), color::LOCAL, false))
-                                .child(crate::about::PORTABLE_PASSWORDS),
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .child(crate::workspace::plate("PORTABLE".into(), color::LOCAL, false)),
+                                )
+                                // Wraps in a narrow window instead of being cut off (Linux lab finding 2026-11-29).
+                                .child(div().flex_1().min_w_0().child(crate::about::PORTABLE_PASSWORDS)),
                         )
                     }),
             )

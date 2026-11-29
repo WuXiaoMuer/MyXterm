@@ -2038,3 +2038,12 @@ id = "REG-059"
 title = "SFTP init timeout when the subsystem never answers"
 expected = "Requesting SFTP on a server without the subsystem reaches a distinct 'SFTP unavailable' state within the configured timeout (default 5 s); the terminal on the same connection keeps working throughout."
 status = "not_implemented"
+
+# ---------- Found on the Linux lab test (2026-11-29) ----------
+
+[[regression]]
+id = "REG-060"
+title = "High contrast: pure white terminal text invisible"
+expected = "In every theme, terminal text keeps the colour the palette or the server chose. Found 2026-11-29 on Ubuntu 26.04 (X11 and Wayland, also seen over RDP): in High contrast the default foreground, bright white and SGR 38;2;255;255;255 were drawn black on black, because the terminal view passed literal colours to the theme role resolver and 0xFFFFFF equals the ON_ACCENT role. Covered by theme::tests::literal_colours_ignore_roles and terminal_view::tests::terminal_colours_never_go_through_the_role_resolver."
+status = "passing"
+test = "myxterm-desktop: theme::tests::literal_colours_ignore_roles, terminal_view::tests::terminal_colours_never_go_through_the_role_resolver"
