@@ -27,6 +27,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Linux build environment (glibc 2.34 baseline), pinned by digest: almalinux:9 as of 2026-11-16.
+  LINUX_BUILD_IMAGE: almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
   # Packaging tools, pinned. appimagetool and its runtime come from their official GitHub releases and are checked
   # against these SHA-256s (taken from the GitHub release asset digests) before use.
   CARGO_DEB_VERSION: 3.8.0
@@ -109,12 +111,46 @@ jobs:
           prefix-key: v0-release
           cache-on-failure: true
       - name: Build (release profile)
-        if: runner.os != 'macOS'
+        if: runner.os == 'Windows'
         run: |
           cargo build --release -p myxterm-desktop --locked
           # The RDP helper (PROTO-003, its own workspace). zip, tar.gz, deb, rpm and AppImage carry it beside the app
           # binary (checked below); the MSI does not yet, so "RDP in a tab" falls back to "engine not installed" there.
           cargo build --release --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
+      # Linux binaries are compiled inside AlmaLinux 9 (glibc 2.34), so they run on RHEL / Rocky / Alma 9, Debian 12,
+      # Ubuntu 22.04 and newer. Built on the runner's Ubuntu 24.04 they needed glibc 2.39, and the .rpm didn't install on
+      # Rocky 9 (docs/testing/LINUX_LAB_2026-11-29.md). The runner's Rust toolchain is mounted, so the container
+      # downloads no compiler; packaging stays on the runner. The image is pinned by digest.
+      - name: Build (release profile, AlmaLinux 9 container)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -v "$HOME/.cargo:/root/.cargo" -v "$HOME/.rustup:/root/.rustup" \
+            -e CARGO_HOME=/root/.cargo -e RUSTUP_HOME=/root/.rustup \
+            -e MYXTERM_VERSION -e MYXTERM_COMMIT -e CARGO_TERM_COLOR -e RUSTFLAGS \
+            "$LINUX_BUILD_IMAGE" bash -euo pipefail -c '
+              dnf -y -q install dnf-plugins-core
+              dnf config-manager --set-enabled crb
+              dnf -y -q install gcc gcc-c++ make cmake perl-core git pkgconf-pkg-config \
+                libxkbcommon-devel libxkbcommon-x11-devel libxcb-devel libX11-devel wayland-devel \
+                fontconfig-devel freetype-devel
+              git config --global --add safe.directory /src
+              export PATH=/root/.cargo/bin:$PATH
+              cargo build --release -p myxterm-desktop --locked
+              cargo build --release --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
+            '
+          sudo chown -R "$(id -u):$(id -g)" target "$HOME/.cargo"
+      - name: Linux binaries need at most glibc 2.34
+        if: runner.os == 'Linux'
+        run: |
+          for b in target/release/myxterm target/release/myxterm-rdp-engine; do
+            need=$(objdump -T "$b" | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n1)
+            echo "$b needs glibc $need"
+            if [ "$(printf '%s\n' "$need" 2.34 | sort -V | tail -n1)" != 2.34 ]; then
+              echo "::error::$b needs glibc $need; the Linux packages promise 2.34 (RHEL 9, Debian 12, Ubuntu 22.04)"; exit 1
+            fi
+          done
       - name: Build MyXterm.app (release profile)
         if: runner.os == 'macOS'
         run: |
