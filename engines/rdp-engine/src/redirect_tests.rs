@@ -37,7 +37,8 @@ fn read_tpkt(s: &mut impl Read) -> Vec<u8> {
 
 fn confirm(protocol: u32) -> Vec<u8> {
     let mut v = vec![0x03, 0x00, 0x00, 0x13, 0x0E, 0xD0, 0, 0, 0x12, 0x34, 0x00];
-    v.extend_from_slice(&[0x02, 0x00, 0x08, 0x00]);
+    // RDP_NEG_RSP with EXTENDED_CLIENT_DATA_SUPPORTED, as GNOME's server sends it.
+    v.extend_from_slice(&[0x02, 0x01, 0x08, 0x00]);
     v.extend_from_slice(&protocol.to_le_bytes());
     v
 }
@@ -48,7 +49,7 @@ struct Seen {
     connection_request: Vec<u8>,
     tls: bool,
     auth_request: Vec<u8>,
-    after_rdstls: usize,
+    after_rdstls: Vec<u8>,
 }
 
 #[derive(Clone, Copy)]
@@ -101,7 +102,8 @@ fn fake(server_cert: Cert, mode: Server) -> (u16, std::thread::JoinHandle<Seen>)
         let _ = tls.write_all(&rsp);
         let _ = tls.flush();
         if result == 0 {
-            seen.after_rdstls = tls.read(&mut buf).unwrap_or(0);
+            let n = tls.read(&mut buf).unwrap_or(0);
+            seen.after_rdstls = buf[..n].to_vec();
         }
         seen
     });
@@ -182,7 +184,13 @@ fn the_handover_asks_for_rdstls_with_the_routing_token_and_sends_the_one_time_cr
         redirect::auth_request(&h).unwrap().to_vec()
     );
     // After RDSTLS the connection sequence went on over TLS (MCS Connect Initial)...
-    assert!(seen.after_rdstls > 0, "{seen:?}");
+    assert!(!seen.after_rdstls.is_empty(), "{seen:?}");
+    // The server supports extended client data, so the GCC blocks ask for the MCS message channel
+    // (CS_MCS_MSGCHANNEL 0xC006), on which connect-time auto-detection then runs.
+    assert!(
+        seen.after_rdstls.windows(2).any(|w| w == [0x06, 0xC0]),
+        "no message channel requested"
+    );
     // ...and with the fake server gone it ends as a redirection-phase failure, not a panic.
     let (_, phase, _) = r.unwrap_err();
     assert_eq!(phase, FailPhase::Redirection);
@@ -226,7 +234,7 @@ fn a_refused_rdstls_sign_in_is_an_authentication_failure_of_the_redirection() {
     let (port, server) = fake(target, Server::Rdstls(0x052e));
     let r = run(port, &handover_for(&der));
     let seen = server.join().unwrap();
-    assert_eq!(seen.after_rdstls, 0);
+    assert!(seen.after_rdstls.is_empty());
     let (kind, phase, text) = r.unwrap_err();
     assert_eq!(
         (kind, phase),

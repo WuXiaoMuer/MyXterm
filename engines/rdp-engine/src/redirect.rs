@@ -203,6 +203,8 @@ pub enum Stray {
     },
     /// Heartbeat (SEC_HEARTBEAT): nothing to answer.
     Heartbeat,
+    /// Deactivate All (Share Control pduType 6): the server tore the share down.
+    DeactivateAll,
     /// Something else: its channel and first bytes, for the details (no secret: not a redirection).
     Other(String),
 }
@@ -238,6 +240,10 @@ pub fn stray_during_licensing(frame: &[u8]) -> Stray {
     // SEC_LICENSE_PKT (IronRDP ignores flagsHi): a licensing PDU, IronRDP's.
     if flags & 0x0080 != 0 {
         return Stray::Licensing;
+    }
+    // Deactivate All: Share Control totalLength, then pduType 6 (any version).
+    if usize::from(flags) == d.len() && flags_hi & 0x000F == 0x0006 {
+        return Stray::DeactivateAll;
     }
     // Auto-detect and heartbeat (Basic Security Header): IronRDP only takes them on its message channel, before
     // licensing; here they would reach the licensing decoder.
@@ -664,6 +670,17 @@ mod tests {
         assert!(matches!(
             stray_during_licensing(&heartbeat),
             Stray::Heartbeat
+        ));
+        // The lab's Deactivate All (13 bytes, pduType 0x0016, shareId 0).
+        let deactivate = sdi(
+            1003,
+            vec![
+                0x0d, 0x00, 0x16, 0x00, 0xed, 0x03, 0, 0, 0, 0, 0x01, 0x00, 0x00,
+            ],
+        );
+        assert!(matches!(
+            stray_during_licensing(&deactivate),
+            Stray::DeactivateAll
         ));
         // Anything else: named with its first bytes.
         match stray_during_licensing(&sdi(1003, vec![0x12, 0x00, 0x99, 0x00, 1, 2])) {

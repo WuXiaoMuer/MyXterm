@@ -765,7 +765,8 @@ async fn follow_handover(
     let confirm = framed
         .read_by_hint(&ironrdp_pdu::X224_HINT)
         .await
-        .map_err(net)?;
+        .map_err(net)?
+        .to_vec();
     let selected =
         match ironrdp_core::decode::<ironrdp_pdu::x224::X224<nego::ConnectionConfirm>>(&confirm)
             .map_err(|e| rfail(FailKind::Protocol, e.to_string()))?
@@ -879,9 +880,26 @@ async fn follow_handover(
             redirection_version: ironrdp_pdu::gcc::RedirectionVersion::V4,
             redirected_session_id: h.session_id,
         });
-    connector.state = ClientConnectorState::EnhancedSecurityUpgrade {
-        selected_protocol: SecurityProtocol::RDSTLS,
+    // Hand the server's Connection Confirm to IronRDP as if it had sent the request itself (it can't request RDSTLS):
+    // it then knows the server's negotiation flags, so it asks for the MCS message channel when the server supports
+    // extended client data, and connect-time auto-detection runs on that channel as the server expects.
+    connector.state = ClientConnectorState::ConnectionInitiationWaitConfirm {
+        requested_protocol: SecurityProtocol::RDSTLS | SecurityProtocol::SSL,
     };
+    let mut scratch = ironrdp_core::WriteBuf::new();
+    connector
+        .step(&confirm, None, &mut scratch)
+        .map_err(|e| rfail(FailKind::Protocol, format!("{}", e.report())))?;
+    if !matches!(
+        connector.state,
+        ClientConnectorState::EnhancedSecurityUpgrade { selected_protocol }
+            if selected_protocol == SecurityProtocol::RDSTLS
+    ) {
+        return Err(rfail(
+            FailKind::Protocol,
+            "the handover's connection sequence disagrees with the negotiated security".into(),
+        ));
+    }
     let should_upgrade = ironrdp_async::skip_connect_begin(&mut connector);
     let upgraded = ironrdp_async::mark_as_upgraded(should_upgrade, &mut connector);
     let mut framed = ironrdp_tokio::TokioFramed::new(tls);
@@ -1054,6 +1072,19 @@ async fn finalize_handover(
                             return Ok(Finalized::Redirect(r));
                         }
                         redirect::Stray::Heartbeat => continue,
+                        // IronRDP answers auto-detect itself on its message channel before licensing.
+                        redirect::Stray::AutoDetect { channel, .. }
+                            if Some(channel) == connector.message_channel_id
+                                && matches!(
+                                    connector.state,
+                                    ClientConnectorState::ConnectTimeAutoDetection { .. }
+                                ) => {}
+                        redirect::Stray::DeactivateAll => {
+                            return Err(rfail(
+                                FailKind::Protocol,
+                                "the server ended the session during setup (Deactivate All)".into(),
+                            ));
+                        }
                         redirect::Stray::AutoDetect { channel, request } => {
                             let user = licensing_user_channel(&connector.state);
                             if let Some(reply) = autodetect.answer(request, Instant::now())
