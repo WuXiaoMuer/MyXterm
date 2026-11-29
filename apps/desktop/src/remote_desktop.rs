@@ -290,6 +290,21 @@ fn remmina(t: &Target, probe: &Probe) -> Option<Launch> {
     })
 }
 
+/// Whether [`plan`] finds a system RDP client here. With none, an RDP session left on "As in Settings" opens in a
+/// MyXterm tab when the helper is installed (a fresh Linux install has no Remmina/FreeRDP), instead of an error.
+/// macOS always has a fallback (`open` reports a missing `.rdp` handler itself), so this is `true` there.
+pub fn rdp_client_available(os: Os, probe: &Probe) -> bool {
+    let t = Target {
+        protocol: Protocol::Rdp,
+        host: "localhost".into(),
+        port: 3389,
+        user: None,
+        fullscreen: false,
+        cert_tofu: false,
+    };
+    plan(os, &t, probe, Path::new("probe.rdp")).is_ok()
+}
+
 /// Picks the client and builds its argument vector. `rdp_path` is where the caller will write the `.rdp` file.
 pub fn plan(os: Os, t: &Target, probe: &Probe, rdp_path: &Path) -> Result<Launch, String> {
     let open = PathBuf::from("/usr/bin/open");
@@ -1128,6 +1143,27 @@ mod tests {
         );
         let err = plan(Os::Windows, &t, &probe(&none, &|_| false), Path::new("x")).unwrap_err();
         assert!(err.contains("TigerVNC"), "{err}");
+    }
+
+    #[test]
+    fn rdp_client_available_per_os() {
+        let nothing = |_: &str| None;
+        let no_file = |_: &Path| false;
+        let remmina = |n: &str| (n == "remmina").then(|| PathBuf::from("/usr/bin/remmina"));
+        let xfreerdp = |n: &str| (n == "xfreerdp3").then(|| PathBuf::from("/usr/bin/xfreerdp3"));
+        assert!(!rdp_client_available(Os::Linux, &probe(&nothing, &no_file)));
+        assert!(rdp_client_available(Os::Linux, &probe(&remmina, &no_file)));
+        assert!(rdp_client_available(Os::Linux, &probe(&xfreerdp, &no_file)));
+        assert!(!rdp_client_available(
+            Os::Windows,
+            &probe(&nothing, &no_file)
+        ));
+        assert!(rdp_client_available(
+            Os::Windows,
+            &probe(&nothing, &|_: &Path| true)
+        ));
+        // macOS: `open` is always the last resort.
+        assert!(rdp_client_available(Os::Mac, &probe(&nothing, &no_file)));
     }
 
     #[test]

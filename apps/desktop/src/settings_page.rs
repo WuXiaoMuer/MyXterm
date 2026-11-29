@@ -205,7 +205,7 @@ pub(crate) const SETTINGS: [SettingDef; 21] = [
         id: "rdp_in_tab",
         section: "Remote desktop",
         label: "Open RDP sessions in a tab (experimental)",
-        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Requires Network Level Authentication unless a session allows TLS only. No clipboard, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins.",
+        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. No clipboard, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
         synonyms: &[
             "rdp",
             "remote desktop",

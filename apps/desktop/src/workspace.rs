@@ -802,9 +802,22 @@ impl Workspace {
         Ok(pane)
     }
 
-    /// Whether an RDP session opens in a MyXterm tab: the session's own choice, else the app setting (default off).
-    fn rdp_in_tab(&self, entry: &Entry) -> bool {
-        entry.kind == Kind::Rdp && entry.desktop.embed.unwrap_or(self.rdp_in_tab)
+    /// Whether an RDP session opens in a MyXterm tab (see [`rdp_opens_in_tab`]).
+    fn rdp_in_tab(&self, entry: &Entry) -> RdpOpen {
+        if entry.kind != Kind::Rdp {
+            return RdpOpen::SystemClient;
+        }
+        rdp_opens_in_tab(
+            entry.desktop.embed,
+            self.rdp_in_tab,
+            myxterm_rdp::engine_path().is_some(),
+            || {
+                crate::remote_desktop::rdp_client_available(
+                    crate::remote_desktop::Os::current(),
+                    &crate::remote_desktop::Probe::system(),
+                )
+            },
+        )
     }
 
     /// Whether RDP tab `v` shows saved session `id` (kept here because `is_open` has no `App` to read the view).
@@ -816,7 +829,13 @@ impl Workspace {
     /// VNC, the session goes to the system client (SESS-111) with the outcome (or the PROD confirmation request) as
     /// a banner notice.
     fn open_remote_desktop(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
-        if self.rdp_in_tab(entry) {
+        let how = self.rdp_in_tab(entry);
+        if how != RdpOpen::SystemClient {
+            if how == RdpOpen::TabNoSystemClient {
+                self.info = Some(
+                    "No RDP client is installed on this computer, so the session opens in a MyXterm tab.".into(),
+                );
+            }
             // Tunnelled sessions can't be dialled from a tab yet (it would reach the host directly): the system
             // client, which uses the tunnel, opens instead.
             if let Err(m) = crate::rdp_view::tab_supported(entry) {
@@ -6312,8 +6331,65 @@ impl Workspace {
     }
 }
 
+/// How an RDP session opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RdpOpen {
+    SystemClient,
+    Tab,
+    /// "As in Settings" with the switch off, but no system client is installed and the helper is: a tab rather
+    /// than a "No RDP client found" error.
+    TabNoSystemClient,
+}
+
+/// The session's own "Open in" choice wins; else the Settings switch; else a tab when the RDP helper is installed
+/// and no system client is (`system_client` is probed only then).
+fn rdp_opens_in_tab(
+    session: Option<bool>,
+    setting: bool,
+    helper: bool,
+    system_client: impl FnOnce() -> bool,
+) -> RdpOpen {
+    match session {
+        Some(true) => RdpOpen::Tab,
+        Some(false) => RdpOpen::SystemClient,
+        None if setting => RdpOpen::Tab,
+        None if helper && !system_client() => RdpOpen::TabNoSystemClient,
+        None => RdpOpen::SystemClient,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rdp_open_rule() {
+        let never = || -> bool { panic!("system client probed") };
+        // The session's own choice wins, whatever is installed.
+        assert_eq!(
+            rdp_opens_in_tab(Some(true), false, false, never),
+            RdpOpen::Tab
+        );
+        assert_eq!(
+            rdp_opens_in_tab(Some(false), true, true, never),
+            RdpOpen::SystemClient
+        );
+        // The Settings switch.
+        assert_eq!(rdp_opens_in_tab(None, true, false, never), RdpOpen::Tab);
+        // Switch off: a system client if there is one ...
+        assert_eq!(
+            rdp_opens_in_tab(None, false, true, || true),
+            RdpOpen::SystemClient
+        );
+        // ... else a tab, but only with the helper installed (else the launcher's "install Remmina" message).
+        assert_eq!(
+            rdp_opens_in_tab(None, false, true, || false),
+            RdpOpen::TabNoSystemClient
+        );
+        assert_eq!(
+            rdp_opens_in_tab(None, false, false, never),
+            RdpOpen::SystemClient
+        );
+    }
+
     use super::*;
 
     /// R3 T6: a local tab is named after its working directory, stably.
