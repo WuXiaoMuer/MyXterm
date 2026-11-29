@@ -5,9 +5,50 @@
   <id>tag:myxterm.org,2026:news-es</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/es/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/es/news"/>
-  <updated>2026-11-28T00:00:00Z</updated>
+  <updated>2026-11-29T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Copiar y pegar en pestañas RDP, y paquetes de Linux para más sistemas</title>
+    <id>tag:myxterm.org,2026-11-29:es/news/rdp-clipboard-and-linux-packages</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/rdp-clipboard-and-linux-packages"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>El texto y los archivos ya pasan en ambos sentidos entre tu equipo y una pestaña RDP. Además, correcciones para los paquetes de Linux y el tema High contrast.</summary>
+    <content type="html">&lt;p&gt;Este trabajo está en revisión y en pruebas; llegará a la próxima versión preliminar cuando terminen las revisiones. Primero lo nuevo, después lo corregido.&lt;/p&gt;
+&lt;h2 id=&quot;novedades&quot;&gt;Novedades&lt;/h2&gt;
+&lt;h3 id=&quot;copiar-y-pegar-texto-en-pestañas-rdp&quot;&gt;Copiar y pegar texto en pestañas RDP&lt;/h3&gt;
+&lt;p&gt;El texto ya pasa en ambos sentidos entre tu equipo y la sesión remota (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/501154b&quot;&gt;501154b&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Copia en tu Mac o PC, haz clic en el escritorio remoto y pega. En macOS &lt;strong&gt;⌘C, ⌘X y ⌘V&lt;/strong&gt; también funcionan en la sesión remota; se envían como Ctrl+C/X/V, como hace el propio cliente de Microsoft para Mac.&lt;/li&gt;
+&lt;li&gt;Copia en la sesión remota y pega en tu equipo.&lt;/li&gt;
+&lt;li&gt;Tu texto solo se envía cuando el remoto lo pide mientras esa pestaña tiene tu teclado; hasta 1 MB, nunca recortado.&lt;/li&gt;
+&lt;li&gt;Un remoto que copia algo por su cuenta no puede reemplazar tu portapapeles: el texto llega solo justo después de que usaste la pestaña. Si no, aparece &lt;strong&gt;Copy remote text&lt;/strong&gt; en la franja de la pestaña.&lt;/li&gt;
+&lt;li&gt;En hosts de producción (PROD) tu texto solo se envía al pegar, y pegar varias líneas necesita una segunda pulsación.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Probado a mano con Windows Server 2022.&lt;/p&gt;
+&lt;h3 id=&quot;copiar-archivos-a-y-desde-pestañas-rdp&quot;&gt;Copiar archivos a y desde pestañas RDP&lt;/h3&gt;
+&lt;p&gt;Los archivos también funcionan, en ambos sentidos (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e3b3dd9&quot;&gt;e3b3dd9&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Desde tu equipo:&lt;/strong&gt; copia archivos en Finder o el Explorador y pulsa ⌘V o Ctrl+V en una carpeta remota. También puedes soltar archivos sobre el escritorio remoto o usar &lt;strong&gt;Send files…&lt;/strong&gt;. Al salir de la pestaña, los archivos se quitan del portapapeles remoto.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Desde el remoto:&lt;/strong&gt; copia archivos allí, y las copias pequeñas (hasta 256 MB y 200 archivos) llegan a tu portapapeles, listas para pegar en Finder o el Explorador. Las más grandes esperan a &lt;strong&gt;Copy to clipboard&lt;/strong&gt; o &lt;strong&gt;Save remote files…&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;Nunca se sobrescribe nada: un archivo que ya existe recibe un nombre nuevo, como «report (1).pdf». Los nombres peligrosos se omiten y se listan. Los archivos guardados se marcan como descargados, como haría un navegador.&lt;/li&gt;
+&lt;li&gt;No para hosts PROD. Las carpetas aún no se copian.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Probado con Windows Server 2022: dos archivos en cada sentido llegaron byte a byte.&lt;/p&gt;
+&lt;h3 id=&quot;rdp-en-una-pestaña-desde-los-paquetes-de-linux&quot;&gt;RDP en una pestaña desde los paquetes de Linux&lt;/h3&gt;
+&lt;p&gt;Los paquetes &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt; y AppImage ya incluyen el asistente de RDP, así que RDP en una pestaña funciona nada más instalar (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/65b0e65&quot;&gt;65b0e65&lt;/a&gt;). En un equipo sin cliente RDP propio (sin Remmina ni FreeRDP), las sesiones RDP se abren en una pestaña de MyXterm en vez de mostrar un error (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/1a71b27&quot;&gt;1a71b27&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;corregido&quot;&gt;Corregido&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Paquetes de Linux en sistemas más antiguos.&lt;/strong&gt; El &lt;code&gt;.rpm&lt;/code&gt; no se instalaba en Rocky Linux 9, porque el programa necesitaba una biblioteca de C más nueva que la de RHEL 9, Debian 12 o Ubuntu 22.04. Ahora se compila para esos sistemas y posteriores, y la compilación lo comprueba (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/388e297&quot;&gt;388e297&lt;/a&gt;). Probado en Rocky Linux 9.9: se instala y arranca.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;El archivo portable de Linux en un escritorio Ubuntu recién instalado.&lt;/strong&gt; El &lt;code&gt;.tar.gz&lt;/code&gt; no arrancaba porque una instalación normal de Ubuntu no trae dos pequeñas bibliotecas de teclado. Ahora el archivo y la AppImage las incluyen (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e2d7a8a&quot;&gt;e2d7a8a&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Texto blanco en el tema High contrast.&lt;/strong&gt; El texto del terminal en blanco puro se dibujaba negro sobre negro, así que los comandos y casi toda la salida desaparecían. Encontrado en Linux; afectaba a todos los sistemas (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/c1e37f6&quot;&gt;c1e37f6&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Dos correcciones del portapapeles encontradas en las pruebas:&lt;/strong&gt; un aviso «files on the remote clipboard» que quedaba obsoleto, y Save rompiendo una copia al portapapeles que aún estaba en curso (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/0ee3695&quot;&gt;0ee3695&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;aún-sin-probar&quot;&gt;Aún sin probar&lt;/h2&gt;
+&lt;p&gt;Copiar archivos desde una sesión de Windows y pegarlos en Finder, copiar y pegar con servidores xrdp y GNOME, guardar en memorias USB con FAT o exFAT, y copias muy grandes.&lt;/p&gt;
+&lt;p&gt;¿Lo probaste? Cuéntanos qué funcionó en un &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>RDP en una pestaña: la primera compilación experimental</title>
     <id>tag:myxterm.org,2026-11-28:es/news/rdp-in-a-tab</id>

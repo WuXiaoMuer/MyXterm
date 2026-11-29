@@ -5,9 +5,50 @@
   <id>tag:myxterm.org,2026:news-ru</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/ru/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news"/>
-  <updated>2026-11-28T00:00:00Z</updated>
+  <updated>2026-11-29T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Копирование и вставка во вкладках RDP и пакеты Linux для большего числа систем</title>
+    <id>tag:myxterm.org,2026-11-29:ru/news/rdp-clipboard-and-linux-packages</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news/rdp-clipboard-and-linux-packages"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>Текст и файлы теперь переходят между вашим компьютером и вкладкой RDP в обе стороны. Плюс исправления пакетов Linux и темы High contrast.</summary>
+    <content type="html">&lt;p&gt;Эта работа сейчас на проверке и в тестировании; в следующую предварительную сборку она попадёт, когда проверки будут пройдены. Сначала что нового, потом что исправлено.&lt;/p&gt;
+&lt;h2 id=&quot;добавлено&quot;&gt;Добавлено&lt;/h2&gt;
+&lt;h3 id=&quot;копирование-и-вставка-текста-во-вкладках-rdp&quot;&gt;Копирование и вставка текста во вкладках RDP&lt;/h3&gt;
+&lt;p&gt;Текст теперь переходит в обе стороны между вашим компьютером и удалённой сессией (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/501154b&quot;&gt;501154b&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Скопируйте на Mac или ПК, щёлкните в удалённый рабочий стол и вставьте. На macOS &lt;strong&gt;⌘C, ⌘X и ⌘V&lt;/strong&gt; работают и в удалённой сессии: они отправляются как Ctrl+C/X/V, как это делает собственный клиент Microsoft для Mac.&lt;/li&gt;
+&lt;li&gt;Скопируйте в удалённой сессии и вставьте на своём компьютере.&lt;/li&gt;
+&lt;li&gt;Ваш текст уходит только тогда, когда удалённая сторона запрашивает его, пока у вкладки ваша клавиатура; до 1 МБ, без обрезки.&lt;/li&gt;
+&lt;li&gt;Удалённая сторона, которая копирует что-то сама, не может подменить ваш буфер обмена: текст попадает туда только сразу после того, как вы работали во вкладке. Иначе в полосе вкладки появляется &lt;strong&gt;Copy remote text&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;На рабочих (PROD) хостах ваш текст уходит только при вставке, а вставка нескольких строк требует второго нажатия.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Проверено вручную на Windows Server 2022.&lt;/p&gt;
+&lt;h3 id=&quot;копирование-файлов-во-вкладки-rdp-и-из-них&quot;&gt;Копирование файлов во вкладки RDP и из них&lt;/h3&gt;
+&lt;p&gt;Файлы тоже работают, в обе стороны (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e3b3dd9&quot;&gt;e3b3dd9&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;С вашего компьютера:&lt;/strong&gt; скопируйте файлы в Finder или Проводнике и нажмите ⌘V или Ctrl+V в удалённой папке. Можно также перетащить файлы на удалённый рабочий стол или нажать &lt;strong&gt;Send files…&lt;/strong&gt;. Когда вы уходите из вкладки, файлы убираются из удалённого буфера обмена.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;С удалённой стороны:&lt;/strong&gt; скопируйте файлы там, и небольшие копии (до 256 МБ и 200 файлов) попадут в ваш буфер обмена, готовые к вставке в Finder или Проводнике. Более крупные ждут &lt;strong&gt;Copy to clipboard&lt;/strong&gt; или &lt;strong&gt;Save remote files…&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;Ничего не перезаписывается: файл с уже существующим именем получает новое, например «report (1).pdf». Опасные имена пропускаются и перечисляются. Сохранённые файлы помечаются как скачанные, как это делает браузер.&lt;/li&gt;
+&lt;li&gt;Не для PROD-хостов. Папки пока не копируются.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Проверено на Windows Server 2022: по два файла в каждую сторону дошли байт в байт.&lt;/p&gt;
+&lt;h3 id=&quot;rdp-во-вкладке-из-пакетов-linux&quot;&gt;RDP во вкладке из пакетов Linux&lt;/h3&gt;
+&lt;p&gt;Пакеты &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt; и AppImage теперь содержат помощник RDP, так что RDP во вкладке работает сразу после установки (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/65b0e65&quot;&gt;65b0e65&lt;/a&gt;). На компьютере без собственного клиента RDP (без Remmina или FreeRDP) сессии RDP открываются во вкладке MyXterm, а не показывают ошибку (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/1a71b27&quot;&gt;1a71b27&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;исправлено&quot;&gt;Исправлено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Пакеты Linux на более старых системах.&lt;/strong&gt; &lt;code&gt;.rpm&lt;/code&gt; не устанавливался на Rocky Linux 9: программе нужна была более новая библиотека C, чем в RHEL 9, Debian 12 или Ubuntu 22.04. Теперь она собирается для этих систем и более новых, и сборка это проверяет (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/388e297&quot;&gt;388e297&lt;/a&gt;). Проверено на Rocky Linux 9.9: устанавливается и запускается.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Портативный архив для Linux на свежем рабочем столе Ubuntu.&lt;/strong&gt; &lt;code&gt;.tar.gz&lt;/code&gt; не запускался: в обычной установке Ubuntu нет двух небольших библиотек клавиатуры. Теперь архив и AppImage несут их с собой (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e2d7a8a&quot;&gt;e2d7a8a&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Белый текст в теме High contrast.&lt;/strong&gt; Текст терминала чисто белого цвета рисовался чёрным по чёрному, так что команды и большая часть вывода пропадали. Найдено в Linux; затрагивало все системы (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/c1e37f6&quot;&gt;c1e37f6&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Два исправления буфера обмена, найденные при тестировании:&lt;/strong&gt; устаревшая заметка «files on the remote clipboard» и Save, ломавший ещё идущее копирование в буфер обмена (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/0ee3695&quot;&gt;0ee3695&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ещё-не-проверено&quot;&gt;Ещё не проверено&lt;/h2&gt;
+&lt;p&gt;Копирование файлов из сессии Windows со вставкой в Finder, копирование и вставка с серверами xrdp и GNOME, сохранение на флешки с FAT или exFAT и очень большие копии.&lt;/p&gt;
+&lt;p&gt;Попробовали? Расскажите, что сработало, в &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>RDP во вкладке: первая экспериментальная сборка</title>
     <id>tag:myxterm.org,2026-11-28:ru/news/rdp-in-a-tab</id>
