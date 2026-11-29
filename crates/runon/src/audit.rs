@@ -77,6 +77,142 @@ fn kind(k: StageKind) -> &'static str {
     }
 }
 
+/// Creates `<log_root>/run-on-hosts/` owner-only (0700 on Unix) and tightens an existing one to 0700 (S2). Refuses
+/// a link in its place. Windows: the folder inherits the log folder's ACL (not changed, not verified).
+pub fn ensure_dir(log_root: &Path) -> io::Result<PathBuf> {
+    let dir = log_root.join(AUDIT_DIR);
+    if !dir.is_dir() {
+        let mut b = std::fs::DirBuilder::new();
+        b.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            b.mode(0o700);
+        }
+        b.create(&dir)?;
+    }
+    let meta = std::fs::symlink_metadata(&dir)?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(io::Error::other("the audit folder is not a plain folder"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & 0o077 != 0 {
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+        }
+    }
+    Ok(dir)
+}
+
+enum Job {
+    Host(Box<Target>, Box<HostResult>),
+    Stage(usize, Stage, std::sync::mpsc::Sender<io::Result<()>>),
+    End(String, String, std::sync::mpsc::Sender<io::Result<()>>),
+}
+
+/// The audit file after its start record: one ordered writer thread, so per-host lines (written and synced) never
+/// block the UI thread (S1). Stage and end records wait for their own write (and every line queued before them),
+/// so a stage record failure is known before that stage launches (C6). A failed host line is kept in
+/// [`AuditWriter::failure`].
+pub struct AuditWriter {
+    tx: Option<std::sync::mpsc::Sender<Job>>,
+    failure: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    path: PathBuf,
+}
+
+impl AuditWriter {
+    pub fn spawn(mut log: AuditLog) -> io::Result<AuditWriter> {
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        let failure = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let f2 = failure.clone();
+        let path = log.path().to_path_buf();
+        let thread = std::thread::Builder::new()
+            .name("run-audit".into())
+            .spawn(move || {
+                for job in rx {
+                    match job {
+                        Job::Host(t, r) => {
+                            if let Err(e) = log.host(&t, &r)
+                                && let Ok(mut f) = f2.lock()
+                            {
+                                f.get_or_insert(e.to_string());
+                            }
+                        }
+                        Job::Stage(i, s, reply) => {
+                            let _ = reply.send(log.stage(i, &s));
+                        }
+                        Job::End(reason, summary, reply) => {
+                            let _ = reply.send(log.end(&reason, &summary));
+                        }
+                    }
+                }
+            })?;
+        Ok(AuditWriter {
+            tx: Some(tx),
+            failure,
+            thread: Some(thread),
+            path,
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Queues one host outcome (returns at once).
+    pub fn host(&self, t: &Target, r: &HostResult) {
+        if let Some(tx) = &self.tx
+            && tx
+                .send(Job::Host(Box::new(t.clone()), Box::new(r.clone())))
+                .is_err()
+            && let Ok(mut f) = self.failure.lock()
+        {
+            f.get_or_insert("the audit writer stopped".into());
+        }
+    }
+
+    fn wait(
+        &self,
+        make: impl FnOnce(std::sync::mpsc::Sender<io::Result<()>>) -> Job,
+    ) -> io::Result<()> {
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        let tx = self
+            .tx
+            .as_ref()
+            .ok_or_else(|| io::Error::other("the audit writer is closed"))?;
+        tx.send(make(rtx))
+            .map_err(|_| io::Error::other("the audit writer stopped"))?;
+        rrx.recv()
+            .map_err(|_| io::Error::other("the audit writer stopped"))?
+    }
+
+    /// Writes the stage record after every queued line, and waits for it.
+    pub fn stage(&self, index: usize, stage: &Stage) -> io::Result<()> {
+        self.wait(|r| Job::Stage(index, stage.clone(), r))
+    }
+
+    /// Writes the end record after every queued line, and waits for it.
+    pub fn end(&self, reason: &str, summary: &str) -> io::Result<()> {
+        self.wait(|r| Job::End(reason.to_string(), summary.to_string(), r))
+    }
+
+    /// The first host line that failed to write, if any.
+    pub fn failure(&self) -> Option<String> {
+        self.failure.lock().ok().and_then(|f| f.clone())
+    }
+}
+
+impl Drop for AuditWriter {
+    fn drop(&mut self) {
+        drop(self.tx.take());
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
 /// Who and what wrote the record.
 #[derive(Debug, Clone)]
 pub struct Origin {
@@ -88,20 +224,7 @@ impl AuditLog {
     /// Creates `<log_root>/run-on-hosts/` (0700 on Unix, when missing) and a new 0600 file for `plan`. Never opens an
     /// existing file or follows a link at the file's path.
     pub fn create(log_root: &Path, plan: &RunPlan) -> io::Result<AuditLog> {
-        let dir = log_root.join(AUDIT_DIR);
-        if !dir.is_dir() {
-            let mut b = std::fs::DirBuilder::new();
-            b.recursive(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::DirBuilderExt;
-                b.mode(0o700);
-            }
-            b.create(&dir)?;
-        }
-        if std::fs::symlink_metadata(&dir)?.file_type().is_symlink() {
-            return Err(io::Error::other("the audit folder is a link"));
-        }
+        let dir = ensure_dir(log_root)?;
         let stamp = jiff::Timestamp::now()
             .strftime("%Y%m%dT%H%M%SZ")
             .to_string();
@@ -427,6 +550,58 @@ mod tests {
         assert_eq!(v[0]["command_bytes"], p.command.len());
         assert_eq!(v[1]["type"], "stage");
         assert_eq!(v[2]["type"], "end");
+    }
+
+    /// S1, S2: lines after the start record go through one ordered writer thread; the folder is owner-only even when
+    /// it already existed with a wider mode.
+    #[test]
+    fn the_writer_keeps_order_and_the_folder_is_private() {
+        let d = tempfile::tempdir().unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir = d.path().join(AUDIT_DIR);
+            std::fs::create_dir(&dir).unwrap();
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let p = plan();
+        let mut f = Flow::new();
+        f.preview(p.clone(), Activation::Pointer).unwrap();
+        let mut log = AuditLog::create(d.path(), &p).unwrap();
+        log.start(
+            &p,
+            &f.planned_stages(),
+            &f.options,
+            |id| f.included(id),
+            &origin(),
+        )
+        .unwrap();
+        let w = AuditWriter::spawn(log).unwrap();
+        let path = w.path().to_path_buf();
+        let r = HostResult::new(HostState::Finished {
+            exit: Some(0),
+            signal: None,
+        });
+        for _ in 0..20 {
+            w.host(&p.targets[1], &r);
+        }
+        w.stage(1, &f.planned_stages()[0]).unwrap();
+        w.end("completed", "x").unwrap();
+        assert_eq!(w.failure(), None);
+        drop(w);
+        let v = lines(&path);
+        assert_eq!(v.len(), 23);
+        assert_eq!(
+            v[21]["type"], "stage",
+            "the stage record follows every queued host line"
+        );
+        assert_eq!(v[22]["type"], "end");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let m = std::fs::metadata(d.path().join(AUDIT_DIR)).unwrap();
+            assert_eq!(m.permissions().mode() & 0o777, 0o700);
+        }
     }
 
     #[test]

@@ -23,7 +23,7 @@ pub struct CommandCheck {
 /// zero-width characters and bidirectional overrides and isolates.
 pub fn is_hidden(ch: char) -> bool {
     (ch.is_control() && !matches!(ch, '\t' | '\n'))
-        || matches!(ch, '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+        || matches!(ch, '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{2028}' | '\u{2029}' | '\u{061C}' | '\u{180E}' | '\u{E0000}'..='\u{E007F}')
 }
 
 pub fn check_command(cmd: &str) -> CommandCheck {

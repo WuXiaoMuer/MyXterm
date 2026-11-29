@@ -50,6 +50,51 @@ impl Activation {
     }
 }
 
+/// A run chord counts only this long after the previous chord key-down (accepted or not).
+pub const CHORD_GAP: Duration = Duration::from_millis(1000);
+
+/// Turns raw run-chord key events into deliberate presses without trusting the OS auto-repeat flag (C1: gpui's X11
+/// backend reports every repeat as a fresh press, and X11 synthesises key releases during repeat).
+///
+/// A chord key-down counts only when (a) the OS does not mark it as a repeat, (b) a key-up of the chord was seen since
+/// the last accepted press, and (c) no chord key-down arrived in the previous [`CHORD_GAP`]. Every key-down, accepted
+/// or ignored, restarts that window, so a held chord (repeating faster than once a second) never counts again however
+/// the platform reports it. The gap is longer than common initial repeat delays (macOS, Windows, X11, Wayland).
+#[derive(Debug, Clone)]
+pub struct ChordGuard {
+    last_down: Option<Instant>,
+    released: bool,
+}
+
+impl Default for ChordGuard {
+    fn default() -> ChordGuard {
+        ChordGuard {
+            last_down: None,
+            released: true,
+        }
+    }
+}
+
+impl ChordGuard {
+    /// A run-chord key-down at `now`; true when it is a deliberate press.
+    pub fn key_down(&mut self, now: Instant, os_repeat: bool) -> bool {
+        let quiet = self
+            .last_down
+            .is_none_or(|t| now.saturating_duration_since(t) >= CHORD_GAP);
+        let ok = !os_repeat && quiet && self.released;
+        self.last_down = Some(now);
+        if ok {
+            self.released = false;
+        }
+        ok
+    }
+
+    /// The chord's key (Enter) went up.
+    pub fn key_up(&mut self) {
+        self.released = true;
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StageKind {
     /// One non-PROD host.
@@ -114,6 +159,8 @@ pub enum EndReason {
     Stopped(StopReason),
     /// The selected sessions changed after hosts had already run.
     PlanChanged(usize),
+    /// A stage could not be started (engine unavailable, audit record refused for PROD): nothing of it was sent.
+    LaunchFailed(String),
 }
 
 impl EndReason {
@@ -125,6 +172,7 @@ impl EndReason {
             EndReason::PlanChanged(n) => {
                 format!("{n} targets changed since preview; the run was ended")
             }
+            EndReason::LaunchFailed(why) => format!("the next stage could not start: {why}"),
         }
     }
 }
@@ -219,6 +267,9 @@ pub struct Flow {
     pub notice: Option<String>,
     /// Advances made in this run (for the floor test).
     pub advances: usize,
+    /// When the Preview was shown or last changed (tick, removal, canary pick, typed count): "Run canary" waits
+    /// [`DWELL`] after it, so a double-click or a double chord on Preview can never run anything (C2).
+    changed_at: Instant,
 }
 
 impl Default for Flow {
@@ -243,6 +294,7 @@ impl Flow {
             audit_ok: false,
             notice: None,
             advances: 0,
+            changed_at: Instant::now(),
         }
     }
 
@@ -315,6 +367,7 @@ impl Flow {
         self.stop = StopTracker::new(self.options.stop);
         self.plan = Some(plan);
         self.step = Step::Preview;
+        self.changed_at = Instant::now();
     }
 
     /// Any edit (command text, options, target set) discards the plan and every result not yet run, and returns to
@@ -374,6 +427,7 @@ impl Flow {
         if !self.uses_ticks() || !p.targets.get(id).is_some_and(|t| t.env.counts_as_prod()) {
             return Err(Blocker::NotNow);
         }
+        self.changed_at = Instant::now();
         if !self.ticked.remove(&id) {
             self.ticked.insert(id);
             self.advances += 1;
@@ -386,8 +440,13 @@ impl Flow {
         Ok(())
     }
 
+    /// The typed PROD count (from the field, on every change). A change restarts the Preview dwell.
     pub fn set_typed_count(&mut self, text: &str) {
-        self.typed = text.trim().chars().take(6).collect();
+        let t: String = text.trim().chars().take(6).collect();
+        if t != self.typed {
+            self.typed = t;
+            self.changed_at = Instant::now();
+        }
     }
 
     pub fn typed_count(&self) -> &str {
@@ -395,9 +454,12 @@ impl Flow {
     }
 
     fn typed_matches(&self) -> bool {
-        self.plan
-            .as_ref()
-            .is_some_and(|p| self.typed.parse::<usize>().ok() == Some(p.prod_count()))
+        self.plan.as_ref().is_some_and(|p| {
+            // Digits only: "+11" or " 11 " typed elsewhere never count (S12).
+            !self.typed.is_empty()
+                && self.typed.bytes().all(|b| b.is_ascii_digit())
+                && self.typed.parse::<usize>().ok() == Some(p.prod_count())
+        })
     }
 
     /// PROD targets that will run: ticked ones, or all when the typed count matches.
@@ -432,16 +494,19 @@ impl Flow {
             return Err(Blocker::NotNow);
         }
         self.canary = Some(id);
+        self.changed_at = Instant::now();
         Ok(())
     }
 
-    /// Picks the PROD canary (required when every target is PROD). It must be an included PROD target.
+    /// Picks the PROD canary (required when every target is PROD). Any PROD row can be picked up front, before its
+    /// tick or the typed count (C3); it is used only if it is included when the run starts.
     pub fn set_prod_canary(&mut self, id: usize) -> Result<(), Blocker> {
         let p = self.in_preview()?;
-        if !p.targets.get(id).is_some_and(|t| t.env.counts_as_prod()) || !self.prod_included(id) {
+        if !p.targets.get(id).is_some_and(|t| t.env.counts_as_prod()) {
             return Err(Blocker::NotNow);
         }
         self.prod_canary = Some(id);
+        self.changed_at = Instant::now();
         Ok(())
     }
 
@@ -455,7 +520,7 @@ impl Flow {
     }
 
     /// Why "Run canary" is disabled, if it is.
-    pub fn start_blocker(&self, stale: usize) -> Option<Blocker> {
+    pub fn start_blocker(&self, now: Instant, stale: usize) -> Option<Blocker> {
         let p = match self.in_preview() {
             Ok(p) => p,
             Err(b) => return Some(b),
@@ -485,8 +550,12 @@ impl Flow {
             return Some(Blocker::AuditUnavailable);
         }
         let any_non_prod = run.iter().any(|id| !p.targets[*id].env.counts_as_prod());
-        if any_prod && !any_non_prod && self.prod_canary.is_none() {
+        if any_prod && !any_non_prod && !self.prod_canary.is_some_and(|c| run.contains(&c)) {
             return Some(Blocker::PickProdCanary);
+        }
+        let waited = now.saturating_duration_since(self.changed_at);
+        if waited < DWELL {
+            return Some(Blocker::Dwell(DWELL - waited));
         }
         None
     }
@@ -551,11 +620,16 @@ impl Flow {
 
     /// Advance 2: freezes the stages and starts the first one. Returns the target ids to run now. The app must have
     /// written the audit start record before calling this (B9) and passes how many sessions changed since Preview.
-    pub fn start(&mut self, how: Activation, stale: usize) -> Result<Vec<usize>, Blocker> {
+    pub fn start(
+        &mut self,
+        how: Activation,
+        now: Instant,
+        stale: usize,
+    ) -> Result<Vec<usize>, Blocker> {
         if !how.is_deliberate() {
             return Err(Blocker::NotDeliberate);
         }
-        if let Some(b) = self.start_blocker(stale) {
+        if let Some(b) = self.start_blocker(now, stale) {
             if let Blocker::PlanChanged(_) = b {
                 self.plan = None;
                 self.step = Step::Compose;
@@ -731,6 +805,32 @@ impl Flow {
         }
     }
 
+    /// The stage that the next advance would start (Preview: the first planned one; Review: the next frozen one).
+    pub fn next_stage(&self) -> Option<Stage> {
+        match self.step {
+            Step::Preview => self.planned_stages().into_iter().next(),
+            Step::Review { stage, .. } => self.stages.get(stage + 1).cloned(),
+            _ => None,
+        }
+    }
+
+    /// Whether a stage runs on any PROD (or untagged) host.
+    pub fn stage_has_prod(&self, s: &Stage) -> bool {
+        self.plan.as_ref().is_some_and(|p| {
+            s.targets
+                .iter()
+                .any(|i| p.targets.get(*i).is_some_and(|t| t.env.counts_as_prod()))
+        })
+    }
+
+    /// The stage just started could not be launched (C6): the run ends, every host not yet terminal is "not run",
+    /// and nothing of the stage was sent. Never leaves the flow in Running.
+    pub fn abort_stage(&mut self, why: impl Into<String>) {
+        if let Step::Running { .. } = self.step {
+            self.finish(EndReason::LaunchFailed(why.into()));
+        }
+    }
+
     /// The button text for the next advance, naming counts and PROD (B2).
     pub fn advance_label(&self) -> String {
         let p = match &self.plan {
@@ -819,6 +919,154 @@ mod tests {
     const CHORD: Activation = Activation::Chord { repeat: false };
     const HELD: Activation = Activation::Chord { repeat: true };
 
+    /// A moment after the Preview dwell.
+    fn soon() -> Instant {
+        Instant::now() + DWELL
+    }
+
+    /// C1: key-downs that the platform reports as fresh (gpui X11: `is_held` always false), arriving at auto-repeat
+    /// speed, with or without synthesised key-ups in between, count once.
+    #[test]
+    fn a_held_chord_counts_once_whatever_the_platform_reports() {
+        let t0 = Instant::now();
+        let mut g = ChordGuard::default();
+        assert!(g.key_down(t0, false), "the first press counts");
+        let mut accepted = 0;
+        // X11 style: 500 ms initial delay, then a fresh-looking press every 33 ms, each with a synthesised release.
+        let mut t = t0 + Duration::from_millis(500);
+        for _ in 0..300 {
+            g.key_up();
+            if g.key_down(t, false) {
+                accepted += 1;
+            }
+            t += Duration::from_millis(33);
+        }
+        assert_eq!(accepted, 0, "a held chord never advances again");
+        // Without key-ups (macOS/Windows style) and with the OS flag set: nothing either.
+        let mut g = ChordGuard::default();
+        assert!(g.key_down(t0, false));
+        assert!(!g.key_down(t0 + Duration::from_secs(5), true));
+        assert!(
+            !g.key_down(t0 + Duration::from_secs(10), false),
+            "no key-up since the last press"
+        );
+        // Released, then pressed again after the gap: a second deliberate press.
+        g.key_up();
+        assert!(g.key_down(t0 + Duration::from_secs(12), false));
+        // Two quick taps: the second is inside the gap.
+        let mut g = ChordGuard::default();
+        assert!(g.key_down(t0, false));
+        g.key_up();
+        assert!(!g.key_down(t0 + Duration::from_millis(200), false));
+    }
+
+    /// C2: "Run canary" waits DWELL after the Preview appeared or changed, so a double-click or a double chord on
+    /// Preview never runs anything.
+    #[test]
+    fn preview_has_its_own_dwell_and_changes_restart_it() {
+        let mut f = Flow::new();
+        f.preview(
+            plan(vec![cand("a", Some("lab")), cand("b", Some("lab"))]),
+            CLICK,
+        )
+        .unwrap();
+        let now = Instant::now();
+        assert!(matches!(f.start_blocker(now, 0), Some(Blocker::Dwell(_))));
+        assert!(matches!(f.start(CHORD, now, 0), Err(Blocker::Dwell(_))));
+        assert_eq!(f.step(), &Step::Preview, "the double press did nothing");
+        // A change (canary pick) restarts the dwell.
+        std::thread::sleep(Duration::from_millis(5));
+        f.set_canary(1).unwrap();
+        assert!(matches!(
+            f.start_blocker(Instant::now() + DWELL - Duration::from_millis(2), 0),
+            Some(Blocker::Dwell(_))
+        ));
+        assert!(f.start(CLICK, soon(), 0).is_ok());
+    }
+
+    /// C3: with more than 10 PROD hosts the typed count drives the Preview: inclusion, stages and the label; any
+    /// PROD row can be picked as canary up front; a row change resets the count.
+    #[test]
+    fn typed_prod_count_drives_the_preview() {
+        let mut c: Vec<_> = (0..11)
+            .map(|i| cand(&format!("p{i:02}"), Some("prod")))
+            .collect();
+        c.push(cand("lab", Some("lab")));
+        let mut f = Flow::new();
+        f.set_audit_ok(true);
+        f.preview(plan(c), CLICK).unwrap();
+        assert!(!f.uses_ticks());
+        assert_eq!(
+            f.planned_stages().len(),
+            1,
+            "only the lab canary before the count"
+        );
+        for bad in ["", "+11", "11.0", "1 1", "10"] {
+            f.set_typed_count(bad);
+            assert!(!f.included(0), "{bad:?}");
+        }
+        f.set_typed_count("11");
+        assert!((0..11).all(|i| f.included(i)));
+        let kinds: Vec<_> = f.planned_stages().iter().map(|s| s.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                StageKind::Canary,
+                StageKind::ProdCanary,
+                StageKind::ProdRest
+            ]
+        );
+        f.set_prod_canary(4).unwrap();
+        assert_eq!(f.planned_stages()[1].targets, vec![4]);
+        f.remove_target(0).unwrap();
+        assert_eq!(f.typed_count(), "", "row change resets the count");
+        assert!(!f.included(0));
+
+        // All-PROD: the canary can be picked before the count is typed; start needs both.
+        let c: Vec<_> = (0..11)
+            .map(|i| cand(&format!("p{i:02}"), Some("prod")))
+            .collect();
+        let mut f = Flow::new();
+        f.set_audit_ok(true);
+        f.preview(plan(c), CLICK).unwrap();
+        f.set_prod_canary(2).unwrap();
+        assert_eq!(
+            f.start_blocker(soon(), 0),
+            Some(Blocker::TypedCountMismatch { expected: 11 })
+        );
+        f.set_typed_count("11");
+        assert_eq!(f.start_blocker(soon(), 0), None);
+        assert_eq!(f.start(CLICK, soon(), 0).unwrap(), vec![2]);
+    }
+
+    /// C6: a stage that can't launch ends the run; nothing stays Running; a failed audit blocks a PROD stage.
+    #[test]
+    fn launch_failure_ends_the_run_and_audit_failure_blocks_prod() {
+        let mut f = Flow::new();
+        f.set_audit_ok(true);
+        f.preview(
+            plan(vec![cand("a", Some("lab")), cand("p", Some("prod"))]),
+            CLICK,
+        )
+        .unwrap();
+        f.toggle_tick(0, CLICK).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
+        let t0 = Instant::now();
+        run_stage(&mut f, &ids, ok, t0);
+        let next = f.next_stage().unwrap();
+        assert!(f.stage_has_prod(&next));
+        f.set_audit_ok(false); // the stage record could not be written
+        assert_eq!(
+            f.continue_run(CLICK, t0 + DWELL, 0, false),
+            Err(Blocker::AuditUnavailable)
+        );
+        f.set_audit_ok(true);
+        f.continue_run(CLICK, t0 + DWELL, 0, false).unwrap();
+        f.abort_stage("engine unavailable");
+        assert!(matches!(f.step(), Step::Done(EndReason::LaunchFailed(_))));
+        assert!(f.results().iter().all(|r| r.state.is_terminal()));
+    }
+
     fn run_stage(f: &mut Flow, ids: &[usize], r: impl Fn() -> HostResult, now: Instant) {
         for i in ids {
             f.update_host(*i, r());
@@ -840,7 +1088,7 @@ mod tests {
             CLICK,
         )
         .unwrap();
-        let first = f.start(CHORD, 0).unwrap();
+        let first = f.start(CHORD, soon(), 0).unwrap();
         assert_eq!(first.len(), 1, "one canary");
         run_stage(&mut f, &first, ok, t0);
         let rest = f.continue_run(CLICK, t0 + DWELL, 0, false).unwrap();
@@ -860,10 +1108,10 @@ mod tests {
         }
         f.preview(p, CHORD).unwrap();
         for how in [Activation::Enter, Activation::Space, HELD] {
-            assert_eq!(f.start(how, 0), Err(Blocker::NotDeliberate));
+            assert_eq!(f.start(how, soon(), 0), Err(Blocker::NotDeliberate));
             assert_eq!(f.step(), &Step::Preview);
         }
-        let ids = f.start(CHORD, 0).unwrap();
+        let ids = f.start(CHORD, soon(), 0).unwrap();
         let t0 = Instant::now();
         run_stage(&mut f, &ids, ok, t0);
         let later = t0 + Duration::from_secs(5);
@@ -892,7 +1140,7 @@ mod tests {
             CLICK,
         )
         .unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         run_stage(&mut f, &ids, fail, t0);
         // The default stop rule ends the run on the failed canary.
         assert!(matches!(
@@ -908,7 +1156,7 @@ mod tests {
             CLICK,
         )
         .unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         run_stage(&mut f, &ids, fail, t0);
         assert_eq!(
             f.continue_blocker(t0 + DWELL, 0, false),
@@ -928,7 +1176,7 @@ mod tests {
         )
         .unwrap();
         f.toggle_tick(0, CLICK).unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         run_stage(&mut f, &ids, fail, t0);
         assert_eq!(
             f.continue_blocker(t0 + DWELL, 0, true),
@@ -945,7 +1193,7 @@ mod tests {
             CLICK,
         )
         .unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         run_stage(&mut f, &ids, ok, t0);
         assert!(matches!(
             f.continue_blocker(t0 + Duration::from_millis(400), 0, false),
@@ -964,7 +1212,7 @@ mod tests {
             CLICK,
         )
         .unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         assert_eq!(f.edit(), Err(Blocker::NotNow), "no edits while running");
         run_stage(&mut f, &ids, ok, t0);
         f.edit().unwrap();
@@ -1015,7 +1263,7 @@ mod tests {
         );
         assert_eq!(stages[1].kind, StageKind::ProdCanary);
         assert!(f.advance_label().starts_with("Run canary on \"lab1\""));
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         let p2 = f
             .plan()
             .unwrap()
@@ -1044,23 +1292,23 @@ mod tests {
         assert!(!f.uses_ticks());
         assert_eq!(f.toggle_tick(0, CLICK), Err(Blocker::NotNow));
         assert_eq!(
-            f.start_blocker(0),
+            f.start_blocker(soon(), 0),
             Some(Blocker::TypedCountMismatch { expected: 11 })
         );
         f.set_typed_count("10");
         assert_eq!(
-            f.start_blocker(0),
+            f.start_blocker(soon(), 0),
             Some(Blocker::TypedCountMismatch { expected: 11 })
         );
         f.set_typed_count("11");
         assert_eq!(
-            f.start_blocker(0),
+            f.start_blocker(soon(), 0),
             Some(Blocker::PickProdCanary),
             "all-PROD: explicit canary pick"
         );
         f.set_prod_canary(3).unwrap();
-        assert_eq!(f.start_blocker(0), None);
-        let ids = f.start(CLICK, 0).unwrap();
+        assert_eq!(f.start_blocker(soon(), 0), None);
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         assert_eq!(ids, vec![3]);
     }
 
@@ -1081,7 +1329,7 @@ mod tests {
             .id;
         assert!(!f.included(u), "untagged needs a tick");
         f.toggle_tick(u, CLICK).unwrap();
-        assert_eq!(f.start_blocker(0), Some(Blocker::AuditUnavailable));
+        assert_eq!(f.start_blocker(soon(), 0), Some(Blocker::AuditUnavailable));
         f.set_audit_ok(true);
         let stages = f.planned_stages();
         assert_eq!(
@@ -1143,7 +1391,7 @@ mod tests {
             ]
         );
         let mut t = Instant::now();
-        let mut ids = f.start(CLICK, 0).unwrap();
+        let mut ids = f.start(CLICK, soon(), 0).unwrap();
         loop {
             run_stage(&mut f, &ids, ok, t);
             t += DWELL;
@@ -1174,7 +1422,7 @@ mod tests {
         .unwrap();
         f.toggle_tick(0, CLICK).unwrap();
         let t0 = Instant::now();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         run_stage(&mut f, &ids, ok, t0);
         let ids = f.continue_run(CLICK, t0 + DWELL, 0, false).unwrap();
         run_stage(&mut f, &ids, fail, t0 + DWELL);
@@ -1193,14 +1441,14 @@ mod tests {
             CLICK,
         )
         .unwrap();
-        assert_eq!(f.start(CLICK, 1), Err(Blocker::PlanChanged(1)));
+        assert_eq!(f.start(CLICK, soon(), 1), Err(Blocker::PlanChanged(1)));
         assert_eq!(f.step(), &Step::Compose);
         f.preview(
             plan(vec![cand("a", Some("lab")), cand("b", Some("lab"))]),
             CLICK,
         )
         .unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         let t0 = Instant::now();
         run_stage(&mut f, &ids, ok, t0);
         assert_eq!(
@@ -1225,7 +1473,7 @@ mod tests {
             .map(|i| cand(&format!("h{i}"), Some("lab")))
             .collect();
         f.preview(plan(c), CLICK).unwrap();
-        let ids = f.start(CLICK, 0).unwrap();
+        let ids = f.start(CLICK, soon(), 0).unwrap();
         let auth = || {
             HostResult::new(HostState::NotStarted {
                 failure: Failure::Auth("no".into()),

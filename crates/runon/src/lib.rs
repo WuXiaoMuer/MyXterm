@@ -36,9 +36,9 @@ pub mod plan;
 pub mod results;
 pub mod runner;
 
-pub use audit::AuditLog;
+pub use audit::{AuditLog, AuditWriter};
 pub use command::{CommandCheck, check_command};
-pub use flow::{Activation, Blocker, EndReason, Flow, Options, Stage, StageKind, Step};
+pub use flow::{Activation, Blocker, ChordGuard, EndReason, Flow, Options, Stage, StageKind, Step};
 pub use outcome::{
     Failure, HostResult, HostState, Knowledge, Output, StopReason, StopRule, StopTracker,
 };

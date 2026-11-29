@@ -57,8 +57,7 @@ pub struct CredInfo {
 }
 
 /// Reads a session's credential row and keychain-record details (never the secret).
-pub fn cred_info(id: &str) -> Option<CredInfo> {
-    let store = crate::credentials_view::open_store().ok()?;
+fn cred_info_in(store: &crate::credentials_view::Store, id: &str) -> Option<CredInfo> {
     let row = store.get(id)?.clone();
     let details = store.details(id).ok();
     Some(CredInfo {
@@ -191,9 +190,16 @@ pub fn resolve_all(
     let local = connect::local_user();
     let mut known = None;
     let mut out = Vec::with_capacity(ids.len());
+    // One credential-store open and one id map per pass, not one per session (S11).
+    let mut store = None;
+    let by_id: std::collections::HashMap<&str, &Entry> =
+        sessions.iter().map(|e| (e.id.as_str(), e)).collect();
     for id in ids {
-        if let Some(e) = sessions.iter().find(|e| &e.id == id) {
-            let cred = e.credential.as_deref().and_then(cred_info);
+        if let Some(e) = by_id.get(id.as_str()) {
+            let cred = e.credential.as_deref().and_then(|c| {
+                let s = store.get_or_insert_with(|| crate::credentials_view::open_store().ok());
+                s.as_ref().and_then(|s| cred_info_in(s, c))
+            });
             out.push(resolve(e, env, cred.as_ref(), local.as_deref(), &mut known));
         }
     }

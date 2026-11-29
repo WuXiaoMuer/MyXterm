@@ -241,6 +241,11 @@ impl StopTracker {
         }
     }
 
+    /// Sign-in failures in a row so far (the runner keeps this plus the hosts still signing in below the stop).
+    pub fn auth_in_a_row(&self) -> usize {
+        self.auth_in_a_row
+    }
+
     pub fn stopped(&self) -> Option<&StopReason> {
         self.stopped.as_ref()
     }
@@ -292,6 +297,44 @@ impl Output {
 
     pub fn is_empty(&self) -> bool {
         self.total == 0
+    }
+
+    /// Head and tail for display, each at most `cap` bytes, with "N bytes not shown" in between (C5: an opened row
+    /// never lays out megabytes; the export has everything kept).
+    pub fn preview(&self, cap: usize) -> String {
+        let h = &self.head[..self.head.len().min(cap)];
+        // With no separate tail kept, the end of the output is the end of the head.
+        let t: &[u8] = if self.tail.is_empty() {
+            &self.head[h.len().max(self.head.len().saturating_sub(cap))..]
+        } else {
+            &self.tail[self.tail.len().saturating_sub(cap)..]
+        };
+        let shown = (h.len() + t.len()) as u64;
+        let mut s = String::from_utf8_lossy(h).into_owned();
+        if self.total > shown {
+            s.push_str(&format!(
+                "\n\u{2026} {} bytes not shown (export the results for everything kept) \u{2026}\n",
+                self.total - shown
+            ));
+        }
+        s.push_str(&String::from_utf8_lossy(t));
+        s
+    }
+
+    /// The first non-blank line, looking only at the first 4 KiB of the head (then the tail), never copying a stream.
+    pub fn first_line(&self) -> Option<String> {
+        for part in [
+            &self.head[..self.head.len().min(4096)],
+            &self.tail[self.tail.len().saturating_sub(4096)..],
+        ] {
+            if let Some(l) = String::from_utf8_lossy(part)
+                .lines()
+                .find(|l| !l.trim().is_empty())
+            {
+                return Some(l.trim_end().to_string());
+            }
+        }
+        None
     }
 
     /// Head and tail joined, with a marker for the omitted middle.
@@ -374,6 +417,8 @@ pub struct HostResult {
     pub connected_ip: Option<String>,
     /// SHA256 fingerprint of the target's host key, as verified.
     pub host_key: Option<String>,
+    /// Something the state alone doesn't say (e.g. "the channel stayed open after the exit status").
+    pub note: Option<String>,
 }
 
 impl HostResult {
@@ -385,6 +430,7 @@ impl HostResult {
             duration: None,
             connected_ip: None,
             host_key: None,
+            note: None,
         }
     }
 }
@@ -487,6 +533,25 @@ mod tests {
         };
         assert_eq!(t.record(&fail), None);
         assert_eq!(t.record(&fail), Some(StopReason::TooManyFailures(1)));
+    }
+
+    /// C5: display never lays out a whole stream, and the first line never copies one.
+    #[test]
+    fn preview_and_first_line_are_bounded() {
+        let mut c = Capture::new(1 << 20);
+        c.push(b"\n\n  \nfirst line\n");
+        c.push(&vec![b'x'; 300_000]);
+        c.push(b"\nLAST\n");
+        let o = c.finish();
+        assert_eq!(o.first_line().as_deref(), Some("first line"));
+        let p = o.preview(1000);
+        assert!(p.len() < 2200, "{}", p.len());
+        assert!(p.contains("bytes not shown") && p.ends_with("LAST\n"));
+        let mut small = Capture::new(1 << 20);
+        small.push(b"a\nb\n");
+        let s = small.finish();
+        assert_eq!(s.preview(1000), "a\nb\n");
+        assert_eq!(Output::default().first_line(), None);
     }
 
     #[test]

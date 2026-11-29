@@ -2,25 +2,29 @@
 //! the app). The rules live in `myxterm-runon`; this view maps clicks and keys to its calls and draws the state.
 //!
 //! Keyboard (B4): no run button is focused by default (the command field is); Enter and Space on a focused run button
-//! do nothing; the run chord (⌘↩ / Ctrl+Enter) advances once per physical press (auto-repeat ignored); Esc never
-//! cancels a run. A finished stage never moves focus.
+//! do nothing; the run chord (⌘↩ / Ctrl+Enter) goes through [`ChordGuard`], which never trusts the platform's
+//! auto-repeat flag (C1); Esc never cancels a run. A finished stage never moves focus.
+//!
+//! Per-frame work is bounded (C5): first lines and groups are computed when results arrive, both lists are
+//! virtualised (`uniform_list`), and an opened row shows a capped head and tail of its output.
 
 use crate::assets::icon;
 use crate::run_on::{self, AuthEnv};
-use crate::text_input::TextInput;
+use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{self, c, color, size};
 use crate::workspace::{ButtonKind, Workspace, env_plate, focusable, keycap, plate};
 use futures::StreamExt;
 use gpui::{
-    App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Task,
-    Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent,
+    KeyUpEvent, Subscription, Task, Window, div, prelude::*, px, uniform_list,
 };
-use myxterm_runon::results::{self, GroupKind};
+use myxterm_runon::results::{self, Group, GroupKind};
 use myxterm_runon::{
-    Activation, AuditLog, Blocker, Env, ExecSettings, Flow, Knowledge, RunEvent, RunPlan,
-    StageHandle, StageKind, Step,
+    Activation, AuditLog, AuditWriter, Blocker, ChordGuard, Env, ExecSettings, Flow, Knowledge,
+    RunEvent, RunPlan, StageHandle, StageKind, Step,
 };
 use myxterm_sessions::{Entry, Kind};
+use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -33,6 +37,13 @@ pub type LogRoot = Rc<dyn Fn(&App) -> Result<PathBuf, String>>;
 
 /// Rows of the host picker shown at most (refine the filter for more).
 const PICKER_ROWS: usize = 60;
+/// Fixed row heights of the virtualised lists.
+const PREVIEW_ROW_H: f32 = 34.0;
+const RESULT_ROW_H: f32 = 26.0;
+/// Visible height of a list before it scrolls.
+const LIST_MAX_H: f32 = 440.0;
+/// An opened row shows at most this much of each stream's head and of its tail (C5).
+const DETAIL_CAP: usize = 16 * 1024;
 
 fn activation(ev: &ClickEvent) -> Activation {
     match ev {
@@ -40,6 +51,13 @@ fn activation(ev: &ClickEvent) -> Activation {
         e if e.is_keyboard() => Activation::Enter,
         _ => Activation::Pointer,
     }
+}
+
+/// One row of the virtualised results list.
+#[derive(Clone, Copy)]
+enum Item {
+    Header(usize),
+    Row(usize),
 }
 
 pub struct RunOnView {
@@ -53,16 +71,21 @@ pub struct RunOnView {
     timeout: Entity<TextInput>,
     typed: Entity<TextInput>,
     known_hosts: Vec<PathBuf>,
-    audit: Option<AuditLog>,
+    audit: Option<AuditWriter>,
     audit_error: Option<String>,
     error: Option<String>,
     info: Option<String>,
     stage: Option<StageHandle>,
-    cancel_requested: bool,
-    /// The row whose full output is shown.
+    chord: ChordGuard,
+    /// The row whose output is shown below the list.
     open_row: Option<usize>,
+    /// First line per target, computed when its result arrives (C5).
+    first_lines: Vec<String>,
+    /// Groups and the flattened list, computed once after a stage ends (never per frame).
+    groups: Option<Rc<(Vec<Group>, Vec<Item>)>>,
     _events: Option<Task<()>>,
     _dwell: Option<Task<()>>,
+    _typed_sub: Option<Subscription>,
     focus: FocusHandle,
 }
 
@@ -89,6 +112,14 @@ impl RunOnView {
                     .max_len(max)
             })
         };
+        let typed = field("PROD count", "", 6, cx);
+        // C3: the typed PROD count drives the Preview on every keystroke (inclusion, order, label).
+        let sub = cx.subscribe(&typed, |this: &mut Self, t, _: &InputEvent, cx| {
+            let text = t.read(cx).text();
+            this.flow.set_typed_count(&text);
+            this.arm_dwell(cx);
+            cx.notify();
+        });
         RunOnView {
             flow: Flow::new(),
             selected,
@@ -107,36 +138,51 @@ impl RunOnView {
             }),
             concurrency: field("5", "5", 2, cx),
             timeout: field("60", "60", 4, cx),
-            typed: field("PROD count", "", 6, cx),
+            typed,
             known_hosts: Vec::new(),
             audit: None,
             audit_error: None,
             error: None,
             info: None,
             stage: None,
-            cancel_requested: false,
+            chord: ChordGuard::default(),
             open_row: None,
+            first_lines: Vec::new(),
+            groups: None,
             _events: None,
             _dwell: None,
+            _typed_sub: Some(sub),
             focus: cx.focus_handle(),
         }
     }
 
-    /// Adds sessions to the selection (from the sidebar or a folder). Only while composing; never runs anything.
-    pub fn add_selection(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
-        if !matches!(self.flow.step(), Step::Compose | Step::Done(_)) {
+    /// Replaces the selection with the sidebar's (S7: the menu said "N hosts"). Only while composing; runs nothing.
+    pub fn set_selection(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
+        if !matches!(self.flow.step(), Step::Compose | Step::Done(_)) || ids.is_empty() {
             return;
         }
-        for id in ids {
-            if !self.selected.contains(&id) {
-                self.selected.push(id);
-            }
+        if ids != self.selected {
+            self.info = Some(format!(
+                "Selection replaced: {} hosts from the sidebar.",
+                ids.len()
+            ));
         }
+        self.selected = ids;
         cx.notify();
     }
 
     pub fn is_running(&self) -> bool {
         self.flow.is_running()
+    }
+
+    /// One timer to redraw when a dwell ends (no polling).
+    fn arm_dwell(&mut self, cx: &mut Context<Self>) {
+        self._dwell = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(myxterm_runon::flow::DWELL + Duration::from_millis(20))
+                .await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        }));
     }
 
     fn stale(&self, cx: &App) -> usize {
@@ -165,6 +211,13 @@ impl RunOnView {
         o.concurrency = conc as usize;
         o.timeout = Duration::from_secs(secs);
         Ok(o.bounded())
+    }
+
+    fn reset_results(&mut self) {
+        let n = self.flow.plan().map_or(0, |p| p.targets.len());
+        self.first_lines = vec![String::new(); n];
+        self.groups = None;
+        self.open_row = None;
     }
 
     // ---- advances -------------------------------------------------------------------------------------------------
@@ -209,37 +262,54 @@ impl RunOnView {
         self.known_hosts = kh.unwrap_or_default();
         let plan = RunPlan::build(run_on::new_run_id(), cmd, cands);
         self.flow.options = options;
-        // The audit folder must be usable before a run with PROD hosts can start (B9).
+        // The audit folder must be usable (and owner-only, S2) before a run with PROD hosts can start (B9).
         let probe = (self.log_root)(cx).and_then(|root| {
-            let dir = root.join(myxterm_runon::audit::AUDIT_DIR);
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))
+            myxterm_runon::audit::ensure_dir(&root).map_err(|e| format!("{}: {e}", root.display()))
         });
         self.audit_error = probe
             .err()
             .map(|e| format!("The audit record can't be written ({e})."));
         self.flow.set_audit_ok(self.audit_error.is_none());
         self.audit = None;
-        self.open_row = None;
         self.typed.update(cx, |t, cx| t.set_text("", cx));
-        if let Err(b) = self.flow.preview(plan, how) {
-            self.error = Some(b.text());
+        match self.flow.preview(plan, how) {
+            Ok(()) => {
+                self.reset_results();
+                self.arm_dwell(cx);
+            }
+            Err(b) => self.error = Some(b.text()),
         }
+    }
+
+    fn audit_failed(&mut self, e: impl std::fmt::Display) {
+        self.audit_error = Some(format!("The audit record couldn't be written: {e}."));
+        self.flow.set_audit_ok(false);
     }
 
     fn start(&mut self, how: Activation, cx: &mut Context<Self>) {
         if !how.is_deliberate() {
             return;
         }
+        let now = Instant::now();
         let stale = self.stale(cx);
-        self.flow.set_typed_count(&self.typed.read(cx).text());
-        if let Some(b) = self.flow.start_blocker(stale) {
+        if let Some(b) = self.flow.start_blocker(now, stale) {
             if let Blocker::PlanChanged(_) = b {
-                let _ = self.flow.start(how, stale);
+                let _ = self.flow.start(how, now, stale);
             }
-            self.error = Some(b.text());
+            if !matches!(b, Blocker::Dwell(_)) {
+                self.error = Some(b.text());
+            }
             return;
         }
-        // B9: the start record is written and synced before anything is sent.
+        // C6: the engine must be there before anything moves to Running.
+        let rt = match myxterm_sshterm::runtime() {
+            Ok(rt) => rt,
+            Err(e) => {
+                self.error = Some(format!("Couldn't start the SSH engine: {e}"));
+                return;
+            }
+        };
+        // B9: the start record is written and synced before anything is sent, then the first stage's record.
         let Some(plan) = self.flow.plan().cloned() else {
             return;
         };
@@ -255,21 +325,23 @@ impl RunOnView {
                     |id| self.flow.included(id),
                     &run_on::origin(),
                 )?;
-                Ok(log)
+                AuditWriter::spawn(log)
             });
         match written {
-            Ok(log) => {
-                self.audit = Some(log);
+            Ok(w) => {
                 self.audit_error = None;
                 self.flow.set_audit_ok(true);
+                if let Some(first) = stages.first()
+                    && let Err(e) = w.stage(0, first)
+                {
+                    self.audit_failed(e);
+                }
+                self.audit = Some(w);
             }
-            Err(e) => {
-                self.audit_error = Some(format!("The audit record couldn't be written: {e}."));
-                self.flow.set_audit_ok(false);
-            }
+            Err(e) => self.audit_failed(e),
         }
-        match self.flow.start(how, stale) {
-            Ok(ids) => self.launch(0, ids, cx),
+        match self.flow.start(how, now, stale) {
+            Ok(ids) => self.launch(rt, ids, cx),
             Err(b) => self.error = Some(b.text()),
         }
     }
@@ -278,34 +350,62 @@ impl RunOnView {
         if !how.is_deliberate() {
             return;
         }
+        let now = Instant::now();
         let stale = self.stale(cx);
-        match self
+        if self
             .flow
-            .continue_run(how, Instant::now(), stale, override_failure)
+            .continue_blocker(now, stale, override_failure)
+            .is_none()
         {
-            Ok(ids) => {
-                let Step::Running { stage } = self.flow.step().clone() else {
+            let rt = match myxterm_sshterm::runtime() {
+                Ok(rt) => rt,
+                Err(e) => {
+                    self.error = Some(format!("Couldn't start the SSH engine: {e}"));
                     return;
-                };
-                self.launch(stage, ids, cx);
+                }
+            };
+            // C6: the stage record first; if it fails, a stage with PROD hosts doesn't start (B9).
+            if let (Step::Review { stage, .. }, Some(next), Some(w)) = (
+                self.flow.step().clone(),
+                self.flow.next_stage(),
+                &self.audit,
+            ) && let Err(e) = w.stage(stage + 1, &next)
+            {
+                self.audit_failed(e);
             }
+            match self.flow.continue_run(how, now, stale, override_failure) {
+                Ok(ids) => {
+                    self.groups = None;
+                    self.launch(rt, ids, cx);
+                }
+                Err(b) => self.error = Some(b.text()),
+            }
+            return;
+        }
+        match self.flow.continue_run(how, now, stale, override_failure) {
+            Ok(_) => {}
             Err(b) => {
                 if matches!(self.flow.step(), Step::Done(_)) {
                     self.write_end();
                 }
-                self.error = Some(b.text());
+                if !matches!(b, Blocker::Dwell(_)) {
+                    self.error = Some(b.text());
+                }
             }
         }
     }
 
-    fn launch(&mut self, stage: usize, ids: Vec<usize>, cx: &mut Context<Self>) {
-        if let (Some(log), Some(s)) = (self.audit.as_mut(), self.flow.stages().get(stage))
-            && let Err(e) = log.stage(stage, s)
-        {
-            self.audit_error = Some(format!("The audit record couldn't be written: {e}."));
-            self.flow.set_audit_ok(false);
-        }
-        let Some(plan) = self.flow.plan() else { return };
+    fn launch(
+        &mut self,
+        rt: &'static tokio::runtime::Runtime,
+        ids: Vec<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(plan) = self.flow.plan() else {
+            self.flow.abort_stage("the plan is gone");
+            self.write_end();
+            return;
+        };
         let targets: Vec<_> = ids
             .iter()
             .filter_map(|i| plan.targets.get(*i).cloned())
@@ -314,15 +414,7 @@ impl RunOnView {
         let mut settings = ExecSettings::new(self.known_hosts.clone());
         settings.concurrency = self.flow.options.concurrency;
         settings.exec_timeout = self.flow.options.timeout;
-        let rt = match myxterm_sshterm::runtime() {
-            Ok(rt) => rt,
-            Err(e) => {
-                self.error = Some(format!("Couldn't start the SSH engine: {e}"));
-                return;
-            }
-        };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<RunEvent>();
-        self.cancel_requested = false;
         self.stage = Some(myxterm_runon::run_stage(
             rt.handle(),
             targets,
@@ -346,32 +438,28 @@ impl RunOnView {
     fn on_event(&mut self, e: RunEvent, cx: &mut Context<Self>) {
         match e {
             RunEvent::Host { target, result } => {
-                if let (Some(log), Some(t)) = (
-                    self.audit.as_mut(),
+                if let (Some(w), Some(t)) = (
+                    self.audit.as_ref(),
                     self.flow.plan().and_then(|p| p.targets.get(target)),
-                ) && let Err(err) = log.host(t, &result)
-                {
-                    self.audit_error =
-                        Some(format!("The audit record couldn't be written: {err}."));
-                    self.flow.set_audit_ok(false);
+                ) {
+                    // Queued to the audit thread (S1); a failure is noticed on the next event.
+                    w.host(t, &result);
                 }
-                self.flow.update_host(target, result);
+                if let Some(e) = self.audit.as_ref().and_then(|w| w.failure()) {
+                    self.audit_failed(e);
+                }
+                if let Some(slot) = self.first_lines.get_mut(target) {
+                    *slot = results::first_line(&result);
+                }
+                self.flow.update_host(target, *result);
             }
             RunEvent::StageDone { cancelled } => {
                 self.stage = None;
-                self.flow
-                    .stage_done(Instant::now(), cancelled || self.cancel_requested);
+                self.flow.stage_done(Instant::now(), cancelled);
+                self.groups = None;
                 match self.flow.step() {
                     Step::Done(_) => self.write_end(),
-                    Step::Review { .. } => {
-                        // One timer to re-draw when Continue becomes possible (no polling).
-                        self._dwell = Some(cx.spawn(async move |this, cx| {
-                            cx.background_executor()
-                                .timer(myxterm_runon::flow::DWELL)
-                                .await;
-                            let _ = this.update(cx, |_, cx| cx.notify());
-                        }));
-                    }
+                    Step::Review { .. } => self.arm_dwell(cx),
                     _ => {}
                 }
             }
@@ -384,8 +472,8 @@ impl RunOnView {
             (Step::Done(r), Some(p)) => (r.text(), results::summary(p, self.flow.results())),
             _ => return,
         };
-        if let Some(mut log) = self.audit.take()
-            && let Err(e) = log.end(&reason, &summary)
+        if let Some(w) = self.audit.take()
+            && let Err(e) = w.end(&reason, &summary)
         {
             self.audit_error = Some(format!("The audit end record couldn't be written: {e}."));
         }
@@ -394,13 +482,13 @@ impl RunOnView {
     fn cancel(&mut self, cx: &mut Context<Self>) {
         match self.flow.step() {
             Step::Running { .. } => {
-                self.cancel_requested = true;
                 if let Some(s) = &self.stage {
                     s.cancel();
                 }
             }
             Step::Review { .. } => {
                 self.flow.end_here();
+                self.groups = None;
                 self.write_end();
             }
             _ => {}
@@ -411,7 +499,7 @@ impl RunOnView {
     fn back_to_compose(&mut self, cx: &mut Context<Self>) {
         if self.flow.edit().is_ok() {
             self.audit = None;
-            self.open_row = None;
+            self.reset_results();
         }
         cx.notify();
     }
@@ -452,8 +540,9 @@ impl RunOnView {
         };
         match k.key.as_str() {
             "enter" if chord && !k.modifiers.alt && !k.modifiers.shift => {
-                // One advance per physical press: an auto-repeated chord is ignored (B4 a).
-                self.advance(Activation::Chord { repeat: ev.is_held }, false, cx);
+                // C1: one advance per deliberate press, whatever the platform says about auto-repeat.
+                let fresh = self.chord.key_down(Instant::now(), ev.is_held);
+                self.advance(Activation::Chord { repeat: !fresh }, false, cx);
                 cx.stop_propagation();
             }
             "tab" if !chord && !k.modifiers.alt => {
@@ -466,6 +555,12 @@ impl RunOnView {
             }
             // Esc never cancels a run or discards results (B8).
             _ => {}
+        }
+    }
+
+    fn on_key_up(&mut self, ev: &KeyUpEvent, _window: &mut Window, _cx: &mut Context<Self>) {
+        if ev.keystroke.key == "enter" {
+            self.chord.key_up();
         }
     }
 
@@ -536,12 +631,47 @@ impl RunOnView {
         }
     }
 
-    fn compose(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// A virtualised list with a bounded visible height.
+    fn list(
+        id: &'static str,
+        count: usize,
+        row_h: f32,
+        rows: impl 'static + Fn(&mut Self, Range<usize>, &mut Context<Self>) -> Vec<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let h = (count as f32 * row_h).min(LIST_MAX_H).max(row_h);
+        div()
+            .h(px(h))
+            .w_full()
+            .child(
+                uniform_list(
+                    id,
+                    count,
+                    cx.processor(move |this: &mut Self, range: Range<usize>, _w, cx| {
+                        rows(this, range, cx)
+                    }),
+                )
+                .size_full(),
+            )
+            .into_any_element()
+    }
+
+    fn compose(&self, cx: &mut Context<Self>) -> AnyElement {
         let sessions = (self.sessions)(cx);
-        let by_id = |id: &str| sessions.iter().find(|e| e.id == id);
+        let by_id: std::collections::HashMap<&str, &Entry> =
+            sessions.iter().map(|e| (e.id.as_str(), e)).collect();
         let mut chosen = div().flex().flex_col().gap_1();
-        for id in &self.selected {
-            let Some(e) = by_id(id) else { continue };
+        for (n, id) in self.selected.iter().enumerate() {
+            if n >= PICKER_ROWS {
+                chosen = chosen.child(Self::caption(format!(
+                    "and {} more",
+                    self.selected.len() - PICKER_ROWS
+                )));
+                break;
+            }
+            let Some(e) = by_id.get(id.as_str()) else {
+                continue;
+            };
             let rid = id.clone();
             chosen = chosen.child(
                 div()
@@ -658,7 +788,159 @@ impl RunOnView {
             .into_any_element()
     }
 
-    fn preview_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// Preview rows `range` (targets first, then excluded rows), each exactly `PREVIEW_ROW_H` tall.
+    fn preview_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(plan) = self.flow.plan() else {
+            return Vec::new();
+        };
+        let ticks = self.flow.uses_ticks();
+        let canary = self.flow.canary();
+        let prod_canary = self.flow.prod_canary();
+        let n = plan.targets.len();
+        let mut out = Vec::with_capacity(range.len());
+        for i in range {
+            if i >= n {
+                let Some(e) = plan.excluded.get(i - n) else {
+                    continue;
+                };
+                out.push(
+                    div()
+                        .h(px(PREVIEW_ROW_H))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .overflow_hidden()
+                        .opacity(0.7)
+                        .child(icon("minus", 14.0, color::TEXT_TERTIARY))
+                        .child(Self::env_tag(&e.env))
+                        .child(
+                            div()
+                                .w(px(150.0))
+                                .flex_none()
+                                .truncate()
+                                .child(e.name.clone()),
+                        )
+                        .child(
+                            Self::caption(format!(
+                                "excluded: {}{}",
+                                e.reason.reason(),
+                                e.endpoint
+                                    .as_ref()
+                                    .map(|p| format!(" ({})", p.display()))
+                                    .unwrap_or_default()
+                            ))
+                            .truncate(),
+                        )
+                        .into_any_element(),
+                );
+                continue;
+            }
+            let t = &plan.targets[i];
+            let id = t.id;
+            let is_prod = t.env.counts_as_prod();
+            let included = self.flow.included(id);
+            let mut row = div()
+                .h(px(PREVIEW_ROW_H))
+                .flex()
+                .items_center()
+                .gap_2()
+                .overflow_hidden()
+                .when(!included, |d| d.opacity(0.6));
+            if is_prod && ticks {
+                row = row.child(
+                    Self::checkbox(("ro-tick", id), self.flow.is_ticked(id), "").on_click(
+                        cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                            if let Err(b) = this.flow.toggle_tick(id, activation(ev)) {
+                                this.error = Some(b.text());
+                            }
+                            this.arm_dwell(cx);
+                            cx.notify();
+                        }),
+                    ),
+                );
+            }
+            let mut note = t.auth.describe();
+            if !t.jumps.is_empty() {
+                note = format!("via {} · {note}", t.route());
+            }
+            if !t.also.is_empty() {
+                note.push_str(&format!(" · also selected as {}", t.also.join(", ")));
+            }
+            row = row
+                .child(Self::env_tag(&t.env))
+                .child(
+                    div()
+                        .w(px(150.0))
+                        .flex_none()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(t.name.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .font_family(theme::MONO_FONT)
+                                .truncate()
+                                .child(t.endpoint.display()),
+                        )
+                        .child(Self::caption(note).truncate()),
+                );
+            let canary_label = if Some(id) == canary && !is_prod {
+                Some("canary")
+            } else if Some(id) == prod_canary {
+                Some("PROD canary")
+            } else {
+                None
+            };
+            row = match canary_label {
+                Some(l) => row.child(plate(l.to_uppercase(), color::ACCENT, false)),
+                // C3: any PROD row can be picked up front, before its tick or the typed count.
+                None => row.child(
+                    ghost(
+                        ("ro-canary", id),
+                        if is_prod {
+                            "Make PROD canary"
+                        } else {
+                            "Make canary"
+                        },
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let r = if is_prod {
+                            this.flow.set_prod_canary(id)
+                        } else {
+                            this.flow.set_canary(id)
+                        };
+                        if let Err(b) = r {
+                            this.error = Some(b.text());
+                        }
+                        this.arm_dwell(cx);
+                        cx.notify();
+                    })),
+                ),
+            };
+            row = row.child(ghost(("ro-remove", id), "Remove").on_click(cx.listener(
+                move |this, _, _, cx| {
+                    if this.flow.remove_target(id).is_ok() {
+                        // The plan changed: the typed count no longer applies (C3).
+                        this.typed.update(cx, |t, cx| t.set_text("", cx));
+                        this.flow.set_typed_count("");
+                        this.reset_results();
+                    }
+                    this.arm_dwell(cx);
+                    cx.notify();
+                },
+            )));
+            out.push(row.into_any_element());
+        }
+        out
+    }
+
+    fn preview_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(plan) = self.flow.plan() else {
             return div().into_any_element();
         };
@@ -685,8 +967,18 @@ impl RunOnView {
             .iter()
             .map(|t| t.endpoint.user.as_str())
             .collect();
+        let running = plan
+            .targets
+            .iter()
+            .filter(|t| self.flow.included(t.id))
+            .count();
+        let running_prod = plan
+            .targets
+            .iter()
+            .filter(|t| t.env.counts_as_prod() && self.flow.included(t.id))
+            .count();
         let mut header = format!(
-            "{} targets ({prod} PROD or environment not set), {} excluded · users: {}",
+            "{} targets ({prod} PROD or environment not set), {} excluded · will run on {running} ({running_prod} PROD) · users: {}",
             plan.targets.len(),
             plan.excluded.len(),
             users.iter().copied().collect::<Vec<_>>().join(", ")
@@ -714,131 +1006,7 @@ impl RunOnView {
             })
             .collect();
         let ticks = self.flow.uses_ticks();
-        let canary = self.flow.canary();
-        let prod_canary = self.flow.prod_canary();
-        let mut rows = div().flex().flex_col().gap_1();
-        for t in &plan.targets {
-            let id = t.id;
-            let is_prod = t.env.counts_as_prod();
-            let included = self.flow.included(id);
-            let mut row = div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .min_h(px(28.0))
-                .when(!included, |d| d.opacity(0.6));
-            if is_prod && ticks {
-                row = row.child(
-                    Self::checkbox(("ro-tick", id), self.flow.is_ticked(id), "").on_click(
-                        cx.listener(move |this, ev: &ClickEvent, _, cx| {
-                            if let Err(b) = this.flow.toggle_tick(id, activation(ev)) {
-                                this.error = Some(b.text());
-                            }
-                            cx.notify();
-                        }),
-                    ),
-                );
-            }
-            row = row
-                .child(Self::env_tag(&t.env))
-                .child(
-                    div()
-                        .w(px(150.0))
-                        .flex_none()
-                        .truncate()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(t.name.clone()),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .font_family(theme::MONO_FONT)
-                                .truncate()
-                                .child(t.endpoint.display()),
-                        )
-                        .child(Self::caption({
-                            let mut s = t.auth.describe();
-                            if !t.jumps.is_empty() {
-                                s = format!("via {} · {s}", t.route());
-                            }
-                            if !t.also.is_empty() {
-                                s.push_str(&format!(" · also selected as {}", t.also.join(", ")));
-                            }
-                            s
-                        })),
-                );
-            let canary_label = if Some(id) == canary && !is_prod {
-                Some("canary")
-            } else if Some(id) == prod_canary {
-                Some("PROD canary")
-            } else {
-                None
-            };
-            row = match canary_label {
-                Some(l) => row.child(plate(l.to_uppercase(), color::ACCENT, false)),
-                None if (!is_prod || included) => row.child(
-                    ghost(
-                        ("ro-canary", id),
-                        if is_prod {
-                            "Make PROD canary"
-                        } else {
-                            "Make canary"
-                        },
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let r = if is_prod {
-                            this.flow.set_prod_canary(id)
-                        } else {
-                            this.flow.set_canary(id)
-                        };
-                        if let Err(b) = r {
-                            this.error = Some(b.text());
-                        }
-                        cx.notify();
-                    })),
-                ),
-                None => row,
-            };
-            row = row.child(ghost(("ro-remove", id), "Remove").on_click(cx.listener(
-                move |this, _, _, cx| {
-                    let _ = this.flow.remove_target(id);
-                    cx.notify();
-                },
-            )));
-            rows = rows.child(row);
-        }
-        for e in &plan.excluded {
-            rows = rows.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .min_h(px(24.0))
-                    .opacity(0.7)
-                    .child(icon("minus", 14.0, color::TEXT_TERTIARY))
-                    .child(Self::env_tag(&e.env))
-                    .child(
-                        div()
-                            .w(px(150.0))
-                            .flex_none()
-                            .truncate()
-                            .child(e.name.clone()),
-                    )
-                    .child(Self::caption(format!(
-                        "excluded: {}{}",
-                        e.reason.reason(),
-                        e.endpoint
-                            .as_ref()
-                            .map(|p| format!(" ({})", p.display()))
-                            .unwrap_or_default()
-                    ))),
-            );
-        }
+        let all_prod = plan.targets.iter().all(|t| t.env.counts_as_prod());
         let mut s = Self::section("Preview")
             .child(Self::caption(header))
             .child(
@@ -880,13 +1048,26 @@ impl RunOnView {
                     .child(div().w(px(80.0)).child(self.typed.clone())),
             );
         }
+        if all_prod && self.flow.prod_canary().is_none() {
+            s = s.child(div().text_color(c(color::WARN)).child(
+                "Every target is PROD or has no environment: pick the PROD canary with \"Make PROD canary\".",
+            ));
+        }
         if let Some(a) = &self.audit_error {
             s = s.child(div().text_color(c(color::ERROR)).child(a.clone()));
         }
-        s.child(rows).into_any_element()
+        let count = plan.targets.len() + plan.excluded.len();
+        s.child(Self::list(
+            "ro-preview-list",
+            count,
+            PREVIEW_ROW_H,
+            |this, range, cx| this.preview_rows(range, cx),
+            cx,
+        ))
+        .into_any_element()
     }
 
-    fn result_row(&self, id: usize, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn result_row(&self, id: usize, cx: &mut Context<Self>) -> AnyElement {
         let Some(plan) = self.flow.plan() else {
             return div().into_any_element();
         };
@@ -901,13 +1082,16 @@ impl RunOnView {
             Knowledge::NeverStarted => ("minus", color::TEXT_TERTIARY),
         };
         let open = self.open_row == Some(id);
-        let mut d = focusable(div().id(("ro-row", id)))
+        focusable(div().id(("ro-row", id)))
+            .h(px(RESULT_ROW_H))
             .flex()
-            .flex_col()
+            .items_center()
+            .gap_2()
             .px_2()
-            .py_1()
+            .overflow_hidden()
             .rounded(px(size::R_MD))
             .cursor_pointer()
+            .when(open, |d| d.bg(c(color::SELECTED)))
             .hover(|s| s.bg(c(color::HOVER)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.open_row = if this.open_row == Some(id) {
@@ -917,96 +1101,169 @@ impl RunOnView {
                 };
                 cx.notify();
             }))
+            .child(icon(glyph, 14.0, col))
+            // State is a glyph plus a word, never colour alone (S6).
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(icon(glyph, 14.0, col))
-                    // State is a glyph plus a word, never colour alone (S6).
+                    .w(px(150.0))
+                    .flex_none()
+                    .truncate()
+                    .text_color(c(col))
+                    .child(r.state.word()),
+            )
+            .child(Self::env_tag(&t.env))
+            .child(
+                div()
+                    .w(px(140.0))
+                    .flex_none()
+                    .truncate()
+                    .child(t.name.clone()),
+            )
+            .child(
+                div()
+                    .w(px(180.0))
+                    .flex_none()
+                    .truncate()
+                    .font_family(theme::MONO_FONT)
+                    .child(t.endpoint.display()),
+            )
+            .child(
+                div().w(px(56.0)).flex_none().child(
+                    r.state
+                        .exit()
+                        .map(|e| format!("exit {e}"))
+                        .unwrap_or_default(),
+                ),
+            )
+            .child(
+                div()
+                    .w(px(56.0))
+                    .flex_none()
+                    .text_color(c(color::TEXT_TERTIARY))
                     .child(
-                        div()
-                            .w(px(150.0))
-                            .flex_none()
-                            .text_color(c(col))
-                            .child(r.state.word()),
-                    )
-                    .child(Self::env_tag(&t.env))
-                    .child(
-                        div()
-                            .w(px(140.0))
-                            .flex_none()
-                            .truncate()
-                            .child(t.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(180.0))
-                            .flex_none()
-                            .truncate()
-                            .font_family(theme::MONO_FONT)
-                            .child(t.endpoint.display()),
-                    )
-                    .child(
-                        div().w(px(56.0)).flex_none().child(
-                            r.state
-                                .exit()
-                                .map(|e| format!("exit {e}"))
-                                .unwrap_or_default(),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .w(px(56.0))
-                            .flex_none()
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(
-                                r.duration
-                                    .map(|d| format!("{:.1} s", d.as_secs_f32()))
-                                    .unwrap_or_default(),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_family(theme::MONO_FONT)
-                            .text_color(c(color::TEXT_SECONDARY))
-                            .child(results::first_line(r)),
+                        r.duration
+                            .map(|d| format!("{:.1} s", d.as_secs_f32()))
+                            .unwrap_or_default(),
                     ),
-            );
-        if open {
-            let mut detail = div().pl(px(22.0)).pt_1().flex().flex_col().gap_1();
-            if let Some(x) = r.state.detail() {
-                detail = detail.child(Self::caption(x));
-            }
-            detail = detail.child(Self::caption(format!(
-                "connected to {} · host key {}",
-                r.connected_ip.as_deref().unwrap_or("–"),
-                r.host_key.as_deref().unwrap_or("–")
-            )));
-            for (label, o) in [("stdout", &r.stdout), ("stderr", &r.stderr)] {
-                if o.is_empty() {
-                    continue;
-                }
-                detail = detail.child(Self::caption(label)).child(
-                    div()
-                        .p_2()
-                        .rounded(px(size::R_MD))
-                        .bg(c(color::TERMINAL))
-                        .font_family(theme::MONO_FONT)
-                        .text_size(px(size::UI_SECONDARY))
-                        // Remote output is untrusted: escapes are shown, never interpreted (B7).
-                        .child(results::visible(&o.text())),
-                );
-            }
-            d = d.child(detail);
-        }
-        d.into_any_element()
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_family(theme::MONO_FONT)
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(self.first_lines.get(id).cloned().unwrap_or_default()),
+            )
+            .into_any_element()
     }
 
-    fn results_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn result_items(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let running = self.flow.is_running();
+        let cached = self.groups.clone();
+        range
+            .filter_map(|i| {
+                let item = if running {
+                    Item::Row(i)
+                } else {
+                    *cached.as_ref()?.1.get(i)?
+                };
+                Some(match item {
+                    Item::Row(id) => self.result_row(id, cx),
+                    Item::Header(g) => {
+                        let g = &cached.as_ref()?.0[g];
+                        let col = match g.kind {
+                            GroupKind::Unknown => color::WARN,
+                            _ => color::TEXT,
+                        };
+                        div()
+                            .h(px(RESULT_ROW_H))
+                            .flex()
+                            .items_end()
+                            .gap_2()
+                            .overflow_hidden()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(col))
+                            .child(g.header())
+                            .when(g.has_canary, |d| {
+                                d.child(plate("CANARY".into(), color::ACCENT, false))
+                            })
+                            .into_any_element()
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// Groups computed once after a stage ends (never while running, never per frame).
+    fn ensure_groups(&mut self) {
+        if self.groups.is_some() || self.flow.is_running() || self.flow.plan().is_none() {
+            return;
+        }
+        let canaries: Vec<usize> = self
+            .flow
+            .stages()
+            .iter()
+            .filter(|s| s.kind.is_canary())
+            .flat_map(|s| s.targets.iter().copied())
+            .collect();
+        let groups = results::group(self.flow.results(), &canaries);
+        let mut items = Vec::new();
+        for (gi, g) in groups.iter().enumerate() {
+            items.push(Item::Header(gi));
+            items.extend(g.members.iter().map(|m| Item::Row(*m)));
+        }
+        self.groups = Some(Rc::new((groups, items)));
+    }
+
+    fn detail(&self) -> Option<AnyElement> {
+        let id = self.open_row?;
+        let plan = self.flow.plan()?;
+        let t = plan.targets.get(id)?;
+        let r = self.flow.results().get(id)?;
+        let mut d = div()
+            .p_3()
+            .rounded(px(size::R_MD))
+            .border_1()
+            .border_color(c(color::SEPARATOR))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(format!(
+                "{} · {}",
+                t.name,
+                t.endpoint.display()
+            )));
+        if let Some(x) = r.state.detail() {
+            d = d.child(Self::caption(x));
+        }
+        if let Some(n) = &r.note {
+            d = d.child(Self::caption(n.clone()));
+        }
+        d = d.child(Self::caption(format!(
+            "connected to {} · host key {}",
+            r.connected_ip.as_deref().unwrap_or("–"),
+            r.host_key.as_deref().unwrap_or("–")
+        )));
+        for (label, o) in [("stdout", &r.stdout), ("stderr", &r.stderr)] {
+            if o.is_empty() {
+                continue;
+            }
+            d = d.child(Self::caption(label)).child(
+                div()
+                    .p_2()
+                    .rounded(px(size::R_MD))
+                    .bg(c(color::TERMINAL))
+                    .font_family(theme::MONO_FONT)
+                    .text_size(px(size::UI_SECONDARY))
+                    // Untrusted: escapes shown, never interpreted (B7); capped so a frame never lays out megabytes (C5).
+                    .child(results::visible(&o.preview(DETAIL_CAP))),
+            );
+        }
+        Some(d.into_any_element())
+    }
+
+    fn results_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(plan) = self.flow.plan() else {
             return div().into_any_element();
         };
@@ -1022,6 +1279,11 @@ impl RunOnView {
                 capitalize(&r.text())
             )));
         }
+        if let Step::Done(myxterm_runon::EndReason::LaunchFailed(why)) = self.flow.step() {
+            s = s.child(div().text_color(c(color::ERROR)).child(format!(
+                "The next stage couldn't start ({why}); nothing of it was sent."
+            )));
+        }
         if self
             .flow
             .results()
@@ -1033,98 +1295,70 @@ impl RunOnView {
                  usually doesn't stop the remote process; check those hosts.",
             ));
         }
-        if self.flow.is_running() {
-            // Stable order while running (S6): plan order, no regrouping under the cursor.
-            for id in 0..plan.targets.len() {
-                s = s.child(self.result_row(id, cx));
-            }
+        // Stable order while running (S6): plan order, no regrouping under the cursor.
+        let count = if self.flow.is_running() {
+            plan.targets.len()
         } else {
-            let canary = self
-                .flow
-                .stages()
-                .first()
-                .filter(|st| st.kind.is_canary())
-                .map(|st| st.targets[0]);
-            for g in results::group(self.flow.results(), canary) {
-                let col = match g.kind {
-                    GroupKind::Unknown => color::WARN,
-                    _ => color::TEXT,
-                };
-                s = s.child(
-                    div()
-                        .pt_2()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(c(col))
-                        .child(g.header())
-                        .when(g.has_canary, |d| {
-                            d.child(plate("CANARY".into(), color::ACCENT, false))
-                        }),
-                );
-                for id in &g.members {
-                    s = s.child(self.result_row(*id, cx));
-                }
-            }
+            self.groups.as_ref().map_or(0, |g| g.1.len())
+        };
+        s = s.child(Self::list(
+            "ro-results-list",
+            count,
+            RESULT_ROW_H,
+            |this, range, cx| this.result_items(range, cx),
+            cx,
+        ));
+        if let Some(d) = self.detail() {
+            s = s.child(d);
         }
         s.into_any_element()
     }
 
-    fn footer(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let step = self.flow.step().clone();
         let now = Instant::now();
         let stale = 0; // checked again on press
         let blocker = match &step {
-            Step::Preview => self.flow.start_blocker(stale),
+            Step::Preview => self.flow.start_blocker(now, stale),
             Step::Review { .. } => self.flow.continue_blocker(now, stale, false),
             _ => None,
         };
         let label = self.flow.advance_label();
+        let hint = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .text_size(px(size::CAPTION))
+            .text_color(c(color::TEXT_TERTIARY))
+            .child(keycap(if cfg!(target_os = "macos") {
+                "⌘↩"
+            } else {
+                "Ctrl+↩"
+            }))
+            .child(" next step (Enter alone never runs anything)");
         let mut bar = div().flex().flex_wrap().items_center().gap_3().pt_1();
-        bar = bar.child(
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .gap_1()
-                .text_size(px(size::CAPTION))
-                .text_color(c(color::TEXT_TERTIARY))
-                .child(keycap(if cfg!(target_os = "macos") {
-                    "⌘↩"
-                } else {
-                    "Ctrl+↩"
-                }))
-                .child(" next step (Enter alone never runs anything)"),
-        );
-        if let Some(i) = &self.info {
-            bar = bar.child(Self::caption(i.clone()));
-        }
         match step {
             Step::Running { .. } => {
-                bar = bar.child(
+                bar = bar.child(div().flex_1().child(hint)).child(
                     Workspace::button_kind("ro-cancel", "close", "Cancel run", ButtonKind::Danger)
                         .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
                 );
             }
             Step::Preview | Step::Review { .. } => {
+                // C2: the run button sits at the left, never in the slot the Preview button occupied (right), so the
+                // second click of a double-click on Preview can't land on it; it also waits a dwell.
+                let enabled = blocker.is_none();
                 bar = bar.child(
+                    // Never the default focus; Enter/Space on it are inert (the handler ignores keyboard clicks).
                     Workspace::button_kind(
-                        "ro-back",
-                        "",
-                        if matches!(step, Step::Preview) {
-                            "Edit"
-                        } else {
-                            "End run here"
-                        },
-                        ButtonKind::Secondary,
+                        "ro-advance",
+                        "chevron-right",
+                        label,
+                        ButtonKind::Primary,
                     )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if matches!(this.flow.step(), Step::Preview) {
-                            this.back_to_compose(cx);
-                        } else {
-                            this.cancel(cx);
-                        }
+                    .when(!enabled, |d| d.opacity(0.5))
+                    .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
+                        this.advance(activation(ev), false, cx)
                     })),
                 );
                 if matches!(step, Step::Review { .. })
@@ -1146,22 +1380,28 @@ impl RunOnView {
                         )),
                     );
                 }
-                let enabled = blocker.is_none() || matches!(blocker, Some(Blocker::Dwell(_)));
-                bar = bar.child(
-                    // Never the default focus; Enter/Space on it are inert (the handler ignores keyboard clicks).
+                bar = bar.child(div().flex_1().child(hint)).child(
                     Workspace::button_kind(
-                        "ro-advance",
-                        "chevron-right",
-                        label,
-                        ButtonKind::Primary,
+                        "ro-back",
+                        "",
+                        if matches!(step, Step::Preview) {
+                            "Edit"
+                        } else {
+                            "End run here"
+                        },
+                        ButtonKind::Secondary,
                     )
-                    .when(!enabled, |d| d.opacity(0.5))
-                    .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
-                        this.advance(activation(ev), false, cx)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if matches!(this.flow.step(), Step::Preview) {
+                            this.back_to_compose(cx);
+                        } else {
+                            this.cancel(cx);
+                        }
                     })),
                 );
             }
             Step::Compose | Step::Done(_) => {
+                bar = bar.child(div().flex_1().child(hint));
                 if matches!(step, Step::Done(_)) {
                     bar = bar
                         .child(
@@ -1207,6 +1447,9 @@ impl RunOnView {
         if let Some(e) = &self.error {
             d = d.child(div().text_color(c(color::ERROR)).child(e.clone()));
         }
+        if let Some(i) = &self.info {
+            d = d.child(Self::caption(i.clone()));
+        }
         if let Some(n) = &self.flow.notice {
             d = d.child(Self::caption(n.clone()));
         }
@@ -1238,7 +1481,8 @@ fn capitalize(s: &str) -> String {
     }
 }
 
-/// Exported results hold remote output: owner-only (S9). Never follows a link at the path's place.
+/// Exported results hold remote output: owner-only (S9), also when an existing file is overwritten. Never follows a
+/// link at the path's place.
 fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -1252,12 +1496,18 @@ fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
         o.mode(0o600);
     }
     let mut f = o.open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
     f.write_all(data)?;
     f.sync_data()
 }
 
 impl Render for RunOnView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.ensure_groups();
         let step = self.flow.step().clone();
         let body = match step {
             Step::Compose => self.compose(cx),
@@ -1281,6 +1531,7 @@ impl Render for RunOnView {
             .id("run-on")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
+            .on_key_up(cx.listener(Self::on_key_up))
             .size_full()
             .overflow_y_scroll()
             .bg(c(color::TERMINAL))
@@ -1306,15 +1557,36 @@ impl Render for RunOnView {
 
 impl Drop for RunOnView {
     fn drop(&mut self) {
-        // Closing the tab during a run behaves as Cancel (B8); the audit record says so.
+        // Closing the tab during a run behaves as Cancel (B8); the end record says which hosts had the command in
+        // flight (S4: their own host lines would come from the event task, which ends with the view).
         if let Some(s) = self.stage.take() {
             s.cancel();
         }
-        if let (Some(mut log), Some(p)) = (self.audit.take(), self.flow.plan()) {
-            let _ = log.end(
-                "tab closed during the run",
-                &results::summary(p, self.flow.results()),
-            );
+        if let (Some(w), Some(p)) = (self.audit.take(), self.flow.plan()) {
+            let in_flight: Vec<&str> = match self.flow.step() {
+                Step::Running { stage } => self
+                    .flow
+                    .stages()
+                    .get(*stage)
+                    .map(|s| {
+                        s.targets
+                            .iter()
+                            .filter(|i| !self.flow.results()[**i].state.is_terminal())
+                            .map(|i| p.targets[*i].name.as_str())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                _ => Vec::new(),
+            };
+            let reason = if in_flight.is_empty() {
+                "tab closed".to_string()
+            } else {
+                format!(
+                    "tab closed during the run; outcome unknown or not started on: {}",
+                    in_flight.join(", ")
+                )
+            };
+            let _ = w.end(&reason, &results::summary(p, self.flow.results()));
         }
     }
 }
@@ -1332,7 +1604,7 @@ mod tests {
     }
 
     /// Every run button handler maps keyboard clicks through `activation`, so Enter/Space on a focused run button
-    /// can never advance (B4 b).
+    /// can never advance (B4 b); the chord goes through the guard, never straight from `is_held` (C1).
     #[test]
     fn run_buttons_go_through_the_activation_gate() {
         let src = include_str!("run_on_view.rs");
@@ -1346,12 +1618,34 @@ mod tests {
             );
         }
         assert!(!code.contains("\"escape\""), "Esc never cancels a run");
+        assert!(code.contains("self.chord.key_down("));
+        assert!(!code.contains("repeat: ev.is_held"));
+    }
+
+    /// C2: the run button and the Preview button never share a footer slot (left vs right).
+    #[test]
+    fn preview_and_run_buttons_are_in_different_slots() {
+        let src = include_str!("run_on_view.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap();
+        let footer = &code[code.find("fn footer(").unwrap()..];
+        let review = &footer[footer.find("Step::Preview | Step::Review").unwrap()..];
+        let compose = &footer[footer.find("Step::Compose | Step::Done(_) =>").unwrap()..];
+        // In Preview/Review the advance button is the first child; the spacer comes after it.
+        assert!(review.find("\"ro-advance\"").unwrap() < review.find("flex_1()").unwrap());
+        // In Compose the spacer comes first and Preview is pushed to the right.
+        assert!(compose.find("flex_1()").unwrap() < compose.find("\"ro-preview\"").unwrap());
     }
 
     #[test]
-    fn exports_are_owner_only() {
+    fn exports_are_owner_only_even_when_overwriting() {
         let p = std::env::temp_dir().join(format!("myxterm-run-export-{}.tsv", std::process::id()));
         let _ = std::fs::remove_file(&p);
+        std::fs::write(&p, b"old").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
         write_private(&p, b"a\tb\n").unwrap();
         #[cfg(unix)]
         {
@@ -1361,6 +1655,7 @@ mod tests {
                 0o600
             );
         }
+        assert_eq!(std::fs::read(&p).unwrap(), b"a\tb\n");
         let _ = std::fs::remove_file(&p);
     }
 }

@@ -70,8 +70,13 @@ impl ExecSettings {
 /// `StageDone` comes last.
 #[derive(Debug, Clone)]
 pub enum RunEvent {
-    Host { target: usize, result: HostResult },
-    StageDone { cancelled: bool },
+    Host {
+        target: usize,
+        result: Box<HostResult>,
+    },
+    StageDone {
+        cancelled: bool,
+    },
 }
 
 /// A running stage. Dropping it cancels the stage (closing the tab or the window behaves as Cancel, B8).
@@ -266,12 +271,38 @@ async fn cancelled(mut rx: watch::Receiver<bool>) {
     // A dropped sender means the stage was dropped: same as cancel.
 }
 
+/// After the exit status arrives, wait at most this long for the channel to close (a background process that kept
+/// the pipes open holds it, C7).
+pub const EXIT_GRACE: Duration = Duration::from_secs(2);
+
+/// Hosts that are still signing in, counted against the always-on sign-in stop (S3): a new host starts only while
+/// failures in a row plus hosts still signing in stay below [`AUTH_FAILURE_STOP`], so concurrency can never push
+/// the number of failed logins past it.
+#[derive(Default)]
+struct AuthGate {
+    signing_in: Mutex<usize>,
+    changed: tokio::sync::Notify,
+}
+
+impl AuthGate {
+    fn release(&self, done: &AtomicBool) {
+        if !done.swap(true, Ordering::SeqCst) {
+            let mut n = self.signing_in.lock().unwrap_or_else(|p| p.into_inner());
+            *n = n.saturating_sub(1);
+            drop(n);
+            self.changed.notify_waiters();
+        }
+    }
+}
+
 async fn run_host(
     t: Target,
     command: Arc<str>,
     s: Arc<ExecSettings>,
     secrets: Arc<dyn Secrets>,
     cancel: watch::Receiver<bool>,
+    gate: Arc<AuthGate>,
+    signed_in: Arc<AtomicBool>,
 ) -> HostResult {
     let started = Instant::now();
     let done = |mut r: HostResult| {
@@ -294,6 +325,7 @@ async fn run_host(
         Ok(c) => c,
         Err(e) => return done(HostResult::new(classify(&e, broker.take_note()))),
     };
+    gate.release(&signed_in);
     let mut result = HostResult::new(HostState::Running);
     if let Some(target_hop) = conn.hops().last() {
         result.host_key = Some(target_hop.host_key.fingerprint());
@@ -339,13 +371,25 @@ async fn run_host(
     let cancel_fut = cancelled(cancel.clone());
     tokio::pin!(cancel_fut);
     let mut end: Option<HostState> = None;
+    let shorten = |d: std::pin::Pin<&mut tokio::time::Sleep>| {
+        let grace = tokio::time::Instant::now() + EXIT_GRACE;
+        if grace < d.deadline() {
+            d.reset(grace);
+        }
+    };
     loop {
         tokio::select! {
             ev = exec.recv() => match ev {
                 Some(ChannelEvent::Data(d)) => out.push(&d),
                 Some(ChannelEvent::Stderr(d)) => err.push(&d),
-                Some(ChannelEvent::ExitStatus(c)) => exit = Some(c),
-                Some(ChannelEvent::ExitSignal { signal: sig, .. }) => signal = Some(sig),
+                Some(ChannelEvent::ExitStatus(c)) => {
+                    exit = Some(c);
+                    shorten(deadline.as_mut());
+                }
+                Some(ChannelEvent::ExitSignal { signal: sig, .. }) => {
+                    signal = Some(sig);
+                    shorten(deadline.as_mut());
+                }
                 Some(ChannelEvent::Eof) => {}
                 None => break,
             },
@@ -353,9 +397,21 @@ async fn run_host(
             () = &mut cancel_fut => { end = Some(HostState::Cancelled { sent: true }); break; }
         }
     }
+    let known = exit.is_some() || signal.is_some();
+    if end.is_some() && known {
+        // The command ended; only the channel stayed open (C7). Never "outcome unknown" with an exit status in hand.
+        result.note = Some(
+            "the command exited but the channel stayed open (a background process may hold its output); later output is not kept".into(),
+        );
+        end = None;
+    }
+    if end.is_none() && !known {
+        // Ended without an exit status: give a dropped transport a moment to say so.
+        let _ = tokio::time::timeout(Duration::from_millis(500), conn.closed()).await;
+    }
     result.state = match end {
         Some(s) => s,
-        None if exit.is_some() || signal.is_some() => HostState::Finished { exit, signal },
+        None if known => HostState::Finished { exit, signal },
         None if conn.is_closed() => HostState::OutcomeUnknown {
             why: "the connection was lost before the command ended".into(),
         },
@@ -395,15 +451,24 @@ pub fn run_stage(
         let sem = Arc::new(Semaphore::new(settings.concurrency));
         let mut tasks = Vec::with_capacity(targets.len());
         // Reports one terminal state: the tracker and the sink see the same order (one lock).
+        // A stage counts as cancelled only if the cancel reached a host (S10: a late cancel doesn't mark a finished stage).
+        let any_cancelled = Arc::new(AtomicBool::new(false));
         let report = {
-            let (sink, tracker) = (sink.clone(), tracker.clone());
+            let (sink, tracker, any) = (sink.clone(), tracker.clone(), any_cancelled.clone());
             move |target: usize, result: HostResult| {
+                if matches!(result.state, HostState::Cancelled { .. }) {
+                    any.store(true, Ordering::SeqCst);
+                }
                 let mut tr = tracker.lock().unwrap_or_else(|p| p.into_inner());
                 tr.record(&result.state);
-                sink(RunEvent::Host { target, result });
+                sink(RunEvent::Host {
+                    target,
+                    result: Box::new(result),
+                });
             }
         };
         let report = Arc::new(report);
+        let gate = Arc::new(AuthGate::default());
         for t in targets {
             let permit = tokio::select! {
                 p = sem.clone().acquire_owned() => p.ok(),
@@ -413,11 +478,37 @@ pub fn run_stage(
                 report(t.id, HostResult::new(HostState::Cancelled { sent: false }));
                 continue;
             };
-            let stopped = tracker
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .stopped()
-                .cloned();
+            // Wait until starting this host can't take sign-in failures past the stop (S3), or a rule fires.
+            let mut took = false;
+            let stopped = loop {
+                let changed = gate.changed.notified();
+                tokio::pin!(changed);
+                changed.as_mut().enable();
+                {
+                    let tr = tracker.lock().unwrap_or_else(|p| p.into_inner());
+                    if let Some(r) = tr.stopped() {
+                        break Some(r.clone());
+                    }
+                    let mut n = gate.signing_in.lock().unwrap_or_else(|p| p.into_inner());
+                    if tr.auth_in_a_row() + *n < crate::outcome::AUTH_FAILURE_STOP {
+                        *n += 1;
+                        took = true;
+                        break None;
+                    }
+                }
+                tokio::select! {
+                    () = &mut changed => {}
+                    () = cancelled(cancel_rx.clone()) => break None,
+                }
+            };
+            if *cancel_rx.borrow() && stopped.is_none() {
+                // Cancelled while waiting: give the slot back if one was taken.
+                if took {
+                    gate.release(&AtomicBool::new(false));
+                }
+                report(t.id, HostResult::new(HostState::Cancelled { sent: false }));
+                continue;
+            }
             if let Some(r) = stopped {
                 report(
                     t.id,
@@ -427,24 +518,38 @@ pub fn run_stage(
                 );
                 continue;
             }
-            let (cmd, s, sec, rx, report, h) = (
+            let (cmd, s, sec, rx, report, h, gate) = (
                 command.clone(),
                 settings.clone(),
                 secrets.clone(),
                 cancel_rx.clone(),
                 report.clone(),
                 handle.clone(),
+                gate.clone(),
             );
+            let signed_in = Arc::new(AtomicBool::new(false));
             tasks.push(handle.spawn(async move {
                 let id = t.id;
                 // An inner task so a panic costs one host, reported as such, never the stage.
-                let r = h.spawn(run_host(t, cmd, s, sec, rx)).await;
+                let r = h
+                    .spawn(run_host(
+                        t,
+                        cmd,
+                        s,
+                        sec,
+                        rx,
+                        gate.clone(),
+                        signed_in.clone(),
+                    ))
+                    .await;
                 let r = r.unwrap_or_else(|_| {
                     HostResult::new(HostState::OutcomeUnknown {
                         why: "internal error while running this host".into(),
                     })
                 });
+                // Record the outcome first, then free the sign-in slot, so the next host sees both together.
                 report(id, r);
+                gate.release(&signed_in);
                 drop(permit);
             }));
         }
@@ -452,7 +557,7 @@ pub fn run_stage(
             let _ = t.await;
         }
         sink(RunEvent::StageDone {
-            cancelled: *cancel_rx.borrow(),
+            cancelled: any_cancelled.load(Ordering::SeqCst),
         });
     });
     StageHandle { cancel: cancel_tx }
@@ -474,6 +579,7 @@ mod tests {
             jumps,
             auth,
             also: vec![],
+            folded: vec![],
         }
     }
 

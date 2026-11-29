@@ -54,6 +54,13 @@ impl Group {
 fn headline(s: &HostState) -> String {
     match (s, s.exit(), s.detail()) {
         (HostState::Finished { .. }, Some(code), _) => format!("{}, exit {code}", s.word()),
+        (
+            HostState::Finished {
+                signal: Some(sig), ..
+            },
+            None,
+            _,
+        ) => format!("{}, signal {sig}", s.word()),
         (HostState::NotStarted { .. } | HostState::Skipped { .. }, _, Some(d)) => d,
         (HostState::Excluded { .. }, _, Some(d)) => {
             format!("{}: {d}", s.word())
@@ -64,7 +71,7 @@ fn headline(s: &HostState) -> String {
 
 /// Groups targets by the exact tuple (state, exit, stdout bytes, stderr bytes) across every host (B7). Largest group
 /// first, then by the first member's id; members in plan order.
-pub fn group(results: &[HostResult], canary: Option<usize>) -> Vec<Group> {
+pub fn group(results: &[HostResult], canaries: &[usize]) -> Vec<Group> {
     #[derive(PartialEq, Eq, Hash)]
     enum Key<'a> {
         Output(&'a HostState, &'a [u8], &'a [u8], &'a [u8], &'a [u8]),
@@ -113,7 +120,7 @@ pub fn group(results: &[HostResult], canary: Option<usize>) -> Vec<Group> {
         .map(|(kind, headline, members)| Group {
             kind,
             headline,
-            has_canary: canary.is_some_and(|c| members.contains(&c)),
+            has_canary: canaries.iter().any(|c| members.contains(c)),
             members,
         })
         .collect();
@@ -198,18 +205,14 @@ pub fn visible(text: &str) -> String {
 /// The first non-empty line for the table: stderr first for a host that did not succeed (B7), else stdout.
 pub fn first_line(r: &HostResult) -> String {
     let pick = |o: &Output| {
-        let t = o.text();
-        t.lines()
-            .map(str::trim_end)
-            .find(|l| !l.trim().is_empty())
-            .map(|l| {
-                let v = visible(l);
-                if v.chars().count() > 200 {
-                    v.chars().take(200).collect::<String>() + "\u{2026}"
-                } else {
-                    v
-                }
-            })
+        o.first_line().map(|l| {
+            let v = visible(&l);
+            if v.chars().count() > 200 {
+                v.chars().take(200).collect::<String>() + "\u{2026}"
+            } else {
+                v
+            }
+        })
     };
     let (a, b) = if r.state.is_ok() {
         (&r.stdout, &r.stderr)
@@ -222,6 +225,8 @@ pub fn first_line(r: &HostResult) -> String {
 /// A TSV cell: tabs, newlines, CR and backslashes escaped; a cell a spreadsheet would read as a formula (`=`, `+`,
 /// `-`, `@`, or a leading tab/CR) gets a leading `'` (B7).
 pub fn tsv_cell(s: &str) -> String {
+    // Remote output may carry escape sequences: a `cat` of the file must not interpret them (S5).
+    let s = &visible(s);
     let mut out = String::with_capacity(s.len() + 1);
     if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         out.push('\'');
@@ -378,7 +383,7 @@ mod tests {
                 failure: Failure::HostKey("unknown".into()),
             }),
         ];
-        let g = group(&results, Some(3));
+        let g = group(&results, &[3]);
         let by_members: Vec<_> = g.iter().map(|g| (g.kind, g.members.clone())).collect();
         assert_eq!(
             by_members,
@@ -408,19 +413,23 @@ mod tests {
     fn truncated_output_is_never_the_same() {
         let big = vec![b'x'; 200];
         let results = vec![fin(0, &big, b""), fin(0, &big, b"")];
-        let g = group(&results, None);
+        let g = group(&results, &[]);
         assert_eq!(g.len(), 2);
         assert!(
             g.iter()
                 .all(|g| g.kind == GroupKind::Truncated && g.members.len() == 1)
         );
         // stderr differs only: different groups.
-        let g = group(&[fin(0, b"a", b"e1"), fin(0, b"a", b"e2")], None);
+        let g = group(&[fin(0, b"a", b"e1"), fin(0, b"a", b"e2")], &[]);
         assert_eq!(g.len(), 2);
     }
 
     #[test]
     fn escapes_are_shown_never_interpreted() {
+        assert_eq!(
+            visible("a\u{2028}b\u{E0041}"),
+            "a\u{27E8}U+2028\u{27E9}b\u{27E8}U+E0041\u{27E9}"
+        );
         assert_eq!(
             visible("a\x1b[31mred\r\x07\u{7f}\u{202E}z\tq\n"),
             "a\u{241B}[31mred\u{240D}\u{2407}\u{2421}\u{27E8}U+202E\u{27E9}z\tq\n"
@@ -444,7 +453,10 @@ mod tests {
         assert_eq!(tsv_cell("+1"), "'+1");
         assert_eq!(tsv_cell("-2"), "'-2");
         assert_eq!(tsv_cell("@SUM"), "'@SUM");
-        assert_eq!(tsv_cell("a\tb\nc\\d\r"), "a\\tb\\nc\\\\d\\r");
+        assert_eq!(
+            tsv_cell("a\tb\nc\\d\r\x1b[2J"),
+            "a\\tb\\nc\\\\d\u{240D}\u{241B}[2J"
+        );
         assert_eq!(tsv_cell("plain"), "plain");
     }
 

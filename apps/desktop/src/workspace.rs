@@ -2151,7 +2151,7 @@ impl Workspace {
         let ids = self.run_on_selection();
         if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::RunOn(_))) {
             if let Some(Tab::RunOn(v)) = self.tabs.get(i) {
-                v.update(cx, |v, cx| v.add_selection(ids, cx));
+                v.update(cx, |v, cx| v.set_selection(ids, cx));
             }
             self.activate(i, window, cx);
             return;

@@ -32,6 +32,7 @@ fn target(id: usize, server: &TestServer, user: &str, auth: AuthPlan) -> Target 
         jumps: vec![],
         auth,
         also: vec![],
+        folded: vec![],
     }
 }
 
@@ -74,7 +75,7 @@ async fn run(
             .await
             .expect("stage hung")
         {
-            Some(RunEvent::Host { target, result }) => out.push((target, result)),
+            Some(RunEvent::Host { target, result }) => out.push((target, *result)),
             Some(RunEvent::StageDone { cancelled }) => return (out, cancelled),
             None => panic!("runner ended without StageDone"),
         }
@@ -261,48 +262,146 @@ async fn no_fall_through_between_methods() {
 /// after them are "not run".
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn three_auth_failures_in_a_row_stop_the_stage() {
-    let (server, _d, kh, _key) = key_server();
+    // S3: the stop never overshoots, whatever the concurrency (hosts still signing in count against it).
+    for concurrency in [1, 5, 20] {
+        let (server, _d, kh, _key) = key_server();
+        trust(&kh, &server);
+        let targets: Vec<_> = (0..6)
+            .map(|i| {
+                target(
+                    i,
+                    &server,
+                    &format!("user{i}"),
+                    AuthPlan::StoredPassword {
+                        credential: "c".into(),
+                        label: "c".into(),
+                    },
+                )
+            })
+            .collect();
+        let mut s = settings(&kh);
+        s.concurrency = concurrency;
+        let rule = StopRule {
+            first_failure: false,
+            max_failures: None,
+        };
+        let (r, cancelled) = run(
+            targets,
+            "uptime",
+            s,
+            Arc::new(FixedSecret("bad", Mutex::default())),
+            rule,
+            None,
+        )
+        .await;
+        assert!(!cancelled);
+        assert_eq!(r.len(), 6);
+        let auth = r.iter().filter(|(_, x)| x.state.is_auth_failure()).count();
+        let skipped = r
+            .iter()
+            .filter(|(_, x)| matches!(x.state, HostState::Skipped { .. }))
+            .count();
+        assert_eq!((auth, skipped), (3, 3));
+        assert_eq!(
+            server.count("auth:password"),
+            3,
+            "nothing sent to the hosts after the stop"
+        );
+    }
+}
+
+/// C7: an exit status in hand is never "outcome unknown": a channel held open after it (a background child keeping
+/// the pipes, as sshd does) gives "finished" plus a note, after a short grace.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn exit_then_held_channel_is_finished() {
+    let (server, _d, kh, key) = key_server();
     trust(&kh, &server);
-    let targets: Vec<_> = (0..6)
-        .map(|i| {
-            target(
-                i,
-                &server,
-                &format!("user{i}"),
-                AuthPlan::StoredPassword {
-                    credential: "c".into(),
-                    label: "c".into(),
-                },
-            )
-        })
-        .collect();
-    let mut s = settings(&kh);
-    s.concurrency = 1;
-    let rule = StopRule {
-        first_failure: false,
-        max_failures: None,
-    };
-    let (r, cancelled) = run(
-        targets,
-        "uptime",
-        s,
-        Arc::new(FixedSecret("bad", Mutex::default())),
-        rule,
+    let (r, _) = run(
+        vec![target(0, &server, "tester", keys(&key))],
+        "hang-after-exit",
+        settings(&kh),
+        Arc::new(NoSecrets),
+        StopRule::default(),
         None,
     )
     .await;
-    assert!(!cancelled);
-    assert_eq!(r.len(), 6);
-    let auth = r.iter().filter(|(_, x)| x.state.is_auth_failure()).count();
-    let skipped = r
-        .iter()
-        .filter(|(_, x)| matches!(x.state, HostState::Skipped { .. }))
-        .count();
-    assert_eq!((auth, skipped), (3, 3));
+    let res = &r[0].1;
     assert_eq!(
-        server.count("auth:password"),
-        3,
-        "nothing sent to the hosts after the stop"
+        res.state,
+        HostState::Finished {
+            exit: Some(0),
+            signal: None
+        }
+    );
+    assert!(
+        res.note
+            .as_deref()
+            .is_some_and(|n| n.contains("stayed open"))
+    );
+    assert_eq!(res.stdout.text(), "restarted\n");
+    assert!(
+        res.duration.unwrap() < Duration::from_secs(6),
+        "the grace, not the 10 s limit"
+    );
+}
+
+/// B8: no exit status before the limit is "timed out, outcome unknown"; a cancel mid-command is "cancelled, outcome
+/// unknown". Canned server replies, so on every OS.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn timeout_and_cancel_mid_command() {
+    let (server, _d, kh, key) = key_server();
+    trust(&kh, &server);
+    let mut s = settings(&kh);
+    s.exec_timeout = Duration::from_millis(400);
+    let (r, _) = run(
+        vec![target(0, &server, "tester", keys(&key))],
+        "hang",
+        s,
+        Arc::new(NoSecrets),
+        StopRule::default(),
+        None,
+    )
+    .await;
+    assert_eq!(r[0].1.state, HostState::TimedOut { sent: true });
+    let (r, cancelled) = run(
+        vec![target(0, &server, "tester", keys(&key))],
+        "hang",
+        settings(&kh),
+        Arc::new(NoSecrets),
+        StopRule::default(),
+        Some(Duration::from_millis(700)),
+    )
+    .await;
+    assert!(cancelled);
+    assert_eq!(r[0].1.state, HostState::Cancelled { sent: true });
+}
+
+/// B8: the connection drops mid-command: "sent, outcome unknown".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lost_connection_is_outcome_unknown() {
+    let (server, _d, kh, key) = key_server();
+    trust(&kh, &server);
+    let t = target(0, &server, "tester", keys(&key));
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        // Stopping the server ends its sessions: the client's transport closes.
+        tokio::task::spawn_blocking(move || drop(server))
+            .await
+            .unwrap();
+    });
+    let (r, _) = run(
+        vec![t],
+        "hang",
+        settings(&kh),
+        Arc::new(NoSecrets),
+        StopRule::default(),
+        None,
+    )
+    .await;
+    assert!(
+        matches!(&r[0].1.state, HostState::OutcomeUnknown { .. }),
+        "{:?}",
+        r[0].1.state
     );
 }
 

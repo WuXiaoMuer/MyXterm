@@ -27,7 +27,7 @@ use myxterm_vault::{Error as VaultError, Secret, SecretStore};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-type Store = CredentialStore<Box<dyn SecretStore>>;
+pub(crate) type Store = CredentialStore<Box<dyn SecretStore>>;
 
 /// Tells the workspace the credential list changed (the session editor's picker re-reads it).
 pub enum CredentialsEvent {

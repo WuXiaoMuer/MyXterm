@@ -185,6 +185,9 @@ pub struct Target {
     pub auth: AuthPlan,
     /// Other selected sessions with the same endpoint, user and route, folded into this target (shown as a note).
     pub also: Vec<String>,
+    /// Session ids of those folded sessions (removing the target removes them too, C4).
+    #[serde(skip)]
+    pub folded: Vec<String>,
 }
 
 impl Target {
@@ -247,6 +250,7 @@ impl RunPlan {
                     {
                         let first = &mut targets[*i];
                         first.also.push(c.name.clone());
+                        first.folded.push(c.session_id.clone());
                         excluded.push(ExcludedRow {
                             session_id: c.session_id.clone(),
                             name: c.name.clone(),
@@ -283,6 +287,7 @@ impl RunPlan {
                         jumps: r.jumps.clone(),
                         auth: r.auth.clone(),
                         also: Vec::new(),
+                        folded: Vec::new(),
                     });
                 }
             }
@@ -315,10 +320,13 @@ impl RunPlan {
     /// Target ids are renumbered; the caller (the flow) resets every per-target choice.
     pub fn without(&self, id: usize) -> RunPlan {
         let mut source = self.source.clone();
-        if let Some(t) = self.targets.get(id)
-            && let Some(c) = source.iter_mut().find(|c| c.session_id == t.session_id)
-        {
-            c.resolved = Err(Exclusion::Removed);
+        if let Some(t) = self.targets.get(id) {
+            // The target and every session folded into it: the host is gone from the run, under any name (C4).
+            for c in source.iter_mut() {
+                if c.session_id == t.session_id || t.folded.contains(&c.session_id) {
+                    c.resolved = Err(Exclusion::Removed);
+                }
+            }
         }
         RunPlan::build(self.run_id.clone(), self.command.clone(), source)
     }
@@ -480,6 +488,37 @@ mod tests {
         assert_eq!(p.excluded[0].reason, Exclusion::Removed);
         assert_eq!(p.changed_since(&cands), 0);
         assert_eq!(p.selected_count(), 2);
+    }
+
+    /// C4: removing a target that was selected twice removes the host, never re-adds it under its other name.
+    #[test]
+    fn removing_a_folded_target_removes_every_name_for_it() {
+        let mut alias = cand("b", "H1", "u", Some("lab"));
+        alias.name = "b-alias".into();
+        let cands = vec![
+            cand("a", "h1", "u", Some("lab")),
+            alias,
+            cand("c", "h2", "u", Some("lab")),
+        ];
+        let p = RunPlan::build("r", "uptime", cands.clone());
+        assert_eq!(p.targets.len(), 2);
+        let a = p.targets.iter().find(|t| t.name == "a").unwrap().id;
+        let q = p.without(a);
+        assert_eq!(q.targets.len(), 1);
+        assert_eq!(q.targets[0].name, "c");
+        assert!(
+            q.targets
+                .iter()
+                .all(|t| t.endpoint.host.to_lowercase() != "h1")
+        );
+        assert_eq!(
+            q.excluded
+                .iter()
+                .filter(|e| e.reason == Exclusion::Removed)
+                .count(),
+            2
+        );
+        assert_eq!(q.changed_since(&cands), 0);
     }
 
     #[test]
