@@ -85,6 +85,7 @@
           <li><strong>Інші підключення:</strong> SSH-тунелі, serial-консолі, Telnet, mosh <span class="st st-partial">частково</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP і VNC у системному клієнті <span class="st st-partial">частково</span> <span class="id">SESS-111</span>, а також RDP у вкладці як експеримент, типово вимкнений</li>
           <li><strong>Застосунок:</strong> темна, світла й висококонтрастна теми, палітра команд, мережеві інструменти, перевірка оновлень, яка спершу питає, портативний режим</li>
           <li><strong>Щойно додано:</strong> постквантовий обмін ключами ML-KEM першим у списку вбудованого SSH-рушія <span class="st st-partial">частково</span> <span class="id">SSH-106</span>; буфер обміну з віддаленого боку через OSC 52, із захистом <span class="st st-partial">частково</span> <span class="id">TERM-007</span>; Cmd/Ctrl-клік на вебадресах; дрібні виправлення інтерфейсу, зокрема <code>rdp://</code> у полі Connect</li>
+          <li><strong>Влито, увійде до наступної попередньої збірки:</strong> SSH через SOCKS5, HTTP CONNECT і проксі-команди, зокрема перед jump-хостами <span class="st st-partial">частково</span> <span class="id">SSH-010</span>; одна команда на багатьох хостах із попереднім переглядом, пробним хостом першим і згрупованими результатами <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>; SCP для пристроїв без SFTP, лише окремі файли <span class="st st-partial">частково</span> <span class="id">SFTP-002</span></li>
         </ul>
       </section>
 
@@ -94,10 +95,7 @@
         <ul>
           <li data-status-of="PROTO-003=planned">RDP у вкладці: TLS без NLA, графічний конвеєр, сервери GNOME і пакети для Linux з допоміжною програмою RDP, які встановлюються й на старіших системах (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)</li>
           <li>Копіювання та вставлення тексту й файлів у вкладках RDP (докладніше в <a href="/uk/news">новинах</a>)</li>
-          <li data-status-of="SSH-010=planned">SSH через проксі SOCKS5, HTTP і ProxyCommand <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)</li>
-          <li data-status-of="AUTO-002=planned">Виконання команди на кількох хостах із результатом для кожного хоста <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)</li>
           <li>Запам’ятовування паролів для SSH, FTP і Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) і зміна розміру панелей (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
-          <li data-status-of="SFTP-002=planned">SCP для пристроїв без SFTP <span class="id">SFTP-002</span>: у роботі</li>
         </ul>
       </section>
 

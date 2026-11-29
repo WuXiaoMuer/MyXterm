@@ -5,9 +5,62 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-11-29T18:07:14Z</updated>
+  <updated>2026-11-29T19:47:49Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>SSH proxies, one command on many hosts, and SCP for network devices</title>
+    <id>tag:myxterm.org,2026-11-29:news/ssh-proxies-run-on-many-hosts-and-scp</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>SSH through SOCKS5, HTTP and proxy commands, one command on many hosts with a canary first, and SCP for devices without SFTP. All first previews.</summary>
+    <content type="html">&lt;p&gt;Everything below is merged into the main branch and goes into the next preview build, unless marked otherwise. New features are first slices, marked partial.&lt;/p&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;h3 id=&quot;ssh-through-a-proxy&quot;&gt;SSH through a proxy&lt;/h3&gt;
+&lt;p&gt;A saved SSH session can go through a SOCKS5 proxy, an HTTP CONNECT proxy or a proxy command, such as a cloud session manager (&lt;code&gt;aws ssm start-session --target %h&lt;/code&gt;). Set it under &lt;strong&gt;Network → Proxy&lt;/strong&gt; in the session editor (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/38&quot;&gt;#38&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;It also works in front of jump hosts.&lt;/li&gt;
+&lt;li&gt;A proxy command is a list of arguments, never a shell line.&lt;/li&gt;
+&lt;li&gt;A proxy password comes only from a named password credential whose host list includes the proxy, and needs the built-in SSH engine.&lt;/li&gt;
+&lt;li&gt;A session with invalid proxy settings doesn&#x27;t open; it never falls back to a direct connection.&lt;/li&gt;
+&lt;li&gt;With the system OpenSSH engine, proxy commands are refused on Windows for now.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;run-one-command-on-many-hosts&quot;&gt;Run one command on many hosts&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → Run command on hosts…&lt;/strong&gt; takes the hosts selected in the sidebar (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/40&quot;&gt;#40&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Preview&lt;/strong&gt; lists every host with its environment, address, jump chain and how it will sign in.&lt;/li&gt;
+&lt;li&gt;A canary host runs first; you read its result, then press Continue.&lt;/li&gt;
+&lt;li&gt;PROD hosts, and hosts without an environment, each need a tick and get their own canary.&lt;/li&gt;
+&lt;li&gt;An audit record is written before anything is sent.&lt;/li&gt;
+&lt;li&gt;Results are grouped by identical output and can be exported as TSV or JSON.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Built-in engine only; no multi-line commands yet.&lt;/p&gt;
+&lt;h3 id=&quot;scp-when-a-device-has-no-sftp&quot;&gt;SCP when a device has no SFTP&lt;/h3&gt;
+&lt;p&gt;Routers, switches and appliances often refuse SFTP. The Files panel now switches to &lt;strong&gt;SCP mode&lt;/strong&gt;: type a path, then &lt;strong&gt;Download&lt;/strong&gt; or &lt;strong&gt;Upload files…&lt;/strong&gt;, over the terminal&#x27;s own connection (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/41&quot;&gt;#41&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;With checksums on, both directions are checked with SHA-256.&lt;/li&gt;
+&lt;li&gt;Replacing an existing file asks first: SCP can&#x27;t write to a temporary name.&lt;/li&gt;
+&lt;li&gt;Single files only; no folders yet.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;smaller-additions&quot;&gt;Smaller additions&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;tmux, vim and neovim can copy to your clipboard (OSC 52), only right after you typed in that pane and up to 1 MB. ⌘-click (Ctrl-click on Windows and Linux) opens web addresses (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/34&quot;&gt;#34&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The built-in SSH engine offers post-quantum ML-KEM key exchange first (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/37&quot;&gt;#37&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The site has a &lt;a href=&quot;https://myxterm.org/roadmap&quot;&gt;roadmap&lt;/a&gt; page (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/42&quot;&gt;#42&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;The Connect box takes &lt;code&gt;rdp://&lt;/code&gt; and &lt;code&gt;vnc://&lt;/code&gt; addresses; closing a tab with live RDP names the session instead of &quot;0 live sessions&quot; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/32&quot;&gt;#32&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The fix for invisible white text in the High contrast theme is merged (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/30&quot;&gt;#30&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;A library update for a security advisory in curve25519-dalek; our builds didn&#x27;t use the affected code (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/36&quot;&gt;#36&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The &lt;a href=&quot;https://myxterm.org/privacy&quot;&gt;privacy&lt;/a&gt; page now names Cloudflare Web Analytics, which sets no cookies (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/35&quot;&gt;#35&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/39&quot;&gt;#39&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP copy-and-paste preview (still in review, not merged yet):&lt;/strong&gt; copying several files in the remote session put only the first one on the Mac clipboard, so Finder pasted one file. Now every file goes on the clipboard, and a short write is reported as an error. Found in a live test against Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a0cfb84&quot;&gt;a0cfb84&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;p&gt;macOS and Windows test runs on GitHub are skipped for now; these changes passed only the Linux run. Proxies, SCP and Run on hosts were not tried by hand on Windows or Linux, and their new screens were not checked in the running app. SCP has not met a real network device, and SCP through the system OpenSSH engine has not been tested end to end.&lt;/p&gt;
+&lt;p&gt;Tried it? Tell us what worked in an &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Copy and paste in RDP tabs, and Linux packages that run on more systems</title>
     <id>tag:myxterm.org,2026-11-29:news/rdp-clipboard-and-linux-packages</id>
@@ -87,8 +140,8 @@
     <title>MyXterm devlog, 2026-11-29</title>
     <id>tag:myxterm.org,2026-11-29:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-29"/>
-    <updated>2026-11-29T18:07:14Z</updated>
-    <summary>18 commits landed on 2026-11-29. (18 commits)</summary>
+    <updated>2026-11-29T19:47:49Z</updated>
+    <summary>28 commits landed on 2026-11-29. (28 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-11-28</title>
