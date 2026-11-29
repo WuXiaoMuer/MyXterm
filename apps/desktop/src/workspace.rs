@@ -8,6 +8,7 @@ use crate::credentials_view::CredentialsView;
 use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
 use crate::nettools_view::NettoolsView;
+use crate::run_on_view::RunOnView;
 use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
@@ -133,6 +134,8 @@ enum Tab {
     Credentials(Entity<CredentialsView>),
     Tunnels(Entity<TunnelsView>),
     NetTools(Entity<NettoolsView>),
+    /// Run command on hosts (AUTO-002): one tab; a run never blocks the window.
+    RunOn(Entity<RunOnView>),
     /// The Settings page (APP-007), rendered by the workspace (it owns the settings).
     Settings,
     /// Two-panel Commander over an SSH tab's connection (SFTP-005).
@@ -167,6 +170,7 @@ impl Tab {
             Tab::Credentials(v) => v.entity_id().as_u64(),
             Tab::Tunnels(v) => v.entity_id().as_u64(),
             Tab::NetTools(v) => v.entity_id().as_u64(),
+            Tab::RunOn(v) => v.entity_id().as_u64(),
             Tab::Commander(v) => v.entity_id().as_u64(),
             Tab::Rdp(v) => v.entity_id().as_u64(),
         }
@@ -180,6 +184,7 @@ impl Tab {
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
+            Tab::RunOn(_) => "Run on hosts".into(),
             Tab::Settings => "Settings".into(),
             Tab::Updates => "Updates".into(),
             Tab::Commander(v) => v.read(cx).title(),
@@ -194,6 +199,7 @@ impl Tab {
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
+            Tab::RunOn(v) => Some(v.clone().into()),
             Tab::Settings | Tab::Updates => None,
             Tab::Commander(v) => Some(v.clone().into()),
             Tab::Rdp(v) => Some(v.clone().into()),
@@ -208,6 +214,7 @@ impl Tab {
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
             Tab::NetTools(_) => "globe",
+            Tab::RunOn(_) => "server",
             Tab::Settings => "gear",
             Tab::Updates => "arrow-down",
             Tab::Commander(_) => "columns",
@@ -624,6 +631,8 @@ impl Workspace {
         // MYXTERM_OPEN=updates-sheet also its restart sheet. UI only: nothing is checked, downloaded or installed.
         match std::env::var("MYXTERM_OPEN").as_deref() {
             Ok("updates") => ws.open_updates(window, cx),
+            // AUTO-002 layout check: the Run on hosts tab (nothing runs until its buttons are pressed).
+            Ok("run-on") => ws.open_run_on(window, cx),
             Ok("updates-sheet") => {
                 ws.open_updates(window, cx);
                 ws.upd_sheet = Some(update_view::UpdateSheet {
@@ -1627,6 +1636,7 @@ impl Workspace {
             Some(Tab::Credentials(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::RunOn(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Commander(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Rdp(v)) => window.focus(&v.focus_handle(cx), cx),
             _ => window.focus(&self.focus, cx),
@@ -1657,6 +1667,7 @@ impl Workspace {
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::RunOn(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Settings => match &self.settings_search {
                 Some(s) => window.focus(&s.focus_handle(cx), cx),
                 None => window.focus(&self.focus, cx),
@@ -1975,6 +1986,8 @@ impl Workspace {
                 let v = v.read(cx);
                 (usize::from(v.is_live()), v.is_live() && v.is_prod())
             }
+            // A run in progress asks once before closing; closing then behaves as Cancel (AUTO-002 B8).
+            Some(Tab::RunOn(v)) => (usize::from(v.read(cx).is_running()), false),
             _ => (0, false),
         }
     }
@@ -2095,6 +2108,53 @@ impl Workspace {
             return;
         }
         self.tabs.push(Tab::Tunnels(view));
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// The sessions the sidebar selection stands for: selected sessions, then every session in selected folders
+    /// (sub-folders included, collapsed or not), else the single selected session. Each id once, in that order.
+    fn run_on_selection(&self) -> Vec<String> {
+        let (mut ids, folders) = self.selection_payload();
+        if let Some(store) = &self.store {
+            for f in &folders {
+                ids.extend(store.in_folder(f));
+            }
+        }
+        if ids.is_empty()
+            && let Some(id) = self.selected.as_deref().filter(|id| *id != "local")
+        {
+            ids.push(id.to_string());
+        }
+        let mut seen = std::collections::HashSet::new();
+        ids.retain(|id| seen.insert(id.clone()));
+        ids
+    }
+
+    /// Run command on hosts (AUTO-002): one tab, prefilled with the sidebar selection. Opening it never runs anything.
+    fn open_run_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let ids = self.run_on_selection();
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::RunOn(_))) {
+            if let Some(Tab::RunOn(v)) = self.tabs.get(i) {
+                v.update(cx, |v, cx| v.add_selection(ids, cx));
+            }
+            self.activate(i, window, cx);
+            return;
+        }
+        let ws = cx.weak_entity();
+        let sessions: crate::run_on_view::SessionSource = std::rc::Rc::new(move |cx: &App| {
+            ws.upgrade()
+                .map(|w| w.read(cx).session_snapshot())
+                .unwrap_or_default()
+        });
+        let ws = cx.weak_entity();
+        let log_root: crate::run_on_view::LogRoot = std::rc::Rc::new(move |cx: &App| {
+            ws.upgrade()
+                .ok_or_else(|| "the window is closing".to_string())
+                .and_then(|w| w.read(cx).log_settings.root())
+        });
+        let view = cx.new(|cx| RunOnView::new(ids, sessions, log_root, cx));
+        self.tabs.push(Tab::RunOn(view));
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
@@ -2841,6 +2901,7 @@ impl Workspace {
                 | Tab::Credentials(_)
                 | Tab::Tunnels(_)
                 | Tab::NetTools(_)
+                | Tab::RunOn(_)
                 | Tab::Settings
                 | Tab::Updates
                 | Tab::Commander(_)
@@ -3103,6 +3164,7 @@ impl Render for Workspace {
                 }
             }))
             .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
+            .on_action(cx.listener(|ws, _: &RunOnHosts, window, cx| ws.open_run_on(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenSettings, window, cx| ws.open_settings(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenUpdates, window, cx| ws.open_updates(window, cx)))
             .on_action(cx.listener(|ws, _: &CheckForUpdates, window, cx| {

@@ -3777,6 +3777,7 @@ dependencies = [
  "myxterm-nettools",
  "myxterm-paths",
  "myxterm-rdp",
+ "myxterm-runon",
  "myxterm-serial",
  "myxterm-sessionlog",
  "myxterm-sessions",

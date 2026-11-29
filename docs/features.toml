@@ -1428,10 +1428,22 @@ id = "AUTO-002"
 name = "Run on N hosts (preview, canary, per-host results with diff)"
 area = "automation"
 tier = "P0"
-status = "planned"
+status = "partial"
 wave = 2
-test_status = "none"
-source = "M09 T9.3; DES-001 R2 §2e"
+test_status = "partial"
+source = "M09 T9.3; DES-001 R2 §2e; docs/design/RUN_ON_N.md §6"
+notes = "v1 slice (built-in engine only, B6): myxterm-runon crate (plan, flow, stop rules, grouping, export, audit, exec runner) and the Tools > Run command on hosts tab (palette, folder menu, sidebar multi-selection). Not yet: waves (S7), per-bastion concurrency cap (S2), virtualised tables, 500-host memory benchmark (S1), unlock of locked keys/vault at Preview, multi-line commands, exec-not-supported detection beyond a refused request, workspace sleep/network-loss handling beyond keepalive, visual check in the three themes."
+acceptance = '''
+1. Preview freezes each target's resolved address, port, user, jump chain, auth method and environment; later edits, deletes or moves of a saved session block the next advance; duplicates (same endpoint, user, route) run once. [all]
+2. Untagged hosts follow every PROD rule; each PROD host needs its own tick up to 10, above that the typed PROD count; unticked PROD hosts are excluded. [all]
+3. Stages run non-PROD canary, rest of non-PROD, PROD canary, rest of PROD; an all-PROD run needs an explicit canary pick; the canary can be skipped only when every host is tagged non-PROD. [all]
+4. Enter, Space and an auto-repeated chord never advance; Continue needs a 1 s dwell; a failed canary disables Continue (override only without PROD); any edit discards the canary result. [all]
+5. Each host uses only the method shown at Preview, with no prompts, no forwarding and no PTY; unknown host keys fail that host; stdin is closed at once; a stop after the first failure (default) and always after 3 sign-in failures in a row. [all]
+6. Host states keep never started, sent-outcome-unknown and finished apart for timeouts and cancels; output is capped per stream with head and tail kept. [macos, linux]
+7. Results group by exact (state, exit, stdout, stderr), empty output is "no output" and truncated output is never grouped; the summary counts every selected host; escapes are shown, never interpreted; TSV export neutralises formulas. [all]
+8. An audit file (0600) gets a start record before anything is sent, one line per host with IP and host-key fingerprint, and an end record; the command can be withheld per run; a write failure blocks runs that include PROD. [all]
+9. The tab is keyboard-reachable and readable in dark, light and high contrast. [all]
+'''
 
 [[feature]]
 id = "AUTO-003"

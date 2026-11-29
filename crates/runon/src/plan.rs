@@ -8,6 +8,9 @@
 use serde::Serialize;
 use std::path::PathBuf;
 
+/// Host (lower-case), port, user: what makes two sessions the same endpoint.
+type EndpointKey = (String, u16, String);
+
 /// Most targets in one run (bounded memory: results are held for every target).
 pub const MAX_TARGETS: usize = 500;
 
@@ -75,7 +78,7 @@ impl Endpoint {
         }
     }
 
-    fn key(&self) -> (String, u16, String) {
+    fn key(&self) -> EndpointKey {
         (self.host.to_ascii_lowercase(), self.port, self.user.clone())
     }
 }
@@ -227,7 +230,7 @@ impl RunPlan {
     ) -> RunPlan {
         let mut targets: Vec<Target> = Vec::new();
         let mut excluded = Vec::new();
-        let mut seen: Vec<((String, u16, String), Vec<(String, u16, String)>, usize)> = Vec::new();
+        let mut seen: Vec<(EndpointKey, Vec<EndpointKey>, usize)> = Vec::new();
         for c in &candidates {
             match &c.resolved {
                 Err(reason) => excluded.push(ExcludedRow {

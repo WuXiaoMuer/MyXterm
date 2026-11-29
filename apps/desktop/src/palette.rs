@@ -349,6 +349,15 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenNetTools
         ),
+        // AUTO-002: opens the tab with the sidebar selection; nothing runs from here.
+        c!(
+            "a-run-on",
+            "Tools",
+            "server",
+            "Run command on hosts…",
+            "",
+            RunOnHosts
+        ),
         c!(
             "a-settings",
             "Tools",
