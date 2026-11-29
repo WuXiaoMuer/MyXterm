@@ -733,7 +733,7 @@ async fn follow_handover(
     leg: &Leg,
     config: &ironrdp_connector::Config,
     h: &redirect::Handover,
-) -> Result<Session, Fail> {
+) -> Result<Next, Fail> {
     use ironrdp_pdu::nego::{
         ConnectionRequest, ConnectionRequestWithOpaqueRoutingToken, OpaqueRoutingToken,
         RequestFlags, SecurityProtocol,
@@ -885,32 +885,15 @@ async fn follow_handover(
     let should_upgrade = ironrdp_async::skip_connect_begin(&mut connector);
     let upgraded = ironrdp_async::mark_as_upgraded(should_upgrade, &mut connector);
     let mut framed = ironrdp_tokio::TokioFramed::new(tls);
-    let outcome = ironrdp_async::connect_finalize(
-        upgraded,
-        connector,
-        &mut framed,
-        &mut NoNetwork,
-        ironrdp_connector::ServerName::new(leg.server_name.clone()),
-        server_public_key,
-        None,
-    )
-    .await
-    .map_err(|e| {
-        let (kind, _, text) = connector_fail(&e, FailPhase::Redirection, leg.legacy_graphics);
-        (kind, FailPhase::Redirection, text)
-    })?;
-    let result = match outcome {
-        ConnectionOutcome::Connected(r) => r,
-        ConnectionOutcome::Redirected(_) => {
-            return Err(rfail(
-                FailKind::RedirectRefused,
-                "the server redirected again during the handover's connection sequence".into(),
-            ));
-        }
-    };
+    let _ = (upgraded, server_public_key);
     let next = Leg {
         handovers: leg.handovers + 1,
         ..leg.clone()
+    };
+    let result = match finalize_handover(connector, &mut framed, leg.legacy_graphics).await? {
+        Finalized::Connected(r) => *r,
+        // The handover's server hands over again before the session starts (GNOME: greeter, then session).
+        Finalized::Redirect(pdu) => return Ok(Next::Redirect(pdu, next)),
     };
     session_from(
         result,
@@ -920,6 +903,124 @@ async fn follow_handover(
         next,
         FailPhase::Redirection,
     )
+    .map(|s| Next::Session(Box::new(s)))
+}
+
+/// Where a handover's connection ended up.
+enum Next {
+    Session(Box<Session>),
+    /// Its server redirected again during the connection sequence; the leg it would follow from.
+    Redirect(
+        Box<ironrdp_pdu::rdp::server_redirection::ServerRedirectionPdu>,
+        Leg,
+    ),
+}
+
+enum Finalized {
+    Connected(Box<ironrdp_connector::ConnectionResult>),
+    Redirect(Box<ironrdp_pdu::rdp::server_redirection::ServerRedirectionPdu>),
+}
+
+/// The handover connection's sequence after RDSTLS (no CredSSP): `ironrdp_async::connect_finalize`'s loop, with one
+/// addition. A FreeRDP-based server may send a PDU during licensing that isn't a licensing PDU (IronRDP would refuse
+/// it as "invalid securityHeaderFlags"); exactly that case is looked at before IronRDP sees it: a Server Redirection
+/// is handed back (another handover), a Set Error Info names its error, anything else ends with the PDU's first
+/// bytes in the details (debug builds only; such a PDU carries no secret).
+async fn finalize_handover(
+    mut connector: ClientConnector,
+    framed: &mut ironrdp_tokio::TokioFramed<Tls>,
+    legacy_graphics: bool,
+) -> Result<Finalized, Fail> {
+    let rfail = |kind: FailKind, m: String| (kind, FailPhase::Redirection, m);
+    let cfail = |e: &ConnectorError| {
+        let (kind, _, text) = connector_fail(e, FailPhase::Redirection, legacy_graphics);
+        (kind, FailPhase::Redirection, text)
+    };
+    let mut buf = ironrdp_core::WriteBuf::new();
+    loop {
+        if connector.should_perform_multitransport() {
+            ironrdp_async::complete_multitransport(
+                &mut connector,
+                framed,
+                ironrdp_connector::MultitransportResult::Failure(
+                    ironrdp_pdu::rdp::multitransport::MultitransportResponsePdu::E_ABORT,
+                ),
+            )
+            .await
+            .map_err(|e| cfail(&e))?;
+            continue;
+        }
+        buf.clear();
+        let written = match connector.next_pdu_hint() {
+            Some(hint) => {
+                let pdu = framed
+                    .read_by_hint(hint)
+                    .await
+                    .map_err(|e| rfail(FailKind::Network, e.to_string()))?;
+                let licensing = matches!(
+                    connector.state,
+                    ClientConnectorState::ConnectTimeAutoDetection { .. }
+                        | ClientConnectorState::LicensingExchange { .. }
+                );
+                if licensing {
+                    match redirect::stray_during_licensing(&pdu) {
+                        redirect::Stray::Licensing => {}
+                        redirect::Stray::Redirect(r) => {
+                            return Ok(Finalized::Redirect(r));
+                        }
+                        redirect::Stray::ErrorInfo(None) => continue,
+                        redirect::Stray::ErrorInfo(Some(text)) => {
+                            return Err(rfail(
+                                FailKind::Protocol,
+                                format!(
+                                    "the server reported an error during the handover's licensing: {text}"
+                                ),
+                            ));
+                        }
+                        redirect::Stray::Other(head) => {
+                            return Err(rfail(
+                                FailKind::Protocol,
+                                format!(
+                                    "the server sent a non-licensing PDU during licensing{}",
+                                    if cfg!(debug_assertions) {
+                                        format!(" (first bytes: {head})")
+                                    } else {
+                                        String::new()
+                                    }
+                                ),
+                            ));
+                        }
+                    }
+                }
+                connector
+                    .step(&pdu, framed.last_read_at(), &mut buf)
+                    .map_err(|e| {
+                        let mut f = cfail(&e);
+                        // Debug builds: what IronRDP refused during licensing (a licensing PDU carries no secret;
+                        // a redirection never gets here).
+                        if licensing && cfg!(debug_assertions) {
+                            let head: Vec<String> =
+                                pdu.iter().take(48).map(|b| format!("{b:02x}")).collect();
+                            f.2 = format!("{} (first bytes: {})", f.2, head.join(" "));
+                        }
+                        f
+                    })
+            }
+            None => connector.step_no_input(&mut buf).map_err(|e| cfail(&e)),
+        }?;
+        if written.size().is_some() {
+            framed
+                .write_all(buf.filled())
+                .await
+                .map_err(|e| rfail(FailKind::Network, e.to_string()))?;
+        }
+        if let Some(outcome) = connector.state.take_outcome() {
+            return match outcome {
+                ConnectionOutcome::Connected(r) => Ok(Finalized::Connected(Box::new(r))),
+                ConnectionOutcome::Redirected(r) => Ok(Finalized::Redirect(r)),
+            };
+        }
+    }
 }
 
 fn plaintext_before_tls() -> Fail {
@@ -1279,14 +1380,41 @@ async fn handover(
     if let Drain::Gone = drain_early(rx) {
         return None;
     }
-    let follow = tokio::time::timeout(HANDOVER_TIMEOUT, follow_handover(&leg, &config, &h));
-    let result = tokio::select! {
-        r = follow => r.unwrap_or_else(|_| Err((
-            FailKind::Network,
-            FailPhase::Redirection,
-            "the handover timed out".into(),
-        ))),
-        _ = wait_for_disconnect(rx) => return None,
+    let mut leg = leg;
+    let mut h = h;
+    let result = loop {
+        let follow = tokio::time::timeout(HANDOVER_TIMEOUT, follow_handover(&leg, &config, &h));
+        let r = tokio::select! {
+            r = follow => r.unwrap_or_else(|_| Err((
+                FailKind::Network,
+                FailPhase::Redirection,
+                "the handover timed out".into(),
+            ))),
+            _ = wait_for_disconnect(rx) => return None,
+        };
+        match r {
+            Ok(Next::Session(s)) => break Ok(*s),
+            Err(f) => break Err(f),
+            // Handed over again during the connection sequence: the same rules, counted against the same cap.
+            Ok(Next::Redirect(pdu, next)) => {
+                if next.handovers >= myxterm_rdp::sequence::MAX_HANDOVERS {
+                    break Err((
+                        FailKind::RedirectRefused,
+                        FailPhase::Redirection,
+                        "the server asked for another handover; MyXterm follows at most two".into(),
+                    ));
+                }
+                match redirect::handover(*pdu) {
+                    Ok(again) => {
+                        h = again;
+                        leg = next;
+                    }
+                    Err(redirect::Refused(m)) => {
+                        break Err((FailKind::RedirectRefused, FailPhase::Redirection, m));
+                    }
+                }
+            }
+        }
     };
     drop(h);
     match result {

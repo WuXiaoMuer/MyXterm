@@ -184,6 +184,61 @@ pub fn decode_versioned_redirection(frame: &[u8]) -> Option<ServerRedirectionPdu
     pdu
 }
 
+/// A PDU that arrived during the handover connection's licensing phase and isn't a licensing PDU (no
+/// `SEC_LICENSE_PKT`), which IronRDP's licensing decoder would refuse ("invalid securityHeaderFlags").
+#[derive(Debug)]
+pub enum Stray {
+    /// A licensing PDU, or something IronRDP handles in this phase (auto-detect, heartbeat, multitransport): left to
+    /// IronRDP.
+    Licensing,
+    /// Another Server Redirection (any Share Control version).
+    Redirect(Box<ServerRedirectionPdu>),
+    /// Set Error Info: `None` for "no error" (skipped), else the error's description.
+    ErrorInfo(Option<String>),
+    /// Something else: its channel and first bytes, for the details (no secret: not a redirection).
+    Other(String),
+}
+
+/// Classifies a licensing-phase frame (see [`Stray`]). Never panics on hostile input.
+pub fn stray_during_licensing(frame: &[u8]) -> Stray {
+    use ironrdp_pdu::rdp::headers::{ShareControlHeader, ShareControlPdu, ShareDataPdu};
+    let Ok(ctx) = ironrdp_pdu::mcs::decode_send_data_indication(frame) else {
+        return Stray::Licensing;
+    };
+    let d = ctx.user_data;
+    if d.len() < 4 {
+        return Stray::Licensing;
+    }
+    let flags = u16::from_le_bytes([d[0], d[1]]);
+    let flags_hi = u16::from_le_bytes([d[2], d[3]]);
+    if let Some(p) = decode_versioned_redirection(frame) {
+        return Stray::Redirect(Box::new(p));
+    }
+    if let Ok(Some(p)) = ironrdp_pdu::rdp::server_redirection::decode_server_redirection(d) {
+        return Stray::Redirect(Box::new(p));
+    }
+    if let Ok(h) = ironrdp_core::decode::<ShareControlHeader>(d)
+        && let ShareControlPdu::Data(data) = h.share_control_pdu
+        && let ShareDataPdu::ServerSetErrorInfo(e) = data.share_data_pdu
+    {
+        use ironrdp_pdu::rdp::server_error_info::{ErrorInfo, ProtocolIndependentCode};
+        return Stray::ErrorInfo(match e.0 {
+            ErrorInfo::ProtocolIndependentCode(ProtocolIndependentCode::None) => None,
+            other => Some(other.description()),
+        });
+    }
+    // SEC_LICENSE_PKT (IronRDP ignores flagsHi): a licensing PDU, IronRDP's.
+    if flags & 0x0080 != 0 {
+        return Stray::Licensing;
+    }
+    // Auto-detect, heartbeat, multitransport (Basic Security Header): IronRDP's.
+    if flags_hi == 0 && flags & (0x1000 | 0x4000 | 0x0002) != 0 {
+        return Stray::Licensing;
+    }
+    let head: Vec<String> = d.iter().take(32).map(|b| format!("{b:02x}")).collect();
+    Stray::Other(format!("channel {}: {}", ctx.channel_id, head.join(" ")))
+}
+
 /// RDSTLS ([MS-RDPBCGR] 2.2.17): version 1.
 const VERSION_1: u16 = 0x0001;
 const TYPE_CAPABILITIES: u16 = 0x0001;
@@ -476,6 +531,73 @@ mod tests {
         assert!(decode_versioned_redirection(&[0x03, 0, 0, 4]).is_none());
     }
 
+    /// An MCS Send Data Indication on `channel` with `user` as user data.
+    fn sdi(channel: u16, user: Vec<u8>) -> Vec<u8> {
+        use ironrdp_pdu::mcs::{McsMessage, SendDataIndication};
+        use ironrdp_pdu::x224::X224;
+        ironrdp_core::encode_vec(&X224(McsMessage::SendDataIndication(SendDataIndication {
+            initiator_id: 1002,
+            channel_id: channel,
+            user_data: std::borrow::Cow::Owned(user),
+        })))
+        .unwrap()
+    }
+
+    #[test]
+    fn non_licensing_pdus_during_licensing_are_recognised() {
+        // A licensing PDU (SEC_LICENSE_PKT 0x0080, here with SEC_LICENSE_ENCRYPT_CS too): IronRDP's.
+        let license = sdi(
+            1003,
+            vec![0x80, 0x02, 0, 0, 0xFF, 0x03, 0x10, 0x00, 7, 0, 0, 0],
+        );
+        assert!(matches!(stray_during_licensing(&license), Stray::Licensing));
+        // A connect-time auto-detect request (SEC_AUTODETECT_REQ 0x1000): IronRDP's.
+        let autodetect = sdi(1004, vec![0x00, 0x10, 0, 0, 6, 0, 0, 0]);
+        assert!(matches!(
+            stray_during_licensing(&autodetect),
+            Stray::Licensing
+        ));
+        // Another handover, framed the FreeRDP way.
+        let redirect = versioned_frame(&gnome_like(cert_der()));
+        assert!(matches!(
+            stray_during_licensing(&redirect),
+            Stray::Redirect(_)
+        ));
+        // Set Error Info (Share Control Data PDU, pduType2 0x2F): 0 = no error, else named.
+        let error_info = |code: u32| {
+            let mut u = Vec::new();
+            u.extend_from_slice(&22u16.to_le_bytes()); // totalLength
+            u.extend_from_slice(&0x0017u16.to_le_bytes()); // Data PDU, version 1
+            u.extend_from_slice(&1002u16.to_le_bytes()); // pduSource
+            u.extend_from_slice(&0x0001_03EAu32.to_le_bytes()); // shareId
+            u.push(0); // pad1
+            u.push(1); // streamId
+            u.extend_from_slice(&4u16.to_le_bytes()); // uncompressedLength
+            u.push(0x2F); // pduType2: Set Error Info
+            u.push(0); // compressedType
+            u.extend_from_slice(&0u16.to_le_bytes()); // compressedLength
+            u.extend_from_slice(&code.to_le_bytes());
+            sdi(1003, u)
+        };
+        assert!(matches!(
+            stray_during_licensing(&error_info(0)),
+            Stray::ErrorInfo(None)
+        ));
+        match stray_during_licensing(&error_info(0x0000_0003)) {
+            Stray::ErrorInfo(Some(text)) => assert!(!text.is_empty()),
+            other => panic!("{other:?}"),
+        }
+        // Anything else: named with its first bytes.
+        match stray_during_licensing(&sdi(1003, vec![0x12, 0x00, 0x99, 0x00, 1, 2])) {
+            Stray::Other(s) => assert!(s.starts_with("channel 1003: 12 00 99 00"), "{s}"),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            stray_during_licensing(&[1, 2, 3]),
+            Stray::Licensing
+        ));
+    }
+
     #[test]
     fn hostile_redirection_bytes_never_panic() {
         let frame = versioned_frame(&gnome_like(cert_der()));
@@ -498,6 +620,7 @@ mod tests {
             if let Some(p) = decode_versioned_redirection(&m) {
                 let _ = handover(p);
             }
+            let _ = stray_during_licensing(&m);
         }
     }
 }
