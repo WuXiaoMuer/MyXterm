@@ -69,12 +69,23 @@
     document.head.appendChild(s);
   }
 
-  // Google Analytics keeps its cookies once set; on opt-out, remove them for this site.
+  // Google Analytics keeps its cookies once set; on opt-out, remove them for this site. Google sets them on the
+  // highest domain it may (myxterm.org, or e.g. myxterm.pages.dev on a preview), so try the host and every parent.
+  function cookieDomains() {
+    var out = [""];
+    var parts = window.location.hostname.split(".");
+    for (var i = 0; i < parts.length - 1; i++) {
+      var d = parts.slice(i).join(".");
+      out.push("; domain=" + d, "; domain=." + d);
+    }
+    return out;
+  }
+
   function clearCookies() {
     var names = document.cookie.split(";").map(function (c) { return c.split("=")[0].trim(); });
     names.forEach(function (n) {
       if (n === "_ga" || n.indexOf("_ga_") === 0) {
-        ["", "; domain=myxterm.org", "; domain=.myxterm.org"].forEach(function (d) {
+        cookieDomains().forEach(function (d) {
           document.cookie = n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + d;
         });
       }
