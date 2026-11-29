@@ -37,7 +37,7 @@ The signature proves who published the hashes, not that the binary is benign: we
 ## Apply (DES-002 §2.7)
 - **No auto-download, no auto-install by default.** Every download starts from a user action ("install automatically" is an opt-in setting).
 - Self-updating installs: macOS .app (DMG/ZIP), Windows per-user EXE/portable, AppImage if user-writable, and probably Homebrew cask and WinGet (**verify** that cask "updates itself" stanzas and WinGet's installed-version tracking tolerate self-update; keep the installed-version record correct).
-  Notify-only (exact command shown): DEB/RPM (compile-time marker), non-writable locations. Per-machine MSI: "Update now" runs the verified new MSI after quit (Decision 2). **Flatpak: checker compiled out**; Updates page says "Updates are delivered by Flatpak".
+  Notify-only (exact command shown): DEB/RPM (compile-time marker), non-writable locations. Per-machine MSI: "Update now" runs the verified new MSI after quit (Decision 2). **Flatpak: checker compiled out**; Updates page says "Updates are delivered by Flatpak". **Microsoft Store (MSIX, ADR-0012)**: the same binary detects its package identity at run time and never checks, downloads or swaps (start-up bookkeeping and the Windows helpers stand down too); Updates page and About say "Updates come from Microsoft Store".
 - macOS: detect App Translocation / read-only path → "Move MyXterm to Applications to enable updates". Test unsigned self-replacement against Gatekeeper and endpoint protection on a clean machine.
 - Windows: a small unelevated swap helper runs from the install dir after the main process exits. **Never elevation, services, scheduled tasks, launch agents or auto-start entries.** The updater exists only while the app runs.
 - Flow: download (resumable, rate shown, one-click limit) → verify SHA-256 + signature chain → stage → swap at quit. The indicator reads "1.3.0 ready, installs when you quit" until then.
@@ -102,7 +102,8 @@ mirror configured + unreachable → no public fallback · redirect outside allow
   never offered.
 - **Package kind**: the compile-time marker `MYXTERM_PACKAGE` wins when a build sets it (distro and Flatpak builds); the
   official release workflow builds one binary per OS and packs it several ways, so official builds are told apart by
-  location: `$APPIMAGE`, dpkg's database, `/usr/…`, `%ProgramFiles%` (MSI), the portable marker, a `.app` bundle.
+  location: `$APPIMAGE`, dpkg's database, `/usr/…`, `%ProgramFiles%` (MSI), the portable marker, a `.app` bundle. A Windows
+  package identity (or a path under `\WindowsApps\`) comes first of all: that copy is the Store's (ADR-0012).
 - **Swap**: journaled. Files: copy/hard-link the old one to a backup, then rename the new one over it (atomic). Folders
   (`.app`): atomic exchange (`renamex_np(RENAME_SWAP)` / `renameat2(RENAME_EXCHANGE)` through rustix, safe API), so the install
   path always holds one whole version. An uncommitted swap is always rolled back at the next start (never rolled forward).

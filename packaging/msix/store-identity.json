@@ -1,0 +1,6 @@
+{
+  "_comment": "Microsoft Store package identity (ADR-0012). The owner copies the three values from Partner Center > Apps and games > MyXterm > Product management > Product identity (docs/release/MICROSOFT_STORE.md, step 3). They are public (every Store package shows them). Until then the PLACEHOLDER values build a package that installs in CI but that Partner Center rejects; the release workflow warns.",
+  "IdentityName": "PLACEHOLDER.MyXterm",
+  "Publisher": "CN=PLACEHOLDER",
+  "PublisherDisplayName": "Pavel Stegnii"
+}

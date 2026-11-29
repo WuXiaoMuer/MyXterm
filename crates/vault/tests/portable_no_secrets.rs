@@ -33,6 +33,7 @@ fn a_saved_password_never_reaches_the_portable_data_folder() {
         os: Os::current(),
         exe: Some(stick.join("myxterm")),
         var: &|_| None,
+        package: None,
     });
     assert!(layout.is_portable());
     let root = layout.portable_root().expect("portable root").to_path_buf();

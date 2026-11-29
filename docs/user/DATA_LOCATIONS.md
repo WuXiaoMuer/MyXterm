@@ -4,7 +4,7 @@ MyXterm never writes a password to a file. Everything else lives in one folder p
 `data` folder next to the program. The About page and Settings › Security show which applies and the exact path;
 `myxterm --paths` prints it.
 
-## Installed (the .msi, .deb, .rpm, AppImage, .dmg, and the macOS .zip)
+## Installed (the .msi, Microsoft Store, .deb, .rpm, AppImage, .dmg, and the macOS .zip)
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -16,6 +16,21 @@ MyXterm never writes a password to a file. Everything else lives in one folder p
 
 Uninstalling never removes these. To remove your settings as well, delete the first and third folders and the
 `org.myxterm.MyXterm` entries in your keychain after uninstalling.
+
+## Microsoft Store (Windows)
+
+The Store version uses exactly the Windows folders in the table above: the real `%APPDATA%\MyXterm` and
+`%LOCALAPPDATA%\MyXterm`, the same ones as the .msi and an unpacked zip without the portable marker. So:
+
+- Switching between the Store version and the .msi keeps your sessions and settings; both see the same files.
+- **Uninstalling the Store version keeps your data**, like the .msi. Remove it by hand as described above if you want to.
+- Store apps normally write into a private copy (`%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming\…`) that
+  Windows deletes on uninstall. MyXterm's package turns that redirection off for files (ADR-0012), so nothing of
+  MyXterm's is kept there. The release workflow checks this on every build: a test file written by the installed
+  package appears in the real folders, not in `LocalCache`, and stays after uninstall.
+- Saved passwords: Windows Credential Manager, as for every Windows build (`org.myxterm.MyXterm/…` entries).
+- Portable mode does not exist in the Store version: a `MyXterm.portable` file is ignored.
+- `myxterm --paths` in a terminal prints the folders and `package: <the Store package name>`.
 
 ## Portable (the Windows .zip and the Linux .tar.gz)
 

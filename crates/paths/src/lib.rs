@@ -16,6 +16,12 @@
 //! read from or written to the profile directories above. The marker's contents are ignored. A `data/` folder on its
 //! own does **not** turn portable mode on: a stray folder next to an installed binary must never redirect its data.
 //!
+//! **Microsoft Store (MSIX)** (ADR-0012): always the installed layout above, whatever is next to the executable. The
+//! package's folder is read-only and Microsoft-signed, so a marker can't be there by accident, and portable mode makes
+//! no sense for a Store install; a marker is ignored even if one appears. The package turns off MSIX's file-system
+//! write virtualization (`desktop6:FileSystemWriteVirtualization`), so `%APPDATA%\MyXterm` is the real per-user folder,
+//! shared with the MSI and zip builds and kept when the app is uninstalled (docs/user/DATA_LOCATIONS.md).
+//!
 //! If the portable `data/` folder can't be created or written (read-only medium, no permission), the layout stays
 //! portable and is marked read-only ([`Layout::read_only`]): the app shows why, loads what is there, and refuses to
 //! save. It never falls back to the profile directories.
@@ -71,6 +77,8 @@ pub struct Probe<'a> {
     /// The running executable (`std::env::current_exe`); `None` = unknown, never portable.
     pub exe: Option<PathBuf>,
     pub var: &'a dyn Fn(&str) -> Option<OsString>,
+    /// The Windows package (MSIX) this process runs from: its full name; `None` = not packaged.
+    pub package: Option<String>,
 }
 
 impl Probe<'static> {
@@ -80,6 +88,7 @@ impl Probe<'static> {
             os: Os::current(),
             exe: std::env::current_exe().ok(),
             var: &|k| std::env::var_os(k),
+            package: myxterm_package_identity::current().map(|p| p.full_name.clone()),
         }
     }
 }
@@ -89,6 +98,7 @@ impl Probe<'static> {
 pub struct Layout {
     mode: Mode,
     read_only: Option<String>,
+    package: Option<String>,
     home: Option<PathBuf>,
     config: Option<PathBuf>,
     logs: Option<PathBuf>,
@@ -107,7 +117,12 @@ impl Layout {
             Os::Mac | Os::Linux => var("HOME"),
         }
         .map(PathBuf::from);
-        let exe_dir = p.exe.as_deref().and_then(Path::parent);
+        // Inside a package the marker is never looked for (ADR-0012).
+        let exe_dir = p
+            .exe
+            .as_deref()
+            .and_then(Path::parent)
+            .filter(|_| p.package.is_none());
         if let Some(dir) = exe_dir.filter(|d| d.join(MARKER).is_file()) {
             let root = dir.join(DATA);
             let read_only = check_writable(&root).err().map(|e| {
@@ -118,6 +133,7 @@ impl Layout {
             });
             return Layout {
                 read_only,
+                package: None,
                 home,
                 config: Some(root.join("config")),
                 logs: Some(root.join("logs")),
@@ -153,6 +169,7 @@ impl Layout {
         Layout {
             mode: Mode::Installed,
             read_only: None,
+            package: p.package.clone(),
             logs: config.as_ref().map(|c| c.join("logs")),
             vault: config.as_ref().map(|c| c.join("vault")),
             known_hosts: None,
@@ -168,6 +185,11 @@ impl Layout {
 
     pub fn is_portable(&self) -> bool {
         matches!(self.mode, Mode::Portable { .. })
+    }
+
+    /// The Windows package (MSIX, Microsoft Store) this process runs from, by full name; `None` = not packaged.
+    pub fn package(&self) -> Option<&str> {
+        self.package.as_deref()
     }
 
     /// `<exe dir>/data` in portable mode.
@@ -228,6 +250,7 @@ impl Layout {
     /// One line for About and the status bar: "Portable: <data dir>" or "Installed".
     pub fn summary(&self) -> String {
         match (&self.mode, &self.read_only) {
+            (Mode::Installed, _) if self.package.is_some() => "Installed (Microsoft Store)".into(),
             (Mode::Installed, _) => "Installed".into(),
             (Mode::Portable { root }, None) => format!("Portable: {}", root.display()),
             (Mode::Portable { root }, Some(_)) => {
@@ -285,6 +308,11 @@ pub fn known_hosts_override() -> Option<PathBuf> {
     layout().known_hosts().map(Path::to_path_buf)
 }
 
+/// [`Layout::package`] of this process.
+pub fn package() -> Option<String> {
+    layout().package().map(str::to_owned)
+}
+
 /// [`Layout::is_portable`] of this process.
 pub fn is_portable() -> bool {
     layout().is_portable()
@@ -308,10 +336,20 @@ mod tests {
     }
 
     fn resolve(os: Os, exe: Option<&Path>, vars: &HashMap<String, OsString>) -> Layout {
+        resolve_in(os, exe, vars, None)
+    }
+
+    fn resolve_in(
+        os: Os,
+        exe: Option<&Path>,
+        vars: &HashMap<String, OsString>,
+        package: Option<&str>,
+    ) -> Layout {
         Layout::resolve(&Probe {
             os,
             exe: exe.map(Path::to_path_buf),
             var: &|k| vars.get(k).cloned(),
+            package: package.map(str::to_owned),
         })
     }
 
@@ -522,6 +560,39 @@ mod tests {
         }
         assert!(l.is_portable());
         assert!(l.read_only().is_some());
+    }
+
+    /// ADR-0012: inside an MSIX package the marker next to the exe is ignored (no `data/` is created either), the
+    /// profile folders are used, and the layout says it is the Store install.
+    #[test]
+    fn a_package_ignores_the_portable_marker() {
+        let (_t, exe) = folder("WindowsApps/Example.MyXterm_1.0.0.0_x64__abc", true);
+        let dir = exe.parent().expect("dir");
+        let vars = env(&[
+            ("HOME", "/home/u"),
+            ("USERPROFILE", "/home/u"),
+            ("XDG_CONFIG_HOME", "/home/u/cfg"),
+        ]);
+        let full = "Example.MyXterm_1.0.0.0_x64__abc";
+        for os in [Os::Mac, Os::Windows, Os::Linux] {
+            let l = resolve_in(os, Some(&exe), &vars, Some(full));
+            assert_eq!(l.mode(), &Mode::Installed, "{os:?}");
+            assert!(!l.is_portable());
+            assert_eq!(l.read_only(), None);
+            assert_eq!(l.known_hosts(), None, "OpenSSH's own file, as installed");
+            assert_eq!(l.package(), Some(full));
+            assert_eq!(l.summary(), "Installed (Microsoft Store)");
+            assert!(
+                !l.config_dir().is_some_and(|c| c.starts_with(dir)),
+                "{os:?}: {:?}",
+                l.config_dir()
+            );
+        }
+        assert!(!dir.join(DATA).exists(), "no data/ beside a packaged exe");
+        // The same folder without a package identity is portable (the marker is real).
+        let unpackaged = resolve(Os::current(), Some(&exe), &vars);
+        assert!(unpackaged.is_portable());
+        assert_eq!(unpackaged.package(), None);
     }
 
     #[test]

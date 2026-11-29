@@ -23,6 +23,8 @@ update-checker = ["myxterm-update/checker"]
 myxterm-terminal = { path = "../../crates/terminal" }
 myxterm-sessions = { path = "../../crates/sessions" }
 myxterm-paths = { path = "../../crates/paths" }
+# Microsoft Store package identity (ADR-0012): the self-check's package folder. The OS calls live in that crate.
+myxterm-package-identity = { path = "../../crates/package-identity" }
 myxterm-files = { path = "../../crates/files" }
 myxterm-vault = { path = "../../crates/vault" }
 myxterm-tunnels = { path = "../../crates/tunnels" }

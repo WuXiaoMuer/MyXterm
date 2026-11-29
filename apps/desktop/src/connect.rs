@@ -300,7 +300,7 @@ const FAIL_CLOSED: &str = if cfg!(windows) {
 /// still exist (not replaced by an update: Linux reports `... (deleted)`), and use only characters that mean nothing
 /// to any shell inside quotes: letters, digits, space and `/ . _ - + , : @`. It is single-quoted on Unix and
 /// double-quoted on Windows (`\` allowed there; `%` and `"` refused, since cmd.exe would expand `%NAME%`).
-fn quote_program(exe: &std::path::Path) -> Result<String, String> {
+pub(crate) fn quote_program(exe: &std::path::Path) -> Result<String, String> {
     let unusable = |why: &str| {
         format!("MyXterm's program path {why}; use the built-in SSH engine for proxies")
     };

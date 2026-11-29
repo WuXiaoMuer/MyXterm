@@ -28,6 +28,7 @@ mod remote_desktop;
 mod run_on;
 mod run_on_view;
 mod secure_input;
+mod self_check;
 mod session_editor;
 mod session_log;
 mod session_tree;
@@ -316,6 +317,11 @@ fn main() {
         if let Some(why) = l.read_only() {
             println!("read-only: {why}");
         }
+        println!("package: {}", l.package().unwrap_or("-"));
+        println!(
+            "exe: {}",
+            std::env::current_exe().map_or_else(|_| "-".into(), |p| p.display().to_string())
+        );
         println!("config: {}", show(l.config_dir()));
         println!("logs: {}", show(l.logs_dir()));
         println!("cache: {}", show(l.cache_dir()));
@@ -327,6 +333,11 @@ fn main() {
             )
         );
         return;
+    }
+    // Launch diagnostic (ADR-0012): helper paths, data folders, Credential Manager; the MSIX job runs it in the package.
+    if std::env::args().nth(1).as_deref() == Some("--self-check") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(self_check::main(&args));
     }
     // The Windows update helpers (UPD-002): a checked copy of an executable, run after the app exited. No window.
     // Windows only, and each checks that its job lies inside this install's updates folder.
