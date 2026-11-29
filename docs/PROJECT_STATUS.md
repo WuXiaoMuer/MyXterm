@@ -24,10 +24,10 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 94 | 45 | 1 | 48 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| P1 | 67 | 59 | 0 | 7 | 1 | 0 | 0 | 0 | 1.5 % | 0.0 % |
+| P0 | 94 | 40 | 1 | 53 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
+| P1 | 67 | 58 | 0 | 8 | 1 | 0 | 0 | 0 | 1.5 % | 0.0 % |
 | P2 | 39 | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| **All** | 200 | 142 | 1 | 56 | 1 | 0 | 0 | 0 | 0.5 % | 0.0 % |
+| **All** | 200 | 136 | 1 | 62 | 1 | 0 | 0 | 0 | 0.5 % | 0.0 % |
 
 Verified per area: ai 0/1 · app 0/22 · appliances 0/1 · automation 0/7 · editor 0/4 · enterprise 0/8 · files 0/15 · incident 0/1 · monitoring 0/1 · protocols 0/12 · release 0/2 · safety 0/4 · search 0/1 · serial 0/2 · servers 0/2 · sessions 0/28 · sftp 0/1 · ssh 0/30 · terminal 0/40 · toolbox 0/6 · tunnels 0/3 · update 0/2 · vault 0/6 · workspaces 0/1.
 P0 delivery waves: wave 1: 0/32 verified · wave 2: 0/57 verified · wave 3: 0/5 verified.
@@ -37,7 +37,7 @@ Verified features applicable per platform: macOS 0 · Windows 0 · Linux 0.
 
 | Total | Not implemented | Implemented | Passing | Failing | Not testable |
 |---|---|---|---|---|---|
-| 59 | 59 | 0 | 0 | 0 | 0 |
+| 60 | 59 | 0 | 1 | 0 | 0 |
 
 ### Defects (from `docs/bugs.toml`)
 
