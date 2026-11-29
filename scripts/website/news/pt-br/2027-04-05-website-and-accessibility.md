@@ -2,19 +2,19 @@
 title: O site e a acessibilidade no app e no site
 slug: website-and-accessibility
 publish: 2027-04-05
-summary: Como o myxterm.org é feito (estático, sem rastreadores, CSP rígida) e o que o MyXterm já faz por quem usa o teclado e pelo contraste, incluindo o que falta.
+summary: Como o myxterm.org é feito (estático, CSP rígida, Google Analytics) e o que o MyXterm já faz por quem usa o teclado e pelo contraste, incluindo o que falta.
 image: assets/crops/hosts-theme-high-contrast.png
 image_alt: Cartões de hosts no tema de alto contraste com marcas de ambiente.
 image_full: assets/shots1120/hosts-high-contrast.png
 image_caption: Cartões de hosts no tema High contrast. Dados de demonstração sintéticos.
-source: 150d34360d7f
+source: fd2ac5ffeb20
 ---
 
-Este site entrou no ar em 28 de novembro de 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Ele segue as regras do app: nada escondido, nada rastreado, nada afirmado que não esteja no repositório.
+Este site entrou no ar em 28 de novembro de 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Ele segue as regras do app: nada escondido, nada afirmado que não esteja no repositório.
 
 ## Como o site é feito
 
-O site é HTML e CSS simples no Cloudflare Pages, com alguns scripts pequenos nossos: um preenche os botões de download a partir da API do GitHub Releases, outro abre as capturas de tela em um visualizador, e um terceiro pergunta antes de carregar o Google Analytics. Não há fontes web nem frameworks. Até você aceitar a análise de visitas, o site não grava cookies, e a única requisição a outro site é a lista de releases de `api.github.com` nas páginas de download e de releases. Os cabeçalhos de resposta definem uma Content Security Policy rígida (`default-src 'none'`; scripts, estilos e imagens deste site, mais o script de análise do Google depois que você aceita). A [página de privacidade](/privacy) diz exatamente isso.
+O site é HTML e CSS simples no Cloudflare Pages, com alguns scripts pequenos nossos: um preenche os botões de download a partir da API do GitHub Releases, outro abre as capturas de tela em um visualizador, e um terceiro carrega o Google Analytics. Não há fontes web nem frameworks. O Google Tag Manager e o Google Analytics contam as visitas em todas as páginas, com cookies, a menos que você desative na [página de privacidade](/privacy#analytics) ou que o seu navegador envie Global Privacy Control; os recursos de publicidade ficam desligados. A única outra requisição a outro site é a lista de releases de `api.github.com` nas páginas de download e de releases. Os cabeçalhos de resposta definem uma Content Security Policy rígida (`default-src 'none'`; scripts, estilos e imagens deste site mais os scripts de tags e de análise do Google, sem scripts inline). A página de privacidade diz exatamente isso.
 
 Algumas regras mantêm o site honesto ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 

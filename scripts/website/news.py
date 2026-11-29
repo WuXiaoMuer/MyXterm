@@ -505,6 +505,8 @@ def render_post(post, published, all_slugs, chrome, lang=None, versions=None, lo
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>{t} · {esc(S["news_title_suffix"])}</title>
   <meta name="description" content="{s}">
   <meta name="color-scheme" content="dark light">

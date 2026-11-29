@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Аналог Royal TS для SSH і SFTP | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Безкоштовний аналог Royal TS і Royal TSX з відкритим кодом для роботи з SSH і SFTP на Mac, Linux і Windows: що вміє, чого бракує, плани імпорту.">
   <meta name="color-scheme" content="dark light">
@@ -41,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Альтернативи", "item": "https://myxterm.org/uk/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Аналог Royal TS", "item": "https://myxterm.org/uk/royal-ts-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Чи замінює MyXterm Royal TS?", "acceptedAnswer": {"@type": "Answer", "text": "Лише для роботи з терміналами й файлами. MyXterm зберігає сесії RDP і VNC у тому самому дереві, але відкриває їх у системному клієнті, і в ньому немає типів підключень для керування Windows і спільного доступу для команди. Для SSH, SFTP, Telnet і serial це безкоштовний варіант."}}, {"@type": "Question", "name": "Чи може MyXterm імпортувати документи Royal TS?", "acceptedAnswer": {"@type": "Answer", "text": "Поки ні. Імпорт з Royal TS заплановано; він імпортуватиме підключення й назви облікових даних, ніколи паролі. Імпорт SSH config, MobaXterm, PuTTY і SecureCRT працює вже сьогодні."}}, {"@type": "Question", "name": "Чи є безкоштовна альтернатива Royal TSX на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Для SSH і SFTP MyXterm безкоштовний на macOS без обмеження кількості підключень. Royal TSX має безкоштовний режим Lite з обмеженням у 10 підключень, 10 облікових даних і 1 документ."}}, {"@type": "Question", "name": "Чи працює MyXterm у Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Так. MyXterm збирається для Linux у CI, але на робочому столі Linux його ще не перевіряли вручну. Він на стадії пре-альфа."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
@@ -197,7 +199,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Royal TS, Royal TSX, Royal Server і Royal Apps&nbsp;— товарні знаки їхніх власників; MyXterm не пов’язаний із ними, не схвалений і не спонсорований жодним із них. Їх згадано лише для опису сумісності й відмінностей.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>

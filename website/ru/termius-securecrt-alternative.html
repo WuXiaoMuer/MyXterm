@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Аналог Termius и SecureCRT с открытым кодом | MyXterm</title>
   <meta data-i18n="fact" name="description" content="MyXterm, бесплатный SSH-менеджер с открытым кодом, рядом с Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY и Tabby. С датами и источниками.">
   <meta name="color-scheme" content="dark light">
@@ -41,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Аналог Termius, SecureCRT и Royal TS", "item": "https://myxterm.org/ru/termius-securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "MyXterm — бесплатная альтернатива Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Для SSH и SFTP на компьютере — да: MyXterm бесплатен для всех под Apache-2.0, без аккаунта и без платного тарифа. У него нет мобильных приложений и синхронизации устройств, и он находится в стадии пре-альфа, поэтому Termius сегодня более готовый продукт."}}, {"@type": "Question", "name": "Может ли MyXterm импортировать мои сессии SecureCRT или PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Он импортирует сессии SecureCRT из XML-экспорта или папки Config, а сессии PuTTY — из экспорта .reg или папки ~/.putty/sessions, вместе с папками. Сохранённые пароли никогда не читаются: секреты вы добавляете заново, и они попадают в хранилище ключей ОС."}}, {"@type": "Question", "name": "Заменяет ли MyXterm Royal TS или Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Пока нет, если основная работа — удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
@@ -194,7 +196,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/ru/privacy">конфиденциальность</a>, <button type="button" class="linkish" data-analytics-settings>настройки аналитики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

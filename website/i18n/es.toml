@@ -1042,11 +1042,11 @@ pages = ["index", "download", "download-windows", "download-macos", "download-li
 src = '''© 2026 Pavel Stegnii and MyXterm contributors · Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 tgt = '''© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 
-[segments.1a2ba20b1d11]
+[segments.4ed65ff3a404]
 pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
-src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button class="linkish">analytics settings</button>).'''
-tgt = '''MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/privacy">privacidad</a>, <button class="linkish">ajustes de analítica</button>).'''
+src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.'''
+tgt = '''MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.'''
 
 [segments.dd9f28597d0b]
 pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
@@ -4278,39 +4278,39 @@ pages = ["privacy"]
 src = "Privacy | MyXterm"
 tgt = "Privacidad | MyXterm"
 
-[segments.2e5c18ad5514]
+[segments.c656d532c532]
 pages = ["privacy"]
 fact = true
-src = "MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list."
-tgt = "MyXterm no tiene telemetría ni cuentas. El sitio usa Google Analytics solo si se acepta; si no, no instala cookies y solo consulta a GitHub las versiones."
+src = "MyXterm has no telemetry and no account. The website uses Google Analytics, which sets cookies; you can opt out, and Global Privacy Control is honoured."
+tgt = "MyXterm no tiene telemetría ni cuentas. El sitio usa Google Analytics, que instala cookies; se puede desactivar y se respeta Global Privacy Control."
 
 [segments.54a57c3147c4]
 pages = ["privacy"]
 src = "Privacy"
 tgt = "Privacidad"
 
-[segments.3b7bbe6eae0b]
+[segments.c8ea79a1bab5]
 pages = ["privacy"]
 fact = true
-src = "Short version: the MyXterm app has no telemetry and no account. This website uses Google Analytics only if you accept it; until then it sets no cookies and loads nothing from other sites."
-tgt = "En resumen: la aplicación MyXterm no tiene telemetría ni cuentas. Este sitio web usa Google Analytics solo si se acepta; hasta entonces no instala cookies ni carga nada de otros sitios."
+src = "Short version: the MyXterm app has no telemetry and no account. This website uses Google Tag Manager and Google Analytics to count visits, with cookies. You can opt out below, and the site honours Global Privacy Control."
+tgt = "En resumen: la aplicación MyXterm no tiene telemetría ni cuentas. Este sitio web usa Google Tag Manager y Google Analytics para contar las visitas, con cookies. Se puede desactivar más abajo, y el sitio respeta Global Privacy Control."
 
 [segments.60b896e5173a]
 pages = ["privacy"]
 src = "This website"
 tgt = "Este sitio web"
 
-[segments.b1fadc88a3a9]
+[segments.32f6c82b5c89]
 pages = ["privacy"]
 fact = true
-src = "<strong>Nothing from other sites until you choose.</strong> Every page, stylesheet, image and script is served from <code>myxterm.org</code> itself. The only exceptions are the GitHub release list (below) and Google Analytics, which loads only after you press Accept."
-tgt = "<strong>Nada de otros sitios hasta que se elija.</strong> Todas las páginas, hojas de estilo, imágenes y scripts se sirven desde el propio <code>myxterm.org</code>. Las únicas excepciones son la lista de versiones de GitHub (más abajo) y Google Analytics, que solo se carga después de pulsar Aceptar."
+src = '''<strong>What comes from other sites.</strong> Every page, stylesheet, image and script is served from <code>myxterm.org</code> itself, except Google's scripts (see <a href="#analytics">Google Analytics</a>) and the GitHub release list (below).'''
+tgt = '''<strong>Qué llega de otros sitios.</strong> Todas las páginas, hojas de estilo, imágenes y scripts se sirven desde el propio <code>myxterm.org</code>, salvo los scripts de Google (véase <a href="#analytics">Google Analytics</a>) y la lista de versiones de GitHub (más abajo).'''
 
-[segments.e435d2bf83a0]
+[segments.0e57f4075bb9]
 pages = ["privacy"]
 fact = true
-src = '''<strong>Apart from Google Analytics (only if you accept it), the only third-party request</strong> is made by your browser on the <a href="/download">download</a> page, the download pages for <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> and <a href="/download-linux">Linux</a>, and the <a href="/releases">releases</a> page: it asks <code>api.github.com</code> for the public list of MyXterm releases. GitHub receives that request like any other (your IP address and browser details); no cookies and no referrer are sent with it. GitHub's handling of it is covered by the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.'''
-tgt = '''<strong>Aparte de Google Analytics (solo si se acepta), la única petición a terceros</strong> la hace el navegador en la página de <a href="/download">descarga</a>, en las páginas de descarga para <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> y <a href="/download-linux">Linux</a>, y en la página de <a href="/releases">versiones</a>: consulta a <code>api.github.com</code> la lista pública de versiones de MyXterm. GitHub recibe esa petición como cualquier otra (la dirección IP y los datos del navegador); no se envían cookies ni referente. El tratamiento que hace GitHub se rige por la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">declaración de privacidad de GitHub</a>.'''
+src = '''<strong>Apart from Google Tag Manager and Google Analytics, the only third-party request</strong> is made by your browser on the <a href="/download">download</a> page, the download pages for <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> and <a href="/download-linux">Linux</a>, and the <a href="/releases">releases</a> page: it asks <code>api.github.com</code> for the public list of MyXterm releases. GitHub receives that request like any other (your IP address and browser details); no cookies and no referrer are sent with it. GitHub's handling of it is covered by the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.'''
+tgt = '''<strong>Aparte de Google Tag Manager y Google Analytics, la única petición a terceros</strong> la hace el navegador en la página de <a href="/download">descarga</a>, en las páginas de descarga para <a href="/download-windows">Windows</a>, <a href="/download-macos">macOS</a> y <a href="/download-linux">Linux</a>, y en la página de <a href="/releases">versiones</a>: consulta a <code>api.github.com</code> la lista pública de versiones de MyXterm. GitHub recibe esa petición como cualquier otra (la dirección IP y los datos del navegador); no se envían cookies ni referente. El tratamiento que hace GitHub se rige por la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">declaración de privacidad de GitHub</a>.'''
 
 [segments.0fe3335b7e90]
 pages = ["privacy"]
@@ -4318,11 +4318,11 @@ fact = true
 src = "Those pages keep the release list in your browser's <code>sessionStorage</code> for 10 minutes, so reloading doesn't ask GitHub again. It never leaves your browser and is gone when you close the tab."
 tgt = "Esas páginas guardan la lista de versiones en el <code>sessionStorage</code> del navegador durante 10 minutos, para que al recargar no se vuelva a consultar a GitHub. Nunca sale del navegador y desaparece al cerrar la pestaña."
 
-[segments.f302a84bd72d]
+[segments.33ca4e875bc9]
 pages = ["privacy"]
 fact = true
-src = "The site is hosted on Cloudflare Pages. Like any web host, Cloudflare processes the requests needed to serve the pages (for example IP address and requested URL). Apart from the optional Google Analytics below, MyXterm adds no analytics."
-tgt = "El sitio está alojado en Cloudflare Pages. Como cualquier alojamiento web, Cloudflare procesa las peticiones necesarias para servir las páginas (por ejemplo, la dirección IP y la URL solicitada). Aparte del Google Analytics opcional descrito más abajo, MyXterm no añade analítica."
+src = "The site is hosted on Cloudflare Pages. Like any web host, Cloudflare processes the requests needed to serve the pages (for example IP address and requested URL). Apart from Google Analytics (below), MyXterm adds no analytics."
+tgt = "El sitio está alojado en Cloudflare Pages. Como cualquier alojamiento web, Cloudflare procesa las peticiones necesarias para servir las páginas (por ejemplo, la dirección IP y la URL solicitada). Aparte de Google Analytics (más abajo), MyXterm no añade analítica."
 
 [segments.83362c6d2bd5]
 pages = ["privacy"]
@@ -4330,22 +4330,28 @@ fact = true
 src = "Links to GitHub (source, issues, discussions, release files) take you to github.com, where GitHub's own policies apply."
 tgt = "Los enlaces a GitHub (código fuente, incidencias, discusiones, archivos de versiones) llevan a github.com, donde se aplican las políticas propias de GitHub."
 
-[segments.4f4fd76dd817]
+[segments.a64976f1c471]
 pages = ["privacy"]
-src = "Google Analytics (optional)"
-tgt = "Google Analytics (opcional)"
+src = "Google Analytics"
+tgt = "Google Analytics"
 
-[segments.644bee78da35]
+[segments.f3a89ff862ee]
 pages = ["privacy"]
 fact = true
-src = "On your first visit a banner asks whether this site may use Google Analytics. <strong>Until you press Accept, nothing is requested from Google and no cookie is set.</strong> If your browser sends Global Privacy Control, the site treats it as Decline and doesn't ask."
-tgt = "En la primera visita, un aviso pregunta si este sitio puede usar Google Analytics. <strong>Hasta pulsar Aceptar, no se pide nada a Google ni se instala ninguna cookie.</strong> Si el navegador envía Global Privacy Control, el sitio lo trata como Rechazar y no pregunta."
+src = "Every page loads Google Tag Manager (container <code>GTM-TGWDWL9G</code>) and Google Analytics (property <code>G-H48F0XMTFN</code>) from <code>googletagmanager.com</code>. There is no consent banner: measuring starts when a page loads, unless you have opted out or your browser sends Global Privacy Control."
+tgt = "Todas las páginas cargan Google Tag Manager (contenedor <code>GTM-TGWDWL9G</code>) y Google Analytics (propiedad <code>G-H48F0XMTFN</code>) desde <code>googletagmanager.com</code>. No hay aviso de consentimiento: la medición empieza al cargar una página, salvo que se haya desactivado o que el navegador envíe Global Privacy Control."
 
-[segments.f6a745da4b4e]
+[segments.bd99fd5a78c5]
 pages = ["privacy"]
 fact = true
-src = "If you accept, your browser loads Google's script from <code>googletagmanager.com</code> and sends page views to Google Analytics: the page address, the referring page, your browser and device type, screen size, language and approximate location derived from your IP address. Google Analytics sets first-party cookies (<code>_ga</code>, <code>_ga_*</code>) to tell repeat visits apart. Google signals and ad personalisation are turned off."
-tgt = "Si se acepta, el navegador carga el script de Google desde <code>googletagmanager.com</code> y envía las páginas vistas a Google Analytics: la dirección de la página, la página de referencia, el tipo de navegador y de dispositivo, el tamaño de pantalla, el idioma y la ubicación aproximada derivada de la dirección IP. Google Analytics instala cookies propias (<code>_ga</code>, <code>_ga_*</code>) para distinguir las visitas repetidas. Google Signals y la personalización de anuncios están desactivadas."
+src = "Google Analytics sends page views to Google: the page address, the referring page, your browser and device type, screen size, language, and an approximate location that Google derives from your IP address. Google states that Google Analytics 4 does not log or store IP addresses. It sets first-party cookies (<code>_ga</code>, <code>_ga_*</code>) to tell repeat visits apart."
+tgt = "Google Analytics envía las páginas vistas a Google: la dirección de la página, la página de referencia, el tipo de navegador y de dispositivo, el tamaño de pantalla, el idioma y una ubicación aproximada que Google deriva de la dirección IP. Según Google, Google Analytics 4 no registra ni almacena direcciones IP. Instala cookies propias (<code>_ga</code>, <code>_ga_*</code>) para distinguir las visitas repetidas."
+
+[segments.e21ae49365f0]
+pages = ["privacy"]
+fact = true
+src = "Advertising features are off: Google signals and ad personalisation are disabled, every advertising consent signal (ad storage, ad user data, ad personalisation) is denied and ad data redaction is on."
+tgt = "Las funciones publicitarias están desactivadas: Google Signals y la personalización de anuncios están desactivadas, todas las señales de consentimiento publicitario (almacenamiento de anuncios, datos de usuario para anuncios, personalización de anuncios) están denegadas y la ocultación de datos publicitarios (ad data redaction) está activada."
 
 [segments.54e08e447e77]
 pages = ["privacy"]
@@ -4353,11 +4359,11 @@ fact = true
 src = '''We use the reports only to see which pages are read and how visitors find the site. Google processes the data under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and keeps it for the retention period set in Google Analytics.'''
 tgt = '''Usamos los informes solo para ver qué páginas se leen y cómo llegan los visitantes al sitio. Google trata los datos según la <a href="https://policies.google.com/privacy">Política de Privacidad de Google</a> y los conserva durante el periodo de retención configurado en Google Analytics.'''
 
-[segments.8581d864c72a]
+[segments.04a8d62e0f92]
 pages = ["privacy"]
 fact = true
-src = '''Your choice is kept in your browser's localStorage, not in a cookie. Change it any time with <button class="linkish">analytics settings</button>; choosing Decline removes the Google Analytics cookies for this site.'''
-tgt = '''La elección se guarda en el localStorage del navegador, no en una cookie. Se puede cambiar en cualquier momento en <button class="linkish">ajustes de analítica</button>; elegir Rechazar elimina las cookies de Google Analytics de este sitio.'''
+src = "<strong>Opting out.</strong> Use the button below. Your choice is kept in your browser's localStorage, not in a cookie, and applies to every page of this site in this browser. Opting out removes the Google Analytics cookies for this site; after that Google Analytics is not loaded, sets no cookie and sends no page views. The Google Tag Manager script still loads, with analytics storage denied, so Google receives that request like any web request (your IP address and browser details). If your browser sends Global Privacy Control, the site treats it as an opt-out. Blocking scripts from <code>googletagmanager.com</code> in your browser stops both."
+tgt = "<strong>Desactivar la analítica.</strong> Basta con usar el botón de abajo. La elección se guarda en el localStorage del navegador, no en una cookie, y vale para todas las páginas de este sitio en ese navegador. Al desactivarla se eliminan las cookies de Google Analytics de este sitio; a partir de entonces Google Analytics no se carga, no instala cookies y no envía páginas vistas. El script de Google Tag Manager se sigue cargando, con el almacenamiento de analítica denegado, así que Google recibe esa petición como cualquier petición web (la dirección IP y los datos del navegador). Si el navegador envía Global Privacy Control, el sitio lo trata como una desactivación. Bloquear en el navegador los scripts de <code>googletagmanager.com</code> detiene ambos."
 
 [segments.f41055765677]
 pages = ["privacy"]
@@ -12722,32 +12728,32 @@ name = "os_detected"
 src = "Matches the system you are browsing from."
 tgt = "Coincide con el sistema desde el que se navega."
 
-[segments.36f88a48402a]
+[segments.2ebea27899d3]
 pages = ["scripts"]
-name = "consent_label"
-src = "Analytics consent"
-tgt = "Consentimiento de analítica"
+name = "analytics_on"
+src = "Google Analytics is on in this browser."
+tgt = "Google Analytics está activado en este navegador."
 
-[segments.696425229c56]
+[segments.c950e19224ce]
 pages = ["scripts"]
-name = "consent_text"
-src = "May this site use Google Analytics to count visits? It sets cookies and sends page views to Google. Nothing is loaded unless you accept."
-tgt = "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte."
+name = "analytics_off"
+src = "You have opted out: Google Analytics is off in this browser."
+tgt = "La analítica está desactivada: Google Analytics no se ejecuta en este navegador."
 
-[segments.663a3a54f312]
+[segments.3aba6ae5a802]
 pages = ["scripts"]
-name = "consent_privacy"
-src = "Privacy"
-tgt = "Privacidad"
+name = "analytics_gpc"
+src = "Your browser sends Global Privacy Control, so Google Analytics is off."
+tgt = "El navegador envía Global Privacy Control, así que Google Analytics está desactivado."
 
-[segments.8432e9e23745]
+[segments.bf5680c7dc76]
 pages = ["scripts"]
-name = "consent_accept"
-src = "Accept"
-tgt = "Aceptar"
+name = "analytics_opt_out"
+src = "Opt out of analytics"
+tgt = "Desactivar la analítica"
 
-[segments.5bf87965f180]
+[segments.b0a73a8a0a14]
 pages = ["scripts"]
-name = "consent_decline"
-src = "Decline"
-tgt = "Rechazar"
+name = "analytics_opt_in"
+src = "Turn analytics back on"
+tgt = "Volver a activar la analítica"
