@@ -1,6 +1,6 @@
 # RDP tab: clipboard for text and files (PROTO-003 follow-up) — design proposal
 
-Status: **text implemented** (2026-11-29) after review RDP_CLIPBOARD_R1 (go with changes); **files not built yet** (R1 B1, B5, B8–B12 apply). Where this proposal and R1 differ, R1 wins: local text is served on demand (NeedText), never cut, never echoed back; remote text reaches the OS clipboard only within 3 s of input in a focused pane; PROD gets text only on paste, multi-line needs a second press; Off registers no channel. Owner request 2026-11-29: copy/paste
+Status: **text implemented** (2026-11-29) after review RDP_CLIPBOARD_R1 (go with changes); **files implemented** the same day per R1 B1–B5, B8–B12 (folders not yet; hard-link finishing needs a file system with hard links, so FAT/exFAT targets fail visibly). Where this proposal and R1 differ, R1 wins: local text is served on demand (NeedText), never cut, never echoed back; remote text reaches the OS clipboard only within 3 s of input in a focused pane; PROD gets text only on paste, multi-line needs a second press; Off registers no channel. Owner request 2026-11-29: copy/paste
 doesn't work in the RDP tab; do text and files.
 
 ## 1. Goal

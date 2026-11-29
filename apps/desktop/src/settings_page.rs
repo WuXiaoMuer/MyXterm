@@ -205,7 +205,7 @@ pub(crate) const SETTINGS: [SettingDef; 22] = [
         id: "rdp_in_tab",
         section: "Remote desktop",
         label: "Open RDP sessions in a tab (experimental)",
-        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. Text clipboard works; no file copy, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
+        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. Copy and paste of text and files works; no drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
         synonyms: &[
             "rdp",
             "remote desktop",
@@ -220,7 +220,7 @@ pub(crate) const SETTINGS: [SettingDef; 22] = [
         id: "rdp_clipboard",
         section: "Remote desktop",
         label: "Clipboard in RDP tabs",
-        help: "Copy and paste text between this computer and the remote session. Your text goes to the remote only when it asks while you are working in that tab; text the remote copies reaches your clipboard only right after you used the tab (otherwise \u{201c}Copy remote text\u{201d} appears). PROD hosts get your text only when you paste, and multi-line text needs a second paste press. On macOS, \u{2318}C, \u{2318}X and \u{2318}V are sent as Ctrl. Files: not yet.",
+        help: "Copy and paste text between this computer and the remote session. Your text goes to the remote only when it asks while you are working in that tab; text the remote copies reaches your clipboard only right after you used the tab (otherwise \u{201c}Copy remote text\u{201d} appears). PROD hosts get your text only when you paste, and multi-line text needs a second paste press. On macOS, \u{2318}C, \u{2318}X and \u{2318}V are sent as Ctrl. Files (not for PROD hosts): files the remote copies appear as \u{201c}Save N remote files\u{2026}\u{201d} and download only when you choose a folder, never replacing a file; your files go over with \u{201c}Send files\u{2026}\u{201d}, by dropping them on the desktop, or by pasting files copied in Finder or Explorer, and are taken off the remote clipboard when you leave the tab. Folders: not yet.",
         synonyms: &["clipboard", "copy", "paste", "rdp", "remote desktop"],
         needs: Needs::Reconnect,
     },

@@ -22,6 +22,7 @@
 //! - **Resize**: a settled pane size (debounced) asks the server over Display Control; servers without it are scaled
 //!   to fit, aspect kept.
 
+use crate::rdp_files::{Download, Next, Offer, OfferedFile};
 use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
@@ -36,13 +37,14 @@ use myxterm_rdp::client::{Flush, Outbox};
 use myxterm_rdp::host_security::{HostSecurity, TlsGate};
 use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
 use myxterm_rdp::proto::{
-    ClipboardMode, Command, ConnectRequest, Event, NlaPolicy, SecretText, Stage,
+    ClipboardMode, Command, ConnectRequest, Event, NlaPolicy, RemoteFile, SecretText, Stage,
     clipboard_text_fits,
 };
 use myxterm_rdp::{Client, Rect, Update};
 use myxterm_sessions::{Entry, RDP_PORT};
 use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,6 +88,41 @@ fn remote_copy(captured: bool, since_input: Option<Duration>) -> RemoteCopy {
         Some(d) if captured && d <= REMOTE_COPY_WINDOW => RemoteCopy::Write,
         _ => RemoteCopy::Hold,
     }
+}
+
+/// File paths on the OS clipboard (files copied in Finder or Explorer), if any.
+fn clipboard_paths(cx: &mut gpui::App) -> Option<Vec<PathBuf>> {
+    cx.read_from_clipboard()?
+        .entries()
+        .iter()
+        .find_map(|e| match e {
+            gpui::ClipboardEntry::ExternalPaths(p) if !p.paths().is_empty() => {
+                Some(p.paths().to_vec())
+            }
+            _ => None,
+        })
+}
+
+/// "Skipped: a (why), b (why)…" for the strip notice.
+fn skipped_text(skipped: &[(String, &'static str)]) -> String {
+    if skipped.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<String> = skipped
+        .iter()
+        .take(3)
+        .map(|(n, why)| format!("{n} ({why})"))
+        .collect();
+    let more = skipped.len().saturating_sub(3);
+    format!(
+        "Skipped: {}{}.",
+        shown.join(", "),
+        if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        }
+    )
 }
 
 fn text_hash(s: &str) -> u64 {
@@ -566,6 +603,23 @@ pub struct RdpView {
     remote_held: Option<Zeroizing<String>>,
     /// A multi-line paste into a PROD host waiting for its confirming second press: (text hash, asked at).
     prod_paste: Option<(u64, Instant)>,
+    /// The session may move files (Text and files): never for PROD hosts (RDP_CLIPBOARD_R1 B7).
+    clip_files: bool,
+    /// Files the remote copied, not saved: (list id, entries). Nothing downloads until "Save".
+    remote_files: Option<(u32, Vec<RemoteFile>)>,
+    /// The save in progress, between pieces (it is with a background task while a piece is written).
+    download: Option<Download>,
+    /// A save is running: (bytes done, bytes total) for the strip.
+    saving: Option<(u64, u64)>,
+    /// Length of the piece asked for.
+    dl_asked: u32,
+    /// Cancel asked while a piece was being written.
+    dl_cancel: bool,
+    /// Local files on the remote clipboard.
+    offer: Option<Offer>,
+    offers: u32,
+    /// Server file requests being read now.
+    serving: usize,
     /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
     marked: Option<String>,
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
@@ -699,6 +753,15 @@ impl RdpView {
             last_input: None,
             remote_held: None,
             prod_paste: None,
+            clip_files: false,
+            remote_files: None,
+            download: None,
+            saving: None,
+            dl_asked: 0,
+            dl_cancel: false,
+            offer: None,
+            offers: 0,
+            serving: 0,
             marked: None,
             notice: None,
             outbox: Outbox::default(),
@@ -811,6 +874,10 @@ impl RdpView {
     fn release_keyboard(&mut self, cx: &mut Context<Self>) {
         // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
         self.armed = None;
+        // Files offered to the remote don't stay there once you leave the tab, unless it is reading them (R1 B5).
+        if self.serving == 0 {
+            self.withdraw_offer();
+        }
         // A composition in progress is abandoned with the keyboard.
         self.marked = None;
         let out = self.keyboard.release_all();
@@ -892,6 +959,14 @@ impl RdpView {
 
     /// Runs before a paste chord goes to the remote. False: hold it back (PROD multi-line paste, first press).
     fn before_paste(&mut self, cx: &mut Context<Self>) -> bool {
+        // Files copied in Finder / Explorer: pasting them is the explicit act that offers them (R1 B5).
+        if self.clip_files
+            && self.clip_ready
+            && let Some(paths) = clipboard_paths(cx)
+        {
+            self.offer_paths(paths, cx);
+            return true;
+        }
         if self.prod && self.clip_ready {
             let text = cx.read_from_clipboard().and_then(|i| i.text());
             if let Some(t) = text.filter(|t| t.trim_end().contains('\n')) {
@@ -940,6 +1015,269 @@ impl RdpView {
                 self.remote_held = Some(Zeroizing::new(text));
             }
         }
+    }
+
+    /// Asks for a folder, then saves the remote's copied files there.
+    fn save_remote_files(&mut self, cx: &mut Context<Self>) {
+        let Some((list, files)) = self.remote_files.clone() else {
+            return;
+        };
+        if self.saving.is_some() {
+            return;
+        }
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Save here".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(mut paths))) = rx.await else {
+                return;
+            };
+            let Some(dir) = paths.pop() else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| v.start_download(list, &files, dir, cx));
+        })
+        .detach();
+    }
+
+    fn start_download(
+        &mut self,
+        list: u32,
+        files: &[RemoteFile],
+        dir: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        if self.remote_files.as_ref().map(|r| r.0) != Some(list) || self.saving.is_some() {
+            self.notice = Some((
+                "The remote's clipboard changed: copy the files there again.".into(),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let plan = crate::rdp_files::plan(files);
+        if plan.files.is_empty() {
+            self.notice = Some((
+                format!("Nothing to save. {}", skipped_text(&plan.skipped)),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let d = Download::new(list, dir, plan);
+        self.saving = Some((0, d.total));
+        self.dl_cancel = false;
+        self.download_advance(d, None, cx);
+    }
+
+    /// One write (or failure) and the next piece, on a background task; then the next piece is asked for.
+    fn download_advance(
+        &mut self,
+        mut d: Download,
+        input: Option<Option<Vec<u8>>>,
+        cx: &mut Context<Self>,
+    ) {
+        let asked = self.dl_asked;
+        let task = cx.background_spawn(async move {
+            match input {
+                Some(Some(data)) => d.write(&data, asked),
+                Some(None) => d.chunk_failed(),
+                None => {}
+            }
+            let next = d.next();
+            (d, next)
+        });
+        cx.spawn(async move |this, cx| {
+            let (d, next) = task.await;
+            let _ = this.update(cx, |v, cx| v.download_continue(d, next, cx));
+        })
+        .detach();
+    }
+
+    /// A piece arrived (or failed) for the save in progress; anything else is ignored.
+    fn download_step(&mut self, data: Option<Vec<u8>>, cx: &mut Context<Self>) {
+        if let Some(d) = self.download.take() {
+            self.download_advance(d, Some(data), cx);
+        }
+    }
+
+    fn download_continue(&mut self, mut d: Download, next: Next, cx: &mut Context<Self>) {
+        if self.dl_cancel || self.client.is_none() {
+            d.cancel();
+            return self.finish_download(d, true, cx);
+        }
+        self.saving = Some((d.done, d.total));
+        match next {
+            Next::Fetch(index, offset, len) => {
+                self.dl_asked = len;
+                let list = d.list;
+                self.download = Some(d);
+                self.send(&[Command::FetchChunk {
+                    list,
+                    index,
+                    offset,
+                    len,
+                }]);
+            }
+            Next::Finished => self.finish_download(d, false, cx),
+        }
+        cx.notify();
+    }
+
+    fn cancel_download(&mut self, cx: &mut Context<Self>) {
+        match self.download.take() {
+            Some(mut d) => {
+                d.cancel();
+                self.finish_download(d, true, cx);
+            }
+            None if self.saving.is_some() => self.dl_cancel = true,
+            None => {}
+        }
+    }
+
+    fn finish_download(&mut self, d: Download, stopped: bool, cx: &mut Context<Self>) {
+        self.saving = None;
+        self.download = None;
+        let n = d.saved.len();
+        let mut text = format!(
+            "{}Saved {n} file{} to {}.",
+            if stopped { "Stopped. " } else { "" },
+            if n == 1 { "" } else { "s" },
+            d.dir.display()
+        );
+        if !d.failed.is_empty() {
+            let list: Vec<String> = d
+                .failed
+                .iter()
+                .take(3)
+                .map(|(f, why)| format!("{f} ({why})"))
+                .collect();
+            text.push_str(&format!(" Not saved: {}.", list.join(", ")));
+        }
+        if !d.skipped.is_empty() {
+            text.push(' ');
+            text.push_str(&skipped_text(&d.skipped));
+        }
+        let problem = stopped || !d.failed.is_empty() || !d.skipped.is_empty();
+        self.notice = Some((text, problem));
+        cx.notify();
+    }
+
+    fn send_files_dialog(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Copy to remote".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| v.offer_paths(paths, cx));
+        })
+        .detach();
+    }
+
+    /// Puts local files on the remote clipboard (an explicit act: Send files, drop, or paste with files copied).
+    fn offer_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if !self.clip_files || !self.clip_ready || !matches!(self.phase, Phase::Connected) {
+            self.notice = Some((
+                if self.prod {
+                    "Files aren't copied to PROD hosts.".into()
+                } else {
+                    "This session can't take files (the clipboard is off or the server doesn't support it).".into()
+                },
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let (files, skipped) = crate::rdp_files::open_for_offer(&paths);
+        self.place_offer(files, skipped, cx);
+    }
+
+    fn place_offer(
+        &mut self,
+        files: Vec<OfferedFile>,
+        skipped: Vec<(String, &'static str)>,
+        cx: &mut Context<Self>,
+    ) {
+        if files.is_empty() {
+            self.notice = Some((format!("Nothing to copy. {}", skipped_text(&skipped)), true));
+            cx.notify();
+            return;
+        }
+        self.offers = self.offers.wrapping_add(1);
+        let offer = Offer {
+            generation: self.offers,
+            files,
+            since: Instant::now(),
+        };
+        self.send(&[Command::OfferFiles {
+            generation: offer.generation,
+            files: offer.listing(),
+        }]);
+        let n = offer.files.len();
+        self.offer = Some(offer);
+        let mut text = format!(
+            "{n} file{} on the remote clipboard: paste {} into a remote folder (Ctrl+V).",
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "it" } else { "them" }
+        );
+        if !skipped.is_empty() {
+            text.push(' ');
+            text.push_str(&skipped_text(&skipped));
+        }
+        self.notice = Some((text, !skipped.is_empty()));
+        cx.notify();
+    }
+
+    /// Takes the files off the remote clipboard.
+    fn withdraw_offer(&mut self) {
+        if self.offer.take().is_some() {
+            self.send(&[Command::WithdrawFiles]);
+        }
+    }
+
+    /// The server reads an offered file: checked against the offer, read on a background task (R1 B11).
+    fn serve_chunk(
+        &mut self,
+        generation: u32,
+        stream: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .offer
+            .as_ref()
+            .is_some_and(|o| o.since.elapsed() > crate::rdp_files::OFFER_LIFETIME)
+        {
+            self.withdraw_offer();
+        }
+        let reader = self
+            .offer
+            .as_ref()
+            .and_then(|o| o.reader(generation, index, offset, len));
+        let Some(r) = reader else {
+            self.send(&[Command::FileChunk { stream, data: None }]);
+            return;
+        };
+        self.serving += 1;
+        let task = cx.background_spawn(async move { r.read() });
+        cx.spawn(async move |this, cx| {
+            let data = task.await;
+            let _ = this.update(cx, |v, _| {
+                v.serving = v.serving.saturating_sub(1);
+                v.send(&[Command::FileChunk { stream, data }]);
+            });
+        })
+        .detach();
     }
 
     fn copy_remote(&mut self, text: String, cx: &mut Context<Self>) {
@@ -1050,12 +1388,17 @@ impl RdpView {
             username,
             domain,
             legacy_graphics,
-            clipboard: if CLIPBOARD_ALLOWED.load(Ordering::Relaxed) {
+            clipboard: if !CLIPBOARD_ALLOWED.load(Ordering::Relaxed) {
+                ClipboardMode::Off
+            } else if self.prod {
                 ClipboardMode::Text
             } else {
-                ClipboardMode::Off
+                ClipboardMode::TextAndFiles
             },
         };
+        self.clip_files = request.clipboard == ClipboardMode::TextAndFiles;
+        self.remote_files = None;
+        self.offer = None;
         self.clip_ready = false;
         self.clip_offered = None;
         self.remote_held = None;
@@ -1509,6 +1852,28 @@ impl RdpView {
                 }
                 Update::Event(Event::NeedText { id }) => self.answer_need_text(id, cx),
                 Update::Event(Event::RemoteText(t)) => self.remote_text(t, cx),
+                Update::Event(Event::RemoteFiles { list, files }) => {
+                    if self.clip_files {
+                        self.remote_files = Some((list, files));
+                    }
+                }
+                Update::Event(Event::RemoteFilesRefused { count }) => {
+                    self.notice = Some((
+                        format!(
+                            "The remote copied {count} files, more than MyXterm takes at once (4000): nothing was transferred."
+                        ),
+                        true,
+                    ));
+                }
+                Update::Event(Event::RemoteChunk { data }) => self.download_step(Some(data), cx),
+                Update::Event(Event::ChunkFailed) => self.download_step(None, cx),
+                Update::Event(Event::NeedChunk {
+                    generation,
+                    stream,
+                    index,
+                    offset,
+                    len,
+                }) => self.serve_chunk(generation, stream, index, offset, len, cx),
                 Update::Event(Event::RemoteTextTooLarge) => {
                     self.notice = Some((
                         "The remote copied more than 1 MB of text: it wasn't transferred.".into(),
@@ -1529,6 +1894,12 @@ impl RdpView {
                     self.clip_ready = false;
                     self.remote_held = None;
                     self.prod_paste = None;
+                    self.remote_files = None;
+                    self.offer = None;
+                    if let Some(mut d) = self.download.take() {
+                        d.cancel();
+                    }
+                    self.saving = None;
                     // A keychain read still running belongs to this finished attempt: drop it.
                     self.vault_task = None;
                     self.sequence = None;
@@ -1859,6 +2230,45 @@ impl RdpView {
                                 .child(t),
                         )
                     })
+                                        .when(connected && self.clip_files && self.clip_ready, |d| {
+                        d.child(
+                            strip_button("rdp-send-files", "Send files…")
+                                .tooltip(crate::files_panel::tip(
+                                    "Puts files on the remote clipboard; then paste them into a remote folder with \
+                                     Ctrl+V. You can also drop files on the desktop, or copy them in Finder and \
+                                     paste here. They are taken off again when you leave this tab.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| this.send_files_dialog(cx))),
+                        )
+                    })
+                    .when_some(self.saving, |d, (done, total)| {
+                        let pct = (done * 100).checked_div(total).unwrap_or(100).min(100);
+                        d.child(
+                            strip_button("rdp-cancel-save", format!("Saving {pct} % · Cancel"))
+                                .on_click(cx.listener(|this, _, _, cx| this.cancel_download(cx))),
+                        )
+                    })
+                    .when_some(
+                        self.remote_files
+                            .as_ref()
+                            .filter(|_| connected && self.saving.is_none())
+                            .map(|(_, f)| f.len()),
+                        |d, n| {
+                            d.child(
+                                strip_button(
+                                    "rdp-save-files",
+                                    format!("Save {n} remote file{}…", if n == 1 { "" } else { "s" }),
+                                )
+                                .tooltip(crate::files_panel::tip(
+                                    "The remote copied files. Choose a folder to save them; nothing is downloaded \
+                                     until you do. Existing files are never replaced.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| this.save_remote_files(cx))),
+                            )
+                        },
+                    )
                     .when(connected && self.remote_held.is_some(), |d| {
                         d.child(
                             strip_button("rdp-copy-remote", "Copy remote text")
@@ -2443,7 +2853,10 @@ impl RdpView {
     }
 }
 
-fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
+fn strip_button(
+    id: &'static str,
+    label: impl Into<gpui::SharedString>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .h(px(18.0))
@@ -2457,7 +2870,7 @@ fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::D
         .hover(|s| s.bg(c(color::HOVER)))
         .text_size(px(11.0))
         .text_color(c(color::TEXT))
-        .child(label)
+        .child(label.into())
 }
 
 impl Render for RdpView {
@@ -2557,6 +2970,9 @@ impl Render for RdpView {
                     .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
                     .track_focus(&self.focus)
                     .key_context("RemoteDesktop")
+                    .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
+                        this.offer_paths(paths.paths().to_vec(), cx);
+                    }))
                     .on_key_down(cx.listener(Self::key_down))
                     .on_key_up(cx.listener(Self::key_up))
                     .on_modifiers_changed(cx.listener(Self::modifiers_changed))

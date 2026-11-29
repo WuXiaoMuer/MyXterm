@@ -1,0 +1,643 @@
+//! Files over the RDP clipboard (docs/design/RDP_CLIPBOARD.md §5, review RDP_CLIPBOARD_R1): the app side.
+//!
+//! The helper only moves metadata and bytes; everything that touches the local disk is here, and every value from
+//! the helper is treated like server bytes (R1: "the app treats every helper event as it would server bytes").
+//!
+//! - **Saving remote files** ([`Download`]): remote names are cleaned by the app itself ([`clean_name`], R1 B9);
+//!   each file is written to a new hidden `.part` file created exclusively, then given its final name with a
+//!   no-replace link ([`finish_part`], R1 B8: never overwrites, never races another writer), marked as downloaded
+//!   content ([`mark_downloaded`], R1 B10), and deleted on any failure. Byte counts are checked against the
+//!   advertised size; nothing larger than advertised is written.
+//! - **Offering local files** ([`Offer`]): regular files only (no folders, no symlinks), opened once when offered
+//!   and read through that handle afterwards, with size and modification time re-checked on every read (R1 B11).
+
+use myxterm_rdp::proto::{LocalFile, MAX_CHUNK, MAX_FILE_NAME, MAX_OFFER_FILES, RemoteFile};
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// The piece size asked for when saving remote files (R1 Q3: smaller pieces keep input and frames flowing).
+pub const FETCH_CHUNK: u32 = 256 * 1024;
+
+/// How long a file offer stays on the remote clipboard (R1 B5: offers don't linger).
+pub const OFFER_LIFETIME: Duration = Duration::from_secs(10 * 60);
+
+/// Windows device names that open a device instead of a file (also checked after trimming, R1 B9).
+const DEVICE_NAMES: [&str; 24] = [
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5",
+    "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8",
+    "LPT9",
+];
+
+/// A remote file name made safe to create in a chosen folder, or why it can't be. Rejected, never silently renamed
+/// (R1 B9): the user is told which files were skipped.
+pub fn clean_name(raw: &str) -> Result<String, &'static str> {
+    if raw.contains(['/', '\\']) {
+        return Err("contains a path");
+    }
+    if raw.chars().any(|c| {
+        c.is_control()
+            || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|')
+            // Bidirectional and invisible format characters can disguise an extension ("txt.exe" shown as "exe.txt").
+            || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+    }) {
+        return Err("contains characters that aren't allowed in file names");
+    }
+    let name = raw.trim_end_matches([' ', '.']).trim_start();
+    if name.is_empty() || name == "." || name == ".." {
+        return Err("has no usable name");
+    }
+    if name.starts_with('.') {
+        return Err("is a hidden file");
+    }
+    if name.len() > MAX_FILE_NAME {
+        return Err("name is too long");
+    }
+    let stem = name.split('.').next().unwrap_or(name).trim_end();
+    if DEVICE_NAMES.iter().any(|d| stem.eq_ignore_ascii_case(d)) {
+        return Err("is a reserved device name");
+    }
+    Ok(name.to_string())
+}
+
+/// `name`, then `name (1).ext`, `name (2).ext`… for the n-th attempt.
+pub fn candidate(name: &str, n: u32) -> String {
+    if n == 0 {
+        return name.to_string();
+    }
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => format!("{stem} ({n}).{ext}"),
+        _ => format!("{name} ({n})"),
+    }
+}
+
+/// A random hex string for `.part` names (the standard library's hasher is seeded randomly per process).
+fn random_hex() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0),
+    );
+    h.write_u32(std::process::id());
+    format!("{:016x}", h.finish())
+}
+
+/// Creates a new, exclusive, hidden `.part` file in `dir` (never opens an existing one).
+pub fn create_part(dir: &Path) -> std::io::Result<(File, PathBuf)> {
+    for _ in 0..8 {
+        let path = dir.join(format!(".myxterm-{}.part", random_hex()));
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(f) => return Ok((f, path)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("couldn't create a temporary file"))
+}
+
+/// Gives a finished `.part` file its final name without replacing anything: a hard link fails if the name exists
+/// (so a file created meanwhile is never overwritten), then the `.part` name is removed. Returns the final path.
+pub fn finish_part(part: &Path, dir: &Path, name: &str) -> std::io::Result<PathBuf> {
+    for n in 0..1000 {
+        let target = dir.join(candidate(name, n));
+        match std::fs::hard_link(part, &target) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(part);
+                return Ok(target);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("too many files with this name"))
+}
+
+/// Marks a saved file as downloaded content, as a browser would (R1 B10): the macOS quarantine attribute, the
+/// Windows Zone.Identifier stream. Linux has no equivalent. Best effort: a failure doesn't fail the save.
+pub fn mark_downloaded(path: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        let secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        // 0081: downloaded, not yet opened. Structured arguments only, no shell.
+        let _ = std::process::Command::new("/usr/bin/xattr")
+            .arg("-w")
+            .arg("com.apple.quarantine")
+            .arg(format!("0081;{secs:08x};MyXterm;"))
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+    #[cfg(windows)]
+    {
+        let mut ads = path.as_os_str().to_owned();
+        ads.push(":Zone.Identifier");
+        let _ = std::fs::write(PathBuf::from(ads), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = path;
+}
+
+/// One remote file to save.
+#[derive(Debug, Clone)]
+pub struct Planned {
+    pub index: u32,
+    pub name: String,
+    pub size: u64,
+}
+
+/// What [`plan`] did with a remote list: the files to save and the ones skipped, with the reason.
+#[derive(Debug, Default)]
+pub struct Plan {
+    pub files: Vec<Planned>,
+    pub skipped: Vec<(String, &'static str)>,
+}
+
+/// Picks the remote entries that can be saved in this version: regular files with a known size and a clean name.
+pub fn plan(files: &[RemoteFile]) -> Plan {
+    let mut p = Plan::default();
+    for f in files {
+        let reason = if f.dir {
+            Some("folders aren't copied yet")
+        } else if f.nested {
+            Some("is inside a folder")
+        } else if f.size.is_none() {
+            Some("size unknown")
+        } else {
+            None
+        };
+        if let Some(r) = reason {
+            p.skipped.push((f.name.clone(), r));
+            continue;
+        }
+        match clean_name(&f.name) {
+            Ok(name) => p.files.push(Planned {
+                index: f.index,
+                name,
+                size: f.size.unwrap_or(0),
+            }),
+            Err(r) => p.skipped.push((f.name.clone(), r)),
+        }
+    }
+    p
+}
+
+/// Saving a remote file list into a folder, one piece at a time. Moved to a background task for each write and
+/// back (the UI thread never touches the disk).
+#[derive(Debug)]
+pub struct Download {
+    pub list: u32,
+    pub dir: PathBuf,
+    pub files: Vec<Planned>,
+    pub skipped: Vec<(String, &'static str)>,
+    /// Index into `files` of the file being written.
+    pub current: usize,
+    pub offset: u64,
+    part: Option<(File, PathBuf)>,
+    pub saved: Vec<PathBuf>,
+    pub failed: Vec<(String, String)>,
+    pub total: u64,
+    pub done: u64,
+}
+
+/// What to do after a write.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Next {
+    /// Ask for this piece: (remote index, offset, length).
+    Fetch(u32, u64, u32),
+    Finished,
+}
+
+impl Download {
+    pub fn new(list: u32, dir: PathBuf, plan: Plan) -> Download {
+        let total = plan.files.iter().map(|f| f.size).sum();
+        Download {
+            list,
+            dir,
+            files: plan.files,
+            skipped: plan.skipped,
+            current: 0,
+            offset: 0,
+            part: None,
+            saved: Vec::new(),
+            failed: Vec::new(),
+            total,
+            done: 0,
+        }
+    }
+
+    /// The next piece to ask for (opening the next file's `.part` when needed), finishing empty files on the way.
+    pub fn next(&mut self) -> Next {
+        while let Some(f) = self.files.get(self.current).cloned() {
+            if self.part.is_none() {
+                match create_part(&self.dir) {
+                    Ok(p) => self.part = Some(p),
+                    Err(e) => {
+                        self.fail_current(e.to_string());
+                        continue;
+                    }
+                }
+            }
+            if self.offset >= f.size {
+                self.complete_current();
+                continue;
+            }
+            let len = (f.size - self.offset).min(u64::from(FETCH_CHUNK)) as u32;
+            return Next::Fetch(f.index, self.offset, len);
+        }
+        Next::Finished
+    }
+
+    /// Writes one piece. More bytes than asked, or past the advertised size, fail the file (R1 B4, size is advisory
+    /// only as an upper bound); an empty piece before the end means the remote's file was shorter.
+    pub fn write(&mut self, data: &[u8], asked: u32) {
+        let Some(f) = self.files.get(self.current).cloned() else {
+            return;
+        };
+        if data.len() > asked as usize || self.offset + data.len() as u64 > f.size {
+            return self.fail_current("the remote sent more than the file's size".into());
+        }
+        if data.is_empty() {
+            return self.fail_current("the remote file ended early".into());
+        }
+        let Some((file, _)) = self.part.as_mut() else {
+            return;
+        };
+        if let Err(e) = file.write_all(data) {
+            return self.fail_current(e.to_string());
+        }
+        self.offset += data.len() as u64;
+        self.done += data.len() as u64;
+    }
+
+    /// The remote refused or lost the current file.
+    pub fn chunk_failed(&mut self) {
+        self.fail_current("the remote didn't send it (its clipboard may have changed)".into());
+    }
+
+    /// Stops: the unfinished `.part` file is removed.
+    pub fn cancel(&mut self) {
+        self.drop_part();
+        self.current = self.files.len();
+    }
+
+    fn complete_current(&mut self) {
+        let Some(f) = self.files.get(self.current).cloned() else {
+            return;
+        };
+        if let Some((file, part)) = self.part.take() {
+            let result = file
+                .sync_all()
+                .and_then(|()| finish_part(&part, &self.dir, &f.name));
+            drop(file);
+            match result {
+                Ok(path) => {
+                    mark_downloaded(&path);
+                    self.saved.push(path);
+                }
+                Err(e) => {
+                    let _ = std::fs::remove_file(&part);
+                    self.failed.push((f.name.clone(), e.to_string()));
+                }
+            }
+        }
+        self.current += 1;
+        self.offset = 0;
+    }
+
+    fn fail_current(&mut self, why: String) {
+        if let Some(f) = self.files.get(self.current) {
+            self.failed.push((f.name.clone(), why));
+            self.done += f.size.saturating_sub(self.offset);
+        }
+        self.drop_part();
+        self.current += 1;
+        self.offset = 0;
+    }
+
+    fn drop_part(&mut self) {
+        if let Some((file, part)) = self.part.take() {
+            drop(file);
+            let _ = std::fs::remove_file(part);
+        }
+    }
+}
+
+impl Drop for Download {
+    fn drop(&mut self) {
+        self.drop_part();
+    }
+}
+
+/// One local file on offer: opened once, read through this handle only.
+#[derive(Debug)]
+pub struct OfferedFile {
+    file: File,
+    pub name: String,
+    pub size: u64,
+    mtime: Option<SystemTime>,
+}
+
+/// Local files on the remote clipboard.
+#[derive(Debug)]
+pub struct Offer {
+    pub generation: u32,
+    pub files: Vec<OfferedFile>,
+    pub since: std::time::Instant,
+}
+
+/// Opens local paths for an offer: regular files only, never through a symlink (the path's own metadata, not
+/// followed, must be a regular file and match the opened handle). Returns the files and the names skipped, with why.
+pub fn open_for_offer(paths: &[PathBuf]) -> (Vec<OfferedFile>, Vec<(String, &'static str)>) {
+    let mut files = Vec::new();
+    let mut skipped = Vec::new();
+    for p in paths {
+        let shown = p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| p.display().to_string());
+        if files.len() >= MAX_OFFER_FILES {
+            skipped.push((shown, "more than 1000 files at once"));
+            continue;
+        }
+        match open_one(p) {
+            Ok(f) => files.push(f),
+            Err(why) => skipped.push((shown, why)),
+        }
+    }
+    (files, skipped)
+}
+
+fn open_one(p: &Path) -> Result<OfferedFile, &'static str> {
+    let meta = std::fs::symlink_metadata(p).map_err(|_| "can't be read")?;
+    if meta.file_type().is_symlink() {
+        return Err("is a link");
+    }
+    if meta.is_dir() {
+        return Err("folders aren't copied yet");
+    }
+    if !meta.is_file() {
+        return Err("isn't a regular file");
+    }
+    let name = p
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("name isn't valid text")?
+        .to_string();
+    if name.is_empty()
+        || name.len() > MAX_FILE_NAME
+        || name.encode_utf16().count() > 259
+        || name.contains(':')
+    {
+        return Err("name can't be used on the remote");
+    }
+    let file = File::open(p).map_err(|_| "can't be opened")?;
+    let opened = file.metadata().map_err(|_| "can't be read")?;
+    if !same_file(&meta, &opened) {
+        return Err("changed while being opened");
+    }
+    Ok(OfferedFile {
+        file,
+        name,
+        size: opened.len(),
+        mtime: opened.modified().ok(),
+    })
+}
+
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino() && b.is_file()
+}
+
+#[cfg(not(unix))]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    a.len() == b.len() && a.modified().ok() == b.modified().ok() && b.is_file()
+}
+
+impl Offer {
+    /// What crosses the pipe: names, sizes, modification times.
+    pub fn listing(&self) -> Vec<LocalFile> {
+        self.files
+            .iter()
+            .map(|f| LocalFile {
+                name: f.name.clone(),
+                size: f.size,
+                mtime: f
+                    .mtime
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+            })
+            .collect()
+    }
+
+    /// A handle to read `index` from, after checking the request against what was offered (R1 B11).
+    pub fn reader(&self, generation: u32, index: u32, offset: u64, len: u32) -> Option<Reader> {
+        if generation != self.generation || len as usize > MAX_CHUNK {
+            return None;
+        }
+        let f = self.files.get(index as usize)?;
+        if offset.checked_add(u64::from(len))? > f.size {
+            return None;
+        }
+        Some(Reader {
+            file: f.file.try_clone().ok()?,
+            size: f.size,
+            mtime: f.mtime,
+            offset,
+            len,
+        })
+    }
+}
+
+/// One read, done on a background task.
+#[derive(Debug)]
+pub struct Reader {
+    file: File,
+    size: u64,
+    mtime: Option<SystemTime>,
+    offset: u64,
+    len: u32,
+}
+
+impl Reader {
+    /// Exactly `len` bytes at `offset`, or `None` if the file changed since it was offered (size or modification
+    /// time) or the read falls short.
+    pub fn read(mut self) -> Option<Vec<u8>> {
+        let meta = self.file.metadata().ok()?;
+        if meta.len() != self.size || meta.modified().ok() != self.mtime {
+            return None;
+        }
+        self.file.seek(SeekFrom::Start(self.offset)).ok()?;
+        let mut buf = vec![0u8; self.len as usize];
+        self.file.read_exact(&mut buf).ok()?;
+        Some(buf)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("myxterm-rdpfiles-{tag}-{}", random_hex()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn remote_names_are_cleaned_or_refused_never_renamed() {
+        assert_eq!(clean_name("report.pdf").unwrap(), "report.pdf");
+        assert_eq!(clean_name("notes. . ").unwrap(), "notes");
+        for bad in [
+            "../x",
+            "a/b",
+            "a\\b",
+            "C:x",
+            "",
+            ".",
+            "..",
+            ".bashrc",
+            "con",
+            "CON.txt",
+            "Lpt9.log",
+            "conin$",
+            "nul .txt",
+            "a\u{202E}gpj.exe",
+            "a\u{0007}b",
+            "what?",
+            "x\u{FEFF}",
+        ] {
+            assert!(clean_name(bad).is_err(), "{bad:?}");
+        }
+        assert!(clean_name(&"a".repeat(MAX_FILE_NAME + 1)).is_err());
+        assert!(
+            clean_name("console.log").is_ok(),
+            "only the exact device names"
+        );
+    }
+
+    #[test]
+    fn collisions_get_numbered_names_and_nothing_is_overwritten() {
+        assert_eq!(candidate("a.txt", 2), "a (2).txt");
+        assert_eq!(candidate("Makefile", 1), "Makefile (1)");
+        assert_eq!(candidate(".x", 1), ".x (1)");
+        let dir = tmp("finish");
+        std::fs::write(dir.join("a.txt"), b"keep me").unwrap();
+        let (mut f, part) = create_part(&dir).unwrap();
+        f.write_all(b"new").unwrap();
+        drop(f);
+        let out = finish_part(&part, &dir, "a.txt").unwrap();
+        assert_eq!(out, dir.join("a (1).txt"));
+        assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"keep me");
+        assert_eq!(std::fs::read(&out).unwrap(), b"new");
+        assert!(!part.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn rf(index: u32, name: &str, size: Option<u64>) -> RemoteFile {
+        RemoteFile {
+            index,
+            name: name.into(),
+            size,
+            dir: false,
+            nested: false,
+        }
+    }
+
+    #[test]
+    fn a_download_writes_pieces_checks_sizes_and_leaves_no_part_files() {
+        let dir = tmp("dl");
+        let mut folder = rf(3, "logs", None);
+        folder.dir = true;
+        let p = plan(&[
+            rf(0, "a.txt", Some(5)),
+            rf(1, "empty", Some(0)),
+            folder,
+            rf(4, "nul", Some(1)),
+            rf(5, "big", Some(4)),
+        ]);
+        assert_eq!(p.skipped.len(), 2);
+        let mut d = Download::new(7, dir.clone(), p);
+        assert_eq!(d.next(), Next::Fetch(0, 0, 5));
+        d.write(b"hel", 5);
+        assert_eq!(d.next(), Next::Fetch(0, 3, 2));
+        d.write(b"lo", 2);
+        // a.txt done, the empty file finishes without a fetch, then "big".
+        assert_eq!(d.next(), Next::Fetch(5, 0, 4));
+        d.write(b"12345", 4); // more than asked: the file fails
+        assert_eq!(d.next(), Next::Finished);
+        assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"hello");
+        assert_eq!(std::fs::read(dir.join("empty")).unwrap(), b"");
+        assert_eq!(d.saved.len(), 2);
+        assert_eq!(d.failed.len(), 1);
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".part"))
+            .collect();
+        assert!(leftovers.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_cancelled_or_short_download_removes_its_part_file() {
+        let dir = tmp("cancel");
+        let mut d = Download::new(
+            1,
+            dir.clone(),
+            plan(&[rf(0, "a.bin", Some(10)), rf(1, "b.bin", Some(10))]),
+        );
+        assert!(matches!(d.next(), Next::Fetch(..)));
+        d.write(b"12", 10);
+        d.write(b"", 8); // the remote ended early
+        assert!(matches!(d.next(), Next::Fetch(1, 0, 10)));
+        d.cancel();
+        assert_eq!(d.next(), Next::Finished);
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            0,
+            "no part files, nothing saved"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn offers_take_regular_files_only_and_reads_are_checked() {
+        let dir = tmp("offer");
+        let a = dir.join("a.txt");
+        std::fs::write(&a, b"0123456789").unwrap();
+        std::fs::create_dir(dir.join("sub")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&a, dir.join("link")).unwrap();
+        let mut paths = vec![a.clone(), dir.join("sub"), dir.join("missing")];
+        #[cfg(unix)]
+        paths.push(dir.join("link"));
+        let (files, skipped) = open_for_offer(&paths);
+        assert_eq!(files.len(), 1);
+        assert_eq!(skipped.len(), paths.len() - 1);
+        let offer = Offer {
+            generation: 3,
+            files,
+            since: std::time::Instant::now(),
+        };
+        assert_eq!(offer.listing()[0].size, 10);
+        assert_eq!(offer.reader(3, 0, 2, 4).unwrap().read().unwrap(), b"2345");
+        assert!(offer.reader(2, 0, 0, 1).is_none(), "another generation");
+        assert!(offer.reader(3, 1, 0, 1).is_none(), "no such index");
+        assert!(offer.reader(3, 0, 8, 4).is_none(), "past the end");
+        // The file changed after the offer: refused.
+        std::fs::write(&a, b"0123456789abc").unwrap();
+        assert!(offer.reader(3, 0, 0, 4).unwrap().read().is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
