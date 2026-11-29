@@ -23,6 +23,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import news  # noqa: E402
 
+GTM = "https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
@@ -65,7 +66,16 @@ def check_html(test, path):
         test.assertTrue("src" in a or a.get("type") in ("application/ld+json", "application/json"),
                         f"{path.name}: inline script {a}")
         if "src" in a:
-            test.assertTrue(a["src"].startswith("/assets/"), f"{path.name}: script from {a['src']}")
+            test.assertTrue(a["src"].startswith("/assets/") or a["src"] == GTM, f"{path.name}: script from {a['src']}")
+    # Google Tag Manager: the literal async tag, right after the synchronous consent defaults, on every page.
+    srcs = [a.get("src") for a in p.scripts]
+    test.assertIn(GTM, srcs, f"{path.name}: no Google Tag Manager tag")
+    gtm = p.scripts[srcs.index(GTM)]
+    test.assertIn("async", gtm, f"{path.name}: the Google Tag Manager tag must be async")
+    i = srcs.index(GTM)
+    test.assertTrue(i > 0 and srcs[i - 1] == "/assets/consent-default.js" and "async" not in p.scripts[i - 1]
+                    and "defer" not in p.scripts[i - 1],
+                    f"{path.name}: /assets/consent-default.js must load synchronously right before the GTM tag")
     test.assertNotIn("<style", text, path.name)
     for tag, a in p.attrs:
         test.assertNotIn("style", a, f"{path.name}: style attribute on <{tag}>")
