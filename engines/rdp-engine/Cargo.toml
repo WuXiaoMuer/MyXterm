@@ -34,6 +34,8 @@ ironrdp-egfx = { version = "=0.5.0", default-features = false }
 ironrdp-displaycontrol = "=0.10.0"
 ironrdp-core = "=0.3.1"
 ironrdp-svc = "=0.10.0"
+# Clipboard channel (docs/design/RDP_CLIPBOARD.md). Pinned exactly: the file-transfer code is new (RDP_CLIPBOARD_R1).
+ironrdp-cliprdr = "=0.9.0"
 # 0.23.0, not 0.23.1: ironrdp-connector 0.12.0 pins picky =7.0.0-rc.26, sspi 0.23.1 pins rc.27.
 # Default features off: no reqwest network client, no DNS resolver (RDP_EMBED_R1 Q3.4). `scard` is switched on
 # by ironrdp-connector itself.

@@ -17,10 +17,12 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 6;
+pub const VERSION: u16 = 7;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
+/// Clipboard text in either direction, in UTF-8 bytes (RDP_CLIPBOARD.md §4). Larger text is not transferred.
+pub const MAX_CLIPBOARD_TEXT: usize = 1 << 20;
 /// Longest password the app sends (bytes). Longer ones are refused with a message, never cut.
 pub const MAX_PASSWORD: usize = MAX_STRING;
 /// Largest desktop accepted from a server or requested by the app (RDP_EMBED_R1 Q3.11, proposed numbers).
@@ -186,6 +188,37 @@ impl FailKind {
 }
 
 /// What the app asks the helper to connect to. Holds no password (see [`Command::Password`]).
+/// Whether clipboard text may cross the pipe: all of it or nothing (RDP_CLIPBOARD_R1 B6).
+pub fn clipboard_text_fits(s: &str) -> bool {
+    s.len() <= MAX_CLIPBOARD_TEXT
+}
+
+/// What the session's clipboard channel may carry (RDP_CLIPBOARD.md §6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardMode {
+    Off,
+    Text,
+    TextAndFiles,
+}
+
+impl ClipboardMode {
+    fn code(self) -> u8 {
+        match self {
+            ClipboardMode::Off => 0,
+            ClipboardMode::Text => 1,
+            ClipboardMode::TextAndFiles => 2,
+        }
+    }
+    fn from_code(c: u8) -> Option<ClipboardMode> {
+        Some(match c {
+            0 => ClipboardMode::Off,
+            1 => ClipboardMode::Text,
+            2 => ClipboardMode::TextAndFiles,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Clone)]
 pub struct ConnectRequest {
     /// Where the TCP connection goes (the tunnel's loopback end when tunnelled).
@@ -205,6 +238,7 @@ pub struct ConnectRequest {
     /// Don't advertise the graphics pipeline (MS-RDPEGFX): bitmap updates only. A per-session escape hatch; servers
     /// without another graphics path (GNOME Remote Desktop) then end the connection.
     pub legacy_graphics: bool,
+    pub clipboard: ClipboardMode,
 }
 
 impl std::fmt::Debug for ConnectRequest {
@@ -216,6 +250,7 @@ impl std::fmt::Debug for ConnectRequest {
             .field("policy", &self.policy)
             .field("pinned", &self.pin.is_some())
             .field("legacy_graphics", &self.legacy_graphics)
+            .field("clipboard", &self.clipboard)
             .field("username", &self.username)
             .finish()
     }
@@ -283,6 +318,15 @@ pub enum Command {
         secret: SecretText,
     },
     Disconnect,
+    /// The local clipboard holds text the user may paste remotely (no content: RDP_CLIPBOARD_R1 B6). The helper
+    /// advertises it; the content is asked for with [`Event::NeedText`] only when the server wants it.
+    ClipboardAvailable,
+    /// Answer to [`Event::NeedText`]: the text (at most [`MAX_CLIPBOARD_TEXT`] bytes, never cut), or `None` = refused
+    /// (pane no longer focused, text gone or too large).
+    ClipboardText {
+        id: u32,
+        text: Option<String>,
+    },
 }
 
 /// Helper → app.
@@ -342,6 +386,16 @@ pub enum Event {
         width: u16,
         height: u16,
     },
+    /// The clipboard channel is up (the server supports it and the session allows it).
+    ClipboardReady,
+    /// Text the remote copied. At most [`MAX_CLIPBOARD_TEXT`] bytes; the app decides whether it reaches the OS clipboard.
+    RemoteText(String),
+    /// The remote copied text larger than [`MAX_CLIPBOARD_TEXT`]; it was not transferred.
+    RemoteTextTooLarge,
+    /// The server asks for the advertised local text; answer with [`Command::ClipboardText`] with the same id.
+    NeedText {
+        id: u32,
+    },
 }
 
 pub mod tag {
@@ -358,6 +412,8 @@ pub mod tag {
     pub const VISIBLE: u8 = 0x21;
     pub const PASSWORD: u8 = 0x17;
     pub const DISCONNECT: u8 = 0x30;
+    pub const CLIPBOARD_AVAILABLE: u8 = 0x40;
+    pub const CLIPBOARD_TEXT: u8 = 0x41;
 
     pub const HELLO_ACK: u8 = 0x81;
     pub const STAGE: u8 = 0x82;
@@ -372,6 +428,10 @@ pub mod tag {
     pub const RESIZE_UNAVAILABLE: u8 = 0x8B;
     pub const NEED_PASSWORD: u8 = 0x8C;
     pub const REDIRECTED: u8 = 0x8D;
+    pub const CLIPBOARD_READY: u8 = 0x90;
+    pub const REMOTE_TEXT: u8 = 0x91;
+    pub const REMOTE_TEXT_TOO_LARGE: u8 = 0x92;
+    pub const NEED_TEXT: u8 = 0x93;
 }
 
 #[derive(Debug)]
@@ -442,6 +502,13 @@ impl Writer {
     }
     fn bool(&mut self, v: bool) -> &mut Self {
         self.u8(v as u8)
+    }
+    /// Clipboard text: u32 length and the whole text, never cut (RDP_CLIPBOARD_R1 B6). Callers only build messages
+    /// with text that [`clipboard_text_fits`]; anything longer fails to decode on the other side.
+    fn clip_text(&mut self, s: &str) -> &mut Self {
+        self.u32(u32::try_from(s.len()).unwrap_or(u32::MAX));
+        self.buf.extend_from_slice(s.as_bytes());
+        self
     }
     fn cert(&mut self, c: &CertInfo) -> &mut Self {
         self.str(&c.subject).str(&c.issuer);
@@ -521,6 +588,14 @@ impl<'a> Reader<'a> {
         let mut out = [0u8; 32];
         out.copy_from_slice(self.take(32)?);
         Ok(out)
+    }
+    fn clip_text(&mut self) -> Result<String, DecodeError> {
+        let n = self.u32()? as usize;
+        if n > MAX_CLIPBOARD_TEXT {
+            return Err(DecodeError("clipboard text too long"));
+        }
+        let s = std::str::from_utf8(self.take(n)?).map_err(|_| DecodeError("not UTF-8"))?;
+        Ok(s.to_string())
     }
     fn str(&mut self) -> Result<String, DecodeError> {
         let n = usize::from(self.u16()?);
@@ -605,7 +680,8 @@ impl Command {
                     .bytes(&r.pin.unwrap_or([0; 32]))
                     .str(&r.username)
                     .str(&r.domain)
-                    .bool(r.legacy_graphics);
+                    .bool(r.legacy_graphics)
+                    .u8(r.clipboard.code());
                 w.finish()
             }
             Command::Key { scancode, down } => {
@@ -660,6 +736,15 @@ impl Command {
                 w.finish()
             }
             Command::Disconnect => Writer::new(DISCONNECT).finish(),
+            Command::ClipboardAvailable => Writer::new(CLIPBOARD_AVAILABLE).finish(),
+            Command::ClipboardText { id, text } => {
+                let mut w = Writer::new(CLIPBOARD_TEXT);
+                w.u32(*id).bool(text.is_some());
+                if let Some(t) = text {
+                    w.clip_text(t);
+                }
+                w.finish()
+            }
         }
     }
 
@@ -684,6 +769,8 @@ impl Command {
                 let username = r.str()?;
                 let domain = r.str()?;
                 let legacy_graphics = r.bool()?;
+                let clipboard =
+                    ClipboardMode::from_code(r.u8()?).ok_or(DecodeError("bad clipboard mode"))?;
                 Command::Connect(Box::new(ConnectRequest {
                     address_host,
                     address_port,
@@ -696,6 +783,7 @@ impl Command {
                     username,
                     domain,
                     legacy_graphics,
+                    clipboard,
                 }))
             }
             tag::KEY => Command::Key {
@@ -744,6 +832,16 @@ impl Command {
                 }
             }
             tag::DISCONNECT => Command::Disconnect,
+            tag::CLIPBOARD_AVAILABLE => Command::ClipboardAvailable,
+            tag::CLIPBOARD_TEXT => {
+                let id = r.u32()?;
+                let text = if r.bool()? {
+                    Some(r.clip_text()?)
+                } else {
+                    None
+                };
+                Command::ClipboardText { id, text }
+            }
             _ => return Err(DecodeError("unknown command")),
         };
         r.end()?;
@@ -817,6 +915,18 @@ impl Event {
                 w.u16(*width).u16(*height);
                 w.finish()
             }
+            Event::ClipboardReady => Writer::new(CLIPBOARD_READY).finish(),
+            Event::RemoteText(t) => {
+                let mut w = Writer::new(REMOTE_TEXT);
+                w.clip_text(t);
+                w.finish()
+            }
+            Event::RemoteTextTooLarge => Writer::new(REMOTE_TEXT_TOO_LARGE).finish(),
+            Event::NeedText { id } => {
+                let mut w = Writer::new(NEED_TEXT);
+                w.u32(*id);
+                w.finish()
+            }
         }
     }
 
@@ -866,6 +976,10 @@ impl Event {
                 width: r.u16()?,
                 height: r.u16()?,
             },
+            tag::CLIPBOARD_READY => Event::ClipboardReady,
+            tag::REMOTE_TEXT => Event::RemoteText(r.clip_text()?),
+            tag::REMOTE_TEXT_TOO_LARGE => Event::RemoteTextTooLarge,
+            tag::NEED_TEXT => Event::NeedText { id: r.u32()? },
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -973,6 +1087,7 @@ mod tests {
             username: "alice".into(),
             domain: "LAB".into(),
             legacy_graphics: true,
+            clipboard: ClipboardMode::TextAndFiles,
         };
         let all = [
             Command::Hello { version: VERSION },
@@ -1007,6 +1122,16 @@ mod tests {
             },
             Command::Visible(false),
             Command::Disconnect,
+            Command::ClipboardAvailable,
+            Command::ClipboardText { id: 7, text: None },
+            Command::ClipboardText {
+                id: 8,
+                text: Some(String::new()),
+            },
+            Command::ClipboardText {
+                id: 9,
+                text: Some("héllo\r\nwörld 🙂".into()),
+            },
         ];
         for c in all {
             let bytes = c.encode();
@@ -1048,6 +1173,7 @@ mod tests {
             username: "u".into(),
             domain: String::new(),
             legacy_graphics: false,
+            clipboard: ClipboardMode::Text,
         };
         let text = format!("{:?}", Command::Connect(Box::new(req)));
         assert!(!text.contains("password"), "{text}");
@@ -1158,12 +1284,50 @@ mod tests {
                 width: 1920,
                 height: 1080,
             },
+            Event::ClipboardReady,
+            Event::RemoteText("line1\r\nline2 ✓".into()),
+            Event::RemoteText(String::new()),
+            Event::RemoteTextTooLarge,
+            Event::NeedText { id: u32::MAX },
         ];
         for e in all {
             let bytes = e.encode();
             let (tag, payload) = frame(&bytes);
             assert_eq!(Event::decode(tag, &payload).unwrap(), e);
         }
+    }
+
+    #[test]
+    fn clipboard_text_is_bounded() {
+        // A length above the cap is refused before anything is read.
+        let mut p = ((MAX_CLIPBOARD_TEXT + 1) as u32).to_le_bytes().to_vec();
+        p.extend(std::iter::repeat_n(b'a', 8));
+        assert!(Event::decode(tag::REMOTE_TEXT, &p).is_err());
+        let mut c = 1u32.to_le_bytes().to_vec();
+        c.push(1);
+        c.extend(&p);
+        assert!(Command::decode(tag::CLIPBOARD_TEXT, &c).is_err());
+        assert!(
+            Command::decode(tag::CLIPBOARD_TEXT, &[1, 0, 0, 0, 2]).is_err(),
+            "bad bool"
+        );
+        // Invalid UTF-8 and truncation are refused.
+        assert!(Event::decode(tag::REMOTE_TEXT, &[2, 0, 0, 0, 0xC3, 0x28]).is_err());
+        assert!(Event::decode(tag::REMOTE_TEXT, &[5, 0, 0, 0, b'a']).is_err());
+        // Never cut: text over the cap doesn't decode at all, text at the cap arrives whole.
+        let long = "é".repeat(MAX_CLIPBOARD_TEXT / 2 + 1);
+        assert!(!clipboard_text_fits(&long));
+        let bytes = Event::RemoteText(long).encode();
+        let (tag, payload) = frame(&bytes);
+        assert!(Event::decode(tag, &payload).is_err());
+        let exact = "a".repeat(MAX_CLIPBOARD_TEXT);
+        assert!(clipboard_text_fits(&exact));
+        let bytes = Event::RemoteText(exact.clone()).encode();
+        let (tag, payload) = frame(&bytes);
+        assert_eq!(
+            Event::decode(tag, &payload).unwrap(),
+            Event::RemoteText(exact)
+        );
     }
 
     #[test]
