@@ -636,7 +636,15 @@ fn proxy_credentials_need_a_scope_and_the_right_user() {
     let cred = |scoped| ProxyCredential {
         plan: plan(&id, Some("ana")),
         scoped,
+        password: true,
     };
+    // A key passphrase is never a proxy password, even when scoped (SSH_PROXIES_R2 N1).
+    let mut passphrase = cred(true);
+    passphrase.password = false;
+    let e = b
+        .proxy_auth(passphrase, Some("ana"), &proxy_server())
+        .unwrap_err();
+    assert!(e.contains("key passphrase"), "{e}");
     // Unscoped ("any host"): never sent to a proxy a session file names.
     let e = b
         .proxy_auth(cred(false), None, &proxy_server())
@@ -689,6 +697,7 @@ fn proxy_credential_presence_card_and_rejection_mark() {
                 ProxyCredential {
                     plan: p,
                     scoped: true,
+                    password: true,
                 },
                 Some("ana"),
                 &proxy_server(),
@@ -711,6 +720,7 @@ fn proxy_credential_presence_card_and_rejection_mark() {
                     ProxyCredential {
                         plan: plan(&id, Some("ana")),
                         scoped: true,
+                        password: true,
                     },
                     None,
                     &proxy_server(),

@@ -78,13 +78,23 @@ pub fn release_for_host(id: &str, host: &str) -> Result<myxterm_vault::Release, 
     AppVault.release(id, host).map_err(|e| e.to_string())
 }
 
+/// Whether a credential's host list actually restricts where it may go: a list of only wildcards (`*`, `**`) is the
+/// same as "any host" (SSH_PROXIES_R2 N1).
+fn restricts_hosts(hosts: &[String]) -> bool {
+    hosts.iter().any(|h| {
+        let h = h.trim();
+        !h.is_empty() && !h.chars().all(|c| c == '*')
+    })
+}
+
 /// A proxy's stored credential, read before connecting (no secret): its plan and whether its host scope is set.
 fn proxy_credential(id: &str) -> Option<myxterm_sshterm::ProxyCredential> {
     let store = crate::credentials_view::open_store().ok()?;
     let row = store.get(id)?.clone();
     let details = store.details(id).ok()?;
     Some(myxterm_sshterm::ProxyCredential {
-        scoped: !details.hosts.is_empty(),
+        scoped: restricts_hosts(&details.hosts),
+        password: row.kind == myxterm_vault::Kind::Password,
         plan: CredentialPlan {
             id: row.id,
             label: row.label,
@@ -174,4 +184,17 @@ pub fn prepare(
     }
     let spec = myxterm_sshterm::stream_spec_linked(&t, broker, size, link);
     Ok((target, spec, requests))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_real_host_lists_count_as_a_scope() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(!super::restricts_hosts(&v(&[])));
+        assert!(!super::restricts_hosts(&v(&["*"])));
+        assert!(!super::restricts_hosts(&v(&[" ** ", ""])));
+        assert!(super::restricts_hosts(&v(&["proxy.lab"])));
+        assert!(super::restricts_hosts(&v(&["*", "*.corp.example"])));
+    }
 }

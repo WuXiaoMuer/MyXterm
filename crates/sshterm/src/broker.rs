@@ -113,6 +113,8 @@ pub struct ProxyCredential {
     /// The credential lists hosts it may be sent to. An unscoped credential ("any host") is never sent to a proxy:
     /// a session file could otherwise name any proxy host and receive it in clear text (SSH_PROXIES_R1 B6).
     pub scoped: bool,
+    /// The credential is a login password. A key passphrase is never sent to a proxy (SSH_PROXIES_R2 N1).
+    pub password: bool,
 }
 
 /// The pane's answer to a card.
@@ -541,6 +543,11 @@ impl UiBroker {
             return Err(format!(
                 "\"{label}\" comes from {}; proxy sign-in with it is not enabled yet",
                 provider.name()
+            ));
+        }
+        if !cred.password {
+            return Err(format!(
+                "\"{label}\" is a key passphrase, not a password, so it is never sent to a proxy"
             ));
         }
         if !cred.scoped {

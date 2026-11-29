@@ -115,6 +115,14 @@ impl SshTarget {
                 p.host, p.port
             )));
         }
+        // Not verified on Windows yet (cmd.exe quoting, no exec): refused there until a Windows CI job runs it
+        // (SSH_PROXIES_R2 S1). The built-in engine runs a ProxyCommand on every OS without any shell.
+        if cfg!(windows) {
+            return Err(
+                "a proxy command with the system OpenSSH engine isn't supported on Windows yet: use the built-in engine"
+                    .into(),
+            );
+        }
         myxterm_sessions::validate_proxy_command(&o.proxy_command)?;
         let user = self
             .user
