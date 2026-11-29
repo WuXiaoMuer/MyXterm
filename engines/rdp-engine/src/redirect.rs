@@ -195,6 +195,14 @@ pub enum Stray {
     Redirect(Box<ServerRedirectionPdu>),
     /// Set Error Info: `None` for "no error" (skipped), else the error's description.
     ErrorInfo(Option<String>),
+    /// A connect-time Auto-Detect Request on a channel IronRDP doesn't take for the message channel (a FreeRDP-based
+    /// server without a message channel sends it anyway); answered by the caller on the same channel.
+    AutoDetect {
+        channel: u16,
+        request: ironrdp_pdu::rdp::autodetect::AutoDetectRequest,
+    },
+    /// Heartbeat (SEC_HEARTBEAT): nothing to answer.
+    Heartbeat,
     /// Something else: its channel and first bytes, for the details (no secret: not a redirection).
     Other(String),
 }
@@ -231,12 +239,65 @@ pub fn stray_during_licensing(frame: &[u8]) -> Stray {
     if flags & 0x0080 != 0 {
         return Stray::Licensing;
     }
-    // Auto-detect, heartbeat, multitransport (Basic Security Header): IronRDP's.
-    if flags_hi == 0 && flags & (0x1000 | 0x4000 | 0x0002) != 0 {
+    // Auto-detect and heartbeat (Basic Security Header): IronRDP only takes them on its message channel, before
+    // licensing; here they would reach the licensing decoder.
+    if flags & 0x1000 != 0
+        && let Ok(req) = ironrdp_core::decode::<ironrdp_pdu::rdp::autodetect::AutoDetectReqPdu>(d)
+    {
+        return Stray::AutoDetect {
+            channel: ctx.channel_id,
+            request: req.request,
+        };
+    }
+    if flags & 0x4000 != 0 && d.len() == 8 {
+        return Stray::Heartbeat;
+    }
+    // Multitransport (SEC_TRANSPORT_REQ): IronRDP's.
+    if flags_hi == 0 && flags & 0x0002 != 0 {
         return Stray::Licensing;
     }
     let head: Vec<String> = d.iter().take(32).map(|b| format!("{b:02x}")).collect();
     Stray::Other(format!("channel {}: {}", ctx.channel_id, head.join(" ")))
+}
+
+/// Hex of `bytes` (at most `max`), for debug details and the debug log.
+pub fn hex(bytes: &[u8], max: usize) -> String {
+    let mut s: Vec<String> = bytes.iter().take(max).map(|b| format!("{b:02x}")).collect();
+    if bytes.len() > max {
+        s.push(format!("(+{} bytes)", bytes.len() - max));
+    }
+    s.join(" ")
+}
+
+/// Debug builds only: appends one line to the RDP debug log (`<temp dir>/myxterm-rdp-debug.log`; the helper's
+/// environment is allow-listed, so the temp dir is the system default). Called only for frames that carry no secret
+/// (licensing-phase frames that are not a redirection). Failures are ignored.
+pub fn debug_log(line: &str) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    use std::io::Write as _;
+    let path = std::env::temp_dir().join("myxterm-rdp-debug.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+/// An MCS Send Data Request carrying `user_data` from `initiator` on `channel` (a reply to an auto-detect request).
+pub fn send_data_request(initiator: u16, channel: u16, user_data: &[u8]) -> Option<Vec<u8>> {
+    use ironrdp_pdu::mcs::{McsMessage, SendDataRequest};
+    ironrdp_core::encode_vec(&ironrdp_pdu::x224::X224(McsMessage::SendDataRequest(
+        SendDataRequest {
+            initiator_id: initiator,
+            channel_id: channel,
+            user_data: std::borrow::Cow::Borrowed(user_data),
+        },
+    )))
+    .ok()
 }
 
 /// RDSTLS ([MS-RDPBCGR] 2.2.17): version 1.
@@ -551,12 +612,6 @@ mod tests {
             vec![0x80, 0x02, 0, 0, 0xFF, 0x03, 0x10, 0x00, 7, 0, 0, 0],
         );
         assert!(matches!(stray_during_licensing(&license), Stray::Licensing));
-        // A connect-time auto-detect request (SEC_AUTODETECT_REQ 0x1000): IronRDP's.
-        let autodetect = sdi(1004, vec![0x00, 0x10, 0, 0, 6, 0, 0, 0]);
-        assert!(matches!(
-            stray_during_licensing(&autodetect),
-            Stray::Licensing
-        ));
         // Another handover, framed the FreeRDP way.
         let redirect = versioned_frame(&gnome_like(cert_der()));
         assert!(matches!(
@@ -587,6 +642,29 @@ mod tests {
             Stray::ErrorInfo(Some(text)) => assert!(!text.is_empty()),
             other => panic!("{other:?}"),
         }
+        // A connect-time RTT request on channel 0 (no message channel), and a heartbeat.
+        let rtt = sdi(
+            0,
+            vec![0x00, 0x10, 0, 0, 0x06, 0x00, 0x05, 0x00, 0x01, 0x10],
+        );
+        match stray_during_licensing(&rtt) {
+            Stray::AutoDetect { channel, request } => {
+                assert_eq!(channel, 0);
+                assert_eq!(
+                    request,
+                    ironrdp_pdu::rdp::autodetect::AutoDetectRequest::RttRequest {
+                        sequence_number: 5,
+                        request_type: 0x1001
+                    }
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        let heartbeat = sdi(1004, vec![0x00, 0x40, 0, 0, 0, 30, 3, 6]);
+        assert!(matches!(
+            stray_during_licensing(&heartbeat),
+            Stray::Heartbeat
+        ));
         // Anything else: named with its first bytes.
         match stray_during_licensing(&sdi(1003, vec![0x12, 0x00, 0x99, 0x00, 1, 2])) {
             Stray::Other(s) => assert!(s.starts_with("channel 1003: 12 00 99 00"), "{s}"),

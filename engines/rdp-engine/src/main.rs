@@ -906,6 +906,80 @@ async fn follow_handover(
     .map(|s| Next::Session(Box::new(s)))
 }
 
+/// The user channel id while the connector is before or in licensing (the initiator of our replies).
+fn licensing_user_channel(state: &ClientConnectorState) -> Option<u16> {
+    match state {
+        ClientConnectorState::ConnectTimeAutoDetection {
+            user_channel_id, ..
+        }
+        | ClientConnectorState::LicensingExchange {
+            user_channel_id, ..
+        } => Some(*user_channel_id),
+        _ => None,
+    }
+}
+
+/// Connect-time auto-detection ([MS-RDPBCGR] 3.2.5.14) for requests IronRDP doesn't take in this phase: RTT is
+/// answered, a bandwidth measurement is timed and its Stop answered with the result, anything else needs no answer.
+#[derive(Default)]
+struct AutoDetect {
+    started: Option<Instant>,
+    bytes: u32,
+}
+
+impl AutoDetect {
+    fn answer(
+        &mut self,
+        request: ironrdp_pdu::rdp::autodetect::AutoDetectRequest,
+        now: Instant,
+    ) -> Option<ironrdp_pdu::rdp::autodetect::AutoDetectRspPdu> {
+        use ironrdp_pdu::rdp::autodetect::{
+            AutoDetectRequest as Q, AutoDetectResponse as A, AutoDetectRspPdu,
+            BW_RESULTS_CONNECT_TIME, BW_START_CONNECT_TIME, BW_STOP_CONNECT_TIME,
+        };
+        match request {
+            Q::RttRequest {
+                sequence_number, ..
+            } => Some(AutoDetectRspPdu::new(A::RttResponse { sequence_number })),
+            Q::BandwidthMeasureStart { request_type, .. }
+                if request_type == BW_START_CONNECT_TIME =>
+            {
+                self.started = Some(now);
+                self.bytes = 0;
+                None
+            }
+            Q::BandwidthMeasurePayload { payload, .. } => {
+                if self.started.is_some() {
+                    let n = u32::try_from(payload.len())
+                        .unwrap_or(u32::MAX)
+                        .saturating_add(8);
+                    self.bytes = self.bytes.saturating_add(n);
+                }
+                None
+            }
+            Q::BandwidthMeasureStop {
+                sequence_number,
+                request_type,
+                ..
+            } if request_type == BW_STOP_CONNECT_TIME => {
+                let delta = self
+                    .started
+                    .take()
+                    .map(|t| u32::try_from(now.duration_since(t).as_millis()).unwrap_or(u32::MAX))
+                    .unwrap_or(0)
+                    .max(1);
+                Some(AutoDetectRspPdu::new(A::BandwidthMeasureResults {
+                    sequence_number,
+                    response_type: BW_RESULTS_CONNECT_TIME,
+                    time_delta_ms: delta,
+                    byte_count: std::mem::take(&mut self.bytes),
+                }))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Where a handover's connection ended up.
 enum Next {
     Session(Box<Session>),
@@ -937,6 +1011,7 @@ async fn finalize_handover(
         (kind, FailPhase::Redirection, text)
     };
     let mut buf = ironrdp_core::WriteBuf::new();
+    let mut autodetect = AutoDetect::default();
     loop {
         if connector.should_perform_multitransport() {
             ironrdp_async::complete_multitransport(
@@ -963,10 +1038,36 @@ async fn finalize_handover(
                         | ClientConnectorState::LicensingExchange { .. }
                 );
                 if licensing {
-                    match redirect::stray_during_licensing(&pdu) {
+                    let stray = redirect::stray_during_licensing(&pdu);
+                    if !matches!(stray, redirect::Stray::Redirect(_)) {
+                        // Debug builds: the whole frame (licensing-phase frames other than a redirection carry no
+                        // secret).
+                        redirect::debug_log(&format!(
+                            "handover licensing frame ({} bytes): {}",
+                            pdu.len(),
+                            redirect::hex(&pdu, 4096)
+                        ));
+                    }
+                    match stray {
                         redirect::Stray::Licensing => {}
                         redirect::Stray::Redirect(r) => {
                             return Ok(Finalized::Redirect(r));
+                        }
+                        redirect::Stray::Heartbeat => continue,
+                        redirect::Stray::AutoDetect { channel, request } => {
+                            let user = licensing_user_channel(&connector.state);
+                            if let Some(reply) = autodetect.answer(request, Instant::now())
+                                && let Some(user) = user
+                                && let Ok(body) = ironrdp_core::encode_vec(&reply)
+                                && let Some(frame) =
+                                    redirect::send_data_request(user, channel, &body)
+                            {
+                                framed
+                                    .write_all(&frame)
+                                    .await
+                                    .map_err(|e| rfail(FailKind::Network, e.to_string()))?;
+                            }
+                            continue;
                         }
                         redirect::Stray::ErrorInfo(None) => continue,
                         redirect::Stray::ErrorInfo(Some(text)) => {
@@ -980,14 +1081,13 @@ async fn finalize_handover(
                         redirect::Stray::Other(head) => {
                             return Err(rfail(
                                 FailKind::Protocol,
-                                format!(
-                                    "the server sent a non-licensing PDU during licensing{}",
-                                    if cfg!(debug_assertions) {
-                                        format!(" (first bytes: {head})")
-                                    } else {
-                                        String::new()
-                                    }
-                                ),
+                                if cfg!(debug_assertions) {
+                                    format!(
+                                        "[{head}] the server sent a non-licensing PDU during licensing"
+                                    )
+                                } else {
+                                    "the server sent a non-licensing PDU during licensing".into()
+                                },
                             ));
                         }
                     }
@@ -998,10 +1098,9 @@ async fn finalize_handover(
                         let mut f = cfail(&e);
                         // Debug builds: what IronRDP refused during licensing (a licensing PDU carries no secret;
                         // a redirection never gets here).
+                        // The frame first: the card caps its text.
                         if licensing && cfg!(debug_assertions) {
-                            let head: Vec<String> =
-                                pdu.iter().take(48).map(|b| format!("{b:02x}")).collect();
-                            f.2 = format!("{} (first bytes: {})", f.2, head.join(" "));
+                            f.2 = format!("[frame {}] {}", redirect::hex(&pdu, 40), f.2);
                         }
                         f
                     })
@@ -2077,6 +2176,67 @@ mod tests {
         assert!(too_many_resets(&q, t0 + Duration::from_millis(20)));
         // The same count spread over more than a second is fine.
         assert!(!too_many_resets(&q, t0 + Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn connect_time_auto_detection_is_answered_during_a_handover() {
+        use ironrdp_pdu::rdp::autodetect::{AutoDetectRequest as Q, AutoDetectResponse as A};
+        let mut a = AutoDetect::default();
+        let t0 = Instant::now();
+        assert_eq!(
+            a.answer(
+                Q::RttRequest {
+                    sequence_number: 3,
+                    request_type: 0x1001
+                },
+                t0
+            )
+            .map(|r| r.response),
+            Some(A::RttResponse { sequence_number: 3 })
+        );
+        assert!(
+            a.answer(
+                Q::BandwidthMeasureStart {
+                    sequence_number: 4,
+                    request_type: 0x1014
+                },
+                t0
+            )
+            .is_none()
+        );
+        assert!(
+            a.answer(
+                Q::BandwidthMeasurePayload {
+                    sequence_number: 5,
+                    payload: vec![0; 100]
+                },
+                t0
+            )
+            .is_none()
+        );
+        match a
+            .answer(
+                Q::BandwidthMeasureStop {
+                    sequence_number: 6,
+                    request_type: 0x002B,
+                    payload: None,
+                },
+                t0 + Duration::from_millis(20),
+            )
+            .map(|r| r.response)
+        {
+            Some(A::BandwidthMeasureResults {
+                sequence_number,
+                response_type,
+                time_delta_ms,
+                byte_count,
+            }) => {
+                assert_eq!((sequence_number, response_type), (6, 0x0003));
+                assert_eq!(time_delta_ms, 20);
+                assert_eq!(byte_count, 108);
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// The H.264 hook stays a hook: no OpenH264 in the helper's dependency graph (owner's licensing decision).
