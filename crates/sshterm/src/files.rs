@@ -206,6 +206,30 @@ impl Channels for EngineLink {
         })
     }
 
+    fn server_software(&self) -> Option<String> {
+        self.conn()
+            .ok()
+            .and_then(|(c, _)| c.server_id().map(str::to_string))
+    }
+
+    fn open_exec(&self, command: String) -> BoxFuture<'_, Result<Box<dyn SftpIo>, String>> {
+        Box::pin(async move {
+            let (conn, rt) = self.conn()?;
+            // Opened on the connection's runtime like SFTP; the stream is then driven by the Files thread. A failing
+            // SCP channel closes only itself (the shell channel is a different channel on the same pump design).
+            let opened = AbortOnDrop(rt.spawn(async move {
+                let r = conn.open_exec_stream(&command).await;
+                drop(conn);
+                r
+            }))
+            .await
+            .map_err(|e| e.to_string())?;
+            opened
+                .map(|s| Box::new(s) as Box<dyn SftpIo>)
+                .map_err(|e| e.to_string())
+        })
+    }
+
     fn closed(&self) -> BoxFuture<'static, String> {
         let mut rx = self.state.subscribe();
         let conn_closed = match &*self.state.borrow() {

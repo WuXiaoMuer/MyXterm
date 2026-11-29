@@ -78,6 +78,7 @@ impl RemoteFs for SftpFs<'_> {
             lstat: true,
             concurrent_ops: true,
             utf8_names: true,
+            in_place_new: false,
         }
     }
 
@@ -138,7 +139,12 @@ impl RemoteFs for SftpFs<'_> {
         self.sftp.open_with_flags(path, flags).await.map_err(err)
     }
 
-    async fn create_direct(&self, _path: &str) -> Result<File, FsError> {
+    async fn create_direct(
+        &self,
+        _path: &str,
+        _size: u64,
+        _mode: Option<u32>,
+    ) -> Result<File, FsError> {
         Err(FsError::new(
             ErrorKind::Unsupported,
             "SFTP always writes a temporary file first; in-place writes are not offered",

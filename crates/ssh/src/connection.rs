@@ -85,6 +85,14 @@ impl Connection {
         &self.hops
     }
 
+    /// The target server's SSH identification line, once the key exchange recorded it.
+    pub fn server_id(&self) -> Option<&str> {
+        self.hops
+            .last()
+            .and_then(|h| h.negotiated.as_ref())
+            .map(|n| n.server_id.as_str())
+    }
+
     /// Hops whose unknown host key the broker accepted on this connection. Persist them with
     /// [`crate::KnownHosts::add`] if the user chose to.
     pub fn new_host_keys(&self) -> impl Iterator<Item = &HopInfo> {
@@ -143,6 +151,27 @@ impl Connection {
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
         let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
         Ok(Exec { reader, writer })
+    }
+
+    /// Runs `command` (one string, passed to the remote shell **verbatim**: the caller quotes it) without a PTY and
+    /// returns its stdin/stdout as a byte stream (stderr ignored). Used by the Files panel's SCP mode (SFTP-002),
+    /// which quotes its single path argument itself. NUL is refused. Dropping the stream closes the channel.
+    pub async fn open_exec_stream(&self, command: &str) -> Result<ChannelStream> {
+        if command.is_empty() || command.contains('\0') {
+            return Err(Error::Config("empty command or NUL in it".into()));
+        }
+        let mut ch = self.session_channel().await?;
+        let mut pending = VecDeque::new();
+        ch.exec(true, command)
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
+        Ok(ChannelStream::with_pending(
+            ch,
+            pending,
+            self.byte_cap,
+            &self.rt,
+        ))
     }
 
     /// Runs `command` exactly as given (one SSH `exec` string, interpreted by the account's login shell), without a PTY,
