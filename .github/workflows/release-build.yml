@@ -29,6 +29,8 @@ env:
   RUSTFLAGS: -D warnings
   # Linux build environment (glibc 2.34 baseline), pinned by digest: almalinux:9 as of 2026-11-16.
   LINUX_BUILD_IMAGE: almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
+  # A bare Ubuntu for the "does the portable archive start on a stock desktop" check: ubuntu:24.04 as of 2026-11-23.
+  BARE_UBUNTU_IMAGE: ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
   # Packaging tools, pinned. appimagetool and its runtime come from their official GitHub releases and are checked
   # against these SHA-256s (taken from the GitHub release asset digests) before use.
   CARGO_DEB_VERSION: 3.8.0
@@ -66,7 +68,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             pkg-config \
             libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
-            libfontconfig-dev libfreetype-dev
+            libfontconfig-dev libfreetype-dev patchelf
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - name: Version and commit
@@ -139,6 +141,12 @@ jobs:
               export PATH=/root/.cargo/bin:$PATH
               cargo build --release -p myxterm-desktop --locked
               cargo build --release --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
+              # The portable archive and the AppImage carry the two X11 keyboard libraries a stock Ubuntu desktop
+              # lacks (libxkbcommon-x11-0, libxcb-xkb1); the .deb and .rpm declare them instead. Licences go along.
+              rm -rf target/bundle-libs && mkdir -p target/bundle-libs/licenses
+              cp -L /usr/lib64/libxkbcommon-x11.so.0 /usr/lib64/libxcb-xkb.so.1 target/bundle-libs/
+              cp -L "$(rpm -qL libxkbcommon-x11 | grep -m1 -i license)" target/bundle-libs/licenses/libxkbcommon-LICENSE
+              cp -L "$(rpm -qL libxcb | grep -m1 -i copying)" target/bundle-libs/licenses/libxcb-COPYING
             '
           sudo chown -R "$(id -u):$(id -g)" target "$HOME/.cargo"
       - name: Linux binaries need at most glibc 2.34
@@ -179,7 +187,13 @@ jobs:
               target/release/myxterm --version
               cp target/release/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               if [ -f target/release/myxterm-rdp-engine ]; then cp target/release/myxterm-rdp-engine "$PKG_DIR/"; fi
-              echo "$note Needs libxkbcommon(-x11), libxcb, fontconfig, freetype, Wayland or X11, a Vulkan driver." > "$PKG_DIR/UNSIGNED.txt"
+              # lib/: libxkbcommon-x11 and libxcb-xkb (absent on a stock Ubuntu desktop). The program looks there
+              # first (RUNPATH $ORIGIN/lib) and the bundled libxkbcommon-x11 finds libxcb-xkb beside it.
+              cp -r target/bundle-libs "$PKG_DIR/lib"
+              patchelf --set-rpath '$ORIGIN/lib' "$PKG_DIR/myxterm"
+              patchelf --set-rpath '$ORIGIN' "$PKG_DIR/lib/libxkbcommon-x11.so.0"
+              "$PKG_DIR/myxterm" --version
+              echo "$note Needs libxkbcommon, libxcb, fontconfig, freetype, Wayland or X11 and a Vulkan driver (all on a normal desktop); lib/ carries libxkbcommon-x11 and libxcb-xkb." > "$PKG_DIR/UNSIGNED.txt"
               tar -czf "$PKG_DIR.tar.gz" "$PKG_DIR"
               echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;
           esac
@@ -279,6 +293,11 @@ jobs:
           appdir="$RUNNER_TEMP/MyXterm.AppDir"
           install -Dm755 target/release/myxterm "$appdir/usr/bin/myxterm"
           install -Dm755 target/release/myxterm-rdp-engine "$appdir/usr/bin/myxterm-rdp-engine"
+          # Same two libraries as the portable archive, found through RUNPATH.
+          mkdir -p "$appdir/usr/lib"
+          cp -r target/bundle-libs/. "$appdir/usr/lib/"
+          patchelf --set-rpath '$ORIGIN/../lib' "$appdir/usr/bin/myxterm"
+          patchelf --set-rpath '$ORIGIN' "$appdir/usr/lib/libxkbcommon-x11.so.0"
           install -Dm644 packaging/linux/org.myxterm.MyXterm.desktop "$appdir/usr/share/applications/org.myxterm.MyXterm.desktop"
           install -Dm644 packaging/linux/org.myxterm.MyXterm.metainfo.xml "$appdir/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml"
           install -Dm644 -t "$appdir/usr/share/doc/myxterm" LICENSE NOTICE THIRD_PARTY_LICENSES.md
@@ -305,6 +324,28 @@ jobs:
           test -x "$RUNNER_TEMP/squashfs-root/usr/bin/myxterm-rdp-engine" || { echo "::error::the AppImage must carry the RDP helper"; exit 1; }
           "$RUNNER_TEMP/squashfs-root/AppRun" --paths | tee /dev/stderr | grep -qx 'mode: installed'
           echo "PKG_APPIMAGE=$appimage" >> "$GITHUB_ENV"
+      # A stock Ubuntu desktop has libxkbcommon, libxcb, fontconfig, freetype, Wayland and the Vulkan loader, but not
+      # libxkbcommon-x11-0 / libxcb-xkb1: the portable archive didn't start there (LINUX_LAB_2026-11-29). Check both
+      # self-contained formats in a bare container with only those desktop libraries: nothing unresolved, --version runs.
+      - name: Portable archive and AppImage start on a stock desktop
+        if: runner.os == 'Linux'
+        run: |
+          check="$RUNNER_TEMP/stock-check"
+          rm -rf "$check" && mkdir -p "$check/tar" "$check/appimage"
+          tar -xzf "$PKG" -C "$check/tar"
+          cp -r "$RUNNER_TEMP/squashfs-root/." "$check/appimage/"
+          docker run --rm -v "$check:/c:ro" "$BARE_UBUNTU_IMAGE" bash -euo pipefail -c '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              libxkbcommon0 libxcb1 libx11-xcb1 libfontconfig1 libfreetype6 libwayland-client0 libvulkan1 > /dev/null
+            if dpkg -s libxkbcommon-x11-0 >/dev/null 2>&1; then echo "::error::the check needs a desktop without libxkbcommon-x11-0"; exit 1; fi
+            for b in /c/tar/*/myxterm /c/tar/*/myxterm-rdp-engine /c/appimage/usr/bin/myxterm /c/appimage/usr/bin/myxterm-rdp-engine; do
+              if ldd "$b" | grep "not found"; then echo "::error::$b has unresolved libraries on a stock desktop"; exit 1; fi
+              echo "$b: all libraries found"
+            done
+            /c/tar/*/myxterm --version
+            /c/appimage/usr/bin/myxterm --version
+          '
 
       # ---------- macOS: .dmg ----------
       - name: .dmg (unsigned)
