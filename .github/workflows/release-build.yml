@@ -112,8 +112,8 @@ jobs:
         if: runner.os != 'macOS'
         run: |
           cargo build --release -p myxterm-desktop --locked
-          # The RDP helper (PROTO-003, its own workspace). Only the zip / tar.gz carry it so far; deb, rpm, AppImage
-          # and MSI do not yet, so "RDP in a tab" falls back to "engine not installed" there.
+          # The RDP helper (PROTO-003, its own workspace). zip, tar.gz, deb, rpm and AppImage carry it beside the app
+          # binary (checked below); the MSI does not yet, so "RDP in a tab" falls back to "engine not installed" there.
           cargo build --release --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
       - name: Build MyXterm.app (release profile)
         if: runner.os == 'macOS'
@@ -207,6 +207,7 @@ jobs:
           echo "--- dpkg-deb -I"; dpkg-deb -I "$deb"
           echo "--- dpkg-deb -c"; dpkg-deb -c "$deb"
           if dpkg-deb -c "$deb" | grep -q 'MyXterm.portable'; then echo "::error::the .deb must not carry the portable marker"; exit 1; fi
+          if ! dpkg-deb -c "$deb" | grep -q '\./usr/bin/myxterm-rdp-engine$'; then echo "::error::the .deb must carry the RDP helper"; exit 1; fi
           echo "PKG_DEB=$deb" >> "$GITHUB_ENV"
       - name: .rpm (unsigned)
         if: runner.os == 'Linux'
@@ -216,6 +217,7 @@ jobs:
           echo "--- rpm -qip"; rpm -qip "$rpm"
           echo "--- rpm -qlp"; rpm -qlp "$rpm"
           if rpm -qlp "$rpm" | grep -q 'MyXterm.portable'; then echo "::error::the .rpm must not carry the portable marker"; exit 1; fi
+          if ! rpm -qlp "$rpm" | grep -qx '/usr/bin/myxterm-rdp-engine'; then echo "::error::the .rpm must carry the RDP helper"; exit 1; fi
           echo "--- rpm -qp --requires"; rpm -qp --requires "$rpm"
           echo "PKG_RPM=$rpm" >> "$GITHUB_ENV"
       - name: AppImage (unsigned)
@@ -240,6 +242,7 @@ jobs:
 
           appdir="$RUNNER_TEMP/MyXterm.AppDir"
           install -Dm755 target/release/myxterm "$appdir/usr/bin/myxterm"
+          install -Dm755 target/release/myxterm-rdp-engine "$appdir/usr/bin/myxterm-rdp-engine"
           install -Dm644 packaging/linux/org.myxterm.MyXterm.desktop "$appdir/usr/share/applications/org.myxterm.MyXterm.desktop"
           install -Dm644 packaging/linux/org.myxterm.MyXterm.metainfo.xml "$appdir/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml"
           install -Dm644 -t "$appdir/usr/share/doc/myxterm" LICENSE NOTICE THIRD_PARTY_LICENSES.md
@@ -263,6 +266,7 @@ jobs:
           # Inside the image too (what users run), and it resolves installed (XDG) paths.
           (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract > /dev/null)
           if find "$RUNNER_TEMP/squashfs-root" -iname 'MyXterm.portable' | grep -q .; then echo "::error::the AppImage must not carry the portable marker"; exit 1; fi
+          test -x "$RUNNER_TEMP/squashfs-root/usr/bin/myxterm-rdp-engine" || { echo "::error::the AppImage must carry the RDP helper"; exit 1; }
           "$RUNNER_TEMP/squashfs-root/AppRun" --paths | tee /dev/stderr | grep -qx 'mode: installed'
           echo "PKG_APPIMAGE=$appimage" >> "$GITHUB_ENV"
 
