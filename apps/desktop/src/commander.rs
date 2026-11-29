@@ -1872,6 +1872,17 @@ impl CommanderView {
                         ],
                     );
                 }
+                Conn::Scp(_) => {
+                    return message(
+                        "info",
+                        "SCP mode: no browsing".into(),
+                        vec![
+                            "This device has no SFTP, so the Commander can't list its folders.".into(),
+                            "Upload or download single files by path in the Files panel. The terminal is not affected."
+                                .into(),
+                        ],
+                    );
+                }
                 Conn::Unavailable(reason) | Conn::NoSftp(reason) | Conn::Unsupported(reason) => {
                     let alive = self.source_alive() && self.fc.read(cx).can_reconnect();
                     let m = message(

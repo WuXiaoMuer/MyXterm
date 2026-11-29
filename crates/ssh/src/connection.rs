@@ -137,6 +137,27 @@ impl Connection {
         Ok(Exec { reader, writer })
     }
 
+    /// Runs `command` (one string, passed to the remote shell **verbatim**: the caller quotes it) without a PTY and
+    /// returns its stdin/stdout as a byte stream (stderr ignored). Used by the Files panel's SCP mode (SFTP-002),
+    /// which quotes its single path argument itself. NUL is refused. Dropping the stream closes the channel.
+    pub async fn open_exec_stream(&self, command: &str) -> Result<ChannelStream> {
+        if command.is_empty() || command.contains('\0') {
+            return Err(Error::Config("empty command or NUL in it".into()));
+        }
+        let mut ch = self.session_channel().await?;
+        let mut pending = VecDeque::new();
+        ch.exec(true, command)
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
+        Ok(ChannelStream::with_pending(
+            ch,
+            pending,
+            self.byte_cap,
+            &self.rt,
+        ))
+    }
+
     /// Runs argv and collects stdout/stderr up to `max_bytes` in total (then closes the channel and sets `truncated`).
     pub async fn exec_output<S: AsRef<str>>(
         &self,

@@ -18,6 +18,20 @@ use std::rc::Rc;
 
 /// Finished/failed transfers kept for the strip (bounded: ENGINEERING_RULES §4).
 pub(crate) const HISTORY_CAP: usize = 50;
+/// Open "replace in place?" questions kept at most (more are reported in the strip only).
+pub(crate) const IN_PLACE_CAP: usize = 20;
+
+/// An upload that would replace a file in place (SCP has no temporary file): waits for an explicit answer. Never
+/// answered automatically, never remembered.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct InPlaceAsk {
+    pub name: String,
+    /// The remote file that would be overwritten.
+    pub target: String,
+    pub reason: String,
+    pub local: PathBuf,
+    pub remote_dir: String,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Conn {
@@ -27,6 +41,8 @@ pub(crate) enum Conn {
     Unavailable(String),
     /// The server has no SFTP (switch, router, firewall): a calm state, not an error.
     NoSftp(String),
+    /// No SFTP, but single-file transfers by typed path over SCP (SFTP-002). No browsing. The reason SFTP failed.
+    Scp(String),
     /// Files can't run for this tab on this platform/setup at all (no reconnect offered).
     Unsupported(String),
 }
@@ -209,6 +225,13 @@ impl TransferModel {
             Event::TransferSkipped { id, reason, .. } => {
                 self.end(*id, Outcome::Skipped(reason.clone()))
             }
+            // Nothing was written; the question is the connection's (it knows the local file).
+            Event::NeedsDirectWrite { id, target, .. } => self.end(
+                *id,
+                Outcome::Skipped(format!(
+                    "{target} exists; not replaced unless you choose to"
+                )),
+            ),
             Event::Conflict {
                 id,
                 name,
@@ -361,6 +384,11 @@ pub(crate) struct FileConn {
     next_generation: u64,
     /// Generations of file operations in flight, oldest first (their failures name the requester).
     ops: VecDeque<u64>,
+    /// Local file and remote folder of each running top-level upload (for an in-place question); removed when it
+    /// ends, so bounded by the engine's queue cap.
+    upload_sources: std::collections::HashMap<u64, (PathBuf, String)>,
+    /// Uploads waiting for "replace in place?" (SCP mode), oldest first.
+    pub in_place: Vec<InPlaceAsk>,
     _task: Task<()>,
 }
 
@@ -393,6 +421,8 @@ impl FileConn {
             remote_host: None,
             next_generation: 0,
             ops: VecDeque::new(),
+            upload_sources: std::collections::HashMap::new(),
+            in_place: Vec::new(),
             _task: Task::ready(()),
         };
         c.connect(cx);
@@ -417,7 +447,9 @@ impl FileConn {
 
     /// The engine, for views to send requests (listings, operations) with their own generations.
     pub(crate) fn files(&self) -> Option<&Files> {
-        self.client.as_deref().filter(|_| self.conn == Conn::Ready)
+        self.client
+            .as_deref()
+            .filter(|_| matches!(self.conn, Conn::Ready | Conn::Scp(_)))
     }
 
     /// A generation number for a request; unique across all views of this connection.
@@ -453,6 +485,8 @@ impl FileConn {
         };
         client.set_checksum(self.checksum);
         self.client = Some(Rc::new(client));
+        self.in_place.clear();
+        self.upload_sources.clear();
         self.conn = Conn::Starting;
         cx.emit(ConnEvent::State);
         self._task = cx.spawn(async move |this, cx| {
@@ -482,12 +516,18 @@ impl FileConn {
             }
             Event::Unavailable { reason } => {
                 self.transfers.connection_lost(&reason);
+                self.in_place.clear();
+                self.upload_sources.clear();
                 self.conn = Conn::Unavailable(reason);
                 self.ops.clear();
                 cx.emit(ConnEvent::State);
             }
             Event::NoSftp { reason } => {
                 self.conn = Conn::NoSftp(reason);
+                cx.emit(ConnEvent::State);
+            }
+            Event::ScpMode { reason } => {
+                self.conn = Conn::Scp(reason);
                 cx.emit(ConnEvent::State);
             }
             Event::Listing {
@@ -539,7 +579,25 @@ impl FileConn {
                 });
             }
             other => {
+                if let Event::NeedsDirectWrite {
+                    id,
+                    name,
+                    target,
+                    reason,
+                } = &other
+                    && let Some((local, remote_dir)) = self.upload_sources.remove(id)
+                    && self.in_place.len() < IN_PLACE_CAP
+                {
+                    self.in_place.push(InPlaceAsk {
+                        name: name.clone(),
+                        target: target.clone(),
+                        reason: reason.clone(),
+                        local,
+                        remote_dir,
+                    });
+                }
                 if let Some(ended) = self.transfers.on_event(&other) {
+                    self.upload_sources.remove(&ended.id);
                     cx.emit(ConnEvent::TransferEnded(ended));
                 }
             }
@@ -620,7 +678,10 @@ impl FileConn {
                     .unwrap_or_default()
             })
             .collect();
-        let ids = f.upload_batch_as(paths, remote_dir.clone(), mode);
+        let ids = f.upload_batch_as(paths.clone(), remote_dir.clone(), mode);
+        for (id, path) in ids.iter().zip(paths) {
+            self.upload_sources.insert(*id, (path, remote_dir.clone()));
+        }
         let started = ids
             .into_iter()
             .zip(names)
@@ -628,6 +689,30 @@ impl FileConn {
             .collect();
         self.transfers.started(started, true, mode, remote_dir);
         cx.notify();
+    }
+
+    /// The user chose to replace the file of in-place question `index` (SCP): the upload runs again, written straight
+    /// onto the file. The conflict policy still applies to the existing file.
+    pub(crate) fn replace_in_place(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index >= self.in_place.len() {
+            return;
+        }
+        let ask = self.in_place.remove(index);
+        let Some(f) = self.files() else { return };
+        let id = f.upload_direct(ask.local.clone(), ask.remote_dir.clone());
+        self.upload_sources
+            .insert(id, (ask.local, ask.remote_dir.clone()));
+        self.transfers
+            .started(vec![(id, ask.name, 0)], true, Mode::Copy, ask.remote_dir);
+        cx.notify();
+    }
+
+    /// The user kept the existing file of in-place question `index`: nothing is written.
+    pub(crate) fn keep_in_place(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index < self.in_place.len() {
+            self.in_place.remove(index);
+            cx.notify();
+        }
     }
 
     /// Answers the conflict card for `id`. On PROD "apply to all" never extends an Overwrite to other files (B3).
@@ -768,6 +853,33 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn an_in_place_question_ends_the_upload_without_writing() {
+        // SCP mode: the device has the file and SCP can only write in place, so the engine stopped before writing.
+        let mut m = TransferModel::default();
+        m.started(
+            vec![(3, "fw.bin".into(), 0)],
+            true,
+            Mode::Copy,
+            "flash:".into(),
+        );
+        let ended = m
+            .on_event(&Event::NeedsDirectWrite {
+                id: 3,
+                name: "fw.bin".into(),
+                target: "flash:/fw.bin".into(),
+                reason: "SCP writes straight onto the file name".into(),
+            })
+            .expect("ended");
+        assert!(!ended.ok);
+        assert!(m.active.is_empty(), "nothing keeps spinning in the strip");
+        assert!(
+            matches!(&m.history[0].outcome, Outcome::Skipped(w) if w.contains("flash:/fw.bin")),
+            "{:?}",
+            m.history[0].outcome
+        );
     }
 
     #[test]
