@@ -644,6 +644,16 @@ impl Workspace {
                 self.menu = None;
                 self.open_editor(None, path.to_vec(), window, cx);
             }
+            "x" => {
+                self.menu = None;
+                // S4: the menu acts on this folder, never on an invisible earlier selection.
+                let key = Key::Folder(path.to_vec());
+                if !self.tree.sel.contains(&key) {
+                    self.tree.sel.clear();
+                    self.set_cursor(Some(key));
+                }
+                self.open_run_on(window, cx);
+            }
             "n" => {
                 self.menu = None;
                 self.start_new_folder(Some(path.to_vec()), window, cx);
@@ -2212,6 +2222,16 @@ impl Workspace {
                 "plug",
                 format!("Open all ({n})"),
                 "o",
+                false,
+                false,
+                cx,
+            ))
+            // AUTO-002: opens the Run on hosts tab with this folder's sessions (sub-folders included); runs nothing.
+            .child(entry(
+                "f-run",
+                "server",
+                format!("Run command on {n} hosts\u{2026}"),
+                "x",
                 false,
                 false,
                 cx,

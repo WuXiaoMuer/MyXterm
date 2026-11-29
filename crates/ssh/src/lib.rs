@@ -45,7 +45,7 @@ pub use channel::{
 };
 pub use client::{HopInfo, IMPLICIT_MAC, Negotiated};
 pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};
-pub use connection::{Connection, SftpStream, connect};
+pub use connection::{Connection, ExecFailure, SftpStream, connect};
 pub use error::{Error, Result};
 pub use forward::{ForwardHandle, LocalForward};
 pub use known_hosts::{AddOutcome, HostKey, HostKeyCheck, KnownHosts, SkippedLine, lookup_name};

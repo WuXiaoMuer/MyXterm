@@ -31,6 +31,8 @@ myxterm-telnet = { path = "../../crates/telnet" }
 myxterm-nettools = { path = "../../crates/nettools" }
 myxterm-ssh = { path = "../../crates/ssh" }
 myxterm-sshterm = { path = "../../crates/sshterm" }
+# Run on N hosts (AUTO-002): plan, flow, runner, audit.
+myxterm-runon = { path = "../../crates/runon" }
 myxterm-sessionlog = { path = "../../crates/sessionlog" }
 myxterm-highlight = { path = "../../crates/highlight" }
 # RDP in a tab (PROTO-003): the helper-process client and the shared certificate pins. IronRDP itself is in the
