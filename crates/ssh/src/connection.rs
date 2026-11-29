@@ -10,6 +10,14 @@ use std::time::Duration;
 use tokio::runtime::Handle as Runtime;
 use tokio::sync::watch;
 
+/// Why [`Connection::exec_command`] failed, and whether the command may have reached the server.
+#[derive(Debug)]
+pub struct ExecFailure {
+    /// The exec request went out and no clear answer came back: the command may be running.
+    pub sent: bool,
+    pub error: Error,
+}
+
 /// The SFTP subsystem as a byte stream, for an SFTP client of the caller's choice (e.g. `russh_sftp`'s `SftpSession`).
 /// Pumped like every channel: a stalled SFTP reader closes this channel, never the transport.
 pub type SftpStream = ChannelStream;
@@ -134,6 +142,43 @@ impl Connection {
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
         let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        Ok(Exec { reader, writer })
+    }
+
+    /// Runs `command` exactly as given (one SSH `exec` string, interpreted by the account's login shell), without a PTY,
+    /// and closes stdin at once so a command that reads it gets EOF instead of waiting. For Run on N hosts (AUTO-002),
+    /// where the user typed the command and saw its exact bytes before anything ran; everything else uses
+    /// [`Connection::exec`] with structured argv.
+    ///
+    /// The error says whether the exec request had been sent: a refusal or a failure to open the channel means the
+    /// command never ran; a lost reply means it may have.
+    pub async fn exec_command(&self, command: &str) -> std::result::Result<Exec, ExecFailure> {
+        if command.is_empty() || command.contains('\0') {
+            return Err(ExecFailure {
+                sent: false,
+                error: Error::Config("empty command or NUL byte".into()),
+            });
+        }
+        let mut ch = self
+            .session_channel()
+            .await
+            .map_err(|error| ExecFailure { sent: false, error })?;
+        let mut pending = VecDeque::new();
+        ch.exec(true, command.as_bytes().to_vec())
+            .await
+            .map_err(|e| ExecFailure {
+                sent: false,
+                error: Error::Channel(e.to_string()),
+            })?;
+        match channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await {
+            Ok(()) => {}
+            Err(error @ Error::RequestRefused(_)) => {
+                return Err(ExecFailure { sent: false, error });
+            }
+            Err(error) => return Err(ExecFailure { sent: true, error }),
+        }
+        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        let _ = writer.eof().await;
         Ok(Exec { reader, writer })
     }
 

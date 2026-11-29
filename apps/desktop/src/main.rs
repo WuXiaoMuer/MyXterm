@@ -25,6 +25,8 @@ mod platform;
 mod rdp_view;
 mod reconnect;
 mod remote_desktop;
+mod run_on;
+mod run_on_view;
 mod secure_input;
 mod session_editor;
 mod session_log;
@@ -87,6 +89,7 @@ actions!(
         OpenTunnels,
         SendBreak,
         OpenNetTools,
+        RunOnHosts,
         OpenCommander,
         FocusNextControl,
         FocusPrevControl,

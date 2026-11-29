@@ -3777,6 +3777,7 @@ dependencies = [
  "myxterm-nettools",
  "myxterm-paths",
  "myxterm-rdp",
+ "myxterm-runon",
  "myxterm-serial",
  "myxterm-sessionlog",
  "myxterm-sessions",
@@ -3863,6 +3864,20 @@ dependencies = [
  "myxterm-tlstrust",
  "win32job",
  "zeroize",
+]
+
+[[package]]
+name = "myxterm-runon"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "jiff",
+ "myxterm-ssh",
+ "russh",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
