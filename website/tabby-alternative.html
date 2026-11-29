@@ -52,13 +52,14 @@
           <li><a href="/docs/">Docs</a></li>
           <li><a href="/mobaxterm-alternative" aria-current="true">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/tabby-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/tabby-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/tabby-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/tabby-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/tabby-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/tabby-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -80,7 +81,7 @@
             <tr><th scope="row">Licence</th><td data-label="Tabby">MIT <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Apache-2.0</td></tr>
             <tr><th scope="row">Built with</th><td data-label="Tabby">Electron (listed in its <code>package.json</code>) <a class="src" href="#s-tabby-pkg">[2]</a></td><td data-label="MyXterm">Rust, with a GPU-rendered native interface</td></tr>
             <tr><th scope="row">Release state</th><td data-label="Tabby">v1.0.238, published 7 October 2026 <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Pre-alpha; no signed release</td></tr>
-            <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 with ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partial</span> <span class="id">SSH-005</span>; port forwarding engine <span class="st st-partial">partial</span> <span class="id">TUN-001</span>; X11 and agent forwarding, login scripts <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">SSH-017</span> <span class="id">AUTO-107</span></td></tr>
+            <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 with ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partial</span> <span class="id">SSH-005</span>; port forwarding engine <span class="st st-partial">partial</span> <span class="id">TUN-001</span>; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span>; X11 forwarding, login scripts <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">Secrets</th><td data-label="Tabby">Integrated encrypted container for SSH secrets and configuration <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">OS keychain only, no file fallback <span class="st st-partial">partial</span> <span class="id">VAULT-001</span></td></tr>
             <tr><th scope="row">Files</th><td data-label="Tabby">Zmodem transfers from and to SSH sessions <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SFTP Files dock and two-panel Commander on the tab's connection <span class="st st-partial">partial</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>; ZMODEM <span class="st st-planned">planned</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Serial and Telnet</th><td data-label="Tabby">Integrated serial terminal; Telnet client <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Serial with vendor presets and BREAK; Telnet <span class="st st-partial">partial</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span></td></tr>
@@ -173,7 +174,7 @@
             <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
             <li><a href="/news">News</a></li>
-            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>

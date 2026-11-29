@@ -73,6 +73,7 @@ TEMPLATES = {
     "termius-securecrt-alternative": ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
     "ssh-client-mac-linux": ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
     "faq": ("faq", "faq.html"),
+    "roadmap": ("roadmap", "roadmap.html"),
     "privacy": ("privacy", "privacy.html"),
     "alternatives": ("alternatives", "alternatives.html"),
     "putty-alternative": ("putty-alternative", "putty-alternative.html"),

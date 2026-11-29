@@ -41,6 +41,7 @@ INDEX = [
         ("download-macos.html", "MyXterm for macOS"),
         ("download-linux.html", "MyXterm for Linux"),
         ("faq.html", "FAQ"),
+        ("roadmap.html", "Roadmap: done, in review, next, later"),
         ("mobaxterm-alternative.html", "MobaXterm alternative: comparison"),
         ("termius-securecrt-alternative.html", "Termius, SecureCRT, Royal TS, PuTTY and Tabby compared"),
         ("alternatives.html", "Alternatives: MyXterm next to other SSH clients and connection managers"),

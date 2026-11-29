@@ -25,6 +25,7 @@ pages = [
   "termius-securecrt-alternative",
   "ssh-client-mac-linux",
   "faq",
+  "roadmap",
   "privacy",
   "alternatives",
   "putty-alternative",
@@ -139,73 +140,79 @@ src = "MyXterm news"
 tgt = "MyXterm-News"
 
 [segments.ba9fc2c8aba2]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog"]
 src = "The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data)."
 tgt = "Die Seite Hosts in MyXterm: Host-Karten mit den Markierungen PROD, STG und LAB (fiktive Demodaten)."
 
 [segments.375b4198285d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = '''<a href="#main" class="skip">Skip to content</a>'''
 tgt = '''<a href="#main" class="skip">Zum Inhalt springen</a>'''
 
 [segments.2b39f4a63043]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = '''<a href="/" class="wordmark">MyXterm</a>'''
 tgt = '''<a href="/" class="wordmark">MyXterm</a>'''
 
 [segments.eb814be3ca3b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = "Main"
 tgt = "Hauptnavigation"
 
 [segments.1ac8e91cae6d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/docs/">Docs</a>'''
 tgt = '''<a href="/docs/">Doku</a>'''
 
 [segments.3a9deaabce6e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/mobaxterm-alternative">Compare</a>'''
 tgt = '''<a href="/mobaxterm-alternative">Vergleich</a>'''
 
 [segments.b8f457eeb157]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/faq">FAQ</a>'''
 tgt = '''<a href="/faq">FAQ</a>'''
 
+[segments.41f5d013d368]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+fact = true
+src = '''<a href="/roadmap">Roadmap</a>'''
+tgt = '''<a href="/roadmap">Roadmap</a>'''
+
 [segments.779cb563714e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/news">News</a>'''
 tgt = '''<a href="/news">News</a>'''
 
 [segments.3d80ff82f738]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
 [segments.7dcffa8ee0dc]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = '''<a href="/download" class="header-download">Download</a>'''
 tgt = '''<a href="/download" class="header-download">Download</a>'''
 
 [segments.99af6606ff9d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = "Menu"
 tgt = "Menü"
 
 [segments.5e0ab8653107]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = "Mobile main"
 tgt = "Mobile Hauptnavigation"
 
-[segments.b570cc7ae204]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
-src = '''<a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
-tgt = '''<a href="/docs/">Doku</a><a href="/mobaxterm-alternative">Vergleich</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
+[segments.179ec6a7cdfa]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+src = '''<a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
+tgt = '''<a href="/docs/">Doku</a><a href="/mobaxterm-alternative">Vergleich</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
 [segments.9d284d4be9ac]
 pages = ["index"]
@@ -956,102 +963,96 @@ src = "None. Secrets are stored only in the OS keychain"
 tgt = "Keine. Geheimnisse werden nur im Schlüsselbund des Betriebssystems gespeichert"
 
 [segments.2b903e814146]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = "<strong>Free and open source forever. No accounts. No telemetry.</strong>"
 tgt = "<strong>Für immer kostenlos und Open Source. Keine Konten. Keine Telemetrie.</strong>"
 
 [segments.fa7955814e32]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = "Site"
 tgt = "Website"
 
 [segments.382b6dcb12f0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/download">Download</a>'''
 tgt = '''<a href="/download">Download</a>'''
 
 [segments.5c794123fd1a]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/alternatives">Alternatives</a>'''
 tgt = '''<a href="/alternatives">Alternativen</a>'''
 
-[segments.797cc194fc16]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
-fact = true
-src = '''<a href="/docs/roadmap">Roadmap</a>'''
-tgt = '''<a href="/docs/roadmap">Roadmap</a>'''
-
 [segments.a817f8e4f094]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/docs/security">Security</a>'''
 tgt = '''<a href="/docs/security">Sicherheit</a>'''
 
 [segments.e7188d05cb9e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/privacy">Privacy</a>'''
 tgt = '''<a href="/privacy">Datenschutz</a>'''
 
 [segments.3aaff8dd4415]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/llms.txt">llms.txt</a>'''
 tgt = '''<a href="/llms.txt">llms.txt</a>'''
 
 [segments.f911e414cf6b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = "GitHub"
 tgt = "GitHub"
 
 [segments.d0a3dd59ad1e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm">Repository</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">Repository</a>'''
 
 [segments.2f3114176b77]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/issues">Issues</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/issues">Issues</a>'''
 
 [segments.7d7598b15dbf]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 
 [segments.bd1a2b4265ee]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/releases">Releases</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/releases">Releases</a>'''
 
 [segments.f6d2c620c7a5]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/security">Security policy</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/security">Sicherheitsrichtlinie</a>'''
 
 [segments.db28f942bc39]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = '''© 2026 Pavel Stegnii and MyXterm contributors · Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 tgt = '''© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 
 [segments.4ed65ff3a404]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.'''
 tgt = '''MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.'''
 
 [segments.dd9f28597d0b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 src = '''Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.'''
 tgt = '''Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.'''
 
@@ -1061,7 +1062,7 @@ src = "As seen on Open Source Alternatives"
 tgt = "Gelistet bei Open Source Alternatives"
 
 [segments.58941b5f64e0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = "Last updated <time/>"
 tgt = "Zuletzt aktualisiert: <time/>"
@@ -1377,7 +1378,7 @@ src = '''Found a problem? See <a href="/docs/security#report">how to report a vu
 tgt = '''Ein Problem gefunden? Lesen Sie, <a href="/docs/security#report">wie Sie eine Schwachstelle melden</a>; bitte eröffnen Sie für Sicherheitsprobleme kein öffentliches Issue.'''
 
 [segments.c7ab00e643d4]
-pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
 fact = true
 src = '''<a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a>'''
 tgt = '''<a href="/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a>'''
@@ -1451,7 +1452,7 @@ src = "The result must equal the value on this page or the file's line in <code>
 tgt = "Das Ergebnis muss dem Wert auf dieser Seite oder der Zeile der Datei in <code>SHA256SUMS</code> entsprechen. <code>certutil -hashfile &lt;file&gt; SHA256</code> funktioniert ebenfalls. Der Hash kommt aus derselben GitHub-API wie die Datei; er erkennt also einen beschädigten Download, aber kein kompromittiertes Konto."
 
 [segments.b5658fc8edda]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "docs/features", "docs/roadmap", "docs/security"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "docs/features", "docs/roadmap", "docs/security"]
 fact = true
 src = "On this page"
 tgt = "Auf dieser Seite"
@@ -4275,6 +4276,328 @@ pages = ["faq"]
 src = '''<a href="/download">Download</a> · <a href="/mobaxterm-alternative">MyXterm vs MobaXterm</a> · <a href="/docs/security">Security model</a>'''
 tgt = '''<a href="/download">Download</a> · <a href="/mobaxterm-alternative">MyXterm und MobaXterm im Vergleich</a> · <a href="/docs/security">Sicherheitsmodell</a>'''
 
+[segments.3776319fd71b]
+pages = ["roadmap"]
+src = "Roadmap: done, in review and next | MyXterm"
+tgt = "Roadmap: fertig, im Review und als Nächstes | MyXterm"
+
+[segments.429b9b632190]
+pages = ["roadmap"]
+fact = true
+src = "What works in the MyXterm preview builds, what is in review now and what comes next, with each item's status. No dates promised, no paid editions."
+tgt = "Was in den Vorschau-Builds von MyXterm funktioniert, was im Review ist und was als Nächstes kommt, mit Status je Punkt. Keine Termine, keine Bezahlversion."
+
+[segments.92375f997ffe]
+pages = ["roadmap", "docs/roadmap"]
+fact = true
+src = "Roadmap"
+tgt = "Roadmap"
+
+[segments.774eaf122f2c]
+pages = ["roadmap"]
+fact = true
+src = "MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows. It is pre-alpha. This page says what works in the preview builds, what is in review now and what comes next. No dates are promised, and every feature is free."
+tgt = "MyXterm ist ein kostenloser Open-Source-SSH-Client und Verbindungsmanager für macOS, Linux und Windows. Es ist im Pre-Alpha-Stadium. Diese Seite zeigt, was in den Vorschau-Builds funktioniert, was gerade im Review ist und was als Nächstes kommt. Termine versprechen wir nicht, und jede Funktion ist kostenlos."
+
+[segments.1f2821ff2d7b]
+pages = ["roadmap"]
+fact = true
+src = '''Status as of <time/>. The status next to each item comes from the <a href="/docs/features">feature list</a>; <q>partial</q> means it works but not yet everything in its specification does.'''
+tgt = '''Stand: <time/>. Der Status neben jedem Punkt stammt aus der <a href="/docs/features">Funktionsliste</a>; <q>teilweise</q> heißt: Es funktioniert, aber noch nicht alles aus seiner Spezifikation.'''
+
+[segments.6bf895efb5fc]
+pages = ["roadmap"]
+src = '''<a href="#done">Done (in preview builds)</a>'''
+tgt = '''<a href="#done">Fertig (in den Vorschau-Builds)</a>'''
+
+[segments.9ca7b857555b]
+pages = ["roadmap"]
+src = '''<a href="#review">In review now</a>'''
+tgt = '''<a href="#review">Gerade im Review</a>'''
+
+[segments.4291d10cad9d]
+pages = ["roadmap"]
+src = '''<a href="#next">Next</a>'''
+tgt = '''<a href="#next">Als Nächstes</a>'''
+
+[segments.5d9d684b52d0]
+pages = ["roadmap"]
+src = '''<a href="#later">Later</a>'''
+tgt = '''<a href="#later">Später</a>'''
+
+[segments.cf30e637711b]
+pages = ["roadmap"]
+src = '''<a href="#wont">What we won't do</a>'''
+tgt = '''<a href="#wont">Was wir nicht tun werden</a>'''
+
+[segments.28920b1ee540]
+pages = ["roadmap"]
+fact = true
+src = "Done (in preview builds)"
+tgt = "Fertig (in den Vorschau-Builds)"
+
+[segments.ba77831c8cda]
+pages = ["roadmap"]
+fact = true
+src = '''These work today, mostly on macOS. Windows and Linux builds pass CI and have had only first hands-on checks. <a href="/download">Unsigned preview builds</a> carry them.'''
+tgt = '''Das funktioniert heute, vor allem unter macOS. Die Builds für Windows und Linux bestehen die CI und wurden bisher nur in ersten Tests von Hand geprüft. <a href="/download">Unsignierte Vorschau-Builds</a> enthalten all das.'''
+
+[segments.68b607ed51eb]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Terminal:</strong> local shells, tabs and split panes, scrollback search, a paste guard that is always on for PROD <span class="st st-partial">partial</span> <span class="id">TERM-001</span> <span class="id">TERM-004</span> <span class="id">TERM-009</span>'''
+tgt = '''<strong>Terminal:</strong> lokale Shells, Tabs und geteilte Bereiche, Suche im Scrollback, ein Einfügeschutz, der für PROD immer aktiv ist <span class="st st-partial">teilweise</span> <span class="id">TERM-001</span> <span class="id">TERM-004</span> <span class="id">TERM-009</span>'''
+
+[segments.567842ab224c]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>SSH:</strong> system OpenSSH or the built-in engine; passwords, MFA, keys and agent; jump hosts; a changed host key is a hard stop <span class="st st-partial">partial</span> <span class="id">SSH-003</span> <span class="id">SSH-009</span> <span class="id">SSH-008</span>'''
+tgt = '''<strong>SSH:</strong> System-OpenSSH oder die eingebaute Engine; Passwörter, MFA, Schlüssel und Agent; Jump-Hosts; ein geänderter Host-Key führt zum harten Abbruch <span class="st st-partial">teilweise</span> <span class="id">SSH-003</span> <span class="id">SSH-009</span> <span class="id">SSH-008</span>'''
+
+[segments.aeb246d75c4c]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Files:</strong> an SFTP panel bound to the tab's own connection, a two-panel Commander, transfers checked with SHA-256 <span class="st st-partial">partial</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span> <span class="id">XFER-002</span>'''
+tgt = '''<strong>Dateien:</strong> ein SFTP-Panel, das an die Verbindung des eigenen Tabs gebunden ist, ein zweispaltiger Commander, Übertragungen mit SHA-256-Prüfung <span class="st st-partial">teilweise</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span> <span class="id">XFER-002</span>'''
+
+[segments.86fa8329e92b]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Sessions:</strong> a store built for 10,000+ hosts; import from MobaXterm (SSH sessions), PuTTY, SecureCRT and OpenSSH config <span class="st st-partial">partial</span> <span class="id">SESS-001</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SSH-011</span>'''
+tgt = '''<strong>Sessions:</strong> ein Speicher für mehr als 10.000 Hosts; Import aus MobaXterm (SSH-Sessions), PuTTY, SecureCRT und der OpenSSH-Konfiguration <span class="st st-partial">teilweise</span> <span class="id">SESS-001</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SSH-011</span>'''
+
+[segments.e43a874774bb]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Secrets:</strong> only in the OS keychain, or fetched from 1Password, Bitwarden or KeePassXC when needed <span class="st st-partial">partial</span> <span class="id">VAULT-001</span> <span class="id">VAULT-102</span>'''
+tgt = '''<strong>Geheimnisse:</strong> nur im Schlüsselbund des Betriebssystems oder bei Bedarf aus 1Password, Bitwarden oder KeePassXC geholt <span class="st st-partial">teilweise</span> <span class="id">VAULT-001</span> <span class="id">VAULT-102</span>'''
+
+[segments.c9c05d69abd6]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>More connections:</strong> SSH tunnels, serial consoles, Telnet, mosh <span class="st st-partial">partial</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>, and RDP in a tab as an experiment, off by default'''
+tgt = '''<strong>Weitere Verbindungen:</strong> SSH-Tunnel, serielle Konsolen, Telnet, mosh <span class="st st-partial">teilweise</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP und VNC im Client des Systems <span class="st st-partial">teilweise</span> <span class="id">SESS-111</span> und RDP in einem Tab als Experiment, standardmäßig aus'''
+
+[segments.795f34285862]
+pages = ["roadmap"]
+fact = true
+src = "<strong>App:</strong> dark, light and high-contrast themes, the command palette, a network toolbox, update checks that ask first, portable mode"
+tgt = "<strong>App:</strong> dunkles, helles und kontrastreiches Theme, die Befehlspalette, eine Netzwerk-Toolbox, Update-Prüfungen, die vorher fragen, ein portabler Modus"
+
+[segments.8b9d41912c4e]
+pages = ["roadmap"]
+fact = true
+src = "In review now"
+tgt = "Gerade im Review"
+
+[segments.c565bb7a67f3]
+pages = ["roadmap"]
+fact = true
+src = "Written and being tested; each item reaches the preview builds when its review is through."
+tgt = "Geschrieben und im Test; jeder Punkt kommt in die Vorschau-Builds, sobald sein Review abgeschlossen ist."
+
+[segments.bb0b10847bf4]
+pages = ["roadmap"]
+fact = true
+src = '''RDP in a tab: TLS without NLA, the graphics pipeline, GNOME servers, and Linux packages that carry the RDP helper and install on older systems (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)'''
+tgt = '''RDP in einem Tab: TLS ohne NLA, die Grafik-Pipeline, GNOME-Server und Linux-Pakete, die den RDP-Helfer mitbringen und sich auch auf älteren Systemen installieren lassen (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)'''
+
+[segments.5c77fcd226ce]
+pages = ["roadmap"]
+fact = true
+src = '''Copy and paste of text and files in RDP tabs (described in the <a href="/news">news</a>)'''
+tgt = '''Kopieren und Einfügen von Text und Dateien in RDP-Tabs (beschrieben in den <a href="/news">News</a>)'''
+
+[segments.af573ef2c968]
+pages = ["roadmap"]
+fact = true
+src = '''SSH through SOCKS5, HTTP and ProxyCommand proxies <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)'''
+tgt = '''SSH über SOCKS5-, HTTP- und ProxyCommand-Proxys <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)'''
+
+[segments.dca4f0408dc6]
+pages = ["roadmap"]
+fact = true
+src = '''Run a command on several hosts, with per-host results <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
+tgt = '''Einen Befehl auf mehreren Hosts ausführen, mit Ergebnissen je Host <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
+
+[segments.5046d409dc80]
+pages = ["roadmap"]
+fact = true
+src = '''Post-quantum ML-KEM key exchange first <span class="id">SSH-106</span> (<a href="https://github.com/adramelech/MyXterm/pull/37">#37</a>)'''
+tgt = '''Post-Quanten-Schlüsselaustausch ML-KEM an erster Stelle <span class="id">SSH-106</span> (<a href="https://github.com/adramelech/MyXterm/pull/37">#37</a>)'''
+
+[segments.70269e9972b1]
+pages = ["roadmap"]
+fact = true
+src = '''Clipboard from the remote (OSC 52, guarded) and Cmd/Ctrl-click on web addresses (<a href="https://github.com/adramelech/MyXterm/pull/34">#34</a>)'''
+tgt = '''Zwischenablage vom entfernten System (OSC 52, abgesichert) und Cmd/Ctrl-Klick auf Webadressen (<a href="https://github.com/adramelech/MyXterm/pull/34">#34</a>)'''
+
+[segments.52f17b99e8c2]
+pages = ["roadmap"]
+fact = true
+src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>), resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>), small UI fixes (<a href="https://github.com/adramelech/MyXterm/pull/32">#32</a>)'''
+tgt = '''Gespeicherte Passwörter für SSH, FTP und Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>), geteilte Bereiche in der Größe ändern (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>), kleine Korrekturen an der Oberfläche (<a href="https://github.com/adramelech/MyXterm/pull/32">#32</a>)'''
+
+[segments.d7b24aaf011e]
+pages = ["roadmap"]
+fact = true
+src = '''SCP for devices without SFTP <span class="id">SFTP-002</span>: being written'''
+tgt = '''SCP für Geräte ohne SFTP <span class="id">SFTP-002</span>: in Arbeit'''
+
+[segments.1ff57a29d7c9]
+pages = ["roadmap"]
+fact = true
+src = "Next"
+tgt = "Als Nächstes"
+
+[segments.2267fbe60fef]
+pages = ["roadmap"]
+fact = true
+src = "What blocks most people from switching to MyXterm. None of it is started."
+tgt = "Was die meisten am Umstieg auf MyXterm hindert. Nichts davon ist begonnen."
+
+[segments.0eae882228ed]
+pages = ["roadmap"]
+fact = true
+src = '''Workspaces: save a layout of tabs and restore it on start <span class="st st-planned">planned</span> <span class="id">WS-001</span>'''
+tgt = '''Workspaces: ein Layout aus Tabs speichern und beim Start wiederherstellen <span class="st st-planned">geplant</span> <span class="id">WS-001</span>'''
+
+[segments.8b07b5becaa8]
+pages = ["roadmap"]
+fact = true
+src = '''X11 forwarding, then finding a local X server <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>'''
+tgt = '''X11-Weiterleitung, danach das Finden eines lokalen X-Servers <span class="st st-planned">geplant</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>'''
+
+[segments.4772568f335b]
+pages = ["roadmap"]
+fact = true
+src = '''A key manager and key generation <span class="st st-planned">planned</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>'''
+tgt = '''Ein Schlüsselmanager und Schlüsselerzeugung <span class="st st-planned">geplant</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>'''
+
+[segments.89d77a4f6b45]
+pages = ["roadmap"]
+fact = true
+src = '''FIDO2 hardware keys, SSH certificates and smart cards <span class="st st-planned">planned</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span>'''
+tgt = '''FIDO2-Hardwareschlüssel, SSH-Zertifikate und Smartcards <span class="st st-planned">geplant</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span>'''
+
+[segments.b346df257caf]
+pages = ["roadmap"]
+fact = true
+src = '''Bulk edit, CSV import and export, automatic backups <span class="st st-planned">planned</span> <span class="id">SESS-007</span> <span class="id">APP-104</span>'''
+tgt = '''Massenbearbeitung, CSV-Import und -Export, automatische Backups <span class="st st-planned">geplant</span> <span class="id">SESS-007</span> <span class="id">APP-104</span>'''
+
+[segments.f8eed0763de0]
+pages = ["roadmap"]
+fact = true
+src = '''Full MobaXterm import: every session type, and saved passwords only if you agree <span class="st st-planned">planned</span> <span class="id">VAULT-103</span>'''
+tgt = '''Vollständiger MobaXterm-Import: jeder Session-Typ, gespeicherte Passwörter nur mit Ihrer Zustimmung <span class="st st-planned">geplant</span> <span class="id">VAULT-103</span>'''
+
+[segments.9ef99f469867]
+pages = ["roadmap"]
+fact = true
+src = '''Terminal links and command marks (OSC 8, OSC 133) <span class="st st-planned">planned</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>'''
+tgt = '''Links und Befehlsmarken im Terminal (OSC 8, OSC 133) <span class="st st-planned">geplant</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>'''
+
+[segments.1485fc0a344b]
+pages = ["roadmap"]
+fact = true
+src = '''Screen-reader support <span class="st st-planned">planned</span> <span class="id">TERM-013</span>'''
+tgt = '''Unterstützung für Screenreader <span class="st st-planned">geplant</span> <span class="id">TERM-013</span>'''
+
+[segments.f6c707d38771]
+pages = ["roadmap"]
+fact = true
+src = '''Performance numbers you can reproduce <span class="st st-planned">planned</span> <span class="id">BENCH-001</span>'''
+tgt = '''Leistungszahlen, die Sie selbst nachmessen können <span class="st st-planned">geplant</span> <span class="id">BENCH-001</span>'''
+
+[segments.73b6e48a1b55]
+pages = ["roadmap"]
+fact = true
+src = "Later"
+tgt = "Später"
+
+[segments.f2a54340de4c]
+pages = ["roadmap"]
+fact = true
+src = '''Automation: a command-line launcher, output triggers and a scripting interface <span class="st st-planned">planned</span> <span class="id">API-101</span> <span class="id">AUTO-101</span>'''
+tgt = '''Automatisierung: ein Starter für die Kommandozeile, Trigger auf die Ausgabe und eine Skript-Schnittstelle <span class="st st-planned">geplant</span> <span class="id">API-101</span> <span class="id">AUTO-101</span>'''
+
+[segments.16771b6b484d]
+pages = ["roadmap"]
+fact = true
+src = '''Containers and Kubernetes sessions <span class="st st-planned">planned</span> <span class="id">PROTO-104</span>'''
+tgt = '''Sessions in Containern und Kubernetes <span class="st st-planned">geplant</span> <span class="id">PROTO-104</span>'''
+
+[segments.8a7108761f39]
+pages = ["roadmap"]
+fact = true
+src = '''A built-in editor and diff view <span class="st st-planned">planned</span> <span class="id">EDIT-001</span> <span class="id">EDIT-002</span>'''
+tgt = '''Ein eingebauter Editor und eine Diff-Ansicht <span class="st st-planned">geplant</span> <span class="id">EDIT-001</span> <span class="id">EDIT-002</span>'''
+
+[segments.f47d8d872152]
+pages = ["roadmap"]
+fact = true
+src = '''A TFTP server and a port scanner <span class="st st-planned">planned</span> <span class="id">SRV-001</span> <span class="id">TOOL-101</span>'''
+tgt = '''Ein TFTP-Server und ein Portscanner <span class="st st-planned">geplant</span> <span class="id">SRV-001</span> <span class="id">TOOL-101</span>'''
+
+[segments.e2b09b85240d]
+pages = ["roadmap"]
+fact = true
+src = '''Sync through files or git that you control, no cloud of ours <span class="st st-planned">planned</span> <span class="id">SESS-003</span> <span class="id">SESS-108</span>'''
+tgt = '''Synchronisierung über Dateien oder Git unter Ihrer Kontrolle, ohne eine Cloud von uns <span class="st st-planned">geplant</span> <span class="id">SESS-003</span> <span class="id">SESS-108</span>'''
+
+[segments.3d9eac5dc31c]
+pages = ["roadmap"]
+fact = true
+src = '''The app in the languages of this site <span class="st st-planned">planned</span> <span class="id">APP-111</span>'''
+tgt = '''Die App in den Sprachen dieser Website <span class="st st-planned">geplant</span> <span class="id">APP-111</span>'''
+
+[segments.aa0358f28a64]
+pages = ["roadmap"]
+fact = true
+src = '''An optional assistant that suggests commands: off unless you turn it on, with your own key or a local model, and nothing runs without your approval <span class="st st-planned">planned</span>'''
+tgt = '''Ein optionaler Assistent, der Befehle vorschlägt: aus, bis Sie ihn einschalten, mit Ihrem eigenen Schlüssel oder einem lokalen Modell, und nichts läuft ohne Ihre Zustimmung <span class="st st-planned">geplant</span>'''
+
+[segments.e6fd0fb2af25]
+pages = ["roadmap"]
+fact = true
+src = "What we won't do"
+tgt = "Was wir nicht tun werden"
+
+[segments.e072a056e382]
+pages = ["roadmap"]
+fact = true
+src = "No accounts. You never sign in to MyXterm."
+tgt = "Keine Konten. Sie melden sich nie bei MyXterm an."
+
+[segments.85c12ac4a75b]
+pages = ["roadmap"]
+fact = true
+src = "No cloud sync service run by us. Your sessions stay in local files."
+tgt = "Kein Cloud-Sync-Dienst von uns. Ihre Sessions bleiben in lokalen Dateien."
+
+[segments.1ea9e1c28e9b]
+pages = ["roadmap"]
+fact = true
+src = "No paid editions, premium features or license keys. Companies get everything too."
+tgt = "Keine kostenpflichtigen Editionen, keine Premium-Funktionen, keine Lizenzschlüssel. Auch Unternehmen bekommen alles."
+
+[segments.46f432218ee7]
+pages = ["roadmap"]
+fact = true
+src = "No telemetry."
+tgt = "Keine Telemetrie."
+
+[segments.842286917dfb]
+pages = ["roadmap"]
+src = "Tell us what matters"
+tgt = "Sagen Sie uns, was zählt"
+
+[segments.c5eb374260f1]
+pages = ["roadmap"]
+src = '''Missing something you use every day? <a href="https://github.com/adramelech/MyXterm/issues">Open an issue on GitHub</a> and say what you need it for. The <a href="/docs/roadmap">milestone roadmap</a> and the <a href="/docs/features">feature list</a> have the details.'''
+tgt = '''Fehlt etwas, das Sie jeden Tag nutzen? <a href="https://github.com/adramelech/MyXterm/issues">Eröffnen Sie ein Issue auf GitHub</a> und schreiben Sie, wofür Sie es brauchen. Die <a href="/docs/roadmap">Meilenstein-Roadmap</a> und die <a href="/docs/features">Funktionsliste</a> enthalten die Details.'''
+
 [segments.e6e2d97fa611]
 pages = ["privacy"]
 src = "Privacy | MyXterm"
@@ -5117,11 +5440,11 @@ fact = true
 src = "<strong>PuTTY keys.</strong> Reading <code>.ppk</code> files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below)."
 tgt = "<strong>PuTTY-Schlüssel.</strong> Das Lesen von <code>.ppk</code>-Dateien ist noch nicht getestet. Konvertieren Sie sie zuerst mit PuTTYgen ins OpenSSH-Format (siehe unten)."
 
-[segments.3963998b03a5]
+[segments.ceb9795bd080]
 pages = ["putty-alternative"]
 fact = true
-src = '''<strong>Port forwarding.</strong> The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built <span class="st st-partial">partial</span> <span class="id">TUN-001</span>. X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span> and agent forwarding <span class="st st-planned">planned</span> <span class="id">SSH-017</span> are not built.'''
-tgt = '''<strong>Portweiterleitung.</strong> Die Tunnel-Engine (lokal, remote, SOCKS, standardmäßig nur Loopback) existiert, aber ihr Tool-Tab entsteht noch <span class="st st-partial">teilweise</span> <span class="id">TUN-001</span>. X11-Weiterleitung <span class="st st-planned">geplant</span> <span class="id">SSH-018</span> und Agent-Weiterleitung <span class="st st-planned">geplant</span> <span class="id">SSH-017</span> sind nicht gebaut.'''
+src = '''<strong>Port forwarding.</strong> The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built <span class="st st-partial">partial</span> <span class="id">TUN-001</span>. X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span> is not built; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span> has a session setting with a warning, not yet checked in either SSH engine.'''
+tgt = '''<strong>Portweiterleitung.</strong> Die Tunnel-Engine (lokal, remote, SOCKS, standardmäßig nur Loopback) existiert, aber ihr Tool-Tab entsteht noch <span class="st st-partial">teilweise</span> <span class="id">TUN-001</span>. X11-Weiterleitung <span class="st st-planned">geplant</span> <span class="id">SSH-018</span> ist nicht gebaut; für die Agent-Weiterleitung <span class="st st-partial">teilweise</span> <span class="id">SSH-017</span> gibt es eine Session-Einstellung mit Warnung, in keiner der beiden SSH-Engines bisher geprüft.'''
 
 [segments.f2f2ee2074cf]
 pages = ["putty-alternative"]
@@ -7184,11 +7507,11 @@ fact = true
 src = '''SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts <a href="#s-tabby" class="src">[1]</a>'''
 tgt = '''SSH2-Client mit Verbindungsmanager; X11- und Portweiterleitung; automatische Jump-Hosts; Agent-Weiterleitung inkl. Pageant; Login-Skripte <a href="#s-tabby" class="src">[1]</a>'''
 
-[segments.49610f832105]
+[segments.e65ece4852f1]
 pages = ["tabby-alternative"]
 fact = true
-src = '''SSH-2 with ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partial</span> <span class="id">SSH-005</span>; port forwarding engine <span class="st st-partial">partial</span> <span class="id">TUN-001</span>; X11 and agent forwarding, login scripts <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">SSH-017</span> <span class="id">AUTO-107</span>'''
-tgt = '''SSH-2 mit ProxyJump-Ketten <span class="st st-partial">teilweise</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">teilweise</span> <span class="id">SSH-005</span>; Engine für Portweiterleitung <span class="st st-partial">teilweise</span> <span class="id">TUN-001</span>; X11- und Agent-Weiterleitung, Login-Skripte <span class="st st-planned">geplant</span> <span class="id">SSH-018</span> <span class="id">SSH-017</span> <span class="id">AUTO-107</span>'''
+src = '''SSH-2 with ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partial</span> <span class="id">SSH-005</span>; port forwarding engine <span class="st st-partial">partial</span> <span class="id">TUN-001</span>; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span>; X11 forwarding, login scripts <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span>'''
+tgt = '''SSH-2 mit ProxyJump-Ketten <span class="st st-partial">teilweise</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">teilweise</span> <span class="id">SSH-005</span>; Engine für Portweiterleitung <span class="st st-partial">teilweise</span> <span class="id">TUN-001</span>; Agent-Weiterleitung <span class="st st-partial">teilweise</span> <span class="id">SSH-017</span>; X11-Weiterleitung, Login-Skripte <span class="st st-planned">geplant</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span>'''
 
 [segments.d8707d411d99]
 pages = ["tabby-alternative"]
@@ -7645,6 +7968,12 @@ pages = ["docs/index", "docs/getting-started", "docs/features", "docs/roadmap", 
 fact = true
 src = '''<a href="/docs/features">Features and status</a>'''
 tgt = '''<a href="/docs/features">Funktionen und Stand</a>'''
+
+[segments.797cc194fc16]
+pages = ["docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog"]
+fact = true
+src = '''<a href="/docs/roadmap">Roadmap</a>'''
+tgt = '''<a href="/docs/roadmap">Roadmap</a>'''
 
 [segments.5023e33d1f7f]
 pages = ["docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog"]
@@ -10969,12 +11298,6 @@ pages = ["docs/roadmap"]
 fact = true
 src = '''<a href="#v1">v1.0 (P0) in one line</a>'''
 tgt = '''<a href="#v1">v1.0 (P0) in einer Zeile</a>'''
-
-[segments.92375f997ffe]
-pages = ["docs/roadmap"]
-fact = true
-src = "Roadmap"
-tgt = "Roadmap"
 
 [segments.9afeb9660b3c]
 pages = ["docs/roadmap"]

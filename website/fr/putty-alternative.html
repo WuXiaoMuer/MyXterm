@@ -55,13 +55,14 @@
           <li><a href="/fr/docs/">Docs</a></li>
           <li><a href="/fr/mobaxterm-alternative" aria-current="true">Comparer</a></li>
           <li><a href="/fr/faq">FAQ</a></li>
+          <li><a href="/fr/roadmap">Feuille de route</a></li>
           <li><a href="/fr/news">Actualités</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/putty-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/putty-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/putty-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/putty-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/putty-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/putty-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -115,7 +116,7 @@
       <ul data-i18n="fact">
         <li><strong>Maturité.</strong> Pré-alpha&nbsp;: la plupart des fonctions sont partielles au regard de leur spécification, les builds sont des préversions non signées, Windows a eu une vérification manuelle et Linux aucune, et aucun audit de sécurité humain ou tiers n’a été réalisé.</li>
         <li><strong>Clés PuTTY.</strong> La lecture des fichiers <code>.ppk</code> n’est pas encore testée. Convertissez-les d’abord au format OpenSSH avec PuTTYgen (voir ci-dessous).</li>
-        <li><strong>Redirection de ports.</strong> Le moteur de tunnels (local, distant, SOCKS, boucle locale par défaut) existe, mais son onglet d’outil est encore en cours de réalisation <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>. La redirection X11 <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> et la redirection d’agent <span class="st st-planned">prévu</span> <span class="id">SSH-017</span> ne sont pas développées.</li>
+        <li><strong>Redirection de ports.</strong> Le moteur de tunnels (local, distant, SOCKS, boucle locale par défaut) existe, mais son onglet d’outil est encore en cours de réalisation <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>. La redirection X11 <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> n’est pas développée&nbsp;; la redirection d’agent <span class="st st-partial">partiel</span> <span class="id">SSH-017</span> a un réglage de session avec un avertissement, pas encore vérifié dans l’un ou l’autre moteur SSH.</li>
         <li><strong>Types de sessions importés.</strong> L’import PuTTY ne reprend que les sessions SSH. Les sessions Telnet, série, raw et Rlogin sont ignorées et comptées dans le résumé&nbsp;; vous les recréez à la main.</li>
       </ul>
 
@@ -188,7 +189,7 @@
             <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
             <li><a href="/fr/faq">FAQ</a></li>
             <li><a href="/fr/news">Actualités</a></li>
-            <li><a href="/fr/docs/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/roadmap">Feuille de route</a></li>
             <li><a href="/fr/docs/security">Sécurité</a></li>
             <li><a href="/fr/privacy">Confidentialité</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
