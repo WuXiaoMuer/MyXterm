@@ -99,6 +99,11 @@ pub trait Channels: Send + Sync + 'static {
             "this connection can't open command channels".to_string(),
         )))
     }
+    /// The server's SSH identification (`SSH-2.0-OpenSSH_for_Windows_9.5`), when known. SCP mode sends only plain
+    /// paths to Windows OpenSSH, whose command shell doesn't follow POSIX quoting.
+    fn server_software(&self) -> Option<String> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -316,6 +321,9 @@ pub enum Verified {
         sha256: Option<String>,
         checksum_unavailable: Option<String>,
     },
+    /// Written, but nothing was checked (SCP upload whose read-back failed or wasn't asked for): the device only
+    /// acknowledged the bytes. `reason` says why. Never shown as a verification.
+    NotVerified { reason: String },
 }
 
 impl Verified {
@@ -328,6 +336,7 @@ impl Verified {
                 sha256: Some(_), ..
             } => "SHA-256 verified (checked by name)",
             Verified::ByName { sha256: None, .. } => "size verified (checked by name)",
+            Verified::NotVerified { .. } => "written, not verified",
         }
     }
 
@@ -344,7 +353,7 @@ impl Verified {
                 sha256: None,
                 checksum_unavailable,
             },
-            v @ Verified::ByName { .. } => v,
+            v @ (Verified::ByName { .. } | Verified::NotVerified { .. }) => v,
         }
     }
 }
@@ -1289,7 +1298,25 @@ impl scp::Opener for Transport {
             match self {
                 Transport::Channels(ch) => ch.open_exec(command).await,
                 Transport::Ssh(remote) => {
-                    let mut c = ssh(remote, &["-T"]);
+                    // Only through the terminal's live master: with the socket gone, ssh would fall back to a new
+                    // direct connection (a second sign-in, maybe as someone else). Refuse instead (review R1 S3).
+                    if !master_ready(remote).await {
+                        return Err(
+                            "the terminal's SSH connection has ended; SCP never signs in on its own".into(),
+                        );
+                    }
+                    let mut c = ssh(
+                        remote,
+                        &[
+                            "-T",
+                            "-a",
+                            "-x",
+                            "-o",
+                            "ClearAllForwardings=yes",
+                            "-o",
+                            "RemoteCommand=none",
+                        ],
+                    );
                     // One argument after the destination: ssh sends it as the command string, unchanged.
                     c.arg(command);
                     Ok(Box::new(ChildIo::spawn(c)?) as Box<dyn SftpIo>)
@@ -1488,7 +1515,15 @@ async fn scp_worker(
         reason: reason.clone(),
     });
     notify(Event::ScpMode { reason });
+    let windows = match transport {
+        Transport::Channels(ch) => ch
+            .server_software()
+            .is_some_and(|id| id.to_ascii_lowercase().contains("windows")),
+        // System OpenSSH: the control master doesn't tell; paths are quoted for POSIX shells (ADR-0011).
+        _ => false,
+    };
     let fs = scp::ScpFs::new(transport);
+    let fs = if windows { fs.windows_server() } else { fs };
     // Built-in engine: the connection ending ends SCP mode too. There is no SFTP channel whose end to watch, so the
     // channel-end signal is held open for as long as this runs. System ssh: noticed on the next transfer.
     let (keep_open, eof) = tokio::sync::oneshot::channel::<()>();
@@ -3116,7 +3151,19 @@ async fn upload<F: RemoteFs>(
                 Err(e) if e.kind == ErrorKind::NotFound => true,
                 // A name that can't be sent safely: nothing to ask about.
                 Err(e) if e.kind == ErrorKind::Unsupported => return Err(e.message.into()),
-                _ => false,
+                // The device sent a file record: there is a file to replace (asked below).
+                Ok(m) if m.is_regular() => false,
+                // A folder, "not a regular file", a refusal or no answer: we can't tell what is there, so there is
+                // nothing to offer replacing (review R1 M2: `scp -t <folder>` would write inside it).
+                Ok(_) => {
+                    return Err(format!("{target} isn't a file; nothing was written").into());
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "couldn't tell what is at {target} ({e}); nothing was written"
+                    )
+                    .into());
+                }
             }
         } else {
             false
@@ -3340,8 +3387,25 @@ async fn upload_in_place<F: RemoteFs>(
     use sha2::Digest;
     let fs = ctx.fs;
     let total = source.total;
-    // The approved state must still hold right before the old file is overwritten.
-    if !same_state(remote_state(fs, &target).await, approved) {
+    // The approved state must still hold right before the old file is overwritten. A back end that writes new names
+    // without asking (SCP) must see the name reported missing again: any other answer is not "still free" (R1 M3).
+    let in_place_new = fs.caps().in_place_new;
+    if in_place_new && approved.is_none() {
+        match fs.lstat(&target).await {
+            Err(e) if e.kind == ErrorKind::NotFound => {}
+            Ok(_) => {
+                return Err(
+                    format!("{target} appeared since it was checked; nothing was written").into(),
+                );
+            }
+            Err(e) => {
+                return Err(format!(
+                    "couldn't confirm {target} is still free ({e}); nothing was written"
+                )
+                .into());
+            }
+        }
+    } else if !same_state(remote_state(fs, &target).await, approved) {
         return Err(format!("{target} changed since it was checked; nothing was written").into());
     }
     let mut dst = fs
@@ -3355,7 +3419,10 @@ async fn upload_in_place<F: RemoteFs>(
             .load(Ordering::Relaxed)
             .then(sha2::Sha256::new);
         let done = pump(ctx, src, &mut dst, id, name, total, hasher.as_mut()).await?;
-        dst.flush().await.map_err(|e| e.to_string())?;
+        tokio::time::timeout(Duration::from_secs(120), dst.flush())
+            .await
+            .map_err(|_| "the server didn't take the last bytes within 120 s".to_string())?
+            .map_err(|e| e.to_string())?;
         let after = tokio::fs::metadata(source.local)
             .await
             .map_err(|e| e.to_string())?;
@@ -3375,9 +3442,18 @@ async fn upload_in_place<F: RemoteFs>(
             .await
             .map_err(|e| e.to_string())?;
         let local_hash = hasher.map(|h| hex(&h.finalize()));
-        Ok(verify_checksum(ctx, local_hash, &target, total, id)
-            .await?
-            .by_name())
+        let verified = verify_checksum(ctx, local_hash, &target, total, id).await?;
+        // SCP: the only size we have is our own count and one ack byte, so without a read-back nothing was verified,
+        // and saying "size verified" would be untrue (review R1 M2).
+        Ok(match verified {
+            Verified::Size {
+                checksum_unavailable,
+            } if in_place_new => Verified::NotVerified {
+                reason: checksum_unavailable
+                    .unwrap_or_else(|| "checksums are off, and SCP reports no size".to_string()),
+            },
+            v => v.by_name(),
+        })
     }
     .await;
     match result {
@@ -4986,6 +5062,11 @@ mod tests {
         /// Pids of the SFTP children, so a test can make the channel fail.
         pids: Mutex<Vec<u32>>,
         execs: AtomicU64,
+        /// After an `scp -t` channel, refuse every further `scp -f` (an SCP read-back that fails).
+        fail_after_sink: AtomicBool,
+        sink_opened: AtomicBool,
+        /// What `server_software` answers.
+        software: Option<String>,
     }
 
     impl FakeChannels {
@@ -4996,6 +5077,9 @@ mod tests {
                 ready: tokio::sync::watch::channel(ready).0,
                 pids: Mutex::default(),
                 execs: AtomicU64::new(0),
+                fail_after_sink: AtomicBool::new(false),
+                sink_opened: AtomicBool::new(false),
+                software: None,
             })
         }
     }
@@ -5033,8 +5117,18 @@ mod tests {
                 Ok(io)
             })
         }
+        fn server_software(&self) -> Option<String> {
+            self.software.clone()
+        }
         fn open_exec(&self, command: String) -> BoxFuture<'_, Result<Box<dyn SftpIo>, String>> {
             self.execs.fetch_add(1, Ordering::Relaxed);
+            if command.starts_with("scp -t") {
+                self.sink_opened.store(true, Ordering::Relaxed);
+            } else if self.fail_after_sink.load(Ordering::Relaxed)
+                && self.sink_opened.load(Ordering::Relaxed)
+            {
+                return Box::pin(std::future::ready(Err("refused by the test".to_string())));
+            }
             Box::pin(async move {
                 let mut c = tokio::process::Command::new("/bin/sh");
                 c.arg("-c").arg(command);
@@ -5143,6 +5237,71 @@ mod tests {
             Event::NoSftp { reason } => assert!(reason.contains("no SFTP"), "{reason}"),
             other => panic!("expected NoSftp, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn scp_upload_whose_read_back_fails_is_written_not_verified() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        if !local_scp() {
+            return;
+        }
+        let ch = FakeChannels::new(server, false, true);
+        ch.fail_after_sink.store(true, Ordering::Relaxed);
+        let h = channels_harness("ch-scp-unverified", ch);
+        assert!(matches!(h.next(), Event::NoSftp { .. }));
+        assert!(matches!(h.next(), Event::ScpMode { .. }));
+        let src = h.dir.join("cfg.txt");
+        std::fs::write(&src, b"hostname r1").expect("write");
+        h.files.upload(src, h.remote());
+        let (_, verified, commit) = h.done();
+        assert_eq!(commit, Commit::Direct);
+        match verified {
+            Verified::NotVerified { reason } => assert!(reason.contains("read-back"), "{reason}"),
+            other => panic!("a failed read-back must not read as verified: {other:?}"),
+        }
+        assert_eq!(
+            Verified::NotVerified {
+                reason: String::new()
+            }
+            .label(),
+            "written, not verified"
+        );
+    }
+
+    #[test]
+    fn scp_to_windows_openssh_sends_only_plain_paths() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        if !local_scp() {
+            return;
+        }
+        let mut fake = Arc::try_unwrap(FakeChannels::new(server, false, true))
+            .ok()
+            .expect("unique");
+        fake.software = Some("SSH-2.0-OpenSSH_for_Windows_9.5".into());
+        let ch = Arc::new(fake);
+        let h = channels_harness("ch-scp-win", ch.clone());
+        assert!(matches!(h.next(), Event::NoSftp { .. }));
+        assert!(matches!(h.next(), Event::ScpMode { .. }));
+        let src = h.dir.join("a&b.txt");
+        std::fs::write(&src, b"x").expect("write");
+        h.files.upload(src, h.remote());
+        match h.next() {
+            Event::TransferFailed { message, .. } => {
+                assert!(message.contains("Windows OpenSSH"), "{message}")
+            }
+            other => panic!("expected the refusal, got {other:?}"),
+        }
+        assert_eq!(ch.execs.load(Ordering::Relaxed), 0, "nothing was sent");
+        // A plain name still works.
+        let src = h.dir.join("plain.txt");
+        std::fs::write(&src, b"ok").expect("write");
+        h.files.upload(src, h.remote());
+        let (at, _, _) = h.done();
+        assert_eq!(std::fs::read(at).expect("uploaded"), b"ok");
     }
 
     #[test]
@@ -5451,8 +5610,21 @@ mod tests {
             }
             other => panic!("expected TransferFailed, got {other:?}"),
         }
+        // Uploading onto a name that is a folder on the device is refused, never offered as "replace": `scp -t` would
+        // write inside it (review R1 M2).
+        std::fs::create_dir_all(h.dir.join("remote/sub/sub")).expect("mkdir");
+        std::fs::write(h.dir.join("remote/sub/sub/keep"), b"keep").expect("write");
+        let src = h.dir.join("sub");
+        std::fs::write(&src, b"would land inside").expect("write");
+        h.files.upload(src, h.remote());
+        match h.next() {
+            Event::TransferFailed { message, .. } => {
+                assert!(message.contains("nothing was written"), "{message}")
+            }
+            other => panic!("expected the refusal, got {other:?}"),
+        }
+        assert!(h.dir.join("remote/sub/sub").is_dir());
         // A folder is refused (SCP mode copies single files) and nothing is left locally.
-        std::fs::create_dir_all(h.dir.join("remote/sub")).expect("mkdir");
         h.files.download(format!("{}/sub", h.remote()), h.local());
         assert!(matches!(h.next(), Event::TransferFailed { .. }));
         assert_eq!(std::fs::read_dir(h.local()).expect("ls").count(), 0);

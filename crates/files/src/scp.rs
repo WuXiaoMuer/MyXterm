@@ -43,6 +43,8 @@ const MAX_PATH: usize = 4096;
 pub(crate) const IO_TIMEOUT: Duration = Duration::from_secs(30);
 /// The device's final answer after the last byte of an upload (it may be flushing to slow flash memory).
 const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);
+/// The whole source handshake (ready, times, file record), whatever the device does byte by byte.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(60);
 /// Opening the exec channel (and, for system ssh, starting the child).
 const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
 /// Chunk for streaming file data.
@@ -62,9 +64,16 @@ pub(crate) trait Opener {
 // ---------------------------------------------------------------------------------------------------------------------
 // The command line.
 
-/// Quotes a remote path for the device's login shell. `Err` (with the reason, for the user) when the path can't be
-/// sent safely: empty, too long, a leading `-`, control characters, `\` or `!`.
+/// Quotes a remote path for the device's login shell (POSIX shells and device CLIs). `Err` (with the reason, for the
+/// user) when the path can't be sent safely: empty, too long, a leading `-`, control characters, `\` or `!`.
+#[cfg(test)]
 pub(crate) fn quote_path(path: &str) -> Result<String, String> {
+    quote_path_for(path, true)
+}
+
+/// Quotes like `quote_path`; with `posix` false (the server is Windows OpenSSH, whose `cmd.exe` or PowerShell doesn't follow
+/// POSIX quoting) only plain paths are sent and everything that would need quoting is refused (review R1 S4).
+pub(crate) fn quote_path_for(path: &str, posix: bool) -> Result<String, String> {
     if path.is_empty() {
         return Err("no remote path".into());
     }
@@ -85,24 +94,41 @@ pub(crate) fn quote_path(path: &str) -> Result<String, String> {
                 .into(),
         );
     }
-    let plain = path
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b"_@%+:,./-".contains(&b));
-    Ok(if plain {
-        path.to_string()
+    // A leading `%` is quoted too: fish expands `%self` (review R1 S4).
+    let plain = !path.starts_with('%')
+        && path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_@%+:,./-".contains(&b));
+    if plain {
+        Ok(path.to_string())
+    } else if posix {
+        Ok(format!("'{}'", path.replace('\'', r"'\''")))
     } else {
-        format!("'{}'", path.replace('\'', r"'\''"))
-    })
+        Err(
+            "this server runs Windows OpenSSH, whose command shell doesn't use POSIX quoting; over SCP only paths made of letters, digits and _@%+:,./- can be sent"
+                .into(),
+        )
+    }
 }
 
 /// `scp -f <path>`: the device sends the file.
+#[cfg(test)]
 pub(crate) fn source_command(path: &str) -> Result<String, String> {
-    Ok(format!("scp -f {}", quote_path(path)?))
+    source_command_for(path, true)
+}
+
+fn source_command_for(path: &str, posix: bool) -> Result<String, String> {
+    Ok(format!("scp -f {}", quote_path_for(path, posix)?))
 }
 
 /// `scp -t <path>`: the device receives a file and writes it at `path`.
+#[cfg(test)]
 pub(crate) fn sink_command(path: &str) -> Result<String, String> {
-    Ok(format!("scp -t {}", quote_path(path)?))
+    sink_command_for(path, true)
+}
+
+fn sink_command_for(path: &str, posix: bool) -> Result<String, String> {
+    Ok(format!("scp -t {}", quote_path_for(path, posix)?))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -219,11 +245,31 @@ fn clean_message(raw: &[u8]) -> String {
     }
 }
 
-/// A device error as an [`FsError`]: "no such file" style answers are [`ErrorKind::NotFound`].
-fn device_error(message: String) -> FsError {
-    let l = message.to_lowercase();
-    let missing =
-        l.contains("no such file") || l.contains("not found") || l.contains("does not exist");
+/// A device error as an [`FsError`]. [`ErrorKind::NotFound`] gates the only write done without asking, so it is
+/// decided by the device's own words only: the path asked for is removed, and only the text after the
+/// last `": "` counts. A path that itself says "not found" never turns "Permission denied" into "free" (review R1 M3).
+pub(crate) fn device_error(message: String, path: &str) -> FsError {
+    let mut words = message.clone();
+    if !path.is_empty() {
+        // The whole path only: removing its name too could cut the device's own words ("No such file").
+        words = words.replace(path, "");
+    }
+    let tail = words
+        .rsplit(": ")
+        .next()
+        .unwrap_or(&words)
+        .trim()
+        .trim_end_matches('.')
+        .to_lowercase();
+    let missing = [
+        "no such file",
+        "file not found",
+        "not found",
+        "does not exist",
+        "file does not exist",
+    ]
+    .iter()
+    .any(|p| tail.starts_with(p));
     FsError::new(
         if missing {
             ErrorKind::NotFound
@@ -259,23 +305,27 @@ async fn read_byte<R: AsyncRead + Unpin + ?Sized>(
     timed(limit, "read", io.read_u8()).await
 }
 
-/// Reads one line (up to and without `\n`), at most [`MAX_LINE`] bytes; longer lines are refused.
+/// Reads one line (up to and without `\n`), at most [`MAX_LINE`] bytes; longer lines are refused. One deadline for
+/// the whole line, so a device dripping a byte at a time can't hold it open (review R1 S1).
 pub(crate) async fn read_line<R: AsyncRead + Unpin + ?Sized>(
     io: &mut R,
 ) -> Result<Vec<u8>, FsError> {
-    let mut line = Vec::with_capacity(128);
-    loop {
-        let b = read_byte(io, IO_TIMEOUT).await?;
-        if b == b'\n' {
-            return Ok(line);
+    let read = async {
+        let mut line = Vec::with_capacity(128);
+        loop {
+            let b = io.read_u8().await?;
+            if b == b'\n' {
+                return Ok(line);
+            }
+            if line.len() + 1 >= MAX_LINE {
+                return Err(std::io::Error::other(
+                    "the device sent an over-long SCP control line",
+                ));
+            }
+            line.push(b);
         }
-        if line.len() + 1 >= MAX_LINE {
-            return Err(FsError::other(
-                "the device sent an over-long SCP control line",
-            ));
-        }
-        line.push(b);
-    }
+    };
+    timed(IO_TIMEOUT, "control line", read).await
 }
 
 /// Reads the device's one-byte answer: 0 = OK; 1 (warning) and 2 (fatal) are followed by a message line.
@@ -287,7 +337,7 @@ pub(crate) async fn read_ack<R: AsyncRead + Unpin + ?Sized>(
         0 => Ok(()),
         1 | 2 => {
             let msg = read_line(io).await?;
-            Err(device_error(clean_message(&msg)))
+            Err(device_error(clean_message(&msg), ""))
         }
         _ => Err(FsError::other("the device sent an unexpected SCP answer")),
     }
@@ -314,6 +364,20 @@ pub(crate) struct Offered {
 /// stream.
 pub(crate) async fn offered<S: AsyncRead + AsyncWrite + Unpin + ?Sized>(
     io: &mut S,
+    path: &str,
+) -> Result<Offered, FsError> {
+    match tokio::time::timeout(HANDSHAKE_TIMEOUT, offered_inner(io, path)).await {
+        Ok(r) => r,
+        Err(_) => Err(FsError::other(format!(
+            "the device didn't finish the SCP handshake within {} s",
+            HANDSHAKE_TIMEOUT.as_secs()
+        ))),
+    }
+}
+
+async fn offered_inner<S: AsyncRead + AsyncWrite + Unpin + ?Sized>(
+    io: &mut S,
+    path: &str,
 ) -> Result<Offered, FsError> {
     send(io, &[0]).await?;
     let mut mtime = None;
@@ -321,7 +385,7 @@ pub(crate) async fn offered<S: AsyncRead + AsyncWrite + Unpin + ?Sized>(
         let first = read_byte(io, IO_TIMEOUT).await?;
         if first == 1 || first == 2 {
             let msg = read_line(io).await?;
-            return Err(device_error(clean_message(&msg)));
+            return Err(device_error(clean_message(&msg), path));
         }
         let mut line = vec![first];
         line.extend(read_line(io).await?);
@@ -508,11 +572,22 @@ impl AsyncWrite for ScpWriter {
 
 pub(crate) struct ScpFs<'a> {
     opener: &'a dyn Opener,
+    /// The server's exec shell follows POSIX quoting (false: Windows OpenSSH; only plain paths are sent).
+    posix: bool,
 }
 
 impl<'a> ScpFs<'a> {
     pub fn new(opener: &'a dyn Opener) -> ScpFs<'a> {
-        ScpFs { opener }
+        ScpFs {
+            opener,
+            posix: true,
+        }
+    }
+
+    /// The server said it is Windows OpenSSH: paths that need quoting are refused instead of quoted.
+    pub fn windows_server(mut self) -> ScpFs<'a> {
+        self.posix = false;
+        self
     }
 
     async fn open(&self, command: String) -> Result<Box<dyn SftpIo>, FsError> {
@@ -527,9 +602,9 @@ impl<'a> ScpFs<'a> {
 
     /// Opens `scp -f path` and reads up to the file record.
     async fn source(&self, path: &str) -> Result<(Box<dyn SftpIo>, Offered), FsError> {
-        let cmd = source_command(path).map_err(unsendable)?;
+        let cmd = source_command_for(path, self.posix).map_err(unsendable)?;
         let mut io = self.open(cmd).await?;
-        let offered = offered(&mut io).await?;
+        let offered = offered(&mut io, path).await?;
         Ok((io, offered))
     }
 
@@ -664,7 +739,7 @@ impl RemoteFs for ScpFs<'_> {
         size: u64,
         mode: Option<u32>,
     ) -> Result<ScpWriter, FsError> {
-        let cmd = sink_command(path).map_err(unsendable)?;
+        let cmd = sink_command_for(path, self.posix).map_err(unsendable)?;
         let name = file_name(path);
         valid_name(name).map_err(|_| unsendable("this file name can't be sent over SCP".into()))?;
         let mut io = self.open(cmd).await?;
@@ -697,7 +772,7 @@ impl RemoteFs for ScpFs<'_> {
         _seal: Seal,
     ) -> Result<bool, FsError> {
         // End of input: the device's scp exits. Wait (bounded) for it to close its side.
-        let _ = handle.io.shutdown().await;
+        let _ = tokio::time::timeout(Duration::from_secs(10), handle.io.shutdown()).await;
         let mut sink = [0u8; 512];
         let drain = async {
             let mut total = 0usize;
@@ -1219,6 +1294,83 @@ mod tests {
                 (Some(42), Some(0o640), Kind::File)
             );
         });
+    }
+
+    #[test]
+    fn a_path_that_says_not_found_never_makes_an_error_read_as_free() {
+        let cases = [
+            (
+                "scp: /backup/not found/x.cfg: Permission denied",
+                "/backup/not found/x.cfg",
+                ErrorKind::Other,
+            ),
+            (
+                "scp: /does not exist.txt: Permission denied",
+                "/does not exist.txt",
+                ErrorKind::Other,
+            ),
+            (
+                "scp: /a/No such file: Permission denied",
+                "/a/No such file",
+                ErrorKind::Other,
+            ),
+            (
+                "scp: /a/No such file: No such file or directory",
+                "/a/No such file",
+                ErrorKind::NotFound,
+            ),
+            (
+                "scp: /x: No such file or directory",
+                "/x",
+                ErrorKind::NotFound,
+            ),
+            ("scp: /x: not a regular file", "/x", ErrorKind::Other),
+            ("scp: /x: Connection timed out", "/x", ErrorKind::Other),
+            (
+                "flash:/x.bin: File not found",
+                "flash:/x.bin",
+                ErrorKind::NotFound,
+            ),
+        ];
+        for (message, path, kind) in cases {
+            assert_eq!(device_error(message.into(), path).kind, kind, "{message}");
+        }
+    }
+
+    #[test]
+    fn windows_servers_get_plain_paths_only() {
+        assert_eq!(quote_path_for("/tmp/x.bin", false).unwrap(), "/tmp/x.bin");
+        for p in ["a b", "a&b", "it's", "%PATH%x", "ü"] {
+            assert!(quote_path_for(p, false).is_err(), "{p:?}");
+        }
+        // fish expands a leading %: quoted for POSIX shells.
+        assert_eq!(quote_path("%self").unwrap(), "'%self'");
+    }
+
+    #[test]
+    fn a_dripping_device_cant_hold_a_control_line_open() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap();
+        let err = rt.block_on(async {
+            let dev = Scripted::new(vec![script(|mut s| async move {
+                let _ = s.read_u8().await;
+                // One byte every 20 s: each byte alone is within the idle timeout.
+                for b in b"C0644 5 slow-name-that-never-ends".iter().cycle() {
+                    if s.write_all(&[*b]).await.is_err() {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_secs(20)).await;
+                }
+            })]);
+            let started = tokio::time::Instant::now();
+            let err = ScpFs::new(&dev).stat("/f").await.unwrap_err();
+            (err, started.elapsed())
+        });
+        assert!(err.1 <= Duration::from_secs(61), "{:?}", err.1);
+        assert!(err.0.message.contains("didn't"), "{}", err.0);
     }
 
     #[test]

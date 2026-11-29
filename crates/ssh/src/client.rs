@@ -44,6 +44,9 @@ pub struct Negotiated {
     /// The MAC in use, or [`IMPLICIT_MAC`] when the cipher is an AEAD (chacha20-poly1305, AES-GCM): their integrity
     /// comes from the cipher, and the MAC name negotiated alongside is not used.
     pub mac: String,
+    /// The server's SSH identification line (`SSH-2.0-OpenSSH_9.6`), printable ASCII only, at most 255 bytes
+    /// (server-chosen text: for display and coarse decisions such as "Windows OpenSSH", never trusted further).
+    pub server_id: String,
 }
 
 /// [`Negotiated::mac`] for AEAD ciphers, as OpenSSH prints it (`ssh -v`: "MAC: <implicit>").
@@ -213,10 +216,18 @@ impl client::Handler for ClientHandler {
         &mut self,
         _shared_secret: Option<&[u8]>,
         names: &russh::Names,
-        _session: &mut client::Session,
+        session: &mut client::Session,
     ) -> std::result::Result<(), Self::Error> {
+        let server_id: String = session
+            .remote_sshid()
+            .iter()
+            .take(255)
+            .filter(|b| b.is_ascii_graphic() || **b == b' ')
+            .map(|&b| b as char)
+            .collect();
         if let Ok(mut s) = self.shared.lock() {
             s.negotiated = Some(Negotiated {
+                server_id,
                 kex: names.kex.as_ref().to_string(),
                 host_key: names.key.as_str().to_string(),
                 cipher: names.cipher.as_ref().to_string(),

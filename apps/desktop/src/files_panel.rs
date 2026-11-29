@@ -2469,7 +2469,7 @@ impl FilesPanel {
         field_focused: bool,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let ask = self.fc.read(cx).in_place.first().cloned();
+        let ask = self.fc.read(cx).in_place.shown().cloned();
         let waiting = self.fc.read(cx).in_place.len();
         let cols = ((self.width.get().min(420.0) - 60.0) / MONO_CHAR_PX).max(8.0) as usize;
         let mut d = Self::state_message(
@@ -2563,6 +2563,7 @@ impl FilesPanel {
                 ),
         );
         if let Some(ask) = ask {
+            let ask_id = ask.id;
             // No default button (UI_SPEC §5): replacing in place destroys the old file if the upload is interrupted.
             let mut lines = vec![(ask.target.clone(), true), (ask.reason.clone(), false)];
             if waiting > 1 {
@@ -2600,14 +2601,14 @@ impl FilesPanel {
                             .gap(px(6.0))
                             .child(
                                 text_button("files-scp-replace", "Replace in place", false)
-                                    .on_click(cx.listener(|p, _, _, cx| {
-                                        p.fc.update(cx, |c, cx| c.replace_in_place(0, cx));
+                                    .on_click(cx.listener(move |p, _, _, cx| {
+                                        p.fc.update(cx, |c, cx| c.replace_in_place(ask_id, cx));
                                     })),
                             )
                             .child(
                                 text_button("files-scp-keep", "Keep the existing file", false)
-                                    .on_click(cx.listener(|p, _, _, cx| {
-                                        p.fc.update(cx, |c, cx| c.keep_in_place(0, cx));
+                                    .on_click(cx.listener(move |p, _, _, cx| {
+                                        p.fc.update(cx, |c, cx| c.keep_in_place(ask_id, cx));
                                     })),
                             ),
                     ),

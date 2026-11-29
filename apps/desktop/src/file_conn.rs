@@ -21,10 +21,45 @@ pub(crate) const HISTORY_CAP: usize = 50;
 /// Open "replace in place?" questions kept at most (more are reported in the strip only).
 pub(crate) const IN_PLACE_CAP: usize = 20;
 
+/// The "replace in place?" questions, oldest first; only the oldest is shown, and only it can be answered.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct InPlaceQueue {
+    asks: Vec<InPlaceAsk>,
+}
+
+impl InPlaceQueue {
+    /// Adds a question (one per transfer; beyond [`IN_PLACE_CAP`] the strip's "not replaced" line is all there is).
+    pub(crate) fn push(&mut self, ask: InPlaceAsk) {
+        if self.asks.len() < IN_PLACE_CAP && !self.asks.iter().any(|a| a.id == ask.id) {
+            self.asks.push(ask);
+        }
+    }
+
+    /// The question on screen.
+    pub(crate) fn shown(&self) -> Option<&InPlaceAsk> {
+        self.asks.first()
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.asks.len()
+    }
+
+    /// Removes and returns the shown question if it is `id`'s; anything else (an old or repeated click) is ignored.
+    pub(crate) fn take_shown(&mut self, id: u64) -> Option<InPlaceAsk> {
+        (self.asks.first()?.id == id).then(|| self.asks.remove(0))
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.asks.clear();
+    }
+}
+
 /// An upload that would replace a file in place (SCP has no temporary file): waits for an explicit answer. Never
 /// answered automatically, never remembered.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct InPlaceAsk {
+    /// The transfer the question is about: answers name it, never a list position (review R1 M1).
+    pub id: u64,
     pub name: String,
     /// The remote file that would be overwritten.
     pub target: String,
@@ -110,6 +145,7 @@ pub(crate) fn check_label(v: &Verified) -> String {
         Verified::Size {
             checksum_unavailable: Some(why),
         } => format!("size verified (no checksum: {why})"),
+        Verified::NotVerified { reason } => format!("written, not verified: {reason}"),
         other => other.label().to_string(),
     }
 }
@@ -388,7 +424,7 @@ pub(crate) struct FileConn {
     /// ends, so bounded by the engine's queue cap.
     upload_sources: std::collections::HashMap<u64, (PathBuf, String)>,
     /// Uploads waiting for "replace in place?" (SCP mode), oldest first.
-    pub in_place: Vec<InPlaceAsk>,
+    pub in_place: InPlaceQueue,
     _task: Task<()>,
 }
 
@@ -422,7 +458,7 @@ impl FileConn {
             next_generation: 0,
             ops: VecDeque::new(),
             upload_sources: std::collections::HashMap::new(),
-            in_place: Vec::new(),
+            in_place: InPlaceQueue::default(),
             _task: Task::ready(()),
         };
         c.connect(cx);
@@ -586,9 +622,9 @@ impl FileConn {
                     reason,
                 } = &other
                     && let Some((local, remote_dir)) = self.upload_sources.remove(id)
-                    && self.in_place.len() < IN_PLACE_CAP
                 {
                     self.in_place.push(InPlaceAsk {
+                        id: *id,
                         name: name.clone(),
                         target: target.clone(),
                         reason: reason.clone(),
@@ -691,13 +727,16 @@ impl FileConn {
         cx.notify();
     }
 
-    /// The user chose to replace the file of in-place question `index` (SCP): the upload runs again, written straight
-    /// onto the file. The conflict policy still applies to the existing file.
-    pub(crate) fn replace_in_place(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index >= self.in_place.len() {
+    /// The user chose to replace the file of the shown in-place question `id` (SCP): the upload runs again, written
+    /// straight onto the file. The conflict policy still applies to the existing file. An id that isn't the shown
+    /// question any more (answered, or a double click) does nothing.
+    pub(crate) fn replace_in_place(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.files().is_none() {
             return;
         }
-        let ask = self.in_place.remove(index);
+        let Some(ask) = self.in_place.take_shown(id) else {
+            return;
+        };
         let Some(f) = self.files() else { return };
         let id = f.upload_direct(ask.local.clone(), ask.remote_dir.clone());
         self.upload_sources
@@ -707,10 +746,9 @@ impl FileConn {
         cx.notify();
     }
 
-    /// The user kept the existing file of in-place question `index`: nothing is written.
-    pub(crate) fn keep_in_place(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index < self.in_place.len() {
-            self.in_place.remove(index);
+    /// The user kept the existing file of the shown in-place question `id`: nothing is written.
+    pub(crate) fn keep_in_place(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.in_place.take_shown(id).is_some() {
             cx.notify();
         }
     }
@@ -853,6 +891,48 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    fn ask(id: u64, name: &str) -> InPlaceAsk {
+        InPlaceAsk {
+            id,
+            name: name.into(),
+            target: format!("/cfg/{name}"),
+            reason: "SCP writes straight onto the file name".into(),
+            local: PathBuf::from(format!("/tmp/{name}")),
+            remote_dir: "/cfg".into(),
+        }
+    }
+
+    #[test]
+    fn in_place_answers_name_the_file_not_a_list_position() {
+        let mut q = InPlaceQueue::default();
+        q.push(ask(10, "a.cfg"));
+        q.push(ask(11, "b.cfg"));
+        q.push(ask(10, "a.cfg"));
+        assert_eq!(q.len(), 2, "one question per transfer");
+        assert_eq!(q.take_shown(10).map(|a| a.name), Some("a.cfg".into()));
+        // A double click (or a click that lands after the list moved) is a no-op, never an answer for b.cfg.
+        assert!(q.take_shown(10).is_none());
+        assert_eq!(q.shown().map(|a| a.id), Some(11));
+        // Only the question on screen can be answered.
+        q.push(ask(12, "c.cfg"));
+        assert!(q.take_shown(12).is_none());
+        assert_eq!(q.take_shown(11).map(|a| a.id), Some(11));
+        assert_eq!(q.take_shown(12).map(|a| a.id), Some(12));
+        for i in 0..100 {
+            q.push(ask(100 + i, "x"));
+        }
+        assert_eq!(q.len(), IN_PLACE_CAP, "bounded");
+    }
+
+    #[test]
+    fn an_unverified_scp_upload_never_reads_as_verified() {
+        let label = check_label(&Verified::NotVerified {
+            reason: "read-back over SCP failed".into(),
+        });
+        assert!(label.starts_with("written, not verified"), "{label}");
+        assert!(!label.contains("size verified"), "{label}");
     }
 
     #[test]

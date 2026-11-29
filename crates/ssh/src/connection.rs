@@ -77,6 +77,14 @@ impl Connection {
         &self.hops
     }
 
+    /// The target server's SSH identification line, once the key exchange recorded it.
+    pub fn server_id(&self) -> Option<&str> {
+        self.hops
+            .last()
+            .and_then(|h| h.negotiated.as_ref())
+            .map(|n| n.server_id.as_str())
+    }
+
     /// Hops whose unknown host key the broker accepted on this connection. Persist them with
     /// [`crate::KnownHosts::add`] if the user chose to.
     pub fn new_host_keys(&self) -> impl Iterator<Item = &HopInfo> {

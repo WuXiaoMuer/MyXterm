@@ -206,6 +206,12 @@ impl Channels for EngineLink {
         })
     }
 
+    fn server_software(&self) -> Option<String> {
+        self.conn()
+            .ok()
+            .and_then(|(c, _)| c.server_id().map(str::to_string))
+    }
+
     fn open_exec(&self, command: String) -> BoxFuture<'_, Result<Box<dyn SftpIo>, String>> {
         Box::pin(async move {
             let (conn, rt) = self.conn()?;
