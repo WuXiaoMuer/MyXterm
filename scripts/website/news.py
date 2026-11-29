@@ -875,9 +875,11 @@ def cmd_lint():
         for field, text in (("title", p.title), ("summary", p.summary), ("body", p.body), ("image_alt", p.image_alt)):
             for m in BANNED.finditer(text):
                 problems.append(f"{where}: {field} mentions {m.group(0)!r}")
-        if p.date in dates:
-            problems.append(f"{where}: same publish date as {dates[p.date]}")
-        dates[p.date] = where
+        # Two weekly posts never share a day; announcements may (several batches can land on one day). Posts of one
+        # day are listed by slug, newest first, so give a later announcement a slug that sorts after the earlier one.
+        if p.date in dates and "weekly" in (p.kind, dates[p.date][1]):
+            problems.append(f"{where}: same publish date as {dates[p.date][0]}")
+        dates.setdefault(p.date, (where, p.kind))
         if p.kind not in ("weekly", "announcement"):
             problems.append(f"{where}: kind must be weekly or announcement, not {p.kind!r}")
         elif p.kind == "weekly" and p.date.weekday() != 0:

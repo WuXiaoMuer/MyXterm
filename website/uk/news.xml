@@ -9,6 +9,59 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>SSH через проксі, одна команда на багатьох хостах і SCP для мережевих пристроїв</title>
+    <id>tag:myxterm.org,2026-11-29:uk/news/ssh-proxies-run-on-many-hosts-and-scp</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/ssh-proxies-run-on-many-hosts-and-scp"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>SSH через SOCKS5, HTTP і проксі-команди, одна команда на багатьох хостах із пробним хостом першим і SCP для пристроїв без SFTP. Усе — перші версії.</summary>
+    <content type="html">&lt;p&gt;Усе описане нижче вже влито в основну гілку і ввійде до наступної попередньої збірки, якщо не сказано інше. Нові функції — перші етапи, позначені як часткові.&lt;/p&gt;
+&lt;h2 id=&quot;додано&quot;&gt;Додано&lt;/h2&gt;
+&lt;h3 id=&quot;ssh-через-проксі&quot;&gt;SSH через проксі&lt;/h3&gt;
+&lt;p&gt;Збережена SSH-сесія тепер може йти через проксі SOCKS5, проксі HTTP CONNECT або проксі-команду, наприклад менеджер сесій хмарного провайдера (&lt;code&gt;aws ssm start-session --target %h&lt;/code&gt;). Налаштовується в редакторі сесії, розділ &lt;strong&gt;Network → Proxy&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/38&quot;&gt;#38&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Працює й перед jump-хостами.&lt;/li&gt;
+&lt;li&gt;Проксі-команда — це список аргументів, а не рядок для shell.&lt;/li&gt;
+&lt;li&gt;Пароль проксі береться лише з іменованих парольних облікових даних, у списку хостів яких є цей проксі, і потребує вбудованого SSH-рушія.&lt;/li&gt;
+&lt;li&gt;Сесія з хибними налаштуваннями проксі не відкривається і ніколи не переходить на пряме підключення.&lt;/li&gt;
+&lt;li&gt;Із системним рушієм OpenSSH проксі-команди у Windows поки відхиляються.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;одна-команда-на-багатьох-хостах&quot;&gt;Одна команда на багатьох хостах&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → Run command on hosts…&lt;/strong&gt; бере хости, вибрані в бічній панелі (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/40&quot;&gt;#40&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Preview&lt;/strong&gt; показує кожен хост з оточенням, адресою, ланцюжком jump-хостів і способом входу.&lt;/li&gt;
+&lt;li&gt;Спершу команда виконується на пробному хості; ви читаєте результат і натискаєте Continue.&lt;/li&gt;
+&lt;li&gt;Хостам PROD і хостам без оточення потрібна окрема позначка для кожного, і в них свій пробний хост.&lt;/li&gt;
+&lt;li&gt;Перед надсиланням будь-чого пишеться запис аудиту.&lt;/li&gt;
+&lt;li&gt;Результати групуються за однаковим виводом і експортуються в TSV або JSON.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Лише вбудований рушій; багаторядкових команд поки немає.&lt;/p&gt;
+&lt;h3 id=&quot;scp-коли-на-пристрої-немає-sftp&quot;&gt;SCP, коли на пристрої немає SFTP&lt;/h3&gt;
+&lt;p&gt;Маршрутизатори, комутатори та appliance-пристрої часто відмовляють у SFTP. Панель Files тепер переходить у &lt;strong&gt;SCP mode&lt;/strong&gt;: введіть шлях і натисніть &lt;strong&gt;Download&lt;/strong&gt; або &lt;strong&gt;Upload files…&lt;/strong&gt; — усе йде власним підключенням термінала (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/41&quot;&gt;#41&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;З увімкненими контрольними сумами обидва напрямки перевіряються за SHA-256.&lt;/li&gt;
+&lt;li&gt;Заміна наявного файлу спершу питає підтвердження: SCP не вміє писати під тимчасовим іменем.&lt;/li&gt;
+&lt;li&gt;Лише окремі файли; тек поки немає.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;дрібні-додатки&quot;&gt;Дрібні додатки&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;tmux, vim і neovim можуть копіювати у ваш буфер обміну (OSC 52), але лише одразу після того, як ви друкували в цій панелі, і до 1 МБ. ⌘-клік (Ctrl-клік у Windows і Linux) відкриває вебадреси (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/34&quot;&gt;#34&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Вбудований SSH-рушій першим пропонує постквантовий обмін ключами ML-KEM (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/37&quot;&gt;#37&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;На сайті з&#x27;явилася сторінка &lt;a href=&quot;https://myxterm.org/uk/roadmap&quot;&gt;дорожньої карти&lt;/a&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/42&quot;&gt;#42&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;виправлено&quot;&gt;Виправлено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Поле Connect приймає адреси &lt;code&gt;rdp://&lt;/code&gt; і &lt;code&gt;vnc://&lt;/code&gt;; під час закриття вкладки з живим RDP називається сесія замість «0 live sessions» (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/32&quot;&gt;#32&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Виправлення невидимого білого тексту в темі High contrast влито (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/30&quot;&gt;#30&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Оновлення бібліотеки через повідомлення про безпеку в curve25519-dalek; наші збірки вразливий код не використовували (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/36&quot;&gt;#36&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Сторінка &lt;a href=&quot;https://myxterm.org/uk/privacy&quot;&gt;конфіденційності&lt;/a&gt; тепер називає Cloudflare Web Analytics, який не ставить cookie (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/35&quot;&gt;#35&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/39&quot;&gt;#39&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Попередня версія копіювання та вставлення в RDP (ще на перевірці, не влито):&lt;/strong&gt; під час копіювання кількох файлів у віддаленій сесії в буфер обміну Mac потрапляв лише перший, і Finder вставляв один файл. Тепер у буфер потрапляють усі, а неповний запис вважається помилкою. Знайдено в живому тесті з Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a0cfb84&quot;&gt;a0cfb84&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ще-не-перевірено&quot;&gt;Ще не перевірено&lt;/h2&gt;
+&lt;p&gt;Прогони тестів для macOS і Windows на GitHub зараз пропускаються; ці зміни пройшли лише прогін для Linux. Проксі, SCP і Run on hosts не пробували вручну у Windows і Linux, а їхні нові екрани не дивилися в запущеному застосунку. SCP ще не зустрічався зі справжнім мережевим пристроєм, а SCP через системний рушій OpenSSH не перевірено від початку до кінця.&lt;/p&gt;
+&lt;p&gt;Спробували? Розкажіть, що спрацювало, в &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>Копіювання та вставлення у вкладках RDP і пакети Linux для більшої кількості систем</title>
     <id>tag:myxterm.org,2026-11-29:uk/news/rdp-clipboard-and-linux-packages</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/rdp-clipboard-and-linux-packages"/>

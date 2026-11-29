@@ -9,6 +9,59 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>SSH-Proxys, ein Befehl auf vielen Hosts und SCP für Netzwerkgeräte</title>
+    <id>tag:myxterm.org,2026-11-29:de/news/ssh-proxies-run-on-many-hosts-and-scp</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/ssh-proxies-run-on-many-hosts-and-scp"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>SSH über SOCKS5, HTTP und Proxy-Befehle, ein Befehl auf vielen Hosts mit Canary zuerst und SCP für Geräte ohne SFTP. Alles erste Vorschauen.</summary>
+    <content type="html">&lt;p&gt;Alles hier ist in den Hauptzweig gemergt und kommt in den nächsten Vorschau-Build, sofern nicht anders vermerkt. Neue Funktionen sind erste Ausschnitte, als teilweise markiert.&lt;/p&gt;
+&lt;h2 id=&quot;neu&quot;&gt;Neu&lt;/h2&gt;
+&lt;h3 id=&quot;ssh-über-einen-proxy&quot;&gt;SSH über einen Proxy&lt;/h3&gt;
+&lt;p&gt;Eine gespeicherte SSH-Session kann über einen SOCKS5-Proxy, einen HTTP-CONNECT-Proxy oder einen Proxy-Befehl laufen, etwa einen Session-Manager eines Cloud-Anbieters (&lt;code&gt;aws ssm start-session --target %h&lt;/code&gt;). Eingestellt wird das im Session-Editor unter &lt;strong&gt;Network → Proxy&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/38&quot;&gt;#38&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Das funktioniert auch vor Jump-Hosts.&lt;/li&gt;
+&lt;li&gt;Ein Proxy-Befehl ist eine Liste von Argumenten, nie eine Shell-Zeile.&lt;/li&gt;
+&lt;li&gt;Ein Proxy-Passwort kommt nur aus benannten Passwort-Zugangsdaten, deren Host-Liste den Proxy enthält, und braucht die eingebaute SSH-Engine.&lt;/li&gt;
+&lt;li&gt;Eine Session mit ungültigen Proxy-Einstellungen öffnet sich nicht; sie weicht nie auf eine direkte Verbindung aus.&lt;/li&gt;
+&lt;li&gt;Mit der System-OpenSSH-Engine werden Proxy-Befehle unter Windows vorerst abgelehnt.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;einen-befehl-auf-vielen-hosts-ausführen&quot;&gt;Einen Befehl auf vielen Hosts ausführen&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → Run command on hosts…&lt;/strong&gt; übernimmt die in der Seitenleiste ausgewählten Hosts (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/40&quot;&gt;#40&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Preview&lt;/strong&gt; listet jeden Host mit Umgebung, Adresse, Jump-Kette und der Art, wie er sich anmeldet.&lt;/li&gt;
+&lt;li&gt;Ein Canary-Host läuft zuerst; Sie lesen sein Ergebnis und drücken dann Continue.&lt;/li&gt;
+&lt;li&gt;PROD-Hosts und Hosts ohne Umgebung brauchen jeweils ein Häkchen und bekommen ihren eigenen Canary.&lt;/li&gt;
+&lt;li&gt;Bevor etwas gesendet wird, entsteht ein Audit-Eintrag.&lt;/li&gt;
+&lt;li&gt;Ergebnisse werden nach gleicher Ausgabe gruppiert und lassen sich als TSV oder JSON exportieren.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Nur mit der eingebauten Engine; mehrzeilige Befehle noch nicht.&lt;/p&gt;
+&lt;h3 id=&quot;scp-wenn-ein-gerät-kein-sftp-hat&quot;&gt;SCP, wenn ein Gerät kein SFTP hat&lt;/h3&gt;
+&lt;p&gt;Router, Switches und Appliances lehnen SFTP oft ab. Das Files-Panel wechselt jetzt in den &lt;strong&gt;SCP mode&lt;/strong&gt;: Pfad eingeben, dann &lt;strong&gt;Download&lt;/strong&gt; oder &lt;strong&gt;Upload files…&lt;/strong&gt;, über die eigene Verbindung des Terminals (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/41&quot;&gt;#41&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Mit eingeschalteten Prüfsummen werden beide Richtungen per SHA-256 geprüft.&lt;/li&gt;
+&lt;li&gt;Eine vorhandene Datei zu ersetzen fragt vorher nach: SCP kann nicht unter einem temporären Namen schreiben.&lt;/li&gt;
+&lt;li&gt;Nur einzelne Dateien; noch keine Ordner.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;kleinere-neuerungen&quot;&gt;Kleinere Neuerungen&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;tmux, vim und neovim können in Ihre Zwischenablage kopieren (OSC 52), nur direkt nachdem Sie in diesem Bereich getippt haben und bis 1 MB. ⌘-Klick (Strg-Klick unter Windows und Linux) öffnet Webadressen (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/34&quot;&gt;#34&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Die eingebaute SSH-Engine bietet den Post-Quanten-Schlüsselaustausch ML-KEM zuerst an (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/37&quot;&gt;#37&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Die Website hat eine Seite &lt;a href=&quot;https://myxterm.org/de/roadmap&quot;&gt;Roadmap&lt;/a&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/42&quot;&gt;#42&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;behoben&quot;&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Das Connect-Feld nimmt &lt;code&gt;rdp://&lt;/code&gt;- und &lt;code&gt;vnc://&lt;/code&gt;-Adressen an; beim Schließen eines Tabs mit laufendem RDP wird die Session genannt statt „0 live sessions&quot; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/32&quot;&gt;#32&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Die Korrektur für unsichtbaren weißen Text im High-contrast-Design ist gemergt (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/30&quot;&gt;#30&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Ein Bibliotheks-Update wegen einer Sicherheitsmeldung zu curve25519-dalek; unsere Builds nutzten den betroffenen Code nicht (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/36&quot;&gt;#36&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Die Seite &lt;a href=&quot;https://myxterm.org/de/privacy&quot;&gt;Datenschutz&lt;/a&gt; nennt jetzt Cloudflare Web Analytics, das keine Cookies setzt (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/35&quot;&gt;#35&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/39&quot;&gt;#39&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Vorschau für Kopieren und Einfügen in RDP (noch in Prüfung, noch nicht gemergt):&lt;/strong&gt; Wer in der entfernten Sitzung mehrere Dateien kopierte, bekam nur die erste in die Mac-Zwischenablage, und der Finder fügte eine Datei ein. Jetzt kommt jede Datei in die Zwischenablage, und ein unvollständiges Schreiben wird als Fehler gemeldet. Gefunden in einem Live-Test gegen Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a0cfb84&quot;&gt;a0cfb84&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;noch-nicht-geprüft&quot;&gt;Noch nicht geprüft&lt;/h2&gt;
+&lt;p&gt;Die Testläufe für macOS und Windows auf GitHub werden derzeit übersprungen; diese Änderungen haben nur den Linux-Lauf bestanden. Proxys, SCP und Run on hosts wurden unter Windows und Linux nicht von Hand ausprobiert, und ihre neuen Ansichten wurden in der laufenden App nicht angesehen. SCP hat noch kein echtes Netzwerkgerät gesehen, und SCP über die System-OpenSSH-Engine ist nicht durchgehend getestet.&lt;/p&gt;
+&lt;p&gt;Ausprobiert? Sagen Sie uns in einem &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;Issue&lt;/a&gt;, was funktioniert hat.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>Kopieren und Einfügen in RDP-Tabs und Linux-Pakete für mehr Systeme</title>
     <id>tag:myxterm.org,2026-11-29:de/news/rdp-clipboard-and-linux-packages</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/rdp-clipboard-and-linux-packages"/>

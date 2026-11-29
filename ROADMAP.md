@@ -12,12 +12,14 @@ bound to the tab's connection, two-panel Commander, SHA-256-verified transfers; 
 MobaXterm (SSH), PuTTY, SecureCRT, OpenSSH config; secrets in the OS keychain or 1Password/Bitwarden/KeePassXC; tunnels,
 serial, Telnet, mosh; RDP/VNC in the system client and an experimental RDP tab; themes incl. high contrast, command
 palette, network toolbox, consented update checks, portable mode. Landed today: ML-KEM key exchange first (SSH-106),
-guarded OSC 52 clipboard, Cmd/Ctrl-click on web addresses, small UI fixes (`rdp://` in Connect).
+guarded OSC 52 clipboard, Cmd/Ctrl-click on web addresses, small UI fixes (`rdp://` in Connect). Merged later the same
+day (partial, in the next preview build): SOCKS5/HTTP CONNECT/ProxyCommand proxies, also in front of jump hosts
+(SSH-010, #38); Run on N hosts with preview, canary, PROD ticks, audit record and TSV/JSON export (AUTO-002, #40); SCP
+fallback for devices without SFTP, single files with SHA-256 checks (SFTP-002, #41).
 
 **In review:** RDP tab TLS without NLA, graphics pipeline, GNOME servers, Linux packages with the RDP helper and a
-glibc 2.34 baseline (#28); RDP copy and paste of text and files (`feature/rdp-clipboard`); SOCKS5/HTTP/ProxyCommand
-proxies (SSH-010, #38); Run on N hosts (AUTO-002, #40); remembered passwords (#25); resizable splits (#4); SCP fallback
-(SFTP-002, in progress).
+glibc 2.34 baseline (#28); RDP copy and paste of text and files (`feature/rdp-clipboard`); remembered passwords (#25);
+resizable splits (#4).
 
 **Next (P0, not started):** workspaces (WS-001); X11 forwarding and X server detection (SSH-018, PROTO-005); key
 manager and key generation (SSH-014, SSH-111); FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk

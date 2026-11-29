@@ -46,6 +46,7 @@ Language: these files are in English and cover the English pages only. Translate
 
 ## News
 
+- [SSH proxies, one command on many hosts, and SCP for network devices](https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp) (2026-11-29): SSH through SOCKS5, HTTP and proxy commands, one command on many hosts with a canary first, and SCP for devices without SFTP. All first previews.
 - [Copy and paste in RDP tabs, and Linux packages that run on more systems](https://myxterm.org/news/rdp-clipboard-and-linux-packages) (2026-11-29): Text and files now cross between your computer and an RDP tab in both directions. Plus fixes for Linux packages and the High contrast theme.
 - [RDP in a tab: the first experimental build](https://myxterm.org/news/rdp-in-a-tab) (2026-11-28): MyXterm can now show a Windows desktop in its own tab, next to your SSH sessions. Experimental and off by default: how it works and what is missing.
 

@@ -396,7 +396,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 | SFTP file browser | SSH browser with an option to follow the terminal's folder (“Follow SSH path”). [documentation §4.1](https://mobaxterm.mobatek.net/documentation.html#4_1) | Files dock bound to the tab's own connection; follows the terminal folder only on the same host (OSC 7); two-panel Commander [partial] `SFTP-003` `SFTP-005` |
 | SSH tunnels | Tunnel manager (MobaSSHTunnel); Home edition limited to 2 tunnels. [download page](https://mobaxterm.mobatek.net/download.html) | Local, remote, SOCKS; loopback by default; no cap [partial] `TUN-001` |
 | X11 | Embedded X server. [features page](https://mobaxterm.mobatek.net/features.html) | Will use the system X server; X11 forwarding [planned] `SSH-018` |
-| Type into many terminals | MultiExec. [documentation §1.3](https://mobaxterm.mobatek.net/documentation.html#1_3) | Multi-input, production panes excluded by default [partial] `AUTO-003`; Run on N hosts with preview [planned] `AUTO-002` |
+| Type into many terminals | MultiExec. [documentation §1.3](https://mobaxterm.mobatek.net/documentation.html#1_3) | Multi-input, production panes excluded by default [partial] `AUTO-003`; Run on N hosts with preview [partial] `AUTO-002` |
 | Macros | Recorded macros; Home edition limited to 4. [download page](https://mobaxterm.mobatek.net/download.html) | Snippets and macros [planned] `AUTO-001` |
 | Saved passwords | Stored, protected by a master password. [download page](https://mobaxterm.mobatek.net/download.html) | Only in the OS keychain; optional 1Password, Bitwarden, KeePassXC CLIs [partial] `VAULT-001` `VAULT-102` |
 | Network tools | Command-line network tools in the local terminal. [documentation §2.3](https://mobaxterm.mobatek.net/documentation.html#2_3) | Ping, traceroute, DNS, TCP port check, Wake-on-LAN [partial] `TOOL-001` |
@@ -788,7 +788,7 @@ SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026.
 | Platforms | Windows, macOS and Linux; VanDyke also lists SecureCRT for iOS [1] | macOS, Windows and Linux desktop [partial] `APP-001` |
 | Price | $119 per licence with 1 year of updates, $190 with 3 years; volume tiers; SecureCRT + SecureFX bundle $129 or $206 [2]; 30-day evaluation [1] | Free, Apache-2.0, no licence keys |
 | Protocols | SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (Windows only) and others [1] | SSH-2, Telnet, serial, mosh [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111`. SSH-1 is refused by design |
-| Scripting | VBScript, JScript, PerlScript or Python [1] | None yet. Snippets and macros [planned] `AUTO-001`, login scripts [planned] `AUTO-107`, Run on N hosts [planned] `AUTO-002` |
+| Scripting | VBScript, JScript, PerlScript or Python [1] | None yet. Snippets and macros [planned] `AUTO-001`, login scripts [planned] `AUTO-107`, Run on N hosts [partial] `AUTO-002` |
 | Tabs and workspaces | Tabs, tab groups, snapshots (saved workspaces), cloned sessions [1] | Tabs [partial] `TERM-003`, up to 9 split panes [partial] `TERM-004`; saved workspaces [planned] `WS-001` |
 | Commands to many sessions | Command Manager and button bar [1] | Typing into every pane of a tab, production panes excluded unless confirmed [partial] `AUTO-003` |
 | Highlighting | Keyword highlighting, with regular expressions [1] | Built-in rule sets incl. network devices and Linux syslog [partial] `TERM-015` |

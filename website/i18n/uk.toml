@@ -3167,11 +3167,11 @@ fact = true
 src = '''MultiExec. <a href="https://mobaxterm.mobatek.net/documentation.html#1_3" class="src">documentation §1.3</a>'''
 tgt = '''MultiExec. <a href="https://mobaxterm.mobatek.net/documentation.html#1_3" class="src">документація, §1.3</a>'''
 
-[segments.05d99b764d96]
+[segments.672408084e9a]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = '''Multi-input, production panes excluded by default <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>; Run on N hosts with preview <span class="st st-planned">planned</span> <span class="id">AUTO-002</span>'''
-tgt = '''Одночасне введення (multi-input), продакшн-панелі типово виключено <span class="st st-partial">частково</span> <span class="id">AUTO-003</span>; Run on N hosts із попереднім переглядом <span class="st st-planned">заплановано</span> <span class="id">AUTO-002</span>'''
+src = '''Multi-input, production panes excluded by default <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>; Run on N hosts with preview <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
+tgt = '''Одночасне введення (multi-input), продакшн-панелі типово виключено <span class="st st-partial">частково</span> <span class="id">AUTO-003</span>; Run on N hosts із попереднім переглядом <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>'''
 
 [segments.866dcd98eca7]
 pages = ["mobaxterm-alternative"]
@@ -4391,6 +4391,12 @@ fact = true
 src = '''<strong>Just landed:</strong> post-quantum ML-KEM key exchange first in the built-in SSH engine <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; clipboard from the remote over OSC 52, guarded <span class="st st-partial">partial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-click on web addresses; small UI fixes, including <code>rdp://</code> in the Connect box'''
 tgt = '''<strong>Щойно додано:</strong> постквантовий обмін ключами ML-KEM першим у списку вбудованого SSH-рушія <span class="st st-partial">частково</span> <span class="id">SSH-106</span>; буфер обміну з віддаленого боку через OSC 52, із захистом <span class="st st-partial">частково</span> <span class="id">TERM-007</span>; Cmd/Ctrl-клік на вебадресах; дрібні виправлення інтерфейсу, зокрема <code>rdp://</code> у полі Connect'''
 
+[segments.fd6e1eea0dff]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Merged, in the next preview build:</strong> SSH through SOCKS5, HTTP CONNECT and proxy commands, also in front of jump hosts <span class="st st-partial">partial</span> <span class="id">SSH-010</span>; one command on many hosts with a preview, a canary host first and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; SCP for devices without SFTP, single files only <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>'''
+tgt = '''<strong>Влито, увійде до наступної попередньої збірки:</strong> SSH через SOCKS5, HTTP CONNECT і проксі-команди, зокрема перед jump-хостами <span class="st st-partial">частково</span> <span class="id">SSH-010</span>; одна команда на багатьох хостах із попереднім переглядом, пробним хостом першим і згрупованими результатами <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>; SCP для пристроїв без SFTP, лише окремі файли <span class="st st-partial">частково</span> <span class="id">SFTP-002</span>'''
+
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
 fact = true
@@ -4415,29 +4421,11 @@ fact = true
 src = '''Copy and paste of text and files in RDP tabs (described in the <a href="/news">news</a>)'''
 tgt = '''Копіювання та вставлення тексту й файлів у вкладках RDP (докладніше в <a href="/news">новинах</a>)'''
 
-[segments.af573ef2c968]
-pages = ["roadmap"]
-fact = true
-src = '''SSH through SOCKS5, HTTP and ProxyCommand proxies <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)'''
-tgt = '''SSH через проксі SOCKS5, HTTP і ProxyCommand <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)'''
-
-[segments.dca4f0408dc6]
-pages = ["roadmap"]
-fact = true
-src = '''Run a command on several hosts, with per-host results <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
-tgt = '''Виконання команди на кількох хостах із результатом для кожного хоста <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
-
 [segments.726700a36e0e]
 pages = ["roadmap"]
 fact = true
 src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) and resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
 tgt = '''Запам’ятовування паролів для SSH, FTP і Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) і зміна розміру панелей (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
-
-[segments.d7b24aaf011e]
-pages = ["roadmap"]
-fact = true
-src = '''SCP for devices without SFTP <span class="id">SFTP-002</span>: being written'''
-tgt = '''SCP для пристроїв без SFTP <span class="id">SFTP-002</span>: у роботі'''
 
 [segments.1ff57a29d7c9]
 pages = ["roadmap"]
@@ -6074,11 +6062,11 @@ fact = true
 src = '''VBScript, JScript, PerlScript or Python <a href="#s-crt" class="src">[1]</a>'''
 tgt = '''VBScript, JScript, PerlScript або Python <a href="#s-crt" class="src">[1]</a>'''
 
-[segments.f562a67ea60d]
+[segments.5ee3f6a1a811]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-planned">planned</span> <span class="id">AUTO-002</span>'''
-tgt = '''Поки немає. Сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, запуск на N хостах <span class="st st-planned">заплановано</span> <span class="id">AUTO-002</span>'''
+src = '''None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
+tgt = '''Поки немає. Сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, запуск на N хостах <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>'''
 
 [segments.0906fc7b7604]
 pages = ["securecrt-alternative"]

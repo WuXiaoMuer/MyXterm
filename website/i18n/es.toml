@@ -3164,11 +3164,11 @@ fact = true
 src = '''MultiExec. <a href="https://mobaxterm.mobatek.net/documentation.html#1_3" class="src">documentation §1.3</a>'''
 tgt = '''MultiExec. <a href="https://mobaxterm.mobatek.net/documentation.html#1_3" class="src">documentación §1.3</a>'''
 
-[segments.05d99b764d96]
+[segments.672408084e9a]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = '''Multi-input, production panes excluded by default <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>; Run on N hosts with preview <span class="st st-planned">planned</span> <span class="id">AUTO-002</span>'''
-tgt = '''Entrada múltiple, con los paneles de producción excluidos por defecto <span class="st st-partial">parcial</span> <span class="id">AUTO-003</span>; Run on N hosts con vista previa <span class="st st-planned">previsto</span> <span class="id">AUTO-002</span>'''
+src = '''Multi-input, production panes excluded by default <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>; Run on N hosts with preview <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
+tgt = '''Entrada múltiple, con los paneles de producción excluidos por defecto <span class="st st-partial">parcial</span> <span class="id">AUTO-003</span>; Run on N hosts con vista previa <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span>'''
 
 [segments.866dcd98eca7]
 pages = ["mobaxterm-alternative"]
@@ -4388,6 +4388,12 @@ fact = true
 src = '''<strong>Just landed:</strong> post-quantum ML-KEM key exchange first in the built-in SSH engine <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; clipboard from the remote over OSC 52, guarded <span class="st st-partial">partial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-click on web addresses; small UI fixes, including <code>rdp://</code> in the Connect box'''
 tgt = '''<strong>Recién llegado:</strong> intercambio de claves poscuántico ML-KEM en primer lugar en el motor SSH integrado <span class="st st-partial">parcial</span> <span class="id">SSH-106</span>; portapapeles desde el equipo remoto por OSC 52, con protección <span class="st st-partial">parcial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-clic en direcciones web; pequeñas correcciones de la interfaz, entre ellas <code>rdp://</code> en el cuadro Connect'''
 
+[segments.fd6e1eea0dff]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Merged, in the next preview build:</strong> SSH through SOCKS5, HTTP CONNECT and proxy commands, also in front of jump hosts <span class="st st-partial">partial</span> <span class="id">SSH-010</span>; one command on many hosts with a preview, a canary host first and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; SCP for devices without SFTP, single files only <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>'''
+tgt = '''<strong>Fusionado, en la próxima versión preliminar:</strong> SSH a través de SOCKS5, HTTP CONNECT y comandos proxy, también delante de hosts de salto <span class="st st-partial">parcial</span> <span class="id">SSH-010</span>; un comando en muchos hosts con vista previa, un host canario primero y resultados agrupados <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span>; SCP para equipos sin SFTP, solo archivos sueltos <span class="st st-partial">parcial</span> <span class="id">SFTP-002</span>'''
+
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
 fact = true
@@ -4412,29 +4418,11 @@ fact = true
 src = '''Copy and paste of text and files in RDP tabs (described in the <a href="/news">news</a>)'''
 tgt = '''Copiar y pegar texto y archivos en pestañas RDP (descrito en las <a href="/news">noticias</a>)'''
 
-[segments.af573ef2c968]
-pages = ["roadmap"]
-fact = true
-src = '''SSH through SOCKS5, HTTP and ProxyCommand proxies <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)'''
-tgt = '''SSH a través de proxies SOCKS5, HTTP y ProxyCommand <span class="id">SSH-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>)'''
-
-[segments.dca4f0408dc6]
-pages = ["roadmap"]
-fact = true
-src = '''Run a command on several hosts, with per-host results <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
-tgt = '''Ejecutar un comando en varios hosts, con resultados por host <span class="id">AUTO-002</span> (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>)'''
-
 [segments.726700a36e0e]
 pages = ["roadmap"]
 fact = true
 src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) and resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
 tgt = '''Contraseñas recordadas para SSH, FTP y Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) y paneles divididos redimensionables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
-
-[segments.d7b24aaf011e]
-pages = ["roadmap"]
-fact = true
-src = '''SCP for devices without SFTP <span class="id">SFTP-002</span>: being written'''
-tgt = '''SCP para dispositivos sin SFTP <span class="id">SFTP-002</span>: en desarrollo'''
 
 [segments.1ff57a29d7c9]
 pages = ["roadmap"]
@@ -6071,11 +6059,11 @@ fact = true
 src = '''VBScript, JScript, PerlScript or Python <a href="#s-crt" class="src">[1]</a>'''
 tgt = '''VBScript, JScript, PerlScript o Python <a href="#s-crt" class="src">[1]</a>'''
 
-[segments.f562a67ea60d]
+[segments.5ee3f6a1a811]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-planned">planned</span> <span class="id">AUTO-002</span>'''
-tgt = '''Todavía nada. Fragmentos de comandos y macros <span class="st st-planned">previsto</span> <span class="id">AUTO-001</span>, scripts de inicio de sesión <span class="st st-planned">previsto</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-planned">previsto</span> <span class="id">AUTO-002</span>'''
+src = '''None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
+tgt = '''Todavía nada. Fragmentos de comandos y macros <span class="st st-planned">previsto</span> <span class="id">AUTO-001</span>, scripts de inicio de sesión <span class="st st-planned">previsto</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span>'''
 
 [segments.0906fc7b7604]
 pages = ["securecrt-alternative"]
