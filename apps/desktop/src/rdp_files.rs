@@ -148,7 +148,13 @@ pub fn mark_downloaded(path: &Path) {
 
 /// Remote files copied with ⌘C/Ctrl+C in the tab are downloaded for the local clipboard only up to this total;
 /// larger copies use "Save remote files…" (the download is the user's own act, but still bounded).
-pub const AUTO_COPY_MAX_BYTES: u64 = 2 << 30;
+pub const AUTO_COPY_MAX_BYTES: u64 = 256 << 20;
+/// ... and only up to this many files (RDP_CLIPBOARD_R2 B2). Larger copies need a click ("Copy to clipboard").
+pub const AUTO_COPY_MAX_FILES: usize = 200;
+/// The most a "Copy to clipboard" click may stage.
+pub const CLICK_COPY_MAX_BYTES: u64 = 2 << 30;
+/// Marker file in every staging folder: only folders carrying it are ever deleted (RDP_CLIPBOARD_R2 B4).
+const STAGING_MARKER: &str = ".myxterm-staging";
 
 /// Where files copied from a remote wait to be pasted locally: `<cache>/rdp-clipboard`, private to the user.
 pub fn staging_root() -> Option<PathBuf> {
@@ -160,22 +166,84 @@ pub fn is_staged(p: &Path) -> bool {
     staging_root().is_some_and(|r| p.starts_with(r))
 }
 
-/// A fresh private folder for one copy. Earlier copies are removed (only one copy is ever on the clipboard).
-pub fn new_staging_dir() -> std::io::Result<PathBuf> {
-    let root = staging_root().ok_or_else(|| std::io::Error::other("no cache folder"))?;
-    if let Ok(entries) = std::fs::read_dir(&root) {
-        for e in entries.flatten() {
-            if e.file_type().is_ok_and(|t| t.is_dir() && !t.is_symlink()) {
-                let _ = std::fs::remove_dir_all(e.path());
-            }
+/// The staging root, created if missing and checked: a real folder (never a symlink or junction), owned by the
+/// same user as the cache folder. `None` when that can't be ensured: staging is then refused (R2 B4).
+fn checked_root() -> std::io::Result<PathBuf> {
+    let cache =
+        myxterm_paths::cache_dir().ok_or_else(|| std::io::Error::other("no cache folder"))?;
+    std::fs::create_dir_all(&cache)?;
+    let root = cache.join("rdp-clipboard");
+    match std::fs::create_dir(&root) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e),
+    }
+    let meta = std::fs::symlink_metadata(&root)?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(std::io::Error::other(
+            "the staging folder isn't a plain folder",
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        if meta.uid() != std::fs::metadata(&cache)?.uid() {
+            return Err(std::io::Error::other(
+                "the staging folder belongs to another user",
+            ));
+        }
+        let _ = std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700));
+    }
+    Ok(root)
+}
+
+/// Removes staged copies: only 16-hex-digit folders that carry the marker, never following links (R2 B4/B5).
+/// Run at start, at every new copy, and when a copy is cancelled or fails.
+pub fn sweep_staging() {
+    if let Ok(root) = checked_root() {
+        sweep_dir(&root);
+    }
+}
+
+/// The sweep of one staging root (separate for tests).
+fn sweep_dir(root: &Path) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let ours = name
+            .to_str()
+            .is_some_and(|n| n.len() == 16 && n.bytes().all(|b| b.is_ascii_hexdigit()));
+        let plain_dir = e.file_type().is_ok_and(|t| t.is_dir() && !t.is_symlink());
+        if ours && plain_dir && e.path().join(STAGING_MARKER).is_file() {
+            let _ = std::fs::remove_dir_all(e.path());
         }
     }
+}
+
+/// Removes one staged copy (cancel, failure), with the same checks as [`sweep_staging`].
+pub fn remove_staged(dir: &Path) {
+    let Some(root) = staging_root() else {
+        return;
+    };
+    let plain_dir =
+        std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
+    if dir.parent() == Some(root.as_path()) && plain_dir && dir.join(STAGING_MARKER).is_file() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A fresh private folder for one copy. Earlier copies are removed (only one copy is ever on the clipboard).
+pub fn new_staging_dir() -> std::io::Result<PathBuf> {
+    sweep_staging();
+    let root = checked_root()?;
     let dir = root.join(random_hex());
     let mut b = std::fs::DirBuilder::new();
-    b.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
     b.create(&dir)?;
+    std::fs::File::create(dir.join(STAGING_MARKER))?;
     Ok(dir)
 }
 
@@ -216,7 +284,16 @@ pub fn put_files_on_clipboard(paths: &[PathBuf]) -> Result<(), String> {
             .map(|p| format!("{}\r\n", p.display()))
             .collect();
         std::fs::write(&list, text).map_err(|e| e.to_string())?;
-        let status = std::process::Command::new("powershell.exe")
+        // The system copy by its full path, never one found through the search path or the program's own folder
+        // (removable media in portable mode), and without a console window (R2 B6).
+        let ps = crate::platform::system32()
+            .ok_or("no Windows system folder")?
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+        let mut cmd = std::process::Command::new(ps);
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // CREATE_NO_WINDOW
+        let status = cmd
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -266,8 +343,11 @@ pub fn put_files_on_clipboard(paths: &[PathBuf]) -> Result<(), String> {
                 .write_all(body.as_bytes())
                 .map_err(|e| e.to_string())?;
         }
-        // xclip and wl-copy stay to serve the clipboard; don't wait for them.
-        Ok(())
+        // wl-copy and xclip fork a server for the clipboard and exit; their own exit status is the answer.
+        match child.wait() {
+            Ok(st) if st.success() => Ok(()),
+            _ => Err("the clipboard tool failed".into()),
+        }
     }
 }
 
@@ -632,6 +712,36 @@ mod tests {
         let d = std::env::temp_dir().join(format!("myxterm-rdpfiles-{tag}-{}", random_hex()));
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn the_sweep_removes_only_marked_staging_folders_and_never_follows_links() {
+        let root = tmp("sweep");
+        let keep_outside = tmp("sweep-outside");
+        std::fs::write(keep_outside.join("precious.txt"), b"x").unwrap();
+        let ours = root.join("0123456789abcdef");
+        std::fs::create_dir(&ours).unwrap();
+        std::fs::write(ours.join(STAGING_MARKER), b"").unwrap();
+        std::fs::write(ours.join("copied.bin"), b"x").unwrap();
+        let unmarked = root.join("fedcba9876543210");
+        std::fs::create_dir(&unmarked).unwrap();
+        let other = root.join("not-ours");
+        std::fs::create_dir(&other).unwrap();
+        std::fs::write(other.join(STAGING_MARKER), b"").unwrap();
+        #[cfg(unix)]
+        {
+            std::fs::write(keep_outside.join(STAGING_MARKER), b"").unwrap();
+            std::os::unix::fs::symlink(&keep_outside, root.join("aaaaaaaaaaaaaaaa")).unwrap();
+        }
+        sweep_dir(&root);
+        assert!(!ours.exists());
+        assert!(unmarked.exists() && other.exists());
+        assert!(
+            keep_outside.join("precious.txt").exists(),
+            "a link's target is never touched"
+        );
+        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(keep_outside).unwrap();
     }
 
     #[test]

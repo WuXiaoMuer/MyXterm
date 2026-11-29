@@ -110,6 +110,30 @@ fn clipboard_paths(cx: &mut gpui::App) -> Option<Vec<PathBuf>> {
         })
 }
 
+/// How soon after a copy gesture the remote's file list must arrive to come to the clipboard by itself.
+const COPY_GESTURE_WINDOW: Duration = Duration::from_secs(2);
+
+/// Copy or cut in the remote (after [`clipboard_chord`]): Ctrl+C, Ctrl+X, Ctrl+Insert.
+fn is_copy(key: &str, m: Mods) -> bool {
+    m.control && !m.alt && !m.platform && matches!(key, "c" | "x" | "insert")
+}
+
+/// A fingerprint of the OS clipboard (text and file paths), to tell whether it changed.
+fn clip_fingerprint(cx: &mut gpui::App) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    if let Some(item) = cx.read_from_clipboard() {
+        for e in item.entries() {
+            match e {
+                gpui::ClipboardEntry::String(t) => t.text().hash(&mut h),
+                gpui::ClipboardEntry::ExternalPaths(p) => p.paths().hash(&mut h),
+                gpui::ClipboardEntry::Image(i) => i.bytes().hash(&mut h),
+            }
+        }
+    }
+    h.finish()
+}
+
 /// "3.2 GB", "740 MB" for notices.
 fn human_size(bytes: u64) -> String {
     const GB: u64 = 1 << 30;
@@ -635,6 +659,14 @@ pub struct RdpView {
     dl_cancel: bool,
     /// The save in progress is a copy for the local clipboard (into the staging folder), not a Save into a folder.
     dl_clipboard: bool,
+    /// The clipboard as it was when that copy started (fingerprint): the staged files go on it only if it is
+    /// unchanged by then (RDP_CLIPBOARD_R2 B3).
+    dl_clip_snapshot: Option<u64>,
+    /// Files staged for the clipboard but held because the clipboard changed meanwhile.
+    staged_ready: Option<Vec<PathBuf>>,
+    /// When a copy gesture (Ctrl/⌘+C or X, Ctrl+Insert, a click) last went to the remote: files the remote copies
+    /// reach the clipboard only right after one (RDP_CLIPBOARD_R2 B1).
+    copy_gesture: Option<Instant>,
     /// Local files on the remote clipboard.
     offer: Option<Offer>,
     offers: u32,
@@ -681,6 +713,12 @@ impl Focusable for RdpView {
 
 impl RdpView {
     pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
+        // Copies staged for the clipboard by an earlier run don't outlive it (RDP_CLIPBOARD_R2 B5).
+        static SWEPT: std::sync::Once = std::sync::Once::new();
+        SWEPT.call_once(|| {
+            cx.background_spawn(async { crate::rdp_files::sweep_staging() })
+                .detach();
+        });
         let host = entry.host.trim().to_string();
         let port = entry.port.unwrap_or(RDP_PORT);
         let prod = entry
@@ -782,6 +820,9 @@ impl RdpView {
             dl_asked: 0,
             dl_cancel: false,
             dl_clipboard: false,
+            dl_clip_snapshot: None,
+            staged_ready: None,
+            copy_gesture: None,
             offer: None,
             offers: 0,
             offer_notice: None,
@@ -947,6 +988,9 @@ impl RdpView {
         if is_paste(&k.key, m) && !self.before_paste(cx) {
             return true; // a PROD multi-line paste waits for its confirming second press
         }
+        if is_copy(&k.key, m) {
+            self.copy_gesture = Some(Instant::now());
+        }
         let out = self.keyboard.key_down(&k.key, k.key_char.as_deref(), m);
         self.last_input = Some(Instant::now());
         self.send(&out);
@@ -1069,19 +1113,46 @@ impl RdpView {
 
     /// Downloads the remote's copied files into a private staging folder and puts them on the local clipboard, so
     /// ⌘V / Ctrl+V in Finder or Explorer pastes them. Bounded by [`crate::rdp_files::AUTO_COPY_MAX_BYTES`].
-    fn copy_remote_files(&mut self, list: u32, files: &[RemoteFile], cx: &mut Context<Self>) {
+    fn copy_remote_files(
+        &mut self,
+        list: u32,
+        files: &[RemoteFile],
+        clicked: bool,
+        cx: &mut Context<Self>,
+    ) {
         if self.saving.is_some() {
             return;
         }
         let plan = crate::rdp_files::plan(files);
         let total: u64 = plan.files.iter().map(|f| f.size).sum();
         if plan.files.is_empty() {
-            return; // "Save remote files…" explains what was skipped
+            if clicked {
+                self.notice = Some((
+                    format!("Nothing to copy. {}", skipped_text(&plan.skipped)),
+                    true,
+                ));
+                cx.notify();
+            }
+            return;
         }
-        if total > crate::rdp_files::AUTO_COPY_MAX_BYTES {
+        let automatic_ok = total <= crate::rdp_files::AUTO_COPY_MAX_BYTES
+            && plan.files.len() <= crate::rdp_files::AUTO_COPY_MAX_FILES;
+        if !clicked && !automatic_ok {
             self.notice = Some((
                 format!(
-                    "The remote copied {} of files: too much to put on the clipboard. Use \u{201c}Save remote files\u{2026}\u{201d}.",
+                    "The remote copied {} files ({}): click \u{201c}Copy to clipboard\u{201d} or \u{201c}Save remote files\u{2026}\u{201d}.",
+                    plan.files.len(),
+                    human_size(total)
+                ),
+                false,
+            ));
+            cx.notify();
+            return;
+        }
+        if total > crate::rdp_files::CLICK_COPY_MAX_BYTES {
+            self.notice = Some((
+                format!(
+                    "{} is too much for the clipboard: use \u{201c}Save remote files\u{2026}\u{201d}.",
                     human_size(total)
                 ),
                 true,
@@ -1091,6 +1162,7 @@ impl RdpView {
         }
         self.saving = Some((0, total));
         self.dl_clipboard = true;
+        self.dl_clip_snapshot = Some(clip_fingerprint(cx));
         self.dl_cancel = false;
         let task = cx.background_spawn(async move { crate::rdp_files::new_staging_dir() });
         cx.spawn(async move |this, cx| {
@@ -1123,7 +1195,6 @@ impl RdpView {
         dir: PathBuf,
         cx: &mut Context<Self>,
     ) {
-        self.dl_clipboard = false;
         if self.remote_files.as_ref().map(|r| r.0) != Some(list) || self.saving.is_some() {
             self.notice = Some((
                 "The remote's clipboard changed: copy the files there again.".into(),
@@ -1143,6 +1214,7 @@ impl RdpView {
         }
         let d = Download::new(list, dir, plan);
         self.saving = Some((0, d.total));
+        self.dl_clipboard = false;
         self.dl_cancel = false;
         self.download_advance(d, None, cx);
     }
@@ -1201,6 +1273,30 @@ impl RdpView {
         cx.notify();
     }
 
+    /// Puts files held by [`Self::finish_download`] (clipboard changed meanwhile) on the clipboard, on your click.
+    fn put_staged(&mut self, cx: &mut Context<Self>) {
+        let Some(paths) = self.staged_ready.take() else {
+            return;
+        };
+        let task =
+            cx.background_spawn(async move { crate::rdp_files::put_files_on_clipboard(&paths) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |v, cx| {
+                v.notice = Some(match result {
+                    Ok(()) => ("Files on your clipboard.".into(), false),
+                    Err(e) => (
+                        format!("Couldn't put the files on the clipboard: {e}."),
+                        true,
+                    ),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn cancel_download(&mut self, cx: &mut Context<Self>) {
         match self.download.take() {
             Some(mut d) => {
@@ -1215,11 +1311,46 @@ impl RdpView {
     fn finish_download(&mut self, d: Download, stopped: bool, cx: &mut Context<Self>) {
         self.saving = None;
         self.download = None;
-        if std::mem::take(&mut self.dl_clipboard)
-            && !stopped
-            && d.failed.is_empty()
-            && !d.saved.is_empty()
-        {
+        let for_clipboard = std::mem::take(&mut self.dl_clipboard);
+        let snapshot = self.dl_clip_snapshot.take();
+        if for_clipboard && (stopped || !d.failed.is_empty() || d.saved.is_empty()) {
+            // Nothing half-copied stays behind (R2 B5).
+            let dir = d.dir.clone();
+            let failed: Vec<String> = d
+                .failed
+                .iter()
+                .take(3)
+                .map(|(f, why)| format!("{f} ({why})"))
+                .collect();
+            drop(d);
+            cx.background_spawn(async move { crate::rdp_files::remove_staged(&dir) })
+                .detach();
+            self.notice = Some((
+                if stopped {
+                    "Copy stopped.".to_string()
+                } else {
+                    format!("Couldn't copy the files: {}.", failed.join(", "))
+                },
+                !stopped,
+            ));
+            cx.notify();
+            return;
+        }
+        if for_clipboard && snapshot != Some(clip_fingerprint(cx)) {
+            // You copied something else meanwhile: that stays on your clipboard (R2 B3).
+            let n = d.saved.len();
+            self.staged_ready = Some(d.saved.clone());
+            self.notice = Some((
+                format!(
+                    "{n} file{} from the remote are ready, but your clipboard changed meanwhile, so it was left alone.",
+                    if n == 1 { "" } else { "s" }
+                ),
+                false,
+            ));
+            cx.notify();
+            return;
+        }
+        if for_clipboard {
             let paths = d.saved.clone();
             let n = paths.len();
             let skipped = skipped_text(&d.skipped);
@@ -1985,14 +2116,17 @@ impl RdpView {
                 Update::Event(Event::RemoteFiles { list, files }) => {
                     self.remote_took_clipboard();
                     if self.clip_files {
-                        // Right after your own copy in this tab, the files come to your clipboard; otherwise
-                        // (or when too large) they wait for "Save remote files…".
-                        let yours =
-                            remote_copy(self.captured, self.last_input.map(|t| t.elapsed()))
-                                == RemoteCopy::Write;
+                        // Right after your own copy gesture in this tab (one list per gesture), small copies come to
+                        // your clipboard; otherwise they wait for "Copy to clipboard" / "Save remote files…".
+                        let yours = self.captured
+                            && self
+                                .copy_gesture
+                                .take()
+                                .is_some_and(|t| t.elapsed() <= COPY_GESTURE_WINDOW);
                         self.remote_files = Some((list, files.clone()));
+                        self.staged_ready = None;
                         if yours {
-                            self.copy_remote_files(list, &files, cx);
+                            self.copy_remote_files(list, &files, false, cx);
                         }
                     }
                 }
@@ -2035,6 +2169,7 @@ impl RdpView {
                     self.prod_paste = None;
                     self.remote_files = None;
                     self.offer = None;
+                    self.staged_ready = None;
                     if let Some(mut d) = self.download.take() {
                         d.cancel();
                     }
@@ -2143,6 +2278,8 @@ impl RdpView {
             self.capture(window, cx);
         }
         self.last_input = Some(Instant::now());
+        // A click can be a context-menu Copy.
+        self.copy_gesture = Some(Instant::now());
         if let Some(b) = button_index(ev.button) {
             self.buttons |= 1 << b;
             self.send(&[
@@ -2389,6 +2526,42 @@ impl RdpView {
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_download(cx))),
                         )
                     })
+                    .when_some(
+                        self.staged_ready
+                            .as_ref()
+                            .filter(|_| connected && self.saving.is_none())
+                            .map(|p| p.len()),
+                        |d, n| {
+                            d.child(
+                                strip_button(
+                                    "rdp-put-staged",
+                                    format!("Put {n} file{} on clipboard", if n == 1 { "" } else { "s" }),
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.put_staged(cx))),
+                            )
+                        },
+                    )
+                    .when(
+                        connected
+                            && self.saving.is_none()
+                            && self.staged_ready.is_none()
+                            && self.remote_files.is_some(),
+                        |d| {
+                            d.child(
+                                strip_button("rdp-copy-files", "Copy to clipboard")
+                                    .tooltip(crate::files_panel::tip(
+                                        "Copies the remote's files to your clipboard (up to 2 GB), ready to paste \
+                                         in Finder or Explorer.",
+                                        &[],
+                                    ))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if let Some((list, files)) = this.remote_files.clone() {
+                                            this.copy_remote_files(list, &files, true, cx);
+                                        }
+                                    })),
+                            )
+                        },
+                    )
                     .when_some(
                         self.remote_files
                             .as_ref()
@@ -3312,6 +3485,24 @@ mod tests {
         assert_eq!(
             clipboard_chord("v", m(false, true, false, true), true),
             m(false, true, false, true)
+        );
+    }
+
+    #[test]
+    fn copy_gestures_are_ctrl_c_x_and_ctrl_insert_only() {
+        use super::is_copy;
+        assert!(is_copy("c", m(true, false, false, false)));
+        assert!(is_copy("x", m(true, false, false, false)));
+        assert!(is_copy("insert", m(true, false, false, false)));
+        assert!(!is_copy("c", m(false, false, false, false)), "typing c");
+        assert!(!is_copy("v", m(true, false, false, false)), "paste");
+        assert!(
+            !is_copy("c", m(true, true, false, false)),
+            "AltGr+C is a character"
+        );
+        assert!(
+            !is_copy("c", m(false, false, false, true)),
+            "Super+C (not mapped)"
         );
     }
 
