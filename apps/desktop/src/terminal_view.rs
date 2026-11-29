@@ -4,7 +4,7 @@ use crate::auth_card::{AuthEvent, AuthPane};
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
-use crate::theme::{self, c, color, size};
+use crate::theme::{self, c, color, lit, size};
 use crate::{ClearScrollback, Copy, Find, Paste, SendBreak, ZoomIn, ZoomOut, ZoomReset};
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
@@ -1333,7 +1333,7 @@ impl Render for TerminalView {
                     .flex_1()
                     .relative()
                     .overflow_hidden()
-                    .bg(c(palette.background))
+                    .bg(lit(palette.background))
                     .track_focus(&self.focus)
                     .key_context("Terminal")
                     .on_key_down(cx.listener(Self::key_down))
@@ -1646,13 +1646,13 @@ fn paint_grid(
     cx: &mut App,
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
-    let selection_bg = c(palette.selection);
+    let selection_bg = lit(palette.selection);
     // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
     let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
     let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
     let roles = role_colours(palette);
     let mut spans = Vec::new();
-    let default_fg = c(palette.foreground);
+    let default_fg = lit(palette.foreground);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -1675,7 +1675,7 @@ fn paint_grid(
             let bg = if run.selected {
                 Some(selection_bg)
             } else {
-                run.bg.map(c)
+                run.bg.map(lit)
             };
             if let Some(bg) = bg {
                 let x = origin.x + cell_w * col as f32;
@@ -1694,11 +1694,11 @@ fn paint_grid(
             runs.push(TextRun {
                 len: run.len,
                 font: f,
-                color: c(run.fg),
+                color: lit(run.fg),
                 background_color: None,
                 underline: run.underline.then(|| UnderlineStyle {
                     thickness: px(1.0),
-                    color: Some(c(run.fg)),
+                    color: Some(lit(run.fg)),
                     wavy: false,
                 }),
                 strikethrough: None,
@@ -1710,7 +1710,7 @@ fn paint_grid(
             highlighter(rich).spans(&line.text, &mut spans);
             // A role the scheme can't show readably keeps the default colour (contrast guard).
             runs = apply_highlight(runs, &spans, default_fg, |role| {
-                roles.get(role).map(c).unwrap_or(default_fg)
+                roles.get(role).map(lit).unwrap_or(default_fg)
             });
         }
         paint_text(
@@ -1727,13 +1727,13 @@ fn paint_grid(
         let y = origin.y + line_h * f32::from(cur.row);
         let rect = Bounds::new(point(x, y), gsize(cell_w, line_h));
         if focused {
-            window.paint_quad(fill(rect, c(palette.cursor)));
+            window.paint_quad(fill(rect, lit(palette.cursor)));
             if let Some(ch) = char_at_cell(snap, cur.row, cur.col).filter(|ch| !ch.is_whitespace())
             {
                 let run = TextRun {
                     len: ch.len_utf8(),
                     font: mono,
-                    color: c(palette.cursor_text),
+                    color: lit(palette.cursor_text),
                     background_color: None,
                     underline: None,
                     strikethrough: None,
@@ -1749,7 +1749,7 @@ fn paint_grid(
         } else {
             window.paint_quad(gpui::outline(
                 rect,
-                c(palette.cursor),
+                lit(palette.cursor),
                 gpui::BorderStyle::Solid,
             ));
         }
@@ -1804,11 +1804,11 @@ fn paint_marked(
     let run = TextRun {
         len: text.len(),
         font: mono,
-        color: c(palette.foreground),
+        color: lit(palette.foreground),
         background_color: None,
         underline: Some(UnderlineStyle {
             thickness: px(1.0),
-            color: Some(c(palette.cursor)),
+            color: Some(lit(palette.cursor)),
             wavy: false,
         }),
         strikethrough: None,
@@ -2089,6 +2089,23 @@ impl StripBand {
 
 #[cfg(test)]
 mod tests {
+    /// The paint code draws palette and server colours with `lit`, never with the role resolver `c`
+    /// (theme::literal_colours_ignore_roles explains the high-contrast bug this prevents).
+    #[test]
+    fn terminal_colours_never_go_through_the_role_resolver() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        for bad in ["c(palette.", "c(run.", "map(c)"] {
+            let hits: Vec<usize> = code
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| l.contains(bad) && !l.contains(&format!("lit({})", &bad[2..])))
+                .map(|(i, _)| i + 1)
+                .collect();
+            assert!(hits.is_empty(), "{bad} on lines {hits:?}: use theme::lit");
+        }
+    }
+
     use super::*;
 
     #[test]
