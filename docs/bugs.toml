@@ -221,6 +221,8 @@ id = "REG-033"
 title = "URI handler and launch-argument injection"
 expected = "Crafted myxterm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated."
 status = "not_implemented"
+# Partial (SSH-010): ProxyCommand argv only; URI handler, .session files and CLI arguments not covered yet.
+test = "crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session; crates/ssh/tests/proxy.rs::proxy_exec_argv_survives_every_shell; apps/desktop connect::tests::hostile_proxy_command_arguments_reach_the_program_literally"
 
 [[regression]]
 id = "REG-034"
@@ -348,6 +350,8 @@ id = "REG-054"
 title = "Network topology matrix"
 expected = "Connections work for IPv4-only, IPv6-only and dual stack, short hostnames, SOCKS/HTTP proxy plus jump host, ProxyCommand (e.g. AWS SSM) and per-hop credentials."
 status = "not_implemented"
+# Partial (SSH-010): SOCKS5/HTTP proxy plus jump host and a ProxyCommand stdio fixture pass; IPv4/IPv6-only, dual stack, short names and a real AWS SSM not covered yet.
+test = "crates/ssh/tests/proxy.rs::socks5_user_pass_in_front_of_a_jump_chain; crates/ssh/tests/proxy.rs::http_proxy_in_front_of_a_jump_chain; crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session"
 
 [[regression]]
 id = "REG-055"
@@ -366,6 +370,8 @@ id = "REG-057"
 title = "Deterministic teardown"
 expected = "Closing a tab cancels its transfers, channels and helper processes within a bounded time and prompts at most once."
 status = "not_implemented"
+# Partial (SSH-010): the ProxyCommand child and the proxy-connect helper end with the session; transfers, channels and the at-most-once prompt are not covered by these tests.
+test = "crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session; crates/ssh/tests/proxy.rs::stdio_helper_tunnels_both_ways_and_exits_on_eof"
 
 # ---------- MobaXterm defects (T1.2, 2026-11-27; docs/research/MOBAXTERM_BUG_DATABASE.md). status = whether MyXterm is protected ----------
 
