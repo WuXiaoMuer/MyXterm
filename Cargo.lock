@@ -3866,6 +3866,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-runon"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "jiff",
+ "myxterm-ssh",
+ "russh",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "myxterm-serial"
 version = "0.1.0"
 dependencies = [

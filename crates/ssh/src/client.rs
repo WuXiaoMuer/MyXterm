@@ -77,6 +77,9 @@ pub struct HopInfo {
     pub authenticated_with: &'static str,
     /// Legacy algorithms used on this hop because its [`crate::LegacyAlgorithms`] allowed them (never silent).
     pub legacy_used: Vec<String>,
+    /// The address the TCP connection went to, for the first hop. `None` for a hop reached through a jump host (the
+    /// jump host resolves the name, so this side never learns the address).
+    pub peer_addr: Option<std::net::SocketAddr>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -545,6 +548,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
     let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));
     phase(ConnectPhase::Connecting);
 
+    let mut peer_addr = None;
     let handshake = match prev {
         None => {
             let tcp = tokio::time::timeout(
@@ -562,6 +566,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                 source,
             })?;
             let _ = tcp.set_nodelay(true);
+            peer_addr = tcp.peer_addr().ok();
             phase(ConnectPhase::KeyExchange);
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
                 .await
@@ -675,6 +680,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             negotiated,
             authenticated_with: done.method,
             legacy_used: done.legacy_used,
+            peer_addr,
         },
     })
 }
