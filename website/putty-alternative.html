@@ -52,13 +52,14 @@
           <li><a href="/docs/">Docs</a></li>
           <li><a href="/mobaxterm-alternative" aria-current="true">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/putty-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/putty-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/putty-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/putty-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/putty-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/putty-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -111,7 +112,7 @@
       <ul data-i18n="fact">
         <li><strong>Maturity.</strong> Pre-alpha: most features are partial against their specification, builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.</li>
         <li><strong>PuTTY keys.</strong> Reading <code>.ppk</code> files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below).</li>
-        <li><strong>Port forwarding.</strong> The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built <span class="st st-partial">partial</span> <span class="id">TUN-001</span>. X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span> and agent forwarding <span class="st st-planned">planned</span> <span class="id">SSH-017</span> are not built.</li>
+        <li><strong>Port forwarding.</strong> The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built <span class="st st-partial">partial</span> <span class="id">TUN-001</span>. X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span> is not built; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span> has a session setting with a warning, not yet checked in either SSH engine.</li>
         <li><strong>Imported session types.</strong> The PuTTY importer brings SSH sessions only. Telnet, serial, raw and Rlogin sessions are skipped and counted in the summary; you create those again by hand.</li>
       </ul>
 
@@ -184,7 +185,7 @@
             <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
             <li><a href="/news">News</a></li>
-            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>

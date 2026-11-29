@@ -682,6 +682,7 @@ SITEMAP_PAGES = [
     ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
     ("tabby-alternative", "tabby-alternative.html"),
     ("faq", "faq.html"),
+    ("roadmap", "roadmap.html"),
     ("news", "news.html"),
     ("privacy", "privacy.html"),
     ("docs/", "docs/index.html"),

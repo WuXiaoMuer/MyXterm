@@ -55,13 +55,14 @@
           <li><a href="/fr/docs/">Docs</a></li>
           <li><a href="/fr/mobaxterm-alternative" aria-current="true">Comparer</a></li>
           <li><a href="/fr/faq">FAQ</a></li>
+          <li><a href="/fr/roadmap">Feuille de route</a></li>
           <li><a href="/fr/news">Actualités</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/tabby-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/tabby-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/tabby-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/tabby-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/tabby-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/tabby-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -84,7 +85,7 @@
             <tr><th scope="row">Licence</th><td data-label="Tabby">MIT <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Apache-2.0</td></tr>
             <tr><th scope="row">Technologie</th><td data-label="Tabby">Electron (cité dans son <code>package.json</code>) <a class="src" href="#s-tabby-pkg">[2]</a></td><td data-label="MyXterm">Rust, avec une interface native rendue par le GPU</td></tr>
             <tr><th scope="row">État de publication</th><td data-label="Tabby">v1.0.238, publiée le 7&nbsp;octobre 2026 <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Pré-alpha&nbsp;; pas de version signée</td></tr>
-            <tr><th scope="row">SSH</th><td data-label="Tabby">Client SSH2 avec gestionnaire de connexions&nbsp;; redirection X11 et de ports&nbsp;; hôtes de rebond automatiques&nbsp;; redirection d’agent, Pageant compris&nbsp;; scripts de connexion <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 avec chaînes ProxyJump <span class="st st-partial">partiel</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partiel</span> <span class="id">SSH-005</span>&nbsp;; moteur de redirection de ports <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>&nbsp;; redirection X11 et d’agent, scripts de connexion <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> <span class="id">SSH-017</span> <span class="id">AUTO-107</span></td></tr>
+            <tr><th scope="row">SSH</th><td data-label="Tabby">Client SSH2 avec gestionnaire de connexions&nbsp;; redirection X11 et de ports&nbsp;; hôtes de rebond automatiques&nbsp;; redirection d’agent, Pageant compris&nbsp;; scripts de connexion <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 avec chaînes ProxyJump <span class="st st-partial">partiel</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partiel</span> <span class="id">SSH-005</span>&nbsp;; moteur de redirection de ports <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>&nbsp;; redirection d’agent <span class="st st-partial">partiel</span> <span class="id">SSH-017</span>&nbsp;; redirection X11, scripts de connexion <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">Secrets</th><td data-label="Tabby">Conteneur chiffré intégré pour les secrets et la configuration SSH <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Trousseau du système uniquement, aucun repli vers un fichier <span class="st st-partial">partiel</span> <span class="id">VAULT-001</span></td></tr>
             <tr><th scope="row">Fichiers</th><td data-label="Tabby">Transferts Zmodem depuis et vers les sessions SSH <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Dock Files SFTP et Commander à deux panneaux sur la connexion de l’onglet <span class="st st-partial">partiel</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>&nbsp;; ZMODEM <span class="st st-planned">prévu</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Série et Telnet</th><td data-label="Tabby">Terminal série intégré&nbsp;; client Telnet <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Série avec préréglages par constructeur et BREAK&nbsp;; Telnet <span class="st st-partial">partiel</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span></td></tr>
@@ -177,7 +178,7 @@
             <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
             <li><a href="/fr/faq">FAQ</a></li>
             <li><a href="/fr/news">Actualités</a></li>
-            <li><a href="/fr/docs/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/roadmap">Feuille de route</a></li>
             <li><a href="/fr/docs/security">Sécurité</a></li>
             <li><a href="/fr/privacy">Confidentialité</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
