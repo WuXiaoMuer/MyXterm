@@ -611,6 +611,11 @@ impl RdpView {
         self.prod
     }
 
+    /// `host:port (RDP)`, for the close sheet.
+    pub fn close_label(&self) -> String {
+        format!("{} (RDP)", self.address())
+    }
+
     /// A connection is up or being set up (the close guard asks first).
     pub fn is_live(&self) -> bool {
         matches!(self.phase, Phase::Connected | Phase::Connecting(_))

@@ -1383,6 +1383,34 @@ async fn auth_kbd(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn post_quantum_key_exchange_is_offered_first() {
+        // SSH-106: the hybrid ML-KEM-768 + X25519 exchange leads the list, so every server that supports it
+        // (OpenSSH 9.9+) gets a post-quantum session; classic curves follow for older servers, and the extension
+        // pseudo-algorithms stay last.
+        let kex = super::kex_preference();
+        let names: Vec<&str> = kex.iter().map(|n| n.as_ref()).collect();
+        assert_eq!(names.first(), Some(&"mlkem768x25519-sha256"), "{names:?}");
+        assert!(names.contains(&"curve25519-sha256"));
+        assert!(
+            names.contains(&"ecdh-sha2-nistp256"),
+            "NIST curves for FIPS hosts and devices"
+        );
+        let first_ext = names
+            .iter()
+            .position(|n| n.starts_with("ext-info") || n.starts_with("kex-strict"))
+            .expect("extension markers present");
+        assert!(
+            names[first_ext..]
+                .iter()
+                .all(|n| n.starts_with("ext-info") || n.starts_with("kex-strict"))
+        );
+        assert!(
+            !names.iter().any(|n| n.contains("sha1")),
+            "no SHA-1 key exchange by default"
+        );
+    }
+
     use super::*;
 
     #[test]

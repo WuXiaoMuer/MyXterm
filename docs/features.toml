@@ -80,7 +80,8 @@ id = "APP-004"
 name = "Command box (palette + Go-to merged, Cmd+K / Ctrl+Shift+K)"
 area = "app"
 tier = "P0"
-status = "planned"
+status = "partial"
+notes = "2026-11-29 sync: shipped as the command palette (Cmd+K / Ctrl+Shift+K: hosts, tabs, commands, user@host, rdp:// and vnc:// in #32); CHANGELOG [Unreleased]. Not verified."
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §3, §6"
@@ -99,7 +100,8 @@ id = "APP-005"
 name = "Status bar, notification center, non-blocking toasts"
 area = "app"
 tier = "P0"
-status = "planned"
+status = "partial"
+notes = "2026-11-29 sync: status bar and toasts shipped (CHANGELOG 'Toasts (APP-005, partial)'); no notification center yet."
 test_status = "none"
 source = "DES-001 R1 §2.44"
 acceptance = '''
@@ -599,7 +601,8 @@ id = "TERM-019"
 name = "Fonts: bundled monospace, fallback chain, Unicode/emoji widths, procedural box-drawing, ligatures opt-in"
 area = "terminal"
 tier = "P0"
-status = "planned"
+status = "partial"
+notes = "2026-11-29 sync: JetBrains Mono 2.304 bundled with per-OS fallback (CHANGELOG); widths/box-drawing not audited."
 test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §9"
@@ -913,7 +916,8 @@ id = "SSH-017"
 name = "Agent forwarding with per-host warning"
 area = "ssh"
 tier = "P0"
-status = "planned"
+status = "partial"
+notes = "2026-11-29 sync: session-editor field with a warning exists (CHANGELOG, Advanced SSH); wiring in both engines not verified."
 test_status = "none"
 mobaxterm = "both"
 source = "M06 T6.4"
@@ -2058,7 +2062,7 @@ id = "SSH-101"
 name = "Per-session remote startup command / exec mode with 'keep session open after command' option and safe variable expansion"
 area = "ssh"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
@@ -2069,18 +2073,22 @@ acceptance = '''
 Regression requirements: REG-033
 '''
 wave = 2
-notes = "MobaXterm SSH 'Execute command' + 'Do not exit after command ends' (docs §4.1); %USERNAME% expansion (21.0)."
+notes = "MobaXterm SSH 'Execute command' + 'Do not exit after command ends' (docs §4.1); %USERNAME% expansion (21.0). | 2026-11-29 sync: 'remote command' field exists in the session editor (CHANGELOG, Advanced SSH); keep-open option and engine wiring not verified."
 
 [[feature]]
 id = "SSH-102"
 name = "SSH compression toggle per session (zlib@openssh.com)"
 area = "ssh"
 tier = "P1"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
-notes = "MobaXterm SSH 'Compression' (docs §4.1)."
+notes = "MobaXterm SSH 'Compression' (docs §4.1). | 2026-11-29 sync: compression field exists in the session editor (CHANGELOG, Advanced SSH); engine wiring not verified."
+acceptance = '''
+1. With compression on, both SSH engines offer zlib@openssh.com (and zlib) in the KEXINIT compression lists and the transport is compressed when the server agrees; with it off only "none" is offered (packet capture or engine debug log against an OpenSSH server). [all]
+2. A 50 MB text stream through a compressed session arrives byte-identical (SHA-256), and the setting round-trips through the session file. [all]
+'''
 
 [[feature]]
 id = "SSH-103"
@@ -2120,7 +2128,7 @@ id = "SSH-106"
 name = "Per-session algorithm preference ordering (KEX, host-key, cipher, MAC) incl. post-quantum hybrids (mlkem768x25519-sha256, sntrup761x25519) and 'don't advertise known host-key algs'"
 area = "ssh"
 tier = "P0"
-status = "planned"
+status = "partial"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
@@ -2132,7 +2140,7 @@ acceptance = '''
 Regression requirements: REG-031, REG-039, REG-055
 '''
 wave = 2
-notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred. | ARCH-001 (2026-11-27): narrowed. v1.0: sensible default order incl. library PQ KEX + per-host legacy opt-in (SSH-015). P1: sortable preference editor"
+notes = "MobaXterm expert SSH settings: sortable lists (22.2), AES-GCM + NTRU Prime (23.2), ML-KEM (25.2), hmac-sha2-512 (23.5). PQ hybrid should be default-preferred. | ARCH-001 (2026-11-27): narrowed. v1.0: sensible default order incl. library PQ KEX + per-host legacy opt-in (SSH-015). P1: sortable preference editor | 2026-11-29: post-quantum mlkem768x25519-sha256 leads the built-in engine's KEX list (test client::tests::post_quantum_key_exchange_is_offered_first); negotiated live with github.com (PUBLIC_INTEROP_2026-11-28) and OpenSSH 10.2 (lab probe). System-ssh engine follows the OS/user OpenSSH policy: macOS 26's built-in default puts ecdh-sha2-nistp256 first, so it negotiates NIST P-256 there; not overridden, because a command-line KexAlgorithms would also override the user's own ssh_config. Per-session algorithm order UI not built."
 
 [[feature]]
 id = "SSH-107"

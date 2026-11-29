@@ -1351,6 +1351,21 @@ impl Workspace {
                     .flat_map(|i| panes(i).iter())
                     .filter(|p| !p.view.read(cx).exited())
                     .map(|p| self.closing_pane(p, cx))
+                    .chain(tabs.iter().filter_map(|i| match self.tabs.get(*i) {
+                        // An RDP tab is one live remote session (lab finding 2026-11-29: it counted as none).
+                        Some(Tab::Rdp(v)) if v.read(cx).is_live() => {
+                            let r = v.read(cx);
+                            Some(crate::close_sheet::LivePane {
+                                remote: Some(crate::close_sheet::Remote {
+                                    name: r.title(),
+                                    address: r.close_label(),
+                                    jump: None,
+                                }),
+                                env: r.environment(),
+                            })
+                        }
+                        _ => None,
+                    }))
                     .collect(),
             ),
         };
@@ -5856,7 +5871,9 @@ impl Workspace {
                 }
             }
             PaletteItem::Connect(text) => {
-                if let Ok(target) = connect::parse(&text) {
+                if let Some(e) = crate::palette::desktop_entry(&text) {
+                    self.open_entry(&e, new_tab, window, cx);
+                } else if let Ok(target) = connect::parse(&text) {
                     let mut session = None;
                     if save {
                         match self.save_target(&target) {
