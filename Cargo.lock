@@ -3922,6 +3922,8 @@ dependencies = [
  "data-encoding",
  "getrandom 0.4.3",
  "hmac 0.13.0",
+ "libc",
+ "md5",
  "myxterm-paths",
  "myxterm-ssh",
  "russh",
