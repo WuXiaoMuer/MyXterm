@@ -181,6 +181,11 @@ pub struct TerminalView {
     link_card: Option<LinkCard>,
     /// Keyboard access to the links on screen: the list and the focused one (TERM-008 acceptance 1).
     link_focus: Option<(Vec<LinkHit>, usize)>,
+    /// The cell the pointer is on, so the hovered link is re-read when output changes it (R2 N2).
+    hover_cell: Option<(u16, u16)>,
+    /// When a link card or link focus appeared: Enter does nothing for a moment, so a key press meant for something
+    /// else (or a held key) can't confirm it (R2 N3).
+    link_armed_at: Option<std::time::Instant>,
     /// One-shot timer flushing an open synchronized update (DEC 2026) on a local PTY (OSC8_OSC133_R1 M4).
     sync_timer: Option<Task<()>>,
     /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
@@ -338,6 +343,8 @@ impl TerminalView {
             hover_link: None,
             link_card: None,
             link_focus: None,
+            hover_cell: None,
+            link_armed_at: None,
             sync_timer: None,
             marked: None,
             last_cursor: None,
@@ -713,7 +720,33 @@ impl TerminalView {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
         }
         self.arm_sync_timer(cx);
+        self.refresh_links(cx);
         cx.notify();
+    }
+
+    /// Output may have redrawn the cells under the pointer or the focused link with another target: re-read them so
+    /// the plate always shows what a click would open (R2 N2).
+    fn refresh_links(&mut self, cx: &mut Context<Self>) {
+        if let Some((col, row)) = self.hover_cell {
+            // A new target is a new handle, so a changed link is a changed key.
+            let fresh = self.session.link_at(col, row);
+            self.set_hover(fresh, cx);
+        }
+        if let Some((links, idx)) = &self.link_focus {
+            let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
+            let fresh = self.session.visible_links();
+            if fresh.is_empty() {
+                self.link_focus = None;
+                self.session
+                    .set_link_hover(self.hover_link.as_ref().map(|h| h.key.clone()));
+                return;
+            }
+            let i = focused
+                .and_then(|(k, u)| fresh.iter().position(|h| h.key == k && h.uri == u))
+                .unwrap_or(0);
+            self.session.set_link_hover(Some(fresh[i].key.clone()));
+            self.link_focus = Some((fresh, i));
+        }
     }
 
     /// A local PTY's synchronized update (DEC 2026) left open is flushed when its deadline passes, even if the
@@ -824,7 +857,10 @@ impl TerminalView {
             return;
         }
         if self.link_card.is_some() || self.link_focus.is_some() {
-            self.link_key(k, cx);
+            // A held key never walks through a card or the link list (R2 N3).
+            if !ev.is_held {
+                self.link_key(k, cx);
+            }
             cx.stop_propagation();
             cx.notify();
             return;
@@ -891,7 +927,21 @@ impl TerminalView {
         // address opens in the browser (TERM-107).
         if ev.modifiers.secondary(cx) && ev.click_count == 1 {
             if let Some(hit) = self.link_under(ev.position) {
-                self.activate_link(hit, cx);
+                // Only the target the plate showed may open: if output changed it since, show the new one first.
+                let shown = self
+                    .hover_link
+                    .as_ref()
+                    .is_some_and(|h| h.key == hit.key && h.uri == hit.uri);
+                if shown {
+                    self.activate_link(hit, cx);
+                } else {
+                    self.hover_cell = Some(self.cell_at(ev.position));
+                    self.set_hover(Some(hit), cx);
+                    self.break_note = Some((
+                        "Check the link address shown, then click again".into(),
+                        false,
+                    ));
+                }
                 return;
             }
             let snap = self.session.snapshot(&self.palette);
@@ -922,6 +972,7 @@ impl TerminalView {
             cx.notify();
         } else if ev.pressed_button.is_none() {
             let hit = self.link_under(ev.position);
+            self.hover_cell = hit.as_ref().map(|_| self.cell_at(ev.position));
             self.set_hover(hit, cx);
         }
     }
@@ -966,6 +1017,7 @@ impl TerminalView {
                     text: hit.text,
                     action,
                 });
+                self.link_armed_at = Some(std::time::Instant::now());
             }
         }
         cx.notify();
@@ -975,6 +1027,12 @@ impl TerminalView {
     fn link_key(&mut self, k: &gpui::Keystroke, cx: &mut Context<Self>) {
         let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
         let key = k.key.as_str();
+        let armed = self
+            .link_armed_at
+            .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(400));
+        if key == "enter" && !armed {
+            return;
+        }
         if let Some(card) = &self.link_card {
             let uri = card.uri.clone();
             match key {
@@ -1043,6 +1101,7 @@ impl TerminalView {
         } else {
             self.session.set_link_hover(Some(links[0].key.clone()));
             self.link_focus = Some((links, 0));
+            self.link_armed_at = Some(std::time::Instant::now());
         }
         cx.notify();
     }
@@ -1103,6 +1162,9 @@ impl TerminalView {
         }
         self.scroll_acc -= lines;
         if self.session.alt_screen() {
+            if self.link_card.is_some() || self.link_focus.is_some() {
+                return;
+            }
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
             let seq: &[u8] = if self.session.app_cursor() {
                 if lines > 0.0 { b"\x1bOA" } else { b"\x1bOB" }
@@ -1146,7 +1208,8 @@ impl TerminalView {
         let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) else {
             return;
         };
-        if self.exited || text.is_empty() {
+        // Nothing reaches the shell while a link card or the link list has the keyboard (R2 S3).
+        if self.exited || text.is_empty() || self.link_card.is_some() || self.link_focus.is_some() {
             return;
         }
         let lines = text.trim_end_matches(['\n', '\r']).lines().count();
@@ -1779,6 +1842,7 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::focus_links))
                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                         if !*hovered {
+                            this.hover_cell = None;
                             this.set_hover(None, cx);
                         }
                     }))
@@ -2096,7 +2160,7 @@ fn paint_grid(
             continue;
         }
         let y = origin.y + line_h * row as f32;
-        // TERM-010: a failed command's prompt row gets a small diamond in the left padding (a shape, not only a
+        // TERM-010: a failed command's prompt row gets a small rounded square in the left padding (a shape, not only a
         // colour, and not a bar, so it can't be read as an environment band, UI_SPEC §5). Success shows nothing.
         if line.mark.prompt && line.mark.exit.is_some_and(|e| e.failed()) {
             let d = (pad.0 * 0.55).max(px(3.0)).min(px(6.0));

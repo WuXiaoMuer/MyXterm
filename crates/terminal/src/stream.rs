@@ -291,8 +291,14 @@ fn reader(
                 // The output tee (session logging) sees exactly what the parser gets, before it.
                 tee.observe(&buf[..n]);
                 let mut t = term.lock();
-                parser.feed(&mut *t, &buf[..n]);
+                // A bug in the feeder ends this session with a reason instead of a silently dead tab (R2 S7).
+                let fed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    parser.feed(&mut *t, &buf[..n]);
+                }));
                 drop(t);
+                if fed.is_err() {
+                    break Some("terminal engine error (output parser)".to_string());
+                }
                 // Unless every byte went into an open synchronized update, the screen changed.
                 if parser.sync_bytes_count() < n {
                     listener.send_event(Event::Wakeup);

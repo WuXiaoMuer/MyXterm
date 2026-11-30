@@ -111,11 +111,24 @@ impl RowMark {
     }
 }
 
+/// Zero-width characters a cell may already carry for a sentinel to be added (R2 N1): a cell that remote output
+/// filled with combining marks gets no marks, so every sentinel sits within the first [`SCAN`] characters.
+const MAX_ZW_FOR_MARK: usize = 24;
+/// How far into a cell's zero-width list readers look: constant work per row, however long the list is (REG-061).
+const SCAN: usize = MAX_ZW_FOR_MARK + 8;
+
 /// The marks on `cell` (column 0 of a row).
 pub fn cell_mark(cell: &Cell) -> RowMark {
     match cell.zerowidth() {
-        Some(zw) if zw.iter().any(|c| is_sentinel(*c)) => RowMark::parse(zw),
-        _ => RowMark::default(),
+        Some(zw) => {
+            let zw = &zw[..zw.len().min(SCAN)];
+            if zw.iter().any(|c| is_sentinel(*c)) {
+                RowMark::parse(zw)
+            } else {
+                RowMark::default()
+            }
+        }
+        None => RowMark::default(),
     }
 }
 
@@ -131,8 +144,19 @@ fn mark_at<T>(t: &Term<T>, line: i32) -> RowMark {
     cell_mark(&t.grid()[Line(line)][Column(0)])
 }
 
+/// Adds a kind sentinel (or an exit sequence) to column 0 of `line`. Idempotent for kinds (R2 N1): a cell never
+/// holds the same kind twice, and nothing is added to a cell that already has many zero-width characters.
 fn push<T>(t: &mut Term<T>, line: i32, chars: &[char]) {
     let cell = &mut t.grid_mut()[Line(line)][Column(0)];
+    let zw = cell.zerowidth().unwrap_or(&[]);
+    if zw.len() > MAX_ZW_FOR_MARK {
+        return;
+    }
+    if let [kind] = chars
+        && zw.contains(kind)
+    {
+        return;
+    }
     for c in chars {
         cell.push_zerowidth(*c);
     }
@@ -145,6 +169,10 @@ fn remove<T>(t: &mut Term<T>, line: i32, drop: impl Fn(char) -> bool) {
     let Some(zw) = cell.zerowidth() else {
         return;
     };
+    // Remote output grew this cell's list (combining marks after the sentinel): leave it rather than rebuild it.
+    if zw.len() > 4 * SCAN {
+        return;
+    }
     if !zw.iter().any(|c| drop(*c)) {
         return;
     }
@@ -217,14 +245,24 @@ pub struct Marks {
     phase: Phase,
     pending: Option<PendingA>,
     pending_exit: Option<ExitStatus>,
-    /// Rows the current chunk may still scan (M7).
+    /// Rows the session may still scan (M7, R2 S1): a token bucket refilled by received bytes, so mark work stays
+    /// proportional to output however it is chunked.
     budget: usize,
 }
 
+/// Row checks granted per received byte, and per chunk.
+const BUDGET_PER_BYTE: usize = 8;
+const BUDGET_PER_CHUNK: usize = 256;
+
 impl Marks {
-    /// Called before each chunk: refills the scan budget (two passes over the whole grid).
-    pub fn begin_chunk<T>(&mut self, t: &Term<T>) {
-        self.budget = 2 * (t.grid().history_size() + t.screen_lines()) + 64;
+    /// Called before each chunk of `bytes` bytes: refills the scan budget, capped at four passes over the grid.
+    pub fn begin_chunk<T>(&mut self, t: &Term<T>, bytes: usize) {
+        let cap = 4 * (t.grid().history_size() + t.screen_lines()) + BUDGET_PER_CHUNK;
+        self.budget = self
+            .budget
+            .saturating_add(BUDGET_PER_CHUNK)
+            .saturating_add(bytes.saturating_mul(BUDGET_PER_BYTE))
+            .min(cap);
     }
 
     /// Records `m` at the cursor. The caller has flushed any synchronized update first (M3).
@@ -289,6 +327,10 @@ impl Marks {
                 push(t, line, &[PROMPT]);
             }
         } else if line > topmost(t) {
+            // Only with budget left to find it again: an unresolvable PENDING would just stay behind (R2 N1).
+            if self.budget == 0 {
+                return;
+            }
             push(t, line - 1, &[PENDING]);
             self.pending = Some(PendingA::Above);
         } else {

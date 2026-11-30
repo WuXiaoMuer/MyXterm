@@ -4,8 +4,10 @@
 //! The table is the memory bound: a cell only carries `mxl:<handle>`; the real targets live here, deduplicated
 //! (same `id` + URI = same handle), capped at [`MAX_LINKS`] entries and [`MAX_LINK_BYTES`] bytes, oldest evicted
 //! first. Handles grow monotonically and are never reused, so an evicted handle resolves to "no link", never to
-//! another target. Worst case per session: [`MAX_LINK_BYTES`] of targets plus ~100 bytes of alacritty cell extras per
-//! linked cell, the same price any per-cell attribute (underline colour) already has in the interim engine.
+//! another target. Worst case per session: [`MAX_LINK_BYTES`] of targets plus, when a hostile program opens a new
+//! link on every cell, about 160 bytes of alacritty cell extras and `Hyperlink` per linked cell (≈ 320 MB for
+//! 200 columns × 10 000 lines). That last part is the interim engine's per-cell attribute cost (an underline colour
+//! per cell costs the same); the own grid (ADR-0001) removes it.
 //!
 //! The policy ([`decide`]) is the security boundary, not the filter: it re-checks the target at click time, so it
 //! also holds for sessions whose output isn't filtered (Windows ConPTY).
@@ -44,12 +46,14 @@ impl LinkTable {
         Self::default()
     }
 
-    /// Registers a validated target; the same `id` + URI gets the same handle while it's kept. Opens without an
-    /// `id` are separate links (OSC 8: only an id groups cells across opens).
+    /// Registers a validated target; the same `id` + URI (or the same URI without an id) gets the same handle while
+    /// it's kept. Grouping is unaffected: without an id the filter writes none, so alacritty still gives every open
+    /// its own id (R2 S5).
     pub fn insert(&self, id: Option<&str>, uri: &str) -> u64 {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(id) = id
-            && let Some(&h) = g.by_id.get(&(Box::from(id), Box::from(uri)))
+        if let Some(&h) = g
+            .by_id
+            .get(&(Box::from(id.unwrap_or("\u{0}")), Box::from(uri)))
         {
             return h;
         }
@@ -58,20 +62,17 @@ impl LinkTable {
         let id: Option<Box<str>> = id.map(Box::from);
         let uri: Box<str> = Box::from(uri);
         g.bytes += uri.len() + id.as_ref().map_or(0, |i| i.len());
-        if let Some(id) = &id {
-            g.by_id.insert((id.clone(), uri.clone()), handle);
-        }
+        let key_id: Box<str> = id.clone().unwrap_or_else(|| Box::from("\u{0}"));
+        g.by_id.insert((key_id, uri.clone()), handle);
         g.entries.push_back(Entry { handle, id, uri });
         while g.entries.len() > MAX_LINKS || g.bytes > MAX_LINK_BYTES {
             let Some(e) = g.entries.pop_front() else {
                 break;
             };
             g.bytes -= e.uri.len() + e.id.as_ref().map_or(0, |i| i.len());
-            if let Some(id) = e.id {
-                let key = (id, e.uri);
-                if g.by_id.get(&key) == Some(&e.handle) {
-                    g.by_id.remove(&key);
-                }
+            let key = (e.id.unwrap_or_else(|| Box::from("\u{0}")), e.uri);
+            if g.by_id.get(&key) == Some(&e.handle) {
+                g.by_id.remove(&key);
             }
         }
         handle
@@ -136,6 +137,9 @@ pub enum Why {
     OddAuthority,
 }
 
+/// Longest authority opened without a confirmation: it always fits the link plate whole.
+const MAX_SHOWN_AUTHORITY: usize = 100;
+
 /// Schemes that are never handed to the OS opener (script, data, OS shell / search handlers, network file systems).
 const NEVER: &[&str] = &[
     "javascript",
@@ -180,10 +184,11 @@ pub fn decide(uri: &str, visible: &str, local: bool, hostname: &str) -> LinkActi
             if authority.is_empty() {
                 return LinkAction::Refuse("a web address needs a host");
             }
+            // An authority too long to show whole in the link plate is confirmed too (R2 S4).
             if authority.contains('@')
                 || authority.contains('%')
                 || authority.contains('\\')
-                || authority.len() > 255
+                || authority.len() > MAX_SHOWN_AUTHORITY
             {
                 return LinkAction::Confirm(Why::OddAuthority);
             }
@@ -363,7 +368,8 @@ mod tests {
         let c = t.insert(None, "https://a.test/");
         let d = t.insert(None, "https://a.test/");
         assert_eq!(a, b);
-        assert_ne!(c, d);
+        assert_eq!(c, d, "no-id opens of one target share an entry");
+        assert_ne!(a, c);
         assert_eq!(t.get(c).as_deref(), Some("https://a.test/"));
         let mut last = d;
         for i in 0..(MAX_LINKS * 2) {
@@ -418,6 +424,8 @@ mod tests {
     fn web_links_open_unless_something_is_off() {
         let d = |u: &str, v: &str| decide(u, v, false, "mac.local");
         assert_eq!(d("https://example.com/x", "the docs"), LinkAction::Open);
+        let long_host = format!("https://{}.example.com/", "a".repeat(120));
+        assert_eq!(d(&long_host, "x"), LinkAction::Confirm(Why::OddAuthority));
         assert_eq!(d("HTTP://Example.com", "example.com"), LinkAction::Open);
         assert_eq!(
             d("https://docs.example.com/", "example.com"),

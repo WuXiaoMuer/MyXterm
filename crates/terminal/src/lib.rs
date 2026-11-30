@@ -910,28 +910,44 @@ impl Session {
     }
 
     /// Every resolvable OSC 8 link on the visible screen, in reading order, one entry per run of cells (keyboard
-    /// access to links, TERM-008 acceptance 1). Bounded by the screen size.
+    /// access to links, TERM-008 acceptance 1). One pass under one lock; bounded by the screen size.
     pub fn visible_links(&self) -> Vec<LinkHit> {
-        let (rows, cols) = {
+        let mut runs = Vec::new();
+        {
             let t = self.term.lock();
-            (t.screen_lines(), t.columns())
-        };
-        let mut out = Vec::new();
-        for row in 0..rows {
-            let row = u16::try_from(row).unwrap_or(u16::MAX);
-            let mut col = 0usize;
-            while col < cols {
-                let c = u16::try_from(col).unwrap_or(u16::MAX);
-                match self.link_at(c, row) {
-                    Some(hit) => {
-                        col = usize::from(hit.end_col) + 1;
-                        out.push(hit);
+            let (rows, cols) = (t.screen_lines(), t.columns());
+            for row in 0..rows {
+                let p = viewport_point(&t, 0, u16::try_from(row).unwrap_or(u16::MAX));
+                let line = &t.grid()[p.line];
+                let mut col = 0usize;
+                while col < cols {
+                    let Some(link) = line[Column(col)].hyperlink() else {
+                        col += 1;
+                        continue;
+                    };
+                    let start = col;
+                    let mut text = String::new();
+                    while col < cols && line[Column(col)].hyperlink().as_ref() == Some(&link) {
+                        text.push(line[Column(col)].c);
+                        col += 1;
                     }
-                    None => col += 1,
+                    runs.push((row, start, col - 1, link, text));
                 }
             }
         }
-        out
+        runs.into_iter()
+            .filter_map(|(row, start, end, link, text)| {
+                let uri = links::resolve(link.uri(), self.links.as_deref())?;
+                Some(LinkHit {
+                    key: LinkKey(link),
+                    uri,
+                    text: marks::strip(text),
+                    row: u16::try_from(row).unwrap_or(u16::MAX),
+                    start_col: u16::try_from(start).unwrap_or(u16::MAX),
+                    end_col: u16::try_from(end).unwrap_or(u16::MAX),
+                })
+            })
+            .collect()
     }
 
     /// Underlines the cells of `key`'s link (pointer hover or keyboard focus); `None` clears it.

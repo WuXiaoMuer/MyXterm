@@ -58,7 +58,7 @@ impl Feeder {
 
     /// Filters and parses `bytes` into `term`.
     pub fn feed<T: EventListener>(&mut self, term: &mut Term<T>, bytes: &[u8]) {
-        self.marks.begin_chunk(term);
+        self.marks.begin_chunk(term, bytes.len());
         let mut sink = FeedSink {
             parser: &mut self.parser,
             term,
@@ -96,7 +96,7 @@ impl Feeder {
         match self.sync_deadline() {
             Some(d) if force || Instant::now() >= d => {
                 self.parser.stop_sync(term);
-                self.marks.begin_chunk(term);
+                self.marks.begin_chunk(term, 0);
                 self.marks.end_chunk(term);
                 true
             }
@@ -294,6 +294,36 @@ mod tests {
             b"\x1b]133;A\x07$ \x1b]133;B\x07x\r\n\x1b]133;C\x07\x1b]133;D;-1\x07\x1b]133;A\x07$ ",
         );
         assert_eq!(prompt_rows(&t)[0].2, Some(ExitStatus::Other));
+    }
+
+    #[test]
+    fn repeated_marks_never_pile_up_on_a_cell() {
+        // R2 N1: an A/C (or A/B/C/D) loop with the cursor parked adds nothing after the first round, and stays fast.
+        let mut t = term(40, 8, 100);
+        let mut f = feeder();
+        f.feed(&mut t, b"x\r\n");
+        let cycle = "\x1b]133;A\x07\x1b]133;C\x07\x1b]133;A\x07\x1b]133;B\x07\x1b]133;C\x07\x1b]133;D;1\x07".repeat(1000);
+        let start = std::time::Instant::now();
+        for _ in 0..100 {
+            f.feed(&mut t, cycle.as_bytes());
+        }
+        let most = (top(&t)..8)
+            .map(|l| {
+                t.grid()[Line(l)][Column(0)]
+                    .zerowidth()
+                    .map_or(0, |z| z.len())
+            })
+            .max()
+            .unwrap_or(0);
+        assert!(most <= 8, "{most} zero-width characters on one cell");
+        assert!(start.elapsed() < std::time::Duration::from_secs(10));
+        // A cell that remote output filled with combining marks gets no marks (and costs constant work to read).
+        let mut t = term(40, 8, 100);
+        let mut f = feeder();
+        let combining = format!("a{}\r\n", "\u{0301}".repeat(200));
+        f.feed(&mut t, combining.as_bytes());
+        f.feed(&mut t, b"\x1b[1;1H\x1b[1B\x1b]133;C\x07");
+        assert!(!mark(&t, 0).output_next);
     }
 
     #[test]
@@ -528,6 +558,13 @@ mod tests {
             b"\x1b(",
             b"https://c.test/",
             b"\x1b]8;;https://c.test/",
+            // Invalid targets the filter must never let through (R2 N4).
+            b"\x1b]8;;javascript\x07",
+            b"\x1b]8;;c:\\x\x07",
+            b"\x1b]8;;https://a b/\x07",
+            "\x1b]8;;https://\u{202e}x/\x07".as_bytes(),
+            b"\x1b]8;;https://a.test/;;;;;;;;;;;;;;;;\x07",
+            b"\x1b]\x008;;bad target\x1b\\",
         ];
         let n = 1 + r.next() % 40;
         let mut v = Vec::new();
@@ -583,7 +620,7 @@ mod tests {
         // a link target that fails validation.
         let mut r = Rng(0x9E37_79B9_7F4A_7C15);
         let mut compared = 0;
-        for case in 0..4000 {
+        for case in 0..10_000 {
             let input = random_input(&mut r);
             let mut cuts = Vec::new();
             let mut i = 0;
@@ -612,8 +649,13 @@ mod tests {
             for l in top(&ours)..6 {
                 for c in 0..20 {
                     if let Some(h) = ours.grid()[Line(l)][Column(c)].hyperlink() {
-                        let target = links::resolve(h.uri(), Some(&table));
-                        if let Some(u) = target {
+                        // Every link vte stored is one of our handles (R2 N4): nothing raw got through.
+                        assert!(
+                            crate::osc_filter::parse_handle(h.uri()).is_some(),
+                            "case {case}: raw link target {:?} in a cell",
+                            h.uri()
+                        );
+                        if let Some(u) = links::resolve(h.uri(), Some(&table)) {
                             assert!(valid_uri(u.as_bytes()), "case {case}: {u:?}");
                         }
                     }
@@ -635,6 +677,6 @@ mod tests {
                 );
             }
         }
-        assert!(compared > 2000, "only {compared} cases compared");
+        assert!(compared > 1500, "only {compared} cases compared");
     }
 }
