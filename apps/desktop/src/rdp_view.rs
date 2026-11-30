@@ -921,10 +921,22 @@ impl RdpView {
                     return self.vault_failed("the saved credential is gone".into(), cx);
                 };
                 let host = self.host.clone();
+                let prod = self.prod;
                 let generation = self.gate.generation();
-                // The keychain may block (or ask the user): never on the UI thread.
+                // The keychain may block (or ask the user): never on the UI thread. NLA is encrypted; a PROD session
+                // never gets an any-host credential.
                 let read = cx.background_executor().spawn(async move {
-                    crate::ssh_tab::release_for_host(&id, &host).and_then(|rel| {
+                    crate::ssh_tab::release_to(
+                        &id,
+                        &myxterm_vault::Destination {
+                            host: &host,
+                            encrypted: true,
+                            prod,
+                            exact_scope: false,
+                        },
+                    )
+                    .map_err(|e| e.to_string())
+                    .and_then(|rel| {
                         String::from_utf8(rel.secret.expose().to_vec())
                             .map(Zeroizing::new)
                             .map_err(|_| "the saved password isn't valid text".to_string())

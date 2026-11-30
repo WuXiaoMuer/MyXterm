@@ -179,11 +179,11 @@ async fn an_unknown_host_key_fails_that_host_and_nothing_is_sent() {
 
 struct FixedSecret(&'static str, Mutex<Vec<String>>);
 impl Secrets for FixedSecret {
-    fn password(&self, credential: &str, host: &str, user: &str) -> Option<Secret> {
+    fn password(&self, credential: &str, host: &str, user: &str, prod: bool) -> Option<Secret> {
         self.1
             .lock()
             .unwrap()
-            .push(format!("{credential}:{host}:{user}"));
+            .push(format!("{credential}:{host}:{user}:{prod}"));
         Some(Secret::new(self.0))
     }
 }
@@ -248,7 +248,7 @@ async fn no_fall_through_between_methods() {
     );
     assert_eq!(
         *secrets.1.lock().unwrap(),
-        vec!["cred-1:127.0.0.1:tester".to_string()]
+        vec!["cred-1:127.0.0.1:tester:false".to_string()]
     );
     assert_eq!(
         server.count("auth:offer"),

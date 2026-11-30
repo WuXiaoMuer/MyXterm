@@ -114,6 +114,7 @@ fn card_line(card: &Card) -> String {
             format!("{k} hop{} attempt{}", p.hop.index, p.attempt)
         }
         Ask::ConfirmRelease { hop, .. } => format!("confirm hop{}", hop.index),
+        Ask::SystemPassword { hop } => format!("system-password {}@{}", hop.user, hop.host),
         Ask::ConfirmProxyRelease { proxy, user, .. } => format!("confirm-proxy {user}@{proxy}"),
     };
     let remember = match &card.remember {
@@ -203,6 +204,25 @@ fn vault(dir: &Path, hosts: &[&str], secret: &str, username: Option<&str>) -> (A
     let mut c = Credential::new("lab-root", Kind::Password);
     c.username = username.map(String::from);
     c.hosts = hosts.iter().map(|h| h.to_string()).collect();
+    let id = store
+        .add(c, &VaultSecret::from(secret.to_string()))
+        .unwrap();
+    (Arc::new(Mutex::new(store)), id)
+}
+
+/// A proxy credential: proxy sign-in is not encrypted, so it must be marked "may be sent unencrypted".
+fn proxy_vault(
+    dir: &Path,
+    hosts: &[&str],
+    secret: &str,
+    username: Option<&str>,
+) -> (Arc<Store>, String) {
+    let mut store =
+        CredentialStore::load(dir.join("credentials.toml"), MemoryStore::new()).unwrap();
+    let mut c = Credential::new("lab-root", Kind::Password);
+    c.username = username.map(String::from);
+    c.hosts = hosts.iter().map(|h| h.to_string()).collect();
+    c.allow_unencrypted = true;
     let id = store
         .add(c, &VaultSecret::from(secret.to_string()))
         .unwrap();
@@ -1189,7 +1209,7 @@ fn fetch(auth: &myxterm_ssh::ProxyAuth) -> Result<String, String> {
 #[test]
 fn proxy_credentials_need_a_scope_and_the_right_user() {
     let dir = tempfile::tempdir().unwrap();
-    let (store, id) = vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
+    let (store, id) = proxy_vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
     let t = Target::new(Hop::new("db.lab", 22, "root"), vec![dir.path().join("kh")]);
     let (b, _rx) = UiBroker::new(&t, None, Some(store.clone()));
     let cred = |scoped| ProxyCredential {
@@ -1238,10 +1258,47 @@ fn proxy_credentials_need_a_scope_and_the_right_user() {
     assert!(!e.contains(RIGHT));
 }
 
+/// REMEMBER_PW_R2 B4: proxy sign-in is not encrypted, so it follows the unencrypted rules (VAULT_R1 §5): the
+/// credential's "may be sent unencrypted" flag, an exact host entry, and never for a PROD session.
+#[test]
+fn proxy_credentials_follow_the_unencrypted_rules() {
+    let t = |dir: &Path| Target::new(Hop::new("db.lab", 22, "root"), vec![dir.join("kh")]);
+    let cred = |id: &str| ProxyCredential {
+        plan: plan(id, Some("ana")),
+        scoped: true,
+        password: true,
+    };
+    // Not flagged: refused.
+    let dir = tempfile::tempdir().unwrap();
+    let (store, id) = vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
+    let (b, _rx) = UiBroker::new(&t(dir.path()), None, Some(store));
+    let auth = b.proxy_auth(cred(&id), None, &proxy_server()).unwrap();
+    let e = fetch(&auth).unwrap_err();
+    assert!(e.contains("May be sent unencrypted"), "{e}");
+    assert!(!e.contains(RIGHT));
+    // Flagged but only a wildcard entry: refused.
+    let dir = tempfile::tempdir().unwrap();
+    let (store, id) = proxy_vault(dir.path(), &["*.lab", "other.lab"], RIGHT, Some("ana"));
+    let (b, _rx) = UiBroker::new(&t(dir.path()), None, Some(store));
+    let auth = b.proxy_auth(cred(&id), None, &proxy_server()).unwrap();
+    let e = fetch(&auth).unwrap_err();
+    assert!(e.contains("list the proxy host exactly"), "{e}");
+    // Flagged and exact, but a PROD session: refused.
+    let dir = tempfile::tempdir().unwrap();
+    let (store, id) = proxy_vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
+    let sign_in = SignIn {
+        prod: true,
+        ..SignIn::default()
+    };
+    let (b, _rx) = UiBroker::with_sign_in(&t(dir.path()), sign_in, Some(store));
+    let auth = b.proxy_auth(cred(&id), None, &proxy_server()).unwrap();
+    assert!(fetch(&auth).unwrap_err().contains("PROD"));
+}
+
 #[test]
 fn proxy_credential_presence_card_and_rejection_mark() {
     let dir = tempfile::tempdir().unwrap();
-    let (store, id) = vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
+    let (store, id) = proxy_vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
     let t = Target::new(Hop::new("db.lab", 22, "root"), vec![dir.path().join("kh")]);
     for confirm in [false, true] {
         let (b, rx) = UiBroker::new(&t, None, Some(store.clone()));

@@ -190,6 +190,12 @@ pub enum Launch {
         requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
         prod: bool,
     },
+    /// System OpenSSH with the in-pane password card (VAULT-101): `cmd` already carries the askpass variables.
+    #[cfg(unix)]
+    SystemSsh {
+        cmd: Command,
+        plan: Box<crate::ssh_tab::SystemPlan>,
+    },
 }
 
 pub struct TerminalView {
@@ -225,6 +231,9 @@ pub struct TerminalView {
     /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
     auth: Option<Entity<AuthPane>>,
     _auth_events: Option<Subscription>,
+    /// System OpenSSH: stops the pane's askpass thread when the pane, or this `ssh`, goes away.
+    #[cfg(unix)]
+    _system: Option<myxterm_sshterm::system::SystemGuard>,
     _io: Task<()>,
     /// Last OSC 7 report (TERM-011).
     cwd: Option<myxterm_terminal::WorkingDir>,
@@ -375,6 +384,8 @@ impl TerminalView {
             log: None,
             saved_password: None,
             _saved_task: None,
+            #[cfg(unix)]
+            _system: None,
         }
     }
 
@@ -388,8 +399,25 @@ impl TerminalView {
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
         let view = TerminalView::open_stream(spec, identity, cx)?;
-        view.update(cx, |v, cx| v.attach_auth(requests, prod, cx));
+        view.update(cx, |v, cx| v.attach_auth(requests, prod, false, cx));
         Ok(view)
+    }
+
+    /// System OpenSSH (VAULT-101): starts answering the pane's `ssh` password prompts with the saved credential or
+    /// the in-pane card. Without a child pid (not a PTY session) nothing starts and ssh asks in the terminal.
+    #[cfg(unix)]
+    pub fn start_system_sign_in(
+        &mut self,
+        plan: crate::ssh_tab::SystemPlan,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(pid) = self.session.child_pid() else {
+            return;
+        };
+        let prod = plan.prod;
+        let (guard, requests) = plan.start(pid);
+        self._system = Some(guard);
+        self.attach_auth(requests, prod, true, cx);
     }
 
     /// A new sign-in pane for one connection attempt (the earlier one, with anything typed into it, is dropped).
@@ -397,10 +425,11 @@ impl TerminalView {
         &mut self,
         requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
         prod: bool,
+        pty: bool,
         cx: &mut Context<Self>,
     ) {
         let focus = self.focus.clone();
-        let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
+        let auth = cx.new(|cx| AuthPane::new(requests, prod, pty, focus, cx));
         self._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
             AuthEvent::Changed => {
                 cx.emit(TerminalEvent::Attention);
@@ -542,8 +571,15 @@ impl TerminalView {
         let notify = move |n| {
             let _ = tx.unbounded_send(n);
         };
+        #[cfg(unix)]
+        let mut system = None;
         let (session, auth) = match launch {
             Launch::Pty(cmd) => (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None),
+            #[cfg(unix)]
+            Launch::SystemSsh { cmd, plan } => {
+                system = Some(plan);
+                (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None)
+            }
             Launch::Stream(spec) => (
                 Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
                 None,
@@ -562,8 +598,16 @@ impl TerminalView {
         self.session = session;
         self.auth = None;
         self._auth_events = None;
+        #[cfg(unix)]
+        {
+            // The earlier ssh's askpass thread stops; the new one gets its own.
+            self._system = None;
+            if let Some(plan) = system {
+                self.start_system_sign_in(*plan, cx);
+            }
+        }
         if let Some((requests, prod)) = auth {
-            self.attach_auth(requests, prod, cx);
+            self.attach_auth(requests, prod, false, cx);
         }
         self.title = identity.default_title();
         self.identity = identity;

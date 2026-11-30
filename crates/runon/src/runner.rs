@@ -25,15 +25,16 @@ use tokio::sync::{Semaphore, watch};
 
 /// Where stored passwords come from (the app's vault adapter). Called off the async workers (blocking pool).
 pub trait Secrets: Send + Sync + 'static {
-    /// The password of saved credential `credential`, only if its scope allows `host` and its user is `user`.
-    fn password(&self, credential: &str, host: &str, user: &str) -> Option<Secret>;
+    /// The password of saved credential `credential`, only if its scope allows `host` and its user is `user`. `prod`:
+    /// the host's session is PROD or has no environment (then an any-host credential is never released).
+    fn password(&self, credential: &str, host: &str, user: &str, prod: bool) -> Option<Secret>;
 }
 
 /// No stored passwords (tests, or a locked store: hosts that need one fail with "sign-in failed").
 pub struct NoSecrets;
 
 impl Secrets for NoSecrets {
-    fn password(&self, _: &str, _: &str, _: &str) -> Option<Secret> {
+    fn password(&self, _: &str, _: &str, _: &str, _: bool) -> Option<Secret> {
         None
     }
 }
@@ -154,6 +155,8 @@ pub fn connect_config(t: &Target, s: &ExecSettings) -> ConnectConfig {
 /// Answers every prompt without asking anyone (B5).
 struct RunBroker {
     endpoint: Endpoint,
+    /// PROD or no environment: treated as PROD by the release rules.
+    prod: bool,
     auth: AuthPlan,
     secrets: Arc<dyn Secrets>,
     released: AtomicBool,
@@ -205,17 +208,19 @@ impl Broker for RunBroker {
                     );
                     return Answer::Cancel;
                 }
+                let prod = self.prod;
                 let (secrets, cred, host, user) = (
                     self.secrets.clone(),
                     credential.clone(),
                     e.host.clone(),
                     e.user.clone(),
                 );
-                let got =
-                    tokio::task::spawn_blocking(move || secrets.password(&cred, &host, &user))
-                        .await
-                        .ok()
-                        .flatten();
+                let got = tokio::task::spawn_blocking(move || {
+                    secrets.password(&cred, &host, &user, prod)
+                })
+                .await
+                .ok()
+                .flatten();
                 match got {
                     Some(s) => Answer::Secret(s),
                     None => {
@@ -311,6 +316,7 @@ async fn run_host(
     };
     let broker = Arc::new(RunBroker {
         endpoint: t.endpoint.clone(),
+        prod: !matches!(t.env, crate::plan::Env::Other(_)),
         auth: t.auth.clone(),
         secrets,
         released: AtomicBool::new(false),

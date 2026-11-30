@@ -55,23 +55,11 @@ pub const REQUEST_QUEUE: usize = 16;
 /// Where stored passwords come from and where remembered ones go. Implemented for a locked [`CredentialStore`]; the
 /// app adds its own process-wide rejected marks.
 pub trait Vault: Send + Sync + 'static {
-    /// The user name and secret of a keychain-stored credential for `host` over an encrypted channel to a non-PROD
-    /// session: refused outside the keychain record's scope, for a credential marked rejected, and for a credential
-    /// whose secret lives in an external password manager. Runs off the UI thread and off the runtime workers
-    /// (blocking pool).
-    fn release(&self, id: &str, host: &str) -> Result<Release, myxterm_vault::Error> {
-        self.release_to(
-            id,
-            &Destination {
-                host,
-                encrypted: true,
-                prod: false,
-                exact_scope: false,
-            },
-        )
-    }
-    /// [`Vault::release`] for an explicit destination: PROD (no any-host credential) and, for a jump hop, a
-    /// credential that names the hop exactly.
+    /// The user name and secret of a keychain-stored credential for an explicit destination: refused outside the
+    /// keychain record's scope, for a credential marked rejected, for a credential whose secret lives in an external
+    /// password manager, for an any-host credential to PROD, over an unencrypted channel without the credential's
+    /// flag, and for a jump hop or proxy without an exact host entry. Every caller states the destination (there is
+    /// no "encrypted, not PROD" default). Runs off the UI thread and off the runtime workers (blocking pool).
     fn release_to(&self, id: &str, to: &Destination<'_>) -> Result<Release, myxterm_vault::Error>;
     /// A released secret was rejected by the server: no automatic release until it is rotated or confirmed.
     fn mark_rejected(&self, id: &str);
@@ -105,25 +93,8 @@ impl<S: SecretStore + 'static> Vault for Mutex<CredentialStore<S>> {
 }
 
 /// [`CredentialStore::release_for_host`] for keychain-stored credentials only: an external source (index hint or
-/// keychain record) is refused before any provider could run.
-pub fn release_stored<S: SecretStore>(
-    store: &CredentialStore<S>,
-    id: &str,
-    host: &str,
-) -> Result<Release, myxterm_vault::Error> {
-    release_stored_to(
-        store,
-        id,
-        &Destination {
-            host,
-            encrypted: true,
-            prod: false,
-            exact_scope: false,
-        },
-    )
-}
-
-/// [`release_stored`] for an explicit destination (PROD, exact scope for a jump hop).
+/// keychain record) is refused before any provider could run. The destination is explicit (PROD, encryption, exact
+/// scope for a jump hop or proxy).
 pub fn release_stored_to<S: SecretStore>(
     store: &CredentialStore<S>,
     id: &str,
@@ -211,6 +182,9 @@ pub enum Ask {
     Ssh(Box<Prompt>),
     /// "Send the stored password of `credential` to `hop`?" (credentials that require presence).
     ConfirmRelease { hop: HopLabel, credential: String },
+    /// The password prompt of the system OpenSSH engine (askpass, [`crate::system`]): the target's `password`
+    /// method. Answered with [`Answer::Secret`]; Cancel sends the question back to the terminal.
+    SystemPassword { hop: HopLabel },
     /// "Send the stored password of `credential` to the proxy?" (SSH-010; credentials that require presence). The
     /// proxy sign-in (SOCKS5 user/password, HTTP Basic) is not encrypted.
     ConfirmProxyRelease {
@@ -264,7 +238,7 @@ pub struct Card {
     pub note: Option<String>,
     /// Whether the card offers "Remember this password".
     pub remember: RememberOffer,
-    reply: oneshot::Sender<Reply>,
+    pub(crate) reply: oneshot::Sender<Reply>,
 }
 
 impl Card {
@@ -974,6 +948,7 @@ impl UiBroker {
         let used = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let me = self.clone();
         let (id, host, presence) = (plan.id.clone(), proxy.host.clone(), plan.require_presence);
+        let prod = self.plan.prod;
         let (l2, u2, w2, v2) = (label.clone(), user.clone(), what.clone(), vault.clone());
         let fetch = move || -> myxterm_ssh::proxy::PasswordFuture {
             let (me, used, id, host) = (me.clone(), used.clone(), id.clone(), host.clone());
@@ -993,12 +968,26 @@ impl UiBroker {
                         _ => return Err("proxy sign-in was not confirmed".into()),
                     }
                 }
+                // Proxy sign-in (SOCKS5 user/password, HTTP Basic) is not encrypted: only a credential marked "may be
+                // sent unencrypted" that lists the proxy host exactly, and never for a PROD session (VAULT_R1 §5,
+                // REMEMBER_PW_R2 B4).
+                let release = move || {
+                    vault.release_to(
+                        &id,
+                        &Destination {
+                            host: &host,
+                            encrypted: false,
+                            prod,
+                            exact_scope: true,
+                        },
+                    )
+                };
                 let res = match tokio::runtime::Handle::try_current() {
                     Ok(rt) => rt
-                        .spawn_blocking(move || vault.release(&id, &host))
+                        .spawn_blocking(release)
                         .await
                         .map_err(|_| format!("reading \"{label}\" failed unexpectedly"))?,
-                    Err(_) => vault.release(&id, &host),
+                    Err(_) => release(),
                 };
                 match res {
                     Ok(rel) => std::str::from_utf8(rel.secret.expose())
@@ -1007,6 +996,16 @@ impl UiBroker {
                     Err(myxterm_vault::Error::Rejected(_)) => Err(rejected_text(&label)),
                     Err(myxterm_vault::Error::HostNotAllowed { host, .. }) => Err(format!(
                         "\"{label}\" isn't allowed for the proxy host {host} (its host list doesn't include it)"
+                    )),
+                    Err(myxterm_vault::Error::Unencrypted { prod: true, .. })
+                    | Err(myxterm_vault::Error::AnyHostToProd(_)) => Err(format!(
+                        "\"{label}\" isn't sent to the proxy of a PROD session: proxy sign-in is not encrypted"
+                    )),
+                    Err(myxterm_vault::Error::Unencrypted { .. }) => Err(format!(
+                        "\"{label}\" can't be used for the proxy: proxy sign-in is not encrypted, so the credential must be marked \"May be sent unencrypted\" and list the proxy host exactly (Credentials)"
+                    )),
+                    Err(myxterm_vault::Error::ScopeNotExact { .. }) => Err(format!(
+                        "\"{label}\" matches the proxy host only through a wildcard; list the proxy host exactly in Credentials"
                     )),
                     Err(e) => Err(format!("\"{label}\" couldn't be used: {e}")),
                 }
@@ -1137,7 +1136,7 @@ fn looks_like_second_factor(p: &Prompt) -> bool {
     WORDS.iter().any(|w| text.contains(w))
 }
 
-fn rejected_text(label: &str) -> String {
+pub(crate) fn rejected_text(label: &str) -> String {
     format!(
         "Stored password for \"{label}\" was rejected; enter it manually or update it in Credentials."
     )

@@ -91,6 +91,9 @@ struct Active {
 
 pub struct AuthPane {
     prod: bool,
+    /// System OpenSSH (askpass): the terminal stays usable (ssh asks its other questions there); input is held only
+    /// while a card is up.
+    pty: bool,
     step: Option<(HopLabel, Step)>,
     banner: Option<Unverified>,
     notes: VecDeque<Note>,
@@ -113,6 +116,7 @@ impl AuthPane {
     pub fn new(
         mut rx: mpsc::Receiver<Request>,
         prod: bool,
+        pty: bool,
         terminal_focus: FocusHandle,
         cx: &mut Context<Self>,
     ) -> AuthPane {
@@ -138,6 +142,7 @@ impl AuthPane {
         });
         AuthPane {
             prod,
+            pty,
             step: None,
             banner: None,
             notes: VecDeque::new(),
@@ -153,6 +158,18 @@ impl AuthPane {
     }
 
     fn handle(&mut self, r: Request, cx: &mut Context<Self>) {
+        // A card nobody waits for any more (ssh stopped waiting for its password) leaves the pane.
+        if self.active.as_ref().is_some_and(|a| !a.card.is_live()) {
+            if let Some(a) = self.active.take() {
+                for f in &a.fields {
+                    drop(f.take(cx));
+                }
+            }
+            self.queue.retain(Card::is_live);
+            if let Some(next) = self.queue.pop_front() {
+                self.show(next, cx);
+            }
+        }
         match r {
             Request::Card(card) => {
                 if self.active.is_none() {
@@ -212,6 +229,9 @@ impl AuthPane {
                 }
                 PromptKind::HostKey { .. } => {}
             },
+            Ask::SystemPassword { .. } => {
+                fields.push(Field::Secret(cx.new(|cx| SecureInput::new("Password", cx))))
+            }
             Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => {}
         }
         self.active = Some(Active {
@@ -257,6 +277,10 @@ impl AuthPane {
     /// Typing goes to the remote shell only once it is open: before that, keys typed into the terminal (a password
     /// typed too early) are dropped, never queued for the shell.
     pub fn blocks_input(&self) -> bool {
+        if self.pty {
+            // ssh waits for the card's answer: anything typed now would reach the remote shell later.
+            return self.active.is_some();
+        }
         self.connected.is_none()
     }
 
@@ -326,6 +350,10 @@ impl AuthPane {
                 PromptKind::HostKey { .. } if !self.prod => Reply::TrustAndSave,
                 PromptKind::HostKey { .. } => return,
             },
+            Ask::SystemPassword { .. } => match a.fields.first() {
+                Some(f) => answer(Answer::Secret(f.take(cx))),
+                None => return,
+            },
             Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => Reply::Confirm(true),
         };
         self.finish(reply, window, cx);
@@ -335,7 +363,7 @@ impl AuthPane {
         let Some(a) = &self.active else { return };
         let reply = match &a.card.ask {
             Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => Reply::Confirm(false),
-            Ask::Ssh(_) => {
+            Ask::Ssh(_) | Ask::SystemPassword { .. } => {
                 for f in &a.fields {
                     drop(f.take(cx)); // wipe whatever was typed
                 }
@@ -601,6 +629,15 @@ impl AuthPane {
                             .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
                     ),
             },
+            Ask::SystemPassword { .. } => row
+                .child(
+                    btn("pw-ok", "lock", "Sign in", true)
+                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                )
+                .child(
+                    btn("pw-terminal", "terminal", "Type in terminal", false)
+                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                ),
             Ask::ConfirmRelease { .. } => row
                 .child(
                     btn("cr-send", "key", "Send stored password", true)
@@ -753,12 +790,28 @@ impl AuthPane {
                         ))
                 }
             },
+            Ask::SystemPassword { hop } => frame(prod)
+                .child(header("lock", "Password".into(), Some(hop), prod))
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
+                    "Password for {}@{} (system OpenSSH asks for it).",
+                    hop.user, hop.host
+                )))
+                .when_some(note, |d, n| d.child(note_line(&n)))
+                .when_some(field_el(&mut fields), |d, f| d.child(f))
+                .children(self.remember_row(cx))
+                .child(self.buttons(cx))
+                .child(hint(if self.remember_offered() {
+                    "Enter: sign in · Tab: Remember checkbox, Space ticks it · Esc: type it in the terminal instead".into()
+                } else {
+                    "Enter: sign in · Esc: type it in the terminal instead".into()
+                })),
             Ask::ConfirmRelease { hop, credential } => frame(prod)
                 .child(header("key", "Send stored password?".into(), Some(hop), prod))
                 .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
                     "\"{credential}\" asks for confirmation before each use. Send it to {}@{}:{}?",
                     hop.user, hop.host, hop.port
                 )))
+                .when_some(note, |d, n| d.child(note_line(&n)))
                 .child(self.buttons(cx))
                 .child(hint("Enter: send · Esc: type the password instead".into())),
             Ask::ConfirmProxyRelease {
@@ -1100,8 +1153,8 @@ mod tests {
         assert!(code.contains("remember: myxterm_vault::remember::DEFAULT_TICKED,"));
         assert_eq!(
             code.matches("answer(Answer::").count(),
-            2,
-            "password + kbd only"
+            3,
+            "password (built-in and system OpenSSH) + kbd only"
         );
         assert!(code.contains("Some(f) => answer(Answer::Secret(f.take(cx))),"));
         assert!(code.contains("answer(Answer::Responses(answers))"));

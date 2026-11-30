@@ -27,6 +27,8 @@
 pub mod broker;
 pub mod files;
 pub mod shell;
+#[cfg(unix)]
+pub mod system;
 pub mod target;
 
 pub use broker::{

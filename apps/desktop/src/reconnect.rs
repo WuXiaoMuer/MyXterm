@@ -379,6 +379,21 @@ pub fn launch(
     size: (u16, u16),
 ) -> Result<Planned, String> {
     Ok(match relaunch {
+        #[cfg(unix)]
+        Relaunch::Pty {
+            mut cmd,
+            identity: Identity::Ssh(target),
+        } if !target.is_builtin() => {
+            // System OpenSSH: the new ssh gets its own askpass socket and the pane's password card (VAULT-101).
+            let launch = match crate::ssh_tab::system_sign_in(&target, entry, prod, &mut cmd) {
+                Some(plan) => Launch::SystemSsh {
+                    cmd,
+                    plan: Box::new(plan),
+                },
+                None => Launch::Pty(cmd),
+            };
+            (launch, Identity::Ssh(target), None)
+        }
         Relaunch::Pty { cmd, identity } => (Launch::Pty(cmd), identity, None),
         Relaunch::Telnet { host, port } => (
             Launch::Stream(crate::backends::telnet_spec(&host, port, size)),

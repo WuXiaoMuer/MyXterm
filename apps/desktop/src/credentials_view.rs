@@ -1462,10 +1462,15 @@ impl Render for CredentialsView {
                                             .text_size(px(size::CAPTION))
                                             .text_color(c(color::TEXT_TERTIARY))
                                             .child(format!(
-                                                "{}{} · used by {used} session{}",
+                                                "{}{} · used by {used} session{}{}",
                                                 if e.kind == Kind::Password { "login password" } else { "key passphrase" },
                                                 e.provider.map(|p| format!(" from {}", p.name())).unwrap_or_default(),
-                                                if used == 1 { "" } else { "s" }
+                                                if used == 1 { "" } else { "s" },
+                                                if crate::ssh_tab::is_rejected(&e.id) {
+                                                    " · a server rejected it: not sent again until you change it"
+                                                } else {
+                                                    ""
+                                                }
                                             )),
                                     ),
                             )
@@ -1474,6 +1479,10 @@ impl Render for CredentialsView {
                             })
                             .when(e.require_presence, |d| d.child(plate("CONFIRM".into(), color::ACCENT, false)))
                             .when(e.unencrypted, |d| d.child(plate("UNENCRYPTED OK".into(), color::WARN, false)))
+                            // A server refused it in this run: it isn't sent again until "Change secret" (VAULT-101).
+                            .when(crate::ssh_tab::is_rejected(&e.id), |d| {
+                                d.child(plate("REJECTED".into(), color::ERROR, false))
+                            })
                             .when(e.provider.is_none() && e.kind == Kind::Password, |d| {
                                 let id3 = e.id.clone();
                                 let asking = self.confirm_unencrypted.as_deref() == Some(e.id.as_str());

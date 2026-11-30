@@ -1381,11 +1381,13 @@ impl SessionEditor {
                         "Add named logins in Shell > Credentials. Secrets stay in the system store."
                     } else if self.engine == Engine::Builtin {
                         "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (a jump host uses its own saved session's credential, never this one)."
+                    } else if cfg!(unix) {
+                        "The credential's login name is used when Username is empty. With OpenSSH 8.4 or newer its password is sent for you once, at ssh's own password prompt for this host, when the host key was already in known_hosts. Jump hosts and keyboard-interactive questions are asked in the terminal."
                     } else {
                         "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
                     }),
             )
-            .when(ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
+            .when(cfg!(windows) && ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
                     div()
                         .id("engine-hint")
@@ -1396,7 +1398,7 @@ impl SessionEditor {
                             this.page = Page::Advanced;
                             cx.notify();
                         }))
-                        .child("Stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
+                        .child("On Windows, stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
                 )
             })
     }
@@ -1462,6 +1464,10 @@ impl SessionEditor {
                             .pt_1()
                             .child(self.proxy_credential_picker(cx)),
                     );
+                    g = g.child(hint(
+                        "Proxy sign-in isn't encrypted: the credential must list the proxy host exactly and be marked \"May be sent unencrypted\" in Credentials. Never used for PROD sessions.",
+                        false,
+                    ));
                 } else {
                     g = g.child(hint(
                         "Proxy sign-in (user and password) needs the built-in SSH engine: turn it on in Advanced SSH.",
@@ -2115,8 +2121,11 @@ impl Render for SessionEditor {
                         ),
                 ),
         };
-        let picker = matches!(self.kind, Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Serial)
-            .then(|| self.credential_picker(cx));
+        let picker = matches!(
+            self.kind,
+            Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Serial
+        )
+        .then(|| self.credential_picker(cx));
         let basic = div()
             .flex()
             .flex_col()

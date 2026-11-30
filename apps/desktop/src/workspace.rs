@@ -809,10 +809,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !target.is_builtin() {
-            self.open_terminal(target.command(), Identity::Ssh(target), session, window, cx);
-            return;
-        }
         match self.ssh_pane(target, session, window, cx) {
             Ok(pane) => {
                 self.tabs.push(Tab::Terminal(TermTab {
@@ -841,9 +837,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> std::io::Result<Pane> {
-        if !target.is_builtin() {
-            return self.new_pane(target.command(), Identity::Ssh(target), session, window, cx);
-        }
         let entry = session
             .as_deref()
             .and_then(|id| self.entry_by_id(id))
@@ -852,6 +845,19 @@ impl Workspace {
             .as_ref()
             .and_then(|e| e.environment.as_deref())
             .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
+        if !target.is_builtin() {
+            // System OpenSSH: ssh's password prompt comes to the pane's card (saved password, "Remember this
+            // password"); everything else is asked in the terminal as before (VAULT-101).
+            let mut cmd = target.command();
+            #[cfg(unix)]
+            let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);
+            let view = TerminalView::open(cmd, Identity::Ssh(target), cx)?;
+            #[cfg(unix)]
+            if let Some(plan) = plan {
+                view.update(cx, |v, cx| v.start_system_sign_in(plan, cx));
+            }
+            return Ok(self.wire_pane(view, session, window, cx));
+        }
         let sessions = self.jump_sessions(target.jump.as_deref());
         let (view, link) = crate::ssh_tab::open(&target, entry.as_ref(), &sessions, prod, cx)
             .map_err(std::io::Error::other)?;
@@ -1310,12 +1316,11 @@ impl Workspace {
         let identity = p.view.read(cx).identity().clone();
         let session = p.session.clone();
         let cmd = match &identity {
-            Identity::Ssh(target) if target.is_builtin() => {
+            Identity::Ssh(target) => {
                 let target = target.clone();
                 self.open_ssh(target, session, window, cx);
                 return;
             }
-            Identity::Ssh(target) => target.command(),
             Identity::Local { .. } => self.local_pane_command(session.as_deref()),
             Identity::Mosh { launch, .. } => launch.clone(),
             Identity::Serial { .. } => {
