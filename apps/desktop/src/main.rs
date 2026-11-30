@@ -111,7 +111,11 @@ actions!(
         TreeCut,
         TreePaste,
         OpenUpdates,
-        CheckForUpdates
+        CheckForUpdates,
+        PrevPrompt,
+        NextPrompt,
+        CopyLastOutput,
+        FocusLinks
     ]
 );
 
@@ -190,6 +194,19 @@ fn key_bindings() -> Vec<KeyBinding> {
             "shift-tab",
             FocusPrevControl,
             Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
+        ),
+        // Shell-integration prompts (TERM-010): ⌘↑/⌘↓ like Terminal.app and iTerm2; Ctrl+Shift+PgUp/PgDn elsewhere
+        // (Ghostty's choice: Ctrl+Shift+↑/↓ scroll by line in Windows Terminal and GNOME Terminal; Ctrl+PgUp/PgDn
+        // switch tabs here).
+        KeyBinding::new(
+            k("cmd-up", "ctrl-shift-pageup"),
+            PrevPrompt,
+            Some("Terminal"),
+        ),
+        KeyBinding::new(
+            k("cmd-down", "ctrl-shift-pagedown"),
+            NextPrompt,
+            Some("Terminal"),
         ),
         // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
         KeyBinding::new(
