@@ -2583,7 +2583,7 @@ source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 id = "TERM-113"
 name = "tmux control-mode integration: tmux windows/panes as native tabs and splits with per-pane identity"
 area = "terminal"
-tier = "P2"
+tier = "P1"
 status = "planned"
 test_status = "none"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
@@ -2959,3 +2959,154 @@ test_status = "none"
 mobaxterm = "none"
 source = "Royal TSX multi-language support (royalapps.com/ts/mac/features-all); UI_REVIEW_R1 open item 'which languages ship'"
 notes = "Terminal content, hostnames and commands are never translated; externalising strings early avoids a retrofit; which languages ship is an open decision."
+
+[[feature]]
+id = "AUTO-108"
+name = "Broadcast membership: per-pane include/exclude toggle, broadcast across tabs or a selected set of sessions, \"paste to focused only\" override"
+area = "automation"
+tier = "P0"
+status = "planned"
+wave = 2
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: #1 want; MobaXterm MultiExec users name exclusion as the gap in rivals (Royal thread); without it AUTO-003 is not a MultiExec replacement"
+acceptance = '''
+1. A pane can be excluded/re-included with one keystroke and a click on its badge; excluded panes show a distinct state; bytes reach only included panes (test). [all]
+2. Broadcast scope = tab / window / named selection, shown on every receiving pane. [all]
+3. Paste-to-focused-only works while broadcasting. [all]
+4. PROD second confirmation still applies per scope. [all]
+'''
+
+[[feature]]
+id = "TERM-121"
+name = "Type clipboard as keystrokes into RDP/VNC/terminal (paced, with preview and character-set check)"
+area = "terminal"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Needed for iLO/iDRAC/VM consoles and RDP pre-login screens; single strong source; cheap given TERM-104 pacing"
+acceptance = '''
+1. Preview shows the exact text and length; non-typeable characters are flagged. [all]
+2. Per-character pacing adjustable; cancel stops at once. [all]
+3. Never available for secrets flagged by the paste guard unless confirmed; PROD confirms. [all]
+'''
+
+[[feature]]
+id = "TERM-122"
+name = "Opt-in restore of scrollback after app restart (encrypted at rest, per session, never default for PROD)"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: WT #961 231 reactions, but storing terminal output on disk is a data-exposure risk, so it must be opt-in and encrypted"
+acceptance = '''
+1. Off by default; when on, restored tabs show a "restored output, not live" divider. [all]
+2. Stored encrypted with a keychain key, bounded size, purged on session delete. [all]
+3. PROD sessions excluded unless policy allows. [all]
+'''
+
+[[feature]]
+id = "SER-102"
+name = "Serial line mode and modem lines: local line editing with history, custom (non-standard) baud rates, manual RTS/DTR toggles and live CTS/DSR/DCD indicators"
+area = "serial"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Embedded/network users ask for it (tabby #10808, #10949, HN 45274323); SER-001 covers settings, not these"
+acceptance = '''
+1. Line mode buffers input locally with history and sends on Enter (CR/LF/CRLF selectable). [all]
+2. Arbitrary baud accepted where the OS driver supports it, with a clear error otherwise. [all]
+3. RTS/DTR toggles verified on a virtual pair; status lines update without polling where the OS supports events. [all]
+'''
+
+[[feature]]
+id = "SESS-121"
+name = "Import Windows Terminal profiles (settings.json) and Xshell (.xsh) sessions"
+area = "sessions"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Small counts (tabby #7176 6, #5327); helps Windows switchers"
+acceptance = '''
+1. WT ssh/wsl profiles become sessions/shell profiles; unknown keys reported. [all]
+2. .xsh host/port/user/key paths imported; no passwords. [all]
+3. Folder structure kept. [all]
+'''
+
+[[feature]]
+id = "PROTO-105"
+name = "RDP display handling: dynamic resolution on resize, DPI scaling, \"use all monitors\" / selected monitors, full-screen per monitor"
+area = "protocols"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Top RDP complaint across Remmina (28 upvotes/93 notes) and mRemoteNG (#192, #1427, #1546, #321)"
+acceptance = '''
+1. Resize sends a display-control update without reconnect (server permitting) and falls back to smart-sizing. [all]
+2. Correct scale on 100/150/200 % monitors. [all]
+3. Multi-monitor layout matches the selected monitors; leaving full-screen restores the tab. [all]
+'''
+
+[[feature]]
+id = "PROTO-106"
+name = "RD Gateway (MS-TSGU) and RDP-over-SSH-jump in the tab"
+area = "protocols"
+tier = "P1"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: mRemoteNG #420 34/84 comments; Remmina #3457; corporate RDP often requires a gateway"
+acceptance = '''
+1. Gateway credentials via the auth broker (same-as-RDP option). [all]
+2. Gateway certificate checked like any TLS (changed = hard stop). [all]
+3. Identity strip shows gateway → host. [all]
+'''
+
+[[feature]]
+id = "PROTO-107"
+name = "RDP device redirection: drive folders, audio playback/capture, clipboard files (USB later, if at all)"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Moderate counts (mRemoteNG #383 8, Remmina #2049 7, #2086); each redirect widens attack surface"
+acceptance = '''
+1. Every redirect off by default, per session, shown on the identity strip while active. [all]
+2. Drive redirect limited to the chosen folder, read-only option. [all]
+3. PROD sessions need an explicit confirm. [all]
+'''
+
+[[feature]]
+id = "TERM-123"
+name = "Optional timestamp gutter (receive time per line, local/UTC, ms precision) in the terminal view, copied with selection on request"
+area = "terminal"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Network/ops users compare events across devices; competitors advertise it; cheap if stored per line"
+acceptance = '''
+1. Toggle per pane; no cost when off (budget test). [all]
+2. Timestamps match the session log's line stamps. [all]
+3. Copy-with-timestamps option. [all]
+'''
+
+[[feature]]
+id = "PROTO-108"
+name = "SPICE and X2Go sessions via external clients (structured args)"
+area = "protocols"
+tier = "P2"
+status = "planned"
+test_status = "none"
+source = "docs/research/USER_WANTS_2026-11-30.md"
+notes = "User research 2026-11-30: Weak evidence (mRemoteNG #1739 7, Remmina #1925 4); homelab/Proxmox users"
+acceptance = '''
+1. Sessions launch the system client with structured argv, no secrets on the command line. [all]
+2. Missing client is detected with install guidance. [all]
+'''
