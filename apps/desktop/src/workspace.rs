@@ -2776,12 +2776,8 @@ impl Workspace {
                 _ => (1, None),
             };
             // The menu is about this tab (it may not be the active one): show it (TAB_MENU_R1 M8).
-            let targeted = matches!(self.menu.as_ref().map(|m| &m.target), Some(MenuTarget::Tab(k)) if *k == key)
-                || (home
-                    && matches!(
-                        self.menu.as_ref().map(|m| &m.target),
-                        Some(MenuTarget::Strip)
-                    ));
+            // (The strip menu is about no tab, so nothing is marked for it.)
+            let targeted = matches!(self.menu.as_ref().map(|m| &m.target), Some(MenuTarget::Tab(k)) if *k == key);
             let renaming = self
                 .renaming
                 .as_ref()
