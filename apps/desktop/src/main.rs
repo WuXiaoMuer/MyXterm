@@ -318,6 +318,7 @@ fn main() {
             println!("read-only: {why}");
         }
         println!("package: {}", l.package().unwrap_or("-"));
+        println!("store: {}", if l.is_store_build() { "yes" } else { "no" });
         println!(
             "exe: {}",
             std::env::current_exe().map_or_else(|_| "-".into(), |p| p.display().to_string())

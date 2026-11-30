@@ -1,4 +1,4 @@
-//! `myxterm --self-check [--keep]`: a launch diagnostic with no window (ADR-0012). The MSIX job in
+//! `myxterm --self-check [--keep] [--registry-probe]`: a launch diagnostic with no window (ADR-0012). The MSIX job in
 //! `.github/workflows/release-build.yml` runs it through the app execution alias of the installed, test-signed
 //! package, so every check below runs with the package's identity, from `C:\Program Files\WindowsApps\…`:
 //!
@@ -7,11 +7,16 @@
 //! - the app can start itself again (`--version`), and through `--proxy-exec` (decode, then start with no shell);
 //! - the RDP helper next to it starts (run without `--engine` it refuses with exit code 2, which proves the launch);
 //! - the config and cache folders from `myxterm-paths` can be written and read back;
-//! - Windows only: Credential Manager stores, returns and deletes a test entry (`org.myxterm.MyXterm/myxterm-self-check`).
+//! - Windows only: Credential Manager stores, returns and deletes a test entry (`org.myxterm.MyXterm/myxterm-self-check`);
+//! - Windows only, with `--registry-probe`: a child process (`reg.exe`, the way a shell in a tab would) writes
+//!   `HKCU\Software\MyXtermSelfCheck` (value `probe`), so the job can check from outside the package whether a child's
+//!   registry write reached the real registry (MSIX registry write virtualization).
 //!
-//! `--keep` leaves the two test files and the test credential in place, so the job can see from outside the package
-//! where they landed (MSIX file-system virtualization) and that uninstalling keeps them. Nothing here reads a session,
-//! a setting or a secret of the user's, and nothing is sent over the network.
+//! It **writes**: the two test files, the test credential and (with `--registry-probe`) the test key. It never
+//! overwrites: if any of them already exists (an earlier `--keep` run) that check fails and the thing is left alone.
+//! `--keep` leaves them in place, so the job can see from outside the package where they landed and that uninstalling
+//! keeps them; without it they are removed again. Nothing here reads a session, a setting or a secret of the user's,
+//! and nothing is sent over the network.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -20,6 +25,27 @@ use std::process::{Command, Stdio};
 pub const FILE: &str = "self-check.txt";
 /// The Credential Manager entry id (stored as `<service>/<id>`).
 pub const CREDENTIAL_ID: &str = "myxterm-self-check";
+/// The registry key a child process writes with `--registry-probe` (under HKCU).
+pub const REGISTRY_KEY: &str = r"HKCU\Software\MyXtermSelfCheck";
+
+/// The options `--self-check` takes.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Options {
+    keep: bool,
+    registry_probe: bool,
+}
+
+fn parse(args: &[String]) -> Option<Options> {
+    let mut o = Options::default();
+    for a in args {
+        match a.as_str() {
+            "--keep" if !o.keep => o.keep = true,
+            "--registry-probe" if !o.registry_probe => o.registry_probe = true,
+            _ => return None,
+        }
+    }
+    Some(o)
+}
 const CONTENT: &[u8] = b"MyXterm self-check: safe to delete\n";
 
 #[derive(Default)]
@@ -41,13 +67,13 @@ impl Report {
 
 /// Runs every check; the exit code is 0 only when all of them pass.
 pub fn main(args: &[String]) -> i32 {
-    let keep = match args {
-        [] => false,
-        [k] if k == "--keep" => true,
-        _ => {
-            eprintln!("usage: myxterm --self-check [--keep]");
-            return 2;
-        }
+    let Some(Options {
+        keep,
+        registry_probe,
+    }) = parse(args)
+    else {
+        eprintln!("usage: myxterm --self-check [--keep] [--registry-probe]");
+        return 2;
     };
     let mut r = Report::default();
     println!(
@@ -66,24 +92,39 @@ pub fn main(args: &[String]) -> i32 {
     println!("exe: {}", exe.display());
     match myxterm_package_identity::current() {
         Some(p) => {
-            println!("package: {}", p.full_name);
-            println!("package family: {}", p.family_name);
-            println!("package folder: {}", p.install_dir.display());
+            println!("package: {}", p.display_name());
+            println!(
+                "package family: {}",
+                p.family_name.as_deref().unwrap_or("-")
+            );
+            let dir = p.install_dir.as_deref();
+            println!(
+                "package folder: {}",
+                dir.map_or_else(|| "-".into(), |d| d.display().to_string())
+            );
             r.check(
                 "exe is the package's own file",
-                inside(&exe, &p.install_dir)
-                    .then(|| "helpers are found next to it".to_string())
-                    .ok_or_else(|| {
-                        format!(
-                            "{} is not inside {}: helpers would be looked for in the wrong folder",
-                            exe.display(),
-                            p.install_dir.display()
-                        )
-                    }),
+                match dir {
+                    Some(d) if inside(&exe, d) => Ok("helpers are found next to it".to_string()),
+                    Some(d) => Err(format!(
+                        "{} is not inside {}: helpers would be looked for in the wrong folder",
+                        exe.display(),
+                        d.display()
+                    )),
+                    None => Err("Windows did not say where the package is installed".into()),
+                },
             );
         }
         None => println!("package: -"),
     }
+    println!(
+        "store: {}",
+        if myxterm_paths::is_store_build() {
+            "yes"
+        } else {
+            "no"
+        }
+    );
     println!("data: {}", myxterm_paths::layout().summary());
 
     r.check("ProxyCommand program", crate::connect::quote_program(&exe));
@@ -98,6 +139,9 @@ pub fn main(args: &[String]) -> i32 {
         r.check(what, write_read(dir, keep));
     }
     r.check("Credential Manager", keychain(keep));
+    if registry_probe {
+        r.check("child process registry write", registry(keep));
+    }
 
     if r.failed == 0 {
         println!("self-check passed");
@@ -180,13 +224,30 @@ fn rdp_engine() -> Result<String, String> {
     }
 }
 
-/// Writes [`FILE`] into `dir`, reads it back and (unless `keep`) removes it again.
+/// Creates [`FILE`] in `dir` (never over an existing file), reads it back and (unless `keep`) removes it again.
 fn write_read(dir: Option<&Path>, keep: bool) -> Result<String, String> {
+    use std::io::Write;
     myxterm_paths::ensure_writable()?;
     let dir = dir.ok_or("not resolved (no profile folder)")?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let file = dir.join(FILE);
-    std::fs::write(&file, CONTENT).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&file)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                format!(
+                    "{} already exists (an earlier --keep run?): left as it is, delete it and run again",
+                    file.display()
+                )
+            } else {
+                format!("{}: {e}", file.display())
+            }
+        })?;
+    f.write_all(CONTENT)
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    drop(f);
     let back = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     if !keep {
         std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -212,6 +273,15 @@ fn keychain(keep: bool) -> Result<String, String> {
     let store = myxterm_vault::platform_store();
     let target = format!("{}/{CREDENTIAL_ID}", myxterm_vault::service_name());
     let value = Secret::from_slice(b"MyXterm self-check (not a password)");
+    if store
+        .get(CREDENTIAL_ID)
+        .map_err(|e| format!("read {target}: {e}"))?
+        .is_some()
+    {
+        return Err(format!(
+            "{target} already exists (an earlier --keep run?): left as it is, remove it (cmdkey /delete:{target}) and run again"
+        ));
+    }
     store
         .set(CREDENTIAL_ID, &value)
         .map_err(|e| format!("store {target}: {e}"))?;
@@ -231,6 +301,60 @@ fn keychain(keep: bool) -> Result<String, String> {
         "{target} stored and read back{}",
         if keep { " (kept)" } else { ", deleted" }
     ))
+}
+
+/// Windows: `reg.exe` started by this process writes [`REGISTRY_KEY`] (never over an existing key) and reads it back;
+/// the CI job then looks for it from outside the package.
+fn registry(keep: bool) -> Result<String, String> {
+    if !cfg!(windows) {
+        return Ok("skipped (Windows only)".into());
+    }
+    let reg = crate::platform::system32()
+        .map(|d| d.join("reg.exe"))
+        .ok_or("no SystemRoot")?;
+    let run = |args: &[&str]| {
+        Command::new(&reg)
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("can't start {}: {e}", reg.display()))
+    };
+    if run(&["query", REGISTRY_KEY])?.status.success() {
+        return Err(format!(
+            "{REGISTRY_KEY} already exists (an earlier --keep run?): left as it is, delete it and run again"
+        ));
+    }
+    let pid = std::process::id().to_string();
+    let add = run(&[
+        "add",
+        REGISTRY_KEY,
+        "/v",
+        "probe",
+        "/t",
+        "REG_SZ",
+        "/d",
+        &pid,
+    ])?;
+    if !add.status.success() {
+        return Err(format!(
+            "reg add: exit {:?}, {}",
+            add.status.code(),
+            String::from_utf8_lossy(&add.stderr).trim()
+        ));
+    }
+    let back = run(&["query", REGISTRY_KEY, "/v", "probe"])?;
+    let seen = String::from_utf8_lossy(&back.stdout).contains(&pid);
+    if !keep {
+        run(&["delete", REGISTRY_KEY, "/f"])?;
+    }
+    if seen {
+        Ok(format!(
+            "{REGISTRY_KEY} written by a child process and read back{}",
+            if keep { " (kept)" } else { ", deleted" }
+        ))
+    } else {
+        Err(format!("{REGISTRY_KEY}: written, but not read back"))
+    }
 }
 
 #[cfg(test)]
@@ -259,6 +383,16 @@ mod tests {
     fn bad_arguments_are_refused_before_any_check() {
         assert_eq!(main(&["--nope".into()]), 2);
         assert_eq!(main(&["--keep".into(), "x".into()]), 2);
+        assert_eq!(main(&["--keep".into(), "--keep".into()]), 2);
+        let s = |v: &[&str]| v.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        assert_eq!(parse(&[]), Some(Options::default()));
+        assert_eq!(
+            parse(&s(&["--registry-probe", "--keep"])),
+            Some(Options {
+                keep: true,
+                registry_probe: true
+            })
+        );
     }
 
     #[test]
@@ -272,6 +406,14 @@ mod tests {
         let kept = write_read(Some(&dir), true).expect("write");
         assert!(kept.ends_with("(kept)"), "{kept}");
         assert_eq!(std::fs::read(dir.join(FILE)).expect("read"), CONTENT);
+        // Review R1: an existing file is never overwritten or removed.
+        std::fs::write(dir.join(FILE), b"the user's own file").expect("write");
+        let refused = write_read(Some(&dir), false).expect_err("exists");
+        assert!(refused.contains("already exists"), "{refused}");
+        assert_eq!(
+            std::fs::read(dir.join(FILE)).expect("read"),
+            b"the user's own file"
+        );
         assert!(write_read(None, false).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

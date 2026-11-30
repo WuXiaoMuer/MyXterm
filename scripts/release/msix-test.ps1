@@ -1,26 +1,47 @@
 # CI-only install test of the Microsoft Store package (ADR-0012). Run with Windows PowerShell 5.1 (the Appx cmdlets),
-# as an administrator, on a throwaway runner:
+# as an administrator, on a throwaway runner.
+# DESTRUCTIVE: it trusts a certificate machine-wide for a while, and at the end DELETES %APPDATA%\MyXterm and
+# %LOCALAPPDATA%\MyXterm. So it refuses to run unless it is on GitHub Actions (GITHUB_ACTIONS=true) or given
+# -ThrowawayMachine, and it refuses anyway if any MyXterm data, the test registry key or the package already exists
+# (review MSIX_STORE R1 M1). Never run it on a computer whose MyXterm data you want to keep.
 #   1. sign a COPY of the unsigned Store .msix with a self-signed certificate made here, whose subject is the
 #      manifest's Publisher (so the package identity is exactly the Store one); trust it in LocalMachine\TrustedPeople.
 #      The certificate never leaves the runner: no file of it is written except a public .cer, and it is removed at
 #      the end. The signed copy is never uploaded.
 #   2. Add-AppxPackage; check the package (version, publisher, full trust, unvirtualized file system, files, no
 #      portable marker);
-#   3. through the app execution alias: --version, --paths (installed, package named), --self-check --keep (helpers from
-#      inside WindowsApps, data folders, Credential Manager);
+#   3. through the app execution alias: --version, --paths (installed, package named), --self-check --keep
+#      --registry-probe (helpers from inside WindowsApps, data folders, Credential Manager, a child's registry write);
+#      by the full path too: --paths (identity of a process started by path, as OpenSSH starts a ProxyCommand);
 #   4. where the test files landed: the real %APPDATA%\MyXterm / %LOCALAPPDATA%\MyXterm, not the package's private
-#      LocalCache (MSIX file-system virtualization is off);
+#      LocalCache (MSIX file-system virtualization is off); whether the child's HKCU key is in the real registry;
 #   5. the package's myxterm.exe runs from outside the package too (a system-OpenSSH ProxyCommand does that);
 #   6. Remove-AppxPackage: package and alias gone; the user's data and Credential Manager entries stay.
 # Usage: msix-test.ps1 -Msix <unsigned .msix> -ExpectVersion <what myxterm --version prints>
 param(
   [Parameter(Mandatory = $true)][string]$Msix,
   [Parameter(Mandatory = $true)][string]$ExpectVersion,
-  [string]$Work = (Join-Path $env:RUNNER_TEMP 'msix-test')
+  [string]$Work = '',
+  [switch]$ThrowawayMachine
 )
 $ErrorActionPreference = 'Stop'
 function Fail([string]$msg) { throw $msg }
 function Step([string]$msg) { Write-Output ''; Write-Output "=== $msg" }
+
+# ---- Refuse anywhere but a throwaway machine with no MyXterm on it ----
+if ($env:GITHUB_ACTIONS -ne 'true' -and -not $ThrowawayMachine) {
+  Fail 'msix-test.ps1 deletes MyXterm data and trusts a test certificate: it runs only on GitHub Actions or with -ThrowawayMachine'
+}
+if (-not $Work) {
+  if (-not $env:RUNNER_TEMP) { Fail 'no -Work folder (RUNNER_TEMP is not set): pass -Work' }
+  $Work = Join-Path $env:RUNNER_TEMP 'msix-test'
+}
+$appData = Join-Path $env:APPDATA 'MyXterm'
+$localData = Join-Path $env:LOCALAPPDATA 'MyXterm'
+$regKey = 'HKCU:\Software\MyXtermSelfCheck'
+foreach ($p in @($appData, $localData, $regKey)) {
+  if (Test-Path $p) { Fail "$p already exists: this machine has MyXterm data, refusing to run (the test deletes it)" }
+}
 
 if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }
 New-Item -ItemType Directory -Force $Work | Out-Null
@@ -39,15 +60,16 @@ $name = $manifest.Package.Identity.Name
 $publisher = $manifest.Package.Identity.Publisher
 $version = $manifest.Package.Identity.Version
 Write-Output "package $name $version, publisher $publisher"
+if (Get-AppxPackage -Name $name) { Fail "$name is already installed: refusing to run" }
+$regVirtualization = $manifest.Package.Properties.RegistryWriteVirtualization
+Write-Output "manifest RegistryWriteVirtualization: $(if ($regVirtualization) { $regVirtualization } else { '(not set: on)' })"
 
 $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
 $sdk = Get-ChildItem $kits -Directory -Filter '10.*' | Sort-Object { [version]$_.Name } -Descending |
   Where-Object { Test-Path (Join-Path $_.FullName 'x64\signtool.exe') } | Select-Object -First 1
 $signtool = Join-Path $sdk.FullName 'x64\signtool.exe'
 
-# The user's own data and saved credential, which nothing below may touch.
-$appData = Join-Path $env:APPDATA 'MyXterm'
-$localData = Join-Path $env:LOCALAPPDATA 'MyXterm'
+# A user-data fixture and a saved credential, which nothing below may touch.
 New-Item -ItemType Directory -Force $appData | Out-Null
 $sessions = Join-Path $appData 'sessions.toml'
 Set-Content -Path $sessions -Value "# user data fixture`n[[session]]`nid = `"s-1`"`nname = `"kept`"`nhost = `"192.0.2.1`"`n"
@@ -114,8 +136,8 @@ try {
   if ($paths -notmatch ('(?m)^cache: ' + [regex]::Escape($localData) + '\r?$')) { Fail "cache is not $localData" }
   if ($paths -notmatch ('(?m)^exe: ' + [regex]::Escape($dir) + '\\myxterm\.exe')) { Fail 'the exe path is not the package file' }
 
-  Step 'app execution alias: --self-check --keep (helpers, data folders, Credential Manager, inside the package)'
-  $check = & $alias --self-check --keep | Out-String
+  Step 'app execution alias: --self-check --keep --registry-probe (helpers, data, Credential Manager, registry; inside the package)'
+  $check = & $alias --self-check --keep --registry-probe | Out-String
   $code = $LASTEXITCODE
   Write-Output $check
   if ($code -ne 0) { Fail "--self-check failed (exit $code)" }
@@ -135,11 +157,31 @@ try {
   if ($cred -notmatch [regex]::Escape($credTarget)) { Fail "$credTarget is not visible outside the package" }
   Write-Output "Credential Manager entry $credTarget is visible outside the package"
 
+  Step 'where the child process registry write landed (review MSIX_STORE R1 S-gate 1)'
+  $regOutside = Test-Path $regKey
+  Write-Output "$regKey visible outside the package: $regOutside"
+  if ($regVirtualization -eq 'disabled') {
+    if (-not $regOutside) { Fail 'a child of the packaged app wrote HKCU, but the real registry does not have it' }
+  } elseif ($regOutside) {
+    Write-Output 'registry write virtualization is on in the manifest, yet the write reached the real registry'
+  } else {
+    Write-Output '::warning::with registry write virtualization on, a child of the packaged app (like a shell in a tab) writes HKCU into the package-private hive'
+  }
+
   Step 'myxterm.exe runs by its full path from outside the package (as a system-OpenSSH ProxyCommand would)'
   $real = Join-Path $dir 'myxterm.exe'
   $out = & $real --version | Out-String
   Write-Output $out
   if ($LASTEXITCODE -ne 0 -or $out -notmatch [regex]::Escape($ExpectVersion)) { Fail "running $real directly failed: exit $LASTEXITCODE" }
+  $direct = & $real --paths | Out-String
+  Write-Output $direct
+  # Started by path, the process must still be the Store copy (identity, or the anchored path fallback).
+  if ($direct -notmatch '(?m)^store: yes') { Fail 'started by its full path, the packaged exe does not know it is the Store copy' }
+  if ($direct -match ('(?m)^package: ' + [regex]::Escape($pkg.PackageFullName))) {
+    Write-Output 'started by its full path: the process has the package identity'
+  } else {
+    Write-Output 'started by its full path: no package identity; the WindowsApps path fallback decided'
+  }
   $engine = Join-Path $dir 'myxterm-rdp-engine.exe'
   # CreateProcess, as OpenSSH and the app do (Start-Process asks for more access to the process than it needs).
   $psi = New-Object System.Diagnostics.ProcessStartInfo $engine
@@ -178,6 +220,7 @@ try {
   if (Test-Path $alias) { Fail "the alias $alias is left behind" }
   if (-not (Test-Path $sessions) -or (Get-FileHash $sessions).Hash -ne $before) { Fail 'uninstall touched the user data' }
   if (-not (Test-Path $realConfig)) { Fail 'uninstall removed data the app wrote to %APPDATA%\MyXterm' }
+  if ($regVirtualization -eq 'disabled' -and -not (Test-Path $regKey)) { Fail 'uninstall removed the HKCU key a child process wrote' }
   $cred = cmdkey /list:$credTarget | Out-String
   if ($cred -notmatch [regex]::Escape($credTarget)) { Fail 'uninstall removed the app''s Credential Manager entry' }
   $cred = cmdkey /list:MyXterm-msix-test | Out-String
@@ -191,6 +234,6 @@ try {
   }
   cmdkey /delete:MyXterm-msix-test | Out-Null
   cmdkey /delete:$credTarget | Out-Null
-  Remove-Item -Recurse -Force $appData, $localData -ErrorAction SilentlyContinue
+  Remove-Item -Recurse -Force $appData, $localData, $regKey -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue
 }

@@ -31,7 +31,7 @@ pub const PORTABLE_PASSWORDS: &str = "Saved passwords stay on this computer: the
 pub fn install_kind() -> &'static str {
     let l = myxterm_paths::layout();
     match (l.is_portable(), l.read_only().is_some()) {
-        (false, _) if l.package().is_some() => "Microsoft Store",
+        (false, _) if l.is_store_build() => "Microsoft Store",
         (false, _) => "Installed",
         (true, false) => "Portable",
         (true, true) => "Portable (read-only)",
@@ -40,7 +40,7 @@ pub fn install_kind() -> &'static str {
 
 /// The About page's Updates row: the Store build is updated by the Store (ADR-0012).
 pub fn updates_line() -> &'static str {
-    if myxterm_paths::layout().package().is_some() {
+    if myxterm_paths::is_store_build() {
         myxterm_update::target::STORE_UPDATES
     } else {
         "Arrive with the first public release: opt-in, signed, no tracking"

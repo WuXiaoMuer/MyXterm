@@ -53,7 +53,7 @@ fn probe_paths() -> Probe {
             .is_some_and(|d| d.join(target::PORTABLE_MARKER).is_file()),
         appimage: own_appimage(&exe),
         flatpak: Path::new("/.flatpak-info").exists(),
-        msix_package: myxterm_paths::layout().package().is_some(),
+        store_build: myxterm_paths::is_store_build(),
         dpkg_owns: Path::new("/var/lib/dpkg/info/myxterm.list").exists(),
         program_files: crate::platform::program_files(),
         writable: false,
@@ -81,7 +81,7 @@ pub fn probe() -> Probe {
         exe,
         appimage,
         flatpak: Path::new("/.flatpak-info").exists(),
-        msix_package: myxterm_paths::layout().package().is_some(),
+        store_build: myxterm_paths::is_store_build(),
         dpkg_owns: Path::new("/var/lib/dpkg/info/myxterm.list").exists(),
         program_files: crate::platform::program_files(),
     }
@@ -120,7 +120,7 @@ pub fn clean_exit() {
 pub fn early_start() -> Early {
     // The Store package is updated by the Store (ADR-0012): it keeps no swap journal and no probation record, and
     // it must not act on one left in the shared data folder by an MSI or zip copy of MyXterm.
-    if myxterm_paths::layout().package().is_some() {
+    if myxterm_paths::is_store_build() {
         return Early::Continue(None);
     }
     let Some(l) = layout() else {
@@ -1055,7 +1055,7 @@ fn job_allowed(job_path: &Path) -> Option<Layout> {
 /// `myxterm --apply-update <job.json>` (Windows): waits until the app has exited, runs the job, relaunches if
 /// asked. Every failure leaves a notice for the next start. Returns the exit code.
 pub fn helper_main(job_path: &Path) -> i32 {
-    if myxterm_paths::layout().package().is_some() {
+    if myxterm_paths::is_store_build() {
         return 2; // the Store package never replaces its own files (ADR-0012)
     }
     let Some(l) = job_allowed(job_path) else {
@@ -1112,7 +1112,7 @@ pub fn helper_main(job_path: &Path) -> i32 {
 /// with writes and deletes locked out, checks size and SHA-256 through that handle, runs
 /// `%SystemRoot%\System32\msiexec.exe /i` and keeps the handle until it finishes.
 pub fn msi_helper_main(args: &[std::ffi::OsString]) -> i32 {
-    if myxterm_paths::layout().package().is_some() {
+    if myxterm_paths::is_store_build() {
         return 2; // the Store package never runs an installer (ADR-0012)
     }
     let (Some(msi), Some(sha), Some(size), Some(exe)) =

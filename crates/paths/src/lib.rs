@@ -16,7 +16,11 @@
 //! read from or written to the profile directories above. The marker's contents are ignored. A `data/` folder on its
 //! own does **not** turn portable mode on: a stray folder next to an installed binary must never redirect its data.
 //!
-//! **Microsoft Store (MSIX)** (ADR-0012): always the installed layout above, whatever is next to the executable. The
+//! **Microsoft Store (MSIX)** (ADR-0012): [`Layout::is_store_build`] is the one answer to "is this the Store copy",
+//! used by every caller (portable marker, updater, About): Windows reports a package identity, or (should that
+//! answer ever be missing) the executable sits exactly at `%ProgramFiles%\WindowsApps\<package>\<exe>`, a folder only
+//! Windows' installer can write. Any other folder named `WindowsApps` (the per-user alias folder, `D:\Tools\WindowsApps`)
+//! is not the Store. The Store copy gets always the installed layout above, whatever is next to the executable. The
 //! package's folder is read-only and Microsoft-signed, so a marker can't be there by accident, and portable mode makes
 //! no sense for a Store install; a marker is ignored even if one appears. The package turns off MSIX's file-system
 //! write virtualization (`desktop6:FileSystemWriteVirtualization`), so `%APPDATA%\MyXterm` is the real per-user folder,
@@ -88,7 +92,7 @@ impl Probe<'static> {
             os: Os::current(),
             exe: std::env::current_exe().ok(),
             var: &|k| std::env::var_os(k),
-            package: myxterm_package_identity::current().map(|p| p.full_name.clone()),
+            package: myxterm_package_identity::current().map(|p| p.display_name().to_owned()),
         }
     }
 }
@@ -99,6 +103,7 @@ pub struct Layout {
     mode: Mode,
     read_only: Option<String>,
     package: Option<String>,
+    store: bool,
     home: Option<PathBuf>,
     config: Option<PathBuf>,
     logs: Option<PathBuf>,
@@ -117,12 +122,13 @@ impl Layout {
             Os::Mac | Os::Linux => var("HOME"),
         }
         .map(PathBuf::from);
-        // Inside a package the marker is never looked for (ADR-0012).
-        let exe_dir = p
-            .exe
-            .as_deref()
-            .and_then(Path::parent)
-            .filter(|_| p.package.is_none());
+        // The Store copy never looks for the marker (ADR-0012).
+        let store = p.package.is_some()
+            || (p.os == Os::Windows
+                && p.exe.as_deref().is_some_and(|exe| {
+                    var("ProgramFiles").is_some_and(|pf| in_store_folder(exe, Path::new(&pf)))
+                }));
+        let exe_dir = p.exe.as_deref().and_then(Path::parent).filter(|_| !store);
         if let Some(dir) = exe_dir.filter(|d| d.join(MARKER).is_file()) {
             let root = dir.join(DATA);
             let read_only = check_writable(&root).err().map(|e| {
@@ -134,6 +140,7 @@ impl Layout {
             return Layout {
                 read_only,
                 package: None,
+                store: false,
                 home,
                 config: Some(root.join("config")),
                 logs: Some(root.join("logs")),
@@ -170,6 +177,7 @@ impl Layout {
             mode: Mode::Installed,
             read_only: None,
             package: p.package.clone(),
+            store,
             logs: config.as_ref().map(|c| c.join("logs")),
             vault: config.as_ref().map(|c| c.join("vault")),
             known_hosts: None,
@@ -187,9 +195,17 @@ impl Layout {
         matches!(self.mode, Mode::Portable { .. })
     }
 
-    /// The Windows package (MSIX, Microsoft Store) this process runs from, by full name; `None` = not packaged.
+    /// The Windows package (MSIX, Microsoft Store) this process runs from, by full name; `None` = Windows reports
+    /// no package identity. For "is this the Store copy" ask [`Layout::is_store_build`].
     pub fn package(&self) -> Option<&str> {
         self.package.as_deref()
+    }
+
+    /// Whether this is the Microsoft Store copy (ADR-0012): the one predicate every caller uses (the portable marker
+    /// here, the updater, the update helpers, About). A package identity, or the exe exactly at
+    /// `%ProgramFiles%\WindowsApps\<package>\`.
+    pub fn is_store_build(&self) -> bool {
+        self.store
     }
 
     /// `<exe dir>/data` in portable mode.
@@ -250,7 +266,7 @@ impl Layout {
     /// One line for About and the status bar: "Portable: <data dir>" or "Installed".
     pub fn summary(&self) -> String {
         match (&self.mode, &self.read_only) {
-            (Mode::Installed, _) if self.package.is_some() => "Installed (Microsoft Store)".into(),
+            (Mode::Installed, _) if self.store => "Installed (Microsoft Store)".into(),
             (Mode::Installed, _) => "Installed".into(),
             (Mode::Portable { root }, None) => format!("Portable: {}", root.display()),
             (Mode::Portable { root }, Some(_)) => {
@@ -258,6 +274,30 @@ impl Layout {
             }
         }
     }
+}
+
+/// `exe` is `<program_files>\WindowsApps\<one folder>\<file>`, compared without case and with either separator (a
+/// string test, so every OS runs it). That folder is writable only by Windows' package installer; a folder that is
+/// merely named `WindowsApps` anywhere else is not the Store.
+pub fn in_store_folder(exe: &Path, program_files: &Path) -> bool {
+    let norm = |p: &Path| {
+        p.to_string_lossy()
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_lowercase()
+    };
+    let (exe, pf) = (norm(exe), norm(program_files));
+    if pf.is_empty() {
+        return false;
+    }
+    let Some(rest) = exe.strip_prefix(&format!("{pf}/windowsapps/")) else {
+        return false;
+    };
+    let mut parts = rest.split('/');
+    matches!(
+        (parts.next(), parts.next(), parts.next()),
+        (Some(pkg), Some(file), None) if !pkg.is_empty() && !file.is_empty() && pkg != "." && pkg != ".."
+    )
 }
 
 /// Creates `dir` if needed and proves a file can be created, written and removed in it. No fsync: this runs once
@@ -311,6 +351,11 @@ pub fn known_hosts_override() -> Option<PathBuf> {
 /// [`Layout::package`] of this process.
 pub fn package() -> Option<String> {
     layout().package().map(str::to_owned)
+}
+
+/// [`Layout::is_store_build`] of this process.
+pub fn is_store_build() -> bool {
+    layout().is_store_build()
 }
 
 /// [`Layout::is_portable`] of this process.
@@ -581,6 +626,7 @@ mod tests {
             assert_eq!(l.read_only(), None);
             assert_eq!(l.known_hosts(), None, "OpenSSH's own file, as installed");
             assert_eq!(l.package(), Some(full));
+            assert!(l.is_store_build());
             assert_eq!(l.summary(), "Installed (Microsoft Store)");
             assert!(
                 !l.config_dir().is_some_and(|c| c.starts_with(dir)),
@@ -593,6 +639,74 @@ mod tests {
         let unpackaged = resolve(Os::current(), Some(&exe), &vars);
         assert!(unpackaged.is_portable());
         assert_eq!(unpackaged.package(), None);
+        assert!(!unpackaged.is_store_build());
+    }
+
+    /// Review MSIX_STORE R1 M2: the path fallback is anchored to `%ProgramFiles%\WindowsApps\<package>\`.
+    #[test]
+    fn only_the_program_files_windowsapps_folder_is_the_store() {
+        let pf = Path::new(r"C:\Program Files");
+        let yes = |s: &str| in_store_folder(Path::new(s), pf);
+        assert!(yes(
+            r"C:\Program Files\WindowsApps\X.MyXterm_1.0.0.0_x64__ab\myxterm.exe"
+        ));
+        assert!(yes(
+            r"c:/program files/windowsapps/x.myxterm_1.0.0.0_x64__ab/MYXTERM.EXE"
+        ));
+        assert!(in_store_folder(
+            Path::new(r"C:\Program Files\WindowsApps\P\myxterm.exe"),
+            Path::new(r"C:\Program Files\")
+        ));
+        for no in [
+            r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\myxterm.exe",
+            r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\MyXterm\myxterm.exe",
+            r"D:\Tools\WindowsApps\myxterm\myxterm.exe",
+            r"C:\Program Files\WindowsApps\myxterm.exe",
+            r"C:\Program Files\WindowsApps\P\sub\myxterm.exe",
+            r"C:\Program Files\WindowsApps\..\myxterm.exe",
+            r"C:\Program Files\MyXterm\myxterm.exe",
+            r"C:\Program Files (x86)\WindowsApps\P\myxterm.exe",
+            r"E:\C:\Program Files\WindowsApps\P\myxterm.exe",
+        ] {
+            assert!(!yes(no), "{no}");
+        }
+        assert!(!in_store_folder(
+            Path::new(r"C:\Program Files\WindowsApps\P\myxterm.exe"),
+            Path::new("")
+        ));
+    }
+
+    /// The fallback in the resolver: Windows only, from `ProgramFiles`; a portable zip under some other `WindowsApps`
+    /// folder stays portable and is not the Store.
+    #[test]
+    fn a_zip_in_a_folder_named_windowsapps_is_not_the_store() {
+        // `<tmp>/Tools/WindowsApps/myxterm/<exe>` with `ProgramFiles` = `<tmp>`: a WindowsApps folder, but not the one
+        // under Program Files.
+        let (t, exe) = folder("Tools/WindowsApps/myxterm", true);
+        let root = t.path().to_string_lossy().into_owned();
+        let vars = env(&[("ProgramFiles", root.as_str()), ("USERPROFILE", "/u")]);
+        let l = resolve(Os::Windows, Some(&exe), &vars);
+        assert!(!l.is_store_build());
+        assert!(l.is_portable(), "the marker still counts");
+        // With `ProgramFiles` pointing at the folder that holds `WindowsApps`, the same shape is the Store.
+        let (_t2, exe2) = folder("PF/WindowsApps/Pkg_1.0.0.0_x64__ab", true);
+        let pf2 = exe2
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .expect("pf")
+            .to_string_lossy()
+            .into_owned();
+        let vars2 = env(&[("ProgramFiles", pf2.as_str()), ("USERPROFILE", "/u")]);
+        let s = resolve(Os::Windows, Some(&exe2), &vars2);
+        assert!(s.is_store_build());
+        assert!(
+            !s.is_portable(),
+            "the marker is ignored in the Store folder"
+        );
+        assert_eq!(s.package(), None, "no identity: the path alone decided");
+        // Not on other OSes.
+        assert!(!resolve(Os::Linux, Some(&exe2), &vars2).is_store_build());
     }
 
     #[test]

@@ -117,8 +117,9 @@ pub struct Probe {
     pub appimage: Option<PathBuf>,
     /// `/.flatpak-info` exists.
     pub flatpak: bool,
-    /// Windows says this process runs from an installed package (`myxterm-package-identity`).
-    pub msix_package: bool,
+    /// This is the Microsoft Store copy: `myxterm_paths::is_store_build()`, the one predicate every caller uses
+    /// (package identity, or the exe exactly under `%ProgramFiles%\WindowsApps\<package>\`; ADR-0012).
+    pub store_build: bool,
     /// dpkg's database lists the `myxterm` package (`/var/lib/dpkg/info/myxterm.list`).
     pub dpkg_owns: bool,
     /// `%ProgramFiles%` and friends.
@@ -132,9 +133,9 @@ pub struct Probe {
 /// The install kind from the marker (when set) or the probe.
 pub fn detect(os: Os, marker: Option<&str>, p: &Probe) -> InstallKind {
     let exe = p.exe.to_string_lossy().replace('\\', "/");
-    // First, whatever else is true: a packaged copy must never download an MSI or replace files (ADR-0012). The
-    // package identity is the OS's answer; the WindowsApps path is the belt to its braces, should the answer be lost.
-    if os == Os::Windows && (p.msix_package || in_windows_apps(&exe)) {
+    // First, whatever else is true: the Store copy must never download an MSI or replace files (ADR-0012). Whether
+    // this is the Store copy is decided in one place (`myxterm_paths::is_store_build`), never here from the path.
+    if os == Os::Windows && p.store_build {
         return InstallKind::MicrosoftStore;
     }
     let dev = ["/target/debug/", "/target/fast/", "/target/release/"]
@@ -193,12 +194,6 @@ pub fn detect(os: Os, marker: Option<&str>, p: &Probe) -> InstallKind {
             }
         }
     }
-}
-
-/// `C:/Program Files/WindowsApps/<package>/…` (where Windows installs packages) or the per-user execution-alias
-/// folder `…/Microsoft/WindowsApps/…`; `exe` uses `/` separators. Compared without case, like Windows paths.
-fn in_windows_apps(exe: &str) -> bool {
-    exe.to_ascii_lowercase().contains("/windowsapps/")
 }
 
 /// `$APPIMAGE` is inherited by every child process, so a MyXterm started from another AppImage application sees
@@ -425,17 +420,18 @@ mod tests {
     fn the_store_package_is_never_updated_by_the_app() {
         let pf = vec![PathBuf::from("C:/Program Files")];
         let store = "C:/Program Files/WindowsApps/Example.MyXterm_1.2.0.0_x64__abc/myxterm.exe";
-        let by_path = Probe {
+        let flagged = Probe {
+            store_build: true,
             program_files: pf.clone(),
             writable: false,
             ..probe(store)
         };
         assert_eq!(
-            detect(Os::Windows, None, &by_path),
+            detect(Os::Windows, None, &flagged),
             InstallKind::MicrosoftStore
         );
         let by_identity = Probe {
-            msix_package: true,
+            store_build: true,
             portable_marker: true,
             program_files: pf.clone(),
             ..probe("C:/Program Files/MyXterm/myxterm.exe")
@@ -449,14 +445,24 @@ mod tests {
             InstallKind::MicrosoftStore,
             "the package identity beats the compile-time marker"
         );
-        let alias = Probe {
-            program_files: pf,
-            ..probe("C:/Users/me/AppData/Local/Microsoft/WINDOWSAPPS/myxterm.exe")
-        };
-        assert_eq!(
-            detect(Os::Windows, None, &alias),
-            InstallKind::MicrosoftStore
-        );
+        // Review R1 M2: a path alone decides nothing here. A zip in the per-user alias folder or in any folder named
+        // WindowsApps is a zip (it gets updates); the paths crate's predicate is tested for the real Store folder.
+        for zip in [
+            "C:/Users/me/AppData/Local/Microsoft/WindowsApps/myxterm.exe",
+            "D:/Tools/WindowsApps/myxterm/myxterm.exe",
+        ] {
+            let p = Probe {
+                program_files: pf.clone(),
+                ..probe(zip)
+            };
+            assert!(
+                matches!(
+                    detect(Os::Windows, None, &p),
+                    InstallKind::WindowsZip { .. }
+                ),
+                "{zip}"
+            );
+        }
         let m = method(&InstallKind::MicrosoftStore, None);
         assert_eq!(m, Method::Managed(STORE_UPDATES));
         assert!(!m.downloads());

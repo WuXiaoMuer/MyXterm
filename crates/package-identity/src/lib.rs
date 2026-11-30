@@ -10,6 +10,12 @@
 //!
 //! macOS, Linux and an unpackaged Windows process: [`current`] is `None`.
 //!
+//! **Fail-closed** (review MSIX_STORE R1): only Windows' explicit answer "no package" (`APPMODEL_ERROR_NO_PACKAGE`)
+//! means unpackaged. Any other answer to the first call, a failure of a later call, or a name that isn't valid Unicode
+//! still means "packaged", with the parts that could not be read left empty. Wrongly assuming a package only turns the
+//! self-updater off and the portable marker off; wrongly assuming none could let a Store copy run the MSI updater over
+//! the shared data folder.
+//!
 //! This crate exists so that the `unsafe` these OS calls need lives in one small reviewed file and the rest of the
 //! app stays `#![forbid(unsafe_code)]` (the same arrangement as `myxterm-kbd-probe`). It reads state only.
 
@@ -21,12 +27,43 @@ use std::sync::OnceLock;
 /// The package this process runs from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
-    /// `<Name>_<Version>_<Arch>_<ResourceId>_<PublisherId>`, e.g. `Example.MyXterm_0.5.0.0_x64__1a2b3c4d5e6f7`.
-    pub full_name: String,
+    /// `<Name>_<Version>_<Arch>_<ResourceId>_<PublisherId>`, e.g. `Example.MyXterm_0.5.0.0_x64__1a2b3c4d5e6f7`;
+    /// `None` when it could not be read (the process is packaged all the same).
+    pub full_name: Option<String>,
     /// `<Name>_<PublisherId>`: names the per-package folder under `%LOCALAPPDATA%\Packages`.
-    pub family_name: String,
+    pub family_name: Option<String>,
     /// Where Windows installed the package's files (`C:\Program Files\WindowsApps\<full name>`); read-only.
-    pub install_dir: PathBuf,
+    pub install_dir: Option<PathBuf>,
+}
+
+impl Package {
+    /// The full name, or a placeholder that says it could not be read.
+    pub fn display_name(&self) -> &str {
+        self.full_name
+            .as_deref()
+            .unwrap_or("(package name unreadable)")
+    }
+}
+
+/// What the length query of `GetCurrentPackageFullName` says about this process (pure, so it is tested everywhere).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// `APPMODEL_ERROR_NO_PACKAGE`: Windows says there is no package.
+    NoPackage,
+    /// Anything else: packaged (the name may or may not be readable). Fail-closed.
+    Packaged,
+}
+
+/// `APPMODEL_ERROR_NO_PACKAGE` (winerror.h).
+pub const APPMODEL_ERROR_NO_PACKAGE: i32 = 15700;
+
+/// The answer for the return code of the length query.
+pub fn classify(code: i32) -> Answer {
+    if code == APPMODEL_ERROR_NO_PACKAGE {
+        Answer::NoPackage
+    } else {
+        Answer::Packaged
+    }
 }
 
 /// This process's package, asked once and fixed for the life of the process.
@@ -55,7 +92,7 @@ fn until_nul(buf: &[u16]) -> &[u16] {
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod imp {
-    use super::{MAX_UNITS, Package, until_nul};
+    use super::{Answer, MAX_UNITS, Package, classify, until_nul};
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
     use std::path::PathBuf;
@@ -73,13 +110,19 @@ mod imp {
 
     type Query = unsafe extern "system" fn(*mut u32, *mut u16) -> i32;
 
-    /// The two-call pattern of these functions: ask for the length, then fill a buffer of that length. Any other
-    /// answer (`APPMODEL_ERROR_NO_PACKAGE` = 15700 for an unpackaged process) is `None`.
-    fn text(f: Query) -> Option<OsString> {
+    /// The length query alone: its return code.
+    fn length(f: Query) -> (i32, u32) {
         let mut len: u32 = 0;
         // SAFETY: a zero length with a null buffer is the documented way to ask for the length; nothing is written
         // through the null pointer.
         let r = unsafe { f(&mut len, std::ptr::null_mut()) };
+        (r, len)
+    }
+
+    /// The two-call pattern of these functions: ask for the length, then fill a buffer of that length. `None` for
+    /// any failure.
+    fn text(f: Query) -> Option<OsString> {
+        let (r, mut len) = length(f);
         if r != ERROR_INSUFFICIENT_BUFFER || len == 0 || len > MAX_UNITS {
             return None;
         }
@@ -96,13 +139,14 @@ mod imp {
     }
 
     pub fn query() -> Option<Package> {
-        let full_name = text(GetCurrentPackageFullName)?.into_string().ok()?;
-        let family_name = text(GetCurrentPackageFamilyName)?.into_string().ok()?;
-        let install_dir = PathBuf::from(text(GetCurrentPackagePath)?);
+        let (code, _) = length(GetCurrentPackageFullName);
+        if classify(code) == Answer::NoPackage {
+            return None;
+        }
         Some(Package {
-            full_name,
-            family_name,
-            install_dir,
+            full_name: text(GetCurrentPackageFullName).and_then(|s| s.into_string().ok()),
+            family_name: text(GetCurrentPackageFamilyName).and_then(|s| s.into_string().ok()),
+            install_dir: text(GetCurrentPackagePath).map(PathBuf::from),
         })
     }
 }
@@ -119,6 +163,25 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_explicit_no_package_answer_means_unpackaged() {
+        assert_eq!(classify(15700), Answer::NoPackage);
+        assert_eq!(
+            classify(122),
+            Answer::Packaged,
+            "ERROR_INSUFFICIENT_BUFFER: a name exists"
+        );
+        for other in [0, 5, 87, 15701, -1] {
+            assert_eq!(classify(other), Answer::Packaged, "{other}: fail-closed");
+        }
+        let unreadable = Package {
+            full_name: None,
+            family_name: None,
+            install_dir: None,
+        };
+        assert_eq!(unreadable.display_name(), "(package name unreadable)");
+    }
 
     #[test]
     fn text_ends_at_the_first_nul() {

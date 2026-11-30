@@ -43,6 +43,10 @@ $display = [string]$id.PublisherDisplayName
 if ($name -notmatch '^[A-Za-z0-9.-]{3,50}$') { Fail "IdentityName '$name' must be 3-50 of A-Z a-z 0-9 . -" }
 if ($publisher -notmatch '^CN=[^"<>&]{1,8000}$') { Fail "Publisher '$publisher' must be the CN=... string from Partner Center" }
 if ($display -notmatch '^[^"<>&]{1,256}$') { Fail "PublisherDisplayName '$display' is empty or has < > & or quotes" }
+# Identity values come from docs/PROJECT_INFO.md (CLAUDE.md §1): the display name must be its developer.
+$info = Get-Content -Raw (Join-Path $repo 'docs\PROJECT_INFO.md')
+if ($info -notmatch '(?m)^\| Developer / author \| \*\*([^*]+)\*\*') { Fail 'docs/PROJECT_INFO.md has no "Developer / author" row' }
+if ($display -ne $Matches[1]) { Fail "PublisherDisplayName '$display' differs from docs/PROJECT_INFO.md's developer '$($Matches[1])': change both together" }
 if ("$name $publisher" -match 'PLACEHOLDER') {
   Write-Output "::warning::packaging/msix/store-identity.json still has PLACEHOLDER values: this .msix installs for testing, but Partner Center will reject it. Fill in the identity from Partner Center (docs/release/MICROSOFT_STORE.md)."
 }
