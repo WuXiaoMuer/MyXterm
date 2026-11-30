@@ -81,6 +81,10 @@ mirror configured + unreachable → no public fallback · redirect outside allow
    through an unelevated swap helper after exit.
 3. **Previews**: pre-release builds do check, against the pre-release channel only if the user turns on "Include preview
    builds" (default off: stable only). While only previews exist, the switch says so.
+   The automatic `preview-<short sha>` pre-releases that every push to `main` publishes (release-build.yml, job
+   `publish-preview`) carry no `latest.json` and no signature, so no client is ever offered one, previews switch on
+   or off: stable clients read only `releases/latest` (never a pre-release), the preview lookup takes only a release
+   with both `latest.json` and `latest.json.minisig`, and update-sign.yml signs `v*` tags only.
 
 ### Implementation decisions (maintainer, 2026-11-28)
 - **One check = two small GETs** (`latest.json`, then its detached `latest.json.minisig`, same source, each capped:
