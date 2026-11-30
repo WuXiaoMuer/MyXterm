@@ -316,7 +316,7 @@ acceptance = '''
 Regression requirements: REG-004, REG-037
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, close / close others / close right through the close guard), strip menu (new terminal / session / connect), middle-click close; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, reorder, move to window (single window), Disconnect"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, disconnect keeping the tab with a confirmation naming what shares the connection, close / close others / left / right through the close guard), strip menu (new terminal / session / connect), middle-click close; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, reorder, move to window (single window)"
 
 [[feature]]
 id = "TERM-004"
