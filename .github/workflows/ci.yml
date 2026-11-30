@@ -43,7 +43,8 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             pkg-config mold \
             libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
-            libfontconfig-dev libfreetype-dev
+            libfontconfig-dev libfreetype-dev \
+            lrzsz
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - name: Commit id for the About screen
@@ -59,6 +60,10 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo nextest run --workspace --locked --no-fail-fast
+      # XFER-101: the 50 MiB and 200-file ZMODEM cases against the real lrzsz (installed above); kept out of
+      # developer machines' default test run.
+      - name: ZMODEM against lrzsz, large cases
+        run: MYXTERM_LRZSZ_BIG=1 cargo nextest run -p myxterm-zmodem --locked --no-fail-fast --test lrzsz
       - name: Status page is current
         run: cargo xtask status --check
       # The RDP engine helper is its own workspace (IronRDP's lockfile can't share the app's): same gate.

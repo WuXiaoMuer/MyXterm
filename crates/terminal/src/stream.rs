@@ -108,6 +108,11 @@ impl Handle {
         }
     }
 
+    /// The writer queue, for protocol bytes ([`crate::RawWriter`]).
+    pub(crate) fn sender(&self) -> SyncSender<Out> {
+        self.tx.clone()
+    }
+
     pub(crate) fn resize(&self, size: Size) {
         *self.shared.size.lock().unwrap_or_else(|e| e.into_inner()) = size;
         self.shared.resize_pending.store(true, Ordering::Release);
@@ -157,6 +162,7 @@ impl Handle {
 }
 
 /// Starts the reader thread (which connects, then starts the writer). Returns the session's handle.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn start(
     spec: StreamSpec,
     term: Arc<FairMutex<Term<Listener>>>,
@@ -165,6 +171,7 @@ pub(crate) fn start(
     tx: SyncSender<Out>,
     rx: Receiver<Out>,
     tee: crate::tee::TeeReader,
+    filter: crate::filter::FilterReader,
 ) -> io::Result<Handle> {
     let shared = Arc::new(Shared {
         closed: AtomicBool::new(false),
@@ -177,7 +184,7 @@ pub(crate) fn start(
     let reader_shared = shared.clone();
     std::thread::Builder::new()
         .name("myxterm-stream-read".into())
-        .spawn(move || reader(spec, term, listener, reader_shared, rx, tee))?;
+        .spawn(move || reader(spec, term, listener, reader_shared, rx, tee, filter))?;
     Ok(Handle { tx, shared })
 }
 
@@ -219,6 +226,7 @@ fn reader(
     shared: Arc<Shared>,
     rx: Receiver<Out>,
     mut tee: crate::tee::TeeReader,
+    mut filter: crate::filter::FilterReader,
 ) {
     let mut parser: Processor<StdSyncHandler> = Processor::new();
     if let Some(msg) = &spec.connecting {
@@ -276,14 +284,18 @@ fn reader(
         match reader.read(&mut buf) {
             Ok(0) => break Some("closed by the remote end".to_string()),
             Ok(n) => {
-                // The output tee (session logging) sees exactly what the parser gets, before it.
-                tee.observe(&buf[..n]);
-                let mut t = term.lock();
-                parser.advance(&mut *t, &buf[..n]);
-                drop(t);
-                // Unless every byte went into an open synchronized update, the screen changed.
-                if parser.sync_bytes_count() < n {
-                    listener.send_event(Event::Wakeup);
+                // An in-band transfer (ZMODEM) takes its bytes out first; the output tee (session logging) sees
+                // exactly what the parser gets, before it.
+                let keep = filter.filter(&mut buf[..n]);
+                if keep > 0 {
+                    tee.observe(&buf[..keep]);
+                    let mut t = term.lock();
+                    parser.advance(&mut *t, &buf[..keep]);
+                    drop(t);
+                    // Unless every byte went into an open synchronized update, the screen changed.
+                    if parser.sync_bytes_count() < keep {
+                        listener.send_event(Event::Wakeup);
+                    }
                 }
             }
             Err(e)

@@ -9,12 +9,14 @@
 // The PTY tap's one unsafe forwarding lives in its own crate (`myxterm-pty-tap`), so this crate forbids unsafe.
 #![forbid(unsafe_code)]
 
+mod filter;
 mod osc7;
 mod palette;
 mod search;
 mod stream;
 mod tee;
 
+pub use filter::{OutputFilter, RawWriter};
 pub use osc7::{
     CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
     same_host,
@@ -121,6 +123,8 @@ struct Listener {
     exit: Arc<Mutex<Option<String>>>,
     /// While set, the terminal's own replies are dropped too ([`Session::input_lock`]).
     input_lock: InputLock,
+    /// While a protocol owns the wire (ZMODEM), the terminal's own replies are dropped too.
+    gate: Arc<filter::WireGate>,
 }
 
 /// "exit code N" or "killed by signal N" for a child's exit status.
@@ -156,7 +160,7 @@ impl EventListener for Listener {
             }
             Event::Exit => (self.notify)(Notice::Exited),
             // Replies the terminal must send back to the application (DSR, DA, …).
-            Event::PtyWrite(_) if tee::locked(&self.input_lock) => {}
+            Event::PtyWrite(t) if tee::locked(&self.input_lock) || self.gate.blocks(t.len()) => {}
             Event::PtyWrite(text) => match self.sender.get() {
                 Some(ReplySink::Pty(s)) => {
                     let _ = s.send(Msg::Input(Cow::Owned(text.into_bytes())));
@@ -219,18 +223,25 @@ pub struct Snapshot {
     pub alt_screen: bool,
 }
 
-/// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging).
+/// Feeds the PTY tap's chunks to the output filter (in-band transfers), then what it leaves for the parser to the
+/// output tee (session logging) and the OSC 7 watcher.
 #[cfg(unix)]
 struct PtyObserver {
+    filter: filter::FilterReader,
     osc7: Osc7Watcher,
     tee: tee::TeeReader,
 }
 
 #[cfg(unix)]
 impl myxterm_pty_tap::Observer for PtyObserver {
-    fn observe(&mut self, bytes: &[u8]) {
-        self.tee.observe(bytes);
-        self.osc7.observe(bytes);
+    fn observe(&mut self, bytes: &mut [u8]) -> usize {
+        let keep = self.filter.filter(bytes);
+        let rest = &bytes[..keep];
+        if !rest.is_empty() {
+            self.tee.observe(rest);
+            self.osc7.observe(rest);
+        }
+        keep
     }
 }
 
@@ -268,6 +279,9 @@ pub struct Session {
     /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
     tee: Option<Arc<tee::Tee>>,
     input_lock: InputLock,
+    /// Output filter mailbox (in-band transfers, XFER-101); `None` where output can't be filtered (Windows PTY).
+    filter: Option<Arc<filter::FilterSlot>>,
+    gate: Arc<filter::WireGate>,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -299,6 +313,7 @@ impl Session {
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
+        let gate = Arc::new(filter::WireGate::default());
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
@@ -306,6 +321,7 @@ impl Session {
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
+            gate: gate.clone(),
         };
 
         let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
@@ -343,10 +359,13 @@ impl Session {
         #[cfg(unix)]
         let tee = Arc::new(tee::Tee::default());
         #[cfg(unix)]
+        let filter_slot = Arc::new(filter::FilterSlot::default());
+        #[cfg(unix)]
         let pty = {
             let notify = listener.notify.clone();
             let watcher = Osc7Watcher::new(cwd.clone(), Arc::new(move || notify(Notice::Cwd)));
             let observer = PtyObserver {
+                filter: filter::FilterReader::new(filter_slot.clone()),
                 osc7: watcher,
                 tee: tee::TeeReader::new(tee.clone()),
             };
@@ -354,9 +373,9 @@ impl Session {
         };
         // Windows: the ConPTY reader can't be wrapped (see myxterm-pty-tap), so its output can't be observed yet.
         #[cfg(unix)]
-        let tee = Some(tee);
+        let (tee, filter_slot) = (Some(tee), Some(filter_slot));
         #[cfg(not(unix))]
-        let tee = None;
+        let (tee, filter_slot) = (None, None);
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
@@ -372,6 +391,8 @@ impl Session {
             exit,
             tee,
             input_lock,
+            filter: filter_slot,
+            gate,
         })
     }
 
@@ -399,6 +420,7 @@ impl Session {
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
+        let gate = Arc::new(filter::WireGate::default());
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
@@ -406,6 +428,7 @@ impl Session {
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
+            gate: gate.clone(),
         };
         let config = Config {
             scrolling_history: SCROLLBACK_LINES,
@@ -418,7 +441,18 @@ impl Session {
         let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
         let tee = Arc::new(tee::Tee::default());
         let reader_tee = tee::TeeReader::new(tee.clone());
-        let handle = stream::start(spec, term.clone(), listener, size, tx, rx, reader_tee)?;
+        let filter_slot = Arc::new(filter::FilterSlot::default());
+        let reader_filter = filter::FilterReader::new(filter_slot.clone());
+        let handle = stream::start(
+            spec,
+            term.clone(),
+            listener,
+            size,
+            tx,
+            rx,
+            reader_tee,
+            reader_filter,
+        )?;
         Ok(Session {
             term,
             io: Io::Stream(handle),
@@ -430,6 +464,8 @@ impl Session {
             exit,
             tee: Some(tee),
             input_lock,
+            filter: Some(filter_slot),
+            gate,
         })
     }
 
@@ -438,12 +474,55 @@ impl Session {
         if tee::locked(&self.input_lock) {
             return;
         }
+        let bytes = bytes.into();
+        if self.gate.blocks(bytes.len()) {
+            return;
+        }
         match &self.io {
             Io::Pty { sender, .. } => {
-                let _ = sender.send(Msg::Input(bytes.into()));
+                let _ = sender.send(Msg::Input(bytes));
             }
-            Io::Stream(h) => h.write(bytes.into()),
+            Io::Stream(h) => h.write(bytes),
         }
+    }
+
+    /// Installs (or with `None` removes) the filter in front of the parser (in-band file transfers, XFER-101). Applies
+    /// from the next received chunk; never waits for the I/O thread. `Unsupported` where output can't be filtered
+    /// (local shells on Windows).
+    pub fn set_output_filter(&self, filter: Option<Box<dyn OutputFilter>>) -> std::io::Result<()> {
+        match &self.filter {
+            Some(f) => {
+                f.set(filter);
+                Ok(())
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "output of local shells can't be filtered on this platform yet",
+            )),
+        }
+    }
+
+    /// Whether [`Session::set_output_filter`] works for this session.
+    pub fn can_filter_output(&self) -> bool {
+        self.filter.is_some()
+    }
+
+    /// A writer for protocol bytes that bypasses [`RawWriter::own_wire`] (but not the input lock).
+    pub fn raw_writer(&self) -> RawWriter {
+        let sink = match &self.io {
+            Io::Pty { sender, .. } => filter::RawSink::Pty(sender.clone()),
+            Io::Stream(h) => filter::RawSink::Stream(h.sender()),
+        };
+        RawWriter {
+            sink: Arc::new(sink),
+            gate: self.gate.clone(),
+            input_lock: self.input_lock.clone(),
+        }
+    }
+
+    /// Bytes of input dropped because a protocol owned the wire.
+    pub fn dropped_while_transferring(&self) -> u64 {
+        self.gate.dropped()
     }
 
     /// Installs (or with `None` removes) the observer of received output (session logging, TERM-014). It sees each
@@ -486,6 +565,12 @@ impl Session {
     /// Sends a serial BREAK of `duration` after any input already queued. Returns at once; fails on PTY sessions,
     /// on transports without BREAK (reported when the writer runs it) and when the session is closed.
     pub fn send_break(&self, duration: Duration) -> std::io::Result<()> {
+        if self.gate.blocks(0) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::ResourceBusy,
+                "a file transfer is using the connection",
+            ));
+        }
         match &self.io {
             Io::Pty { .. } => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,

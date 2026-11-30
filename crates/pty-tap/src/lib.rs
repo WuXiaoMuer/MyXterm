@@ -3,8 +3,9 @@
 //! `alacritty_terminal` 0.26 ignores OSC 7 and exposes no hook for it, and its `EventLoop` is generic only over the
 //! PTY. So the loop gets [`TapPty`] instead of the bare PTY: its reader reads from a duplicate of the PTY descriptor
 //! (same open file description, so the same non-blocking flag and readiness) and hands each chunk to the observer
-//! before returning it. Polling, writing, resizing and child events go to the real PTY unchanged; bytes are never
-//! altered. Unix only: on Windows the ConPTY reader can't be duplicated.
+//! before returning it. Polling, writing, resizing and child events go to the real PTY unchanged; bytes reach the
+//! parser unchanged unless the observer takes some out (in-band file transfers). Unix only: on Windows the ConPTY
+//! reader can't be duplicated.
 //!
 //! This crate exists so that the one `unsafe` item it needs, forwarding alacritty's `unsafe fn register`, lives in
 //! ~100 reviewed lines and `myxterm-terminal` stays `#![forbid(unsafe_code)]` (design review PTY_TAP_AND_FILES_R1,
@@ -25,8 +26,11 @@ mod unix {
     ///
     /// Contract: runs on the PTY thread, possibly while alacritty holds the terminal lock. It must be cheap, must not
     /// block, must not allocate per byte, and must never lock the terminal.
+    ///
+    /// It may rewrite the chunk in place (an in-band file transfer takes its protocol bytes out) and returns how many
+    /// leading bytes of it the parser gets; returning `bytes.len()` passes the chunk unchanged.
     pub trait Observer: Send + 'static {
-        fn observe(&mut self, bytes: &[u8]);
+        fn observe(&mut self, bytes: &mut [u8]) -> usize;
     }
 
     pub struct TapReader<O> {
@@ -38,8 +42,18 @@ mod unix {
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             // Errors (EAGAIN, Linux EIO at hang-up) pass through untouched, before the observer sees anything.
             let n = self.file.read(buf)?;
-            self.observer.observe(&buf[..n]);
-            Ok(n)
+            if n == 0 {
+                return Ok(0);
+            }
+            let keep = self.observer.observe(&mut buf[..n]).min(n);
+            if keep == 0 {
+                // The observer took the whole chunk. `Ok(0)` would mean end of file, and reading on here would keep
+                // alacritty's loop (and the terminal lease it holds) busy for as long as the remote keeps sending,
+                // with no chance to write our replies or a cancel. "Would block" hands control back to the loop;
+                // its poller is level-triggered, so pending data wakes it again at once.
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+            Ok(keep)
         }
     }
 
