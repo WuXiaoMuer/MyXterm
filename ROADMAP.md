@@ -2,7 +2,7 @@
 
 Tiers come from `docs/design/UI_SPEC.md` §8. Nothing is released yet; dates are not promised. Every tier is free.
 
-## Where we are (2026-11-29)
+## Where we are (2026-11-30)
 The public version of this summary is [myxterm.org/roadmap](https://myxterm.org/roadmap); statuses come from
 `docs/features.toml` (nothing is `verified` yet; most shipped items are `partial`).
 
@@ -11,20 +11,25 @@ OpenSSH or the built-in engine (password, MFA, keys, agent, ProxyJump, changed h
 bound to the tab's connection, two-panel Commander, SHA-256-verified transfers; 10k-session store; imports from
 MobaXterm (SSH), PuTTY, SecureCRT, OpenSSH config; secrets in the OS keychain or 1Password/Bitwarden/KeePassXC; tunnels,
 serial, Telnet, mosh; RDP/VNC in the system client and an experimental RDP tab; themes incl. high contrast, command
-palette, network toolbox, consented update checks, portable mode. Landed today: ML-KEM key exchange first (SSH-106),
-guarded OSC 52 clipboard, Cmd/Ctrl-click on web addresses, small UI fixes (`rdp://` in Connect). Merged later the same
-day (partial, in the next preview build): SOCKS5/HTTP CONNECT/ProxyCommand proxies, also in front of jump hosts
-(SSH-010, #38); Run on N hosts with preview, canary, PROD ticks, audit record and TSV/JSON export (AUTO-002, #40); SCP
-fallback for devices without SFTP, single files with SHA-256 checks (SFTP-002, #41).
+palette, network toolbox, consented update checks, portable mode. Landed 2026-11-29: ML-KEM key exchange first
+(SSH-106), guarded OSC 52 clipboard, Cmd/Ctrl-click on web addresses, `rdp://` in Connect; SOCKS5/HTTP
+CONNECT/ProxyCommand proxies (SSH-010, #38); Run on N hosts with preview, canary, PROD ticks, audit record and TSV/JSON
+export (AUTO-002, #40); SCP fallback for devices without SFTP (SFTP-002, #41). Builds (2026-11-30): an unsigned preview
+pre-release after every merge to `main`, all-or-nothing (#56); Windows release builds link the C runtime statically
+again (#48); the macOS bundle is ad-hoc signed as a whole (#54); Microsoft Store MSIX built, identity reserved, not
+submitted yet (APP-102, #44, #45). Merged 2026-11-30 (partial, in the next preview build): X11 forwarding in both
+engines, untrusted by default, and X server detection (SSH-018, PROTO-005, #50); SSH keys tab with key list,
+generation, agent, known-hosts removal and deploy public key (SSH-014, SSH-111, #51, #52); SFTP slow-link timeouts,
+prompt cancel and 64-deep upload pipelining, with an SFTP scale harness and CI job (SFTP-001, XFER-002, #55).
 
 **In review:** RDP tab TLS without NLA, graphics pipeline, GNOME servers, Linux packages with the RDP helper and a
 glibc 2.34 baseline (#28); RDP copy and paste of text and files (`feature/rdp-clipboard`); remembered passwords (#25);
-resizable splits (#4).
+resizable splits (#4); OSC 8 and OSC 133 (TERM-008, TERM-010, #53); tab menu (#57);
+per-session logging settings (TERM-014, #58); ZMODEM (XFER-101, #60).
 
-**Next (P0, not started):** workspaces (WS-001); X11 forwarding and X server detection (SSH-018, PROTO-005); key
-manager and key generation (SSH-014, SSH-111); FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk
+**Next (P0, not started):** workspaces (WS-001); FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk
 edit, CSV import/export, backups (SESS-007, APP-104); full MobaXterm import incl. passwords with consent (VAULT-103);
-OSC 8 and OSC 133 (TERM-008, TERM-010); screen-reader support (TERM-013); reproducible performance numbers (BENCH-001).
+screen-reader support (TERM-013); reproducible performance numbers (BENCH-001).
 
 **Later (P1/P2):** CLI launcher, output triggers, scripting (API-101, AUTO-101); containers and Kubernetes
 (PROTO-104); editor and diff (EDIT-001, EDIT-002); TFTP server and port scanner (SRV-001, TOOL-101); sync through

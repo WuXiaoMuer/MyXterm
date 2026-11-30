@@ -400,7 +400,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 | Host keys | Validated at first connection; fingerprint shown on change. [changelog v10.4, v22.1, v24.0](https://mobaxterm.mobatek.net/download-home-edition.html) | First-use card with the fingerprint; a changed key is a hard stop with no “accept once” [partial] `SSH-008` |
 | SFTP file browser | SSH browser with an option to follow the terminal's folder (“Follow SSH path”). [documentation §4.1](https://mobaxterm.mobatek.net/documentation.html#4_1) | Files dock bound to the tab's own connection; follows the terminal folder only on the same host (OSC 7); two-panel Commander [partial] `SFTP-003` `SFTP-005` |
 | SSH tunnels | Tunnel manager (MobaSSHTunnel); Home edition limited to 2 tunnels. [download page](https://mobaxterm.mobatek.net/download.html) | Local, remote, SOCKS; loopback by default; no cap [partial] `TUN-001` |
-| X11 | Embedded X server. [features page](https://mobaxterm.mobatek.net/features.html) | Will use the system X server; X11 forwarding [planned] `SSH-018` |
+| X11 | Embedded X server. [features page](https://mobaxterm.mobatek.net/features.html) | Uses the X server already on your system (XQuartz, Xorg, VcXsrv and others); X11 forwarding, untrusted by default [partial] `SSH-018` |
 | Type into many terminals | MultiExec. [documentation §1.3](https://mobaxterm.mobatek.net/documentation.html#1_3) | Multi-input, production panes excluded by default [partial] `AUTO-003`; Run on N hosts with preview [partial] `AUTO-002` |
 | Macros | Recorded macros; Home edition limited to 4. [download page](https://mobaxterm.mobatek.net/download.html) | Snippets and macros [planned] `AUTO-001` |
 | Saved passwords | Stored, protected by a master password. [download page](https://mobaxterm.mobatek.net/download.html) | Only in the OS keychain; optional 1Password, Bitwarden, KeePassXC CLIs [partial] `VAULT-001` `VAULT-102` |
@@ -631,7 +631,7 @@ PuTTY column: what the PuTTY site, manual and wishlist say, read on 28 November 
 
 - **Maturity.** Pre-alpha: most features are partial against their specification, builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.
 - **PuTTY keys.** Reading `.ppk` files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below).
-- **Port forwarding.** The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built [partial] `TUN-001`. X11 forwarding [planned] `SSH-018` is not built; agent forwarding [partial] `SSH-017` has a session setting with a warning, not yet checked in either SSH engine.
+- **Port forwarding.** The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built [partial] `TUN-001`. X11 forwarding works in both SSH engines, untrusted by default [partial] `SSH-018`; agent forwarding [partial] `SSH-017` has a session setting with a warning, not yet checked in either SSH engine.
 - **Imported session types.** The PuTTY importer brings SSH sessions only. Telnet, serial, raw and Rlogin sessions are skipped and counted in the summary; you create those again by hand.
 
 ### Moving your PuTTY sessions
@@ -884,7 +884,7 @@ Xshell column: NetSarang's product, feature and free-licence pages, read on 28 N
 | Tabs | Multiple tabs and tab groups in one window; Compose Pane for sending lines to multiple sessions [2] | Tabs and up to 9 split panes [partial] `TERM-003` `TERM-004`; multi-input across a tab's panes [partial] `AUTO-003`; a compose box [planned] `AUTO-102` |
 | Sessions | Folder and tree view in the Sessions dialog; session import and export [2] | Session tree in the sidebar with folders, environment tags, favourites and search [partial] `SESS-001` `SESS-002` |
 | Scripting | VB, JScript and Python scripting [2]; script recording [1] | None yet: macros [planned] `AUTO-001` |
-| Keys and agent | Key wizard for RSA, DSA, ECDSA and Ed25519 with import and export; Xagent [2] | Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) [partial] `SSH-004` `SSH-005`; key generation [planned] `SSH-111` |
+| Keys and agent | Key wizard for RSA, DSA, ECDSA and Ed25519 with import and export; Xagent [2] | Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) [partial] `SSH-004` `SSH-005`; a key manager with Ed25519, ECDSA and RSA key generation [partial] `SSH-014` `SSH-111` |
 
 ### Who should stay with Xshell
 
@@ -1135,7 +1135,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 | Licence | MIT [1] | Apache-2.0 |
 | Built with | Electron (listed in its `package.json`) [2] | Rust, with a GPU-rendered native interface |
 | Release state | v1.0.238, published 7 October 2026 [3] | Pre-alpha; no signed release |
-| SSH | SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts [1] | SSH-2 with ProxyJump chains [partial] `SSH-009`, ssh-agent [partial] `SSH-005`; port forwarding engine [partial] `TUN-001`; agent forwarding [partial] `SSH-017`; X11 forwarding, login scripts [planned] `SSH-018` `AUTO-107` |
+| SSH | SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts [1] | SSH-2 with ProxyJump chains [partial] `SSH-009`, ssh-agent [partial] `SSH-005`; port forwarding engine [partial] `TUN-001`; agent forwarding [partial] `SSH-017`; X11 forwarding [partial] `SSH-018`; login scripts [planned] `AUTO-107` |
 | Secrets | Integrated encrypted container for SSH secrets and configuration [1] | OS keychain only, no file fallback [partial] `VAULT-001` |
 | Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [planned] `XFER-101` |
 | Serial and Telnet | Integrated serial terminal; Telnet client [1] | Serial with vendor presets and BREAK; Telnet [partial] `SER-001` `PROTO-001` |
@@ -1145,7 +1145,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 
 - **You want a released, general-purpose terminal** (Tabby is at v1.0.238). MyXterm is pre-alpha.
 - **You live in plugins and themes.** Tabby has a plugin ecosystem; MyXterm has none yet.
-- **You need Zmodem, X11 forwarding, agent forwarding or login scripts today.** In MyXterm those are planned.
+- **You need Zmodem, agent forwarding or login scripts today.** In MyXterm those are planned.
 - **You want a browser version.** Tabby offers a web app, also self-hostable; MyXterm is desktop-only.
 
 ### Where MyXterm differs
@@ -1159,7 +1159,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 
 ### Where MyXterm is behind today
 
-- **Features Tabby has and MyXterm doesn't yet:** plugins, Zmodem, X11 and agent forwarding, login scripts, portable mode, a web app.
+- **Features Tabby has and MyXterm doesn't yet:** plugins, Zmodem, agent forwarding, login scripts, portable mode, a web app.
 - **Port forwarding:** the tunnel engine is built, its tool tab isn't.
 - **Themes:** dark, light and system themes are in progress; no community theme gallery.
 - **Maturity:** unsigned preview builds; Windows checked by hand once and Linux not at all; no third-party security audit.

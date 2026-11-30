@@ -865,7 +865,7 @@ def git_ok(*args):
 
 def cmd_lint():
     posts = load_posts()
-    problems, dates = [], {}
+    problems, weekly = [], {}
     by_slug = {p.slug: p for p in posts}
     for p in sorted(posts, key=lambda p: p.date):
         where = p.path.name
@@ -877,9 +877,10 @@ def cmd_lint():
                 problems.append(f"{where}: {field} mentions {m.group(0)!r}")
         # Two weekly posts never share a day; announcements may (several batches can land on one day). Posts of one
         # day are listed by slug, newest first, so give a later announcement a slug that sorts after the earlier one.
-        if p.date in dates and "weekly" in (p.kind, dates[p.date][1]):
-            problems.append(f"{where}: same publish date as {dates[p.date][0]}")
-        dates.setdefault(p.date, (where, p.kind))
+        if p.kind == "weekly":
+            if p.date in weekly:
+                problems.append(f"{where}: same publish date as {weekly[p.date]}")
+            weekly.setdefault(p.date, where)
         if p.kind not in ("weekly", "announcement"):
             problems.append(f"{where}: kind must be weekly or announcement, not {p.kind!r}")
         elif p.kind == "weekly" and p.date.weekday() != 0:

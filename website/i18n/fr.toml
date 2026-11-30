@@ -3148,11 +3148,11 @@ fact = true
 src = '''Embedded X server. <a href="https://mobaxterm.mobatek.net/features.html" class="src">features page</a>'''
 tgt = '''Serveur X intégré. <a href="https://mobaxterm.mobatek.net/features.html" class="src">page des fonctionnalités</a>'''
 
-[segments.70b5a42b6efe]
+[segments.7b12b6f0626e]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = '''Will use the system X server; X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span>'''
-tgt = '''Utilisera le serveur X du système ; redirection X11 <span class="st st-planned">prévu</span> <span class="id">SSH-018</span>'''
+src = '''Uses the X server already on your system (XQuartz, Xorg, VcXsrv and others); X11 forwarding, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>'''
+tgt = '''Utilise le serveur X déjà présent sur votre système (XQuartz, Xorg, VcXsrv et d’autres)&nbsp;; redirection X11, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>'''
 
 [segments.bc6ac9ed60ed]
 pages = ["mobaxterm-alternative"]
@@ -4384,17 +4384,23 @@ fact = true
 src = "<strong>App:</strong> dark, light and high-contrast themes, the command palette, a network toolbox, update checks that ask first, portable mode"
 tgt = "<strong>Application&nbsp;:</strong> thèmes sombre, clair et à contraste élevé, la palette de commandes, une boîte à outils réseau, des vérifications de mise à jour qui demandent d’abord, un mode portable"
 
-[segments.3c1f50539285]
+[segments.97c827d8fa90]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Just landed:</strong> post-quantum ML-KEM key exchange first in the built-in SSH engine <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; clipboard from the remote over OSC 52, guarded <span class="st st-partial">partial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-click on web addresses; small UI fixes, including <code>rdp://</code> in the Connect box'''
-tgt = '''<strong>Tout juste arrivé&nbsp;:</strong> échange de clés post-quantique ML-KEM en premier dans le moteur SSH intégré <span class="st st-partial">partiel</span> <span class="id">SSH-106</span>&nbsp;; presse-papiers depuis la machine distante via OSC 52, protégé <span class="st st-partial">partiel</span> <span class="id">TERM-007</span>&nbsp;; Cmd/Ctrl-clic sur les adresses web&nbsp;; petites corrections de l’interface, dont <code>rdp://</code> dans la zone Connect'''
+src = '''<strong>Landed on 29 November:</strong> post-quantum ML-KEM key exchange first in the built-in SSH engine <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; clipboard from the remote over OSC 52, guarded <span class="st st-partial">partial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-click on web addresses; SSH through SOCKS5, HTTP CONNECT and proxy commands, also in front of jump hosts <span class="st st-partial">partial</span> <span class="id">SSH-010</span>; one command on many hosts with a preview, a canary host first and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; SCP for devices without SFTP, single files only <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>'''
+tgt = '''<strong>Arrivé le 29&nbsp;novembre&nbsp;:</strong> échange de clés post-quantique ML-KEM en premier dans le moteur SSH intégré <span class="st st-partial">partiel</span> <span class="id">SSH-106</span>&nbsp;; presse-papiers depuis la machine distante via OSC 52, protégé <span class="st st-partial">partiel</span> <span class="id">TERM-007</span>&nbsp;; Cmd/Ctrl-clic sur les adresses web&nbsp;; SSH via SOCKS5, HTTP CONNECT et commandes proxy, y compris devant des hôtes de rebond <span class="st st-partial">partiel</span> <span class="id">SSH-010</span>&nbsp;; une commande sur de nombreux hôtes avec aperçu, un hôte témoin d’abord et des résultats regroupés <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span>&nbsp;; SCP pour les équipements sans SFTP, fichiers isolés seulement <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>'''
 
-[segments.fd6e1eea0dff]
+[segments.31aef9c70dce]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Merged, in the next preview build:</strong> SSH through SOCKS5, HTTP CONNECT and proxy commands, also in front of jump hosts <span class="st st-partial">partial</span> <span class="id">SSH-010</span>; one command on many hosts with a preview, a canary host first and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; SCP for devices without SFTP, single files only <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>'''
-tgt = '''<strong>Fusionné, dans la prochaine préversion :</strong> SSH via SOCKS5, HTTP CONNECT et commandes proxy, aussi devant des hôtes de rebond <span class="st st-partial">partiel</span> <span class="id">SSH-010</span> ; une commande sur de nombreux hôtes avec aperçu, un hôte canari d'abord et des résultats regroupés <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span> ; SCP pour les équipements sans SFTP, fichiers isolés seulement <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>'''
+src = '''<strong>Builds:</strong> a fresh unsigned preview after every merge, published only when all eight packages pass their checks; downloads that start on a clean Windows and open on macOS without the "damaged" message; a Microsoft Store package, not submitted yet <span class="st st-partial">partial</span> <span class="id">APP-102</span>'''
+tgt = '''<strong>Builds&nbsp;:</strong> une préversion non signée toute neuve après chaque fusion, publiée seulement si les huit paquets passent leurs vérifications&nbsp;; des téléchargements qui démarrent sur un Windows neuf et s’ouvrent sous macOS sans le message «&nbsp;endommagé&nbsp;»&nbsp;; un paquet pour le Microsoft Store, pas encore soumis <span class="st st-partial">partiel</span> <span class="id">APP-102</span>'''
+
+[segments.c853896d9e4e]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Merged on 30 November, in the next preview build:</strong> X11 forwarding in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>, and finding the local X server <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP transfers that no longer time out on slow links, cancel promptly and upload faster over high latency <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>'''
+tgt = '''<strong>Fusionné le 30&nbsp;novembre, dans la prochaine préversion&nbsp;:</strong> redirection X11 dans les deux moteurs SSH, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>, et la détection du serveur X local <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents, s’annulent rapidement et envoient plus vite en forte latence <span class="st st-partial">partiel</span> <span class="id">SFTP-001</span>'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -4426,6 +4432,12 @@ fact = true
 src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) and resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
 tgt = '''Mots de passe mémorisés pour SSH, FTP et Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) et volets redimensionnables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
 
+[segments.d5bf057f02e1]
+pages = ["roadmap"]
+fact = true
+src = '''Terminal links and command marks, OSC 8 and OSC 133 <span class="st st-planned">planned</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/53">#53</a>); a tab menu (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>); per-session logging settings (<a href="https://github.com/adramelech/MyXterm/pull/58">#58</a>); ZMODEM transfers in the terminal <span class="st st-planned">planned</span> <span class="id">XFER-101</span> (<a href="https://github.com/adramelech/MyXterm/pull/60">#60</a>)'''
+tgt = '''Liens et marques de commande dans le terminal, OSC 8 et OSC 133 <span class="st st-planned">prévu</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/53">#53</a>)&nbsp;; un menu d’onglet (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>)&nbsp;; des réglages de journalisation par session (<a href="https://github.com/adramelech/MyXterm/pull/58">#58</a>)&nbsp;; des transferts ZMODEM dans le terminal <span class="st st-planned">prévu</span> <span class="id">XFER-101</span> (<a href="https://github.com/adramelech/MyXterm/pull/60">#60</a>)'''
+
 [segments.1ff57a29d7c9]
 pages = ["roadmap"]
 fact = true
@@ -4444,18 +4456,6 @@ fact = true
 src = '''Workspaces: save a layout of tabs and restore it on start <span class="st st-planned">planned</span> <span class="id">WS-001</span>'''
 tgt = '''Espaces de travail&nbsp;: enregistrer une disposition d’onglets et la restaurer au démarrage <span class="st st-planned">prévu</span> <span class="id">WS-001</span>'''
 
-[segments.8b07b5becaa8]
-pages = ["roadmap"]
-fact = true
-src = '''X11 forwarding, then finding a local X server <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>'''
-tgt = '''Redirection X11, puis la détection d’un serveur X local <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>'''
-
-[segments.4772568f335b]
-pages = ["roadmap"]
-fact = true
-src = '''A key manager and key generation <span class="st st-planned">planned</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>'''
-tgt = '''Un gestionnaire de clés et la génération de clés <span class="st st-planned">prévu</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>'''
-
 [segments.89d77a4f6b45]
 pages = ["roadmap"]
 fact = true
@@ -4473,12 +4473,6 @@ pages = ["roadmap"]
 fact = true
 src = '''Full MobaXterm import: every session type, and saved passwords only if you agree <span class="st st-planned">planned</span> <span class="id">VAULT-103</span>'''
 tgt = '''Import MobaXterm complet&nbsp;: tous les types de session, et les mots de passe enregistrés seulement avec votre accord <span class="st st-planned">prévu</span> <span class="id">VAULT-103</span>'''
-
-[segments.9ef99f469867]
-pages = ["roadmap"]
-fact = true
-src = '''Terminal links and command marks (OSC 8, OSC 133) <span class="st st-planned">planned</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>'''
-tgt = '''Liens et marques de commande dans le terminal (OSC 8, OSC 133) <span class="st st-planned">prévu</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>'''
 
 [segments.1485fc0a344b]
 pages = ["roadmap"]
@@ -5422,11 +5416,11 @@ fact = true
 src = "<strong>PuTTY keys.</strong> Reading <code>.ppk</code> files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below)."
 tgt = "<strong>Clés PuTTY.</strong> La lecture des fichiers <code>.ppk</code> n’est pas encore testée. Convertissez-les d’abord au format OpenSSH avec PuTTYgen (voir ci-dessous)."
 
-[segments.ceb9795bd080]
+[segments.0285ee26daa6]
 pages = ["putty-alternative"]
 fact = true
-src = '''<strong>Port forwarding.</strong> The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built <span class="st st-partial">partial</span> <span class="id">TUN-001</span>. X11 forwarding <span class="st st-planned">planned</span> <span class="id">SSH-018</span> is not built; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span> has a session setting with a warning, not yet checked in either SSH engine.'''
-tgt = '''<strong>Redirection de ports.</strong> Le moteur de tunnels (local, distant, SOCKS, boucle locale par défaut) existe, mais son onglet d’outil est encore en cours de réalisation <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>. La redirection X11 <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> n’est pas développée&nbsp;; la redirection d’agent <span class="st st-partial">partiel</span> <span class="id">SSH-017</span> a un réglage de session avec un avertissement, pas encore vérifié dans l’un ou l’autre moteur SSH.'''
+src = '''<strong>Port forwarding.</strong> The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built <span class="st st-partial">partial</span> <span class="id">TUN-001</span>. X11 forwarding works in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span> has a session setting with a warning, not yet checked in either SSH engine.'''
+tgt = '''<strong>Redirection de ports.</strong> Le moteur de tunnels (local, distant, SOCKS, boucle locale par défaut) existe, mais son onglet d’outil est encore en construction <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>. La redirection X11 fonctionne dans les deux moteurs SSH, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>&nbsp;; la redirection d’agent <span class="st st-partial">partiel</span> <span class="id">SSH-017</span> a un réglage de session avec un avertissement, pas encore vérifié dans l’un ou l’autre moteur SSH.'''
 
 [segments.f2f2ee2074cf]
 pages = ["putty-alternative"]
@@ -6498,11 +6492,11 @@ fact = true
 src = '''Key wizard for RSA, DSA, ECDSA and Ed25519 with import and export; Xagent <a href="#s-xshell-features" class="src">[2]</a>'''
 tgt = '''Assistant de clés pour RSA, DSA, ECDSA et Ed25519 avec import et export&nbsp;; Xagent <a href="#s-xshell-features" class="src">[2]</a>'''
 
-[segments.8bfe3fff6f40]
+[segments.86eb78ce5412]
 pages = ["xshell-alternative"]
 fact = true
-src = '''Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) <span class="st st-partial">partial</span> <span class="id">SSH-004</span> <span class="id">SSH-005</span>; key generation <span class="st st-planned">planned</span> <span class="id">SSH-111</span>'''
-tgt = '''Utilise vos clés OpenSSH et votre ssh-agent (Pageant et l’agent Windows développés, non vérifiés) <span class="st st-partial">partiel</span> <span class="id">SSH-004</span> <span class="id">SSH-005</span>&nbsp;; génération de clés <span class="st st-planned">prévu</span> <span class="id">SSH-111</span>'''
+src = '''Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) <span class="st st-partial">partial</span> <span class="id">SSH-004</span> <span class="id">SSH-005</span>; a key manager with Ed25519, ECDSA and RSA key generation <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>'''
+tgt = '''Utilise vos clés OpenSSH et ssh-agent (Pageant et l’agent Windows sont faits, non vérifiés) <span class="st st-partial">partiel</span> <span class="id">SSH-004</span> <span class="id">SSH-005</span>&nbsp;; un gestionnaire de clés avec génération de clés Ed25519, ECDSA et RSA <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>'''
 
 [segments.9196940046ef]
 pages = ["xshell-alternative"]
@@ -7489,11 +7483,11 @@ fact = true
 src = '''SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts <a href="#s-tabby" class="src">[1]</a>'''
 tgt = '''Client SSH2 avec gestionnaire de connexions&nbsp;; redirection X11 et de ports&nbsp;; hôtes de rebond automatiques&nbsp;; redirection d’agent, Pageant compris&nbsp;; scripts de connexion <a href="#s-tabby" class="src">[1]</a>'''
 
-[segments.e65ece4852f1]
+[segments.f0330eab2051]
 pages = ["tabby-alternative"]
 fact = true
-src = '''SSH-2 with ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partial</span> <span class="id">SSH-005</span>; port forwarding engine <span class="st st-partial">partial</span> <span class="id">TUN-001</span>; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span>; X11 forwarding, login scripts <span class="st st-planned">planned</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span>'''
-tgt = '''SSH-2 avec chaînes ProxyJump <span class="st st-partial">partiel</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partiel</span> <span class="id">SSH-005</span>&nbsp;; moteur de redirection de ports <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>&nbsp;; redirection d’agent <span class="st st-partial">partiel</span> <span class="id">SSH-017</span>&nbsp;; redirection X11, scripts de connexion <span class="st st-planned">prévu</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span>'''
+src = '''SSH-2 with ProxyJump chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partial</span> <span class="id">SSH-005</span>; port forwarding engine <span class="st st-partial">partial</span> <span class="id">TUN-001</span>; agent forwarding <span class="st st-partial">partial</span> <span class="id">SSH-017</span>; X11 forwarding <span class="st st-partial">partial</span> <span class="id">SSH-018</span>; login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>'''
+tgt = '''SSH-2 avec chaînes ProxyJump <span class="st st-partial">partiel</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">partiel</span> <span class="id">SSH-005</span>&nbsp;; moteur de redirection de ports <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>&nbsp;; redirection d’agent <span class="st st-partial">partiel</span> <span class="id">SSH-017</span>&nbsp;; redirection X11 <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>&nbsp;; scripts de connexion <span class="st st-planned">prévu</span> <span class="id">AUTO-107</span>'''
 
 [segments.d8707d411d99]
 pages = ["tabby-alternative"]
@@ -7584,11 +7578,11 @@ fact = true
 src = "<strong>You live in plugins and themes.</strong> Tabby has a plugin ecosystem; MyXterm has none yet."
 tgt = "<strong>Vous vivez de plugins et de thèmes.</strong> Tabby a un écosystème de plugins&nbsp;; MyXterm n’en a pas encore."
 
-[segments.23d78bd47764]
+[segments.7e188ad2433f]
 pages = ["tabby-alternative"]
 fact = true
-src = "<strong>You need Zmodem, X11 forwarding, agent forwarding or login scripts today.</strong> In MyXterm those are planned."
-tgt = "<strong>Il vous faut Zmodem, la redirection X11 ou d’agent, ou des scripts de connexion dès aujourd’hui.</strong> Dans MyXterm, tout cela est prévu."
+src = "<strong>You need Zmodem, agent forwarding or login scripts today.</strong> In MyXterm those are planned."
+tgt = "<strong>Il vous faut dès aujourd’hui Zmodem, la redirection d’agent ou des scripts de connexion.</strong> Dans MyXterm, c’est prévu."
 
 [segments.8a0d5dfc66e6]
 pages = ["tabby-alternative"]
@@ -7632,11 +7626,11 @@ fact = true
 src = '''<strong>Remote desktop in the same tree.</strong> RDP and VNC sessions launch the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>.'''
 tgt = '''<strong>Le bureau à distance dans la même arborescence.</strong> Les sessions RDP et VNC lancent le client du système <span class="st st-partial">partiel</span> <span class="id">SESS-111</span>.'''
 
-[segments.8f3c8c6eba78]
+[segments.a6a77d73ff2d]
 pages = ["tabby-alternative"]
 fact = true
-src = "<strong>Features Tabby has and MyXterm doesn't yet:</strong> plugins, Zmodem, X11 and agent forwarding, login scripts, portable mode, a web app."
-tgt = "<strong>Ce que Tabby a et que MyXterm n’a pas encore&nbsp;:</strong> plugins, Zmodem, redirection X11 et d’agent, scripts de connexion, mode portable, application web."
+src = "<strong>Features Tabby has and MyXterm doesn't yet:</strong> plugins, Zmodem, agent forwarding, login scripts, portable mode, a web app."
+tgt = "<strong>Ce que Tabby a et que MyXterm n’a pas encore&nbsp;:</strong> extensions, Zmodem, redirection d’agent, scripts de connexion, mode portable, application web."
 
 [segments.4d3056b35c45]
 pages = ["tabby-alternative"]
@@ -7799,6 +7793,11 @@ pages = ["news"]
 src = '''Last commit <strong><time/></strong> · <strong><data/></strong> commits since <time/> (merges not listed) · <a href="https://github.com/adramelech/MyXterm/commits/main">All commits on GitHub</a>'''
 tgt = '''Dernier commit <strong><time/></strong> · commits depuis le <time/>&nbsp;: <strong><data/></strong> (fusions non listées) · <a href="https://github.com/adramelech/MyXterm/commits/main">Tous les commits sur GitHub</a>'''
 
+[segments.0d2e7d261cad]
+pages = ["news"]
+src = "X11 forwarding in both SSH engines, untrusted by default; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host; a preview build after every merge; Windows downloads that start on a clean system and macOS downloads that are no longer called damaged; dictation and synthetic typing that reach Windows consoles in RDP tabs; SFTP transfers that no longer time out on slow links."
+tgt = "La redirection X11 dans les deux moteurs SSH, non fiable par défaut&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte&nbsp;; une préversion après chaque fusion&nbsp;; des téléchargements Windows qui démarrent sur un système neuf et des téléchargements macOS qui ne sont plus dits endommagés&nbsp;; la dictée et la saisie synthétique qui atteignent les consoles Windows dans les onglets RDP&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents."
+
 [segments.430d86bee4b6]
 pages = ["news"]
 src = "Every commit of <time/> (<data/>)"
@@ -7814,11 +7813,6 @@ pages = ["news"]
 src = '''Fixed <span class="muted small">(<data/>)</span>'''
 tgt = '''Corrections <span class="muted small">(<data/>)</span>'''
 
-[segments.96037deffd8d]
-pages = ["news"]
-src = '''Security <span class="muted small">(<data/>)</span>'''
-tgt = '''Sécurité <span class="muted small">(<data/>)</span>'''
-
 [segments.6465d1ef5aae]
 pages = ["news"]
 src = '''Design, research and docs <span class="muted small">(<data/>)</span>'''
@@ -7828,6 +7822,16 @@ tgt = '''Conception, recherche et documentation <span class="muted small">(<data
 pages = ["news"]
 src = '''Under the hood <span class="muted small">(<data/>)</span>'''
 tgt = '''Sous le capot <span class="muted small">(<data/>)</span>'''
+
+[segments.59471350a7af]
+pages = ["news"]
+src = "SSH through SOCKS5, HTTP CONNECT and proxy commands, one command on many hosts with a preview and a canary host, SCP for devices without SFTP, guarded OSC 52 clipboard writes and clickable web addresses, post-quantum key exchange first in the built-in engine, a fix for invisible white text in High contrast, the Microsoft Store package, and the public roadmap page."
+tgt = "SSH via SOCKS5, HTTP CONNECT et commandes proxy, une commande sur de nombreux hôtes avec aperçu et hôte témoin, SCP pour les équipements sans SFTP, écritures protégées dans le presse-papiers via OSC 52 et adresses web cliquables, échange de clés post-quantique en premier dans le moteur intégré, un correctif pour le texte blanc invisible du thème High contrast, le paquet Microsoft Store et la feuille de route publique."
+
+[segments.96037deffd8d]
+pages = ["news"]
+src = '''Security <span class="muted small">(<data/>)</span>'''
+tgt = '''Sécurité <span class="muted small">(<data/>)</span>'''
 
 [segments.e9c0cb71b9e2]
 pages = ["news"]
