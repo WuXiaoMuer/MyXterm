@@ -35,5 +35,10 @@ have been trusted before, because some distributions (Debian, Ubuntu) default `F
 - System OpenSSH: MyXterm passes `-o ForwardX11=yes -o ForwardX11Trusted=yes|no` and `DISPLAY`; each mode gets its own
   shared connection, so an untrusted tab never rides a trusted one.
 
-Not verified yet: XQuartz, VcXsrv, X410 and WSLg by hand; whether each of them enforces the SECURITY extension for
-untrusted clients; the system OpenSSH engine on Windows.
+Tested end to end on Linux in CI: both engines against a real OpenSSH server and a real Xvfb display, untrusted and
+trusted (untrusted clients can't see the XTEST extension there; trusted ones can).
+
+Not verified yet: XQuartz, VcXsrv, X410, WSLg and Linux desktop X servers by hand; whether each of them enforces the
+SECURITY extension for untrusted clients; macOS and Windows as the client; the system OpenSSH engine on Windows. An X
+server that resets when its last program exits (a bare `Xvfb` or `Xephyr` without `-noreset`) forgets untrusted
+cookies; desktop X servers don't do that.
