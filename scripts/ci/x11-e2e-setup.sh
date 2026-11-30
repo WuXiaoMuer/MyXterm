@@ -23,14 +23,19 @@ done
 DISPLAY=:99 XAUTHORITY="$auth" xdpyinfo >/dev/null
 echo "Xvfb is up; its extensions:"
 DISPLAY=:99 XAUTHORITY="$auth" xdpyinfo -queryExtensions | grep -E '^ +(SECURITY|XTEST)' || true
-# Diagnostic only: what an untrusted client (xauth generate … untrusted) can do on this Xvfb.
-ut="$work/untrusted.auth"
-if XAUTHORITY="$auth" xauth -f "$ut" generate :99 MIT-MAGIC-COOKIE-1 untrusted timeout 120; then
-  echo "untrusted local client: xdpyinfo"; DISPLAY=:99 XAUTHORITY="$ut" xdpyinfo 2>&1 | head -5 || true
-  echo "untrusted local client: xwininfo -root"; DISPLAY=:99 XAUTHORITY="$ut" xwininfo -root 2>&1 | grep -E 'Width|Height|rror' || true
-  echo "untrusted local client: extensions"; DISPLAY=:99 XAUTHORITY="$ut" xdpyinfo -queryExtensions 2>&1 | grep -E 'XTEST|SECURITY|rror' || true
-fi
-rm -f "$ut"
+# Diagnostic only: does a cookie made by `xauth generate` work on this Xvfb (trusted / untrusted, with and without
+# a timeout)?
+for args in "trusted" "untrusted" "untrusted timeout 120"; do
+  ut="$work/gen.auth"
+  rm -f "$ut"
+  # shellcheck disable=SC2086
+  if XAUTHORITY="$auth" xauth -f "$ut" generate :99 MIT-MAGIC-COOKIE-1 $args 2>&1; then
+    echo "generate $args -> $(xauth -f "$ut" list | sed 's/[0-9a-f]\{32\}$/<cookie>/')"
+    DISPLAY=:99 XAUTHORITY="$ut" xwininfo -root 2>&1 | grep -E 'Width|rror|unable' || true
+    DISPLAY=:99 XAUTHORITY="$ut" xdpyinfo -queryExtensions 2>&1 | grep -E 'XTEST|rror|unable|Invalid' || true
+  fi
+done
+rm -f "$work/gen.auth"
 # Without the cookie the display must refuse: proves access control is on.
 if DISPLAY=:99 XAUTHORITY=/dev/null xdpyinfo >/dev/null 2>&1; then
   echo "Xvfb accepted a client without the cookie" >&2
