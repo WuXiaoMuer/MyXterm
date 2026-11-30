@@ -232,6 +232,24 @@ fn is_hidden(ch: char) -> bool {
         || matches!(ch, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
+/// A dim line drawn before a system-ssh session's output: the X11 forwarding status (SSH-018), when the session
+/// forwards X11. Drawn locally, never sent to ssh.
+fn local_notice(identity: &Identity) -> Vec<u8> {
+    let Identity::Ssh(t) = identity else {
+        return Vec::new();
+    };
+    if t.is_builtin() {
+        return Vec::new(); // the built-in engine reports X11 as an in-pane note
+    }
+    match t.system_x11().notice {
+        Some(n) => {
+            let clean: String = n.chars().filter(|c| !c.is_control()).collect();
+            format!("\x1b[2m{clean}\x1b[0m\r\n").into_bytes()
+        }
+        None => Vec::new(),
+    }
+}
+
 impl TerminalView {
     /// Starts `cmd` on a PTY and creates the view. Fails if the process can't be started.
     pub fn open(
@@ -246,7 +264,8 @@ impl TerminalView {
             cell_width: 8,
             cell_height: 16,
         };
-        let session = Session::spawn(&cmd, initial, move |n| {
+        let prelude = local_notice(&identity);
+        let session = Session::spawn_seeded(&cmd, initial, &prelude, move |n| {
             let _ = tx.unbounded_send(n);
         })?;
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
