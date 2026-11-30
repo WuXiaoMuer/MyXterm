@@ -730,7 +730,6 @@ impl RdpView {
         // (macOS reads a synthetic key event's key code 0 as "a"). The committed text arrives in
         // `replace_text_in_range`. No keymap binding matches an unmodified printable key in this pane.
         if is_text_key(&k.key, k.key_char.as_deref(), mods(&k.modifiers)) {
-            self.keyboard.text_key_down(k.key_char.as_deref());
             return false;
         }
         let out = self

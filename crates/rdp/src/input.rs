@@ -6,14 +6,14 @@
 //!   OS text-input system ([`is_text_key`]), which knows the real characters; GPUI's keystroke may not (on macOS it
 //!   derives a key-down's text from the *key code*, so an event with no real physical key, key code 0 from synthetic
 //!   typing or auto-type, reads as "a"; IME commits, dictation and the character viewer have no key event at all).
-//!   What the OS commits ([`Keyboard::text`]) goes as:
-//!   - **scancodes** when it is exactly the character of the key just pressed and that character exists on the US
-//!     layout (Shift added when the US layout needs it): ordinary typing. Windows consoles (conhost: cmd,
-//!     PowerShell) and many games ignore RDP Unicode events, as with mstsc and FreeRDP, so real keys must be keys.
-//!     The remote is assumed to use the US layout (or one that matches the character's US position): GPUI gives
-//!     no physical key codes (P-12), so the position comes from the character;
-//!   - **Unicode** events otherwise: text with no physical key (synthetic, dictation, character viewer), IME
-//!     commits, dead-key and compose results, and characters the US layout doesn't have (Cyrillic, é...).
+//!   What the OS commits ([`Keyboard::text`]) goes character by character as:
+//!   - **scancodes** for every character the US layout has (Shift added when the US layout needs it), whether or
+//!     not a physical key produced it: ordinary typing, and also synthetic typing (key code 0), dictation, text
+//!     replacements and auto-type. Windows consoles (conhost: cmd, PowerShell) and many games ignore RDP Unicode
+//!     events, so text that has a key must arrive as that key (seen live 2026-11-30: synthetic typing into
+//!     PowerShell arrived as only its real "a"s). The remote is assumed to use the US layout (the client announces
+//!     it); GPUI gives no physical key codes (P-12), so the position comes from the character;
+//!   - **Unicode** events for characters the US layout doesn't have (Cyrillic, é, CJK IME commits, emoji).
 //!
 //!   Nothing is cut: a long commit is sent whole (the pane's outbox applies backpressure).
 //! - Everything else (Enter, Tab, arrows, F-keys, and every chord with Ctrl, Alt or Cmd) goes as **set-1
@@ -248,8 +248,6 @@ pub struct Keyboard {
     /// The text of the last key-down sent as a key (Space, Win+R): the OS may commit it as text as well
     /// (Windows posts WM_CHAR for every key-down), and it must not be typed twice.
     sent_as_key: Option<String>,
-    /// The character of the text key just left to the OS: its commit goes as that key's scancode when it matches.
-    text_key: Option<String>,
 }
 
 impl Keyboard {
@@ -285,14 +283,12 @@ impl Keyboard {
     /// so their key-ups must not look like dropped presses.
     pub fn composition_changed(&mut self) {
         self.pairing = Pairing::default();
-        self.text_key = None;
     }
 
     /// A capture began: forget key pairing from before it.
     pub fn begin_capture(&mut self) {
         self.pairing = Pairing::default();
         self.sent_as_key = None;
-        self.text_key = None;
     }
 
     /// Every key-down the pane sees while captured, before it decides what to do with it (pairing for
@@ -300,13 +296,6 @@ impl Keyboard {
     pub fn note_down(&mut self, key: &str) {
         self.pairing.down(key);
         self.sent_as_key = None;
-        self.text_key = None;
-    }
-
-    /// The pane left a text key to the OS text-input system (after [`Self::note_down`]): remembers the character
-    /// GPUI read from the physical key, so its commit can be sent as that key.
-    pub fn text_key_down(&mut self, key_char: Option<&str>) {
-        self.text_key = printable(key_char).map(str::to_string);
     }
 
     /// One key-down. `key` is GPUI's key name, `key_char` the typed text.
@@ -318,45 +307,42 @@ impl Keyboard {
         out
     }
 
-    /// Text committed by the OS text-input system (typing, IME, dead keys, dictation, the character viewer): the
-    /// key's scancode for ordinary typing, Unicode events for everything else (see the module docs). The remote
-    /// holds exactly the modifiers the character needs. Control characters are never sent as text; nothing is cut.
+    /// Text committed by the OS text-input system (typing, IME, dead keys, dictation, the character viewer,
+    /// synthetic typing): each character the US layout has as its key, the rest as Unicode events (see the module
+    /// docs). The remote holds exactly the modifiers each character needs. Control characters are never sent as
+    /// text; nothing is cut.
     pub fn text(&mut self, text: &str) -> Vec<Command> {
         if self.sent_as_key.take().as_deref() == Some(text) {
-            self.text_key = None;
             return Vec::new();
         }
-        let typed_key = self.text_key.take();
         let mut out = Vec::new();
-        if typed_key.as_deref() == Some(text)
-            && text.chars().count() == 1
-            && let Some((code, shift)) = scancode(text)
-        {
-            self.sync(
-                Mods {
-                    shift,
-                    ..Mods::default()
-                },
-                &mut out,
-            );
-            out.push(Command::Key {
-                scancode: code,
-                down: true,
-            });
-            out.push(Command::Key {
-                scancode: code,
-                down: false,
-            });
-            return out;
-        }
-        let mut chars = text.chars().filter(|c| !c.is_control()).peekable();
-        if chars.peek().is_none() {
-            return out;
-        }
-        self.sync(Mods::default(), &mut out);
-        for ch in chars {
-            out.push(Command::Unicode { ch, down: true });
-            out.push(Command::Unicode { ch, down: false });
+        let mut buf = [0u8; 4];
+        for ch in text.chars().filter(|c| !c.is_control()) {
+            match scancode(ch.encode_utf8(&mut buf)) {
+                Some((code, shift)) => {
+                    self.sync(
+                        Mods {
+                            shift,
+                            ..Mods::default()
+                        },
+                        &mut out,
+                    );
+                    out.push(Command::Key {
+                        scancode: code,
+                        down: true,
+                    });
+                    out.push(Command::Key {
+                        scancode: code,
+                        down: false,
+                    });
+                }
+                None => {
+                    // Unicode never carries a modifier, or Windows treats it as a chord.
+                    self.sync(Mods::default(), &mut out);
+                    out.push(Command::Unicode { ch, down: true });
+                    out.push(Command::Unicode { ch, down: false });
+                }
+            }
         }
         out
     }
@@ -686,7 +672,6 @@ mod tests {
     fn press(k: &mut Keyboard, key: &str, key_char: Option<&str>, m: Mods) -> Vec<Command> {
         k.note_down(key);
         if is_text_key(key, key_char, m) {
-            k.text_key_down(key_char);
             Vec::new()
         } else {
             k.key_down(key, key_char, m)
@@ -807,22 +792,53 @@ mod tests {
     }
 
     #[test]
-    fn text_without_a_matching_key_goes_as_unicode() {
+    fn text_without_a_matching_key_still_goes_as_keys() {
+        // Regression (seen live 2026-11-30): synthetic typing into PowerShell over RDP arrived as only its real
+        // "a"s, because the rest went as Unicode events, which Windows consoles ignore.
         let none = Mods::default();
         let mut k = Keyboard::new();
         // Synthetic typing (macOS key code 0: GPUI reads key "a", the OS commits the real character).
         let mut sent = Vec::new();
-        for real in "notepad".chars() {
+        let line = "Get-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; $p='a+b/c'; x_y \\ \"q\" |";
+        for real in line.chars() {
             sent.extend(type_key(&mut k, "a", "a", none, &real.to_string()));
         }
-        assert_eq!(typed_on_us_remote(&sent), "notepad");
-        let a_keys = keys(&sent).iter().filter(|e| **e == (0x1E, true)).count();
-        assert_eq!(a_keys, 1, "only the real 'a' may use the A key: {sent:?}");
-        // IME commit (after a composition) and dictation / character viewer (no key-down at all).
+        assert!(
+            chars(&sent).is_empty(),
+            "no Unicode for US characters: {sent:?}"
+        );
+        assert_eq!(typed_on_us_remote(&sent), line);
+        // Dictation, text replacement, auto-type and the character viewer: no key-down at all.
+        let mut k = Keyboard::new();
+        let out = k.text("Hello, world: 1+1=2 / a_b");
+        assert!(chars(&out).is_empty());
+        assert_eq!(typed_on_us_remote(&out), "Hello, world: 1+1=2 / a_b");
+        // "+", "/" and "_": their own keys, with Shift exactly when the US layout needs it.
+        assert_eq!(
+            keys(&k.text("+")),
+            vec![(LSHIFT, true), (0x0D, true), (0x0D, false)]
+        );
+        assert_eq!(
+            keys(&k.text("/")),
+            vec![(LSHIFT, false), (0x35, true), (0x35, false)]
+        );
+        assert_eq!(
+            keys(&k.text("_")),
+            vec![(LSHIFT, true), (0x0C, true), (0x0C, false)]
+        );
+        assert_eq!(
+            keys(&k.text("-")),
+            vec![(LSHIFT, false), (0x0C, true), (0x0C, false)]
+        );
+    }
+
+    #[test]
+    fn characters_the_us_layout_lacks_go_as_unicode() {
+        let none = Mods::default();
+        let mut k = Keyboard::new();
+        // IME commit (after a composition).
         k.composition_changed();
         assert_eq!(chars(&k.text("日本")), "日本");
-        assert_eq!(chars(&k.text("hello")), "hello");
-        assert!(keys(&k.text("x")).is_empty(), "no key-down: Unicode");
         // A dead-key result: key "e", committed "é".
         assert_eq!(chars(&type_key(&mut k, "e", "e", none, "é")), "é");
         // Characters the US layout doesn't have (Russian layout): Unicode.
@@ -830,6 +846,8 @@ mod tests {
         assert_eq!(chars(&out), "ф");
         assert!(keys(&out).is_empty());
         assert_eq!(chars(&k.text("👍")), "👍");
+        // Mixed text: keys and Unicode in order.
+        assert_eq!(typed_on_us_remote(&k.text("café ok")), "café ok");
         // Unicode never carries Shift: released first.
         let shift = Mods {
             shift: true,
@@ -890,14 +908,14 @@ mod tests {
     fn text_commits_never_carry_control_characters_and_are_never_cut() {
         let mut k = Keyboard::new();
         assert!(k.text("\u{8}\r\n\u{1b}").is_empty());
-        assert_eq!(chars(&k.text("a\nb")), "ab");
+        assert_eq!(typed_on_us_remote(&k.text("a\nb")), "ab");
         // The owner's 152-character line, and far more: all of it.
         let long: String = "The quick brown fox jumps over the lazy dog 0123456789. "
             .chars()
             .cycle()
             .take(1500)
             .collect();
-        assert_eq!(chars(&k.text(&long)), long);
+        assert_eq!(typed_on_us_remote(&k.text(&long)), long);
     }
 
     #[test]
@@ -908,14 +926,14 @@ mod tests {
         assert_eq!(keys(&out), vec![(0x39, true), (0x39, false)]);
         assert!(k.text(" ").is_empty());
         // Only that one echo is dropped: the same text later (dictation, the character viewer) is sent.
-        assert_eq!(chars(&k.text(" ")), " ");
+        assert_eq!(typed_on_us_remote(&k.text(" ")), " ");
         // Different text right after a key is never dropped.
         let _ = press(&mut k, "space", Some(" "), Mods::default());
-        assert_eq!(chars(&k.text("hello")), "hello");
+        assert_eq!(typed_on_us_remote(&k.text("hello")), "hello");
         // A text key in between ends the window.
         let _ = press(&mut k, "space", Some(" "), Mods::default());
         let _ = press(&mut k, "a", Some("a"), Mods::default());
-        assert_eq!(chars(&k.text(" ")), " ");
+        assert_eq!(typed_on_us_remote(&k.text(" ")), " ");
     }
 
     #[test]
