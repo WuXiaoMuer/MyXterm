@@ -74,8 +74,8 @@
       <article class="doc">
       <h1>Prise en main&nbsp;: compiler depuis les sources</h1>
       
-      <p data-i18n="fact" class="doc-meta">Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> et le README, générés au commit <code>6fb53aa</code>.</p>
-      <p data-i18n="fact" class="callout" role="note">Aucune version signée. Des préversions non signées pour certaines plateformes, ou la compilation depuis les sources. Les builds Windows et Linux compilent en CI mais n’ont pas encore été testés à la main.</p>
+      <p data-i18n="fact" class="doc-meta">Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, le README et <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, générés au commit <code>cb364c8</code>.</p>
+      <p data-i18n="fact" class="callout" role="note">Aucune version signée. Des préversions non signées pour certaines plateformes, ou la compilation depuis les sources. Les builds Windows et Linux compilent en CI&nbsp;; une préversion Windows a été lancée à la main sur un Windows Server 2022 vierge, et Linux n’a pas encore été testé à la main.</p>
 
       <p data-i18n="fact" class="lede">MyXterm se compile depuis les sources avec Rust 1.100 et Cargo sur macOS, Linux et Windows&nbsp;: clonez le dépôt et lancez <code>cargo run --release -p myxterm-desktop</code>.</p>
 
@@ -106,6 +106,43 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
         <li><code>MYXTERM_WINDOW=1280x800</code>&nbsp;: taille initiale de la fenêtre (captures d’écran, vérifications sur petit écran).</li>
       </ul>
       <p data-i18n="fact">Les données se trouvent dans <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) et <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Les secrets ne sont jamais ailleurs que dans le trousseau du système.</p>
+
+      <h2 id="newer">Fonctions récentes et où les trouver</h2>
+      <p data-i18n="fact">Au 30 novembre 2026, elles sont sur la branche main mais dans aucune préversion pour l’instant (la plus récente date du 28 novembre)&nbsp;: compilez depuis les sources pour les essayer. Elles sont testées en CI&nbsp;; sous Windows et Linux, elles ne sont pas vérifiées à la main.</p>
+
+      <h3 id="proxy">Se connecter via un proxy</h3>
+      <p data-i18n="fact">Éditeur de session, page <strong>Network</strong>, <strong>Proxy</strong>&nbsp;: None, SOCKS5, HTTP CONNECT ou Command <span class="st st-partial">partiel</span> <span class="id">SSH-010</span>.</p>
+      <ul data-i18n="fact">
+        <li>SOCKS5 et HTTP CONNECT&nbsp;: <strong>Proxy host</strong>, <strong>Proxy port</strong> (vide signifie 1080 pour SOCKS5, 3128 pour HTTP) et, si besoin, <strong>Proxy user</strong>. Un proxy SOCKS5 résout lui-même les noms d’hôte (aucune résolution DNS locale).</li>
+        <li>Le mot de passe du proxy provient d’un identifiant nommé dont la liste d’hôtes inclut le proxy, et nécessite le moteur SSH intégré (Advanced SSH).</li>
+        <li>Command&nbsp;: un programme et ses arguments, par exemple <code>aws ssm start-session --target %h</code> (<code>%h</code>, <code>%p</code>, <code>%r</code> désignent l’hôte, le port et l’utilisateur). Il est lancé directement, jamais via un shell. Sous Windows, une commande proxy nécessite le moteur intégré.</li>
+        <li>Le proxy porte le premier saut, il fonctionne donc aussi devant des hôtes de rebond (moteur intégré). Si le proxy échoue, la connexion échoue&nbsp;: MyXterm ne se rabat jamais sur une connexion directe. Les tunnels passant par une session via proxy sont refusés pour l’instant.</li>
+      </ul>
+
+      <h3 id="run-on-hosts">Lancer une commande sur de nombreux hôtes</h3>
+      <p data-i18n="fact">Sélectionnez des hôtes dans la barre latérale, puis <strong>Tools &gt; Run command on hosts…</strong> (aussi dans la palette de commandes&nbsp;; le menu d’un dossier propose <strong>Run command on N hosts…</strong>) <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span>. Ouvrir l’onglet n’exécute rien.</p>
+      <ol data-i18n="fact">
+        <li>Saisissez une commande et appuyez sur <strong>Preview</strong>. Chaque hôte est listé avec son environnement, son adresse, sa chaîne de rebonds et sa méthode de connexion. Les hôtes qui exigeraient un mot de passe saisi, les sessions OpenSSH du système et les sessions non SSH sont listés comme exclus, avec la raison.</li>
+        <li>Un hôte canari s’exécute d’abord. Lisez son résultat avant de poursuivre. Les hôtes PROD s’exécutent en dernier, chacun doit être coché, et ils ont leur propre canari PROD.</li>
+        <li>Par défaut, une exécution s’arrête après le premier échec, et toujours après trois échecs de connexion consécutifs. Les résultats sont regroupés par sortie identique et exportables en TSV ou JSON.</li>
+      </ol>
+      <p data-i18n="fact">Chaque exécution écrit un enregistrement d’audit dans le dossier des journaux (<code>run-on-hosts/</code>) avant tout envoi. Pas encore&nbsp;: vagues, commandes multilignes, sessions OpenSSH du système.</p>
+
+      <h3 id="scp">Fichiers sur les équipements sans SFTP (SCP)</h3>
+      <p data-i18n="fact">Le dock Files ne s’ouvre de lui-même que là où SFTP fonctionne. Sur un routeur, un commutateur ou une appliance sans SFTP, ouvrez Files à la main&nbsp;: il passe en mode SCP pour cette connexion <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>. Les dossiers ne peuvent pas être listés. Saisissez un chemin, puis <strong>Download</strong> (ce fichier dans votre dossier Téléchargements) ou <strong>Upload files…</strong> (dans ce dossier sur l’équipement). Un fichier à la fois, pas de dossiers. Un fichier qui existe déjà sur l’équipement n’est remplacé qu’après un appui sur <strong>Replace in place</strong>, car SCP ne peut pas d’abord écrire sous un nom temporaire.</p>
+
+      <h3 id="terminal">Terminal&nbsp;: presse-papiers depuis les serveurs, liens cliquables</h3>
+      <p data-i18n="fact">Quand tmux, vim ou neovim sur un serveur copie vers le presse-papiers système (OSC 52), le texte n’atteint votre presse-papiers que juste après une saisie dans ce volet, jusqu’à 1 Mo&nbsp;; les programmes ne peuvent toujours pas lire votre presse-papiers. ⌘-clic (Ctrl-clic sous Windows et Linux) sur une adresse http ou https l’ouvre dans votre navigateur&nbsp;; les autres schémas ne s’ouvrent jamais.</p>
+
+      <h3 id="remote-desktop">Bureau à distance&nbsp;: rdp:// et vnc://, RDP dans un onglet</h3>
+      <p data-i18n="fact">Dans la zone Connect (⌘K ou Ctrl+Shift+K), <code>rdp://user@host</code> ou <code>vnc://host</code> ouvre une session RDP ou VNC non enregistrée dans le client du système.</p>
+      <p data-i18n="fact">RDP dans un onglet MyXterm est expérimental et désactivé par défaut&nbsp;: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, ou par session dans l’éditeur sous <strong>Open in</strong>. L’onglet gère la connexion dans le volet, exige Network Level Authentication sauf si la session autorise TLS seul, et tourne dans son propre processus auxiliaire, si bien qu’un plantage ne ferme que cet onglet. Pas encore sur la branche main&nbsp;: presse-papiers (le copier-coller est en relecture), lecteurs, son, plusieurs écrans, RD Gateway. La dictée et les autres saisies synthétiques atteignent désormais les consoles Windows&nbsp;; ce correctif n’est vérifié que par des tests unitaires, pas encore sur un vrai serveur Windows.</p>
+
+      <h3 id="portable">Mode portable (.zip Windows, .tar.gz Linux)</h3>
+      <p data-i18n="fact">Le <code>.zip</code> Windows et le <code>.tar.gz</code> Linux contiennent un fichier <code>MyXterm.portable</code>&nbsp;: ils gardent donc réglages, sessions enregistrées, journaux et hôtes SSH de confiance dans un dossier <code>data</code> à côté du programme et n’écrivent rien dans le profil de l’ordinateur. Les mots de passe enregistrés restent dans le trousseau de l’ordinateur où ils ont été enregistrés. <code>myxterm --paths</code> indique où se trouvent les données. Les installeurs ne l’activent jamais. Vérifié en CI&nbsp;; pas encore sur une vraie clé USB.</p>
+
+      <h3 id="store">Paquet Microsoft Store</h3>
+      <p data-i18n="fact">Le workflow de publication construit aussi un paquet MSIX pour le Microsoft Store. MyXterm n’est pas encore dans le Store&nbsp;: le paquet n’a été ni soumis ni certifié. Dans ce paquet, le système de mise à jour intégré est désactivé et le mode portable ne peut pas s’activer.</p>
 
       <h2 id="profiles">Profils</h2>
       <ul data-i18n="fact">
@@ -166,7 +203,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p>© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
       <p>Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0)&nbsp;; l’icône Windows est une fenêtre générique dessinée pour ce site.</p>
-      <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-11-30">30/11/2026</time></p>
     </div>
   </footer>
 </body>
