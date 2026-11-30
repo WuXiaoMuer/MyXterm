@@ -1,0 +1,6 @@
+# Findings that are not secrets. Format: commit:file:rule:line (gitleaks fingerprints).
+# crates/ssh/src/keys.rs at be945e5: the armour strings the key inventory matches on, and a fake legacy PEM header in a
+# test (no key material). Later commits split these strings.
+be945e58aa18eeef9c319c96de4ec2a3f0a7bac5:crates/ssh/src/keys.rs:private-key:190
+be945e58aa18eeef9c319c96de4ec2a3f0a7bac5:crates/ssh/src/keys.rs:private-key:421
+be945e58aa18eeef9c319c96de4ec2a3f0a7bac5:crates/ssh/src/keys.rs:private-key:1009

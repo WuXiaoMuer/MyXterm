@@ -1094,6 +1094,72 @@ async fn agent_client(src: &AgentSource) -> Option<(DynAgent, &'static str)> {
     }
 }
 
+/// The identities an agent holds, for the key manager (SSH-014). Called only on an explicit user act: some agents
+/// (1Password) show an unlock window when asked (KEY_MANAGER_R1 S6). Bounded by `timeout` and
+/// [`crate::keys::MAX_AGENT_IDENTITIES`].
+#[derive(Debug, Clone)]
+pub struct AgentListing {
+    /// Which agent answered (`ssh-agent`, `Windows OpenSSH agent`, `Pageant` …).
+    pub agent: &'static str,
+    /// Public facts only; certificates are listed by their certified key, with `certificate` set.
+    pub identities: Vec<AgentKey>,
+    /// The agent held more than the cap.
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct AgentKey {
+    pub info: crate::keys::KeyInfo,
+    pub certificate: bool,
+}
+
+/// Lists the agent's identities. `Ok(None)`: no agent is configured or reachable.
+pub async fn agent_identities(
+    src: &AgentSource,
+    timeout: Duration,
+) -> std::result::Result<Option<AgentListing>, String> {
+    let Ok(conn) = tokio::time::timeout(timeout, agent_client(src)).await else {
+        return Err("the agent did not answer in time".into());
+    };
+    let Some((mut agent, which)) = conn else {
+        return Ok(None);
+    };
+    let ids = match tokio::time::timeout(timeout, agent.request_identities()).await {
+        Ok(Ok(ids)) => ids,
+        Ok(Err(e)) => return Err(format!("the agent refused to list keys ({e})")),
+        Err(_) => return Err("the agent did not answer in time".into()),
+    };
+    let truncated = ids.len() > crate::keys::MAX_AGENT_IDENTITIES;
+    let identities = ids
+        .into_iter()
+        .take(crate::keys::MAX_AGENT_IDENTITIES)
+        .map(|id| match id {
+            AgentIdentity::PublicKey { key, comment } => AgentKey {
+                info: crate::keys::KeyInfo::from_public(&russh::keys::PublicKey::new(
+                    key.key_data().clone(),
+                    comment.as_str(),
+                )),
+                certificate: false,
+            },
+            AgentIdentity::Certificate {
+                certificate,
+                comment,
+            } => AgentKey {
+                info: crate::keys::KeyInfo::from_public(&russh::keys::PublicKey::new(
+                    certificate.public_key().clone(),
+                    comment.as_str(),
+                )),
+                certificate: true,
+            },
+        })
+        .collect();
+    Ok(Some(AgentListing {
+        agent: which,
+        identities,
+        truncated,
+    }))
+}
+
 /// How to sign with an RSA key, or why not (M9).
 enum RsaSig {
     NotRsa,
@@ -1254,14 +1320,8 @@ async fn auth_agent(
 }
 
 fn read_key_file(path: &Path) -> std::io::Result<Zeroizing<String>> {
-    let meta = std::fs::metadata(path)?;
-    if !meta.is_file() || meta.len() > MAX_KEY_FILE_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "not a key file",
-        ));
-    }
-    let bytes = Zeroizing::new(std::fs::read(path)?);
+    // Regular files only, checked on the open handle, never blocking on a FIFO (KEY_MANAGER_R1 S2).
+    let bytes = crate::keys::read_small_file(path, MAX_KEY_FILE_BYTES)?;
     std::str::from_utf8(&bytes)
         .map(|s| Zeroizing::new(s.to_string()))
         .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "not UTF-8"))
