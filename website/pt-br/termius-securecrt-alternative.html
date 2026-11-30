@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Alternativa ao Termius e ao SecureCRT, open source | MyXterm</title>
+  <meta data-i18n="fact" name="description" content="MyXterm, gerenciador SSH grátis e de código aberto, ao lado de Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY e Tabby. Com fontes e datas.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/pt-br/termius-securecrt-alternative">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/termius-securecrt-alternative">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Alternativa ao Termius e ao SecureCRT, open source | MyXterm">
+  <meta property="og:description" content="MyXterm, gerenciador SSH grátis e de código aberto, ao lado de Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY e Tabby. Com fontes e datas.">
+  <meta property="og:url" content="https://myxterm.org/pt-br/termius-securecrt-alternative">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A página Hosts do MyXterm com cartões de hosts marcados como PROD, STG e LAB (dados de demonstração sintéticos).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Alternativa ao Termius e ao SecureCRT, open source | MyXterm">
+  <meta name="twitter:description" content="MyXterm, gerenciador SSH grátis e de código aberto, ao lado de Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY e Tabby. Com fontes e datas.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://myxterm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Alternativa ao Termius, SecureCRT e Royal TS", "item": "https://myxterm.org/pt-br/termius-securecrt-alternative"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "O MyXterm é uma alternativa grátis ao Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Para SSH e SFTP no desktop, sim: o MyXterm é grátis para todos sob Apache-2.0, sem conta e sem plano pago. Ele não tem aplicativos móveis nem sincronização entre dispositivos e está em pré-alfa, então o Termius está mais acabado hoje."}}, {"@type": "Question", "name": "O MyXterm importa minhas sessões do SecureCRT ou do PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. Ele importa sessões do SecureCRT a partir de uma exportação XML ou da pasta Config, e sessões do PuTTY a partir de uma exportação .reg ou da pasta ~/.putty/sessions, com as pastas delas. Senhas salvas nunca são lidas; você adiciona os segredos de novo, e eles vão para o chaveiro do sistema."}}, {"@type": "Question", "name": "O MyXterm substitui o Royal TS ou o Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Ainda não para quem trabalha muito com área de trabalho remota. O MyXterm mantém sessões RDP e VNC na mesma árvore, mas as abre no cliente do sistema; um visualizador embutido está planejado. Ele não tem compartilhamento em equipe. A importação do Royal TS está planejada."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "O Google Analytics está ativado neste navegador.", "analytics_off": "Você desativou: o Google Analytics está desligado neste navegador.", "analytics_gpc": "O seu navegador envia o Global Privacy Control, então o Google Analytics está desligado.", "analytics_opt_out": "Desativar a análise", "analytics_opt_in": "Reativar a análise"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/pt-br/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/pt-br/docs/">Documentação</a></li>
+          <li><a href="/pt-br/mobaxterm-alternative" aria-current="true">Comparação</a></li>
+          <li><a href="/pt-br/faq">Perguntas</a></li>
+          <li><a href="/pt-br/roadmap">Roadmap</a></li>
+          <li><a href="/pt-br/news">Novidades</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil)"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/termius-securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/termius-securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/termius-securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/termius-securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/pt-br/download">Baixar</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">A interface do aplicativo e o rastreador de issues no GitHub estão em inglês. As issues são lidas em inglês (em russo também são aceitas).</p>
+      <p class="breadcrumbs"><a href="/pt-br/">Início</a> / Alternativa ao Termius, SecureCRT e Royal TS</p>
+      <h1>Uma alternativa grátis e de código aberto ao Termius, ao SecureCRT e ao Royal TS</h1>
+
+      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto para macOS, Linux e Windows. Esta página o coloca ao lado das ferramentas com que ele costuma ser comparado: Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY e Tabby. O que cada fornecedor diz sobre si mesmo é citado do próprio site, com a data da leitura; onde o MyXterm está atrás, a página diz.</p>
+      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PRÉ-ALFA</span> <span><strong>Não há release assinado. Builds de prévia não assinados para algumas plataformas, ou compile a partir do código-fonte.</strong></span> <span>Desenvolvido e executado no macOS (Apple silicon); Windows e Linux verificados quase só no CI</span></p>
+
+      <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#tools">As ferramentas</a></li><li><a href="#differs">Onde o MyXterm é diferente</a></li><li><a href="#behind">Onde ele está atrás</a></li><li><a href="#move">Migrando suas sessões</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
+
+      <h2 id="tools">As ferramentas em resumo</h2>
+      <p data-i18n="fact">Licenças e preços conforme publicados por cada fornecedor, lidos em 28/11/2026. Preços mudam; confira a fonte antes de decidir.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Clientes SSH e gerenciadores de conexões comparados" tabindex="0">
+        <table class="stack stack-4">
+          <thead><tr><th scope="col">Ferramenta</th><th scope="col">O que é</th><th scope="col">Plataformas</th><th scope="col">Licença e preço, conforme publicados</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Termius</th><td data-label="O que é">Descreve-se como um cliente SSH moderno <a class="src" href="#s-termius">[1]</a></td><td data-label="Plataformas">macOS, Windows, Linux, iOS, Android</td><td data-label="Licença e preço">Comercial. Plano Starter grátis (cofre local, SSH e SFTP, encaminhamento de portas); Pro US$&nbsp;10 por mês, Team US$&nbsp;20 e Business US$&nbsp;30 por usuário por mês, com cobrança anual; Enterprise sob consulta <a class="src" href="#s-termius-pricing">[2]</a></td></tr>
+            <tr><th scope="row">SecureCRT</th><td data-label="O que é">Cliente Telnet e SSH da VanDyke: emulação de terminal, gerenciamento de sessões, transferência de arquivos, scripts <a class="src" href="#s-securecrt">[3]</a></td><td data-label="Plataformas">Windows, macOS, Linux</td><td data-label="Licença e preço">Licença comercial: US$&nbsp;119 com 1 ano de atualizações, US$&nbsp;190 com 3 anos; avaliação de 30 dias <a class="src" href="#s-securecrt-pricing">[4]</a></td></tr>
+            <tr><th scope="row">Royal TS / TSX</th><td data-label="O que é">Uma solução de gerenciamento remoto para RDP, VNC, SSH e mais <a class="src" href="#s-royal">[5]</a></td><td data-label="Plataformas">Windows (Royal TS), macOS (Royal TSX), iOS, Android</td><td data-label="Licença e preço">Comercial. Modo Lite grátis com até 10 conexões, 10 credenciais e 1 documento; Single User €&nbsp;49, sem assinatura <a class="src" href="#s-royal">[5]</a></td></tr>
+            <tr><th scope="row">Remote Desktop Manager</th><td data-label="O que é">Aplicativo da Devolutions para conexões remotas de todo tipo <a class="src" href="#s-rdm">[6]</a></td><td data-label="Plataformas">Windows, macOS, Linux, iOS, Android</td><td data-label="Licença e preço">Comercial. Edição grátis (Solo), grátis também para uso comercial, para quem não compartilha conexões com uma equipe; edição Team paga <a class="src" href="#s-rdm">[6]</a></td></tr>
+            <tr><th scope="row">PuTTY</th><td data-label="O que é">Uma implementação grátis de SSH e Telnet <a class="src" href="#s-putty">[7]</a></td><td data-label="Plataformas">Windows e Unix</td><td data-label="Licença e preço">Grátis; condições da licença no site do projeto <a class="src" href="#s-putty">[7]</a></td></tr>
+            <tr><th scope="row">Tabby</th><td data-label="O que é">Um emulador de terminal configurável, cliente SSH e serial com gerenciador de conexões <a class="src" href="#s-tabby">[8]</a></td><td data-label="Plataformas">Windows, macOS, Linux</td><td data-label="Licença e preço">Código aberto, licença MIT <a class="src" href="#s-tabby">[8]</a></td></tr>
+            <tr><th scope="row">MyXterm</th><td data-label="O que é">Cliente SSH e gerenciador de conexões com SFTP, túneis, consoles seriais, Telnet, mosh e inicializadores de RDP/VNC</td><td data-label="Plataformas">macOS, Windows, Linux (somente desktop)</td><td data-label="Licença e preço">Código aberto, Apache-2.0. Grátis para todos, uma edição, sem conta</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="differs">Onde o MyXterm é diferente</h2>
+      <ul data-i18n="fact">
+        <li><strong>Grátis, sem nada guardado na manga.</strong> Uma edição sob Apache-2.0: sem plano pago, sem limite de conexões, sem chave de licença, sem cadastro. Empresas recebem todos os recursos.</li>
+        <li><strong>Os segredos ficam no chaveiro do seu sistema.</strong> Keychain do macOS, Gerenciador de Credenciais do Windows ou o Secret Service do Linux; nunca um arquivo, nunca uma nuvem do MyXterm. Não há telemetria. Opcionalmente, uma credencial pode vir do 1Password, do Bitwarden ou do KeePassXC pelas ferramentas de linha de comando deles.</li>
+        <li><strong>Feito para hosts de produção.</strong> Todo painel remoto tem uma faixa de identidade que não pode ser ocultada (host, saltos, ambiente), produção é marcada como PROD por escrito, uma chave de host alterada bloqueia a conexão e a proteção de colagem fica sempre ativa em PROD. Veja o <a href="/pt-br/docs/security">modelo de segurança</a>.</li>
+        <li><strong>Um gerenciador de conexões para inventários grandes.</strong> Uma árvore de sessões com pastas, tags de ambiente, favoritos e busca, projetada para mais de 10.000 sessões salvas, além de uma paleta de comandos para ir a qualquer host.</li>
+        <li><strong>SFTP na mesma conexão.</strong> O painel Files em uma aba SSH reutiliza a conexão dessa aba (sem segundo login) e fica vinculado ao host dela; as transferências usam um arquivo temporário, uma renomeação atômica e uma verificação SHA-256 opcional.</li>
+        <li><strong>Um único aplicativo de desktop nativo</strong> para macOS, Windows e Linux, escrito em Rust com interface renderizada pela GPU.</li>
+      </ul>
+
+      <h2 id="behind">Onde o MyXterm está atrás hoje</h2>
+      <ul data-i18n="fact">
+        <li><strong>Maturidade.</strong> O MyXterm está em pré-alfa: a maioria dos recursos está parcial em relação à especificação (<a href="/pt-br/docs/features">status dos recursos</a>), os builds são prévias não assinadas, o Windows teve uma verificação manual e o Linux nenhuma, e nenhuma auditoria de segurança humana ou de terceiros foi feita.</li>
+        <li><strong>Sem aplicativos móveis e sem sincronização.</strong> Termius, Royal TS e Remote Desktop Manager listam aplicativos para iOS e Android; o MyXterm é só para desktop e não tem sincronização entre dispositivos nem cofre compartilhado de equipe.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Área de trabalho remota.</strong> Sessões RDP e VNC ficam na mesma árvore, mas abrem no cliente do sistema (Windows App ou Conexão de Área de Trabalho Remota, Remmina, FreeRDP, Compartilhamento de Tela). Um visualizador embutido está planejado.</li>
+        <li><strong>Automação.</strong> O SecureCRT lista scripts; os snippets, macros e scripts de login do MyXterm estão planejados, não construídos.</li>
+        <li><strong>Importações.</strong> Exportações do Termius, do Royal TS e do Remote Desktop Manager ainda não podem ser importadas (importadores para Royal TS e Remote Desktop Manager estão planejados).</li>
+      </ul>
+
+      <h2 id="move">Migrando suas sessões</h2>
+      <ul data-i18n="fact">
+        <li><strong>Do SecureCRT:</strong> importe uma exportação XML ou a pasta <code>Config</code> (<q>Import SecureCRT sessions</q>). Pastas, host, porta e usuário são trazidos; senhas salvas são contadas, nunca lidas.</li>
+        <li><strong>Do PuTTY:</strong> importe uma exportação <code>.reg</code> de <code>HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions</code> no Windows, ou <code>~/.putty/sessions</code> no Linux (<q>Import PuTTY sessions</q>).</li>
+        <li><strong>Do MobaXterm:</strong> uma exportação <code>.mxtsessions</code> ou o <code>MobaXterm.ini</code>; veja a <a href="/pt-br/mobaxterm-alternative">página da alternativa ao MobaXterm</a>.</li>
+        <li><strong>De qualquer ferramenta que grave <code>~/.ssh/config</code>:</strong> o MyXterm importa Host, HostName, User, Port, ProxyJump, IdentityFile e Include.</li>
+        <li>Senhas nunca são importadas. Adicione-as de novo no MyXterm, e elas vão direto para o chaveiro do sistema.</li>
+      </ul>
+
+      <h2 id="faq">Perguntas frequentes</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-termius">
+        <h3 id="faq-termius">O MyXterm é uma alternativa grátis ao Termius?</h3>
+        <p>Para SSH e SFTP no desktop, sim: o MyXterm é grátis para todos sob Apache-2.0, sem conta e sem plano pago. Ele não tem aplicativos móveis nem sincronização entre dispositivos e está em pré-alfa, então o Termius está mais acabado hoje.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-import">
+        <h3 id="faq-import">O MyXterm importa minhas sessões do SecureCRT ou do PuTTY?</h3>
+        <p>Sim. Ele importa sessões do SecureCRT a partir de uma exportação XML ou da pasta Config, e sessões do PuTTY a partir de uma exportação .reg ou da pasta ~/.putty/sessions, com as pastas delas. Senhas salvas nunca são lidas; você adiciona os segredos de novo, e eles vão para o chaveiro do sistema.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-royal">
+        <h3 id="faq-royal">O MyXterm substitui o Royal TS ou o Remote Desktop Manager?</h3>
+        <p data-status-of="PROTO-003=planned PROTO-004=planned">Ainda não para quem trabalha muito com área de trabalho remota. O MyXterm mantém sessões RDP e VNC na mesma árvore, mas as abre no cliente do sistema; um visualizador embutido está planejado. Ele não tem compartilhamento em equipe. A importação do Royal TS está planejada.</p>
+      </section>
+
+      <h2 id="sources">Fontes</h2>
+      <p data-i18n="fact" class="small muted">Todas lidas em 28/11/2026. Os nomes de produtos são marcas registradas dos seus donos; o MyXterm não tem vínculo com nenhum deles.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-termius">Página inicial do Termius: <a href="https://termius.com/">termius.com</a></li>
+        <li id="s-termius-pricing">Preços do Termius: <a href="https://termius.com/pricing">termius.com/pricing</a></li>
+        <li id="s-securecrt">Página do produto SecureCRT: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a></li>
+        <li id="s-securecrt-pricing">Preços da VanDyke: <a href="https://www.vandyke.com/pricing/">vandyke.com/pricing</a></li>
+        <li id="s-royal">Recursos e edições do Royal TS para Windows: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a></li>
+        <li id="s-rdm">Remote Desktop Manager: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a></li>
+        <li id="s-putty">Página inicial e licença do PuTTY: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a></li>
+        <li id="s-tabby">Repositório e README do Tabby: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a></li>
+      </ol>
+
+      <h2 id="more">Mais</h2>
+      <ul>
+        <li><a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm para Mac e Linux: a comparação completa</a></li>
+        <li>Uma página por ferramenta: <a href="/pt-br/alternatives">todas as alternativas</a>, incluindo <a href="/pt-br/termius-alternative">Termius</a>, <a href="/pt-br/securecrt-alternative">SecureCRT</a>, <a href="/pt-br/royal-ts-alternative">Royal TS</a>, <a href="/pt-br/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/pt-br/putty-alternative">PuTTY</a>, <a href="/pt-br/tabby-alternative">Tabby</a> e <a href="/pt-br/xshell-alternative">Xshell</a></li>
+        <li>Downloads do cliente SSH grátis para <a href="/pt-br/download-windows">Windows</a>, <a href="/pt-br/download-macos">Mac</a> e <a href="/pt-br/download-linux">Linux</a></li>
+        <li><a href="/pt-br/docs/features">O que já funciona, recurso por recurso</a></li>
+      </ul>
+      <p class="updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Grátis e de código aberto para sempre. Sem contas. Sem telemetria.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/pt-br/download">Download</a></li>
+            <li><a href="/pt-br/docs/">Documentação</a></li>
+            <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
+            <li><a href="/pt-br/alternatives">Alternativas</a></li>
+            <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
+            <li><a href="/pt-br/faq">Perguntas</a></li>
+            <li><a href="/pt-br/news">Novidades</a></li>
+            <li><a href="/pt-br/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/docs/security">Segurança</a></li>
+            <li><a href="/pt-br/privacy">Privacidade</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositório</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussões</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de segurança</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/de/termius-securecrt-alternative" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/termius-securecrt-alternative" hreflang="es" lang="es">Español</a></li><li><a href="/fr/termius-securecrt-alternative" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/termius-securecrt-alternative" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/termius-securecrt-alternative" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Esta tradução ainda não foi revisada por um falante nativo. Ajude a melhorá-la no GitHub: <a href="/pt-br/docs/contributing#translations">como ajudar com a tradução</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
+      <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

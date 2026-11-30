@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Compiler sur macOS, Linux et Windows | Doc MyXterm</title>
+  <meta data-i18n="fact" name="description" content="Compiler et lancer MyXterm depuis les sources sur macOS, Linux et Windows&nbsp;: chaîne d’outils, dépendances, mode démo, emplacement des données, profils.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/fr/docs/getting-started">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/getting-started">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/getting-started">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/getting-started">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/getting-started">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/getting-started">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/getting-started">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/getting-started">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/getting-started">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Compiler sur macOS, Linux et Windows | Doc MyXterm">
+  <meta property="og:description" content="Compiler et lancer MyXterm depuis les sources sur macOS, Linux et Windows&nbsp;: chaîne d’outils, dépendances, mode démo, emplacement des données, profils.">
+  <meta property="og:url" content="https://myxterm.org/fr/docs/getting-started">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="La page Hosts de MyXterm avec des fiches d’hôtes étiquetées PROD, STG et LAB (données de démonstration fictives).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Compiler sur macOS, Linux et Windows | Doc MyXterm">
+  <meta name="twitter:description" content="Compiler et lancer MyXterm depuis les sources sur macOS, Linux et Windows&nbsp;: chaîne d’outils, dépendances, mode démo, emplacement des données, profils.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://myxterm.org/fr/docs/"}, {"@type": "ListItem", "position": 2, "name": "Prise en main", "item": "https://myxterm.org/fr/docs/getting-started"}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics est activé dans ce navigateur.", "analytics_off": "Vous l’avez désactivé : Google Analytics est coupé dans ce navigateur.", "analytics_gpc": "Votre navigateur envoie Global Privacy Control : Google Analytics est donc désactivé.", "analytics_opt_out": "Désactiver l’analyse d’audience", "analytics_opt_in": "Réactiver l’analyse d’audience"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/fr/">MyXterm</a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul>
+          <li><a href="/fr/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+          <li><a href="/fr/faq">FAQ</a></li>
+          <li><a href="/fr/roadmap">Feuille de route</a></li>
+          <li><a href="/fr/news">Actualités</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/fr/download">Télécharger</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais. Les tickets sont lus en anglais (le russe est aussi accepté).</p>
+      <p data-i18n="fact" class="breadcrumbs"><a href="/fr/docs/">Documentation</a> / Prise en main</p>
+      <details class="docs-mobile"><summary>Menu de la documentation</summary>      <nav class="docs-nav" aria-label="Pages de documentation (mobile)"><ul><li><a href="/fr/docs/">Vue d’ensemble</a></li><li><a href="/fr/docs/getting-started" aria-current="page">Prise en main</a></li><li><a href="/fr/docs/features">Fonctions et état</a></li><li><a href="/fr/docs/roadmap">Feuille de route</a></li><li><a href="/fr/docs/security">Modèle de sécurité</a></li><li><a href="/fr/docs/contributing">Contribuer</a></li><li><a href="/fr/docs/changelog">Journal des modifications</a></li></ul></nav></details>
+      <div data-i18n="fact" class="docs-layout">
+      <nav class="docs-nav" aria-label="Pages de documentation"><ul><li><a href="/fr/docs/">Vue d’ensemble</a></li><li><a href="/fr/docs/getting-started" aria-current="page">Prise en main</a></li><li><a href="/fr/docs/features">Fonctions et état</a></li><li><a href="/fr/docs/roadmap">Feuille de route</a></li><li><a href="/fr/docs/security">Modèle de sécurité</a></li><li><a href="/fr/docs/contributing">Contribuer</a></li><li><a href="/fr/docs/changelog">Journal des modifications</a></li></ul></nav>
+      <article class="doc">
+      <h1>Prise en main&nbsp;: compiler depuis les sources</h1>
+      
+      <p data-i18n="fact" class="doc-meta">Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, le README et <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, générés au commit <code>cb364c8</code>.</p>
+      <p data-i18n="fact" class="callout" role="note">Aucune version signée. Des préversions non signées pour certaines plateformes, ou la compilation depuis les sources. Les builds Windows et Linux compilent en CI&nbsp;; une préversion Windows a été lancée à la main sur un Windows Server 2022 vierge, et Linux n’a pas encore été testé à la main.</p>
+
+      <p data-i18n="fact" class="lede">MyXterm se compile depuis les sources avec Rust 1.100 et Cargo sur macOS, Linux et Windows&nbsp;: clonez le dépôt et lancez <code>cargo run --release -p myxterm-desktop</code>.</p>
+
+      <h2 id="quick">Démarrage rapide</h2>
+<pre><code>git clone https://github.com/adramelech/MyXterm.git
+cd MyXterm
+cargo run --release -p myxterm-desktop</code></pre>
+
+      <h2 id="toolchain">Chaîne d’outils</h2>
+      <p data-i18n="fact">Rust <strong>1.100</strong> (fixé dans <code>rust-toolchain.toml</code>&nbsp;; <code>rustup</code> l’installe à la première compilation). Le workspace compile l’application (<code>apps/desktop</code>, binaire <code>myxterm</code>) et ses crates (<code>crates/*</code>).</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Configuration requise par plateforme" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Système</th><th scope="col">Également nécessaire</th><th scope="col">État</th></tr></thead>
+          <tbody>
+            <tr><td>macOS (Apple Silicon, Intel)</td><td>Outils en ligne de commande Xcode (<code>xcode-select --install</code>)</td><td>développé et utilisé sur Apple Silicon (macOS 26)&nbsp;; Intel et les versions plus anciennes de macOS non vérifiés</td></tr>
+            <tr><td>Linux (x64, ARM64)</td><td><code>pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev</code>&nbsp;; une session Wayland ou X11&nbsp;; <code>mold</code> en option</td><td>builds produits en CI&nbsp;; pas encore vérifié à la main</td></tr>
+            <tr><td>Windows 10/11 (x64)</td><td>Visual Studio 2022 Build Tools, <q>Développement Desktop en C++</q> (Desktop development with C++)</td><td>builds produits en CI&nbsp;; pas encore vérifié à la main</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="run">Lancer</h2>
+<pre><code>cargo run --release -p myxterm-desktop          # your own sessions (stored in the platform data dir)
+MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothing is saved</code></pre>
+      <p data-i18n="fact">Variables d’environnement utiles&nbsp;:</p>
+      <ul data-i18n="fact">
+        <li><code>MYXTERM_DEMO=1</code>&nbsp;: inventaire de démonstration avec des adresses RFC 5737. À utiliser pour chaque capture d’écran.</li>
+        <li><code>MYXTERM_WINDOW=1280x800</code>&nbsp;: taille initiale de la fenêtre (captures d’écran, vérifications sur petit écran).</li>
+      </ul>
+      <p data-i18n="fact">Les données se trouvent dans <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) et <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Les secrets ne sont jamais ailleurs que dans le trousseau du système.</p>
+
+      <h2 id="newer">Fonctions récentes et où les trouver</h2>
+      <p data-i18n="fact">Au 30 novembre 2026, elles sont sur la branche main mais dans aucune préversion pour l’instant (la plus récente date du 28 novembre)&nbsp;: compilez depuis les sources pour les essayer. Elles sont testées en CI&nbsp;; sous Windows et Linux, elles ne sont pas vérifiées à la main.</p>
+
+      <h3 id="proxy">Se connecter via un proxy</h3>
+      <p data-i18n="fact">Éditeur de session, page <strong>Network</strong>, <strong>Proxy</strong>&nbsp;: None, SOCKS5, HTTP CONNECT ou Command <span class="st st-partial">partiel</span> <span class="id">SSH-010</span>.</p>
+      <ul data-i18n="fact">
+        <li>SOCKS5 et HTTP CONNECT&nbsp;: <strong>Proxy host</strong>, <strong>Proxy port</strong> (vide signifie 1080 pour SOCKS5, 3128 pour HTTP) et, si besoin, <strong>Proxy user</strong>. Un proxy SOCKS5 résout lui-même les noms d’hôte (aucune résolution DNS locale).</li>
+        <li>Le mot de passe du proxy provient d’un identifiant nommé dont la liste d’hôtes inclut le proxy, et nécessite le moteur SSH intégré (Advanced SSH).</li>
+        <li>Command&nbsp;: un programme et ses arguments, par exemple <code>aws ssm start-session --target %h</code> (<code>%h</code>, <code>%p</code>, <code>%r</code> désignent l’hôte, le port et l’utilisateur). Il est lancé directement, jamais via un shell. Sous Windows, une commande proxy nécessite le moteur intégré.</li>
+        <li>Le proxy porte le premier saut, il fonctionne donc aussi devant des hôtes de rebond (moteur intégré). Si le proxy échoue, la connexion échoue&nbsp;: MyXterm ne se rabat jamais sur une connexion directe. Les tunnels passant par une session via proxy sont refusés pour l’instant.</li>
+      </ul>
+
+      <h3 id="run-on-hosts">Lancer une commande sur de nombreux hôtes</h3>
+      <p data-i18n="fact">Sélectionnez des hôtes dans la barre latérale, puis <strong>Tools &gt; Run command on hosts…</strong> (aussi dans la palette de commandes&nbsp;; le menu d’un dossier propose <strong>Run command on N hosts…</strong>) <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span>. Ouvrir l’onglet n’exécute rien.</p>
+      <ol data-i18n="fact">
+        <li>Saisissez une commande et appuyez sur <strong>Preview</strong>. Chaque hôte est listé avec son environnement, son adresse, sa chaîne de rebonds et sa méthode de connexion. Les hôtes qui exigeraient un mot de passe saisi, les sessions OpenSSH du système et les sessions non SSH sont listés comme exclus, avec la raison.</li>
+        <li>Un hôte canari s’exécute d’abord. Lisez son résultat avant de poursuivre. Les hôtes PROD s’exécutent en dernier, chacun doit être coché, et ils ont leur propre canari PROD.</li>
+        <li>Par défaut, une exécution s’arrête après le premier échec, et toujours après trois échecs de connexion consécutifs. Les résultats sont regroupés par sortie identique et exportables en TSV ou JSON.</li>
+      </ol>
+      <p data-i18n="fact">Chaque exécution écrit un enregistrement d’audit dans le dossier des journaux (<code>run-on-hosts/</code>) avant tout envoi. Pas encore&nbsp;: vagues, commandes multilignes, sessions OpenSSH du système.</p>
+
+      <h3 id="scp">Fichiers sur les équipements sans SFTP (SCP)</h3>
+      <p data-i18n="fact">Le dock Files ne s’ouvre de lui-même que là où SFTP fonctionne. Sur un routeur, un commutateur ou une appliance sans SFTP, ouvrez Files à la main&nbsp;: il passe en mode SCP pour cette connexion <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>. Les dossiers ne peuvent pas être listés. Saisissez un chemin, puis <strong>Download</strong> (ce fichier dans votre dossier Téléchargements) ou <strong>Upload files…</strong> (dans ce dossier sur l’équipement). Un fichier à la fois, pas de dossiers. Un fichier qui existe déjà sur l’équipement n’est remplacé qu’après un appui sur <strong>Replace in place</strong>, car SCP ne peut pas d’abord écrire sous un nom temporaire.</p>
+
+      <h3 id="terminal">Terminal&nbsp;: presse-papiers depuis les serveurs, liens cliquables</h3>
+      <p data-i18n="fact">Quand tmux, vim ou neovim sur un serveur copie vers le presse-papiers système (OSC 52), le texte n’atteint votre presse-papiers que juste après une saisie dans ce volet, jusqu’à 1 Mo&nbsp;; les programmes ne peuvent toujours pas lire votre presse-papiers. ⌘-clic (Ctrl-clic sous Windows et Linux) sur une adresse http ou https l’ouvre dans votre navigateur&nbsp;; les autres schémas ne s’ouvrent jamais.</p>
+
+      <h3 id="remote-desktop">Bureau à distance&nbsp;: rdp:// et vnc://, RDP dans un onglet</h3>
+      <p data-i18n="fact">Dans la zone Connect (⌘K ou Ctrl+Shift+K), <code>rdp://user@host</code> ou <code>vnc://host</code> ouvre une session RDP ou VNC non enregistrée dans le client du système.</p>
+      <p data-i18n="fact">RDP dans un onglet MyXterm est expérimental et désactivé par défaut&nbsp;: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, ou par session dans l’éditeur sous <strong>Open in</strong>. L’onglet gère la connexion dans le volet, exige Network Level Authentication sauf si la session autorise TLS seul, et tourne dans son propre processus auxiliaire, si bien qu’un plantage ne ferme que cet onglet. Pas encore sur la branche main&nbsp;: presse-papiers (le copier-coller est en relecture), lecteurs, son, plusieurs écrans, RD Gateway. La dictée et les autres saisies synthétiques atteignent désormais les consoles Windows&nbsp;; ce correctif n’est vérifié que par des tests unitaires, pas encore sur un vrai serveur Windows.</p>
+
+      <h3 id="portable">Mode portable (.zip Windows, .tar.gz Linux)</h3>
+      <p data-i18n="fact">Le <code>.zip</code> Windows et le <code>.tar.gz</code> Linux contiennent un fichier <code>MyXterm.portable</code>&nbsp;: ils gardent donc réglages, sessions enregistrées, journaux et hôtes SSH de confiance dans un dossier <code>data</code> à côté du programme et n’écrivent rien dans le profil de l’ordinateur. Les mots de passe enregistrés restent dans le trousseau de l’ordinateur où ils ont été enregistrés. <code>myxterm --paths</code> indique où se trouvent les données. Les installeurs ne l’activent jamais. Vérifié en CI&nbsp;; pas encore sur une vraie clé USB.</p>
+
+      <h3 id="store">Paquet Microsoft Store</h3>
+      <p data-i18n="fact">Le workflow de publication construit aussi un paquet MSIX pour le Microsoft Store. MyXterm n’est pas encore dans le Store&nbsp;: le paquet n’a été ni soumis ni certifié. Dans ce paquet, le système de mise à jour intégré est désactivé et le mode portable ne peut pas s’activer.</p>
+
+      <h2 id="profiles">Profils</h2>
+      <ul data-i18n="fact">
+        <li><code>--profile fast</code>&nbsp;: optimisé, avec les informations de débogage. C’est le build de développement de tous les jours.</li>
+        <li><code>--release</code>&nbsp;: LTO complète (fat), <code>codegen-units = 1</code>, <code>panic = "unwind"</code>. Long à compiler&nbsp;; utilisé pour les benchmarks et les versions.</li>
+      </ul>
+
+      <h2 id="gate">Les vérifications (avant chaque commit)</h2>
+<pre><code>./scripts/gate.sh</code></pre>
+      <p data-i18n="fact">Elles lancent <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, <code>cargo nextest run</code> sur tout le workspace, <code>cargo deny check</code> (licences, avis de sécurité, sources) et <code>gitleaks</code> (secrets). La CI exécute les mêmes vérifications sur Linux, macOS et Windows (<code>.github/workflows/</code>).</p>
+      <p data-i18n="fact">Sur une machine avec peu de mémoire, limitez les tâches parallèles&nbsp;: <code>CARGO_BUILD_JOBS=2 ./scripts/gate.sh</code>.</p>
+
+      <h2 id="lab">Tests de labo facultatifs</h2>
+      <p data-i18n="fact">Certains tests d’intégration (par exemple <code>crates/files/tests/lab.rs</code>) ne s’exécutent que si vous les dirigez vers votre propre hôte de test par une variable d’environnement comme <code>MYXTERM_LAB_SFTP</code>. Ils sont ignorés par défaut. Ne commitez jamais de vrais noms d’hôtes ni de vraies adresses.</p>
+      </article>
+      </div>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuit et open source pour toujours. Sans compte. Sans télémétrie.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/fr/download">Télécharger</a></li>
+            <li><a href="/fr/docs/">Docs</a></li>
+            <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+            <li><a href="/fr/alternatives">Alternatives</a></li>
+            <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
+            <li><a href="/fr/faq">FAQ</a></li>
+            <li><a href="/fr/news">Actualités</a></li>
+            <li><a href="/fr/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/docs/security">Sécurité</a></li>
+            <li><a href="/fr/privacy">Confidentialité</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Dépôt</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Tickets</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Langue">
+          <h2 class="footer-h">Langue</h2>
+          <ul><li><a href="/docs/getting-started" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/getting-started" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/getting-started" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Cette traduction n’a pas encore été relue par un locuteur natif. Aidez à l’améliorer sur GitHub&nbsp;: <a href="/fr/docs/contributing#translations">comment aider à la traduction</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
+      <p>Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0)&nbsp;; l’icône Windows est une fenêtre générique dessinée pour ce site.</p>
+      <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-11-30">30/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

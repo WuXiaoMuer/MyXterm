@@ -330,7 +330,17 @@ pub struct ChannelStream {
 
 impl ChannelStream {
     pub(crate) fn new(ch: Channel<Msg>, cap: usize, rt: &Runtime) -> ChannelStream {
-        let (inbox, tx) = pump(ch, VecDeque::new(), cap, rt);
+        ChannelStream::with_pending(ch, VecDeque::new(), cap, rt)
+    }
+
+    /// A stream whose first events arrived while a request reply was awaited (exec output that came early).
+    pub(crate) fn with_pending(
+        ch: Channel<Msg>,
+        pending: VecDeque<ChannelEvent>,
+        cap: usize,
+        rt: &Runtime,
+    ) -> ChannelStream {
+        let (inbox, tx) = pump(ch, pending, cap, rt);
         let writer = Box::pin(tx.make_writer());
         ChannelStream {
             inbox,

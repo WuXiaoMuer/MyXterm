@@ -211,6 +211,25 @@ pub enum Ask {
     Ssh(Box<Prompt>),
     /// "Send the stored password of `credential` to `hop`?" (credentials that require presence).
     ConfirmRelease { hop: HopLabel, credential: String },
+    /// "Send the stored password of `credential` to the proxy?" (SSH-010; credentials that require presence). The
+    /// proxy sign-in (SOCKS5 user/password, HTTP Basic) is not encrypted.
+    ConfirmProxyRelease {
+        /// `socks5 host:port` or `http host:port`.
+        proxy: String,
+        user: String,
+        credential: String,
+    },
+}
+
+/// The stored credential a session's proxy signs in with (SSH-010), read before connecting (no secret).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProxyCredential {
+    pub plan: CredentialPlan,
+    /// The credential lists hosts it may be sent to. An unscoped credential ("any host") is never sent to a proxy:
+    /// a session file could otherwise name any proxy host and receive it in clear text (SSH_PROXIES_R1 B6).
+    pub scoped: bool,
+    /// The credential is a login password. A key passphrase is never sent to a proxy (SSH_PROXIES_R2 N1).
+    pub password: bool,
 }
 
 /// "Remember this password" on a card.
@@ -902,6 +921,106 @@ impl UiBroker {
             Ok(rt) => drop(rt.spawn_blocking(work)),
             Err(_) => work(),
         }
+    }
+
+    /// Proxy sign-in with a stored credential (SSH-010, SSH_PROXIES_R1 B6), under the same gates as the SSH
+    /// release: keychain-stored only (no password manager yet), the credential must be scoped and its scope must
+    /// allow the proxy host (checked by the vault at release), its login must equal the proxy user, at most one
+    /// release per connection, a presence card when the credential asks for one, and a refused password is marked
+    /// rejected and never re-sent. Refusals here stop the connection before anything is sent.
+    pub fn proxy_auth(
+        self: &Arc<Self>,
+        cred: ProxyCredential,
+        proxy_user: Option<&str>,
+        proxy: &myxterm_ssh::ProxyServer,
+    ) -> Result<myxterm_ssh::ProxyAuth, String> {
+        let plan = cred.plan;
+        let label = plan.label.clone();
+        if let Some(provider) = plan.external {
+            return Err(format!(
+                "\"{label}\" comes from {}; proxy sign-in with it is not enabled yet",
+                provider.name()
+            ));
+        }
+        if !cred.password {
+            return Err(format!(
+                "\"{label}\" is a key passphrase, not a password, so it is never sent to a proxy"
+            ));
+        }
+        if !cred.scoped {
+            return Err(format!(
+                "\"{label}\" may be sent to any host, so it isn't used for a proxy: add the proxy host {} to its hosts in Credentials",
+                proxy.host
+            ));
+        }
+        let user = match (proxy_user, plan.username.as_deref()) {
+            (Some(p), Some(c)) if p != c => {
+                return Err(format!(
+                    "\"{label}\" is for user {c}; the proxy user is {p}"
+                ));
+            }
+            (Some(p), _) => p.to_string(),
+            (None, Some(c)) => c.to_string(),
+            (None, None) => {
+                return Err(format!("\"{label}\" has no login name: set the proxy user"));
+            }
+        };
+        let Some(vault) = self.vault.clone() else {
+            return Err(format!(
+                "The credential store isn't available, so \"{label}\" can't be used for the proxy."
+            ));
+        };
+        let what = format!("{} {}:{}", proxy.kind.name(), proxy.host, proxy.port);
+        let used = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let me = self.clone();
+        let (id, host, presence) = (plan.id.clone(), proxy.host.clone(), plan.require_presence);
+        let (l2, u2, w2, v2) = (label.clone(), user.clone(), what.clone(), vault.clone());
+        let fetch = move || -> myxterm_ssh::proxy::PasswordFuture {
+            let (me, used, id, host) = (me.clone(), used.clone(), id.clone(), host.clone());
+            let (label, user, what, vault) = (l2.clone(), u2.clone(), w2.clone(), v2.clone());
+            Box::pin(async move {
+                if used.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    return Err(format!("\"{label}\" was already used on this connection"));
+                }
+                if presence {
+                    let ask = Ask::ConfirmProxyRelease {
+                        proxy: what,
+                        user,
+                        credential: label.clone(),
+                    };
+                    match me.ask(ask, None, RememberOffer::None).await {
+                        Reply::Confirm(true) => {}
+                        _ => return Err("proxy sign-in was not confirmed".into()),
+                    }
+                }
+                let res = match tokio::runtime::Handle::try_current() {
+                    Ok(rt) => rt
+                        .spawn_blocking(move || vault.release(&id, &host))
+                        .await
+                        .map_err(|_| format!("reading \"{label}\" failed unexpectedly"))?,
+                    Err(_) => vault.release(&id, &host),
+                };
+                match res {
+                    Ok(rel) => std::str::from_utf8(rel.secret.expose())
+                        .map(|t| zeroize::Zeroizing::new(t.to_string()))
+                        .map_err(|_| format!("\"{label}\" isn't valid text")),
+                    Err(myxterm_vault::Error::Rejected(_)) => Err(rejected_text(&label)),
+                    Err(myxterm_vault::Error::HostNotAllowed { host, .. }) => Err(format!(
+                        "\"{label}\" isn't allowed for the proxy host {host} (its host list doesn't include it)"
+                    )),
+                    Err(e) => Err(format!("\"{label}\" couldn't be used: {e}")),
+                }
+            })
+        };
+        let me = self.clone();
+        let id = plan.id.clone();
+        Ok(myxterm_ssh::ProxyAuth::new(user, fetch).with_on_rejected(move || {
+            vault.mark_rejected(&id);
+            me.note(
+                NoteLevel::Warn,
+                format!("The proxy rejected the stored password for \"{label}\"; it won't be sent again until it is updated in Credentials."),
+            );
+        }))
     }
 
     fn save_host_keys(&self, hop: &HopLabel) {

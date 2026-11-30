@@ -8,8 +8,8 @@ mod support;
 
 use myxterm_ssh::{AgentSource, Answer, KnownHosts, PromptKind, PromptKindTag, Secret};
 use myxterm_sshterm::{
-    Ask, Card, CredentialPlan, Failure, HardStop, Hop, JumpCredential, RememberOffer, RememberSlot,
-    Reply, Request, SignIn, Target, UiBroker, Vault,
+    Ask, Card, CredentialPlan, Failure, HardStop, Hop, JumpCredential, ProxyCredential,
+    RememberOffer, RememberSlot, Reply, Request, SignIn, Target, UiBroker, Vault,
 };
 use myxterm_terminal::{Palette, Session, Size};
 use myxterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret as VaultSecret};
@@ -114,6 +114,7 @@ fn card_line(card: &Card) -> String {
             format!("{k} hop{} attempt{}", p.hop.index, p.attempt)
         }
         Ask::ConfirmRelease { hop, .. } => format!("confirm hop{}", hop.index),
+        Ask::ConfirmProxyRelease { proxy, user, .. } => format!("confirm-proxy {user}@{proxy}"),
     };
     let remember = match &card.remember {
         RememberOffer::None => String::new(),
@@ -1165,4 +1166,126 @@ fn a_prod_jump_host_never_gets_an_any_host_credential() {
         cards[0].starts_with("password hop0") && cards[0].contains("PROD session"),
         "{cards:?}"
     );
+}
+
+// Proxy sign-in with a stored credential (SSH-010, SSH_PROXIES_R1 B6).
+
+fn proxy_server() -> myxterm_ssh::ProxyServer {
+    myxterm_ssh::ProxyServer {
+        kind: myxterm_ssh::ProxyKind::Socks5,
+        host: "proxy.lab".into(),
+        port: 1080,
+        auth: None,
+    }
+}
+
+fn fetch(auth: &myxterm_ssh::ProxyAuth) -> Result<String, String> {
+    myxterm_sshterm::runtime()
+        .unwrap()
+        .block_on((auth.password)())
+        .map(|p| p.to_string())
+}
+
+#[test]
+fn proxy_credentials_need_a_scope_and_the_right_user() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, id) = vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
+    let t = Target::new(Hop::new("db.lab", 22, "root"), vec![dir.path().join("kh")]);
+    let (b, _rx) = UiBroker::new(&t, None, Some(store.clone()));
+    let cred = |scoped| ProxyCredential {
+        plan: plan(&id, Some("ana")),
+        scoped,
+        password: true,
+    };
+    // A key passphrase is never a proxy password, even when scoped (SSH_PROXIES_R2 N1).
+    let mut passphrase = cred(true);
+    passphrase.password = false;
+    let e = b
+        .proxy_auth(passphrase, Some("ana"), &proxy_server())
+        .unwrap_err();
+    assert!(e.contains("key passphrase"), "{e}");
+    // Unscoped ("any host"): never sent to a proxy a session file names.
+    let e = b
+        .proxy_auth(cred(false), None, &proxy_server())
+        .unwrap_err();
+    assert!(e.contains("any host"), "{e}");
+    // The session's proxy user must be the credential's login.
+    let e = b
+        .proxy_auth(cred(true), Some("mallory"), &proxy_server())
+        .unwrap_err();
+    assert!(e.contains("is for user ana"), "{e}");
+    // A password-manager source is not used yet.
+    let mut ext = cred(true);
+    ext.plan.external = Some(myxterm_vault::ProviderKind::OnePassword);
+    assert!(b.proxy_auth(ext, None, &proxy_server()).is_err());
+    // The right user and scope: released once, under the proxy host's scope.
+    let auth = b.proxy_auth(cred(true), None, &proxy_server()).unwrap();
+    assert_eq!(auth.username, "ana");
+    assert_eq!(fetch(&auth).unwrap(), RIGHT);
+    assert!(
+        fetch(&auth).unwrap_err().contains("already used"),
+        "once per connection"
+    );
+    // A scope that doesn't include this proxy host: refused by the vault.
+    let mut other = proxy_server();
+    other.host = "evil.example".into();
+    let auth = b.proxy_auth(cred(true), None, &other).unwrap();
+    let e = fetch(&auth).unwrap_err();
+    assert!(
+        e.contains("isn't allowed for the proxy host evil.example"),
+        "{e}"
+    );
+    assert!(!e.contains(RIGHT));
+}
+
+#[test]
+fn proxy_credential_presence_card_and_rejection_mark() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, id) = vault(dir.path(), &["proxy.lab"], RIGHT, Some("ana"));
+    let t = Target::new(Hop::new("db.lab", 22, "root"), vec![dir.path().join("kh")]);
+    for confirm in [false, true] {
+        let (b, rx) = UiBroker::new(&t, None, Some(store.clone()));
+        let log = pane(rx, move |card| match card.ask {
+            Ask::ConfirmProxyRelease { .. } => Reply::Confirm(confirm),
+            _ => Reply::Answer(Answer::Cancel),
+        });
+        let mut p = plan(&id, Some("ana"));
+        p.require_presence = true;
+        let auth = b
+            .proxy_auth(
+                ProxyCredential {
+                    plan: p,
+                    scoped: true,
+                    password: true,
+                },
+                Some("ana"),
+                &proxy_server(),
+            )
+            .unwrap();
+        let r = fetch(&auth);
+        assert_eq!(r.is_ok(), confirm, "{r:?}");
+        assert_eq!(
+            log.cards(),
+            vec!["confirm-proxy ana@socks5 proxy.lab:1080 | ".to_string()]
+        );
+        if confirm {
+            // The proxy refused it: marked rejected, never released again.
+            (auth.on_rejected.as_ref().unwrap())();
+            wait_for("rejected note", || {
+                log.notes().iter().any(|n| n.contains("rejected"))
+            });
+            let again = b
+                .proxy_auth(
+                    ProxyCredential {
+                        plan: plan(&id, Some("ana")),
+                        scoped: true,
+                        password: true,
+                    },
+                    None,
+                    &proxy_server(),
+                )
+                .unwrap();
+            assert!(fetch(&again).unwrap_err().contains("rejected"));
+        }
+    }
 }

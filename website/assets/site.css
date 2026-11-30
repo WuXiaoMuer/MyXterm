@@ -718,23 +718,36 @@ table.stack.stack-4 thead th:first-child { width: 14%; }
 table.stack.stack-4 thead th:nth-child(2) { width: 30%; }
 table.stack.stack-4 thead th:nth-child(3) { width: 20%; }
 table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
-/* Analytics consent banner (assets/analytics.js). Fixed at the bottom; never covers the header. */
-.consent { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: 16px; max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 20px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
-.consent p { margin: 0; flex: 1 1 320px; font-size: .9375rem; line-height: 1.5; }
-.consent-actions { display: flex; gap: 10px; flex: 0 0 auto; }
-.consent .btn { min-height: 40px; padding: 7px 16px; }
-.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link, var(--accent)); text-decoration: underline; cursor: pointer; }
-@media (forced-colors: active) { .consent { border: 2px solid CanvasText; } .linkish { color: LinkText; } }
-@media (max-width: 600px) { .consent { left: 8px; right: 8px; bottom: 8px; } .consent-actions { width: 100%; } .consent .btn { flex: 1 1 0; } }
+/* Analytics opt-out control on /privacy#analytics (filled by assets/analytics.js; empty without JavaScript). */
+.analytics-control { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 0 0 24px; }
+.analytics-control:empty { display: none; }
+.analytics-control p { margin: 0; flex: 1 1 320px; }
+.analytics-control .btn { min-height: 40px; padding: 7px 16px; font: inherit; font-weight: 600; cursor: pointer; }
 /* Directory badges in the home page footer. */
 .footer-badges { margin: 16px 0 0; }
 .footer-badges img { display: block; height: 20px; width: auto; }
 /* Translated pages (scripts/website/i18n.py): language links, notes, the mark on links to English-only pages */
-.lang-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; font-size: .9375rem; color: var(--text-2); white-space: nowrap; }
-.lang-link:hover { color: var(--text); }
+/* Language menu in the header: one <details> for any number of languages (scripts/website/i18n.py header_switch). */
+.lang-menu { position: relative; flex: 0 0 auto; }
+.lang-menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 10px; font-size: .9375rem; color: var(--text-2); white-space: nowrap; }
+.lang-menu summary::-webkit-details-marker { display: none; }
+.lang-menu summary::after { content: "▾"; font-size: .75em; }
+.lang-menu summary:hover, .lang-menu[open] summary { color: var(--text); }
+.lang-menu .lang-code { display: none; }
+.lang-menu nav { position: absolute; right: 0; top: 46px; z-index: 25; min-width: 200px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+.lang-menu nav a { display: block; min-height: 44px; padding: 10px 12px; color: var(--text); text-decoration: none; white-space: nowrap; }
+.lang-menu nav a:hover { background: var(--raised); }
 .en-mark { font-size: .8em; font-weight: 400; color: var(--text-2); white-space: nowrap; }
 .i18n-note { margin: 16px 0 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-2); font-size: .9375rem; }
 .i18n-note + .i18n-note { margin-top: 8px; }
 .site-footer .lang-credits { max-width: 36rem; }
-@media (max-width: 700px) { .lang-link { margin-left: auto; padding: 8px 6px; } .lang-link + .header-download { margin-left: 0; } }
+@media (max-width: 700px) {
+  .lang-menu { margin-left: auto; }
+  .lang-menu + .header-download { margin-left: 0; }
+  .lang-menu summary { padding: 8px 6px; }
+  /* Phones: the code (EN, DE, PT-BR) instead of the name; the name stays readable to screen readers. */
+  .lang-menu .lang-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lang-menu .lang-code { display: inline; }
+}
+@media (max-width: 400px) { .site-header .wrap { gap: 6px; } .header-download { padding: 6px 10px; } }
 .lang-switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }

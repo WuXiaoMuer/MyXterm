@@ -1,0 +1,2556 @@
+//! RDP in a tab (PROTO-003 first slice; experimental, behind the "Open RDP sessions in a tab" setting).
+//!
+//! The protocol runs in a `myxterm-rdp-engine` helper process per tab (RDP_EMBED_R1 B1); this view supervises it
+//! through `myxterm_rdp::Client`, draws its framebuffer and forwards input.
+//!
+//! - **Cards before pixels** (Q3.10): sign-in, certificate trust, changed certificate, connecting and ended states
+//!   are drawn by MyXterm in place of the remote image, never over a live one. Credentials are asked only in the
+//!   pre-connect card: typed into a [`SecureInput`] or released from the vault, moved into the helper's request and
+//!   wiped here. Nothing is written anywhere else.
+//! - **Identity strip** above the desktop, outside the remote's pixels (UI_SPEC §5): environment plate, host,
+//!   security (NLA / TLS only), keyboard state, and the band. PROD: Connect needs a second press; closing asks.
+//! - **Keyboard** (Q4): *released* until a click in the desktop or Enter; *captured* then: every key goes to the
+//!   remote (an app-level keystroke interceptor runs before the keymap) except the release chord
+//!   ([`RELEASE_CHORD`]) and the OS's own (⌘Q, ⌘Tab, ⌘H, ⌘M on macOS). Focus loss releases every key. Text keys
+//!   are left to the OS text-input system and what it commits is sent as Unicode (the pane is an
+//!   [`EntityInputHandler`]), so synthetic typing, IME, dead keys, dictation and the character viewer type the
+//!   right characters; key-ups recover a named key's press the platform dropped (`myxterm_rdp::input`).
+//! - **Drawing**: the framebuffer is cut into 256 px tiles; only damaged tiles are re-uploaded, at most once per
+//!   rendered frame, nothing while the tab is hidden (the helper is told to stop sending and the server to suppress
+//!   output). Unpatched GPUI has no sub-rect texture update (B3), so each damaged tile is a new image: allocation and
+//!   upload per damaged tile, not zero (P-7 is not met yet).
+//! - **Resize**: a settled pane size (debounced) asks the server over Display Control; servers without it are scaled
+//!   to fit, aspect kept.
+
+use crate::secure_input::SecureInput;
+use crate::text_input::TextInput;
+use crate::theme::{self, c, color, size};
+use gpui::{
+    App, Bounds, ClickEvent, Context, Corners, ElementInputHandler, EntityInputHandler,
+    EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent, KeyUpEvent, KeyboardButton,
+    Keystroke, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    Pixels, RenderImage, Role, ScrollDelta, ScrollEvent, Subscription, Task, Toggled,
+    UTF16Selection, Window, canvas, div, point, prelude::*, px, size as gsize,
+};
+use myxterm_rdp::client::{Flush, Outbox};
+use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, SecretText, Security, Stage};
+use myxterm_rdp::{Client, Rect, Update};
+use myxterm_sessions::{Entry, RDP_PORT};
+use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+use zeroize::Zeroizing;
+
+/// Releases a captured keyboard (shown in the strip). Not Ctrl+Alt+key (AltGr, UI_SPEC §6).
+pub const RELEASE_CHORD: &str = crate::platform::key("⌘;", "Ctrl+Shift+Space");
+
+const TILE: u16 = 256;
+const RESIZE_DEBOUNCE: Duration = Duration::from_millis(300);
+/// Desktop size before the pane has been measured.
+const DEFAULT_SIZE: (u16, u16) = (1280, 800);
+
+fn is_release_chord(k: &Keystroke) -> bool {
+    let m = &k.modifiers;
+    if cfg!(target_os = "macos") {
+        k.key == ";" && m.platform && !m.control && !m.alt
+    } else {
+        k.key == "space" && m.control && m.shift && !m.alt && !m.platform
+    }
+}
+
+/// Chords the OS or the app keeps even while the keyboard is captured.
+fn os_reserved(k: &Keystroke) -> bool {
+    cfg!(target_os = "macos")
+        && k.modifiers.platform
+        && matches!(k.key.as_str(), "q" | "tab" | "h" | "m" | "`")
+}
+
+fn mods(m: &gpui::Modifiers) -> Mods {
+    Mods {
+        control: m.control,
+        alt: m.alt,
+        shift: m.shift,
+        platform: m.platform,
+    }
+}
+
+fn button_index(b: MouseButton) -> Option<u8> {
+    Some(match b {
+        MouseButton::Left => 0,
+        MouseButton::Middle => 1,
+        MouseButton::Right => 2,
+        MouseButton::Navigate(gpui::NavigationDirection::Back) => 3,
+        MouseButton::Navigate(gpui::NavigationDirection::Forward) => 4,
+    })
+}
+
+/// `DOMAIN\user` → (`DOMAIN`, `user`); anything else (`user`, `user@domain`) is the user name as typed.
+pub fn split_domain(user: &str) -> (String, String) {
+    match user.split_once('\\') {
+        Some((d, u)) if !d.is_empty() && !u.is_empty() => (d.to_string(), u.to_string()),
+        _ => (String::new(), user.to_string()),
+    }
+}
+
+/// Whether a session can open in a tab now. A session set to go through an SSH tunnel can't: dialling its host
+/// directly could reach a different machine than the one behind the bastion (RDP_EMBED_R1 Q3.12).
+pub(crate) fn tab_supported(entry: &Entry) -> Result<(), String> {
+    if entry.desktop.tunnel_via.is_some() {
+        return Err(format!(
+            "\u{201c}{}\u{201d} goes through an SSH tunnel, which RDP in a tab doesn't support yet: opened in the \
+             system client instead.",
+            entry.name
+        ));
+    }
+    Ok(())
+}
+
+/// How long a PROD first press stays armed.
+pub(crate) const PROD_ARM: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// A PROD connect needs a second press within [`PROD_ARM`] of the first.
+pub(crate) fn prod_confirmed(armed: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+    armed.is_some_and(|t| now.saturating_duration_since(t) < PROD_ARM)
+}
+
+/// Where RDP certificate pins live: next to the sessions file. Not secrets.
+fn pins_path() -> Option<std::path::PathBuf> {
+    if std::env::var_os("MYXTERM_DEMO").is_some() {
+        return None;
+    }
+    myxterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
+}
+
+fn stored_pin(host: &str, port: u16) -> Option<[u8; 32]> {
+    let p = pins_path()?;
+    myxterm_tlstrust::pins::PinStore::open(&p)
+        .ok()?
+        .get(myxterm_rdp::PIN_SCOPE, host, port)
+        .map(|p| p.0)
+}
+
+pub enum RdpEvent {
+    /// The user asked for the system client instead (fallback, RDP_EMBED_R1 Q6).
+    OpenInSystemClient(Box<Entry>),
+    /// "Remember this password" after a successful NLA sign-in: the credential is already in the OS keychain;
+    /// the workspace assigns it to the saved session (one write of the sessions file, which never holds a secret).
+    AssignCredential {
+        session: String,
+        credential: String,
+        label: String,
+    },
+}
+
+/// What "Remember this password" does with the typed password it holds, for one update from the helper.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum RememberStep {
+    /// NLA sign-in succeeded (certificate verified, CredSSP accepted, connection finalized): store it now.
+    Store,
+    /// The outcome is known and it isn't a successful NLA sign-in: wipe it, store nothing.
+    Discard,
+    /// Still connecting.
+    Wait,
+}
+
+pub(crate) fn remember_step(u: &Update) -> RememberStep {
+    match u {
+        Update::Event(Event::Connected { nla: true, .. }) => RememberStep::Store,
+        Update::Event(Event::Connected { nla: false, .. })
+        | Update::Event(Event::Failed { .. })
+        | Update::Event(Event::Closed { .. })
+        | Update::Event(Event::CertUntrusted(_))
+        | Update::Event(Event::CertChanged { .. })
+        | Update::Exited(_) => RememberStep::Discard,
+        Update::Event(_) => RememberStep::Wait,
+    }
+}
+
+/// Creates the named credential for a remembered RDP password: label "RDP <session>", the typed user name, the
+/// secret in the store's keychain only, scoped to exactly the session's host. Returns (id, label).
+pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
+    store: &mut myxterm_vault::CredentialStore<S>,
+    session_name: &str,
+    host: &str,
+    username: &str,
+    password: &str,
+) -> Result<(String, String), String> {
+    let label: String = format!("RDP {session_name}")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(80)
+        .collect();
+    let mut cred = myxterm_vault::Credential::new(&label, myxterm_vault::Kind::Password);
+    cred.username = (!username.is_empty()).then(|| username.to_string());
+    cred.hosts = vec![host.to_string()];
+    let secret = myxterm_vault::Secret::from_slice(password.as_bytes());
+    let id = store.add(cred, &secret).map_err(|e| e.to_string())?;
+    Ok((id, label))
+}
+
+/// The pane message after a "Remember this password" write: (text, is an error). Shown in the pane, never a dialog.
+pub(crate) fn remember_notice(
+    saved: &Result<(String, String), String>,
+    connected: bool,
+) -> (String, bool) {
+    match saved {
+        Ok((_, label)) => (
+            format!("Saved as credential \u{201c}{label}\u{201d}"),
+            false,
+        ),
+        Err(e) => {
+            let reason = e.trim().trim_end_matches('.');
+            let reason = if reason.is_empty() {
+                "unknown error"
+            } else {
+                reason
+            };
+            let tail = if connected {
+                "; you're connected anyway"
+            } else {
+                ""
+            };
+            (format!("Couldn't save the password: {reason}{tail}"), true)
+        }
+    }
+}
+
+/// A real checkbox (DES-007 §5.7, as in the session editor): a Tab stop with the focus ring, a 16 px box (on =
+/// accent fill + check, off = inset + 3:1 border), Space or a click toggles, exposed as a checkbox with its state.
+/// Enter is left to the card (it connects).
+fn checkbox(
+    id: &'static str,
+    on: bool,
+    text: String,
+    toggle: impl Fn(&mut RdpView, &mut Context<RdpView>) + 'static,
+    cx: &mut Context<RdpView>,
+) -> gpui::AnyElement {
+    crate::workspace::focusable(div().id(id))
+        .role(Role::CheckBox)
+        .aria_label(text.clone())
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .flex()
+        .items_center()
+        .gap_2()
+        .min_h(px(24.0))
+        .px_1()
+        .rounded(px(size::R_SM))
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+            if let ClickEvent::Keyboard(k) = ev
+                && k.button == KeyboardButton::Enter
+            {
+                return;
+            }
+            toggle(this, cx);
+            cx.notify();
+        }))
+        .child(
+            div()
+                .size(px(16.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::R_SM))
+                .when(!on, |d| {
+                    d.bg(c(color::APP))
+                        .border_1()
+                        .border_color(c(color::CONTROL_BORDER))
+                })
+                .when(on, |d| {
+                    d.bg(c(color::ACCENT_FILL)).child(crate::assets::icon(
+                        "check",
+                        12.0,
+                        color::ON_ACCENT,
+                    ))
+                }),
+        )
+        .child(
+            // Wraps inside the card (a flex item is as wide as its text unless it may shrink: Segoe UI is wider).
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(color::TEXT))
+                .child(text),
+        )
+        .into_any_element()
+}
+
+/// Points saved session `session` at credential `credential`: one update of the sessions file (an id, no secret).
+pub(crate) fn assign_credential(
+    store: &mut myxterm_sessions::Store,
+    session: &str,
+    credential: &str,
+) -> Result<(), String> {
+    let mut e = store
+        .get(session)
+        .cloned()
+        .ok_or_else(|| "the session no longer exists".to_string())?;
+    e.credential = Some(credential.to_string());
+    store.update(e).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Where a connection's password comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// The card's password field (read only when the helper asks).
+    Typed,
+    /// The session's named credential, released from the keychain (only when the helper asks, off the UI thread).
+    Credential,
+}
+
+/// Decides when a connection's password may be read (security review finding on the first slice): only when the
+/// helper reports a verified certificate (`Event::NeedPassword`), at most once per connection, and never again
+/// after the server rejected the credentials (no automatic retry with the same secret: the user is asked).
+///
+/// Every gate has its own generation (one per connection attempt) and remembers the helper's nonce, so a slow
+/// keychain read that finishes after a cancel or a reconnect is recognised as stale and dropped
+/// ([`PasswordGate::is_current`]).
+pub(crate) struct PasswordGate {
+    source: Source,
+    supplied: bool,
+    rejected: bool,
+    generation: u64,
+    nonce: Option<u64>,
+}
+
+impl PasswordGate {
+    pub(crate) fn new(source: Source) -> PasswordGate {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        PasswordGate {
+            source,
+            supplied: false,
+            rejected: false,
+            generation: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            nonce: None,
+        }
+    }
+
+    pub(crate) fn source(&self) -> Source {
+        self.source
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Whether a password read for (`generation`, `nonce`) may still be sent: same connection attempt, the helper's
+    /// current request, no rejection since.
+    pub(crate) fn is_current(&self, generation: u64, nonce: u64) -> bool {
+        self.generation == generation && self.nonce == Some(nonce) && !self.rejected
+    }
+
+    /// One helper update: `Some((source, nonce))` exactly when the password must be read and sent now.
+    pub(crate) fn on(&mut self, u: &Update) -> Option<(Source, u64)> {
+        match u {
+            Update::Event(Event::NeedPassword { nonce }) if !self.supplied && !self.rejected => {
+                self.supplied = true;
+                self.nonce = Some(*nonce);
+                Some((self.source, *nonce))
+            }
+            Update::Event(Event::Failed {
+                kind: myxterm_rdp::FailKind::Authentication,
+                ..
+            }) => {
+                self.rejected = true;
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// The server refused this connection's credentials.
+    pub(crate) fn rejected(&self) -> bool {
+        self.rejected
+    }
+}
+
+/// The typed password held for "Remember this password" until the sign-in outcome is known (zeroized on drop).
+pub(crate) struct PendingRemember {
+    pub(crate) username: String,
+    pub(crate) password: Zeroizing<String>,
+}
+
+/// Applies one helper update to a held password: on success `save` gets it (exactly once); on any other outcome it
+/// is wiped and nothing is saved; while connecting it stays held.
+pub(crate) fn settle<R>(
+    pending: &mut Option<PendingRemember>,
+    u: &Update,
+    save: impl FnOnce(PendingRemember) -> R,
+) -> Option<R> {
+    match remember_step(u) {
+        RememberStep::Wait => None,
+        RememberStep::Discard => {
+            *pending = None;
+            None
+        }
+        RememberStep::Store => pending.take().map(save),
+    }
+}
+
+enum Phase {
+    /// Before connecting: credentials, Connect, Open in system client.
+    Card,
+    Connecting(Stage),
+    /// First use: the certificate isn't trusted by the OS. No default button.
+    Trust(Box<CertInfo>),
+    /// The pinned certificate changed: hard stop.
+    Changed {
+        pinned: [u8; 32],
+        presented: Box<CertInfo>,
+    },
+    Connected,
+    Ended {
+        text: String,
+        error: bool,
+        /// A plain-language line shown above `text` (then collapsed under "Details"), e.g. wrong credentials.
+        summary: Option<String>,
+    },
+}
+
+struct Tile {
+    rect: Rect,
+    image: Arc<RenderImage>,
+}
+
+pub struct RdpView {
+    entry: Entry,
+    host: String,
+    port: u16,
+    prod: bool,
+    /// PROD: when the first Connect press armed; a second within [`PROD_ARM`] connects (UI_SPEC §5).
+    armed: Option<std::time::Instant>,
+    tls_only: bool,
+    user: gpui::Entity<TextInput>,
+    password: gpui::Entity<SecureInput>,
+    /// The session's saved credential (label, its user name), used instead of the typed password when ticked.
+    credential: Option<(String, String, Option<String>)>,
+    use_credential: bool,
+    /// The session is in the sessions file (an imported, unsaved one can't keep a credential).
+    saved: bool,
+    /// "Remember this password in the keychain" (off by default; typed passwords on NLA sessions only).
+    remember: bool,
+    pending_remember: Option<PendingRemember>,
+    /// When this connection's password may be read (see [`PasswordGate`]).
+    gate: PasswordGate,
+    /// The user name this connection signs in with (for a remembered credential).
+    connect_user: String,
+    /// A keychain read running off the UI thread (dropped, so cancelled, with its connection attempt).
+    vault_task: Option<Task<()>>,
+    /// A "Remember" keychain write (outlives the connection that triggered it).
+    save_task: Option<Task<()>>,
+    /// The order check for the current connection's helper events (M5).
+    sequence: Option<myxterm_rdp::Sequence>,
+    phase: Phase,
+    card_error: Option<String>,
+    client: Option<Client>,
+    nla: bool,
+    focus: FocusHandle,
+    captured: bool,
+    keyboard: Keyboard,
+    /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
+    marked: Option<String>,
+    /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
+    /// next Connect: (text, is an error).
+    notice: Option<(String, bool)>,
+    /// Input waiting for room in the helper's queue (see [`Self::send`]).
+    outbox: Outbox,
+    drain: futures::channel::mpsc::UnboundedSender<()>,
+    /// The ended card's raw error is expanded ("Details").
+    details_open: bool,
+    /// The ended card leads with "Open in system client" (the server needs something the tab can't do).
+    ended_system_first: bool,
+    wheel: Wheel,
+    buttons: u8,
+    remote: (u16, u16),
+    generation: u64,
+    tiles: Vec<Tile>,
+    retired: Vec<Arc<RenderImage>>,
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    requested: (u16, u16),
+    resize_task: Option<Task<()>>,
+    resize_unavailable: bool,
+    visible: bool,
+    wake: futures::channel::mpsc::UnboundedSender<()>,
+    _wake_task: Task<()>,
+    _drain_task: Task<()>,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<RdpEvent> for RdpView {}
+
+impl Focusable for RdpView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl RdpView {
+    pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
+        let host = entry.host.trim().to_string();
+        let port = entry.port.unwrap_or(RDP_PORT);
+        let prod = entry
+            .environment
+            .as_deref()
+            .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
+        let credential = crate::ssh_tab::credential_label(entry);
+        let user_value = entry
+            .user
+            .clone()
+            .or_else(|| credential.as_ref().and_then(|c| c.2.clone()))
+            .unwrap_or_default();
+        let user =
+            cx.new(|cx| TextInput::new("User name (DOMAIN\\user or user@domain)", &user_value, cx));
+        let password = cx.new(|cx| SecureInput::new("Password", cx));
+        let focus = cx.focus_handle();
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+        let wake_task = cx.spawn(async move |this, cx| {
+            use futures::StreamExt;
+            while rx.next().await.is_some() {
+                if this.update(cx, |v, cx| v.pump(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        // Drains the input outbox while the helper's queue is full; waits on the channel otherwise (no polling).
+        let (drain_tx, mut drain_rx) = futures::channel::mpsc::unbounded::<()>();
+        let drain_task = cx.spawn(async move |this, cx| {
+            use futures::StreamExt;
+            while drain_rx.next().await.is_some() {
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(4))
+                        .await;
+                    match this.update(cx, |v, _| v.flush_outbox()) {
+                        Ok(true) => {}
+                        Ok(false) => break,
+                        Err(_) => return,
+                    }
+                }
+                while drain_rx.try_recv().is_ok() {}
+            }
+        });
+        let weak = cx.weak_entity();
+        let intercept = cx.intercept_keystrokes(move |ev, window, cx| {
+            let took = weak
+                .update(cx, |v, cx| v.intercept(&ev.keystroke, window, cx))
+                .unwrap_or(false);
+            if took {
+                cx.stop_propagation();
+            }
+        });
+        let blur = cx.on_blur(&focus, window, |this, _, cx| this.release_keyboard(cx));
+        // Opening the tab, switching to it or clicking the pane focuses the view itself; while the sign-in card is
+        // up, hand that focus to the field the user types next, so typing never goes nowhere (lab finding).
+        let to_field = cx.on_focus(&focus, window, |this, window, cx| {
+            this.focus_card_field(window, cx)
+        });
+        RdpView {
+            entry: entry.clone(),
+            host,
+            port,
+            prod,
+            armed: None,
+            tls_only: entry.desktop.tls_without_nla,
+            user,
+            password,
+            use_credential: credential.is_some(),
+            saved,
+            remember: false,
+            pending_remember: None,
+            gate: PasswordGate::new(Source::Typed),
+            connect_user: String::new(),
+            vault_task: None,
+            save_task: None,
+            sequence: None,
+            credential,
+            phase: Phase::Card,
+            card_error: None,
+            client: None,
+            nla: false,
+            focus,
+            captured: false,
+            keyboard: Keyboard::new(),
+            marked: None,
+            notice: None,
+            outbox: Outbox::default(),
+            drain: drain_tx,
+            details_open: false,
+            ended_system_first: false,
+            wheel: Wheel::default(),
+            buttons: 0,
+            remote: (0, 0),
+            generation: 0,
+            tiles: Vec::new(),
+            retired: Vec::new(),
+            bounds: Rc::new(Cell::new(Bounds::default())),
+            requested: (0, 0),
+            resize_task: None,
+            resize_unavailable: false,
+            visible: true,
+            wake: tx,
+            _wake_task: wake_task,
+            _drain_task: drain_task,
+            _subs: vec![intercept, blur, to_field],
+        }
+    }
+
+    pub fn title(&self) -> String {
+        self.entry.name.clone()
+    }
+
+    pub fn environment(&self) -> Option<String> {
+        self.entry.environment.clone()
+    }
+
+    pub fn is_prod(&self) -> bool {
+        self.prod
+    }
+
+    /// `host:port (RDP)`, for the close sheet.
+    pub fn close_label(&self) -> String {
+        format!("{} (RDP)", self.address())
+    }
+
+    /// A connection is up or being set up (the close guard asks first).
+    pub fn is_live(&self) -> bool {
+        matches!(self.phase, Phase::Connected | Phase::Connecting(_))
+    }
+
+    fn address(&self) -> String {
+        if self.host.contains(':') {
+            format!("[{}]:{}", self.host, self.port)
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
+    }
+
+    /// The tab became visible or hidden. Hidden: the helper stops sending frames (and asks the server to suppress
+    /// output), the GPU tiles are released, the keyboard is let go.
+    pub fn set_visible(&mut self, v: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.visible == v {
+            return;
+        }
+        self.visible = v;
+        if let Some(cl) = &self.client {
+            cl.send(&Command::Visible(v));
+            if v {
+                cl.with_framebuffer(|fb| fb.damage_all());
+            }
+        }
+        if !v {
+            self.release_keyboard(cx);
+            for t in self.tiles.drain(..) {
+                let _ = window.drop_image(t.image);
+            }
+            for img in self.retired.drain(..) {
+                let _ = window.drop_image(img);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Input to the helper, in order, never dropped while the helper's queue is full: the rest waits in the
+    /// outbox and the drain task retries until it is empty (it runs only while there is a backlog).
+    fn send(&mut self, cmds: &[Command]) {
+        if cmds.is_empty() {
+            return;
+        }
+        if self.client.is_none() {
+            return;
+        }
+        if !self
+            .outbox
+            .push_batch(cmds.iter().map(Command::encode).collect())
+        {
+            self.notice = Some((
+                "Input faster than the connection accepts: some keys were not sent.".to_string(),
+                true,
+            ));
+        }
+        if self.flush_outbox() {
+            let _ = self.drain.unbounded_send(());
+        }
+    }
+
+    /// Offers the backlog to the helper. True while some of it still waits.
+    fn flush_outbox(&mut self) -> bool {
+        let Some(cl) = &self.client else {
+            self.outbox.clear();
+            return false;
+        };
+        match self.outbox.flush(|f| cl.try_send_frame(f)) {
+            Flush::Blocked => true,
+            Flush::Empty | Flush::Gone => false,
+        }
+    }
+
+    fn release_keyboard(&mut self, cx: &mut Context<Self>) {
+        // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
+        self.armed = None;
+        // A composition in progress is abandoned with the keyboard.
+        self.marked = None;
+        let out = self.keyboard.release_all();
+        if matches!(self.phase, Phase::Connected) {
+            self.send(&out);
+        }
+        if self.buttons != 0 {
+            self.buttons = 0;
+        }
+        if self.captured {
+            self.captured = false;
+            cx.notify();
+        }
+    }
+
+    /// The keystroke interceptor: returns true when the keystroke went to the remote (the keymap never sees it).
+    fn intercept(&mut self, k: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.captured
+            || !matches!(self.phase, Phase::Connected)
+            || !self.focus.is_focused(window)
+        {
+            return false;
+        }
+        if self.marked.is_some() {
+            return false; // An IME composition is in progress: every key belongs to the input method.
+        }
+        self.keyboard.note_down(&k.key);
+        if is_release_chord(k) {
+            self.release_keyboard(cx);
+            return true;
+        }
+        if os_reserved(k) {
+            return false;
+        }
+        // Text goes through the OS text-input system: it knows the real characters, GPUI's keystroke may not
+        // (macOS reads a synthetic key event's key code 0 as "a"). The committed text arrives in
+        // `replace_text_in_range`. No keymap binding matches an unmodified printable key in this pane.
+        if is_text_key(&k.key, k.key_char.as_deref(), mods(&k.modifiers)) {
+            return false;
+        }
+        let out = self
+            .keyboard
+            .key_down(&k.key, k.key_char.as_deref(), mods(&k.modifiers));
+        self.send(&out);
+        true
+    }
+
+    fn capture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        if matches!(self.phase, Phase::Connected) && !self.captured {
+            self.captured = true;
+            self.keyboard.begin_capture();
+            cx.notify();
+        }
+    }
+
+    fn pane_size(&self) -> (u16, u16) {
+        let b = self.bounds.get();
+        let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+        if w < 50.0 || h < 50.0 {
+            return DEFAULT_SIZE;
+        }
+        (w.floor() as u16, h.floor() as u16)
+    }
+
+    /// Connect pressed (or Reconnect).
+    fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.card_error = None;
+        self.notice = None;
+        self.ended_system_first = false;
+        self.pending_remember = None;
+        self.vault_task = None;
+        if let Err(e) = tab_supported(&self.entry) {
+            self.card_error = Some(e);
+            cx.notify();
+            return;
+        }
+        if self.prod && !prod_confirmed(self.armed, std::time::Instant::now()) {
+            self.armed = Some(std::time::Instant::now());
+            self.card_error = Some(format!(
+                "PROD: press Connect again within {} s to connect to {}.",
+                PROD_ARM.as_secs(),
+                self.address()
+            ));
+            cx.notify();
+            return;
+        }
+        self.armed = None;
+        let Some(engine) = myxterm_rdp::engine_path() else {
+            self.phase = Phase::Ended {
+                text: format!(
+                    "The RDP engine ({}) isn't installed next to MyXterm. Use Open in system client.",
+                    myxterm_rdp::ENGINE_NAME
+                ),
+                error: true,
+                summary: None,
+            };
+            cx.notify();
+            return;
+        };
+        let typed_user = self.user.read(cx).text().trim().to_string();
+        let security = if self.tls_only {
+            Security::TlsOnly
+        } else {
+            Security::Nla
+        };
+        // Nothing secret is read here: the typed password stays in its field and the keychain is not touched
+        // until the helper reports a verified certificate (`Event::NeedPassword`, see `supply_password`).
+        let use_credential = security == Security::Nla && self.use_credential;
+        let user = match (&self.credential, use_credential) {
+            (Some((_, _, Some(cred_user))), true) if typed_user.is_empty() => cred_user.clone(),
+            _ => typed_user,
+        };
+        if security == Security::Nla {
+            let have_secret = if use_credential {
+                self.credential.is_some()
+            } else {
+                !self.password.read(cx).is_empty()
+            };
+            if user.is_empty() || !have_secret {
+                self.card_error = Some("Type the user name and password.".into());
+                cx.notify();
+                return;
+            }
+        }
+        self.gate = PasswordGate::new(if use_credential {
+            Source::Credential
+        } else {
+            Source::Typed
+        });
+        self.connect_user = user.clone();
+        let (domain, username) = split_domain(&user);
+        let (width, height) = self.pane_size();
+        self.requested = (width, height);
+        let pin = stored_pin(&self.host, self.port);
+        self.sequence = Some(myxterm_rdp::Sequence::new(security, pin));
+        let request = ConnectRequest {
+            address_host: self.host.clone(),
+            address_port: self.port,
+            server_name: self.host.clone(),
+            width,
+            height,
+            scale: 100,
+            security,
+            pin,
+            username,
+            domain,
+            // Never from the app: a TLS-only session signs in on the remote logon screen (RDP_EMBED_R1 Q3.2).
+            send_password_without_nla: false,
+        };
+        let wake = self.wake.clone();
+        match Client::spawn(
+            &engine,
+            request,
+            Box::new(move || {
+                let _ = wake.unbounded_send(());
+            }),
+        ) {
+            Ok(cl) => {
+                self.client = Some(cl);
+                self.phase = Phase::Connecting(Stage::Connecting);
+                self.resize_unavailable = false;
+                self.remote = (0, 0);
+                window.focus(&self.focus, cx);
+            }
+            Err(e) => {
+                self.phase = Phase::Ended {
+                    text: format!("Couldn't start the RDP engine: {e}"),
+                    error: true,
+                    summary: None,
+                };
+            }
+        }
+        cx.notify();
+    }
+
+    /// Whether the card offers "Remember this password": a saved session, NLA, typed password.
+    /// While the card is shown: the password field when a user name is filled in and a typed password is needed,
+    /// else the user name field. With a saved credential ticked nothing needs typing, so focus stays on the
+    /// view and Enter connects.
+    fn focus_card_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !matches!(self.phase, Phase::Card) {
+            return;
+        }
+        let saved = self.use_credential && self.credential.is_some();
+        if self.user.read(cx).text().trim().is_empty() {
+            let h = self.user.read(cx).focus_handle(cx);
+            window.focus(&h, cx);
+        } else if !saved {
+            let h = self.password.read(cx).focus_handle(cx);
+            window.focus(&h, cx);
+        }
+    }
+
+    fn can_remember(&self) -> bool {
+        self.saved && !self.tls_only && !(self.use_credential && self.credential.is_some())
+    }
+
+    /// The helper verified the certificate and asks for the password: read it now (and only now) and send it.
+    fn supply_password(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
+        match source {
+            Source::Typed => {
+                let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
+                let password = Zeroizing::new(secret.expose().to_string());
+                drop(secret);
+                if password.len() > myxterm_rdp::proto::MAX_PASSWORD {
+                    return self.vault_failed(
+                        format!(
+                            "The password is longer than {} bytes, which MyXterm doesn't send (it would be cut). \
+                             Nothing was sent.",
+                            myxterm_rdp::proto::MAX_PASSWORD
+                        ),
+                        cx,
+                    );
+                }
+                if self.can_remember() && self.remember && !password.is_empty() {
+                    // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
+                    self.pending_remember = Some(PendingRemember {
+                        username: self.connect_user.clone(),
+                        password: password.clone(),
+                    });
+                }
+                self.send_password(nonce, password, cx);
+            }
+            Source::Credential => {
+                let Some((id, _, _)) = self.credential.clone() else {
+                    return self.vault_failed("the saved credential is gone".into(), cx);
+                };
+                let host = self.host.clone();
+                let generation = self.gate.generation();
+                // The keychain may block (or ask the user): never on the UI thread.
+                let read = cx.background_executor().spawn(async move {
+                    crate::ssh_tab::release_for_host(&id, &host).and_then(|rel| {
+                        String::from_utf8(rel.secret.expose().to_vec())
+                            .map(Zeroizing::new)
+                            .map_err(|_| "the saved password isn't valid text".to_string())
+                    })
+                });
+                self.vault_task = Some(cx.spawn(async move |this, cx| {
+                    let result = read.await;
+                    let _ = this.update(cx, |v, cx| {
+                        // A read for an earlier attempt (cancelled, reconnected) is wiped, never sent.
+                        if !v.gate.is_current(generation, nonce) {
+                            return;
+                        }
+                        match result {
+                            Ok(password) if password.len() > myxterm_rdp::proto::MAX_PASSWORD => v
+                                .vault_failed(
+                                    "The saved password is too long to send. Nothing was sent."
+                                        .into(),
+                                    cx,
+                                ),
+                            Ok(password) => v.send_password(nonce, password, cx),
+                            Err(e) => v.vault_failed(
+                                format!("The saved credential can't be used: {e}"),
+                                cx,
+                            ),
+                        }
+                    });
+                }));
+            }
+        }
+    }
+
+    /// Hands the password to the helper. A full or closed queue is an error, not a silent 120 s wait.
+    fn send_password(&mut self, nonce: u64, password: Zeroizing<String>, cx: &mut Context<Self>) {
+        let sent = self.client.as_ref().is_some_and(|cl| {
+            cl.send(&Command::Password {
+                nonce,
+                secret: SecretText(password),
+            })
+        });
+        if !sent {
+            self.vault_failed("Couldn't hand the password to the RDP engine.".into(), cx);
+        }
+    }
+
+    /// Ends the attempt: the helper is killed, a pending keychain read dropped, the gate replaced (stale reads lose).
+    fn vault_failed(&mut self, text: String, cx: &mut Context<Self>) {
+        self.end_attempt();
+        self.phase = Phase::Ended {
+            text,
+            error: true,
+            summary: None,
+        };
+        cx.notify();
+    }
+
+    fn end_attempt(&mut self) {
+        if let Some(cl) = self.client.take() {
+            cl.kill();
+        }
+        self.outbox.clear();
+        self.vault_task = None;
+        self.sequence = None;
+        self.gate = PasswordGate::new(self.gate.source());
+    }
+
+    /// The sign-in outcome for a held password: store it (success) or wipe it (anything else).
+    fn settle_remember(&mut self, u: &Update, cx: &mut Context<Self>) {
+        if self.pending_remember.is_none() {
+            return;
+        }
+        let Some(p) = settle(&mut self.pending_remember, u, |p| p) else {
+            return;
+        };
+        let (name, host) = (self.entry.name.clone(), self.host.clone());
+        let write = cx.background_executor().spawn(async move {
+            let saved = crate::credentials_view::open_store().and_then(|mut store| {
+                save_rdp_credential(&mut store, &name, &host, &p.username, &p.password)
+            });
+            (saved, p.username.clone())
+        });
+        self.save_task = Some(cx.spawn(async move |this, cx| {
+            let (saved, username) = write.await;
+            let _ = this.update(cx, |v, cx| {
+                let connected = matches!(v.phase, Phase::Connected);
+                v.notice = Some(remember_notice(&saved, connected));
+                // Never retried by itself: a failure is shown and the password is already wiped.
+                if let Ok((id, label)) = saved {
+                    v.credential = Some((id.clone(), label.clone(), Some(username)));
+                    v.use_credential = true;
+                    v.remember = false;
+                    cx.emit(RdpEvent::AssignCredential {
+                        session: v.entry.id.clone(),
+                        credential: id,
+                        label,
+                    });
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.pending_remember = None;
+        self.end_attempt();
+        self.phase = Phase::Card;
+        cx.notify();
+    }
+
+    fn disconnect(&mut self, cx: &mut Context<Self>) {
+        self.release_keyboard(cx);
+        if let Some(cl) = &self.client {
+            cl.disconnect();
+        }
+    }
+
+    fn trust(&mut self, cx: &mut Context<Self>) {
+        let Phase::Trust(info) = &self.phase else {
+            return;
+        };
+        let pin = CertPin(info.sha256);
+        // First-use trust only: an existing pin is never replaced from this card (a changed certificate stays a
+        // hard stop, see the changed-certificate card).
+        let saved = pins_path()
+            .ok_or_else(|| "no data folder".to_string())
+            .and_then(|p| {
+                myxterm_tlstrust::pins::PinStore::open(&p)
+                    .and_then(|mut s| {
+                        s.insert_new(myxterm_rdp::PIN_SCOPE, &self.host, self.port, pin)
+                    })
+                    .map_err(|e| e.to_string())
+            });
+        self.phase = Phase::Card;
+        match saved {
+            Ok(false) => {
+                self.card_error = Some(format!(
+                    "A certificate is already trusted for {}. MyXterm doesn't replace it from here: connect \
+                     again, and if the certificate changed, follow the changed-certificate card.",
+                    self.address()
+                ));
+            }
+            Ok(true) => {
+                // Connecting again is the user's next, explicit step. No password was read or sent: the typed one
+                // is still in its field, a saved credential was not touched.
+                self.card_error =
+                    Some("Certificate trusted for this host and port. Press Connect.".into());
+            }
+            Err(e) => self.card_error = Some(format!("Couldn't save the trusted certificate: {e}")),
+        }
+        cx.notify();
+    }
+
+    /// Everything the helper sent since the last wake-up.
+    fn pump(&mut self, cx: &mut Context<Self>) {
+        let Some(cl) = &self.client else { return };
+        let mut updates = Vec::new();
+        cl.poll(&mut updates);
+        for u in updates {
+            // The helper is untrusted: an event out of order ends the connection (M5).
+            if let (Update::Event(ev), Some(seq)) = (&u, self.sequence.as_mut())
+                && let Err(e) = seq.check(ev)
+            {
+                self.pending_remember = None;
+                self.vault_failed(format!("{e}. The connection was closed."), cx);
+                return;
+            }
+            if let Some((source, nonce)) = self.gate.on(&u) {
+                self.supply_password(source, nonce, cx);
+            }
+            self.settle_remember(&u, cx);
+            match u {
+                Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
+                Update::Event(Event::Connected { width, height, nla }) => {
+                    self.phase = Phase::Connected;
+                    self.remote = (width, height);
+                    self.nla = nla;
+                    if !self.visible {
+                        self.send(&[Command::Visible(false)]);
+                    }
+                    // The pane may have changed size while signing in.
+                    self.schedule_resize(cx);
+                }
+                Update::Event(Event::DesktopSize { width, height }) => {
+                    self.remote = (width, height)
+                }
+                Update::Event(Event::CertUntrusted(info)) => self.phase = Phase::Trust(info),
+                Update::Event(Event::CertChanged { pinned, presented }) => {
+                    self.phase = Phase::Changed { pinned, presented }
+                }
+                Update::Event(Event::Failed { kind, message }) => {
+                    let mut text = myxterm_rdp::fail_text(kind, &message);
+                    let mut summary =
+                        myxterm_rdp::friendly_failure(kind, &message).map(str::to_string);
+                    // A rejected stored secret is never sent again by itself: it is marked rejected (the vault
+                    // refuses to release it until it is updated in Credentials) and the card asks for a password.
+                    if self.gate.rejected()
+                        && self.gate.source() == Source::Credential
+                        && let Some((id, label, _)) = &self.credential
+                    {
+                        crate::ssh_tab::mark_rejected(id);
+                        self.use_credential = false;
+                        let note = format!(
+                            " The server rejected the saved credential \u{201c}{label}\u{201d}: it won't be \
+                             used again until you update it in Credentials. Reconnect to type the password."
+                        );
+                        // Guidance stays visible: with the plain line, outside the collapsed details.
+                        match &mut summary {
+                            Some(s) => s.push_str(&note),
+                            None => text.push_str(&note),
+                        }
+                    }
+                    self.details_open = false;
+                    self.ended_system_first = myxterm_rdp::prefers_system_client(kind);
+                    self.phase = Phase::Ended {
+                        text,
+                        error: true,
+                        summary,
+                    }
+                }
+                Update::Event(Event::Closed { reason }) => {
+                    self.phase = Phase::Ended {
+                        text: if reason.is_empty() {
+                            "Disconnected.".into()
+                        } else {
+                            format!("Disconnected: {reason}.")
+                        },
+                        error: false,
+                        summary: None,
+                    }
+                }
+                Update::Event(Event::ResizeUnavailable) => self.resize_unavailable = true,
+                Update::Event(_) => {}
+                Update::Exited(why) => {
+                    if self.is_live() {
+                        self.phase = Phase::Ended {
+                            text: why.clone().unwrap_or_else(|| "Disconnected.".into()),
+                            error: why.is_some(),
+                            summary: None,
+                        };
+                    }
+                    self.client = None;
+                    self.captured = false;
+                    // A keychain read still running belongs to this finished attempt: drop it.
+                    self.vault_task = None;
+                    self.sequence = None;
+                    self.gate = PasswordGate::new(self.gate.source());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn pane_resized(&mut self, cx: &mut Context<Self>) {
+        self.schedule_resize(cx);
+    }
+
+    /// Debounced: overlays and transient layout changes never resize the remote, only a settled pane size.
+    fn schedule_resize(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.phase, Phase::Connected) || self.resize_unavailable {
+            return;
+        }
+        self.resize_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESIZE_DEBOUNCE).await;
+            let _ = this.update(cx, |v, _| {
+                let want = v.pane_size();
+                if v.requested != want && matches!(v.phase, Phase::Connected) {
+                    v.requested = want;
+                    v.send(&[Command::Resize {
+                        width: want.0,
+                        height: want.1,
+                        scale: 100,
+                    }]);
+                }
+            });
+        }));
+    }
+
+    /// Re-uploads the damaged tiles (all of them after a size change). Called from render, so at most once per
+    /// rendered frame however many updates arrived.
+    fn upload(&mut self) {
+        let Some(cl) = &self.client else { return };
+        let tiles = &mut self.tiles;
+        let retired = &mut self.retired;
+        let generation = &mut self.generation;
+        cl.with_framebuffer(|fb| {
+            let (w, h) = (fb.width(), fb.height());
+            if w == 0 || h == 0 {
+                return;
+            }
+            let damage = fb.take_damage();
+            if fb.generation() != *generation || tiles.is_empty() {
+                *generation = fb.generation();
+                retired.extend(tiles.drain(..).map(|t| t.image));
+                let mut y = 0;
+                while y < h {
+                    let th = TILE.min(h - y);
+                    let mut x = 0;
+                    while x < w {
+                        let tw = TILE.min(w - x);
+                        let rect = Rect { x, y, w: tw, h: th };
+                        if let Some(image) = tile_image(fb, rect) {
+                            tiles.push(Tile { rect, image });
+                        }
+                        x += tw;
+                    }
+                    y += th;
+                }
+                return;
+            }
+            if damage.is_empty() {
+                return;
+            }
+            for t in tiles.iter_mut() {
+                if (damage.is_full() || damage.rects().iter().any(|r| r.intersects(&t.rect)))
+                    && let Some(image) = tile_image(fb, t.rect)
+                {
+                    retired.push(std::mem::replace(&mut t.image, image));
+                }
+            }
+        });
+    }
+
+    fn remote_point(&self, pos: gpui::Point<Pixels>) -> Option<(u16, u16)> {
+        if !matches!(self.phase, Phase::Connected) || self.remote.0 == 0 {
+            return None;
+        }
+        let b = self.bounds.get();
+        let fit = Fit::new(
+            f32::from(b.size.width),
+            f32::from(b.size.height),
+            self.remote.0,
+            self.remote.1,
+        );
+        Some(fit.to_remote(f32::from(pos.x - b.origin.x), f32::from(pos.y - b.origin.y)))
+    }
+
+    fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        let Some((x, y)) = self.remote_point(ev.position) else {
+            return;
+        };
+        if !self.captured {
+            // The first click takes the keyboard; it is also delivered (as in every remote desktop client).
+            self.capture(window, cx);
+        }
+        if let Some(b) = button_index(ev.button) {
+            self.buttons |= 1 << b;
+            self.send(&[
+                Command::MouseMove { x, y },
+                Command::MouseButton {
+                    button: b,
+                    down: true,
+                },
+            ]);
+        }
+        cx.stop_propagation();
+    }
+
+    fn mouse_up(&mut self, ev: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(b) = button_index(ev.button) else {
+            return;
+        };
+        if self.buttons & (1 << b) == 0 {
+            return;
+        }
+        self.buttons &= !(1 << b);
+        let mut cmds = Vec::with_capacity(2);
+        if let Some((x, y)) = self.remote_point(ev.position) {
+            cmds.push(Command::MouseMove { x, y });
+        }
+        cmds.push(Command::MouseButton {
+            button: b,
+            down: false,
+        });
+        self.send(&cmds);
+        cx.stop_propagation();
+    }
+
+    fn mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, _: &mut Context<Self>) {
+        let Some((x, y)) = self.remote_point(ev.position) else {
+            return;
+        };
+        // A release we never saw (it happened outside the pane): let go on the remote too.
+        if self.buttons != 0 && ev.pressed_button.is_none() {
+            let held = self.buttons;
+            self.buttons = 0;
+            for b in 0..5u8 {
+                if held & (1 << b) != 0 {
+                    self.send(&[Command::MouseButton {
+                        button: b,
+                        down: false,
+                    }]);
+                }
+            }
+        }
+        self.send(&[Command::MouseMove { x, y }]);
+    }
+
+    fn scroll(&mut self, ev: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.remote_point(ev.position).is_none() {
+            return;
+        }
+        let out = match ev.delta {
+            ScrollDelta::Pixels(p) => self.wheel.scroll(f32::from(p.x), f32::from(p.y), false),
+            ScrollDelta::Lines(p) => self.wheel.scroll(p.x, p.y, true),
+        };
+        self.send(&out);
+        cx.stop_propagation();
+    }
+
+    fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = ev.keystroke.key.as_str();
+        match &self.phase {
+            Phase::Connected if !self.captured && key == "enter" => {
+                self.capture(window, cx);
+                cx.stop_propagation();
+            }
+            Phase::Card if key == "enter" => {
+                self.connect(window, cx);
+                cx.stop_propagation();
+            }
+            Phase::Connecting(_) if key == "escape" => {
+                self.cancel(cx);
+                cx.stop_propagation();
+            }
+            _ => {}
+        }
+    }
+
+    fn key_up(&mut self, ev: &KeyUpEvent, window: &mut Window, _: &mut Context<Self>) {
+        if !self.captured
+            || self.marked.is_some()
+            || !matches!(self.phase, Phase::Connected)
+            || !self.focus.is_focused(window)
+        {
+            return;
+        }
+        let out = self
+            .keyboard
+            .key_up(&ev.keystroke.key, mods(&ev.keystroke.modifiers));
+        self.send(&out);
+    }
+
+    /// Whether committed text goes to the remote now.
+    fn takes_text(&self) -> bool {
+        self.captured && matches!(self.phase, Phase::Connected)
+    }
+
+    fn modifiers_changed(
+        &mut self,
+        ev: &ModifiersChangedEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        if self.captured && matches!(self.phase, Phase::Connected) {
+            let out = self.keyboard.modifiers_changed(mods(&ev.modifiers));
+            self.send(&out);
+        }
+    }
+}
+
+/// One tile as an image. The helper's alpha byte is forced opaque (remote pixels are never transparent).
+fn tile_image(fb: &myxterm_rdp::Framebuffer, r: Rect) -> Option<Arc<RenderImage>> {
+    let mut buf = vec![0u8; usize::from(r.w) * usize::from(r.h) * 4];
+    fb.copy_rect(r, &mut buf).ok()?;
+    for px in buf.as_chunks_mut::<4>().0 {
+        px[3] = 0xFF;
+    }
+    let img = image::RgbaImage::from_raw(u32::from(r.w), u32::from(r.h), buf)?;
+    Some(Arc::new(RenderImage::new([image::Frame::new(img)])))
+}
+
+fn stage_text(s: Stage) -> &'static str {
+    match s {
+        Stage::Connecting => "Connecting…",
+        Stage::Tls => "Checking the server's certificate…",
+        Stage::Authenticating => "Signing in (Network Level Authentication)…",
+        Stage::Negotiating => "Setting up the desktop…",
+    }
+}
+
+fn when(ts: Option<i64>) -> String {
+    match ts.and_then(|t| jiff::Timestamp::from_second(t).ok()) {
+        Some(t) => t.strftime("%Y-%m-%d").to_string(),
+        None => "?".into(),
+    }
+}
+
+impl RdpView {
+    fn strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let spec = crate::terminal_view::strip_spec_remote(self.entry.environment.as_deref());
+        let user = self.user.read(cx).text();
+        let label = if user.trim().is_empty() {
+            self.address()
+        } else {
+            format!("{}@{}", user.trim(), self.address())
+        };
+        let (sec_text, sec_col, sec_warn) = match (&self.phase, self.tls_only) {
+            (Phase::Connected, _) if self.nla => ("NLA", color::OK, false),
+            (_, true) => ("TLS only · no NLA", color::WARN, true),
+            _ => ("NLA required", color::TEXT_TERTIARY, false),
+        };
+        let connected = matches!(self.phase, Phase::Connected);
+        let kb = if !connected {
+            None
+        } else if self.captured {
+            Some(format!("keyboard captured · {RELEASE_CHORD} releases"))
+        } else {
+            Some("click or press Enter to control".to_string())
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .child(
+                div()
+                    .h(px(size::IDENTITY_STRIP))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .bg(c(if focused { color::RAISED } else { color::APP }))
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .when_some(spec.0.clone(), |d, env| {
+                        d.child(crate::workspace::env_plate(&env, true))
+                    })
+                    .child(
+                        div()
+                            .font_family(theme::MONO_FONT)
+                            .text_color(c(if focused {
+                                color::TEXT
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child("RDP · in tab (experimental)"),
+                    )
+                    .child(crate::workspace::plate(sec_text.into(), sec_col, sec_warn))
+                    .when(self.resize_unavailable && connected, |d| {
+                        d.child(
+                            div()
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(format!("{}×{} scaled", self.remote.0, self.remote.1)),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .when_some(kb, |d, t| {
+                        d.child(
+                            div()
+                                .text_color(c(if self.captured {
+                                    color::ACCENT
+                                } else {
+                                    color::TEXT_TERTIARY
+                                }))
+                                .child(t),
+                        )
+                    })
+                    .when(connected, |d| {
+                        d.child(
+                            strip_button("rdp-cad", "Ctrl+Alt+Del")
+                                .tooltip(crate::files_panel::tip(
+                                    "Sends Ctrl+Alt+Del to the remote computer. Clicking also releases the \
+                                     keyboard: click the desktop or press Enter to control it again.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    let out = this.keyboard.ctrl_alt_del();
+                                    this.send(&out);
+                                    window.focus(&this.focus, cx);
+                                },
+                            )),
+                        )
+                        .child(
+                            strip_button("rdp-disconnect", "Disconnect")
+                                .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
+                        )
+                    }),
+            )
+            .child(match spec.1 {
+                Some(col) => div()
+                    .h(px(size::BAND))
+                    .flex_none()
+                    .bg(c(col))
+                    .into_any_element(),
+                None => crate::workspace::band(self.entry.environment.as_deref(), false)
+                    .unwrap_or_else(|| div().h(px(size::BAND)).into_any_element()),
+            })
+            .when_some(self.notice.clone(), |d, (text, error)| {
+                d.child(self.notice_row(text, error, cx))
+            })
+    }
+
+    /// The pane's message line, under the strip and outside the remote's pixels (never a dialog, never moves
+    /// focus). Announced as an alert (error) or a status.
+    fn notice_row(&self, text: String, error: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+        div()
+            .id("rdp-notice")
+            .role(if error { Role::Alert } else { Role::Status })
+            .aria_label(text.clone())
+            .flex_none()
+            .min_h(px(24.0))
+            .px_2()
+            .py_1()
+            .flex()
+            .items_center()
+            .gap_2()
+            .bg(c(color::APP))
+            .border_b_1()
+            .border_color(c(color::BORDER))
+            .text_size(px(size::UI_SECONDARY))
+            .child(crate::assets::icon(
+                if error { "warning" } else { "check" },
+                12.0,
+                if error { color::ERROR } else { color::OK },
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(c(if error { color::ERROR } else { color::TEXT }))
+                    .child(text),
+            )
+            .child(
+                strip_button("rdp-notice-dismiss", "Dismiss").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.notice = None;
+                        cx.notify();
+                    },
+                )),
+            )
+            .into_any_element()
+    }
+
+    fn card_frame(&self, title: String, body: gpui::Div) -> gpui::Div {
+        div()
+            .w(px(460.0))
+            .max_w_full()
+            .p_4()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .rounded(px(size::R_LG))
+            .bg(c(color::SURFACE))
+            .border_1()
+            .border_color(c(if self.prod {
+                color::PROD
+            } else {
+                color::BORDER
+            }))
+            .shadow(theme::elevation(2))
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .when(self.prod, |d| {
+                        d.child(crate::workspace::plate("PROD".into(), color::PROD, true))
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(14.0))
+                            .child(title),
+                    ),
+            )
+            .child(body)
+    }
+
+    fn note(text: impl Into<gpui::SharedString>, col: u32) -> gpui::Div {
+        div()
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(col))
+            .child(text.into())
+    }
+
+    fn sign_in_card(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let mut body = div().flex().flex_col().gap_2();
+        if self.tls_only {
+            body = body.child(Self::note(
+                "TLS without Network Level Authentication (insecure, chosen for this session). The server's own \
+                 logon screen asks for the password; MyXterm sends none.",
+                color::WARN,
+            ));
+        } else {
+            body = body.child(self.user.clone());
+            match &self.credential {
+                Some((_, label, _)) => {
+                    let on = self.use_credential;
+                    body = body.child(checkbox(
+                        "rdp-use-cred",
+                        on,
+                        format!("Use the saved credential \u{201c}{label}\u{201d}"),
+                        |this, _| this.use_credential = !this.use_credential,
+                        cx,
+                    ));
+                    if !on {
+                        body = body.child(self.password.clone());
+                    }
+                }
+                None => body = body.child(self.password.clone()),
+            }
+            if self.can_remember() {
+                let on = self.remember;
+                body = body.child(checkbox(
+                    "rdp-remember",
+                    on,
+                    format!(
+                        "Remember this password in the {} (after a successful sign-in)",
+                        crate::credentials_view::store_name()
+                    ),
+                    |this, _| this.remember = !this.remember,
+                    cx,
+                ));
+            }
+            let stored = if self.use_credential && self.credential.is_some() {
+                "The saved credential's password is released from the keychain for this connection only."
+            } else if self.remember && self.can_remember() {
+                "It is stored in the keychain only if the sign-in succeeds, never in the sessions file."
+            } else {
+                "It is not stored."
+            };
+            body = body.child(Self::note(
+                format!(
+                    "The password goes only to this computer, inside Network Level Authentication, after its \
+                     certificate is verified. {stored}"
+                ),
+                color::TEXT_TERTIARY,
+            ));
+            if self.prod {
+                body = body.child(Self::note(
+                    format!(
+                        "PROD: the password is sent to the production host {}.",
+                        self.address()
+                    ),
+                    color::PROD_TEXT,
+                ));
+            }
+        }
+        let tunnel = tab_supported(&self.entry).err();
+        if let Some(t) = &tunnel {
+            body = body.child(Self::note(t.clone(), color::WARN));
+        }
+        if let Some(e) = &self.card_error {
+            body = body.child(Self::note(
+                e.clone(),
+                if self.armed.is_some() {
+                    color::PROD_TEXT
+                } else {
+                    color::WARN
+                },
+            ));
+        }
+        // A tunnelled session never gets a Connect button here: it would dial the host directly (M4).
+        body = body.child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .when(tunnel.is_none(), |d| {
+                    d.child(
+                        crate::workspace::Workspace::button("rdp-connect", "plug", "Connect", true)
+                            .on_click(cx.listener(|this, _, window, cx| this.connect(window, cx))),
+                    )
+                })
+                .child(self.system_client_button(cx)),
+        );
+        self.card_frame(format!("Remote Desktop · {}", self.address()), body)
+    }
+
+    fn system_client_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        self.system_client_button_styled(false, cx)
+    }
+
+    fn system_client_button_styled(
+        &self,
+        primary: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        crate::workspace::Workspace::button("rdp-system", "", "Open in system client", primary)
+            .on_click(cx.listener(|this, _, _, cx| {
+                cx.emit(RdpEvent::OpenInSystemClient(Box::new(this.entry.clone())))
+            }))
+    }
+
+    fn cert_lines(info: &CertInfo) -> gpui::Div {
+        let row = |k: &'static str, v: String| {
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    div()
+                        .w(px(84.0))
+                        .flex_none()
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(k),
+                )
+                .child(div().flex_1().min_w_0().child(v))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .text_size(px(size::UI_SECONDARY))
+            .child(row("Subject", info.subject.clone()))
+            .child(row("Issuer", info.issuer.clone()))
+            .child(row(
+                "Names",
+                if info.sans.is_empty() {
+                    "(none)".into()
+                } else {
+                    info.sans.join(", ")
+                },
+            ))
+            .child(row(
+                "Valid",
+                format!("{} to {}", when(info.not_before), when(info.not_after)),
+            ))
+            .child(row("Why", info.error.clone()))
+            .child(row("SHA-256", fingerprint_hex(&info.sha256)).font_family(theme::MONO_FONT))
+    }
+
+    fn trust_card(&self, info: &CertInfo, cx: &mut Context<Self>) -> gpui::Div {
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(
+                format!(
+                    "This computer doesn't trust the certificate {} presented. Nothing was sent.",
+                    self.address()
+                ),
+                color::TEXT_SECONDARY,
+            ))
+            .child(Self::cert_lines(info))
+            .child(Self::note(
+                "If you trust it, your password will be sent to this computer. Compare the fingerprint with \
+                 the one its administrator sees (Remote Desktop certificate).",
+                color::WARN,
+            ))
+            // No default button: Enter does nothing here (UI_SPEC §5).
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        crate::workspace::Workspace::button(
+                            "rdp-trust",
+                            "",
+                            "Trust for this host and port",
+                            false,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.trust(cx))),
+                    )
+                    .child(
+                        crate::workspace::Workspace::button("rdp-trust-cancel", "", "Cancel", false)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.phase = Phase::Card;
+                                cx.notify();
+                            })),
+                    ),
+            );
+        self.card_frame("Untrusted certificate".into(), body)
+    }
+
+    fn changed_card(
+        &self,
+        pinned: &[u8; 32],
+        presented: &CertInfo,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let file = pins_path()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "cert_pins.txt".into());
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(
+                format!(
+                    "The certificate of {} is not the one you trusted. MyXterm stopped before sending anything.",
+                    self.address()
+                ),
+                color::ERROR,
+            ))
+            .child(
+                Self::note(format!("Trusted:   {}", fingerprint_hex(pinned)), color::TEXT_SECONDARY)
+                    .font_family(theme::MONO_FONT),
+            )
+            .child(Self::cert_lines(presented))
+            .child(Self::note(
+                format!(
+                    "If the server's certificate was replaced on purpose, remove the line \u{201c}rdp {}\u{201d} \
+                     from {file} and connect again.",
+                    self.address().to_ascii_lowercase()
+                ),
+                color::TEXT_TERTIARY,
+            ))
+            .child(
+                crate::workspace::Workspace::button("rdp-changed-back", "", "Back", false).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.phase = Phase::Card;
+                        cx.notify();
+                    }),
+                ),
+            );
+        self.card_frame("Certificate changed".into(), body)
+    }
+
+    fn connecting_card(&self, s: Stage, cx: &mut Context<Self>) -> gpui::Div {
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::note(stage_text(s), color::TEXT_SECONDARY))
+            .child(
+                crate::workspace::Workspace::button("rdp-cancel", "", "Cancel", false)
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+            );
+        self.card_frame(format!("Remote Desktop · {}", self.address()), body)
+    }
+
+    fn ended_card(
+        &self,
+        text: &str,
+        error: bool,
+        summary: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let col = if error {
+            color::ERROR
+        } else {
+            color::TEXT_SECONDARY
+        };
+        let mut body = div().flex().flex_col().gap_2();
+        body = match summary {
+            None => body.child(Self::note(text.to_string(), col)),
+            Some(s) => {
+                let open = self.details_open;
+                body.child(Self::note(s.to_string(), col))
+                    .child(
+                        crate::workspace::focusable(div().id("rdp-details"))
+                            .role(Role::Button)
+                            .aria_label(if open { "Hide details" } else { "Details" })
+                            .aria_expanded(open)
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .w_full()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.details_open = !this.details_open;
+                                cx.notify();
+                            }))
+                            .child(if open {
+                                "\u{25be} Details"
+                            } else {
+                                "\u{25b8} Details"
+                            }),
+                    )
+                    .when(open, |d| {
+                        d.child(Self::note(text.to_string(), color::TEXT_TERTIARY))
+                    })
+            }
+        };
+        // A server that needs what the tab can't do (the graphics pipeline): the system client is the way forward.
+        let system_first = self.ended_system_first;
+        let reconnect = crate::workspace::Workspace::button(
+            "rdp-reconnect",
+            "refresh",
+            "Reconnect",
+            !system_first,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            // Back to the card: credentials are asked again (none were kept).
+            this.phase = Phase::Card;
+            this.card_error = None;
+            cx.notify();
+        }));
+        let system = self.system_client_button_styled(system_first, cx);
+        let body = body.child(if system_first {
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .child(system)
+                .child(reconnect)
+        } else {
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .child(reconnect)
+                .child(system)
+        });
+        self.card_frame(format!("Remote Desktop · {}", self.address()), body)
+    }
+}
+
+fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .h(px(18.0))
+        .px_2()
+        .flex()
+        .items_center()
+        .rounded(px(size::R_SM))
+        .cursor_pointer()
+        .border_1()
+        .border_color(c(color::BORDER))
+        .hover(|s| s.bg(c(color::HOVER)))
+        .text_size(px(11.0))
+        .text_color(c(color::TEXT))
+        .child(label)
+}
+
+impl Render for RdpView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        for img in self.retired.drain(..) {
+            let _ = window.drop_image(img);
+        }
+        let connected = matches!(self.phase, Phase::Connected);
+        if connected && self.visible {
+            self.upload();
+        }
+        let focused = self.focus.contains_focused(window, cx);
+        let tiles: Vec<(Rect, Arc<RenderImage>)> = if connected {
+            self.tiles
+                .iter()
+                .map(|t| (t.rect, t.image.clone()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let remote = self.remote;
+        let bounds_cell = self.bounds.clone();
+        let weak = cx.weak_entity();
+        let input_entity = cx.entity();
+        let input_focus = self.focus.clone();
+        let surface = canvas(
+            move |bounds, _window, cx| {
+                let old = bounds_cell.replace(bounds);
+                if old.size != bounds.size {
+                    let weak = weak.clone();
+                    cx.defer(move |cx| {
+                        let _ = weak.update(cx, |v, cx| v.pane_resized(cx));
+                    });
+                }
+            },
+            move |bounds, _, window, cx| {
+                // Committed text (typing, IME, dictation) reaches the pane only through the OS text-input system.
+                window.handle_input(
+                    &input_focus,
+                    ElementInputHandler::new(bounds, input_entity),
+                    cx,
+                );
+                if remote.0 == 0 || remote.1 == 0 {
+                    return;
+                }
+                let fit = Fit::new(
+                    f32::from(bounds.size.width),
+                    f32::from(bounds.size.height),
+                    remote.0,
+                    remote.1,
+                );
+                let scale = fit.w / f32::from(remote.0);
+                for (r, img) in tiles {
+                    let origin = point(
+                        bounds.origin.x + px(fit.x + f32::from(r.x) * scale),
+                        bounds.origin.y + px(fit.y + f32::from(r.y) * scale),
+                    );
+                    let tb = Bounds {
+                        origin,
+                        size: gsize(px(f32::from(r.w) * scale), px(f32::from(r.h) * scale)),
+                    };
+                    let _ = window.paint_image(tb, tb, Corners::default(), img, 0, false);
+                }
+            },
+        )
+        .absolute()
+        .size_full();
+
+        let overlay = match &self.phase {
+            Phase::Connected => None,
+            Phase::Card => Some(self.sign_in_card(cx)),
+            Phase::Connecting(s) => Some(self.connecting_card(*s, cx)),
+            Phase::Trust(info) => Some(self.trust_card(info, cx)),
+            Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
+            Phase::Ended {
+                text,
+                error,
+                summary,
+            } => Some(self.ended_card(text, *error, summary.as_deref(), cx)),
+        };
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(self.strip(focused, cx))
+            .child(
+                div()
+                    .id("rdp-desktop")
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .overflow_hidden()
+                    .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
+                    .track_focus(&self.focus)
+                    .key_context("RemoteDesktop")
+                    .on_key_down(cx.listener(Self::key_down))
+                    .on_key_up(cx.listener(Self::key_up))
+                    .on_modifiers_changed(cx.listener(Self::modifiers_changed))
+                    .on_any_mouse_down(cx.listener(Self::mouse_down))
+                    .capture_any_mouse_up(cx.listener(Self::mouse_up))
+                    .on_mouse_move(cx.listener(Self::mouse_move))
+                    .on_scroll(cx.listener(Self::scroll))
+                    .when(connected, |d| d.cursor_default())
+                    .child(surface)
+                    .when_some(overlay, |d, card| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .p_4()
+                                .child(card),
+                        )
+                    }),
+            )
+    }
+}
+
+fn utf16_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// OS text input while the keyboard is captured: committed text goes to the remote as Unicode; pre-edit text is
+/// held (not drawn over the remote's pixels) until the input method commits it.
+impl EntityInputHandler for RdpView {
+    fn text_for_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        adjusted_range: &mut Option<std::ops::Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        let units: Vec<u16> = self
+            .marked
+            .as_deref()
+            .unwrap_or("")
+            .encode_utf16()
+            .collect();
+        let end = range.end.min(units.len());
+        let start = range.start.min(end);
+        adjusted_range.replace(start..end);
+        Some(String::from_utf16_lossy(&units[start..end]))
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let len = self.marked.as_deref().map_or(0, utf16_len);
+        Some(UTF16Selection {
+            range: len..len,
+            reversed: false,
+        })
+    }
+
+    fn marked_text_range(
+        &self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<std::ops::Range<usize>> {
+        self.marked.as_deref().map(|m| 0..utf16_len(m))
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        if self.marked.take().is_some() {
+            self.keyboard.composition_changed();
+        }
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        _: Option<std::ops::Range<usize>>,
+        text: &str,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        if self.marked.take().is_some() {
+            // The commit's own key (Enter, Space...) went to the input method, not to the pane.
+            self.keyboard.composition_changed();
+        }
+        if !self.takes_text() || !self.focus.is_focused(window) {
+            return;
+        }
+        let out = self.keyboard.text(text);
+        self.send(&out);
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        _: Option<std::ops::Range<usize>>,
+        new_text: &str,
+        _: Option<std::ops::Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        if !self.takes_text() {
+            return;
+        }
+        self.keyboard.composition_changed();
+        self.marked = (!new_text.is_empty()).then(|| new_text.to_string());
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        _: std::ops::Range<usize>,
+        element_bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        // The candidate window opens at the desktop's top-left corner (the remote caret is unknown).
+        Some(Bounds::new(element_bounds.origin, gsize(px(1.0), px(20.0))))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        _: gpui::Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        None
+    }
+
+    fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
+        self.takes_text()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remember_reports_success_and_failure_in_the_pane() {
+        let ok: Result<(String, String), String> = Ok(("id-1".into(), "RDP win-lab".into()));
+        assert_eq!(
+            remember_notice(&ok, true),
+            (
+                "Saved as credential \u{201c}RDP win-lab\u{201d}".to_string(),
+                false
+            )
+        );
+        // The owner's case: macOS "Keychain Not Found" (a redirected HOME). Visible, an error, still connected.
+        let err: Result<(String, String), String> =
+            Err("The specified keychain could not be found.".into());
+        let (text, error) = remember_notice(&err, true);
+        assert!(error);
+        assert_eq!(
+            text,
+            "Couldn't save the password: The specified keychain could not be found; you're connected anyway"
+        );
+        // Already disconnected when the write failed: no claim about being connected.
+        let (text, _) = remember_notice(&err, false);
+        assert!(!text.contains("connected anyway"), "{text}");
+        let (text, _) = remember_notice(&Err("  ".into()), true);
+        assert!(text.contains("unknown error"), "{text}");
+    }
+
+    #[test]
+    fn a_failed_remember_write_is_never_retried() {
+        // The held password is consumed by the one write: nothing is left to retry with.
+        let mut pending = held("hunter2");
+        let connected = Update::Event(Event::Connected {
+            nla: true,
+            width: 1024,
+            height: 768,
+        });
+        let mut writes = 0;
+        let first = settle(&mut pending, &connected, |p| {
+            writes += 1;
+            p
+        });
+        assert!(first.is_some());
+        assert!(pending.is_none());
+        assert!(settle(&mut pending, &connected, |_| writes += 1).is_none());
+        assert_eq!(writes, 1);
+    }
+
+    #[test]
+    fn domains_split_only_on_backslash() {
+        assert_eq!(split_domain("LAB\\alice"), ("LAB".into(), "alice".into()));
+        assert_eq!(
+            split_domain("alice@lab.example"),
+            (String::new(), "alice@lab.example".into())
+        );
+        assert_eq!(split_domain("alice"), (String::new(), "alice".into()));
+        assert_eq!(split_domain("\\alice"), (String::new(), "\\alice".into()));
+    }
+
+    #[test]
+    fn release_chord_is_never_ctrl_alt() {
+        let mut k = Keystroke::parse(if cfg!(target_os = "macos") {
+            "cmd-;"
+        } else {
+            "ctrl-shift-space"
+        })
+        .unwrap();
+        assert!(is_release_chord(&k));
+        k.modifiers.alt = true;
+        assert!(!is_release_chord(&k));
+        assert!(!is_release_chord(
+            &Keystroke::parse("ctrl-alt-space").unwrap()
+        ));
+    }
+
+    fn held(pw: &str) -> Option<PendingRemember> {
+        Some(PendingRemember {
+            username: "LAB\\alice".into(),
+            password: Zeroizing::new(pw.into()),
+        })
+    }
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "myxterm-rdp-remember-{}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_remembered_password_is_stored_only_after_a_successful_nla_sign_in() {
+        use myxterm_tlstrust::CertInfo;
+        let cert = CertInfo {
+            subject: String::new(),
+            issuer: String::new(),
+            sans: vec![],
+            not_before: None,
+            not_after: None,
+            sha256: [0; 32],
+            error: String::new(),
+        };
+        let failures: Vec<Vec<Update>> = vec![
+            vec![
+                Update::Event(Event::Stage(Stage::Tls)),
+                Update::Event(Event::CertUntrusted(Box::new(cert.clone()))),
+            ],
+            vec![Update::Event(Event::CertChanged {
+                pinned: [1; 32],
+                presented: Box::new(cert),
+            })],
+            vec![
+                Update::Event(Event::Stage(Stage::Authenticating)),
+                Update::Event(Event::Failed {
+                    kind: myxterm_rdp::FailKind::Authentication,
+                    message: "logon failure".into(),
+                }),
+                // A late success must not store a password that was already wiped.
+                Update::Event(Event::Connected {
+                    width: 800,
+                    height: 600,
+                    nla: true,
+                }),
+            ],
+            vec![Update::Exited(Some("crashed".into()))],
+            vec![Update::Event(Event::Closed {
+                reason: "bye".into(),
+            })],
+            // TLS-only: no NLA, so the server never verified the password.
+            vec![Update::Event(Event::Connected {
+                width: 800,
+                height: 600,
+                nla: false,
+            })],
+        ];
+        for seq in failures {
+            let mut pending = held("s3cret");
+            let mut saves = 0;
+            for u in &seq {
+                settle(&mut pending, u, |_| saves += 1);
+            }
+            assert_eq!(saves, 0, "{seq:?}");
+            assert!(
+                pending.is_none(),
+                "the held password is wiped once the outcome is known"
+            );
+        }
+        // Success: saved exactly once, with the typed user and password; later updates do nothing.
+        let mut pending = held("s3cret");
+        let mut got = Vec::new();
+        for u in [
+            Update::Event(Event::Stage(Stage::Authenticating)),
+            Update::Event(Event::Connected {
+                width: 1024,
+                height: 768,
+                nla: true,
+            }),
+            Update::Event(Event::Closed {
+                reason: String::new(),
+            }),
+        ] {
+            if let Some(p) = settle(&mut pending, &u, |p| {
+                (p.username.clone(), p.password.to_string())
+            }) {
+                got.push(p);
+            }
+        }
+        assert_eq!(got, vec![("LAB\\alice".to_string(), "s3cret".to_string())]);
+        assert!(pending.is_none());
+    }
+
+    #[test]
+    fn a_remembered_password_goes_to_the_keychain_and_never_into_the_sessions_file() {
+        let dir = tmp("vault");
+        let secrets = std::sync::Arc::new(myxterm_vault::MemoryStore::new());
+        let mut vault =
+            myxterm_vault::CredentialStore::load(dir.join("credentials.toml"), secrets.clone())
+                .unwrap();
+        let mut sessions = myxterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
+        let mut e = Entry {
+            name: "win-lab".into(),
+            host: "win01.lab.example".into(),
+            kind: myxterm_sessions::Kind::Rdp,
+            ..Entry::default()
+        };
+        e.desktop.embed = Some(true);
+        let session = sessions.add(e).unwrap();
+
+        let password = "Tr1cky-Pa55w0rd!";
+        let (id, label) = save_rdp_credential(
+            &mut vault,
+            "win-lab",
+            "win01.lab.example",
+            "LAB\\alice",
+            password,
+        )
+        .unwrap();
+        assert_eq!(label, "RDP win-lab");
+        assign_credential(&mut sessions, &session, &id).unwrap();
+
+        let text = std::fs::read_to_string(dir.join("sessions.toml")).unwrap();
+        assert!(!text.contains(password), "{text}");
+        assert!(text.contains(&format!("credential = \"{id}\"")), "{text}");
+        let index = std::fs::read_to_string(dir.join("credentials.toml")).unwrap();
+        assert!(
+            !index.contains(password),
+            "the credential index holds no secret: {index}"
+        );
+        // The secret is in the (keychain) store, released only for the session's host.
+        let rel = vault.release_for_host(&id, "win01.lab.example").unwrap();
+        assert_eq!(rel.secret.expose(), password.as_bytes());
+        assert_eq!(rel.username.as_deref(), Some("LAB\\alice"));
+        assert!(vault.release_for_host(&id, "other.example").is_err());
+        // The next connect finds it through the session.
+        let reloaded = myxterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
+        assert_eq!(
+            reloaded.get(&session).and_then(|e| e.credential.clone()),
+            Some(id)
+        );
+        // Assigning to a session that's gone is an error, not a new entry.
+        assert!(assign_credential(&mut sessions, "s-missing", "c").is_err());
+    }
+
+    #[test]
+    fn no_password_or_keychain_read_before_the_certificate_decision() {
+        use myxterm_tlstrust::CertInfo;
+        let cert = || CertInfo {
+            subject: String::new(),
+            issuer: String::new(),
+            sans: vec![],
+            not_before: None,
+            not_after: None,
+            sha256: [0; 32],
+            error: String::new(),
+        };
+        // Everything the helper can say before (or instead of) a verified certificate: nothing reads a secret.
+        let before = [
+            Update::Event(Event::Stage(Stage::Connecting)),
+            Update::Event(Event::Stage(Stage::Tls)),
+            Update::Event(Event::CertUntrusted(Box::new(cert()))),
+            Update::Event(Event::CertChanged {
+                pinned: [1; 32],
+                presented: Box::new(cert()),
+            }),
+            Update::Event(Event::Failed {
+                kind: myxterm_rdp::FailKind::NlaNotOffered,
+                message: String::new(),
+            }),
+            Update::Exited(None),
+        ];
+        for source in [Source::Typed, Source::Credential] {
+            let mut gate = PasswordGate::new(source);
+            for u in &before {
+                assert_eq!(gate.on(u), None, "{u:?}");
+            }
+            // Only the helper's request after the certificate is verified releases it, once.
+            let mut gate = PasswordGate::new(source);
+            assert_eq!(gate.on(&Update::Event(Event::Stage(Stage::Tls))), None);
+            assert_eq!(
+                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
+                Some((source, 9))
+            );
+            assert_eq!(
+                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
+                None,
+                "once per connection"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rejected_credential_is_never_retried_automatically() {
+        let mut gate = PasswordGate::new(Source::Credential);
+        assert_eq!(
+            gate.on(&Update::Event(Event::NeedPassword { nonce: 1 })),
+            Some((Source::Credential, 1))
+        );
+        assert_eq!(
+            gate.on(&Update::Event(Event::Failed {
+                kind: myxterm_rdp::FailKind::Authentication,
+                message: "logon failure".into(),
+            })),
+            None
+        );
+        assert!(gate.rejected());
+        // A helper that asks again on the same connection gets nothing: no second keychain read, no resend.
+        assert_eq!(
+            gate.on(&Update::Event(Event::NeedPassword { nonce: 2 })),
+            None
+        );
+        // A keychain read still running for it is no longer current: it is dropped, not sent.
+        assert!(!gate.is_current(gate.generation(), 1));
+        // A rejection before anything was sent also blocks a later request.
+        let mut gate = PasswordGate::new(Source::Typed);
+        gate.on(&Update::Event(Event::Failed {
+            kind: myxterm_rdp::FailKind::Authentication,
+            message: String::new(),
+        }));
+        assert_eq!(
+            gate.on(&Update::Event(Event::NeedPassword { nonce: 3 })),
+            None
+        );
+    }
+
+    #[test]
+    fn a_stale_keychain_read_is_never_sent_to_a_new_attempt() {
+        // Attempt 1 asks; its keychain read is slow.
+        let mut first = PasswordGate::new(Source::Credential);
+        let (_, nonce) = first
+            .on(&Update::Event(Event::NeedPassword { nonce: 77 }))
+            .unwrap();
+        let generation = first.generation();
+        assert!(first.is_current(generation, nonce));
+        // Cancel + Connect again: a new gate for attempt 2, still before its certificate check.
+        let mut second = PasswordGate::new(Source::Credential);
+        assert!(
+            !second.is_current(generation, nonce),
+            "attempt 1's read must not reach attempt 2"
+        );
+        // Even once attempt 2's helper asks (another nonce), the old read doesn't match.
+        second.on(&Update::Event(Event::NeedPassword { nonce: 78 }));
+        assert!(!second.is_current(generation, nonce));
+        assert!(!second.is_current(second.generation(), nonce));
+        assert!(second.is_current(second.generation(), 78));
+    }
+
+    #[test]
+    fn tunnelled_sessions_never_open_in_a_tab() {
+        let mut e = Entry {
+            name: "behind-bastion".into(),
+            host: "10.0.0.5".into(),
+            kind: myxterm_sessions::Kind::Rdp,
+            ..Entry::default()
+        };
+        assert!(tab_supported(&e).is_ok());
+        e.desktop.tunnel_via = Some("s-bastion".into());
+        let err = tab_supported(&e).unwrap_err();
+        assert!(err.contains("system client"), "{err}");
+    }
+
+    #[test]
+    fn a_prod_first_press_expires() {
+        let t0 = std::time::Instant::now();
+        assert!(!prod_confirmed(None, t0));
+        assert!(prod_confirmed(
+            Some(t0),
+            t0 + std::time::Duration::from_secs(3)
+        ));
+        assert!(!prod_confirmed(Some(t0), t0 + PROD_ARM));
+        assert!(!prod_confirmed(
+            Some(t0),
+            t0 + std::time::Duration::from_secs(24 * 3600)
+        ));
+    }
+
+    #[test]
+    fn mouse_buttons_map_to_rdp_indices() {
+        assert_eq!(button_index(MouseButton::Left), Some(0));
+        assert_eq!(button_index(MouseButton::Middle), Some(1));
+        assert_eq!(button_index(MouseButton::Right), Some(2));
+        assert_eq!(
+            button_index(MouseButton::Navigate(gpui::NavigationDirection::Forward)),
+            Some(4)
+        );
+    }
+}

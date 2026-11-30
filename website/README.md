@@ -1,7 +1,7 @@
 # MyXterm website (myxterm.org)
 
-Plain static HTML and CSS with two small vanilla scripts. No framework, no external fonts, CDNs, trackers or
-analytics. Everything the site serves is in this folder; the helper scripts that regenerate parts of it live in
+Plain static HTML and CSS with a few small vanilla scripts. No framework, no external fonts or CDNs; the only
+third-party scripts are Google Tag Manager and Google Analytics (see "Analytics"). Everything the site serves is in this folder; the helper scripts that regenerate parts of it live in
 `scripts/website/` (outside the deployed folder). The only build step renders the scheduled news posts that are
 due (see "Scheduled news"); with no post due it changes nothing.
 
@@ -49,8 +49,8 @@ Nothing here is live yet. These are the owner's calls:
 5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "No signed release. Unsigned
    preview builds for some platforms, or build from source." On the day of deploy, check it against
    `gh release list`. If it no longer matches, change it in every page that carries it
-   (`grep -rl "No signed release." website`), then run `scripts/website/i18n.py extract`, update the Russian text
-   it marks stale in `website/i18n/ru.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
+   (`grep -rl "No signed release." website`), then run `scripts/website/i18n.py extract`, update the translated text
+   it marks stale in `website/i18n/<lang>.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
 6. **Crawler access:** Keep the existing crawler allow rules and check Cloudflare bot settings before launch.
 7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
    better than the current local-terminal captures; they need a demo or lab host the owner is happy to show.
@@ -144,6 +144,21 @@ The current `release-build.yml` names (`myxterm-<label>-<tag>.zip` / `.tar.gz` w
 button shows it; the page says that this hash comes from the same API as the file.
 
 Tests (fixture JSON, no network): `node --test scripts/website/releases.test.cjs`.
+
+### Where the preview builds come from
+
+Every push to `main` (a merged pull request; website-only changes excepted) runs `release-build.yml` in full and, only
+if every package on every platform, the MSIX check and `SHA256SUMS` succeeded, its job `publish-preview`
+(`scripts/release/publish-preview.sh`) publishes all 8 packages plus `SHA256SUMS` as the **unsigned pre-release**
+`preview-<short sha>`, titled "Preview <short sha> (<date>, unsigned test build)", with the commits since the previous
+preview in its notes. Files are named after it (`myxterm-windows-x86_64-preview-<short sha>.zip`, ...), which the
+patterns above match. A newer push cancels an older run still in progress, so the newest commit wins. Only the newest
+5 `preview-*` pre-releases are kept; older ones are deleted with their tags (stable releases and `v*` tags are never
+touched). Nothing on the site needs to change for a new preview: the buttons pick the newest pre-release on the next
+page load (after the 10-minute `sessionStorage` cache). A full run took 22-24 minutes on the manual runs of 2026-11-30 (warm
+cache), so a merge reaches the site roughly half an hour later, or not at all if a package fails (then the previous
+preview stays). Previews carry no `latest.json`,
+so the in-app updater never offers them (`docs/architecture/UPDATE_SYSTEM.md`).
 
 ## Scheduled news
 
@@ -286,53 +301,61 @@ a fact that can't be checked is left out. Schema.org: `keywords` on `SoftwareApp
 
 ## Translations
 
-The English pages are the templates; `scripts/website/i18n.py` writes `website/<lang>/` from them and the catalog
-`website/i18n/<lang>.toml` (keyed by a hash of each English text segment). `news.py build` runs it, so Cloudflare
-builds the translated pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Russian
-(`/ru/`) is the first language: home, download and the three per-system pages, both comparison pages, the SSH client
-page, the alternatives overview, FAQ, privacy and 404. The single-tool alternative pages, news, docs, changelog,
-roadmap and `llms*.txt` stay English.
+Every page of the site exists in every published language: the English pages are the templates;
+`scripts/website/i18n.py` writes `website/<lang>/` from them and the catalog `website/i18n/<lang>.toml` (keyed by a
+hash of each English text segment), and `news.py` writes each language's posts, posts block and feed from the
+translated drafts in `scripts/website/news/<lang>/`. `news.py build` runs both, so Cloudflare builds the translated
+pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Six languages are published:
+German (`/de/`), Spanish (`/es/`), French (`/fr/`), Brazilian Portuguese (`/pt-br/`, hreflang `pt-BR`), Russian
+(`/ru/`) and Ukrainian (`/uk/`), all indexable on the site owner's approval of 2026-11-28; no native reviewer is
+listed for any of them yet. Only `llms*.txt`, the commit lists of the development log and the app's own UI stay
+English.
 
 ```bash
 python3 scripts/website/i18n.py extract            # after editing an English page: new and changed text gets stale_since
 python3 scripts/website/i18n.py status --stale     # per page: share shown in English, and which segments
 python3 scripts/website/i18n.py check              # what CI runs: markup, facts, 14-day rule, hreflang, generated files
-python3 scripts/website/news.py build              # writes website/ru/, the language blocks of the English pages, _redirects
-python3 -m unittest scripts/website/i18n_test.py
+python3 scripts/website/news.py lint               # English drafts and their translations (source hash, links, code)
+python3 scripts/website/news.py build              # writes website/<lang>/, the language blocks of the English pages, _redirects
+python3 -m unittest scripts/website/i18n_test.py scripts/website/news_test.py
 ```
 
 - **Facts.** Elements with `data-i18n="fact"` (release and platform status, security and privacy claims, comparison
-  claims, prices, the JSON-LD blocks) must be retranslated in the same change: a stale fact fails the build. Other
-  stale text shows in English, with a note above 15 % of a page's words, and above 40 % the page is dropped (302 to
-  English via `_redirects`, out of hreflang and the sitemap). Anything stale for more than 14 days fails CI.
+  claims, prices, the JSON-LD blocks, the docs pages) must be retranslated in the same change: a stale fact fails the
+  build. Other stale text shows in English, with a note above 15 % of a page's words, and above 40 % the page is
+  dropped (302 to English via `_redirects`, out of hreflang and the sitemap). Anything stale for more than 14 days
+  fails CI, and so does any link from an indexable language to an English-only page.
+- **News posts.** Each English draft needs `scripts/website/news/<lang>/<same file name>.md` with the same slug, date
+  and images, the same links and code, and `source:` = the first 12 hex digits of the SHA-256 of the English draft.
+  A missing translation fails the build; a changed English draft (hash mismatch) fails `news.py lint` and CI until the
+  translation and its `source` are updated. Translated posts appear at `/<lang>/news/<slug>` on the same day, in
+  `/<lang>/news` and in the posts-only feed `/<lang>/news.xml`, with hreflang between the language versions.
+- **Feature status.** Status chips (`<span class="st st-planned">planned</span> <span class="id">PROTO-003</span>`) on
+  the English pages follow `docs/features.toml`: `python3 scripts/website/status.py --write` rewrites them after a
+  status change, and CI fails while any still disagrees. Sentences that state a status in words carry it on their
+  element (`data-status-of="PROTO-003=planned"`), so CI also names every sentence to rewrite. After either, run
+  `i18n.py extract` and retranslate what it marks stale (these are fact segments). `docs/features.html` is a snapshot
+  at the commit it names and is refreshed as a whole.
+- **Development log.** `devlog.py` marks dates and counts as `<time>`/`<data>`, so the translated labels stay valid
+  when only a number changes; the commit lists are `lang="en" data-i18n="skip"`. A new day's summary (`DAY_NOTES`)
+  is a new segment to translate.
 - **What every translated page gets:** `<html lang>`, a self canonical, `og:locale`, a note near the top that the app
   and the issue tracker are in English, a language switcher (English first, then by ISO code, endonyms, plain links,
-  no redirect by IP or browser language), links to untranslated pages marked "(англ.)" and pointing to English, the
-  UI strings of `releases.js`/`os.js` as a JSON data block, and a credits line for its reviewers.
-- **Markers.** The ten English template pages carry three empty-by-default blocks (`i18n:alternates`,
-  `i18n:lang-header`, `i18n:lang-footer`) that the build fills with hreflang links and the switcher once a language
-  is indexable. Keep them when editing the header or footer.
-- **Russian keywords:** `website/i18n/ru-keywords.md`; terms: `website/i18n/glossary.ru.md`. Contributor rules:
-  `CONTRIBUTING.md`, "Translating and reviewing the website".
-
-### Russian is noindex until the maintainer approves it
-
-`website/i18n/ru.toml` starts with `indexable = false`: every `/ru/` page carries `<meta name="robots"
-content="noindex">`, and no English page, hreflang link or sitemap entry points to `/ru/`. The pages are deployed and
-can be read at `https://myxterm.org/ru/` (or on a preview deployment) for review. To approve and publish:
-
-1. Read the pages (`/ru/`, `/ru/download`, `/ru/download-windows`, `/ru/download-macos`, `/ru/download-linux`,
-   `/ru/mobaxterm-alternative`, `/ru/termius-securecrt-alternative`, `/ru/ssh-client-mac-linux`, `/ru/alternatives`, `/ru/faq`, `/ru/privacy` (with the analytics banner), and a
-   missing URL such as `/ru/x` for the 404) and correct `tgt` values in `website/i18n/ru.toml`.
-2. In the `[language]` table set `indexable = true` and add yourself as reviewer:
-   `reviewers = [{ name = "Pavel Stegnii", url = "https://github.com/adramelech" }]` (a check refuses an indexable
-   language without a reviewer).
-3. Run `python3 scripts/website/i18n.py check` and `python3 scripts/website/news.py build`, then commit. The build
-   removes the noindex tags, adds hreflang (en, ru, x-default) to both languages, the language switcher to the
-   English pages, the `/ru/` URLs to `sitemap.xml` (IndexNow submits them on the next push to `main`), and names
-   the Russian pages in the "Language" line of `llms.txt`.
-4. After deploy: `curl -s https://myxterm.org/ru/ | grep -c noindex` prints 0; `curl -sI https://myxterm.org/ru`
-   shows where `/ru` redirects (not verified yet: 301 or 308); add the site to Yandex Webmaster (owner account).
+  no redirect by IP or browser language), the UI strings of `releases.js`, `os.js` and `analytics.js` as a JSON data
+  block, and a credits line that says only what is true: "reviewed by …" when native reviewers are listed, otherwise
+  a note that no native speaker has checked it yet with a link to the contributing section.
+- **Publishing a language:** `indexable = true` needs at least one native reviewer (`reviewers`) or the site owner's
+  approval (`approved_by = { name, url, date }`). Until then its pages carry `noindex` and are left out of hreflang,
+  the sitemap and the English pages' switcher.
+- **Markers.** Every English template page carries three blocks (`i18n:alternates`, `i18n:lang-header`,
+  `i18n:lang-footer`) that the build fills with hreflang links and the switcher. Keep them when editing the header or
+  footer.
+- **Keywords and terms per language:** `website/i18n/<lang>-keywords.md` and `website/i18n/glossary.<lang>.md`.
+  Contributor rules: `CONTRIBUTING.md`, "Translating and reviewing the website".
+- **Header language menu:** one `<details class="lang-menu">` for any number of languages (the current language's
+  name, its code on phones); the footer lists every language as plain links.
+- After deploy, `curl -sI https://myxterm.org/ru` answers 308 to `/ru/` (seen on the preview deployment; the same
+  holds for every language folder). Yandex Webmaster for the Russian and Ukrainian pages needs the owner's account.
 
 ## Search and LLM answers (SEO and GEO)
 
@@ -357,10 +380,10 @@ When a page's content changes, update its "Last updated" date (and `dateModified
 
 ## Privacy and security
 
-- No cookies, no analytics, no third-party fonts or scripts. The only cross-origin request is the browser's call to
-  `api.github.com` on `/download` and `/releases` (explained on `/privacy`).
-- `_headers` sets a CSP of `default-src 'none'` with `self` for scripts, styles, images and fonts and
-  `connect-src https://api.github.com`, plus `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`.
+- No third-party fonts. Cross-origin requests: Google Tag Manager and Google Analytics (see "Analytics") and the
+  browser's call to `api.github.com` on `/download` and `/releases` (both explained on `/privacy`).
+- `_headers` sets a CSP of `default-src 'none'` with `self` for scripts, styles, images and fonts,
+  `www.googletagmanager.com` for scripts, Google Analytics hosts for beacons and `api.github.com`, plus `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`.
   No inline scripts or styles (the JSON-LD blocks are non-executable data).
 - Release data is inserted with `textContent` only.
 - Platform icons on the download buttons and cards are inline SVG (`fill="currentColor"`, `aria-hidden`), no
@@ -369,10 +392,24 @@ When a page's content changes, update its "Last updated" date (and `dateModified
   for this site, not the Microsoft logo. Every footer carries the Apple/Microsoft/Linus Torvalds trademark line.
 
 ## Analytics
-Google Analytics 4 (measurement ID `G-H48F0XMTFN`, property "myxterm.org") is optional for visitors:
-`assets/analytics.js` shows a consent banner and loads Google's script only after "Accept". The choice is stored in
-localStorage (`myxterm-analytics`), Global Privacy Control counts as "Decline", "Decline" removes the `_ga*` cookies,
-and Google signals and ad personalisation are off. Every page includes `/assets/analytics.js` (news posts get it
-from the template in `scripts/website/news.py`). The CSP in `_headers` allows only `www.googletagmanager.com` for
-scripts and `*.google-analytics.com`, `*.analytics.google.com` for beacons. If the wording on `/privacy` and in the
-footers changes, keep it true to what the script does.
+Every page loads Google Tag Manager (container `GTM-TGWDWL9G`) and Google Analytics 4 (measurement ID `G-H48F0XMTFN`,
+property "myxterm.org") for every visitor, with no consent banner (owner decision, 2026-11-29). Each page's `<head>`
+starts with:
+
+```html
+<script src="/assets/consent-default.js"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+```
+
+- `assets/consent-default.js` (synchronous, before the GTM tag; the CSP allows no inline scripts, so the dataLayer
+  setup of Google's inline snippet lives here) sets Google consent mode: `analytics_storage` granted, every ad signal
+  (`ad_storage`, `ad_user_data`, `ad_personalization`) denied, `ads_data_redaction` on, `url_passthrough` off, and
+  pushes the `gtm.start` event. Global Privacy Control or a stored opt-out (localStorage `myxterm-analytics` =
+  `denied`) denies `analytics_storage` and sets `window["ga-disable-G-H48F0XMTFN"]`.
+- `assets/analytics.js` (deferred) loads `gtag.js` for `G-H48F0XMTFN` unless GPC or opt-out, with Google signals and
+  ad personalisation off, and fills the `[data-analytics-control]` opt-out button on `/privacy#analytics`. Opting out
+  removes the `_ga*` cookies and reloads.
+- The GTM `<noscript><iframe>` fallback is left out (the CSP has no frames), and GTM "Custom HTML" tags are blocked by
+  the CSP. Don't add a second Google tag for `G-H48F0XMTFN` inside the container: page views would be counted twice.
+- News posts get both tags from the template in `scripts/website/news.py`; `i18n.py build` copies the head to every
+  translated page. If the wording on `/privacy` or in the footers changes, keep it true to what the scripts do.

@@ -164,6 +164,7 @@ impl FtpFs {
             lstat: false,
             concurrent_ops: false,
             utf8_names: f.utf8_names,
+            in_place_new: false,
         };
         Ok(FtpFs {
             conn: Arc::new(Mutex::new(Conn {
@@ -452,7 +453,12 @@ impl RemoteFs for FtpFs {
         self.store(path).await
     }
 
-    async fn create_direct(&self, path: &str) -> Result<FtpWriter, FsError> {
+    async fn create_direct(
+        &self,
+        path: &str,
+        _size: u64,
+        _mode: Option<u32>,
+    ) -> Result<FtpWriter, FsError> {
         self.store(path).await
     }
 

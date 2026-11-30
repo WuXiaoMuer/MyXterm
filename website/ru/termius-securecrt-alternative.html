@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Аналог Termius и SecureCRT с открытым кодом | MyXterm</title>
   <meta data-i18n="fact" name="description" content="MyXterm, бесплатный SSH-менеджер с открытым кодом, рядом с Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY и Tabby. С датами и источниками.">
   <meta name="color-scheme" content="dark light">
@@ -14,7 +16,12 @@
   <link rel="canonical" href="https://myxterm.org/ru/termius-securecrt-alternative">
   <!-- i18n:alternates:begin -->
   <link rel="alternate" hreflang="en" href="https://myxterm.org/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/termius-securecrt-alternative">
   <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/termius-securecrt-alternative">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/termius-securecrt-alternative">
   <link rel="alternate" hreflang="x-default" href="https://myxterm.org/termius-securecrt-alternative">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
@@ -36,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Аналог Termius, SecureCRT и Royal TS", "item": "https://myxterm.org/ru/termius-securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "MyXterm — бесплатная альтернатива Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Для SSH и SFTP на компьютере — да: MyXterm бесплатен для всех под Apache-2.0, без аккаунта и без платного тарифа. У него нет мобильных приложений и синхронизации устройств, и он находится в стадии пре-альфа, поэтому Termius сегодня более готовый продукт."}}, {"@type": "Question", "name": "Может ли MyXterm импортировать мои сессии SecureCRT или PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Он импортирует сессии SecureCRT из XML-экспорта или папки Config, а сессии PuTTY — из экспорта .reg или папки ~/.putty/sessions, вместе с папками. Сохранённые пароли никогда не читаются: секреты вы добавляете заново, и они попадают в хранилище ключей ОС."}}, {"@type": "Question", "name": "Заменяет ли MyXterm Royal TS или Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Пока нет, если основная работа — удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
@@ -45,21 +52,22 @@
       <a class="wordmark" href="/ru/">MyXterm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/docs/">Документация</a></li>
           <li><a href="/ru/mobaxterm-alternative" aria-current="true">Сравнение</a></li>
           <li><a href="/ru/faq">Вопросы</a></li>
-          <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/termius-securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/termius-securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/termius-securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/termius-securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/termius-securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи можно писать и по-русски.</p>
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
       <p class="breadcrumbs"><a href="/ru/">Главная</a> / Аналог Termius, SecureCRT и Royal TS</p>
       <h1>Бесплатная альтернатива Termius, SecureCRT и Royal TS с открытым исходным кодом</h1>
 
@@ -89,7 +97,7 @@
       <ul data-i18n="fact">
         <li><strong>Бесплатно и без урезанных функций.</strong> Одна редакция под Apache-2.0: ни платного тарифа, ни ограничений на число подключений, ни лицензионного ключа, ни регистрации. Компании получают все возможности.</li>
         <li><strong>Секреты остаются в хранилище ключей ОС.</strong> Связка ключей macOS, Диспетчер учётных данных Windows или Secret Service в Linux; никогда не файл и никогда не облако MyXterm. Телеметрии нет. По желанию учётные данные можно брать из 1Password, Bitwarden или KeePassXC через их инструменты командной строки.</li>
-        <li><strong>Создан для работы с боевыми хостами.</strong> У каждой удалённой панели есть полоса идентификации, которую нельзя скрыть (хост, переходы, окружение), продакшен помечен словом PROD, изменившийся ключ хоста&nbsp;— жёсткая остановка, а защита вставки для PROD включена всегда. Подробнее&nbsp;— в <a href="/docs/security" hreflang="en">модели безопасности&nbsp;<span class="en-mark">(англ.)</span></a>.</li>
+        <li><strong>Создан для работы с боевыми хостами.</strong> У каждой удалённой панели есть полоса идентификации, которую нельзя скрыть (хост, переходы, окружение), продакшен помечен словом PROD, изменившийся ключ хоста&nbsp;— жёсткая остановка, а защита вставки для PROD включена всегда. Подробнее&nbsp;— в <a href="/ru/docs/security">модели безопасности</a>.</li>
         <li><strong>Менеджер подключений для больших парков.</strong> Дерево сессий с папками, метками окружений, избранным и поиском, рассчитанное на 10&nbsp;000+ сохранённых сессий, плюс палитра команд для перехода к любому хосту.</li>
         <li><strong>SFTP по тому же подключению.</strong> Панель Files на вкладке SSH использует подключение этой вкладки (без второго входа) и привязана к её хосту; передачи идут через временный файл, атомарное переименование и, по желанию, проверку SHA-256.</li>
         <li><strong>Одно нативное настольное приложение</strong> для macOS, Windows и Linux, написанное на Rust, с интерфейсом, который отрисовывается на GPU.</li>
@@ -97,9 +105,9 @@
 
       <h2 id="behind">В чём MyXterm сегодня отстаёт</h2>
       <ul data-i18n="fact">
-        <li><strong>Зрелость.</strong> MyXterm находится в стадии пре-альфа: большинство функций реализовано частично по сравнению со спецификацией (<a href="/docs/features" hreflang="en">состояние функций&nbsp;<span class="en-mark">(англ.)</span></a>), сборки&nbsp;— неподписанные предварительные, на Windows была одна ручная проверка, на Linux&nbsp;— ни одной, а аудита безопасности людьми или третьей стороной не проводилось.</li>
+        <li><strong>Зрелость.</strong> MyXterm находится в стадии пре-альфа: большинство функций реализовано частично по сравнению со спецификацией (<a href="/ru/docs/features">состояние функций</a>), сборки&nbsp;— неподписанные предварительные, на Windows была одна ручная проверка, на Linux&nbsp;— ни одной, а аудита безопасности людьми или третьей стороной не проводилось.</li>
         <li><strong>Нет мобильных приложений и синхронизации.</strong> У Termius, Royal TS и Remote Desktop Manager заявлены приложения для iOS и Android; MyXterm работает только на настольных системах, в нём нет синхронизации между устройствами и общего командного хранилища.</li>
-        <li><strong>Удалённый рабочий стол.</strong> Сессии RDP и VNC хранятся в том же дереве, но открываются в системном клиенте (Windows App или «Подключение к удалённому рабочему столу», Remmina, FreeRDP, «Общий экран»). Встроенный просмотрщик запланирован.</li>
+        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Удалённый рабочий стол.</strong> Сессии RDP и VNC хранятся в том же дереве, но открываются в системном клиенте (Windows App или «Подключение к удалённому рабочему столу», Remmina, FreeRDP, «Общий экран»). Встроенный просмотрщик запланирован.</li>
         <li><strong>Автоматизация.</strong> В SecureCRT заявлены скрипты; сниппеты, макросы и скрипты входа в MyXterm запланированы, но не сделаны.</li>
         <li><strong>Импорт.</strong> Экспорт из Termius, Royal TS и Remote Desktop Manager пока импортировать нельзя (импорт из Royal TS и Remote Desktop Manager запланирован).</li>
       </ul>
@@ -124,7 +132,7 @@
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-royal">
         <h3 id="faq-royal">Заменяет ли MyXterm Royal TS или Remote Desktop Manager?</h3>
-        <p>Пока нет, если основная работа&nbsp;— удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован.</p>
+        <p data-status-of="PROTO-003=planned PROTO-004=planned">Пока нет, если основная работа&nbsp;— удалённые рабочие столы. MyXterm хранит сессии RDP и VNC в том же дереве, но открывает их в системном клиенте; встроенный просмотрщик запланирован. Совместного доступа для команды нет. Импорт из Royal TS запланирован.</p>
       </section>
 
       <h2 id="sources">Источники</h2>
@@ -143,9 +151,9 @@
       <h2 id="more">Ещё</h2>
       <ul>
         <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm для Mac и Linux: полное сравнение</a></li>
-        <li>По странице на каждый инструмент: <a href="/ru/alternatives">все альтернативы</a>, в том числе <a href="/termius-alternative" hreflang="en">Termius&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/securecrt-alternative" hreflang="en">SecureCRT&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/royal-ts-alternative" hreflang="en">Royal TS&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/remote-desktop-manager-alternative" hreflang="en">Remote Desktop Manager&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/putty-alternative" hreflang="en">PuTTY&nbsp;<span class="en-mark">(англ.)</span></a>, <a href="/tabby-alternative" hreflang="en">Tabby&nbsp;<span class="en-mark">(англ.)</span></a> и <a href="/xshell-alternative" hreflang="en">Xshell&nbsp;<span class="en-mark">(англ.)</span></a></li>
+        <li>По странице на каждый инструмент: <a href="/ru/alternatives">все альтернативы</a>, в том числе <a href="/ru/termius-alternative">Termius</a>, <a href="/ru/securecrt-alternative">SecureCRT</a>, <a href="/ru/royal-ts-alternative">Royal TS</a>, <a href="/ru/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/ru/putty-alternative">PuTTY</a>, <a href="/ru/tabby-alternative">Tabby</a> и <a href="/ru/xshell-alternative">Xshell</a></li>
         <li>Бесплатный SSH-клиент: загрузки для <a href="/ru/download-windows">Windows</a>, <a href="/ru/download-macos">Mac</a> и <a href="/ru/download-linux">Linux</a></li>
-        <li><a href="/docs/features" hreflang="en">Что уже работает, по каждой функции&nbsp;<span class="en-mark">(англ.)</span></a></li>
+        <li><a href="/ru/docs/features">Что уже работает, по каждой функции</a></li>
       </ul>
       <p class="updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>
@@ -158,14 +166,14 @@
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/ru/download">Скачать</a></li>
-            <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
             <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
             <li><a href="/ru/alternatives">Альтернативы</a></li>
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
-            <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Дорожная карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Безопасность&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
             <li><a href="/ru/privacy">Конфиденциальность</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -183,13 +191,13 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Язык">
           <h2 class="footer-h">Язык</h2>
-          <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru" aria-current="true">Русский</a></li></ul>
-          <p class="small lang-credits">Перевод проверили: <a href="https://github.com/adramelech">Pavel Stegnii</a>.</p>
+          <ul><li><a href="/termius-securecrt-alternative" hreflang="en" lang="en">English</a></li><li><a href="/de/termius-securecrt-alternative" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/termius-securecrt-alternative" hreflang="es" lang="es">Español</a></li><li><a href="/fr/termius-securecrt-alternative" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/termius-securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/termius-securecrt-alternative" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/termius-securecrt-alternative" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/ru/privacy">конфиденциальность</a>, <button type="button" class="linkish" data-analytics-settings>настройки аналитики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

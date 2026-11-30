@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств · Новости MyXterm</title>
+  <meta name="description" content="SSH через SOCKS5, HTTP и прокси-команды, одна команда на многих хостах с пробным хостом первым и SCP для устройств без SFTP. Всё — первые версии.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Новости MyXterm" href="/ru/news.xml">
+  <link rel="canonical" href="https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств">
+  <meta property="og:description" content="SSH через SOCKS5, HTTP и прокси-команды, одна команда на многих хостах с пробным хостом первым и SCP для устройств без SFTP. Всё — первые версии.">
+  <meta property="og:url" content="https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-11-29">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств">
+  <meta name="twitter:description" content="SSH через SOCKS5, HTTP и прокси-команды, одна команда на многих хостах с пробным хостом первым и SCP для устройств без SFTP. Всё — первые версии.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств", "description": "SSH через SOCKS5, HTTP и прокси-команды, одна команда на многих хостах с пробным хостом первым и SCP для устройств без SFTP. Всё — первые версии.", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "url": "https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp", "mainEntityOfPage": "https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp", "inLanguage": "ru", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Новости", "item": "https://myxterm.org/ru/news"}, {"@type": "ListItem", "position": 2, "name": "SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств", "item": "https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news" aria-current="page">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub — на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/news">Новости</a> / SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств</p>
+      <article class="doc post">
+<h1>SSH через прокси, одна команда на многих хостах и SCP для сетевых устройств</h1>
+<p class="doc-meta">Опубликовано <time datetime="2026-11-29">29 ноября 2026 г.</time> · <a href="/ru/news.xml">Atom-лента</a></p>
+<p>Всё описанное ниже уже влито в основную ветку и войдёт в следующую предварительную сборку, если не сказано иное. Новые функции — первые этапы, отмечены как частичные.</p>
+<h2 id="добавлено">Добавлено</h2>
+<h3 id="ssh-через-прокси">SSH через прокси</h3>
+<p>Сохранённая SSH-сессия теперь может идти через прокси SOCKS5, прокси HTTP CONNECT или прокси-команду, например менеджер сессий облачного провайдера (<code>aws ssm start-session --target %h</code>). Настраивается в редакторе сессии, раздел <strong>Network → Proxy</strong> (<a href="https://github.com/adramelech/MyXterm/pull/38">#38</a>).</p>
+<ul>
+<li>Работает и перед jump-хостами.</li>
+<li>Прокси-команда — это список аргументов, а не строка для shell.</li>
+<li>Пароль прокси берётся только из именованной парольной учётной записи, в списке хостов которой есть этот прокси, и требует встроенного SSH-движка.</li>
+<li>Сессия с неверными настройками прокси не открывается и никогда не переходит на прямое подключение.</li>
+<li>С системным движком OpenSSH прокси-команды в Windows пока отклоняются.</li>
+</ul>
+<h3 id="одна-команда-на-многих-хостах">Одна команда на многих хостах</h3>
+<p><strong>Tools → Run command on hosts…</strong> берёт хосты, выбранные в боковой панели (<a href="https://github.com/adramelech/MyXterm/pull/40">#40</a>).</p>
+<ul>
+<li><strong>Preview</strong> показывает каждый хост с окружением, адресом, цепочкой jump-хостов и способом входа.</li>
+<li>Сначала команда выполняется на пробном хосте; вы читаете результат и нажимаете Continue.</li>
+<li>Хостам PROD и хостам без окружения нужна отдельная галочка для каждого, и у них свой пробный хост.</li>
+<li>До отправки чего-либо пишется запись аудита.</li>
+<li>Результаты группируются по одинаковому выводу и выгружаются в TSV или JSON.</li>
+</ul>
+<p>Только встроенный движок; многострочных команд пока нет.</p>
+<h3 id="scp-когда-на-устройстве-нет-sftp">SCP, когда на устройстве нет SFTP</h3>
+<p>Маршрутизаторы, коммутаторы и appliance-устройства часто отказывают в SFTP. Панель Files теперь переходит в <strong>SCP mode</strong>: введите путь и нажмите <strong>Download</strong> или <strong>Upload files…</strong> — всё идёт по собственному подключению терминала (<a href="https://github.com/adramelech/MyXterm/pull/41">#41</a>).</p>
+<ul>
+<li>При включённых контрольных суммах оба направления проверяются по SHA-256.</li>
+<li>Замена существующего файла сначала спрашивает подтверждение: SCP не умеет писать под временным именем.</li>
+<li>Только отдельные файлы; папок пока нет.</li>
+</ul>
+<h3 id="мелкие-добавления">Мелкие добавления</h3>
+<ul>
+<li>tmux, vim и neovim могут копировать в ваш буфер обмена (OSC 52), но только сразу после того, как вы печатали в этой панели, и до 1 МБ. ⌘-щелчок (Ctrl-щелчок в Windows и Linux) открывает веб-адреса (<a href="https://github.com/adramelech/MyXterm/pull/34">#34</a>).</li>
+<li>Встроенный SSH-движок первым предлагает постквантовый обмен ключами ML-KEM (<a href="https://github.com/adramelech/MyXterm/pull/37">#37</a>).</li>
+<li>На сайте появилась страница <a href="/ru/roadmap">дорожной карты</a> (<a href="https://github.com/adramelech/MyXterm/pull/42">#42</a>).</li>
+</ul>
+<h2 id="исправлено">Исправлено</h2>
+<ul>
+<li>Поле Connect принимает адреса <code>rdp://</code> и <code>vnc://</code>; при закрытии вкладки с живым RDP называется сессия вместо «0 live sessions» (<a href="https://github.com/adramelech/MyXterm/pull/32">#32</a>).</li>
+<li>Исправление невидимого белого текста в теме High contrast влито (<a href="https://github.com/adramelech/MyXterm/pull/30">#30</a>).</li>
+<li>Обновление библиотеки из-за уведомления о безопасности в curve25519-dalek; наши сборки уязвимый код не использовали (<a href="https://github.com/adramelech/MyXterm/pull/36">#36</a>).</li>
+<li>Страница <a href="/ru/privacy">конфиденциальности</a> теперь называет Cloudflare Web Analytics, который не ставит cookie (<a href="https://github.com/adramelech/MyXterm/pull/35">#35</a>, <a href="https://github.com/adramelech/MyXterm/pull/39">#39</a>).</li>
+<li><strong>Предварительная версия копирования и вставки в RDP (ещё на проверке, не влита):</strong> при копировании нескольких файлов в удалённой сессии в буфер обмена Mac попадал только первый, и Finder вставлял один файл. Теперь в буфер попадают все, а неполная запись считается ошибкой. Найдено в живом тесте с Windows Server 2022 (<a href="https://github.com/adramelech/MyXterm/commit/a0cfb84">a0cfb84</a>).</li>
+</ul>
+<h2 id="ещё-не-проверено">Ещё не проверено</h2>
+<p>Прогоны тестов для macOS и Windows на GitHub сейчас пропускаются; эти изменения прошли только прогон для Linux. Прокси, SCP и Run on hosts не пробовали вручную в Windows и Linux, а их новые экраны не смотрели в запущенном приложении. SCP ещё не встречался с настоящим сетевым устройством, а SCP через системный движок OpenSSH не проверен от начала до конца.</p>
+<p>Попробовали? Расскажите, что сработало, в <a href="https://github.com/adramelech/MyXterm/issues">issue</a>.</p>
+<nav class="post-nav" aria-label="Другие новости"><a href="/ru/news/rdp-clipboard-and-linux-packages" rel="prev">Раньше: Копирование и вставка во вкладках RDP и пакеты Linux для большего числа систем</a> <a href="/ru/news/hosts-page-and-sessions-tree" rel="next">Позже: Страница Hosts и дерево сессий</a> <a href="/ru/news">Все новости</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+            <li><a href="/ru/alternatives">Альтернативы</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="en" lang="en">English</a></li><li><a href="/de/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/news/ssh-proxies-run-on-many-hosts-and-scp" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-11-29">29.11.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -4,7 +4,7 @@ use crate::auth_card::{AuthEvent, AuthPane};
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
-use crate::theme::{self, c, color, size};
+use crate::theme::{self, c, color, lit, size};
 use crate::{
     ClearScrollback, Copy, Find, Paste, SendBreak, SendSavedPassword, ZoomIn, ZoomOut, ZoomReset,
 };
@@ -195,6 +195,9 @@ pub enum Launch {
 pub struct TerminalView {
     session: Session,
     focus: FocusHandle,
+    /// When you last typed in this pane (not input mirrored from another pane): a remote program's clipboard write
+    /// (OSC 52) is applied only right after (TERM-020).
+    typed_at: Option<std::time::Instant>,
     palette: Palette,
     palette_theme: crate::theme::Theme,
     identity: Identity,
@@ -342,6 +345,7 @@ impl TerminalView {
         TerminalView {
             session,
             focus: cx.focus_handle(),
+            typed_at: None,
             palette: crate::theme::terminal_palette(),
             palette_theme: crate::theme::theme(),
             identity,
@@ -750,6 +754,7 @@ impl TerminalView {
         if self.broadcast {
             cx.emit(TerminalEvent::Input(bytes.clone()));
         }
+        self.typed_at = Some(std::time::Instant::now());
         self.session.write(bytes);
     }
 
@@ -797,8 +802,14 @@ impl TerminalView {
                 }
             }
         }
-        // OSC 52 clipboard writes from remote programs are dropped in v0.1 (never applied silently).
-        let _ = self.session.take_clipboard_request();
+        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only right after you typed
+        // in this pane, and only up to 1 MB, so a remote program can't replace your clipboard on its own. Reads are
+        // never answered (REG-014).
+        if let Some(text) = self.session.take_clipboard_request()
+            && osc52_allowed(self.typed_at.map(|t| t.elapsed()), text.len())
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        }
         cx.notify();
     }
 
@@ -931,6 +942,18 @@ impl TerminalView {
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         let (col, row) = self.cell_at(ev.position);
+        // ⌘-click (Ctrl-click on Windows/Linux) on a web address opens it in the browser (TERM-107).
+        if ev.modifiers.secondary(cx) && ev.click_count == 1 {
+            let snap = self.session.snapshot(&self.palette);
+            if let Some(url) = snap
+                .lines
+                .get(usize::from(row))
+                .and_then(|l| url_at(&l.text, usize::from(col)))
+            {
+                cx.open_url(&url);
+                return;
+            }
+        }
         let kind = match ev.click_count {
             2 => SelectKind::Word,
             n if n >= 3 => SelectKind::Line,
@@ -1507,7 +1530,7 @@ impl Render for TerminalView {
                     .flex_1()
                     .relative()
                     .overflow_hidden()
-                    .bg(c(palette.background))
+                    .bg(lit(palette.background))
                     .track_focus(&self.focus)
                     .key_context("Terminal")
                     .on_key_down(cx.listener(Self::key_down))
@@ -1821,13 +1844,13 @@ fn paint_grid(
     cx: &mut App,
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
-    let selection_bg = c(palette.selection);
+    let selection_bg = lit(palette.selection);
     // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
     let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
     let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
     let roles = role_colours(palette);
     let mut spans = Vec::new();
-    let default_fg = c(palette.foreground);
+    let default_fg = lit(palette.foreground);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -1850,7 +1873,7 @@ fn paint_grid(
             let bg = if run.selected {
                 Some(selection_bg)
             } else {
-                run.bg.map(c)
+                run.bg.map(lit)
             };
             if let Some(bg) = bg {
                 let x = origin.x + cell_w * col as f32;
@@ -1869,11 +1892,11 @@ fn paint_grid(
             runs.push(TextRun {
                 len: run.len,
                 font: f,
-                color: c(run.fg),
+                color: lit(run.fg),
                 background_color: None,
                 underline: run.underline.then(|| UnderlineStyle {
                     thickness: px(1.0),
-                    color: Some(c(run.fg)),
+                    color: Some(lit(run.fg)),
                     wavy: false,
                 }),
                 strikethrough: None,
@@ -1885,7 +1908,7 @@ fn paint_grid(
             highlighter(rich).spans(&line.text, &mut spans);
             // A role the scheme can't show readably keeps the default colour (contrast guard).
             runs = apply_highlight(runs, &spans, default_fg, |role| {
-                roles.get(role).map(c).unwrap_or(default_fg)
+                roles.get(role).map(lit).unwrap_or(default_fg)
             });
         }
         paint_text(
@@ -1902,13 +1925,13 @@ fn paint_grid(
         let y = origin.y + line_h * f32::from(cur.row);
         let rect = Bounds::new(point(x, y), gsize(cell_w, line_h));
         if focused {
-            window.paint_quad(fill(rect, c(palette.cursor)));
+            window.paint_quad(fill(rect, lit(palette.cursor)));
             if let Some(ch) = char_at_cell(snap, cur.row, cur.col).filter(|ch| !ch.is_whitespace())
             {
                 let run = TextRun {
                     len: ch.len_utf8(),
                     font: mono,
-                    color: c(palette.cursor_text),
+                    color: lit(palette.cursor_text),
                     background_color: None,
                     underline: None,
                     strikethrough: None,
@@ -1924,7 +1947,7 @@ fn paint_grid(
         } else {
             window.paint_quad(gpui::outline(
                 rect,
-                c(palette.cursor),
+                lit(palette.cursor),
                 gpui::BorderStyle::Solid,
             ));
         }
@@ -1979,11 +2002,11 @@ fn paint_marked(
     let run = TextRun {
         len: text.len(),
         font: mono,
-        color: c(palette.foreground),
+        color: lit(palette.foreground),
         background_color: None,
         underline: Some(UnderlineStyle {
             thickness: px(1.0),
-            color: Some(c(palette.cursor)),
+            color: Some(lit(palette.cursor)),
             wavy: false,
         }),
         strikethrough: None,
@@ -2246,14 +2269,147 @@ pub(crate) fn strip_spec(identity: &Identity, environment: Option<&str>) -> Stri
     }
 }
 
+/// The same rule for a remote pane that isn't a terminal (an RDP tab): `(environment plate, plain band colour)`;
+/// a `None` band colour means the environment's own band.
+pub(crate) fn strip_spec_remote(environment: Option<&str>) -> (Option<String>, Option<u32>) {
+    let classified = environment.filter(|e| crate::workspace::env_style(Some(e)).is_some());
+    match classified {
+        Some(e) => (Some(e.to_string()), None),
+        None => (None, Some(color::SEPARATOR_STRONG)),
+    }
+}
+
 impl StripBand {
     fn into_spec(self, env: Option<String>) -> StripSpec {
         StripSpec { env, band: self }
     }
 }
 
+/// The web address under display column `col` of a terminal line, if any: `http://` or `https://` only (never
+/// `file:`, `javascript:` or custom schemes), surrounding brackets, quotes and trailing punctuation trimmed, no
+/// control characters, at most 2048 characters (TERM-107).
+fn url_at(text: &str, col: usize) -> Option<String> {
+    // Display column → byte offset (wide characters take two columns).
+    let mut c = 0usize;
+    let mut at = None;
+    for (i, ch) in text.char_indices() {
+        let w = UnicodeWidthChar::width(ch).unwrap_or(0);
+        if col >= c && col < c + w.max(1) {
+            at = Some(i);
+            break;
+        }
+        c += w;
+    }
+    let at = at?;
+    let is_sep = |ch: char| ch.is_whitespace() || matches!(ch, '"' | '\'' | '<' | '>' | '`' | '|');
+    let start = text[..at].rfind(is_sep).map_or(0, |i| {
+        i + text[i..].chars().next().map_or(1, char::len_utf8)
+    });
+    let end = text[at..].find(is_sep).map_or(text.len(), |i| at + i);
+    let mut word = &text[start..end];
+    word = word.trim_start_matches(['(', '[', '{']);
+    // Trailing punctuation, and a closing bracket that has no opening one inside the address.
+    loop {
+        let trimmed = word.trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        let unbalanced = |open: char, close: char| {
+            trimmed.ends_with(close)
+                && trimmed.matches(open).count() < trimmed.matches(close).count()
+        };
+        let next = if unbalanced('(', ')') || unbalanced('[', ']') || unbalanced('{', '}') {
+            &trimmed[..trimmed.len() - 1]
+        } else {
+            trimmed
+        };
+        if next.len() == word.len() {
+            break;
+        }
+        word = next;
+    }
+    let lower = word.to_ascii_lowercase();
+    let scheme_ok = lower.starts_with("https://") || lower.starts_with("http://");
+    let rest = word.split_once("://").map_or("", |(_, r)| r);
+    if !scheme_ok || rest.is_empty() || word.len() > 2048 || word.chars().any(char::is_control) {
+        return None;
+    }
+    Some(word.to_string())
+}
+
+/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only within 3 s of your own
+/// typing in that pane, and at most 1 MB.
+fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
+    since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn web_addresses_under_the_pointer_are_found_and_nothing_else_opens() {
+        use super::url_at;
+        let line =
+            "see https://myxterm.org/news/rdp-in-a-tab. and (http://example.test/a_(b)) done";
+        assert_eq!(
+            url_at(line, 6).as_deref(),
+            Some("https://myxterm.org/news/rdp-in-a-tab")
+        );
+        assert_eq!(
+            url_at(line, 50).as_deref(),
+            Some("http://example.test/a_(b)")
+        );
+        assert_eq!(url_at(line, 1), None, "plain word");
+        for bad in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "ssh://host",
+            "https://",
+            "ftp://x.test",
+        ] {
+            assert_eq!(url_at(bad, 2), None, "{bad}");
+        }
+        // Wide characters before the address shift columns by two each.
+        let wide = "日本 https://a.test/x";
+        assert_eq!(url_at(wide, 6).as_deref(), Some("https://a.test/x"));
+        assert_eq!(
+            url_at("<https://a.test/q?x=1&y=2>", 3).as_deref(),
+            Some("https://a.test/q?x=1&y=2")
+        );
+    }
+
+    #[test]
+    fn remote_clipboard_writes_need_recent_typing_and_a_size_cap() {
+        use super::osc52_allowed;
+        use std::time::Duration;
+        assert!(
+            osc52_allowed(Some(Duration::from_millis(200)), 10),
+            "a yank right after a keystroke"
+        );
+        assert!(!osc52_allowed(None, 10), "nothing typed in this pane");
+        assert!(
+            !osc52_allowed(Some(Duration::from_secs(30)), 10),
+            "a program writing on its own"
+        );
+        assert!(
+            !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
+            "over 1 MB"
+        );
+    }
+
+    /// The paint code draws palette and server colours with `lit`, never with the role resolver `c`
+    /// (theme::literal_colours_ignore_roles explains the high-contrast bug this prevents).
+    #[test]
+    fn terminal_colours_never_go_through_the_role_resolver() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        for bad in ["c(palette.", "c(run.", "map(c)"] {
+            let hits: Vec<usize> = code
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| l.contains(bad) && !l.contains(&format!("lit({})", &bad[2..])))
+                .map(|(i, _)| i + 1)
+                .collect();
+            assert!(hits.is_empty(), "{bad} on lines {hits:?}: use theme::lit");
+        }
+    }
+
     use super::*;
 
     /// VAULT_R1 §5: Telnet and serial never send a saved password by themselves (no prompt matching). The only

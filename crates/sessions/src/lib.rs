@@ -213,6 +213,115 @@ pub struct SshOptions {
     /// Which SSH implementation opens the terminal. Written only when it differs from this platform's default.
     #[serde(default, skip_serializing_if = "Engine::is_platform_default")]
     pub engine: Engine,
+    /// ProxyCommand as an argv list (SSH-010): element 0 is the program (absolute path or bare name), each later
+    /// element one argument; `%h %p %r %%` are filled in. Never a shell string. Exclusive with `proxy`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proxy_command: Vec<String>,
+    /// SOCKS5 / HTTP CONNECT proxy in front of the first hop (SSH-010).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<Proxy>,
+}
+
+/// Proxy protocol (SSH-010).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProxyKind {
+    Socks5,
+    Http,
+}
+
+/// A SOCKS5 or HTTP CONNECT proxy. The password, if any, is a named credential (OS keychain), never this file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Proxy {
+    pub kind: ProxyKind,
+    pub host: String,
+    pub port: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    /// Id of a named credential whose secret is the proxy password (built-in engine). Its login name is used when
+    /// `username` is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
+}
+
+/// Proxy host names: letters, digits and `. - _ :` (IPv6 literals), not starting with `-`, at most 253 bytes. The
+/// set is safe unquoted in any shell, which the system-OpenSSH engine relies on.
+pub fn valid_proxy_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 253
+        && !h.starts_with('-')
+        && h.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
+impl Proxy {
+    /// Host, port 1–65535, user name (printable, no spaces, ≤ 255 bytes, not an option, no `:` for HTTP Basic).
+    pub fn validate(&self) -> Result<(), String> {
+        if !valid_proxy_host(&self.host) {
+            return Err(format!(
+                "invalid proxy host `{}` (letters, digits and . - _ : only)",
+                self.host
+            ));
+        }
+        if self.port == 0 {
+            return Err("proxy port must be 1–65535".into());
+        }
+        if let Some(u) = &self.username {
+            let bad = u.is_empty()
+                || u.len() > 255
+                || u.starts_with('-')
+                || u.chars().any(|c| c.is_control() || c.is_whitespace())
+                || (self.kind == ProxyKind::Http && u.contains(':'));
+            if bad {
+                return Err(format!("invalid proxy user name `{u}`"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// ProxyCommand argv rules: 1–64 elements of at most 4096 bytes, no control characters, element 0 an absolute path
+/// (`/x`, `C:\x`, `\\server\x`) or a bare program name and never an option, and only the `%h %p %r %%` tokens.
+pub fn validate_proxy_command(argv: &[String]) -> Result<(), String> {
+    let Some(program) = argv.first() else {
+        return Err("the proxy command is empty".into());
+    };
+    if argv.len() > 64 {
+        return Err("the proxy command has more than 64 arguments".into());
+    }
+    for a in argv {
+        if a.len() > 4096 {
+            return Err("a proxy command argument is too long".into());
+        }
+        if a.chars().any(char::is_control) {
+            return Err("the proxy command can't contain control characters".into());
+        }
+        let mut it = a.chars();
+        while let Some(c) = it.next() {
+            if c == '%' && !matches!(it.next(), Some('h' | 'p' | 'r' | '%')) {
+                return Err(format!(
+                    "`{a}`: only %h, %p, %r and %% are allowed in the proxy command"
+                ));
+            }
+        }
+    }
+    let b = program.as_bytes();
+    let absolute = program.starts_with('/')
+        || program.starts_with("\\\\")
+        || (b.len() >= 3
+            && b[0].is_ascii_alphabetic()
+            && b[1] == b':'
+            && matches!(b[2], b'\\' | b'/'));
+    let bare = program
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+'));
+    if program.is_empty() || program.starts_with('-') || !(absolute || bare) {
+        return Err(format!(
+            "the proxy program must be an absolute path or a plain program name, not `{program}`"
+        ));
+    }
+    Ok(())
 }
 
 /// The SSH implementation behind a session's terminal (ADR-0004).
@@ -250,6 +359,20 @@ impl SshOptions {
     pub fn is_default(&self) -> bool {
         *self == SshOptions::default()
     }
+
+    /// The proxy settings, validated (SSH-010).
+    pub fn validate_proxy(&self) -> Result<(), String> {
+        if self.proxy.is_some() && !self.proxy_command.is_empty() {
+            return Err("choose either a proxy or a proxy command, not both".into());
+        }
+        if let Some(p) = &self.proxy {
+            p.validate()?;
+        }
+        if !self.proxy_command.is_empty() {
+            validate_proxy_command(&self.proxy_command)?;
+        }
+        Ok(())
+    }
 }
 
 /// RDP / VNC settings (SESS-111). The client asks for the password itself: MyXterm never writes one to a file or a
@@ -267,6 +390,14 @@ pub struct DesktopOptions {
     /// FreeRDP clients only: accept the server certificate on first use (`/cert:tofu`). Off unless ticked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub cert_tofu: bool,
+    /// RDP (PROTO-003): `Some(true)` always opens in a MyXterm tab, `Some(false)` always in the system client,
+    /// `None` follows the app setting "Open RDP sessions in a tab".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embed: Option<bool>,
+    /// RDP in a tab: allow TLS without Network Level Authentication. Insecure, per session, never a fallback; no
+    /// password is sent (the remote logon screen asks).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tls_without_nla: bool,
 }
 
 impl DesktopOptions {
@@ -451,6 +582,8 @@ pub struct Store {
     folders: Vec<Vec<String>>,
     /// The file was written by a newer MyXterm: shown, never overwritten.
     read_only: bool,
+    /// Every change is refused with this reason (a portable data folder on read-only media, APP-101).
+    locked: Option<String>,
     /// Changes on every mutation (process-wide unique), so views can cache what they derive from the store.
     revision: u64,
 }
@@ -545,20 +678,16 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Per-user data directory: macOS `~/Library/Application Support/MyXterm`, Windows `%APPDATA%\MyXterm`,
-/// Linux `$XDG_CONFIG_HOME/myxterm` (default `~/.config/myxterm`).
+/// The directory of `sessions.toml`, `settings.toml`, `tunnels.toml`, `credentials.toml` and certificate pins:
+/// macOS `~/Library/Application Support/MyXterm`, Windows `%APPDATA%\MyXterm`, Linux `$XDG_CONFIG_HOME/myxterm`,
+/// or `<exe dir>/data/config` in portable mode. Resolved by `myxterm-paths` (APP-101), the only place that knows.
 pub fn data_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    if cfg!(target_os = "macos") {
-        home.map(|h| h.join("Library/Application Support/MyXterm"))
-    } else if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("MyXterm"))
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| home.map(|h| h.join(".config")))
-            .map(|c| c.join("myxterm"))
-    }
+    myxterm_paths::config_dir()
+}
+
+/// Whether the data directory may be written (`Err(reason)`: a portable folder on read-only media).
+pub fn data_writable() -> Result<(), String> {
+    myxterm_paths::ensure_writable()
 }
 
 fn new_id() -> String {
@@ -594,8 +723,30 @@ impl Store {
             entries: file.sessions,
             folders,
             read_only: file.version > FILE_VERSION,
+            locked: None,
             revision: next_revision(),
         })
+    }
+
+    /// Refuses every later change with `why` ([`Error::Invalid`]); nothing is written. For a data folder that
+    /// can't be written (portable mode on read-only media).
+    pub fn lock(&mut self, why: impl Into<String>) {
+        self.locked = Some(why.into());
+    }
+
+    /// The reason given to [`Store::lock`], if any.
+    pub fn locked(&self) -> Option<&str> {
+        self.locked.as_deref()
+    }
+
+    fn writable(&self) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        match &self.locked {
+            Some(why) => Err(Error::Invalid(why.clone())),
+            None => Ok(()),
+        }
     }
 
     /// Whether the file came from a newer MyXterm (every change is refused with [`Error::ReadOnly`]).
@@ -618,9 +769,7 @@ impl Store {
 
     /// Adds a session (a fresh id is assigned) and saves. Returns the id.
     pub fn add(&mut self, mut entry: Entry) -> Result<String, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         entry.id = new_id();
         entry.origin = Origin::Saved;
         let id = entry.id.clone();
@@ -633,9 +782,7 @@ impl Store {
     /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
     /// Returns (added, already_present).
     pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let mut added = 0;
         let mut dup = 0;
         for mut e in entries {
@@ -663,9 +810,7 @@ impl Store {
 
     /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown.
     pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
             return Ok(false);
         };
@@ -746,9 +891,7 @@ impl Store {
 
     /// Applies one operation and saves once. `Ok(None)`: nothing to do (no write). `Ok(Some(undo))`: done.
     pub fn apply(&mut self, op: Op) -> Result<Option<Undo>, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let undo = Undo {
             entries: self.entries.clone(),
             folders: self.folders.clone(),
@@ -941,9 +1084,7 @@ impl Store {
 
     /// Restores the state before an operation, in one write.
     pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let redo = (
             std::mem::replace(&mut self.entries, undo.entries),
             std::mem::replace(&mut self.folders, undo.folders),
@@ -966,9 +1107,7 @@ impl Store {
     }
 
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let before = self.entries.len();
         self.entries.retain(|e| e.id != id);
         let removed = self.entries.len() != before;
@@ -981,9 +1120,7 @@ impl Store {
 
     /// Atomic write: temp file in the same directory, then rename; the previous file is kept as `.bak`.
     pub fn save(&self) -> Result<(), Error> {
-        if self.read_only {
-            return Err(Error::ReadOnly(self.path.clone()));
-        }
+        self.writable()?;
         let io = |e| Error::Io(self.path.clone(), e);
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
@@ -1309,6 +1446,18 @@ mod tests {
     }
 
     #[test]
+    fn a_locked_store_refuses_every_change_and_writes_nothing() {
+        let path = tmp("locked");
+        let mut s = Store::load(&path).expect("load");
+        s.lock("portable folder is read-only");
+        assert_eq!(s.locked(), Some("portable folder is read-only"));
+        assert!(!s.read_only(), "not the newer-file case");
+        assert!(matches!(s.save(), Err(Error::Invalid(ref w)) if w.contains("read-only")));
+        assert!(s.add(entry("y", "h", None, None)).is_err());
+        assert!(!path.exists(), "nothing written");
+    }
+
+    #[test]
     fn a_newer_file_opens_read_only_and_is_never_written() {
         let p = tmp("folders-newer");
         std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
@@ -1580,6 +1729,8 @@ mod tests {
         let rdp = r.get(&rdp_id).expect("rdp");
         assert_eq!(rdp.kind, Kind::Rdp);
         assert!(rdp.desktop.fullscreen && !rdp.desktop.cert_tofu);
+        assert!(rdp.desktop.embed.is_none() && !rdp.desktop.tls_without_nla);
+        assert!(!text.contains("embed") && !text.contains("tls_without_nla"));
         assert_eq!(rdp.label(), "rdp ops@win01.lab.example:3389 · via SSH");
         assert_eq!(r.get(&vnc_id).expect("vnc").label(), "vnc 192.0.2.30:5901");
         assert_eq!(
@@ -1592,6 +1743,23 @@ mod tests {
             "WSL Ubuntu-24.04 · ~/src"
         );
         assert!(Kind::Rdp.is_remote_desktop() && !Kind::Mosh.is_remote_desktop());
+    }
+
+    #[test]
+    fn rdp_tab_options_round_trip() {
+        let p = tmp("rdp-embed");
+        let mut s = Store::load(&p).expect("load");
+        let mut rdp = entry("win", "win02.lab.example", None, None);
+        rdp.kind = Kind::Rdp;
+        rdp.desktop.embed = Some(false);
+        rdp.desktop.tls_without_nla = true;
+        let id = s.add(rdp).expect("add");
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("embed = false") && text.contains("tls_without_nla = true"));
+        let r = Store::load(&p).expect("reload");
+        let d = &r.get(&id).expect("rdp").desktop;
+        assert_eq!(d.embed, Some(false));
+        assert!(d.tls_without_nla);
     }
 
     #[test]
@@ -1620,5 +1788,105 @@ mod tests {
         assert!(e.matches("west ops"));
         assert!(e.matches("STAGING"));
         assert!(!e.matches("east"));
+    }
+
+    #[test]
+    fn proxy_settings_round_trip_and_old_files_load() {
+        let mut e = entry("db", "db.example", Some("ops"), None);
+        e.ssh.proxy = Some(Proxy {
+            kind: ProxyKind::Socks5,
+            host: "proxy.corp".into(),
+            port: 1080,
+            username: Some("ana".into()),
+            credential: Some("c-1".into()),
+        });
+        let file = File {
+            version: 1,
+            folders: Vec::new(),
+            sessions: vec![e.clone()],
+        };
+        let text = toml::to_string(&file).expect("serialise");
+        assert!(text.contains("kind = \"socks5\""), "{text}");
+        assert!(!text.contains("proxy_command"), "empty argv is not written");
+        let back: File = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.sessions[0].ssh, e.ssh);
+
+        let mut c = entry("ssm", "i-0abc", Some("ec2-user"), None);
+        c.ssh.proxy_command = vec![
+            "aws".into(),
+            "ssm".into(),
+            "start-session".into(),
+            "--target".into(),
+            "%h".into(),
+            "a b; $(x)".into(),
+        ];
+        let text = toml::to_string(&File {
+            version: 1,
+            folders: Vec::new(),
+            sessions: vec![c.clone()],
+        })
+        .expect("serialise");
+        let back: File = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.sessions[0].ssh.proxy_command, c.ssh.proxy_command);
+
+        // A file written before SSH-010 has neither field.
+        let old: File =
+            toml::from_str("[[session]]\nid = \"s\"\nname = \"x\"\nhost = \"h\"\n[session.ssh]\ncompression = true\n")
+                .expect("old file");
+        assert!(old.sessions[0].ssh.proxy.is_none());
+        assert!(old.sessions[0].ssh.proxy_command.is_empty());
+        assert!(toml::from_str::<Proxy>("kind = \"socks4\"\nhost = \"h\"\nport = 1").is_err());
+    }
+
+    #[test]
+    fn proxy_validation() {
+        let ok = Proxy {
+            kind: ProxyKind::Http,
+            host: "10.0.0.5".into(),
+            port: 3128,
+            username: None,
+            credential: None,
+        };
+        assert!(ok.validate().is_ok());
+        let bad = |f: &dyn Fn(&mut Proxy)| {
+            let mut p = ok.clone();
+            f(&mut p);
+            p.validate().is_err()
+        };
+        assert!(bad(&|p| p.host = String::new()));
+        assert!(bad(&|p| p.host = "-oProxyCommand=x".into()));
+        assert!(bad(&|p| p.host = "a b".into()));
+        assert!(bad(&|p| p.host = "$(id)".into()));
+        assert!(bad(&|p| p.host = "h%h".into()));
+        assert!(bad(&|p| p.port = 0));
+        assert!(bad(&|p| p.username = Some("a:b".into())));
+        assert!(bad(&|p| p.username = Some("a\nb".into())));
+        assert!(bad(&|p| p.username = Some("-l".into())));
+
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(
+            validate_proxy_command(&v(&["aws", "ssm", "start-session", "--target", "%h"])).is_ok()
+        );
+        assert!(validate_proxy_command(&v(&["/opt/bin/nc", "%h", "%p"])).is_ok());
+        assert!(validate_proxy_command(&v(&["C:\\Tools\\plink.exe", "-nc", "%h:%p"])).is_ok());
+        for argv in [
+            v(&[]),
+            v(&["-oProxyCommand=evil"]),
+            v(&["bin/nc"]),
+            v(&["nc host"]),
+            v(&["nc", "a\nb"]),
+            v(&["nc", "%C"]),
+            v(&["nc", "50%"]),
+        ] {
+            assert!(validate_proxy_command(&argv).is_err(), "{argv:?}");
+        }
+        let mut o = SshOptions {
+            proxy: Some(ok),
+            proxy_command: v(&["nc", "%h", "%p"]),
+            ..SshOptions::default()
+        };
+        assert!(o.validate_proxy().is_err(), "both at once");
+        o.proxy = None;
+        assert!(o.validate_proxy().is_ok());
     }
 }

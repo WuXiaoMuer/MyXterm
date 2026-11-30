@@ -398,6 +398,16 @@ impl server::Handler for Handler {
             return Ok(());
         }
         session.channel_success(channel)?;
+        if cmd == "hang-after-exit" {
+            // Like sshd with a background child holding the pipes: the exit status arrives, the channel stays open.
+            session.data(channel, Bytes::from_static(b"restarted\n"))?;
+            session.exit_status_request(channel, 0)?;
+            return Ok(());
+        }
+        if cmd == "hang" {
+            // Never answers: no output, no exit status, no close.
+            return Ok(());
+        }
         if cmd == "flood" {
             // 128 MiB in 32 KiB chunks, paced only by the client's window.
             let handle = session.handle();

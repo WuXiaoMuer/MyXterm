@@ -5,6 +5,15 @@
 //! view that owns the list ([`ListHost`]): rows and column headers call back into the host with the list's [`Side`],
 //! so the dock (one list) and the Commander (two) wire the same rows to their own actions.
 //!
+//! Rows: when the folder has a parent, row 0 is the `..` row (go up, like `cd ..`). It is not an entry: it is never
+//! marked, dragged, renamed, deleted or counted, type-to-find skips it, and every sort keeps it first. Row indices
+//! (`selected`, [`FileList::entry_at`], [`ListHost::row_pressed`]) count it; `view` (the entries) does not.
+//!
+//! Layout: the column headers and every row are built from one [`Columns`] and the same fixed widths, gutters and
+//! paddings; each row is stretched to the full list width (a `uniform_list` item is laid out as its own root, and a
+//! flex root without a width would shrink to its content, which pulled the size/date/perms cells out from under
+//! their headers).
+//!
 //! Performance: the view (filtered, sorted indices) is rebuilt only when the listing, the sort or the hidden-files
 //! toggle changes; rows are built only for the visible range (`uniform_list`); nothing ticks or polls.
 
@@ -27,6 +36,17 @@ pub(crate) const SIZE_W: f32 = 52.0;
 pub(crate) const MODIFIED_W: f32 = 64.0;
 pub(crate) const PERMS_W: f32 = 62.0;
 pub(crate) const GAP: f32 = 6.0;
+/// The kind icon (and the header's matching spacer) in front of the name.
+pub(crate) const ICON_W: f32 = 16.0;
+/// Inner left/right padding of the header and of every row, and the list's outer inset on each side (`mx_1`/`px_1`).
+pub(crate) const PAD_X: f32 = 8.0;
+pub(crate) const INSET_X: f32 = 4.0;
+/// Backspace goes up in both the dock and the Commander (the `..` row's tooltip).
+const BACKSPACE_CAPS: &[&str] = if cfg!(target_os = "macos") {
+    &["⌫"]
+} else {
+    &["Backspace"]
+};
 /// Average advance of the 12 px UI font and the 12 px mono font, for the character budgets of ellipsis decisions.
 pub(crate) const UI_CHAR_PX: f32 = 6.4;
 pub(crate) const MONO_CHAR_PX: f32 = 7.3;
@@ -72,7 +92,7 @@ pub(crate) struct Columns {
 impl Columns {
     /// For a list `width` px wide: the name keeps at least ~14 characters.
     pub(crate) fn for_width(width: f32) -> Columns {
-        let base = 8.0 + 8.0 + 16.0 + GAP + 8.0 + 14.0 * UI_CHAR_PX;
+        let base = Columns::FRAME + 14.0 * UI_CHAR_PX;
         let with = |n: f32| width >= base + n;
         Columns {
             size: with(SIZE_W + GAP),
@@ -81,8 +101,12 @@ impl Columns {
         }
     }
 
-    fn fixed(self) -> f32 {
-        let mut w = 8.0 + 8.0 + 16.0 + GAP + 8.0;
+    /// Everything of a row that isn't the name or a fact column: both insets, both paddings, the icon and its gap.
+    const FRAME: f32 = 2.0 * INSET_X + 2.0 * PAD_X + ICON_W + GAP;
+
+    /// The px a row spends on everything but the name.
+    pub(crate) fn fixed(self) -> f32 {
+        let mut w = Columns::FRAME;
         if self.size {
             w += SIZE_W + GAP;
         }
@@ -180,8 +204,10 @@ pub(crate) struct FileList {
     pub hidden_count: usize,
     pub sort: Sort,
     pub show_hidden: bool,
-    /// The cursor: an index into `view`.
+    /// The cursor: a row index (row 0 is the `..` row when [`FileList::has_parent`]).
     pub selected: Option<usize>,
+    /// The folder has a parent, so row 0 is the `..` row. Set with each listing.
+    pub has_parent: bool,
     /// Marked names (Space / Insert in the Commander). Kept across refreshes while the name still exists.
     pub marked: HashSet<String>,
     pub scroll: UniformListScrollHandle,
@@ -208,6 +234,7 @@ impl FileList {
             },
             show_hidden: false,
             selected: None,
+            has_parent: false,
             marked: HashSet::new(),
             scroll: UniformListScrollHandle::new(),
             cursor_on_open: false,
@@ -223,11 +250,13 @@ impl FileList {
         select: Option<String>,
     ) {
         let same_dir = path == self.path;
+        let on_parent = same_dir && self.parent_selected();
         let keep = if same_dir {
             self.selected_entry().map(|e| e.name.clone())
         } else {
             None
         };
+        self.has_parent = has_parent_dir(&path);
         self.path = path;
         self.entries = entries;
         if same_dir {
@@ -238,7 +267,10 @@ impl FileList {
         }
         self.rebuild();
         self.selected = select.or(keep).and_then(|name| self.position_of(&name));
-        if self.selected.is_none() && self.cursor_on_open && !self.view.is_empty() {
+        if self.selected.is_none() && on_parent && self.has_parent {
+            self.selected = Some(0);
+        }
+        if self.selected.is_none() && self.cursor_on_open && self.row_count() > 0 {
             // Keyboard-first lists (Commander) always have a cursor, like every two-panel manager.
             self.selected = Some(0);
         }
@@ -255,21 +287,52 @@ impl FileList {
         self.hidden_count = hidden;
     }
 
-    /// Re-sorts or re-filters while keeping the cursor on the same entry.
+    /// Re-sorts or re-filters while keeping the cursor on the same entry (or on the `..` row).
     pub(crate) fn relayout(&mut self) {
+        let on_parent = self.parent_selected();
         let keep = self.selected_entry().map(|e| e.name.clone());
         self.rebuild();
-        self.selected = keep.and_then(|n| self.position_of(&n));
+        self.selected = if on_parent {
+            Some(0)
+        } else {
+            keep.and_then(|n| self.position_of(&n))
+        };
         if let Some(i) = self.selected {
             self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
         }
     }
 
-    pub(crate) fn position_of(&self, name: &str) -> Option<usize> {
-        self.view.iter().position(|&i| self.entries[i].name == name)
+    /// Rows before the first entry: 1 when the `..` row is shown.
+    fn offset(&self) -> usize {
+        usize::from(self.has_parent)
     }
 
-    pub(crate) fn entry_at(&self, vi: usize) -> Option<&FileEntry> {
+    /// Rows in the list: the entries plus the `..` row. Counts shown to the user use `view.len()` instead.
+    pub(crate) fn row_count(&self) -> usize {
+        self.view.len() + self.offset()
+    }
+
+    /// Whether `row` is the `..` row.
+    pub(crate) fn is_parent_row(&self, row: usize) -> bool {
+        self.has_parent && row == 0
+    }
+
+    /// Whether the cursor is on the `..` row (Enter / double-click go up).
+    pub(crate) fn parent_selected(&self) -> bool {
+        self.selected.is_some_and(|r| self.is_parent_row(r))
+    }
+
+    /// The row of entry `name`.
+    pub(crate) fn position_of(&self, name: &str) -> Option<usize> {
+        self.view
+            .iter()
+            .position(|&i| self.entries[i].name == name)
+            .map(|vi| vi + self.offset())
+    }
+
+    /// The entry on `row`; `None` for the `..` row (so no operation can act on it) and past the end.
+    pub(crate) fn entry_at(&self, row: usize) -> Option<&FileEntry> {
+        let vi = row.checked_sub(self.offset())?;
         self.view.get(vi).map(|&i| &self.entries[i])
     }
 
@@ -308,11 +371,12 @@ impl FileList {
 
     /// Moves the cursor to `i` (clamped), scrolling it into view.
     pub(crate) fn select(&mut self, i: usize) {
-        if self.view.is_empty() {
+        let rows = self.row_count();
+        if rows == 0 {
             self.selected = None;
             return;
         }
-        let i = i.min(self.view.len() - 1);
+        let i = i.min(rows - 1);
         self.selected = Some(i);
         self.scroll.scroll_to_item(i, ScrollStrategy::Nearest);
     }
@@ -325,8 +389,13 @@ impl FileList {
         self.select(next);
     }
 
-    /// Space / Insert: toggles the mark on the cursor's entry and moves down (Total Commander).
+    /// Space / Insert: toggles the mark on the cursor's entry and moves down (Total Commander). On the `..` row it
+    /// only moves down: `..` is never marked.
     pub(crate) fn toggle_mark_and_advance(&mut self) {
+        if self.parent_selected() {
+            self.select(1);
+            return;
+        }
         if let Some(name) = self.selected_entry().map(|e| e.name.clone()) {
             if !self.marked.remove(&name) {
                 self.marked.insert(name);
@@ -375,10 +444,11 @@ impl FileList {
             .collect()
     }
 
-    /// Typing jumps to the first visible name starting with `prefix` (case-insensitive), from the cursor on.
+    /// Typing jumps to the first visible name starting with `prefix` (case-insensitive), from the cursor on. The `..`
+    /// row is not a name and is skipped.
     pub(crate) fn jump_to_prefix(&mut self, prefix: &str) -> bool {
         let p = prefix.to_lowercase();
-        let n = self.view.len();
+        let n = self.row_count();
         let start = self.selected.map_or(0, |i| i + 1);
         let hit = (0..n).map(|k| (start + k) % n.max(1)).find(|&vi| {
             self.entry_at(vi)
@@ -411,6 +481,8 @@ impl FileList {
                 .h_full()
                 .flex()
                 .items_center()
+                .overflow_hidden()
+                .whitespace_nowrap()
                 .gap(px(2.0))
                 .text_color(c(if active {
                     color::TEXT_SECONDARY
@@ -446,12 +518,12 @@ impl FileList {
             d
         };
         let n = side as usize;
+        // The same frame as a row (inset, paddings, icon slot, gutter), so every header sits over its cells.
         div()
             .h(px(COLUMNS_H))
             .flex_none()
-            .mx_1()
-            .pl(px(8.0 + 16.0 + GAP))
-            .pr(px(8.0))
+            .mx(px(INSET_X))
+            .px(px(PAD_X))
             .flex()
             .items_center()
             .gap(px(GAP))
@@ -459,6 +531,7 @@ impl FileList {
             .border_color(c(color::SEPARATOR))
             .text_size(px(10.0))
             .font_weight(FontWeight::SEMIBOLD)
+            .child(div().w(px(ICON_W)).flex_none())
             .child(header(
                 ("col-name", n),
                 "NAME",
@@ -510,7 +583,7 @@ impl FileList {
     ) -> AnyElement {
         uniform_list(
             id,
-            self.view.len(),
+            self.row_count(),
             cx.processor(
                 move |host: &mut V, range: std::ops::Range<usize>, _window, cx| {
                     let flags = (host.accepts_external(side), host.draggable(side));
@@ -522,6 +595,94 @@ impl FileList {
         .track_scroll(&self.scroll)
         .size_full()
         .into_any_element()
+    }
+
+    /// An empty folder's state message, under the `..` row when there is a parent (so `..`, Enter and double-click go
+    /// up from an empty folder too).
+    pub(crate) fn empty_with_parent_row<V: ListHost>(
+        &self,
+        id: &'static str,
+        side: Side,
+        focused: bool,
+        width: f32,
+        message: AnyElement,
+        cx: &mut Context<V>,
+    ) -> AnyElement {
+        if !self.has_parent {
+            return message;
+        }
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .h(px(ROW_H))
+                    .flex_none()
+                    .child(self.list_element(id, side, focused, width, cx)),
+            )
+            .child(div().flex_1().min_h_0().child(message))
+            .into_any_element()
+    }
+
+    /// The shell every row shares: the full list width (inset like the headers), the same paddings and gutter as the
+    /// headers, the cursor fill / accent line and the press handler. `uniform_list` lays each item out as its own
+    /// root, so the width must be explicit: the outer block stretches to the list, the row fills it.
+    fn row_shell<V: ListHost>(
+        side: Side,
+        row: usize,
+        selected: bool,
+        focused: bool,
+        cx: &mut Context<V>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(("file", row * 2 + side as usize))
+            .relative()
+            .w_full()
+            .h(px(ROW_H))
+            .px(px(PAD_X))
+            .flex()
+            .items_center()
+            .gap(px(GAP))
+            .overflow_hidden()
+            .rounded(px(size::R_MD))
+            // Focus never by colour alone: the cursor is a fill plus (focused) an accent line; marks are
+            // a check glyph and accent text.
+            .when(selected && focused, |d| d.bg(c(color::SELECTED)))
+            .when(selected && !focused, |d| {
+                d.border_1().border_color(c(color::BORDER))
+            })
+            .when(selected && focused, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px(4.0))
+                        .bottom(px(4.0))
+                        .w(px(2.0))
+                        .rounded(px(1.0))
+                        .bg(c(color::ACCENT)),
+                )
+            })
+            .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |host: &mut V, ev: &MouseDownEvent, window, cx| {
+                    host.row_pressed(side, row, ev.click_count, ev.modifiers, window, cx);
+                }),
+            )
+    }
+
+    /// A fixed-width fact cell: never wider than its header, clipped rather than overlapping the next column.
+    fn fact_cell(w: f32) -> gpui::Div {
+        div()
+            .w(px(w))
+            .flex_none()
+            .flex()
+            .items_center()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_size(px(11.0))
     }
 
     fn rows<V: ListHost>(
@@ -536,12 +697,28 @@ impl FileList {
         let now = now_secs();
         let cols = Columns::for_width(width);
         let name_cols = ((width - cols.fixed()) / UI_CHAR_PX).max(6.0) as usize;
-        let side_ix = side as usize;
         range
             .filter_map(|vi| {
-                let &ei = self.view.get(vi)?;
-                let e = &self.entries[ei];
                 let selected = self.selected == Some(vi);
+                if self.is_parent_row(vi) {
+                    // `..`: go up. No facts, no marks, no drag or drop: it is not an entry.
+                    let row = Self::row_shell(side, vi, selected, focused, cx)
+                        .child(icon("arrow-up", ICON_W, color::TEXT_SECONDARY))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .when(selected, |d| d.font_weight(FontWeight::SEMIBOLD))
+                                .child(".."),
+                        )
+                        .tooltip(crate::files_panel::tip("Up one folder", BACKSPACE_CAPS));
+                    return Some(div().px(px(INSET_X)).child(row).into_any_element());
+                }
+                let e = self.entry_at(vi)?;
                 let marked = self.marked.contains(&e.name);
                 let hidden = e.name.starts_with('.');
                 let shown = display_name(&e.name);
@@ -556,49 +733,14 @@ impl FileList {
                 };
                 let full_name = shown.to_string();
                 let label = short.unwrap_or_else(|| shown.to_string());
-                let mut row = div()
-                    .id(("file", vi * 2 + side_ix))
-                    .relative()
-                    .h(px(ROW_H))
-                    .mx_1()
-                    .pl(px(8.0))
-                    .pr(px(8.0))
-                    .flex()
-                    .items_center()
-                    .gap(px(GAP))
-                    .rounded(px(size::R_MD))
-                    // Focus never by colour alone: the cursor is a fill plus (focused) an accent line; marks are
-                    // a check glyph and accent text.
-                    .when(selected && focused, |d| d.bg(c(color::SELECTED)))
-                    .when(selected && !focused, |d| {
-                        d.border_1().border_color(c(color::BORDER))
-                    })
-                    .when(selected && focused, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .top(px(4.0))
-                                .bottom(px(4.0))
-                                .w(px(2.0))
-                                .rounded(px(1.0))
-                                .bg(c(color::ACCENT)),
-                        )
-                    })
-                    .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |host: &mut V, ev: &MouseDownEvent, window, cx| {
-                            host.row_pressed(side, vi, ev.click_count, ev.modifiers, window, cx);
-                        }),
-                    )
+                let mut row = Self::row_shell(side, vi, selected, focused, cx)
                     .when(shortened, |d| {
                         d.tooltip(crate::files_panel::tip(full_name.clone(), &[]))
                     })
                     .child(if marked {
-                        icon("check", 16.0, color::ACCENT)
+                        icon("check", ICON_W, color::ACCENT)
                     } else {
-                        icon(kind, 16.0, kind_col)
+                        icon(kind, ICON_W, kind_col)
                     })
                     .child(
                         div()
@@ -620,39 +762,24 @@ impl FileList {
                     )
                     .when(cols.size, |d| {
                         d.child(
-                            div()
-                                .w(px(SIZE_W))
-                                .flex_none()
-                                .flex()
+                            Self::fact_cell(SIZE_W)
                                 .justify_end()
-                                .whitespace_nowrap()
                                 .font_family(theme::MONO_FONT)
-                                .text_size(px(11.0))
                                 .text_color(c(color::TEXT_SECONDARY))
                                 .when(!e.is_dir, |d| d.child(human_size(e.size))),
                         )
                     })
                     .when(cols.modified, |d| {
                         d.child(
-                            div()
-                                .w(px(MODIFIED_W))
-                                .flex_none()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_size(px(11.0))
+                            Self::fact_cell(MODIFIED_W)
                                 .text_color(c(color::TEXT_TERTIARY))
                                 .child(modified_label(e.mtime, now)),
                         )
                     })
                     .when(cols.perms, |d| {
                         d.child(
-                            div()
-                                .w(px(PERMS_W))
-                                .flex_none()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
+                            Self::fact_cell(PERMS_W)
                                 .font_family(theme::MONO_FONT)
-                                .text_size(px(11.0))
                                 .text_color(c(color::TEXT_TERTIARY))
                                 .child(perms_label(e.permissions)),
                         )
@@ -719,13 +846,19 @@ impl FileList {
                         cx.new(|_| DragFilesChip(label))
                     });
                 }
-                Some(row.into_any_element())
+                Some(div().px(px(INSET_X)).child(row).into_any_element())
             })
             .collect()
     }
 }
 
 // ---------- Pure presentation helpers (unit-tested) ----------
+
+/// Whether folder `path` has a parent, i.e. whether its list starts with the `..` row: not before the first listing,
+/// not at `/`, not at a Windows drive or share root (`C:\`). Remote POSIX and local paths alike.
+pub(crate) fn has_parent_dir(path: &str) -> bool {
+    !path.is_empty() && std::path::Path::new(path).parent().is_some()
+}
 
 /// Case-insensitive name order without allocating, exact order as the tie-break.
 pub(crate) fn name_cmp(a: &str, b: &str) -> Ordering {
@@ -998,17 +1131,18 @@ mod tests {
     fn marks_select_targets_in_view_order_and_survive_a_refresh() {
         let mut l = list(&[("b", false), ("a", false), ("dir", true), ("c", false)]);
         assert!(l.targets().is_empty(), "nothing under the cursor yet");
-        l.select(0);
+        // Row 0 is `..` (the list is in `/d`); the entries start at row 1.
+        l.select(1);
         assert_eq!(
             l.targets()[0].name,
             "dir",
             "the cursor's entry when nothing is marked"
         );
         l.toggle_mark_and_advance();
-        assert_eq!(l.selected, Some(1), "Space marks and moves down");
-        l.select(3);
+        assert_eq!(l.selected, Some(2), "Space marks and moves down");
+        l.select(4);
         l.toggle_mark_and_advance();
-        assert_eq!(l.selected, Some(3), "the last row stays the cursor");
+        assert_eq!(l.selected, Some(4), "the last row stays the cursor");
         let names: Vec<String> = l.targets().into_iter().map(|e| e.name).collect();
         assert_eq!(names, ["dir", "c"]);
         // A refresh of the same folder keeps marks of names that still exist.
@@ -1030,17 +1164,17 @@ mod tests {
         assert_eq!(l.marked.len(), 3);
         l.mark_all();
         assert!(l.marked.is_empty(), "a second press clears");
-        l.select(0);
+        l.select(1);
         l.extend_mark(1);
         assert_eq!(l.marked.len(), 2);
-        assert_eq!(l.selected, Some(1));
+        assert_eq!(l.selected, Some(2));
     }
 
     #[test]
     fn hidden_marks_are_dropped_when_hidden_files_are_hidden_again() {
         let mut l = list(&[(".env", false), ("a", false)]);
         l.toggle_hidden();
-        l.select(0);
+        l.select(1);
         assert_eq!(l.selected_entry().map(|e| e.name.as_str()), Some(".env"));
         l.toggle_mark_and_advance();
         l.toggle_hidden();
@@ -1058,6 +1192,183 @@ mod tests {
         assert!(l.jump_to_prefix("b"));
         assert_eq!(l.selected_entry().map(|e| e.name.as_str()), Some("bravo"));
         assert!(!l.jump_to_prefix("z"));
+    }
+
+    #[test]
+    fn the_parent_row_is_shown_everywhere_but_the_root() {
+        let mut l = FileList::new();
+        assert!(!l.has_parent, "no `..` before the first listing");
+        assert_eq!(l.row_count(), 0);
+        l.set_listing("/".into(), vec![entry("etc", true)], None);
+        assert!(!l.has_parent, "no `..` at /");
+        assert_eq!(l.row_count(), 1);
+        assert_eq!(l.entry_at(0).map(|e| e.name.as_str()), Some("etc"));
+        l.set_listing("/etc".into(), vec![entry("ssh", true)], None);
+        assert!(l.has_parent);
+        assert_eq!(l.row_count(), 2, "`..` plus the entry");
+        assert!(l.is_parent_row(0) && !l.is_parent_row(1));
+        assert!(l.entry_at(0).is_none(), "`..` is not an entry");
+        assert_eq!(l.entry_at(1).map(|e| e.name.as_str()), Some("ssh"));
+        // An empty folder still has its `..` row.
+        l.set_listing("/etc/ssh".into(), Vec::new(), None);
+        assert_eq!(l.row_count(), 1);
+        assert!(l.is_parent_row(0));
+        assert!(has_parent_dir("/home/admin") && has_parent_dir("/a"));
+        assert!(!has_parent_dir("/") && !has_parent_dir(""));
+        if cfg!(windows) {
+            assert!(!has_parent_dir("C:\\") && has_parent_dir("C:\\Users"));
+        }
+    }
+
+    #[test]
+    fn the_parent_row_is_never_marked_counted_or_acted_on() {
+        let mut l = list(&[("a", false), ("dir", true), ("b", false)]);
+        assert_eq!(l.view.len(), 3, "item counts come from the entries only");
+        assert_eq!(l.row_count(), 4);
+        l.select(0);
+        assert!(l.parent_selected());
+        assert!(l.selected_entry().is_none());
+        assert!(
+            l.targets().is_empty(),
+            "delete / rename / copy on `..` act on nothing"
+        );
+        l.toggle_mark_and_advance();
+        assert!(l.marked.is_empty(), "Space on `..` marks nothing");
+        assert_eq!(l.selected, Some(1), "…and moves down");
+        l.select(0);
+        l.extend_mark(1);
+        assert_eq!(
+            l.marked.iter().collect::<Vec<_>>(),
+            [&"dir".to_string()],
+            "Shift+Down from `..` marks only the entry it lands on"
+        );
+        l.mark_all();
+        assert_eq!(l.marked.len(), 3, "select all is every entry, not `..`");
+        assert!(!l.marked.contains(".."));
+        let names: Vec<String> = l.targets().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["dir", "a", "b"]);
+        // A real entry literally named `..` can't exist in a listing (the backends drop it), and a mark by name
+        // never reaches the row.
+        l.marked.clear();
+        l.marked.insert("..".into());
+        assert!(l.targets().is_empty());
+    }
+
+    #[test]
+    fn every_sort_keeps_the_parent_row_first_and_the_cursor_on_it() {
+        let mut l = FileList::new();
+        l.set_listing(
+            "/var".into(),
+            vec![
+                FileEntry {
+                    size: 10,
+                    mtime: Some(5),
+                    ..entry("small", false)
+                },
+                FileEntry {
+                    size: 900,
+                    mtime: Some(1),
+                    ..entry("big", false)
+                },
+                entry("log", true),
+            ],
+            None,
+        );
+        l.select(0);
+        for key in [
+            SortKey::Size,
+            SortKey::Size,
+            SortKey::Modified,
+            SortKey::Name,
+            SortKey::Name,
+        ] {
+            l.set_sort(key);
+            assert!(l.is_parent_row(0), "{:?}", l.sort);
+            assert!(l.entry_at(0).is_none());
+            assert_eq!(
+                l.selected,
+                Some(0),
+                "the cursor stays on `..` ({:?})",
+                l.sort
+            );
+            assert_eq!(l.row_count(), 4);
+        }
+        l.set_sort(SortKey::Size);
+        let order: Vec<&str> = (0..l.row_count())
+            .map(|r| l.entry_at(r).map_or("..", |e| e.name.as_str()))
+            .collect();
+        assert_eq!(order, ["..", "log", "big", "small"]);
+        // A refresh of the same folder keeps the cursor on `..`; the folder we came from is found past it.
+        l.set_listing("/var".into(), vec![entry("log", true)], None);
+        assert_eq!(l.selected, Some(0));
+        l.set_listing("/".into(), vec![entry("var", true)], Some("var".into()));
+        assert_eq!(l.selected, Some(0), "no `..` at the root: `var` is row 0");
+        l.sort = Sort {
+            key: SortKey::Name,
+            ascending: true,
+        };
+        l.set_listing(
+            "/var".into(),
+            vec![entry("a", true), entry("log", true)],
+            Some("log".into()),
+        );
+        assert_eq!(l.selected, Some(2));
+        assert_eq!(l.position_of("a"), Some(1));
+    }
+
+    #[test]
+    fn keyboard_first_lists_open_on_the_parent_row_and_type_to_find_skips_it() {
+        let mut l = FileList::new();
+        l.cursor_on_open = true;
+        l.set_listing(
+            "/home".into(),
+            vec![entry(".bashrc", false), entry("x", false)],
+            None,
+        );
+        assert_eq!(l.selected, Some(0), "the Commander's cursor starts on `..`");
+        l.toggle_hidden();
+        assert!(l.jump_to_prefix("."));
+        assert_eq!(
+            l.selected_entry().map(|e| e.name.as_str()),
+            Some(".bashrc"),
+            "`.` finds a dotfile, never `..`"
+        );
+        assert!(l.jump_to_prefix("."), "wraps past `..` to the same match");
+        assert_eq!(l.selected, Some(1));
+        l.select(usize::MAX);
+        assert_eq!(l.selected, Some(2), "End is the last entry");
+        l.select(0);
+        assert!(l.parent_selected(), "Home is `..`");
+    }
+
+    #[test]
+    fn header_and_row_frames_add_up_to_the_same_widths() {
+        // The header has an icon-sized spacer where a row has its icon, and both use the same inset, paddings and
+        // gutter, so a column starts at the same x in both. `fixed()` is what the name's ellipsis budget leaves out.
+        let all = Columns::for_width(1200.0);
+        assert_eq!(
+            all.fixed(),
+            2.0 * INSET_X + 2.0 * PAD_X + ICON_W + GAP + SIZE_W + MODIFIED_W + PERMS_W + 3.0 * GAP
+        );
+        // At the reported dock width (~400 px) every column fits and the name keeps its 14-character minimum.
+        let dock = Columns::for_width(400.0);
+        assert!(dock.size && dock.modified && dock.perms, "{dock:?}");
+        assert!(400.0 - dock.fixed() >= 14.0 * UI_CHAR_PX);
+        // Every column that is shown leaves the name at least that much, at any width.
+        for w in (100..1400).step_by(10) {
+            let cols = Columns::for_width(w as f32);
+            let any = cols.size || cols.modified || cols.perms;
+            if any {
+                assert!(
+                    w as f32 - cols.fixed() >= 14.0 * UI_CHAR_PX,
+                    "{w}: {cols:?}"
+                );
+            }
+        }
+        // The widest values fit their cells (mono 11 px ≈ 11/12 of the 12 px advance): `rwxr-xr-x`, `1023 MB`.
+        let mono11 = MONO_CHAR_PX * 11.0 / 12.0;
+        assert!(perms_label(Some(0o4755)).chars().count() as f32 * mono11 <= PERMS_W);
+        assert!(human_size(1023 * 1024 * 1024).chars().count() as f32 * mono11 <= SIZE_W);
     }
 
     #[test]

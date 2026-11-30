@@ -791,6 +791,11 @@ impl CommanderView {
 
     /// Enter: opens the folder (or the link to a folder) under the cursor.
     fn open(&mut self, side: Side, cx: &mut Context<Self>) {
+        if self.panel(side).list.parent_selected() {
+            // `..`: the same as Backspace.
+            self.go_up(side, cx);
+            return;
+        }
         let Some(e) = self.panel(side).list.selected_entry().cloned() else {
             return;
         };
@@ -1867,6 +1872,17 @@ impl CommanderView {
                         ],
                     );
                 }
+                Conn::Scp(_) => {
+                    return message(
+                        "info",
+                        "SCP mode: no browsing".into(),
+                        vec![
+                            "This device has no SFTP, so the Commander can't list its folders.".into(),
+                            "Upload or download single files by path in the Files panel. The terminal is not affected."
+                                .into(),
+                        ],
+                    );
+                }
                 Conn::Unavailable(reason) | Conn::NoSftp(reason) | Conn::Unsupported(reason) => {
                     let alive = self.source_alive() && self.fc.read(cx).can_reconnect();
                     let m = message(
@@ -1926,6 +1942,11 @@ impl CommanderView {
                 vec![display_name(path).into_owned(), msg.clone()],
             );
         }
+        let id = if side == Side::Local {
+            "cmd-list-local"
+        } else {
+            "cmd-list-remote"
+        };
         if p.list.view.is_empty() && !p.list.path.is_empty() && !p.loading {
             let mut lines = Vec::new();
             if p.list.hidden_count > 0 && !p.list.show_hidden {
@@ -1935,19 +1956,12 @@ impl CommanderView {
                     if p.list.hidden_count == 1 { "" } else { "s" }
                 ));
             }
-            return message("folder", "This folder is empty".into(), lines);
+            let m = message("folder", "This folder is empty".into(), lines);
+            return p
+                .list
+                .empty_with_parent_row(id, side, focused, width, m, cx);
         }
-        p.list.list_element(
-            if side == Side::Local {
-                "cmd-list-local"
-            } else {
-                "cmd-list-remote"
-            },
-            side,
-            focused,
-            width,
-            cx,
-        )
+        p.list.list_element(id, side, focused, width, cx)
     }
 
     fn panel_footer(&self, side: Side) -> impl IntoElement + use<> {

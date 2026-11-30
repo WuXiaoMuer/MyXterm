@@ -9,7 +9,7 @@ name: ci-desktop
 on:
   push:
     branches: [main, "ci/**"]
-    paths: ["**/*.rs", "**/Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
+    paths: ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
   pull_request:
     types: [labeled, synchronize]
   workflow_dispatch:
@@ -75,11 +75,18 @@ jobs:
         run: cargo nextest run -p myxterm-vault --locked --no-fail-fast -E 'test(real_)'
       - name: Status page is current
         run: cargo xtask status --check
+      # The RDP engine helper is its own workspace (IronRDP's lockfile can't share the app's). Its tests drive the
+      # real helper binary against fake servers on loopback (no RDP server needed).
+      - name: RDP engine (fmt, clippy, tests against fake servers)
+        run: |
+          cargo fmt --manifest-path engines/rdp-engine/Cargo.toml --check
+          cargo clippy --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
+          cargo nextest run --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked --no-fail-fast
       - name: Vault KDF timings (informational, never a gate)
         continue-on-error: true
         run: cargo run --profile fast -p vault-kdf --locked -- --quick
 
-      # macOS: MyXterm.app via the same xtask developers use.
+      # macOS: MyXterm.app via the same xtask developers use (it builds and bundles the RDP engine too).
       - name: Build MyXterm.app (fast profile)
         if: runner.os == 'macOS'
         run: |
@@ -89,7 +96,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           target/fast/MyXterm.app/Contents/MacOS/MyXterm --version
-          ls -l target/fast/MyXterm.app/Contents/MacOS/MyXterm
+          ls -l target/fast/MyXterm.app/Contents/MacOS/MyXterm target/fast/MyXterm.app/Contents/MacOS/myxterm-rdp-engine
       - name: Package (macOS, unsigned)
         if: runner.os == 'macOS'
         run: |
@@ -108,22 +115,26 @@ jobs:
       # Windows: plain myxterm.exe.
       - name: Build myxterm.exe (fast profile)
         if: runner.os == 'Windows'
-        run: cargo build --profile fast -p myxterm-desktop --locked
+        run: |
+          cargo build --profile fast -p myxterm-desktop --locked
+          cargo build --profile fast --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
       - name: Launch smoke check (Windows)
         if: runner.os == 'Windows'
         run: |
           target/fast/myxterm.exe --version
-          ls -l target/fast/myxterm.exe
+          ls -l target/fast/myxterm.exe target/fast/myxterm-rdp-engine.exe
           # The runner has the VC++ redistributable, so a launch here can't catch a dynamic CRT; check the imports.
-          if grep -a -i -q 'vcruntime140\.dll' target/fast/myxterm.exe; then
-            echo "::error::myxterm.exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
-          fi
+          for exe in target/fast/myxterm.exe target/fast/myxterm-rdp-engine.exe; do
+            if grep -a -i -q 'vcruntime140\.dll' "$exe"; then
+              echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+            fi
+          done
       - name: Package (Windows, unsigned)
         if: runner.os == 'Windows'
         run: |
           dir="myxterm-windows-x86_64-${MYXTERM_COMMIT}"
           mkdir "$dir"
-          cp target/fast/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir/"
+          cp target/fast/myxterm.exe target/fast/myxterm-rdp-engine.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir/"
           cat > "$dir/UNSIGNED.txt" <<EOF
           MyXterm CI preview build ${MYXTERM_COMMIT} (Windows x86_64; fast profile, not a release build).
           Not code-signed (no certificate yet), untested beyond a launch smoke check, kept for 7 days.

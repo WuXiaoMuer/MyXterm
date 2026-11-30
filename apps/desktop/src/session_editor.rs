@@ -12,7 +12,7 @@ use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use myxterm_sessions::{Engine, Entry, Flow, Kind, Parity, SerialOptions};
+use myxterm_sessions::{Engine, Entry, Flow, Kind, Parity, Proxy, ProxyKind, SerialOptions};
 
 pub enum EditorEvent {
     /// The validated entry (id empty for a new session) and whether to connect right away.
@@ -32,6 +32,15 @@ enum Page {
     Bookmark,
 }
 
+/// The editor's proxy choice (SSH-010): none, a SOCKS5 / HTTP proxy, or a ProxyCommand argv.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ProxyMode {
+    None,
+    Socks5,
+    Http,
+    Command,
+}
+
 /// Serial ports found by the last scan: `None` while scanning.
 type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
 
@@ -42,7 +51,9 @@ fn kind_blurb(k: Kind) -> &'static str {
         Kind::Mosh => "SSH that survives roaming and sleep (needs mosh on both ends).",
         Kind::Telnet => "Plain-text terminal for legacy devices. Unencrypted.",
         Kind::Serial => "A console port on this computer (USB or built-in).",
-        Kind::Rdp => "Windows desktop, opened in the system RDP client.",
+        Kind::Rdp => {
+            "Remote desktop (Windows, xrdp, GNOME): in a MyXterm tab or the system RDP client, as set in \u{201c}Open in\u{201d} below."
+        }
         Kind::Vnc => "Remote screen, opened in the system VNC viewer.",
         Kind::Local => "A shell on this computer.",
     }
@@ -78,6 +89,13 @@ pub struct SessionEditor {
     keepalive: Entity<TextInput>,
     jump: Entity<TextInput>,
     timeout: Entity<TextInput>,
+    /// Proxy (SSH-010): mode, server fields, the ProxyCommand line and the proxy password's credential.
+    proxy_mode: ProxyMode,
+    proxy_host: Entity<TextInput>,
+    proxy_port: Entity<TextInput>,
+    proxy_user: Entity<TextInput>,
+    proxy_cmd: Entity<TextInput>,
+    proxy_credential: Option<String>,
     name: Entity<TextInput>,
     folder: Entity<TextInput>,
     notes: Entity<TextInput>,
@@ -91,6 +109,10 @@ pub struct SessionEditor {
     /// RDP/VNC: full screen, FreeRDP trust-on-first-use, and the saved SSH session carrying a tunnel.
     fullscreen: bool,
     cert_tofu: bool,
+    /// RDP: open in a MyXterm tab (Some(true)), the system client (Some(false)) or as Settings says (None).
+    embed: Option<bool>,
+    /// RDP in a tab: TLS without NLA allowed (insecure, explicit).
+    tls_without_nla: bool,
     tunnel_via: Option<String>,
     /// Saved SSH sessions (id, name) offered as tunnel carriers.
     tunnel_hosts: Vec<(String, String)>,
@@ -212,6 +234,20 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
         old.credential.as_deref(),
         new.credential.as_deref(),
     );
+    let proxy = |e: &Entry| match (&e.ssh.proxy, e.ssh.proxy_command.is_empty()) {
+        (Some(p), _) => Some(format!(
+            "{} {}:{}",
+            match p.kind {
+                ProxyKind::Socks5 => "socks5",
+                ProxyKind::Http => "http",
+            },
+            p.host,
+            p.port
+        )),
+        (None, false) => Some(connect::join_args(&e.ssh.proxy_command)),
+        (None, true) => None,
+    };
+    diff("proxy", proxy(old).as_deref(), proxy(new).as_deref());
     if !is_prod(new) {
         diff(
             "environment",
@@ -306,6 +342,29 @@ impl SessionEditor {
             4,
             cx,
         );
+        let px = e.ssh.proxy.as_ref();
+        let proxy_host = field(
+            "proxy.example or 192.0.2.1",
+            px.map(|p| p.host.as_str()).unwrap_or(""),
+            true,
+            253,
+            cx,
+        );
+        let proxy_port = field("1080 / 3128", &num(px.map(|p| p.port)), true, 5, cx);
+        let proxy_user = field(
+            "none, or the credential's login",
+            px.and_then(|p| p.username.as_deref()).unwrap_or(""),
+            true,
+            255,
+            cx,
+        );
+        let proxy_cmd = field(
+            "e.g. aws ssm start-session --target %h --document-name AWS-StartSSHSession",
+            &connect::join_args(&e.ssh.proxy_command),
+            true,
+            4096,
+            cx,
+        );
         let name = field("defaults to user@host", &e.name, false, 128, cx);
         let folder = field(
             "e.g. DC-East/Firewalls   (empty = top level)",
@@ -369,6 +428,13 @@ impl SessionEditor {
             Kind::Ssh | Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Mosh => &host,
         };
         window.focus(&first.focus_handle(cx), cx);
+        let proxy_mode = match (&base.ssh.proxy, base.ssh.proxy_command.is_empty()) {
+            (Some(p), _) if p.kind == ProxyKind::Socks5 => ProxyMode::Socks5,
+            (Some(_), _) => ProxyMode::Http,
+            (None, false) => ProxyMode::Command,
+            (None, true) => ProxyMode::None,
+        };
+        let proxy_credential = base.ssh.proxy.as_ref().and_then(|p| p.credential.clone());
         let mut editor = SessionEditor {
             is_new,
             kind: base.kind,
@@ -385,6 +451,8 @@ impl SessionEditor {
             vnc_port,
             fullscreen: base.desktop.fullscreen,
             cert_tofu: base.desktop.cert_tofu,
+            embed: base.desktop.embed,
+            tls_without_nla: base.desktop.tls_without_nla,
             tunnel_via: base.desktop.tunnel_via.clone(),
             tunnel_hosts: Vec::new(),
             via_query,
@@ -416,6 +484,12 @@ impl SessionEditor {
             keepalive,
             jump,
             timeout,
+            proxy_mode,
+            proxy_credential,
+            proxy_host,
+            proxy_port,
+            proxy_user,
+            proxy_cmd,
             name,
             folder,
             notes,
@@ -544,12 +618,15 @@ impl SessionEditor {
                 e.port = parse_num::<u16>("port", &self.text(field, cx))?.filter(|p| *p != default);
                 e.jump = None;
                 e.identity_file = None;
-                e.credential = None;
+                // RDP in a tab can sign in with a named credential (its password goes to NLA only).
+                e.credential = if rdp { self.credential.clone() } else { None };
                 e.ssh = Default::default();
                 e.desktop = myxterm_sessions::DesktopOptions {
                     tunnel_via: self.tunnel_via.clone(),
                     fullscreen: rdp && self.fullscreen,
                     cert_tofu: rdp && self.cert_tofu,
+                    embed: if rdp { self.embed } else { None },
+                    tls_without_nla: rdp && self.tls_without_nla,
                 };
                 let t = crate::remote_desktop::target(&e)?;
                 e.name = none_if_empty(self.text(&self.name, cx))
@@ -644,6 +721,7 @@ impl SessionEditor {
                 e.ssh.keepalive_secs = parse_num("keepalive", &self.text(&self.keepalive, cx))?;
                 e.ssh.connect_timeout_secs =
                     parse_num("connect timeout", &self.text(&self.timeout, cx))?;
+                self.build_proxy(&mut e, cx)?;
                 let t = connect::from_entry(&e)?;
                 if t.is_builtin()
                     && let Some(m) = connect::builtin_unsupported(&e.ssh)
@@ -654,6 +732,43 @@ impl SessionEditor {
             }
         }
         Ok(e)
+    }
+
+    /// The proxy fields into `e.ssh` (validated again by `connect::from_entry`).
+    fn build_proxy(&self, e: &mut Entry, cx: &App) -> Result<(), String> {
+        e.ssh.proxy = None;
+        e.ssh.proxy_command = Vec::new();
+        let kind = match self.proxy_mode {
+            ProxyMode::None => return Ok(()),
+            ProxyMode::Command => {
+                let argv = connect::split_args(&self.text(&self.proxy_cmd, cx))?;
+                if argv.is_empty() {
+                    return Err("proxy command: type the program and its arguments".into());
+                }
+                e.ssh.proxy_command = argv;
+                return Ok(());
+            }
+            ProxyMode::Socks5 => ProxyKind::Socks5,
+            ProxyMode::Http => ProxyKind::Http,
+        };
+        let host = self.text(&self.proxy_host, cx).trim().to_string();
+        if host.is_empty() {
+            return Err("proxy host is required".into());
+        }
+        let port = parse_num::<u16>("proxy port", &self.text(&self.proxy_port, cx))?.unwrap_or(
+            match kind {
+                ProxyKind::Socks5 => 1080,
+                ProxyKind::Http => 3128,
+            },
+        );
+        e.ssh.proxy = Some(Proxy {
+            kind,
+            host,
+            port,
+            username: none_if_empty(self.text(&self.proxy_user, cx).trim().to_string()),
+            credential: self.proxy_credential.clone(),
+        });
+        Ok(())
     }
 
     fn risky_changes(&self, new: &Entry) -> Vec<String> {
@@ -951,7 +1066,7 @@ impl SessionEditor {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            let shown = match (std::env::var_os("HOME"), path.to_str()) {
+            let shown = match (crate::platform::home_dir(), path.to_str()) {
                 (Some(h), Some(p)) => match p.strip_prefix(&*h.to_string_lossy()) {
                     Some(rest) => format!("~{rest}"),
                     None => p.to_string(),
@@ -1042,14 +1157,7 @@ impl SessionEditor {
             Page::Network => body
                 .child(Self::row("Jump hosts", self.jump.clone(), Some("ProxyJump, in order")))
                 .child(Self::row("Connect timeout (s)", div().w(px(96.0)).child(self.timeout.clone()), None))
-                .child(
-                    div()
-                        .pl(px(162.0))
-                        .pt_1()
-                        .text_size(px(size::UI_SECONDARY))
-                        .text_color(c(color::TEXT_TERTIARY))
-                        .child("SOCKS / HTTP proxies and port forwarding come with the SSH engine (M06)."),
-                )
+                .child(self.proxy_group(cx))
                 .into_any_element(),
             Page::Serial => {
                 let mut presets = div().flex().flex_wrap().gap_2();
@@ -1232,10 +1340,13 @@ impl SessionEditor {
                 .child(label)
         };
         let ssh = self.kind == Kind::Ssh;
+        let rdp = self.kind == Kind::Rdp;
         let mut row = div().flex().flex_wrap().gap_2().child(chip(
             None,
             if ssh {
                 "SSH keys / agent".into()
+            } else if rdp {
+                "Type the password".into()
             } else {
                 "None (type it)".into()
             },
@@ -1262,6 +1373,8 @@ impl SessionEditor {
                     .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
                     .child(if missing {
                         "This session's credential no longer exists. Pick another or use keys."
+                    } else if rdp {
+                        "RDP in a tab only: the credential's password is sent for you inside Network Level Authentication, after the server's certificate is verified. The system client always asks itself."
                     } else if !ssh {
                         TELNET_SAVED_HINT
                     } else if self.credentials.is_empty() {
@@ -1286,6 +1399,130 @@ impl SessionEditor {
                         .child("Stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
                 )
             })
+    }
+
+    /// "Proxy" (SSH-010): None / SOCKS5 / HTTP / Command, then the fields that apply. In front of the first hop.
+    fn proxy_group(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let hint = |text: &'static str, warn: bool| {
+            div()
+                .pl(px(162.0))
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(c(if warn {
+                    color::WARN
+                } else {
+                    color::TEXT_TERTIARY
+                }))
+                .child(text)
+        };
+        let mode = div().pl(px(162.0)).pt_2().child(self.chip_group(
+            "proxy-mode",
+            "Proxy",
+            &[
+                (ProxyMode::None, "None"),
+                (ProxyMode::Socks5, "SOCKS5"),
+                (ProxyMode::Http, "HTTP CONNECT"),
+                (ProxyMode::Command, "Command"),
+            ],
+            self.proxy_mode,
+            |t, m| t.proxy_mode = m,
+            cx,
+        ));
+        let mut g = div().flex().flex_col().gap_1().child(mode);
+        match self.proxy_mode {
+            ProxyMode::None => {}
+            ProxyMode::Command => {
+                g = g
+                    .child(Self::row("Proxy command", self.proxy_cmd.clone(), Some("program and arguments; quote words with spaces; %h %p %r = host, port, user")))
+                    .child(hint(
+                        if self.engine == Engine::Builtin {
+                            "Run directly, never through a shell: each word reaches the program as written. It is stopped when the session closes."
+                        } else {
+                            "System ssh hands it to MyXterm's helper, which starts it directly: your shell never sees the words. Jump hosts need the built-in engine."
+                        },
+                        false,
+                    ));
+            }
+            ProxyMode::Socks5 | ProxyMode::Http => {
+                g = g
+                    .child(Self::row("Proxy host", self.proxy_host.clone(), None))
+                    .child(Self::row(
+                        "Proxy port",
+                        div().w(px(96.0)).child(self.proxy_port.clone()),
+                        Some(if self.proxy_mode == ProxyMode::Socks5 {
+                            "empty = 1080"
+                        } else {
+                            "empty = 3128"
+                        }),
+                    ))
+                    .child(Self::row("Proxy user", self.proxy_user.clone(), None));
+                if self.engine == Engine::Builtin {
+                    g = g.child(
+                        div()
+                            .pl(px(162.0))
+                            .pt_1()
+                            .child(self.proxy_credential_picker(cx)),
+                    );
+                } else {
+                    g = g.child(hint(
+                        "Proxy sign-in (user and password) needs the built-in SSH engine: turn it on in Advanced SSH.",
+                        !self.text(&self.proxy_user, cx).trim().is_empty() || self.proxy_credential.is_some(),
+                    ));
+                }
+                g = g.child(hint(
+                    if self.proxy_mode == ProxyMode::Socks5 {
+                        "Host names are resolved by the proxy (no local DNS lookup). With jump hosts (built-in engine only), the proxy carries the first one."
+                    } else {
+                        "With jump hosts (built-in engine only), the proxy carries the first one."
+                    },
+                    false,
+                ));
+            }
+        }
+        g
+    }
+
+    /// The proxy password: none, or a named credential (its secret is read only while connecting).
+    fn proxy_credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let mut row = div().flex().flex_wrap().gap_2();
+        let choices = std::iter::once((None, "No password".to_string())).chain(
+            self.credentials
+                .iter()
+                .take(12)
+                .map(|(id, label)| (Some(id.clone()), label.clone())),
+        );
+        for (i, (id, label)) in choices.enumerate() {
+            let on = self.proxy_credential == id;
+            row = row.child(
+                Self::chip(SharedString::from(format!("proxy-cred-{i}")), label, on, cx).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.proxy_credential = id.clone();
+                        this.error = None;
+                        this.confirm = None;
+                        cx.notify();
+                    }),
+                ),
+            );
+        }
+        let missing = self
+            .proxy_credential
+            .as_ref()
+            .is_some_and(|id| !self.credentials.iter().any(|(i, _)| i == id));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label("Proxy password"))
+            .child(row)
+            .child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(if missing { color::WARN } else { color::TEXT_TERTIARY }))
+                    .child(if missing {
+                        "This proxy credential no longer exists. Pick another."
+                    } else {
+                        "Sent only to the proxy, never to an SSH server, and not encrypted. The credential's host list must include the proxy host; its login is used when Proxy user is empty."
+                    }),
+            )
     }
 
     /// A small toggle chip (serial line settings, ports, presets).
@@ -1582,6 +1819,55 @@ impl SessionEditor {
                     cx,
                 ));
         }
+        // PROTO-003: where this RDP session opens. "Settings" follows "Open RDP sessions in a tab".
+        let open_in = rdp.then(|| {
+            let chip = |key: &'static str,
+                        label: &'static str,
+                        value: Option<bool>,
+                        on: bool,
+                        cx: &mut Context<Self>| {
+                Self::chip(SharedString::from(key), label.to_string(), on, cx).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.embed = value;
+                        cx.notify();
+                    }),
+                )
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(Self::label("Open in"))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_1()
+                        .child(chip("embed-auto", "As in Settings", None, self.embed.is_none(), cx))
+                        .child(chip(
+                            "embed-tab",
+                            "MyXterm tab (experimental)",
+                            Some(true),
+                            self.embed == Some(true),
+                            cx,
+                        ))
+                        .child(chip(
+                            "embed-system",
+                            "System client",
+                            Some(false),
+                            self.embed == Some(false),
+                            cx,
+                        )),
+                )
+                .child(Self::checkbox(
+                    "o-tls-only",
+                    self.tls_without_nla,
+                    "In a tab: allow TLS without NLA (insecure)",
+                    Some("for servers without Network Level Authentication; the remote logon screen asks for the password, MyXterm sends none"),
+                    |t| t.tls_without_nla = !t.tls_without_nla,
+                    cx,
+                ))
+        });
         let client = match (crate::remote_desktop::Os::current(), rdp) {
             (crate::remote_desktop::Os::Mac, true) => {
                 "Opens in Microsoft's Windows App (or FreeRDP from Homebrew). It asks for the password; MyXterm never stores or passes one."
@@ -1626,6 +1912,7 @@ impl SessionEditor {
                     ),
             )
             .when(rdp, |d| d.child(checks))
+            .children(open_in)
             .child(
                 div()
                     .text_size(px(size::UI_SECONDARY))
@@ -1828,7 +2115,7 @@ impl Render for SessionEditor {
                         ),
                 ),
         };
-        let picker = matches!(self.kind, Kind::Ssh | Kind::Telnet | Kind::Serial)
+        let picker = matches!(self.kind, Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Serial)
             .then(|| self.credential_picker(cx));
         let basic = div()
             .flex()
@@ -1965,6 +2252,7 @@ impl Render for SessionEditor {
                     // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
                     .w(px(680.0))
                     .max_w(gpui::relative(0.94))
+                    .max_h(gpui::relative(0.94))
                     .bg(c(if theme::theme() == theme::Theme::Light {
                         color::SURFACE
                     } else {
@@ -1982,6 +2270,7 @@ impl Render for SessionEditor {
                     // Header
                     .child(
                         div()
+                            .flex_none()
                             .px_5()
                             .pt_4()
                             .pb_3()
@@ -2017,45 +2306,57 @@ impl Render for SessionEditor {
                                     .child(icon("close", 14.0, color::TEXT_TERTIARY)),
                             ),
                     )
-                    // Session type row
+                    // Everything between the header and the footer scrolls, so Save and Cancel stay visible
+                    // on a short window (owner finding: the buttons were cut off until the window was resized).
                     .child(
                         div()
-                            .mx_5()
-                            .p(px(2.0))
-                            .rounded(px(size::R_LG))
-                            .bg(c(if theme::theme() == theme::Theme::Light {
-                                color::HOVER
-                            } else {
-                                color::APP
-                            }))
-                            .flex()
-                            .gap(px(2.0))
-                            .children(KINDS.map(|k| self.type_tile(k, cx))),
-                    )
-                    .child(
-                        div()
-                            .mx_5()
-                            .mt(px(6.0))
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(kind_blurb(self.kind)),
-                    )
-                    // Basic settings: no inner panel (DES-007 §5.9), just the fields.
-                    .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
-                    // Settings pages
-                    .child(
-                        div()
-                            .px_5()
-                            .pt_3()
-                            .min_h(px(200.0))
+                            .id("ed-body")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
                             .flex()
                             .flex_col()
-                            .child(tabs)
-                            .child(self.page_body(cx)),
+                            // Session type row
+                            .child(
+                                div()
+                                    .mx_5()
+                                    .p(px(2.0))
+                                    .rounded(px(size::R_LG))
+                                    .bg(c(if theme::theme() == theme::Theme::Light {
+                                        color::HOVER
+                                    } else {
+                                        color::APP
+                                    }))
+                                    .flex()
+                                    .gap(px(2.0))
+                                    .children(KINDS.map(|k| self.type_tile(k, cx))),
+                            )
+                            .child(
+                                div()
+                                    .mx_5()
+                                    .mt(px(6.0))
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(kind_blurb(self.kind)),
+                            )
+                            // Basic settings: no inner panel (DES-007 §5.9), just the fields.
+                            .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
+                            // Settings pages
+                            .child(
+                                div()
+                                    .px_5()
+                                    .pt_3()
+                                    .min_h(px(200.0))
+                                    .flex()
+                                    .flex_col()
+                                    .child(tabs)
+                                    .child(self.page_body(cx)),
+                            ),
                     )
                     // Footer: preview / error, actions
                     .child(
                         div()
+                            .flex_none()
                             .mt_3()
                             .px_5()
                             .py_3()
@@ -2182,6 +2483,28 @@ mod tests {
             risky_changes(&old, &new, false).is_empty(),
             "non-PROD sessions edit freely"
         );
+    }
+
+    #[test]
+    fn prod_proxy_changes_need_confirmation() {
+        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.ssh.proxy = Some(Proxy {
+            kind: ProxyKind::Socks5,
+            host: "proxy.corp".into(),
+            port: 1080,
+            username: None,
+            credential: None,
+        });
+        assert_eq!(
+            risky_changes(&old, &new, false),
+            vec!["proxy: (none) → socks5 proxy.corp:1080".to_string()]
+        );
+        new.ssh.proxy = None;
+        new.ssh.proxy_command = vec!["aws".into(), "ssm".into(), "start-session".into()];
+        let r = risky_changes(&old, &new, false);
+        assert_eq!(r, vec!["proxy: (none) → aws ssm start-session".to_string()]);
     }
 
     #[test]

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Free SSH and SFTP client for Linux | MyXterm</title>
   <meta data-i18n="fact" name="description" content="MyXterm is a free, open-source SSH and SFTP client for Linux: .deb for Ubuntu and Debian, .rpm for Fedora, AppImage. Wayland or X11, Vulkan. Pre-alpha.">
   <meta name="color-scheme" content="dark light">
@@ -14,7 +16,12 @@
   <link rel="canonical" href="https://myxterm.org/download-linux">
   <!-- i18n:alternates:begin -->
   <link rel="alternate" hreflang="en" href="https://myxterm.org/download-linux">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download-linux">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download-linux">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download-linux">
   <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download-linux">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download-linux">
   <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download-linux">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
@@ -46,13 +53,14 @@
           <li><a href="/docs/">Docs</a></li>
           <li><a href="/mobaxterm-alternative">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/download-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download-linux" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/download-linux" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download" aria-current="true">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -105,7 +113,7 @@
             <tr><td><code>myxterm_&lt;ver&gt;_amd64.deb</code></td><td>Debian, Ubuntu, Linux Mint, Pop!_OS and other Debian-based systems</td><td>Installs <code>/usr/bin/myxterm</code> and a menu entry; apt installs the dependencies.</td></tr>
             <tr><td><code>myxterm-&lt;ver&gt;-1.x86_64.rpm</code></td><td>Fedora, RHEL and compatible, openSUSE</td><td>Same files as the .deb; dnf or zypper installs the dependencies.</td></tr>
             <tr><td><code>MyXterm-&lt;ver&gt;-x86_64.AppImage</code></td><td>Any distribution</td><td>One file, nothing installed. Uses the system's graphics, input and font libraries. No menu entry.</td></tr>
-            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Any distribution, or a tools folder</td><td>The <code>myxterm</code> binary, licence files and an <code>UNSIGNED.txt</code> note. No menu entry.</td></tr>
+            <tr><td><code>myxterm-linux-x86_64-&lt;tag&gt;.tar.gz</code></td><td>Any distribution, or a tools folder</td><td>Portable: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. The <code>myxterm</code> binary, a <code>MyXterm.portable</code> marker, licence files and an <code>UNSIGNED.txt</code> note. No menu entry.</td></tr>
           </tbody>
         </table>
       </div>
@@ -126,6 +134,7 @@
 <pre><code>tar -xzf myxterm-linux-x86_64-&lt;tag&gt;.tar.gz
 cd myxterm-linux-x86_64-&lt;tag&gt;
 ./myxterm</code></pre>
+      <p>The .tar.gz is portable: sessions, settings, tunnels, logs and trusted SSH hosts are kept in a <code>data</code> folder next to <code>myxterm</code>, not in <code>~/.config</code>. Delete <code>MyXterm.portable</code> to use <code>~/.config/myxterm</code> instead. Saved passwords stay in this computer's Secret Service.</p>
       <p>Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>.</p>
 
       <h2 id="first-run">First run</h2>
@@ -136,7 +145,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="data">Where settings and data live</h2>
       <ul data-i18n="fact">
-        <li><strong>Sessions, settings, tunnels and session logs:</strong> <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).</li>
+        <li><strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to the program for the .tar.gz; otherwise <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).</li>
         <li><strong>Passwords and other secrets:</strong> the Secret Service over D-Bus, in its default collection, labelled <code>MyXterm credential &lt;id&gt;</code> with the attribute <code>application</code> = <code>org.myxterm.MyXterm</code>. Labels never contain host or user names. With no Secret Service (a headless box, no session bus), MyXterm says so and does not save the secret; it never falls back to a file.</li>
       </ul>
 
@@ -222,7 +231,7 @@ cargo run --release -p myxterm-desktop</code></pre>
             <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
             <li><a href="/news">News</a></li>
-            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -241,12 +250,12 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Language">
           <h2 class="footer-h">Language</h2>
-          <ul><li><a href="/download-linux" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></li></ul>
+          <ul><li><a href="/download-linux" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/download-linux" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download-linux" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download-linux" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download-linux" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/download-linux" hreflang="uk" lang="uk">Українська</a></li></ul>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
     </div>

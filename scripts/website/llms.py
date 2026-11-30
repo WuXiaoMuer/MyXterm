@@ -41,6 +41,7 @@ INDEX = [
         ("download-macos.html", "MyXterm for macOS"),
         ("download-linux.html", "MyXterm for Linux"),
         ("faq.html", "FAQ"),
+        ("roadmap.html", "Roadmap: done, in review, next, later"),
         ("mobaxterm-alternative.html", "MobaXterm alternative: comparison"),
         ("termius-securecrt-alternative.html", "Termius, SecureCRT, Royal TS, PuTTY and Tabby compared"),
         ("alternatives.html", "Alternatives: MyXterm next to other SSH clients and connection managers"),
@@ -348,7 +349,7 @@ def language_line():
     langs = i18n.indexable_languages(SITE)
     if not langs:
         return "Language: these files and the pages they describe are in English."
-    links = ", ".join(f"{name} ({BASE}{code}/)" for code, name in langs)
+    links = ", ".join(f"{name} ({BASE}{i18n.folder_of(code)}/)" for code, name in langs)
     return f"Language: these files are in English and cover the English pages only. Translated pages: {links}."
 
 

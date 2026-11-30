@@ -349,6 +349,15 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenNetTools
         ),
+        // AUTO-002: opens the tab with the sidebar selection; nothing runs from here.
+        c!(
+            "a-run-on",
+            "Tools",
+            "server",
+            "Run command on hosts…",
+            "",
+            RunOnHosts
+        ),
         c!(
             "a-settings",
             "Tools",
@@ -365,6 +374,22 @@ pub fn commands() -> Vec<Cmd> {
             "Open in Commander",
             "",
             OpenCommander
+        ),
+        c!(
+            "a-updates",
+            "Help",
+            "arrow-down",
+            "Updates…",
+            "",
+            OpenUpdates
+        ),
+        c!(
+            "a-check-updates",
+            "Help",
+            "refresh",
+            "Check for updates",
+            "",
+            CheckForUpdates
         ),
         c!("a-about", "Help", "info", "About MyXterm", "", OpenAbout),
     ]
@@ -465,6 +490,48 @@ pub const MAX_ROWS: usize = 50;
 const SELF_COMMANDS: [&str; 2] = ["a-palette", "a-connect"];
 
 /// Text the palette offers to connect to: `user@host`, `ssh …` or `ssh://…`.
+/// `rdp://[user@]host[:port]` or `vnc://host[:port]` typed in the Connect box: an unsaved RDP/VNC session
+/// (lab finding 2026-11-29: the box took only SSH). IPv6 hosts in brackets. `None` for anything else.
+pub fn desktop_entry(query: &str) -> Option<myxterm_sessions::Entry> {
+    use myxterm_sessions::Kind;
+    let q = query.trim();
+    let (kind, rest) = match q.strip_prefix("rdp://") {
+        Some(r) => (Kind::Rdp, r),
+        None => (Kind::Vnc, q.strip_prefix("vnc://")?),
+    };
+    let rest = rest.trim_end_matches('/');
+    let (user, hostport) = match rest.rsplit_once('@') {
+        Some((u, h)) if kind == Kind::Rdp && !u.is_empty() => (Some(u), h),
+        Some(_) => return None,
+        None => (None, rest),
+    };
+    let (host, port) = if let Some(v6) = hostport.strip_prefix('[') {
+        let (h, tail) = v6.split_once(']')?;
+        let port = match tail.strip_prefix(':') {
+            Some(p) => Some(p.parse::<u16>().ok().filter(|p| *p != 0)?),
+            None if tail.is_empty() => None,
+            None => return None,
+        };
+        (h, port)
+    } else {
+        match hostport.rsplit_once(':') {
+            Some((h, p)) => (h, Some(p.parse::<u16>().ok().filter(|p| *p != 0)?)),
+            None => (hostport, None),
+        }
+    };
+    let host_ok = !host.is_empty()
+        && host.len() <= 253
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'));
+    if !host_ok || user.is_some_and(|u| u.chars().any(|c| c.is_control() || c == ' ')) {
+        return None;
+    }
+    let mut e = myxterm_sessions::entry(host, host, user, port);
+    e.kind = kind;
+    Some(e)
+}
+
 pub fn looks_like_connect(query: &str) -> bool {
     let q = query.trim();
     q.contains('@') || q.starts_with("ssh ") || q.starts_with("ssh://")
@@ -550,7 +617,9 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
     scored.sort_by_key(|a| std::cmp::Reverse(a.0));
     let mut total = scored.len();
     let mut out: Vec<Item> = scored.into_iter().take(MAX_ROWS).map(|(_, i)| i).collect();
-    if looks_like_connect(query) && crate::connect::parse(query).is_ok() {
+    if desktop_entry(query).is_some()
+        || (looks_like_connect(query) && crate::connect::parse(query).is_ok())
+    {
         out.insert(0, Item::Connect(query.trim().to_string()));
         total += 1;
     }
@@ -650,6 +719,41 @@ mod tests {
                 Item::Connect(t) => format!("connect:{t}"),
             })
             .collect()
+    }
+
+    #[test]
+    fn rdp_and_vnc_addresses_parse_strictly() {
+        use myxterm_sessions::Kind;
+        let e = desktop_entry("rdp://LAB\\admin@win.example.test:3390").unwrap();
+        assert_eq!(
+            (e.kind, e.host.as_str(), e.user.as_deref(), e.port),
+            (
+                Kind::Rdp,
+                "win.example.test",
+                Some("LAB\\admin"),
+                Some(3390)
+            )
+        );
+        let e = desktop_entry(" vnc://[2001:db8::7]:5901/ ").unwrap();
+        assert_eq!(
+            (e.kind, e.host.as_str(), e.port),
+            (Kind::Vnc, "2001:db8::7", Some(5901))
+        );
+        assert_eq!(desktop_entry("rdp://192.0.2.5").unwrap().port, None);
+        for bad in [
+            "rdp://",
+            "rdp://host:0",
+            "rdp://host:99999",
+            "rdp://host:abc",
+            "vnc://user@host",
+            "rdp://ho st",
+            "rdp://host;rm",
+            "rdp://[2001:db8::7",
+            "ssh://host",
+            "rdp://@host",
+        ] {
+            assert!(desktop_entry(bad).is_none(), "{bad}");
+        }
     }
 
     #[test]
@@ -810,6 +914,15 @@ mod tests {
         // Not a destination: no connect row.
         let (got, _) = items("split", &src);
         assert!(!got.iter().any(|i| matches!(i, Item::Connect(_))));
+        // RDP and VNC addresses get a connect row too.
+        for q in [
+            "rdp://192.0.2.5",
+            "rdp://LAB\\admin@win.example.test:3390",
+            "vnc://[2001:db8::7]:5901",
+        ] {
+            let (got, _) = items(q, &src);
+            assert_eq!(got.first(), Some(&Item::Connect(q.to_string())), "{q}");
+        }
     }
 
     #[test]

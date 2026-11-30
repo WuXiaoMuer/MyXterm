@@ -73,10 +73,30 @@ TEMPLATES = {
     "termius-securecrt-alternative": ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
     "ssh-client-mac-linux": ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
     "faq": ("faq", "faq.html"),
+    "roadmap": ("roadmap", "roadmap.html"),
     "privacy": ("privacy", "privacy.html"),
     "alternatives": ("alternatives", "alternatives.html"),
+    "putty-alternative": ("putty-alternative", "putty-alternative.html"),
+    "termius-alternative": ("termius-alternative", "termius-alternative.html"),
+    "securecrt-alternative": ("securecrt-alternative", "securecrt-alternative.html"),
+    "xshell-alternative": ("xshell-alternative", "xshell-alternative.html"),
+    "royal-ts-alternative": ("royal-ts-alternative", "royal-ts-alternative.html"),
+    "remote-desktop-manager-alternative": ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
+    "tabby-alternative": ("tabby-alternative", "tabby-alternative.html"),
+    "news": ("news", "news.html"),
+    "releases": ("releases", "releases.html"),
+    "docs/index": ("docs/", "docs/index.html"),
+    "docs/getting-started": ("docs/getting-started", "docs/getting-started.html"),
+    "docs/features": ("docs/features", "docs/features.html"),
+    "docs/roadmap": ("docs/roadmap", "docs/roadmap.html"),
+    "docs/security": ("docs/security", "docs/security.html"),
+    "docs/contributing": ("docs/contributing", "docs/contributing.html"),
+    "docs/changelog": ("docs/changelog", "docs/changelog.html"),
     "404": (None, "404.html"),
 }
+# Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py
+# then fills its posts block, so `check` here leaves them to `news.py check`.
+NEWS_OWNED = ("news.html", "news.xml", "news/")
 SCRIPTS = ["assets/releases.js", "assets/os.js", "assets/analytics.js"]  # UI string tables (i18n:strings markers)
 EN = {"code": "en", "name": "English", "og_locale": "en_US", "strings": {"language_label": "Language"}}
 
@@ -88,7 +108,7 @@ LANG_CODE = re.compile(r"^[a-z]{2,3}(?:-[A-Z]{2})?$")
 INLINE = {"a", "abbr", "b", "bdi", "bdo", "button", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q", "s", "samp",
           "small", "span", "strong", "sub", "sup", "time", "u", "var", "br", "img", "svg", "wbr"}
 ATOMIC_TEXT = {"code", "kbd", "samp"}         # text kept exactly
-ATOMIC_VOID = {"svg", "img", "br", "wbr", "time"}  # copied from English; <time> text becomes a localized date
+ATOMIC_VOID = {"svg", "img", "br", "wbr", "time", "data"}  # copied from English; <time> becomes a localized date
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 SKIP = {"script", "style", "pre", "template", "svg", "textarea"}
 SIG_ATTRS = ("href", "class", "datetime")
@@ -107,8 +127,12 @@ PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
 BANNED_RU = re.compile(r"\b(?:ИИ|нейросет\w*|машинн\w+ перевод\w*|автоматическ\w+ перевод\w*)", re.I)
 
 
+FEATURE_ID = re.compile(r"\b[A-Z]{2,6}-\d{3}\b")  # e.g. AI-001: an identifier, not a description
+
+
 def banned_match(text):
     from news import BANNED  # news.py imports this module, so not at the top
+    text = FEATURE_ID.sub(" ", text)
     return BANNED.search(text) or BANNED_RU.search(text)
 
 
@@ -533,6 +557,10 @@ class Language:
         return self.config.get("name", self.code)
 
     @property
+    def folder(self):
+        return folder_of(self.code)
+
+    @property
     def indexable(self):
         return bool(self.config.get("indexable", False))
 
@@ -545,6 +573,11 @@ class Language:
         for k, v in vars.items():
             value = value.replace("{" + k + "}", v)
         return value
+
+
+def folder_of(code):
+    """URL folder and directory of a language: the code in lower case (pt-BR is served under /pt-br/)."""
+    return code.lower()
 
 
 def load_language(path):
@@ -643,12 +676,16 @@ def fresh(entry):
 class Source:
     """All template pages and script strings, read once."""
 
-    def __init__(self, site=None):
+    def __init__(self, site=None, overrides=None):
+        """overrides: {path: text} for templates whose new version is not on disk yet (news.py's news.html)."""
         self.site = site or SITE
+        overrides = overrides or {}
         self.templates = {}
         for pid, (_, file) in TEMPLATES.items():
             path = self.site / file
-            if path.exists():
+            if path in overrides:
+                self.templates[pid] = Template(pid, overrides[path], f"website/{file}")
+            elif path.exists():
                 self.templates[pid] = Template(pid, path.read_text(encoding="utf-8"), f"website/{file}")
         self.strings = {}  # script key -> canonical English
         for rel in SCRIPTS:
@@ -745,9 +782,11 @@ class Ctx:
             return href, False
         path, sep, frag = href.partition("#")
         path_q, qsep, query = path.partition("?")
+        if path_q == "/news.xml" and "news" in self.rendered.get(self.lang.code, set()):
+            return f"/{self.lang.folder}/news.xml" + (sep + frag), False
         pid = self.page_of(path_q)
         if pid and pid in self.rendered.get(self.lang.code, set()):
-            new = f"/{self.lang.code}{path_q}" if path_q != "/" else f"/{self.lang.code}/"
+            new = f"/{self.lang.folder}{path_q}" if path_q != "/" else f"/{self.lang.folder}/"
             return new + (qsep + query) + (sep + frag), False
         if path_q.startswith("/assets/") or not self.is_html_page(path_q):
             return href, False
@@ -949,7 +988,8 @@ class PageRender:
     def check_terms(self, seg, tgt):
         errs = []
         for term in self.lang.config.get("keep", []):
-            if term in plain(seg.canon) and term not in plain(tgt):
+            # German compounds hyphenate names ("Royal-TS-Alternative"): that still keeps the name
+            if term in plain(seg.canon) and term not in plain(tgt) and term not in plain(tgt).replace("-", " "):
                 errs.append(f"keeps no {term!r} (protected term)")
         for pattern in self.lang.config.get("banned", []):
             if re.search(pattern, plain(tgt), re.I):
@@ -991,7 +1031,7 @@ class PageRender:
         code = code or self.lang.code
         if path is None:
             return None
-        return BASE + (f"{code}/" if code != "en" else "") + path
+        return BASE + (f"{folder_of(code)}/" if code != "en" else "") + path
 
 
 def cluster(page_id, langs, rendered):
@@ -1002,7 +1042,7 @@ def cluster(page_id, langs, rendered):
     members = [("en", BASE + path)]
     for lang in sorted(langs, key=lambda l: l.code):
         if lang.indexable and page_id in rendered.get(lang.code, set()):
-            members.append((lang.code, BASE + f"{lang.code}/" + path))
+            members.append((lang.code, BASE + f"{lang.folder}/" + path))
     if len(members) == 1:
         return []
     return members + [("x-default", BASE + path)]
@@ -1021,14 +1061,23 @@ def switcher_items(page_id, current, langs, rendered):
         if page_id not in rendered.get(lang.code, set()):
             continue
         if lang.indexable or lang.code == current:
-            items.append((lang.code, lang.name, f"/{lang.code}/" + (TEMPLATES[page_id][0] or "")))
+            items.append((lang.code, lang.name, f"/{lang.folder}/" + (TEMPLATES[page_id][0] or "")))
     return items if len(items) > 1 else []
 
 
-def header_switch(items, current):
+def header_switch(items, current, label=None):
+    """The header's language menu: one <details> whatever the number of languages, so the header fits at 375 px.
+    The summary shows the current language (its code on phones); the list has every other language."""
+    if not items:
+        return ""
+    names = {c: n for c, n, _ in items}
+    label = label or EN["strings"]["language_label"]
     links = [f'<a class="lang-link" href="{esc_attr(h)}" hreflang="{c}" lang="{c}">{esc_text(n)}</a>'
              for c, n, h in items if c != current]
-    return "".join(links)
+    return (f'<details class="lang-menu"><summary aria-label="{esc_attr(label)}: {esc_attr(names.get(current, current))}">'
+            f'<span class="lang-name" lang="{current}">{esc_text(names.get(current, current))}</span>'
+            f'<span class="lang-code" aria-hidden="true">{esc_text(current.upper())}</span></summary>'
+            f'<nav aria-label="{esc_attr(label)}">{"".join(links)}</nav></details>')
 
 
 def footer_switch(items, current, label, credits=""):
@@ -1044,14 +1093,26 @@ def footer_switch(items, current, label, credits=""):
             f'          <ul>{"".join(lis)}</ul>{extra}\n        </nav>\n      ')
 
 
+def approved(lang):
+    """[language] approved_by = { name, url, date }: the site owner approved publishing this language. It is not a
+    native review and the pages never present it as one."""
+    a = lang.config.get("approved_by")
+    return isinstance(a, dict) and bool(a.get("name")) and bool(a.get("date"))
+
+
 def credits_html(lang):
+    """The credits line says only what is true: reviewed by named native reviewers, or not yet reviewed."""
     reviewers = lang.config.get("reviewers", [])
     if not reviewers:
-        text = lang.s("credits_pending")
-        link_text = lang.s("credits_link")
+        if approved(lang):
+            text, link_text = lang.s("credits_unreviewed"), lang.s("credits_help")
+            href = (f"/{lang.folder}/docs/contributing#translations" if "docs/contributing" in lang.pages
+                    else "/docs/contributing#translations")
+        else:
+            text, link_text, href = lang.s("credits_pending"), lang.s("credits_link"), ISSUES
         if not text:
             return ""
-        return esc_text(text) + (f' <a href="{ISSUES}">{esc_text(link_text)}</a>' if link_text else "")
+        return esc_text(text) + (f' <a href="{href}">{esc_text(link_text)}</a>' if link_text else "")
     names = []
     for r in reviewers:
         name, url = (r.get("name", ""), r.get("url", "")) if isinstance(r, dict) else (str(r), "")
@@ -1105,6 +1166,12 @@ def render_page(template, ctx, langs, share):
             continue
         if n.tag == "html":
             edits.append((n.start, n.start_end, rewrite_tag(n.raw, {"lang": lang.code})))
+        elif n.tag == "link" and n.get("rel") == "alternate" and n.get("type") == "application/atom+xml":
+            new, _ = ctx.href(n.get("href") or "")
+            changes = {"href": esc_attr(new)}
+            if (n.start, "title") in pr.attr_tr and pr.attr_tr[(n.start, "title")] is not None:
+                changes["title"] = esc_attr(pr.attr_tr[(n.start, "title")])
+            edits.append((n.start, n.start_end, rewrite_tag(n.raw, changes)))
         elif n.tag == "link" and n.get("rel") == "canonical" and url:
             edits.append((n.start, n.start_end, rewrite_tag(n.raw, {"href": esc_attr(url)})))
         elif n.tag == "meta" and n.get("property") == "og:url" and url:
@@ -1169,7 +1236,7 @@ def render_page(template, ctx, langs, share):
     items = switcher_items(template.id, lang.code, langs, ctx.rendered)
     blocks = {
         "alternates": alternates_html(cluster(template.id, langs, ctx.rendered)) if lang.indexable else "",
-        "lang-header": header_switch(items, lang.code),
+        "lang-header": header_switch(items, lang.code, lang.s("language_label") or None),
         "lang-footer": footer_switch(items, lang.code, lang.s("language_label") or EN["strings"]["language_label"],
                                      credits_html(lang)),
     }
@@ -1264,9 +1331,9 @@ class Plan:
     outputs: dict        # code -> set of files that belong under website/<code>/
 
 
-def make_plan(site=None, catalogs=None):
+def make_plan(site=None, catalogs=None, overrides=None):
     site = site or SITE
-    source = Source(site)
+    source = Source(site, overrides)
     langs = languages(catalogs or (site / "i18n"))
     files, rendered, dropped, shares, problems, stale_facts, outputs = {}, {}, {}, {}, [], [], {}
     # pass 1: what each language can serve
@@ -1283,8 +1350,9 @@ def make_plan(site=None, catalogs=None):
             else:
                 rendered[lang.code].add(pid)
                 stale_facts += [(lang.code, pid, s.key) for s in facts]
-        if lang.indexable and not lang.config.get("reviewers"):
-            problems.append(f"{lang.code}: indexable = true needs at least one reviewer in [language] reviewers")
+        if lang.indexable and not lang.config.get("reviewers") and not approved(lang):
+            problems.append(f"{lang.code}: indexable = true needs a native reviewer ([language] reviewers) or the "
+                            f"site owner's approval ([language] approved_by = {{ name, url, date }})")
     # pass 2: render
     for lang in langs:
         ctx = Ctx(lang, rendered, source, problems)
@@ -1293,7 +1361,7 @@ def make_plan(site=None, catalogs=None):
             if pid not in rendered[lang.code]:
                 continue
             file = TEMPLATES[pid][1]
-            out = site / lang.code / file
+            out = site / lang.folder / file
             files[out] = render_page(source.templates[pid], ctx, langs, shares[lang.code][pid])
             outputs[lang.code].add(out)
     # English pages: language blocks
@@ -1326,7 +1394,7 @@ def redirects(langs, dropped):
             path = TEMPLATES[pid][0]
             if path is None:
                 continue
-            lines.append(f"/{lang.code}/{path} /{path} 302" if path else f"/{lang.code}/ / 302")
+            lines.append(f"/{lang.folder}/{path} /{path} 302" if path else f"/{lang.folder}/ / 302")
     return "\n".join(lines) + "\n"
 
 
@@ -1340,7 +1408,7 @@ def sitemap_entries(site=None, plan=None):
         for pid in sorted(plan.rendered[lang.code], key=list(TEMPLATES).index):
             path = TEMPLATES[pid][0]
             if path is not None:
-                out.setdefault(path, []).append(f"{lang.code}/{path}")
+                out.setdefault(path, []).append(f"{lang.folder}/{path}")
     return out
 
 
@@ -1353,10 +1421,15 @@ def extra_files(plan, site=None):
     site = site or SITE
     extra = []
     for lang in plan.langs:
-        d = site / lang.code
+        d = site / lang.folder
         if d.exists():
-            extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in plan.outputs[lang.code]]
+            extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in plan.outputs[lang.code]
+                      and not news_owned(p.relative_to(d).as_posix())]
     return extra
+
+
+def news_owned(rel):
+    return any(rel == o or (o.endswith("/") and rel.startswith(o)) for o in NEWS_OWNED if o != "news.html")
 
 
 # ---------------------------------------------------------------- verifying the output
@@ -1391,13 +1464,14 @@ def verify_output(plan, site=None):
     site = site or SITE
     problems = []
     clusters = {}
+    by_folder = {l.folder: l.code for l in plan.langs}
     for path, text in plan.files.items():
         if path.suffix != ".html":
             continue
         rel = path.relative_to(site).as_posix()
         h = heads(text)
         parts = rel.split("/")
-        code = parts[0] if len(parts) > 1 and parts[0] in plan.rendered else "en"
+        code = by_folder.get(parts[0], "en") if len(parts) > 1 else "en"
         file = "/".join(parts[1:]) if code != "en" else rel
         pid = next((p for p, (_, f) in TEMPLATES.items() if f == file), None)
         if pid is None:
@@ -1406,7 +1480,7 @@ def verify_output(plan, site=None):
             problems.append(f"{rel}: <html lang={h.lang!r}>, expected {code!r}")
         url_path = TEMPLATES[pid][0]
         if url_path is not None:
-            want = BASE + (f"{code}/" if code != "en" else "") + url_path
+            want = BASE + (f"{folder_of(code)}/" if code != "en" else "") + url_path
             if h.canonical != want:
                 problems.append(f"{rel}: canonical {h.canonical!r}, expected {want!r}")
         if h.alternates:
@@ -1422,11 +1496,18 @@ def verify_output(plan, site=None):
                 problems.append(f"{rel}: hreflang for itself differs from its canonical")
             clusters[(pid, code)] = tuple(sorted(h.alternates))
         if code != "en":
-            if h.robots != "noindex" and not next(l for l in plan.langs if l.code == code).indexable:
+            lang = next(l for l in plan.langs if l.code == code)
+            if lang.indexable and 'class="en-mark"' in text:
+                english = sorted(set(re.findall(r'<a href="([^"]+)"[^>]*hreflang="en"[^>]*>[^<]*&nbsp;<span class="en-mark">', text)))
+                problems.append(f"{rel}: an indexable language links to English-only pages: {', '.join(english)}")
+            if h.robots != "noindex" and not lang.indexable:
                 problems.append(f"{rel}: not indexable but no robots noindex")
             for href in h.links:
-                if href.startswith(f"/{code}/") or href == f"/{code}":
-                    target = href.split("#")[0].split("?")[0][len(code) + 1:]
+                folder = folder_of(code)
+                if href.startswith(f"/{folder}/") or href == f"/{folder}":
+                    target = href.split("#")[0].split("?")[0][len(folder) + 1:]
+                    if (target == "/news.xml" or target.startswith("/news/")) and "news" in plan.rendered[code]:
+                        continue  # written by news.py
                     tid = next((p for p, (u, _) in TEMPLATES.items() if u is not None and "/" + u == target), None)
                     if tid is None or tid not in plan.rendered[code]:
                         problems.append(f"{rel}: links to {href}, which is not generated")
@@ -1471,9 +1552,9 @@ def cmd_extract(today, site=None):
     return changed
 
 
-def plan_files(site=None):
+def plan_files(site=None, overrides=None):
     """For news.py: the planned files, raising on a stale fact segment of a served page."""
-    plan = make_plan(site)
+    plan = make_plan(site, overrides=overrides)
     if plan.stale_facts:
         raise I18nError(stale_fact_message(plan.stale_facts))
     return plan
@@ -1523,6 +1604,9 @@ def check_problems(today, site=None):
         problems.append(stale_fact_message(plan.stale_facts))
     problems += stale_problems(plan.langs, today)
     for path, text in plan.files.items():
+        rel = path.relative_to(site).as_posix()
+        if rel.split("/", 1)[0] in {folder_of(c) for c in plan.rendered} and rel.split("/", 1)[-1] == "news.html":
+            continue  # news.py adds the posts block: `news.py check` compares this file
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             problems.append(f"{path.relative_to(site.parent)} is out of date; run python3 scripts/website/news.py build")
     for p in extra_files(plan, site):

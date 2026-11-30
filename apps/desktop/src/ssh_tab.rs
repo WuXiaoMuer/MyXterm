@@ -21,6 +21,12 @@ fn rejected() -> &'static Mutex<HashSet<String>> {
     R.get_or_init(Mutex::default)
 }
 
+/// A server refused the secret of `id`: it is not released again in this app run until it is rotated (no
+/// automatic retry with a rejected secret).
+pub fn mark_rejected(id: &str) {
+    AppVault.mark_rejected(id);
+}
+
 /// The user rotated or replaced the secret of `id`: it may be released again (also to keyboard-interactive).
 pub fn clear_rejected(id: &str) {
     rejected()
@@ -95,6 +101,49 @@ impl Vault for AppVault {
     fn store_name(&self) -> String {
         crate::credentials_view::store_name().to_string()
     }
+}
+
+/// The saved session's credential for an RDP tab: (id, label, its user name). No secret is read here. Credentials
+/// whose secret lives in a password manager are not offered (not fetched at sign-in yet, VAULT_102_R1).
+pub fn credential_label(entry: &Entry) -> Option<(String, String, Option<String>)> {
+    let plan = plan_for(entry)?;
+    if plan.external.is_some() {
+        return None;
+    }
+    Some((plan.id, plan.label, plan.username))
+}
+
+/// Releases a stored credential's secret for `host` (scope, rejected marks and presence rules as for SSH). The
+/// caller moves the secret into exactly one connection request and drops it.
+pub fn release_for_host(id: &str, host: &str) -> Result<myxterm_vault::Release, String> {
+    AppVault.release(id, host).map_err(|e| e.to_string())
+}
+
+/// Whether a credential's host list actually restricts where it may go: a list of only wildcards (`*`, `**`) is the
+/// same as "any host" (SSH_PROXIES_R2 N1).
+fn restricts_hosts(hosts: &[String]) -> bool {
+    hosts.iter().any(|h| {
+        let h = h.trim();
+        !h.is_empty() && !h.chars().all(|c| c == '*')
+    })
+}
+
+/// A proxy's stored credential, read before connecting (no secret): its plan and whether its host scope is set.
+fn proxy_credential(id: &str) -> Option<myxterm_sshterm::ProxyCredential> {
+    let store = crate::credentials_view::open_store().ok()?;
+    let row = store.get(id)?.clone();
+    let details = store.details(id).ok()?;
+    Some(myxterm_sshterm::ProxyCredential {
+        scoped: restricts_hosts(&details.hosts),
+        password: row.kind == myxterm_vault::Kind::Password,
+        plan: CredentialPlan {
+            id: row.id,
+            label: row.label,
+            username: details.username.clone(),
+            require_presence: row.require_presence,
+            external: row.provider.or_else(|| details.source.map(|s| s.kind())),
+        },
+    })
 }
 
 /// The saved session's credential, read before connecting: index row plus the user name and source kind from the
@@ -239,10 +288,20 @@ pub fn prepare(
         // The credential's login name, decided before connecting (VAULT_SESSION_EDITOR_R1 §3.3).
         target.user = plan.as_ref().and_then(|p| p.username.clone());
     }
-    let t = target.builtin(connect::local_user().as_deref())?;
+    let mut t = target.builtin(connect::local_user().as_deref())?;
     let vault: Arc<dyn Vault> = Arc::new(AppVault);
     let plan = sign_in(&t, entry, plan, sessions, is_prod(entry));
     let (broker, requests) = UiBroker::with_sign_in(&t, plan, Some(vault));
+    // Proxy sign-in with a stored credential goes through the broker's gates (SSH_PROXIES_R1 B6); any refusal stops
+    // the connection here, before anything is sent.
+    if let Some(p) = &target.options.proxy
+        && let Some(id) = p.credential.as_deref()
+        && let Some(myxterm_ssh::Proxy::Server(server)) = t.proxy.as_mut()
+    {
+        let cred = proxy_credential(id).ok_or("the proxy's credential no longer exists")?;
+        let auth = broker.proxy_auth(cred, p.username.as_deref(), server)?;
+        server.auth = Some(auth);
+    }
     if target.options.compression {
         broker.note(
             NoteLevel::Info,
@@ -315,5 +374,15 @@ mod tests {
         let s = sign_in(&t, None, None, &[], true);
         assert!(s.remember.is_empty());
         assert!(s.prod);
+    }
+
+    #[test]
+    fn only_real_host_lists_count_as_a_scope() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(!super::restricts_hosts(&v(&[])));
+        assert!(!super::restricts_hosts(&v(&["*"])));
+        assert!(!super::restricts_hosts(&v(&[" ** ", ""])));
+        assert!(super::restricts_hosts(&v(&["proxy.lab"])));
+        assert!(super::restricts_hosts(&v(&["*", "*.corp.example"])));
     }
 }

@@ -37,15 +37,15 @@ The signature proves who published the hashes, not that the binary is benign: we
 ## Apply (DES-002 §2.7)
 - **No auto-download, no auto-install by default.** Every download starts from a user action ("install automatically" is an opt-in setting).
 - Self-updating installs: macOS .app (DMG/ZIP), Windows per-user EXE/portable, AppImage if user-writable, and probably Homebrew cask and WinGet (**verify** that cask "updates itself" stanzas and WinGet's installed-version tracking tolerate self-update; keep the installed-version record correct).
-  Notify-only (exact command shown): DEB/RPM (compile-time marker), per-machine MSI, non-writable locations. **Flatpak: checker compiled out**; Updates page says "Updates are delivered by Flatpak".
+  Notify-only (exact command shown): DEB/RPM (compile-time marker), non-writable locations. Per-machine MSI: "Update now" runs the verified new MSI after quit (Decision 2). **Flatpak: checker compiled out**; Updates page says "Updates are delivered by Flatpak". **Microsoft Store (MSIX, ADR-0012)**: the same binary detects its package identity at run time and never checks, downloads or swaps (start-up bookkeeping and the Windows helpers stand down too); Updates page and About say "Updates come from Microsoft Store".
 - macOS: detect App Translocation / read-only path → "Move MyXterm to Applications to enable updates". Test unsigned self-replacement against Gatekeeper and endpoint protection on a clean machine.
 - Windows: a small unelevated swap helper runs from the install dir after the main process exits. **Never elevation, services, scheduled tasks, launch agents or auto-start entries.** The updater exists only while the app runs.
 - Flow: download (resumable, rate shown, one-click limit) → verify SHA-256 + signature chain → stage → swap at quit. The indicator reads "1.3.0 ready, installs when you quit" until then.
 - **Restart sheet**: the default button is "Install when I quit"; plain Enter can never restart; live sessions are listed (PROD flagged); unsaved editor buffers block the restart; sessions come back as cold tabs.
 - **Auto-rollback only together with a session-store snapshot** taken before the new version first opens the database. "Started" = first frame + 10 s alive; after two failed starts, roll back and restore the snapshot (the notice says changes from the failed seconds are lost). The snapshot is taken by the quit-time helper if it's slow at 10k sessions.
 - **User revert**: the previous version is kept for 14 days ("Revert to 1.2.4" in the Updates page; floor of 2 steps).
-- "Skip this version" can't skip a security release below `min_safe_version`; muting is limited to 7 days. No "Remind me later" (nothing is modal; the indicator just stays).
-- Beta: no channel selector in 1.0. Pre-release builds say "pre-release build, updates are manual" and check nothing.
+- "Skip this version" can't skip a security release below `min_safe_version`; muting is limited to 7 days. "Remind me later" (1 day / 1 week) exists as a non-modal snooze (Decision 1).
+- Beta: no channel selector in 1.0. Pre-release builds check the preview channel only when the user opts in (Decision 3).
 
 ## Release signing (DES-002 §2.8)
 Recommended: **CI builds artifacts, hashes and provenance; the owner signs `latest.json` offline** with a hardware-held key and uploads the signature (one manual step per release; the most valuable secret never enters CI).
@@ -67,3 +67,68 @@ mirror configured + unreachable → no public fallback · redirect outside allow
 ## Owner decisions
 1. Consent model: ask on first run (DES-002; adopted) vs. default on. The owner asked for "every run". This design does that once the user turns checks on.
 2. Release signing: one manual offline signing step per release (recommended) vs. the isolated CI fallback.
+
+## Decisions (2026-11-28, owner, for the implementation UPD-001 / UPD-002)
+1. **"Remind me later" exists**: a non-modal snooze on the update (Tomorrow / In a week) beside "Update now" and "Skip this
+   version". Skip can't skip a release with security severity high or critical, or one that the installed version is below
+   `min_safe_version` for: it mutes such a release for at most 7 days instead; any snooze of it is capped at 7 days, too.
+   Nothing is ever modal; focus is never taken.
+2. **Install methods**: per-machine MSI gets "Update now": download and verify the new MSI, then after the app quits run
+   `msiexec /i <verified msi>` (Windows shows its own UAC prompt; MyXterm itself never elevates, installs services or
+   scheduled tasks). DEB/RPM stay notify-only with the exact command; Flatpak compiled out; AppImage self-replaces if
+   writable; the macOS `.app` self-replaces (translocated / read-only / disk image → "Move MyXterm to Applications"); the
+   Windows portable zip (`MyXterm.portable` next to the exe) and an unpacked per-user zip self-replace the folder's files
+   through an unelevated swap helper after exit.
+3. **Previews**: pre-release builds do check, against the pre-release channel only if the user turns on "Include preview
+   builds" (default off: stable only). While only previews exist, the switch says so.
+   The automatic `preview-<short sha>` pre-releases that every push to `main` publishes (release-build.yml, job
+   `publish-preview`) carry no `latest.json` and no signature, so no client is ever offered one, previews switch on
+   or off: stable clients read only `releases/latest` (never a pre-release), the preview lookup takes only a release
+   with both `latest.json` and `latest.json.minisig`, and update-sign.yml signs `v*` tags only.
+
+### Implementation decisions (maintainer, 2026-11-28)
+- **One check = two small GETs** (`latest.json`, then its detached `latest.json.minisig`, same source, each capped:
+  64 KB / 4 KB), as in "Metadata" above; with previews on, the releases list at `api.github.com` is read first (capped at
+  2 MB, three fields parsed). No request ever carries a query string; redirect targets chosen by GitHub may (signed asset
+  URLs).
+- **Client**: a small blocking HTTP/1.1 client over rustls (aws-lc-rs, OS trust store through rustls-platform-verifier, no
+  pinning) on a worker thread started only for a check or a download; DNS bounded by the same 10 s deadline. Proxy: `HTTPS_PROXY`
+  / `ALL_PROXY` / `NO_PROXY`, else macOS `scutil --proxy` or the Windows per-user Internet Settings; HTTP CONNECT only. SOCKS,
+  `https://` and credentialed proxies and PAC are **refused with the reason, never replaced by a direct connection**; Windows
+  "Automatically detect settings" (WPAD) is not evaluated; a 407 is reported, never prompted for. Downloads have a time budget
+  (2 min + 1 s per 32 KiB) on top of the 30 s idle limit.
+- **Download source** is decided from the policy in force when the download starts (never from where the offer was found):
+  with a mirror configured, the mirror's folder or nothing; otherwise only `https://github.com/adramelech/MyXterm/releases/download/…`.
+- **Policy** fails closed: unreadable, oversized, not TOML, an unknown `[updates]` key or an invalid value → updates off, with the
+  reason. macOS/Linux: the file and its folder must be root-owned and not group/world-writable, else ignored with a notice.
+  Windows: `HKLM\SOFTWARE\Policies\MyXterm\Updates` only; a `%ProgramData%` file is ignored with a notice.
+- **Replay**: the newest signing date seen is remembered; an older signed file from any source is refused ("older information"),
+  never offered.
+- **Package kind**: the compile-time marker `MYXTERM_PACKAGE` wins when a build sets it (distro and Flatpak builds); the
+  official release workflow builds one binary per OS and packs it several ways, so official builds are told apart by
+  location: `$APPIMAGE`, dpkg's database, `/usr/…`, `%ProgramFiles%` (MSI), the portable marker, a `.app` bundle. A Windows
+  package identity (or a path under `\WindowsApps\`) comes first of all: that copy is the Store's (ADR-0012).
+- **Swap**: journaled. Files: copy/hard-link the old one to a backup, then rename the new one over it (atomic). Folders
+  (`.app`): atomic exchange (`renamex_np(RENAME_SWAP)` / `renameat2(RENAME_EXCHANGE)` through rustix, safe API), so the install
+  path always holds one whole version. An uncommitted swap is always rolled back at the next start (never rolled forward).
+  Unix swaps at quit in-process. Windows runs every swap (install, rollback, revert) in a helper after the app has exited
+  (`myxterm --apply-update <updates>/helper/job.json`, Windows only, from a copy of the new exe for an install or of the current
+  one for going back; the copy is opened write-locked and checked against its source before it is started). Going back copies
+  the kept version (never moves it) and removes nothing before the swap commits, so a failed attempt can be retried.
+- **MSI**: a checked helper copy (`--install-msi`) waits for the app to exit, opens the MSI write- and delete-locked, checks
+  size and SHA-256 (passed on the command line from the verified metadata) through that handle, and runs
+  `%SystemRoot%\System32\msiexec.exe /i` while holding it. A read-only folder outside Program Files is not an MSI install.
+- **Snapshot** = copies of `sessions.toml` and `settings.toml`, taken by the old version at quit before the swap; restored on
+  rollback and on user revert (14 days); the files a restore replaces are kept as `snapshot/<version>-replaced` for 14 days.
+- **Failed start** = a start of the new version that neither reached "started" (first frame + 10 s) nor quit cleanly; only the
+  instance holding `updates/instance.lock` (an OS file lock) counts. Two failed starts → rollback. A rolled-back version is
+  shown as "failed to start on this computer · Try again"; a security release among them keeps the indicator.
+- **Key rotation state** (the highest accepted root-signed rotation, with the statement and its root signature) is persisted in
+  its own `keys.json` from every verified check, re-verified against the compiled-in root key on use; a damaged record fails
+  closed (only metadata carrying a root-signed rotation is accepted, and the record is re-learnt from it).
+- **AppImage**: `$APPIMAGE` is used only when this executable runs from inside `$APPDIR`.
+- **Not yet built**: the build-age notice (needs a build date baked into release builds), rate limit for downloads,
+  "installed by Homebrew/WinGet" detection, the "Activity" log of the last 20 update events, the pre-swap snapshot taken by a
+  helper for 10k-session stores, OS code signing (owner gate), "no check while the OS reports no network" (the offline flag is
+  always false today), a quiet notice for endless network failures or 30+ days without a verified check, Windows updates of
+  sub-folders and removed files (the zip's top-level files only), macOS quarantine/code-signature checks of the new bundle.

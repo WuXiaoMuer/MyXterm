@@ -8,6 +8,7 @@ use crate::channel::ChannelStream;
 use crate::config::{AgentSource, ConnectConfig, HopConfig};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
+use crate::proxy::{self, Proxy};
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
 use russh::keys::agent::client::{AgentClient, AgentStream};
@@ -43,6 +44,9 @@ pub struct Negotiated {
     /// The MAC in use, or [`IMPLICIT_MAC`] when the cipher is an AEAD (chacha20-poly1305, AES-GCM): their integrity
     /// comes from the cipher, and the MAC name negotiated alongside is not used.
     pub mac: String,
+    /// The server's SSH identification line (`SSH-2.0-OpenSSH_9.6`), printable ASCII only, at most 255 bytes
+    /// (server-chosen text: for display and coarse decisions such as "Windows OpenSSH", never trusted further).
+    pub server_id: String,
 }
 
 /// [`Negotiated::mac`] for AEAD ciphers, as OpenSSH prints it (`ssh -v`: "MAC: <implicit>").
@@ -77,6 +81,9 @@ pub struct HopInfo {
     pub authenticated_with: &'static str,
     /// Legacy algorithms used on this hop because its [`crate::LegacyAlgorithms`] allowed them (never silent).
     pub legacy_used: Vec<String>,
+    /// The address the TCP connection went to, for the first hop. `None` for a hop reached through a jump host (the
+    /// jump host resolves the name, so this side never learns the address).
+    pub peer_addr: Option<std::net::SocketAddr>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -212,10 +219,18 @@ impl client::Handler for ClientHandler {
         &mut self,
         _shared_secret: Option<&[u8]>,
         names: &russh::Names,
-        _session: &mut client::Session,
+        session: &mut client::Session,
     ) -> std::result::Result<(), Self::Error> {
+        let server_id: String = session
+            .remote_sshid()
+            .iter()
+            .take(255)
+            .filter(|b| b.is_ascii_graphic() || **b == b' ')
+            .map(|&b| b as char)
+            .collect();
         if let Ok(mut s) = self.shared.lock() {
             s.negotiated = Some(Negotiated {
+                server_id,
                 kex: names.kex.as_ref().to_string(),
                 host_key: names.key.as_str().to_string(),
                 cipher: names.cipher.as_ref().to_string(),
@@ -546,8 +561,39 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
     let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));
     phase(ConnectPhase::Connecting);
 
-    let handshake = match prev {
-        None => {
+    // Only a direct TCP connection has a meaningful peer address; via a proxy it stays None.
+    let mut peer_addr = None;
+    let handshake = match (prev, &cfg.proxy) {
+        (None, Some(Proxy::Server(p))) => {
+            let what = format!("{} {}:{}", p.kind.name(), p.host, p.port);
+            let tcp = proxy::connect_via(p, &hop_cfg.host, hop_cfg.port, cfg.timeout)
+                .await
+                .map_err(|e| Error::Proxy {
+                    hop: label.clone().into(),
+                    proxy: what,
+                    message: e.to_string(),
+                })?;
+            phase(ConnectPhase::KeyExchange);
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
+                .await
+        }
+        (None, Some(Proxy::Command(argv))) => {
+            let proxy_err = |message: String| Error::Proxy {
+                hop: label.clone().into(),
+                proxy: "command".into(),
+                message,
+            };
+            let argv = proxy::expand_command(argv, &hop_cfg.host, hop_cfg.port, &hop_cfg.user)
+                .map_err(proxy_err)?;
+            let child = proxy::ChildStream::spawn(&argv)
+                .map_err(|e| proxy_err(format!("can't start {:?}: {e}", argv[0])))?;
+            phase(ConnectPhase::KeyExchange);
+            // The child lives inside russh's session task: when the transport ends, the stream is dropped and the
+            // child killed (REG-057).
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, child, handler))
+                .await
+        }
+        (None, None) => {
             let tcp = tokio::time::timeout(
                 cfg.timeout,
                 tokio::net::TcpStream::connect((hop_cfg.host.as_str(), hop_cfg.port)),
@@ -563,11 +609,12 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                 source,
             })?;
             let _ = tcp.set_nodelay(true);
+            peer_addr = tcp.peer_addr().ok();
             phase(ConnectPhase::KeyExchange);
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
                 .await
         }
-        Some(outer) => {
+        (Some(outer), _) => {
             let ch = tokio::time::timeout(
                 cfg.timeout,
                 outer.channel_open_direct_tcpip(
@@ -677,6 +724,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             negotiated,
             authenticated_with: done.method,
             legacy_used: done.legacy_used,
+            peer_addr,
         },
     })
 }
@@ -1386,6 +1434,34 @@ async fn auth_kbd(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn post_quantum_key_exchange_is_offered_first() {
+        // SSH-106: the hybrid ML-KEM-768 + X25519 exchange leads the list, so every server that supports it
+        // (OpenSSH 9.9+) gets a post-quantum session; classic curves follow for older servers, and the extension
+        // pseudo-algorithms stay last.
+        let kex = super::kex_preference();
+        let names: Vec<&str> = kex.iter().map(|n| n.as_ref()).collect();
+        assert_eq!(names.first(), Some(&"mlkem768x25519-sha256"), "{names:?}");
+        assert!(names.contains(&"curve25519-sha256"));
+        assert!(
+            names.contains(&"ecdh-sha2-nistp256"),
+            "NIST curves for FIPS hosts and devices"
+        );
+        let first_ext = names
+            .iter()
+            .position(|n| n.starts_with("ext-info") || n.starts_with("kex-strict"))
+            .expect("extension markers present");
+        assert!(
+            names[first_ext..]
+                .iter()
+                .all(|n| n.starts_with("ext-info") || n.starts_with("kex-strict"))
+        );
+        assert!(
+            !names.iter().any(|n| n.contains("sha1")),
+            "no SHA-1 key exchange by default"
+        );
+    }
+
     use super::*;
 
     #[test]

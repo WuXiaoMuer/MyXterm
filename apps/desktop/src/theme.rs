@@ -35,6 +35,13 @@ pub fn terminal_palette() -> myxterm_terminal::Palette {
     }
 }
 
+/// A literal colour: the terminal palette, colours a server chose (SGR), highlight colours. Never a theme role.
+/// [`c`] resolves roles, whose values look like colours, so passing it a literal recolours any value that happens to
+/// equal a role: `0xFFFFFF` is `ON_ACCENT`, which is black in high contrast, so white terminal text vanished there.
+pub fn lit(rgb_value: u32) -> Hsla {
+    Hsla::from(rgb(rgb_value))
+}
+
 /// The active theme's colour for a role (a `color::*` constant).
 pub fn c(role: u32) -> Hsla {
     Hsla::from(rgb(resolve(theme(), role)))
@@ -354,6 +361,39 @@ mod tests {
     fn ratio(a: u32, b: u32) -> f64 {
         let (x, y) = (lum(a), lum(b));
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// Button labels on their own fill (DES-007 §5.1): Secondary (and the update sheet's Cancel) = TEXT on RAISED,
+    /// and on HOVER; Primary = ON_ACCENT on ACCENT_FILL; Danger = PROD_TEXT on RAISED. AA 4.5 in every theme.
+    /// Terminal colours are literals: a value that equals a role constant must not be re-resolved as that role
+    /// (white terminal text became black on black in high contrast because 0xFFFFFF is ON_ACCENT).
+    #[test]
+    fn literal_colours_ignore_roles() {
+        assert_ne!(
+            resolve(Theme::HighContrast, ON_ACCENT),
+            ON_ACCENT,
+            "the hazard this guards against"
+        );
+        // `lit` never reads the theme (no set_theme here: THEME is global and tests run in parallel).
+        for v in [ON_ACCENT, TEXT, APP, ACCENT, 0x000000, 0x7CF29A] {
+            assert_eq!(lit(v), Hsla::from(rgb(v)), "{v:06X}");
+        }
+    }
+
+    #[test]
+    fn button_labels_meet_contrast_on_their_fills() {
+        for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
+            let r = |role| resolve(t, role);
+            for (fg, bg, what) in [
+                (TEXT, RAISED, "secondary"),
+                (TEXT, HOVER, "secondary hovered"),
+                (ON_ACCENT, ACCENT_FILL, "primary"),
+                (PROD_TEXT, RAISED, "danger"),
+            ] {
+                let v = ratio(r(fg), r(bg));
+                assert!(v >= 4.5, "{t:?} {what}: {v:.2}");
+            }
+        }
     }
 
     #[test]

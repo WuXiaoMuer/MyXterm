@@ -2,18 +2,18 @@
 title: The website, and accessibility in the app and on the site
 slug: website-and-accessibility
 publish: 2027-04-05
-summary: How myxterm.org is built (static, no trackers, a strict CSP) and what MyXterm does for keyboard users and contrast today, including what isn't done.
+summary: How myxterm.org is built (static, strict CSP, opt-out Google Analytics) and what MyXterm does for keyboard users and contrast today, including what isn't done.
 image: assets/crops/hosts-theme-high-contrast.png
 image_alt: High contrast theme host cards with environment tags.
 image_full: assets/shots1120/hosts-high-contrast.png
 image_caption: Host cards in the High contrast theme. Synthetic demo data.
 ---
 
-This site went up on 28 November 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). It follows the same rules as the app: nothing hidden, nothing tracked, and nothing claimed that isn't in the repository.
+This site went up on 28 November 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). It follows the same rules as the app: nothing hidden, and nothing claimed that isn't in the repository.
 
 ## How the site is built
 
-The site is plain HTML and CSS, served by Cloudflare Pages, with two small scripts of our own: one fills the download buttons from the GitHub Releases API, and one opens screenshots in a viewer. There are no web fonts, no frameworks, no analytics and no cookies. The response headers set a strict Content Security Policy (`default-src 'none'`, scripts, styles and images only from this site), and the only request to another site is the release list from `api.github.com` on the Download and Releases pages. The [privacy page](/privacy) says exactly that.
+The site is plain HTML and CSS, served by Cloudflare Pages, with a few small scripts of our own: one fills the download buttons from the GitHub Releases API, one opens screenshots in a viewer, and one loads Google Analytics. There are no web fonts and no frameworks. Google Tag Manager and Google Analytics count visits on every page, with cookies, unless you opt out on the [privacy page](/privacy#analytics) or your browser sends Global Privacy Control; advertising features are off. The only other request to another site is the release list from `api.github.com` on the Download and Releases pages. The response headers set a strict Content Security Policy (`default-src 'none'`; scripts, styles and images from this site plus Google's tag and analytics scripts, and no inline scripts). The privacy page says exactly that.
 
 A few rules keep it honest ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 

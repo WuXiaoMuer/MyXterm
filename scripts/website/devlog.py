@@ -177,8 +177,11 @@ def render(commits, ref, known_ids):
     for c in commits:  # git log order: newest first
         days.setdefault(c["date"], []).append(c)
     shown = sum(1 for c in commits if not c["merge"])
-    out = [f'<p class="devlog-meta">Last commit <strong>{commits[0]["date"]}</strong> · '
-           f'<strong>{shown}</strong> commits since {commits[-1]["date"]} (merges not listed) · '
+    # Dates and counts are <time>/<data> elements, so the translated pages (scripts/website/i18n.py) keep the
+    # same sentence when only a number changes; the commit lists stay in English (data-i18n="skip").
+    out = [f'<p class="devlog-meta">Last commit <strong><time datetime="{commits[0]["date"]}">{commits[0]["date"]}</time>'
+           f'</strong> · <strong><data value="{shown}">{shown}</data></strong> commits since '
+           f'<time datetime="{commits[-1]["date"]}">{commits[-1]["date"]}</time> (merges not listed) · '
            f'<a href="{REPO_URL}/commits/main">All commits on GitHub</a></p>']
     for date, items in days.items():
         n = sum(1 for c in items if not c["merge"])
@@ -215,9 +218,11 @@ def render(commits, ref, known_ids):
                 lis.append(f'<li>{scope_html}{html.escape(text)}{ids_html} '
                            f'<a class="devlog-sha mono" href="{REPO_URL}/commit/{c["sha"]}" '
                            f'aria-label="Commit {c["sha"][:7]} on GitHub">{c["sha"][:7]}</a></li>')
-            parts.append(f'<h4>{title} <span class="muted small">({len(rows)})</span></h4>\n<ul class="devlog-list">\n'
+            parts.append(f'<h4>{title} <span class="muted small">(<data value="{len(rows)}">{len(rows)}</data>)</span></h4>\n'
+                         f'<ul class="devlog-list" lang="en" data-i18n="skip">\n'
                          + "\n".join(lis) + "\n</ul>")
-        out.append(f'<details class="devlog-more"><summary>Every commit of {date} ({n})</summary>\n'
+        out.append(f'<details class="devlog-more"><summary>Every commit of <time datetime="{date}">{date}</time> '
+                   f'(<data value="{n}">{n}</data>)</summary>\n'
                    + "\n".join(parts) + "\n</details>")
         out.append("</section>")
     return "\n".join(out)

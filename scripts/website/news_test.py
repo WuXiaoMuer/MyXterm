@@ -23,6 +23,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import news  # noqa: E402
 
+GTM = "https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
@@ -65,7 +66,16 @@ def check_html(test, path):
         test.assertTrue("src" in a or a.get("type") in ("application/ld+json", "application/json"),
                         f"{path.name}: inline script {a}")
         if "src" in a:
-            test.assertTrue(a["src"].startswith("/assets/"), f"{path.name}: script from {a['src']}")
+            test.assertTrue(a["src"].startswith("/assets/") or a["src"] == GTM, f"{path.name}: script from {a['src']}")
+    # Google Tag Manager: the literal async tag, right after the synchronous consent defaults, on every page.
+    srcs = [a.get("src") for a in p.scripts]
+    test.assertIn(GTM, srcs, f"{path.name}: no Google Tag Manager tag")
+    gtm = p.scripts[srcs.index(GTM)]
+    test.assertIn("async", gtm, f"{path.name}: the Google Tag Manager tag must be async")
+    i = srcs.index(GTM)
+    test.assertTrue(i > 0 and srcs[i - 1] == "/assets/consent-default.js" and "async" not in p.scripts[i - 1]
+                    and "defer" not in p.scripts[i - 1],
+                    f"{path.name}: /assets/consent-default.js must load synchronously right before the GTM tag")
     test.assertNotIn("<style", text, path.name)
     for tag, a in p.attrs:
         test.assertNotIn("style", a, f"{path.name}: style attribute on <{tag}>")
@@ -111,9 +121,18 @@ class NewsBuild(unittest.TestCase):
     def test_two_posts_on_2026_12_08(self):
         self.build("2026-12-08")
         pages = sorted(p.name for p in (self.site / "news").glob("*"))
-        self.assertEqual(pages, ["hosts-page-and-sessions-tree.html", "production-safety.html", "rdp-in-a-tab.html"])
+        self.assertEqual(
+            pages,
+            [
+                "hosts-page-and-sessions-tree.html",
+                "production-safety.html",
+                "rdp-clipboard-and-linux-packages.html",
+                "rdp-in-a-tab.html",
+                "ssh-proxies-run-on-many-hosts-and-scp.html",
+            ],
+        )
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 3)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 5)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -122,15 +141,42 @@ class NewsBuild(unittest.TestCase):
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
                           "tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree",
+                          "tag:myxterm.org,2026-11-29:news/ssh-proxies-run-on-many-hosts-and-scp",
+                          "tag:myxterm.org,2026-11-29:news/rdp-clipboard-and-linux-packages",
                           "tag:myxterm.org,2026-11-28:news/rdp-in-a-tab"])
         self.assertTrue(ids[0].endswith("news/production-safety"), "posts come first in the feed")
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
+        posts = ["production-safety", "hosts-page-and-sessions-tree", "ssh-proxies-run-on-many-hosts-and-scp",
+                 "rdp-clipboard-and-linux-packages", "rdp-in-a-tab"]
+        langs = sorted(l.folder for l in news.news_languages() if l.indexable)
+        self.assertIn("ru", langs)
         self.assertEqual([l for l in locs if "/news/" in l],
-                         ["https://myxterm.org/news/production-safety",
-                          "https://myxterm.org/news/hosts-page-and-sessions-tree",
-                          "https://myxterm.org/news/rdp-in-a-tab"])
+                         [f"https://myxterm.org/news/{p}" for p in posts]
+                         + [f"https://myxterm.org/{f}/news/{p}" for f in langs for p in posts])
+        ru = (self.site / "ru/news/production-safety.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="ru">', ru)
+        self.assertIn('<link rel="canonical" href="https://myxterm.org/ru/news/production-safety">', ru)
+        alts = ['<link rel="alternate" hreflang="en" href="https://myxterm.org/news/production-safety">',
+                '<link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/production-safety">',
+                '<link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/production-safety">']
+        en = (self.site / "news/production-safety.html").read_text(encoding="utf-8")
+        for a in alts:
+            self.assertIn(a, ru)
+            self.assertIn(a, en)
+        self.assertIn('<link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/production-safety">', en)
+        self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
+        self.assertIn('href="/ru/news/hosts-page-and-sessions-tree" rel="prev"', ru)
+        self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
+        self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
+        self.assertNotIn('class="en-mark"', ru)
+        index = (self.site / "ru/news.html").read_text(encoding="utf-8")
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 5)
+        feed = ET.parse(self.site / "ru/news.xml").getroot()
+        self.assertEqual(len(feed.findall("a:entry", ns)), 5)
+        self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
+        check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))
         llms = (self.site / "llms.txt").read_text(encoding="utf-8")
         self.assertIn("https://myxterm.org/news/production-safety", llms)
@@ -183,7 +229,8 @@ class NewsBuild(unittest.TestCase):
         self.build("2026-12-08")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        static = [l for l in locs if "/news/" not in l and "/ru/" not in l]
+        folders = tuple(f"{news.BASE}{l.folder}/" for l in news.news_languages())
+        static = [l for l in locs if "/news/" not in l and not l.startswith(folders)]
         self.assertEqual(static, [news.BASE + path for path, _ in news.SITEMAP_PAGES])
         for path in ("download-windows", "download-macos", "download-linux"):
             self.assertIn(news.BASE + path, locs)

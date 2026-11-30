@@ -22,9 +22,13 @@ mod keys;
 mod nettools_view;
 mod palette;
 mod platform;
+mod rdp_view;
 mod reconnect;
 mod remote_desktop;
+mod run_on;
+mod run_on_view;
 mod secure_input;
+mod self_check;
 mod session_editor;
 mod session_log;
 mod session_tree;
@@ -35,6 +39,7 @@ mod terminal_view;
 mod text_input;
 mod theme;
 mod tunnels_view;
+mod updates;
 mod workspace;
 
 use gpui::{
@@ -86,6 +91,7 @@ actions!(
         SendBreak,
         SendSavedPassword,
         OpenNetTools,
+        RunOnHosts,
         OpenCommander,
         FocusNextControl,
         FocusPrevControl,
@@ -104,7 +110,9 @@ actions!(
         TreeUndo,
         TreeSelectAll,
         TreeCut,
-        TreePaste
+        TreePaste,
+        OpenUpdates,
+        CheckForUpdates
     ]
 );
 
@@ -177,12 +185,12 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(
             "tab",
             FocusNextControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
         ),
         KeyBinding::new(
             "shift-tab",
             FocusPrevControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar"),
+            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
         ),
         // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
         KeyBinding::new(
@@ -225,6 +233,7 @@ fn menus(cx: &mut App) {
     let cmds = palette::commands();
     let mut menus = vec![Menu::new("MyXterm").items([
         MenuItem::action("About MyXterm", OpenAbout),
+        MenuItem::action("Check for Updates…", CheckForUpdates),
         MenuItem::separator(),
         // macOS convention: Settings… (⌘,) lives in the app menu, too (it stays in Tools for the other OSes' menus).
         MenuItem::action("Settings…", OpenSettings),
@@ -273,7 +282,23 @@ fn parse_window_size(v: Option<&str>) -> Option<(f32, f32)> {
 /// Process start, for `MYXTERM_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
 pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
+/// The update notice of this start ("Updated to …", a rollback, a failed swap), handed to the window.
+pub static EARLY_NOTICE: std::sync::Mutex<Option<myxterm_update::boot::Notice>> =
+    std::sync::Mutex::new(None);
+
 fn main() {
+    // The system-OpenSSH engine's ProxyCommand helper (SSH-010): `myxterm --proxy-connect <socks5|http> <proxy-host>
+    // <proxy-port> <host> <port>` relays stdio through the proxy. No window, no session store, no secrets.
+    if std::env::args().nth(1).as_deref() == Some("--proxy-connect") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(myxterm_ssh::proxy::stdio_main(&args));
+    }
+    // ... and its ProxyCommand runner: `myxterm --proxy-exec <hex argv> <host> <port>` starts the decoded argv with
+    // no shell (SSH_PROXIES_R1 B5).
+    if std::env::args().nth(1).as_deref() == Some("--proxy-exec") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(myxterm_ssh::proxy::exec_main(&args));
+    }
     STARTED.get_or_init(std::time::Instant::now);
     // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
     // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).
@@ -282,6 +307,67 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("{} {} ({})", about::NAME, about::version(), about::commit());
         return;
+    }
+    // Where this copy keeps its files (APP-101): CI checks the portable zip and tarball with it on every OS.
+    if std::env::args().nth(1).as_deref() == Some("--paths") {
+        let l = myxterm_paths::layout();
+        let show =
+            |p: Option<&std::path::Path>| p.map_or_else(|| "-".into(), |p| p.display().to_string());
+        println!(
+            "mode: {}",
+            if l.is_portable() {
+                "portable"
+            } else {
+                "installed"
+            }
+        );
+        if let Some(why) = l.read_only() {
+            println!("read-only: {why}");
+        }
+        println!("package: {}", l.package().unwrap_or("-"));
+        println!("store: {}", if l.is_store_build() { "yes" } else { "no" });
+        println!(
+            "exe: {}",
+            std::env::current_exe().map_or_else(|_| "-".into(), |p| p.display().to_string())
+        );
+        println!("config: {}", show(l.config_dir()));
+        println!("logs: {}", show(l.logs_dir()));
+        println!("cache: {}", show(l.cache_dir()));
+        println!(
+            "known_hosts: {}",
+            l.known_hosts().map_or_else(
+                || show(myxterm_ssh::default_known_hosts().as_deref()),
+                |p| p.display().to_string()
+            )
+        );
+        return;
+    }
+    // Launch diagnostic (ADR-0012): helper paths, data folders, Credential Manager; the MSIX job runs it in the package.
+    if std::env::args().nth(1).as_deref() == Some("--self-check") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(self_check::main(&args));
+    }
+    // The Windows update helpers (UPD-002): a checked copy of an executable, run after the app exited. No window.
+    // Windows only, and each checks that its job lies inside this install's updates folder.
+    #[cfg(windows)]
+    {
+        let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+        if args.len() == 3 && args[1] == "--apply-update" {
+            std::process::exit(updates::helper_main(std::path::Path::new(&args[2])));
+        }
+        if args.len() == 6 && args[1] == "--install-msi" {
+            std::process::exit(updates::msi_helper_main(&args[2..]));
+        }
+    }
+    // Before the session store is read: finish or undo an interrupted update swap, count the new version's starts,
+    // roll back after two failed ones (file reads only, no network).
+    match updates::early_start() {
+        updates::Early::Exit => return,
+        updates::Early::Continue(notice) => {
+            if let Ok(mut n) = EARLY_NOTICE.lock() {
+                *n = notice;
+            }
+        }
     }
     application()
         .with_assets(assets::Assets)

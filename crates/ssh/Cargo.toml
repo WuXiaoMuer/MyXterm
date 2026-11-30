@@ -8,10 +8,11 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+myxterm-paths = { path = "../paths" }
 # ADR-0004. Default features: aws-lc-rs crypto backend, RSA, zlib compression.
 russh = "0.65.4"
 russh-sftp = "4"
-tokio = { version = "1.47", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+tokio = { version = "1.47", features = ["rt", "net", "io-util", "time", "sync", "macros", "process"] }
 bytes = "1.7"
 thiserror = "2"
 zeroize = "1.7"
@@ -21,6 +22,20 @@ sha1 = "0.11"
 data-encoding = "2.3"
 getrandom = "0.4"
 
+[features]
+# Builds the ProxyCommand test fixture below. Only this crate's own tests turn it on (through the self
+# dev-dependency), so no build of the app or any other crate produces the fixture binary (SSH_PROXIES_R1 S6).
+test-fixture = []
+
+# Test fixture for ProxyCommand (SSH-010): a stdio relay used as the proxy program in integration tests. Not shipped.
+[[bin]]
+name = "myxterm-proxy-fixture"
+path = "src/bin/proxy_fixture.rs"
+required-features = ["test-fixture"]
+test = false
+doc = false
+
 [dev-dependencies]
+myxterm-ssh = { path = ".", features = ["test-fixture"] }
 tempfile = "3"
 tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync", "test-util", "process"] }

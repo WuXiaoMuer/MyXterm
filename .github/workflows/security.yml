@@ -22,6 +22,8 @@ jobs:
           tool: cargo-deny
       - name: Licences, bans, sources, advisories
         run: cargo deny --locked check
+      - name: Same for the RDP engine helper (own workspace and lockfile)
+        run: cargo deny --manifest-path engines/rdp-engine/Cargo.toml --config engines/rdp-engine/deny.toml --locked check
 
   secrets:
     runs-on: ubuntu-24.04

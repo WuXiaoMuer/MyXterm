@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes · Actualités MyXterm</title>
+  <meta name="description" content="Texte et fichiers passent dans les deux sens entre votre ordinateur et un onglet RDP. Plus des corrections pour les paquets Linux et le thème High contrast.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Actualités MyXterm" href="/fr/news.xml">
+  <link rel="canonical" href="https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/rdp-clipboard-and-linux-packages">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/rdp-clipboard-and-linux-packages">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes">
+  <meta property="og:description" content="Texte et fichiers passent dans les deux sens entre votre ordinateur et un onglet RDP. Plus des corrections pour les paquets Linux et le thème High contrast.">
+  <meta property="og:url" content="https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-11-29">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes">
+  <meta name="twitter:description" content="Texte et fichiers passent dans les deux sens entre votre ordinateur et un onglet RDP. Plus des corrections pour les paquets Linux et le thème High contrast.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes", "description": "Texte et fichiers passent dans les deux sens entre votre ordinateur et un onglet RDP. Plus des corrections pour les paquets Linux et le thème High contrast.", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "url": "https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages", "mainEntityOfPage": "https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages", "inLanguage": "fr", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Actualités", "item": "https://myxterm.org/fr/news"}, {"@type": "ListItem", "position": 2, "name": "Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes", "item": "https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/fr/">MyXterm</a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul>
+          <li><a href="/fr/docs/">Docs</a></li>
+          <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+          <li><a href="/fr/faq">FAQ</a></li>
+          <li><a href="/fr/roadmap">Feuille de route</a></li>
+          <li><a href="/fr/news" aria-current="page">Actualités</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/news/rdp-clipboard-and-linux-packages" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-clipboard-and-linux-packages" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/rdp-clipboard-and-linux-packages" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/news/rdp-clipboard-and-linux-packages" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news/rdp-clipboard-and-linux-packages" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/news/rdp-clipboard-and-linux-packages" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/fr/download">Télécharger</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">L’interface de l’application et le suivi des tickets (issues) sur GitHub sont en anglais. Les tickets sont lus en anglais (le russe est aussi accepté).</p>
+      <p class="breadcrumbs"><a href="/fr/news">Actualités</a> / Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes</p>
+      <article class="doc post">
+<h1>Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes</h1>
+<p class="doc-meta">Publié le <time datetime="2026-11-29">29 novembre 2026</time> · <a href="/fr/news.xml">flux Atom</a></p>
+<p>Ce travail est en relecture et en test ; il arrivera dans la prochaine préversion une fois les relectures terminées. D'abord les nouveautés, ensuite les corrections.</p>
+<h2 id="nouveautés">Nouveautés</h2>
+<h3 id="copier-coller-du-texte-dans-les-onglets-rdp">Copier-coller du texte dans les onglets RDP</h3>
+<p>Le texte passe maintenant dans les deux sens entre votre ordinateur et la session distante (<a href="https://github.com/adramelech/MyXterm/commit/501154b">501154b</a>).</p>
+<ul>
+<li>Copiez sur votre Mac ou PC, cliquez dans le bureau distant et collez. Sous macOS, <strong>⌘C, ⌘X et ⌘V</strong> fonctionnent aussi dans la session distante ; ils sont envoyés comme Ctrl+C/X/V, comme le fait le client Mac de Microsoft.</li>
+<li>Copiez dans la session distante et collez sur votre ordinateur.</li>
+<li>Votre texte ne part que lorsque le distant le demande pendant que cet onglet a votre clavier ; jusqu'à 1 Mo, jamais tronqué.</li>
+<li>Un distant qui copie quelque chose de lui-même ne peut pas remplacer votre presse-papiers : le texte n'y arrive que juste après votre travail dans l'onglet. Sinon, <strong>Copy remote text</strong> apparaît dans la bande de l'onglet.</li>
+<li>Sur les hôtes de production (PROD), votre texte ne part qu'au collage, et coller plusieurs lignes demande un second appui.</li>
+</ul>
+<p>Vérifié à la main avec Windows Server 2022.</p>
+<h3 id="copier-des-fichiers-vers-et-depuis-les-onglets-rdp">Copier des fichiers vers et depuis les onglets RDP</h3>
+<p>Les fichiers fonctionnent aussi, dans les deux sens (<a href="https://github.com/adramelech/MyXterm/commit/e3b3dd9">e3b3dd9</a>, <a href="https://github.com/adramelech/MyXterm/commit/caf639c">caf639c</a>).</p>
+<ul>
+<li><strong>Depuis votre ordinateur :</strong> copiez des fichiers dans le Finder ou l'Explorateur et appuyez sur ⌘V ou Ctrl+V dans un dossier distant. Vous pouvez aussi déposer des fichiers sur le bureau distant ou utiliser <strong>Send files…</strong>. Quand vous quittez l'onglet, les fichiers sont retirés du presse-papiers distant.</li>
+<li><strong>Depuis le distant :</strong> copiez-y des fichiers ; les petites copies (jusqu'à 256 Mo et 200 fichiers) arrivent dans votre presse-papiers, prêtes à coller dans le Finder ou l'Explorateur. Les plus grosses attendent <strong>Copy to clipboard</strong> ou <strong>Save remote files…</strong>.</li>
+<li>Rien n'est jamais écrasé : un fichier qui existe déjà reçoit un nouveau nom, comme « report (1).pdf ». Les noms dangereux sont ignorés et listés. Les fichiers enregistrés sont marqués comme téléchargés, comme le ferait un navigateur.</li>
+<li>Pas pour les hôtes PROD. Les dossiers ne sont pas encore copiés.</li>
+</ul>
+<p>Vérifié avec Windows Server 2022 : deux fichiers dans chaque sens sont arrivés octet pour octet.</p>
+<h3 id="rdp-dans-un-onglet-depuis-les-paquets-linux">RDP dans un onglet depuis les paquets Linux</h3>
+<p>Les paquets <code>.deb</code>, <code>.rpm</code> et AppImage incluent désormais l'assistant RDP, donc RDP dans un onglet fonctionne dès l'installation (<a href="https://github.com/adramelech/MyXterm/commit/65b0e65">65b0e65</a>). Sur un ordinateur sans client RDP à lui (ni Remmina ni FreeRDP), les sessions RDP s'ouvrent dans un onglet MyXterm au lieu d'afficher une erreur (<a href="https://github.com/adramelech/MyXterm/commit/1a71b27">1a71b27</a>).</p>
+<h2 id="corrigé">Corrigé</h2>
+<ul>
+<li><strong>Paquets Linux sur des systèmes plus anciens.</strong> Le <code>.rpm</code> ne s'installait pas sur Rocky Linux 9, car le programme demandait une bibliothèque C plus récente que celle de RHEL 9, Debian 12 ou Ubuntu 22.04. Il est maintenant compilé pour ces systèmes et les suivants, et la compilation le vérifie (<a href="https://github.com/adramelech/MyXterm/commit/388e297">388e297</a>). Vérifié sur Rocky Linux 9.9 : il s'installe et démarre.</li>
+<li><strong>L'archive Linux portable sur un bureau Ubuntu tout neuf.</strong> Le <code>.tar.gz</code> ne démarrait pas, car il manque deux petites bibliothèques de clavier dans une installation Ubuntu normale. L'archive et l'AppImage les embarquent désormais (<a href="https://github.com/adramelech/MyXterm/commit/e2d7a8a">e2d7a8a</a>).</li>
+<li><strong>Texte blanc dans le thème High contrast.</strong> Le texte du terminal en blanc pur était dessiné en noir sur noir, si bien que les commandes et presque toute la sortie disparaissaient. Trouvé sous Linux ; tous les systèmes étaient touchés (<a href="https://github.com/adramelech/MyXterm/commit/c1e37f6">c1e37f6</a>).</li>
+<li><strong>Deux corrections du presse-papiers trouvées pendant les tests :</strong> une note « files on the remote clipboard » restée périmée, et Save qui interrompait une copie vers le presse-papiers encore en cours (<a href="https://github.com/adramelech/MyXterm/commit/0ee3695">0ee3695</a>, <a href="https://github.com/adramelech/MyXterm/commit/caf639c">caf639c</a>).</li>
+</ul>
+<h2 id="pas-encore-testé">Pas encore testé</h2>
+<p>Copier des fichiers depuis une session Windows et les coller dans le Finder, copier-coller avec des serveurs xrdp et GNOME, enregistrer sur des clés USB en FAT ou exFAT, et les très grosses copies.</p>
+<p>Vous avez essayé ? Dites-nous ce qui a marché dans une <a href="https://github.com/adramelech/MyXterm/issues">issue</a>.</p>
+<nav class="post-nav" aria-label="Autres actualités"><a href="/fr/news/rdp-in-a-tab" rel="prev">Plus ancien : RDP dans un onglet : la première version expérimentale</a> <a href="/fr/news/ssh-proxies-run-on-many-hosts-and-scp" rel="next">Plus récent : Proxys SSH, une commande sur de nombreux hôtes et SCP pour les équipements réseau</a> <a href="/fr/news">Toutes les actualités</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Gratuit et open source pour toujours. Sans compte. Sans télémétrie.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/fr/download">Télécharger</a></li>
+            <li><a href="/fr/docs/">Docs</a></li>
+            <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+            <li><a href="/fr/alternatives">Alternatives</a></li>
+            <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
+            <li><a href="/fr/faq">FAQ</a></li>
+            <li><a href="/fr/news">Actualités</a></li>
+            <li><a href="/fr/roadmap">Feuille de route</a></li>
+            <li><a href="/fr/docs/security">Sécurité</a></li>
+            <li><a href="/fr/privacy">Confidentialité</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Dépôt</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Tickets</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Versions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Langue">
+          <h2 class="footer-h">Langue</h2>
+          <ul><li><a href="/news/rdp-clipboard-and-linux-packages" hreflang="en" lang="en">English</a></li><li><a href="/de/news/rdp-clipboard-and-linux-packages" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/rdp-clipboard-and-linux-packages" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/rdp-clipboard-and-linux-packages" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="/pt-br/news/rdp-clipboard-and-linux-packages" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/rdp-clipboard-and-linux-packages" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/news/rdp-clipboard-and-linux-packages" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Cette traduction n’a pas encore été relue par un locuteur natif. Aidez à l’améliorer sur GitHub&nbsp;: <a href="/fr/docs/contributing#translations">comment aider à la traduction</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
+      <p>Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0)&nbsp;; l’icône Windows est une fenêtre générique dessinée pour ce site.</p>
+      <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-11-29">29/11/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

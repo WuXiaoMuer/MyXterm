@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>SSH-клиент для Mac и Linux с SFTP и вкладками | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Бесплатный SSH-клиент и SSH-менеджер с открытым кодом для Mac и Linux: вкладки и панели, SFTP, jump-хосты, туннели, serial-консоли, секреты в хранилище ОС.">
   <meta name="color-scheme" content="dark light">
@@ -14,7 +16,12 @@
   <link rel="canonical" href="https://myxterm.org/ru/ssh-client-mac-linux">
   <!-- i18n:alternates:begin -->
   <link rel="alternate" hreflang="en" href="https://myxterm.org/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/ssh-client-mac-linux">
   <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/ssh-client-mac-linux">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/ssh-client-mac-linux">
   <link rel="alternate" hreflang="x-default" href="https://myxterm.org/ssh-client-mac-linux">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
@@ -35,7 +42,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script src="/assets/lightbox.js" defer></script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
@@ -44,21 +51,22 @@
       <a class="wordmark" href="/ru/">MyXterm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/docs/">Документация</a></li>
           <li><a href="/ru/mobaxterm-alternative" aria-current="true">Сравнение</a></li>
           <li><a href="/ru/faq">Вопросы</a></li>
-          <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/ssh-client-mac-linux" hreflang="en" lang="en">English</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/ssh-client-mac-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/ssh-client-mac-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/ssh-client-mac-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/ssh-client-mac-linux" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/ssh-client-mac-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/ssh-client-mac-linux" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи можно писать и по-русски.</p>
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
       <h1>SSH-клиент для Mac и Linux с SFTP, вкладками и туннелями</h1>
       
       <p data-i18n="fact" class="lede">MyXterm&nbsp;— бесплатный SSH-клиент и SSH-менеджер с открытым исходным кодом для Mac и Linux, а также для Windows: многосессионный терминал с вкладками, разделением на панели и SFTP. Сохранённые хосты, jump-хосты, туннели, serial-консоли и передача файлов собраны в одном приложении, где всё доступно с клавиатуры, так что не нужны ни программа для Windows под Wine, ни пять отдельных утилит.</p>
@@ -114,14 +122,14 @@
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/ru/download">Скачать</a></li>
-            <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
             <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
             <li><a href="/ru/alternatives">Альтернативы</a></li>
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
-            <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Дорожная карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Безопасность&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
             <li><a href="/ru/privacy">Конфиденциальность</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -139,13 +147,13 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Язык">
           <h2 class="footer-h">Язык</h2>
-          <ul><li><a href="/ssh-client-mac-linux" hreflang="en" lang="en">English</a></li><li><a href="/ru/ssh-client-mac-linux" hreflang="ru" lang="ru" aria-current="true">Русский</a></li></ul>
-          <p class="small lang-credits">Перевод проверили: <a href="https://github.com/adramelech">Pavel Stegnii</a>.</p>
+          <ul><li><a href="/ssh-client-mac-linux" hreflang="en" lang="en">English</a></li><li><a href="/de/ssh-client-mac-linux" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/ssh-client-mac-linux" hreflang="es" lang="es">Español</a></li><li><a href="/fr/ssh-client-mac-linux" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/ssh-client-mac-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/ssh-client-mac-linux" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/ssh-client-mac-linux" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/ru/privacy">конфиденциальность</a>, <button type="button" class="linkish" data-analytics-settings>настройки аналитики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

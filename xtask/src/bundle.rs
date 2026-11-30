@@ -26,6 +26,7 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     if !status.success() {
         return Err(format!("{profile} build failed"));
     }
+    build_rdp_engine(root, profile)?;
     let out = root.join("target").join(profile);
     let app = out.join("MyXterm.app");
     let macos = app.join("Contents/MacOS");
@@ -37,6 +38,12 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     std::fs::create_dir_all(&resources).map_err(|e| e.to_string())?;
     std::fs::copy(out.join("myxterm"), macos.join("MyXterm"))
         .map_err(|e| format!("copy binary: {e}"))?;
+    // The RDP helper sits next to the app's executable, where the app looks for it (PROTO-003).
+    std::fs::copy(
+        out.join("myxterm-rdp-engine"),
+        macos.join("myxterm-rdp-engine"),
+    )
+    .map_err(|e| format!("copy RDP engine: {e}"))?;
     for doc in ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"] {
         let _ = std::fs::copy(root.join(doc), resources.join(doc));
     }
@@ -45,10 +52,70 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
         info_plist(&version, &commit),
     )
     .map_err(|e| e.to_string())?;
+    adhoc_sign(&app, &macos.join("myxterm-rdp-engine"))?;
     Ok(format!(
-        "built {} ({version}, {commit}, {profile}); unsigned",
+        "built {} ({version}, {commit}, {profile}); ad-hoc signed, not notarized",
         app.display()
     ))
+}
+
+/// Ad-hoc signs the bundle (no Developer ID yet) and checks the result. Without it only the linker's signature on
+/// the executable exists, the resources are not sealed, and macOS calls a downloaded (quarantined) copy "damaged"
+/// with no Open Anyway (seen 2026-11-30 on a second Mac). Ad-hoc signed, Gatekeeper shows its normal "can't be
+/// verified" prompt and Privacy & Security offers Open Anyway. Nested code first, then the bundle (no `--deep`).
+fn adhoc_sign(app: &Path, helper: &Path) -> Result<(), String> {
+    let run = |args: &[&std::ffi::OsStr]| -> Result<(), String> {
+        let status = Command::new("codesign")
+            .args(args)
+            .status()
+            .map_err(|e| format!("codesign: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("codesign {args:?} failed"))
+        }
+    };
+    use std::ffi::OsStr;
+    run(&[
+        OsStr::new("--force"),
+        OsStr::new("--sign"),
+        OsStr::new("-"),
+        helper.as_os_str(),
+    ])?;
+    run(&[
+        OsStr::new("--force"),
+        OsStr::new("--sign"),
+        OsStr::new("-"),
+        app.as_os_str(),
+    ])?;
+    run(&[
+        OsStr::new("--verify"),
+        OsStr::new("--deep"),
+        OsStr::new("--strict"),
+        OsStr::new("--verbose=2"),
+        app.as_os_str(),
+    ])
+}
+
+/// Builds `myxterm-rdp-engine` (its own workspace, RDP_EMBED_R1 B1) into the same `target/<profile>`.
+pub fn build_rdp_engine(root: &Path, profile: &str) -> Result<(), String> {
+    let status = Command::new("cargo")
+        .args([
+            "build",
+            "--profile",
+            profile,
+            "--manifest-path",
+            "engines/rdp-engine/Cargo.toml",
+            "--target-dir",
+            "target",
+        ])
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("cargo: {e}"))?;
+    if !status.success() {
+        return Err(format!("RDP engine {profile} build failed"));
+    }
+    Ok(())
 }
 
 /// `MYXTERM_VERSION` (set by the release workflow from the tag), else the desktop crate's version.

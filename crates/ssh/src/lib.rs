@@ -33,6 +33,7 @@ mod error;
 mod forward;
 mod known_hosts;
 mod paths;
+pub mod proxy;
 
 pub use broker::{
     Answer, AuthOutcome, Broker, ConnectPhase, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
@@ -44,11 +45,12 @@ pub use channel::{
 };
 pub use client::{HopInfo, IMPLICIT_MAC, Negotiated};
 pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};
-pub use connection::{Connection, SftpStream, connect};
+pub use connection::{Connection, ExecFailure, SftpStream, connect};
 pub use error::{Error, Result};
 pub use forward::{ForwardHandle, LocalForward};
 pub use known_hosts::{AddOutcome, HostKey, HostKeyCheck, KnownHosts, SkippedLine, lookup_name};
 pub use paths::{default_identity_files, default_known_hosts, default_ssh_dir};
+pub use proxy::{Proxy, ProxyAuth, ProxyKind, ProxyServer};
 /// Re-exported so callers of [`Connection::open_sftp`] need no direct russh-sftp dependency (the one russh-family type in
 /// the API until our own SFTP engine lands).
 pub use russh_sftp::client::SftpSession;

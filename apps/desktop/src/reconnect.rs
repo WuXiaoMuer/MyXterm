@@ -287,7 +287,7 @@ pub fn plan(
     current: &Identity,
     session: Option<&str>,
     entry: Option<&Entry>,
-    ssh_target: impl Fn(&Entry) -> SshTarget,
+    ssh_target: impl Fn(&Entry) -> Result<SshTarget, String>,
     local_default: impl Fn() -> Command,
 ) -> Result<Relaunch, String> {
     if session.is_some() && entry.is_none() {
@@ -318,7 +318,7 @@ pub fn plan(
             cmd: local_default(),
             identity: current.clone(),
         },
-        (Identity::Ssh(_), Some(e)) if e.kind == Kind::Ssh => ssh(ssh_target(e)),
+        (Identity::Ssh(_), Some(e)) if e.kind == Kind::Ssh => ssh(ssh_target(e)?),
         (Identity::Ssh(t), None) => ssh(t.clone()),
         (Identity::Mosh { .. }, Some(e)) if e.kind == Kind::Mosh => {
             let (cmd, label) = crate::connect::mosh_session(e)?;
@@ -582,7 +582,7 @@ mod tests {
     fn plan_reopens_the_same_destination_from_the_saved_session() {
         let current = Identity::Ssh(ssh("db1.example", false));
         let e = entry(Kind::Ssh, "db1.example");
-        let target = |e: &Entry| crate::connect::from_entry(e).expect("target");
+        let target = |e: &Entry| crate::connect::from_entry(e);
         let r = plan(&current, Some("s-1"), Some(&e), target, Command::default).expect("plan");
         assert!(
             matches!(&r, Relaunch::Pty { identity: Identity::Ssh(t), .. } if t.host == "db1.example")
@@ -601,7 +601,7 @@ mod tests {
     fn plan_refuses_a_session_that_now_points_elsewhere_or_is_gone() {
         let current = Identity::Ssh(ssh("db1.example", false));
         let moved = entry(Kind::Ssh, "db2.example");
-        let target = |e: &Entry| crate::connect::from_entry(e).expect("target");
+        let target = |e: &Entry| crate::connect::from_entry(e);
         let err = plan(
             &current,
             Some("s-1"),
@@ -647,7 +647,8 @@ mod tests {
     #[test]
     fn unsaved_tabs_reconnect_from_their_own_identity() {
         let current = Identity::Ssh(ssh("10.0.0.5", false));
-        let never = |_: &Entry| -> SshTarget { unreachable!("no entry to resolve") };
+        let never =
+            |_: &Entry| -> Result<SshTarget, String> { unreachable!("no entry to resolve") };
         let r = plan(&current, None, None, never, Command::default).expect("plan");
         assert!(same_destination(&current, &r.identity()));
         let telnet = Identity::Telnet {
@@ -668,7 +669,7 @@ mod tests {
     fn builtin_engine_reconnect_carries_only_the_destination() {
         let target = ssh("db1.example", true);
         let current = Identity::Ssh(target.clone());
-        let never = |_: &Entry| -> SshTarget { unreachable!() };
+        let never = |_: &Entry| -> Result<SshTarget, String> { unreachable!() };
         let r = plan(&current, None, None, never, Command::default).expect("plan");
         // A new engine connection (new broker, sign-in in the pane again), not a PTY command line, and its only
         // input is the destination the pane was opened with: no answer, password or passphrase from the earlier
@@ -683,7 +684,7 @@ mod tests {
             &current,
             Some("s-1"),
             Some(&e),
-            |e| crate::connect::from_entry(e).expect("target"),
+            crate::connect::from_entry,
             Command::default,
         )
         .expect("plan");
@@ -692,7 +693,7 @@ mod tests {
 
     #[test]
     fn only_builtin_engine_launches_hand_files_a_new_seat() {
-        let never = |_: &Entry| -> SshTarget { unreachable!() };
+        let never = |_: &Entry| -> Result<SshTarget, String> { unreachable!() };
         let engine = plan(
             &Identity::Ssh(ssh("db1.example", true)),
             None,

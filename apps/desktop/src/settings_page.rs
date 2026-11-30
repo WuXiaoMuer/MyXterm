@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 17] = [
+pub(crate) const SETTINGS: [SettingDef; 21] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -201,10 +201,83 @@ pub(crate) const SETTINGS: [SettingDef; 17] = [
         ],
         needs: Needs::Now,
     },
+    SettingDef {
+        id: "rdp_in_tab",
+        section: "Remote desktop",
+        label: "Open RDP sessions in a tab (experimental)",
+        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Requires Network Level Authentication unless a session allows TLS only. No clipboard, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins.",
+        synonyms: &[
+            "rdp",
+            "remote desktop",
+            "windows",
+            "embedded",
+            "mstsc",
+            "tab",
+        ],
+        needs: Needs::Reconnect,
+    },
+    // APP-101: where everything is kept, and what portable mode means for passwords. Information rows, no control.
+    SettingDef {
+        id: "data_location",
+        section: "Security",
+        label: "Where MyXterm keeps its files",
+        help: "Settings, saved sessions, tunnels, logs and known hosts. Never passwords.",
+        synonyms: &[
+            "portable",
+            "usb",
+            "data folder",
+            "profile",
+            "appdata",
+            "location",
+            "config",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "saved_passwords",
+        section: "Security",
+        label: "Saved passwords",
+        help: "Kept only in this computer's system keychain, never in a file of MyXterm's.",
+        synonyms: &[
+            "password",
+            "keychain",
+            "credential manager",
+            "secrets",
+            "vault",
+            "portable",
+        ],
+        needs: Needs::Now,
+    },
+    // UPD-001: the full page is Tools → Updates; this row is how Settings finds it.
+    SettingDef {
+        id: "updates",
+        section: "Updates",
+        label: "Check for updates",
+        help: "Off until you choose. One small signed file from github.com, no identifiers. Settings, previews, skipped versions and revert are on the Updates page.",
+        synonyms: &[
+            "update",
+            "upgrade",
+            "new version",
+            "release",
+            "preview",
+            "beta",
+            "auto update",
+        ],
+        needs: Needs::Now,
+    },
 ];
 
 /// Sections in page order.
-const SECTIONS: [&str; 5] = ["Appearance", "Terminal", "Logging", "Files", "Hosts"];
+const SECTIONS: [&str; 8] = [
+    "Appearance",
+    "Terminal",
+    "Logging",
+    "Files",
+    "Hosts",
+    "Remote desktop",
+    "Security",
+    "Updates",
+];
 
 /// Whether `def` matches the search: every word must appear in its label, section, help or synonyms.
 pub(crate) fn matches(def: &SettingDef, query: &str) -> bool {
@@ -321,6 +394,7 @@ impl Workspace {
             "log_rotate" => self.log_settings.rotate_mb != d.logging.rotate_mb,
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
+            "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
             _ => false,
         }
     }
@@ -332,6 +406,7 @@ impl Workspace {
             "command_bar_pinned" => self.bar_pinned = d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
+            "rdp_in_tab" => self.rdp_in_tab = d.rdp_in_tab,
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -552,6 +627,19 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "rdp_in_tab" => self
+                .switch(
+                    "set-rdp-tab",
+                    self.rdp_in_tab,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.rdp_in_tab = !ws.rdp_in_tab;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
             "lock_arrangement" => self
                 .switch(
                     "set-tree-lock",
@@ -671,6 +759,65 @@ impl Workspace {
                     |ws, i| {
                         ws.log_settings.rotate_mb = LOG_ROTATE_MB[i.min(LOG_ROTATE_MB.len() - 1)]
                     },
+                )
+                .into_any_element(),
+            "data_location" => div()
+                .w(px(300.0))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .items_center()
+                        .text_color(c(color::TEXT))
+                        .child(crate::about::install_kind()),
+                )
+                .child(
+                    div()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(crate::about::data_location()),
+                )
+                .when_some(myxterm_paths::layout().read_only(), |d, why| {
+                    d.child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::WARN))
+                            .child(why.to_string()),
+                    )
+                })
+                .into_any_element(),
+            "saved_passwords" => div()
+                .w(px(300.0))
+                .text_size(px(size::UI_SECONDARY))
+                .when(myxterm_paths::is_portable(), |d| {
+                    d.text_color(c(color::WARN))
+                        .child(crate::about::PORTABLE_PASSWORDS)
+                })
+                .when(!myxterm_paths::is_portable(), |d| {
+                    d.text_color(c(color::TEXT_SECONDARY))
+                        .child(crate::credentials_view::store_name_title())
+                })
+                .into_any_element(),
+            "updates" => div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                    match self.upd.state.consent {
+                        myxterm_update::schedule::Consent::Undecided => "Not chosen".to_string(),
+                        myxterm_update::schedule::Consent::Off => "Off".to_string(),
+                        myxterm_update::schedule::Consent::On => {
+                            self.upd.state.frequency.label().to_string()
+                        }
+                    },
+                ))
+                .child(
+                    Self::button_kind("set-updates", "", "Open Updates", ButtonKind::Secondary)
+                        .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
                 )
                 .into_any_element(),
             "terminal_font" => div()
@@ -819,7 +966,7 @@ impl Workspace {
     }
 
     /// A segmented choice (like the theme picker); `pick` sets the setting, which is then saved.
-    fn segments(
+    pub(super) fn segments(
         &self,
         group: &'static str,
         labels: &[&'static str],
@@ -828,8 +975,10 @@ impl Workspace {
         cx: &mut Context<Self>,
         pick: fn(&mut Workspace, usize),
     ) -> impl IntoElement {
+        // Wraps instead of running past its card in narrow windows (five update frequencies, owner report).
         let mut track = div()
             .flex()
+            .flex_wrap()
             .p(px(2.0))
             .gap(px(2.0))
             .rounded(px(size::R_LG))
@@ -872,7 +1021,7 @@ impl Workspace {
     }
 
     /// An on/off switch: 36 × 20 track, accent fill when on (DES-007 accent discipline: checked = accent).
-    fn switch(
+    pub(super) fn switch(
         &self,
         id: &'static str,
         on: bool,
@@ -912,7 +1061,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 17] = [
+const SETTING_RESET_IDS: [&str; 21] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -930,6 +1079,10 @@ const SETTING_RESET_IDS: [&str; 17] = [
     "reset-files",
     "reset-recent",
     "reset-tree-lock",
+    "reset-rdp-tab",
+    "reset-data-location",
+    "reset-saved-passwords",
+    "reset-updates",
 ];
 
 #[cfg(test)]
@@ -1035,5 +1188,21 @@ mod tests {
             .map(|d| d.id)
             .collect();
         assert_eq!(restart, ["ui_font"]);
+    }
+
+    /// APP-101: where the data is and what happens to passwords are found by what people type.
+    #[test]
+    fn portable_and_password_questions_find_the_security_rows() {
+        let hits = |q: &str| -> Vec<&str> {
+            SETTINGS
+                .iter()
+                .filter(|d| matches(d, q))
+                .map(|d| d.id)
+                .collect()
+        };
+        assert_eq!(hits("portable"), ["data_location", "saved_passwords"]);
+        assert!(hits("usb").contains(&"data_location"));
+        assert!(hits("password").contains(&"saved_passwords"));
+        assert!(hits("keychain").contains(&"saved_passwords"));
     }
 }

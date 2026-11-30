@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Скачать для Windows, macOS и Linux | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Скачайте MyXterm, бесплатный SSH-клиент и менеджер подключений, для Windows, macOS и Linux: неподписанные сборки с SHA-256 или сборка из исходников.">
   <meta name="color-scheme" content="dark light">
@@ -14,7 +16,12 @@
   <link rel="canonical" href="https://myxterm.org/ru/download">
   <!-- i18n:alternates:begin -->
   <link rel="alternate" hreflang="en" href="https://myxterm.org/download">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/download">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/download">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/download">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/download">
   <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/download">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/download">
   <link rel="alternate" hreflang="x-default" href="https://myxterm.org/download">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
@@ -34,7 +41,7 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/json" id="ui-strings">{"download": "Скачать", "download_preview": "Скачать неподписанную сборку", "download_aria": "Скачать {name}", "download_preview_aria": "Скачать неподписанную сборку {name}", "preview_plate": "PREVIEW", "preview_note": "Предварительная сборка (без подписи, не релиз)", "sha256": "SHA-256 {hash}", "check_failed": "Не удалось проверить GitHub.", "open_releases": "Открыть GitHub Releases", "not_released": "Ещё не выпущено", "see_build": "соберите из исходного кода", "card_error": "Не удалось проверить файлы на GitHub. {link}", "card_empty": "Предварительной сборки пока нет. {link}", "card_empty_formats": "Предварительной сборки пока нет. Форматы после выпуска: {formats}. {link}", "build_from_source": "Собрать из исходного кода", "card_missing": "Ещё не опубликовано: {list}.", "nothing_published": "На GitHub Releases пока ничего не опубликовано.", "use_build": "Используйте {link}.", "build_from_source_lower": "сборку из исходного кода", "latest_release": "Последний релиз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабильного релиза пока нет.", "newest_preview": "Новейшая предварительная сборка (без подписи, не релиз): {name}", "release_notes": "примечания к релизу", "release_fallback": "релиз", "rate_limited": "Лимит API GitHub для вашей сети исчерпан; попробуйте через несколько минут.", "api_error": "GitHub ответил ошибкой ({status}).", "load_failed": "Не удалось загрузить список релизов (нет сети или доступ заблокирован).", "no_fetch": "Этот браузер не может прочитать список релизов. {link}", "list_build_meantime": "{link}, пока релизов нет.", "entries_one": "{n} запись на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_few": "{n} записи на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_many": "{n} записей на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_other": "{n} записи на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "release_title_fallback": "Релиз", "no_files": "Файлов нет.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Согласие на аналитику", "consent_text": "Можно ли этому сайту использовать Google Analytics для подсчёта посещений? Он ставит cookie и отправляет в Google данные о просмотрах страниц. Пока вы не согласитесь, ничего не загружается.", "consent_privacy": "Конфиденциальность", "consent_privacy_href": "/ru/privacy#analytics", "consent_accept": "Принять", "consent_decline": "Отказаться"}</script>
+  <script type="application/json" id="ui-strings">{"download": "Скачать", "download_preview": "Скачать неподписанную сборку", "download_aria": "Скачать {name}", "download_preview_aria": "Скачать неподписанную сборку {name}", "preview_plate": "PREVIEW", "preview_note": "Предварительная сборка (без подписи, не релиз)", "sha256": "SHA-256 {hash}", "check_failed": "Не удалось проверить GitHub.", "open_releases": "Открыть GitHub Releases", "not_released": "Ещё не выпущено", "see_build": "соберите из исходного кода", "card_error": "Не удалось проверить файлы на GitHub. {link}", "card_empty": "Предварительной сборки пока нет. {link}", "card_empty_formats": "Предварительной сборки пока нет. Форматы после выпуска: {formats}. {link}", "build_from_source": "Собрать из исходного кода", "card_missing": "Ещё не опубликовано: {list}.", "nothing_published": "На GitHub Releases пока ничего не опубликовано.", "use_build": "Используйте {link}.", "build_from_source_lower": "сборку из исходного кода", "latest_release": "Последний релиз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабильного релиза пока нет.", "newest_preview": "Новейшая предварительная сборка (без подписи, не релиз): {name}", "release_notes": "примечания к релизу", "release_fallback": "релиз", "rate_limited": "Лимит API GitHub для вашей сети исчерпан; попробуйте через несколько минут.", "api_error": "GitHub ответил ошибкой ({status}).", "load_failed": "Не удалось загрузить список релизов (нет сети или доступ заблокирован).", "no_fetch": "Этот браузер не может прочитать список релизов. {link}", "list_build_meantime": "{link}, пока релизов нет.", "entries_one": "{n} запись на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_few": "{n} записи на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_many": "{n} записей на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "entries_other": "{n} записи на GitHub Releases, новые сверху. Записи с меткой PREVIEW — неподписанные тестовые сборки, а не релизы.", "release_title_fallback": "Релиз", "no_files": "Файлов нет.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
@@ -43,21 +50,22 @@
       <a class="wordmark" href="/ru/">MyXterm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/docs/">Документация</a></li>
           <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
           <li><a href="/ru/faq">Вопросы</a></li>
-          <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><a class="lang-link" href="/download" hreflang="en" lang="en">English</a><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/download" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/download" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/download" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/download" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download" aria-current="page">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
-      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи можно писать и по-русски.</p>
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
       <h1>Скачать MyXterm для Windows, macOS и Linux</h1>
       
       <p data-i18n="fact" class="lede">Пре-альфа. Подписанного релиза нет; неподписанные предварительные сборки для части платформ или сборка из исходного кода.</p>
@@ -123,13 +131,13 @@ cargo run --release -p myxterm-desktop</code></pre>
       </div>
       <p data-i18n="fact">Попробуйте, не трогая собственные данные. Демо-режим загружает вымышленный список хостов и ничего не сохраняет:</p>
 <pre><code>MYXTERM_DEMO=1 cargo run -p myxterm-desktop</code></pre>
-      <p data-i18n="fact">Подробнее (где лежат данные, профили сборки, проверки для разработчиков): <a href="/docs/getting-started" hreflang="en">Начало работы&nbsp;<span class="en-mark">(англ.)</span></a>.</p>
+      <p data-i18n="fact">Подробнее (где лежат данные, профили сборки, проверки для разработчиков): <a href="/ru/docs/getting-started">Начало работы</a>.</p>
 
       <h2 id="verify">Прежде чем доверять сборке</h2>
       <ul data-i18n="fact">
         <li>Сегодня проверить происхождение можно только у сборки, которую вы сами скомпилировали из проверенного вами коммита.</li>
         <li>Метаданные обновлений будут подписываться ключом релизов ed25519, когда появятся релизы (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">устройство системы обновлений</a>). Ключ подписи пока не используется.</li>
-        <li>Нашли проблему? Прочитайте, <a href="/docs/security#report" hreflang="en">как сообщить об уязвимости&nbsp;<span class="en-mark">(англ.)</span></a>; пожалуйста, не открывайте публичную задачу (issue) о проблемах безопасности.</li>
+        <li>Нашли проблему? Прочитайте, <a href="/ru/docs/security#report">как сообщить об уязвимости</a>; пожалуйста, не открывайте публичную задачу (issue) о проблемах безопасности.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>
     </div>
@@ -142,14 +150,14 @@ cargo run --release -p myxterm-desktop</code></pre>
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/ru/download">Скачать</a></li>
-            <li><a href="/docs/" hreflang="en">Документация&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
             <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
             <li><a href="/ru/alternatives">Альтернативы</a></li>
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
-            <li><a href="/news" hreflang="en">Новости&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/roadmap" hreflang="en">Дорожная карта&nbsp;<span class="en-mark">(англ.)</span></a></li>
-            <li><a href="/docs/security" hreflang="en">Безопасность&nbsp;<span class="en-mark">(англ.)</span></a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
             <li><a href="/ru/privacy">Конфиденциальность</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
           </ul>
@@ -167,13 +175,13 @@ cargo run --release -p myxterm-desktop</code></pre>
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Язык">
           <h2 class="footer-h">Язык</h2>
-          <ul><li><a href="/download" hreflang="en" lang="en">English</a></li><li><a href="/ru/download" hreflang="ru" lang="ru" aria-current="true">Русский</a></li></ul>
-          <p class="small lang-credits">Перевод проверили: <a href="https://github.com/adramelech">Pavel Stegnii</a>.</p>
+          <ul><li><a href="/download" hreflang="en" lang="en">English</a></li><li><a href="/de/download" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/download" hreflang="es" lang="es">Español</a></li><li><a href="/fr/download" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/download" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/download" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/download" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Без вашего согласия этот сайт не ставит cookie и ничего не загружает с других сайтов. Google Analytics работает, только если вы его разрешили; страницы загрузки и релизов запрашивают список релизов у открытого API GitHub (<a href="/ru/privacy">конфиденциальность</a>, <button type="button" class="linkish" data-analytics-settings>настройки аналитики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

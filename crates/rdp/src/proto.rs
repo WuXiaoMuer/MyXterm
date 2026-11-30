@@ -1,0 +1,1059 @@
+//! The pipe protocol between the app and one `myxterm-rdp-engine` helper (RDP_EMBED_R1 Q2).
+//!
+//! Fixed-layout binary, little-endian, length-prefixed, versioned, every length capped:
+//! `u32 len | u8 type | payload[len - 1]`, `len <= MAX_MESSAGE`. Strings are `u16 len | UTF-8`, capped at
+//! [`MAX_STRING`]. Nothing is JSON, nothing is a shell string.
+//!
+//! The app treats the helper as untrusted (it relays server data): [`Event::decode`] rejects anything malformed,
+//! and every rect and size is checked again against the framebuffer before use ([`crate::Framebuffer`]).
+//! The password is never in [`Command::Connect`] (never argv or environment either): the helper asks for it with
+//! [`Event::NeedPassword`] only after the TLS handshake verified the server's certificate (OS trust or pin), and the
+//! app answers once with [`Command::Password`]. So nothing reads a password, typed or from the keychain, before the
+//! certificate decision. The encoded message is a zeroizing buffer.
+
+use myxterm_tlstrust::CertInfo;
+use std::io::{self, Read, Write};
+use zeroize::Zeroizing;
+
+/// Bumped on any layout change; the helper refuses a different version.
+pub const VERSION: u16 = 4;
+/// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
+pub const MAX_MESSAGE: usize = 4 << 20;
+pub const MAX_STRING: usize = 4096;
+/// Longest password the app sends (bytes). Longer ones are refused with a message, never cut.
+pub const MAX_PASSWORD: usize = MAX_STRING;
+/// Largest desktop accepted from a server or requested by the app (RDP_EMBED_R1 Q3.11, proposed numbers).
+pub const MAX_WIDTH: u16 = 8192;
+pub const MAX_HEIGHT: u16 = 8192;
+pub const MAX_PIXELS: usize = 8192 * 4320;
+/// Smallest desktop (MS-RDPEDISP allows 200 px; the connection sequence takes less, but a pane smaller than this is
+/// shown scaled).
+pub const MIN_SIZE: u16 = 200;
+
+/// How the session is protected. There is no Standard RDP Security value at all (refused outright, Q3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Security {
+    /// TLS + NLA (CredSSP). The server must select HYBRID; anything else is a typed error, never a fallback.
+    #[default]
+    Nla,
+    /// TLS without NLA: an explicit, per-session "insecure" choice. The server's logon screen asks for the password.
+    TlsOnly,
+}
+
+/// Connection stages for the Connecting card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Connecting,
+    Tls,
+    Authenticating,
+    Negotiating,
+}
+
+/// Typed failures the UI turns into cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailKind {
+    /// TCP connect / DNS / timeout.
+    Network,
+    /// The server does not offer NLA and the session requires it (P-4).
+    NlaNotOffered,
+    /// The server only offers Standard RDP Security (P-4).
+    StandardSecurityOnly,
+    /// The server refused the credentials (CredSSP / logon failure).
+    Authentication,
+    /// TLS handshake failed for a reason other than the certificate.
+    Tls,
+    /// The server sent something MyXterm can't process, or exceeded a limit.
+    Protocol,
+    /// The helper itself failed (version mismatch, bad request).
+    Engine,
+    /// The server ended the connection during setup, after sign-in, when it was told the client has no graphics
+    /// pipeline (MS-RDPEGFX): GNOME Remote Desktop closes with a Disconnect Provider Ultimatum then. Inferred from
+    /// where the ultimatum arrives (the client never advertises GFX), so the card keeps the raw error as details.
+    GraphicsPipelineRequired,
+}
+
+impl FailKind {
+    fn code(self) -> u8 {
+        match self {
+            FailKind::Network => 0,
+            FailKind::NlaNotOffered => 1,
+            FailKind::StandardSecurityOnly => 2,
+            FailKind::Authentication => 3,
+            FailKind::Tls => 4,
+            FailKind::Protocol => 5,
+            FailKind::Engine => 6,
+            FailKind::GraphicsPipelineRequired => 7,
+        }
+    }
+
+    fn from_code(c: u8) -> Option<FailKind> {
+        Some(match c {
+            0 => FailKind::Network,
+            1 => FailKind::NlaNotOffered,
+            2 => FailKind::StandardSecurityOnly,
+            3 => FailKind::Authentication,
+            4 => FailKind::Tls,
+            5 => FailKind::Protocol,
+            6 => FailKind::Engine,
+            7 => FailKind::GraphicsPipelineRequired,
+            _ => return None,
+        })
+    }
+}
+
+/// What the app asks the helper to connect to. Holds no password (see [`Command::Password`]).
+#[derive(Clone)]
+pub struct ConnectRequest {
+    /// Where the TCP connection goes (the tunnel's loopback end when tunnelled).
+    pub address_host: String,
+    pub address_port: u16,
+    /// The session's host: the name the certificate is checked against and the pin is stored for (Q3.12).
+    pub server_name: String,
+    pub width: u16,
+    pub height: u16,
+    /// Desktop scale percent (100 = none).
+    pub scale: u16,
+    pub security: Security,
+    pub pin: Option<[u8; 32]>,
+    pub username: String,
+    pub domain: String,
+    /// TLS-only sessions only: ask for a password after TLS and put it in the Client Info PDU. Off unless a caller
+    /// sets it explicitly; the app never does (the user signs in on the remote logon screen, RDP_EMBED_R1 Q3.2). A
+    /// TLS-only connect with this off never asks for a password and sends an empty one.
+    pub send_password_without_nla: bool,
+}
+
+impl std::fmt::Debug for ConnectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectRequest")
+            .field("address", &(&self.address_host, self.address_port))
+            .field("server_name", &self.server_name)
+            .field("size", &(self.width, self.height, self.scale))
+            .field("security", &self.security)
+            .field("pinned", &self.pin.is_some())
+            .field("username", &self.username)
+            .finish()
+    }
+}
+
+/// A password on its way to the helper: zeroized on drop, never printed.
+pub struct SecretText(pub Zeroizing<String>);
+
+impl std::fmt::Debug for SecretText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
+/// App → helper.
+#[derive(Debug)]
+pub enum Command {
+    Hello {
+        version: u16,
+    },
+    Connect(Box<ConnectRequest>),
+    /// Set-1 scancode; `0xE0xx` = extended.
+    Key {
+        scancode: u16,
+        down: bool,
+    },
+    Unicode {
+        ch: char,
+        down: bool,
+    },
+    MouseMove {
+        x: u16,
+        y: u16,
+    },
+    /// 0 left, 1 middle, 2 right, 3 X1, 4 X2.
+    MouseButton {
+        button: u8,
+        down: bool,
+    },
+    /// 120 units = one notch.
+    Wheel {
+        vertical: bool,
+        units: i16,
+    },
+    /// Key-up for every held key and button (focus loss).
+    ReleaseAll,
+    /// Lock-key state (on focus gain).
+    SyncLocks {
+        caps: bool,
+        num: bool,
+        scroll: bool,
+    },
+    Resize {
+        width: u16,
+        height: u16,
+        scale: u16,
+    },
+    /// Hidden tab: ask the server to stop sending graphics; shown again: resume and repaint.
+    Visible(bool),
+    /// The answer to [`Event::NeedPassword`]: sent once per connection, only after the helper asked, carrying the
+    /// helper's nonce. The helper discards a password that arrived before it asked or carries another nonce.
+    Password {
+        nonce: u64,
+        secret: SecretText,
+    },
+    Disconnect,
+}
+
+/// Helper → app.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Event {
+    HelloAck {
+        version: u16,
+    },
+    Stage(Stage),
+    Connected {
+        width: u16,
+        height: u16,
+        nla: bool,
+    },
+    /// The desktop has a new size (reactivation after a resize): the framebuffer is reallocated, contents black.
+    DesktopSize {
+        width: u16,
+        height: u16,
+    },
+    /// BGRA rows for `w x h` pixels at `x,y`, tightly packed. Read by the reader into the framebuffer directly
+    /// (see [`read_event`]); never held as a value.
+    Rect {
+        x: u16,
+        y: u16,
+        w: u16,
+        h: u16,
+    },
+    /// End of a batch of rects: one UI wake-up.
+    FrameEnd,
+    CertUntrusted(Box<CertInfo>),
+    CertChanged {
+        pinned: [u8; 32],
+        presented: Box<CertInfo>,
+    },
+    Failed {
+        kind: FailKind,
+        message: String,
+    },
+    Closed {
+        reason: String,
+    },
+    /// Dynamic resize is not available on this server: the pane scales locally.
+    ResizeUnavailable,
+    /// The certificate is verified (OS trust or the pin): the helper now needs the password for NLA (or for the
+    /// explicit TLS-only opt-in). The app answers with [`Command::Password`]; no password exists in the helper before.
+    NeedPassword {
+        nonce: u64,
+    },
+}
+
+pub mod tag {
+    pub const HELLO: u8 = 0x01;
+    pub const CONNECT: u8 = 0x02;
+    pub const KEY: u8 = 0x10;
+    pub const UNICODE: u8 = 0x11;
+    pub const MOUSE_MOVE: u8 = 0x12;
+    pub const MOUSE_BUTTON: u8 = 0x13;
+    pub const WHEEL: u8 = 0x14;
+    pub const RELEASE_ALL: u8 = 0x15;
+    pub const SYNC_LOCKS: u8 = 0x16;
+    pub const RESIZE: u8 = 0x20;
+    pub const VISIBLE: u8 = 0x21;
+    pub const PASSWORD: u8 = 0x17;
+    pub const DISCONNECT: u8 = 0x30;
+
+    pub const HELLO_ACK: u8 = 0x81;
+    pub const STAGE: u8 = 0x82;
+    pub const CONNECTED: u8 = 0x83;
+    pub const DESKTOP_SIZE: u8 = 0x84;
+    pub const RECT: u8 = 0x85;
+    pub const FRAME_END: u8 = 0x86;
+    pub const CERT_UNTRUSTED: u8 = 0x87;
+    pub const CERT_CHANGED: u8 = 0x88;
+    pub const FAILED: u8 = 0x89;
+    pub const CLOSED: u8 = 0x8A;
+    pub const RESIZE_UNAVAILABLE: u8 = 0x8B;
+    pub const NEED_PASSWORD: u8 = 0x8C;
+}
+
+#[derive(Debug)]
+pub struct DecodeError(pub &'static str);
+
+impl std::fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "malformed message: {}", self.0)
+    }
+}
+
+impl std::error::Error for DecodeError {}
+
+impl From<DecodeError> for io::Error {
+    fn from(e: DecodeError) -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidData, e)
+    }
+}
+
+/// Little-endian writer into a zeroizing buffer (a Password command carries a secret).
+pub struct Writer {
+    buf: Zeroizing<Vec<u8>>,
+}
+
+impl Writer {
+    fn new(tag: u8) -> Writer {
+        let mut buf = Zeroizing::new(Vec::with_capacity(64));
+        buf.extend_from_slice(&[0, 0, 0, 0, tag]);
+        Writer { buf }
+    }
+    fn u8(&mut self, v: u8) -> &mut Self {
+        self.buf.push(v);
+        self
+    }
+    fn u16(&mut self, v: u16) -> &mut Self {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+    fn i16(&mut self, v: i16) -> &mut Self {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+    fn u32(&mut self, v: u32) -> &mut Self {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+    fn u64(&mut self, v: u64) -> &mut Self {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+    fn i64(&mut self, v: i64) -> &mut Self {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+    fn bytes(&mut self, v: &[u8]) -> &mut Self {
+        self.buf.extend_from_slice(v);
+        self
+    }
+    /// Longer strings are cut at a char boundary below [`MAX_STRING`].
+    fn str(&mut self, s: &str) -> &mut Self {
+        let mut end = s.len().min(MAX_STRING);
+        while !s.is_char_boundary(end) {
+            end -= 1;
+        }
+        self.u16(end as u16);
+        self.buf.extend_from_slice(&s.as_bytes()[..end]);
+        self
+    }
+    fn bool(&mut self, v: bool) -> &mut Self {
+        self.u8(v as u8)
+    }
+    fn cert(&mut self, c: &CertInfo) -> &mut Self {
+        self.str(&c.subject).str(&c.issuer);
+        let n = c.sans.len().min(64);
+        self.u8(n as u8);
+        for s in &c.sans[..n] {
+            self.str(s);
+        }
+        self.bool(c.not_before.is_some())
+            .i64(c.not_before.unwrap_or(0))
+            .bool(c.not_after.is_some())
+            .i64(c.not_after.unwrap_or(0))
+            .bytes(&c.sha256)
+            .str(&c.error)
+    }
+    /// The framed bytes (length filled in).
+    pub fn finish(mut self) -> Zeroizing<Vec<u8>> {
+        let len = (self.buf.len() - 4) as u32;
+        self.buf[..4].copy_from_slice(&len.to_le_bytes());
+        self.buf
+    }
+}
+
+/// Little-endian reader over one message payload.
+pub struct Reader<'a> {
+    b: &'a [u8],
+}
+
+impl<'a> Reader<'a> {
+    pub fn new(b: &'a [u8]) -> Reader<'a> {
+        Reader { b }
+    }
+    fn take(&mut self, n: usize) -> Result<&'a [u8], DecodeError> {
+        if self.b.len() < n {
+            return Err(DecodeError("truncated"));
+        }
+        let (h, t) = self.b.split_at(n);
+        self.b = t;
+        Ok(h)
+    }
+    fn u8(&mut self) -> Result<u8, DecodeError> {
+        Ok(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Result<u16, DecodeError> {
+        Ok(u16::from_le_bytes(
+            self.take(2)?.try_into().unwrap_or([0; 2]),
+        ))
+    }
+    fn i16(&mut self) -> Result<i16, DecodeError> {
+        Ok(i16::from_le_bytes(
+            self.take(2)?.try_into().unwrap_or([0; 2]),
+        ))
+    }
+    fn u32(&mut self) -> Result<u32, DecodeError> {
+        Ok(u32::from_le_bytes(
+            self.take(4)?.try_into().unwrap_or([0; 4]),
+        ))
+    }
+    fn u64(&mut self) -> Result<u64, DecodeError> {
+        Ok(u64::from_le_bytes(
+            self.take(8)?.try_into().unwrap_or([0; 8]),
+        ))
+    }
+    fn i64(&mut self) -> Result<i64, DecodeError> {
+        Ok(i64::from_le_bytes(
+            self.take(8)?.try_into().unwrap_or([0; 8]),
+        ))
+    }
+    fn bool(&mut self) -> Result<bool, DecodeError> {
+        match self.u8()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(DecodeError("bad bool")),
+        }
+    }
+    fn fp(&mut self) -> Result<[u8; 32], DecodeError> {
+        let mut out = [0u8; 32];
+        out.copy_from_slice(self.take(32)?);
+        Ok(out)
+    }
+    fn str(&mut self) -> Result<String, DecodeError> {
+        let n = usize::from(self.u16()?);
+        if n > MAX_STRING {
+            return Err(DecodeError("string too long"));
+        }
+        let s = std::str::from_utf8(self.take(n)?).map_err(|_| DecodeError("not UTF-8"))?;
+        Ok(s.to_string())
+    }
+    fn cert(&mut self) -> Result<CertInfo, DecodeError> {
+        let subject = self.str()?;
+        let issuer = self.str()?;
+        let n = usize::from(self.u8()?);
+        if n > 64 {
+            return Err(DecodeError("too many names"));
+        }
+        let mut sans = Vec::with_capacity(n);
+        for _ in 0..n {
+            sans.push(self.str()?);
+        }
+        let has_nb = self.bool()?;
+        let nb = self.i64()?;
+        let has_na = self.bool()?;
+        let na = self.i64()?;
+        let sha256 = self.fp()?;
+        let error = self.str()?;
+        Ok(CertInfo {
+            subject,
+            issuer,
+            sans,
+            not_before: has_nb.then_some(nb),
+            not_after: has_na.then_some(na),
+            sha256,
+            error,
+        })
+    }
+    fn end(&self) -> Result<(), DecodeError> {
+        if self.b.is_empty() {
+            Ok(())
+        } else {
+            Err(DecodeError("trailing bytes"))
+        }
+    }
+}
+
+fn security_code(s: Security) -> u8 {
+    match s {
+        Security::Nla => 0,
+        Security::TlsOnly => 1,
+    }
+}
+
+fn stage_code(s: Stage) -> u8 {
+    match s {
+        Stage::Connecting => 0,
+        Stage::Tls => 1,
+        Stage::Authenticating => 2,
+        Stage::Negotiating => 3,
+    }
+}
+
+impl Command {
+    pub fn encode(&self) -> Zeroizing<Vec<u8>> {
+        use tag::*;
+        match self {
+            Command::Hello { version } => {
+                let mut w = Writer::new(HELLO);
+                w.u16(*version);
+                w.finish()
+            }
+            Command::Connect(r) => {
+                let mut w = Writer::new(CONNECT);
+                w.str(&r.address_host)
+                    .u16(r.address_port)
+                    .str(&r.server_name)
+                    .u16(r.width)
+                    .u16(r.height)
+                    .u16(r.scale)
+                    .u8(security_code(r.security))
+                    .bool(r.pin.is_some())
+                    .bytes(&r.pin.unwrap_or([0; 32]))
+                    .str(&r.username)
+                    .str(&r.domain)
+                    .bool(r.send_password_without_nla);
+                w.finish()
+            }
+            Command::Key { scancode, down } => {
+                let mut w = Writer::new(KEY);
+                w.u16(*scancode).bool(*down);
+                w.finish()
+            }
+            Command::Unicode { ch, down } => {
+                let mut w = Writer::new(UNICODE);
+                w.u32(*ch as u32).bool(*down);
+                w.finish()
+            }
+            Command::MouseMove { x, y } => {
+                let mut w = Writer::new(MOUSE_MOVE);
+                w.u16(*x).u16(*y);
+                w.finish()
+            }
+            Command::MouseButton { button, down } => {
+                let mut w = Writer::new(MOUSE_BUTTON);
+                w.u8(*button).bool(*down);
+                w.finish()
+            }
+            Command::Wheel { vertical, units } => {
+                let mut w = Writer::new(WHEEL);
+                w.bool(*vertical).i16(*units);
+                w.finish()
+            }
+            Command::ReleaseAll => Writer::new(RELEASE_ALL).finish(),
+            Command::SyncLocks { caps, num, scroll } => {
+                let mut w = Writer::new(SYNC_LOCKS);
+                w.bool(*caps).bool(*num).bool(*scroll);
+                w.finish()
+            }
+            Command::Resize {
+                width,
+                height,
+                scale,
+            } => {
+                let mut w = Writer::new(RESIZE);
+                w.u16(*width).u16(*height).u16(*scale);
+                w.finish()
+            }
+            Command::Visible(v) => {
+                let mut w = Writer::new(VISIBLE);
+                w.bool(*v);
+                w.finish()
+            }
+            Command::Password { nonce, secret: p } => {
+                let mut w = Writer::new(PASSWORD);
+                w.u64(*nonce);
+                w.str(&p.0);
+                w.finish()
+            }
+            Command::Disconnect => Writer::new(DISCONNECT).finish(),
+        }
+    }
+
+    pub fn decode(tag: u8, payload: &[u8]) -> Result<Command, DecodeError> {
+        let mut r = Reader::new(payload);
+        let c = match tag {
+            tag::HELLO => Command::Hello { version: r.u16()? },
+            tag::CONNECT => {
+                let address_host = r.str()?;
+                let address_port = r.u16()?;
+                let server_name = r.str()?;
+                let width = r.u16()?;
+                let height = r.u16()?;
+                let scale = r.u16()?;
+                let security = match r.u8()? {
+                    0 => Security::Nla,
+                    1 => Security::TlsOnly,
+                    _ => return Err(DecodeError("bad security")),
+                };
+                let has_pin = r.bool()?;
+                let pin = r.fp()?;
+                let username = r.str()?;
+                let domain = r.str()?;
+                let send_password_without_nla = r.bool()?;
+                Command::Connect(Box::new(ConnectRequest {
+                    address_host,
+                    address_port,
+                    server_name,
+                    width,
+                    height,
+                    scale,
+                    security,
+                    pin: has_pin.then_some(pin),
+                    username,
+                    domain,
+                    send_password_without_nla,
+                }))
+            }
+            tag::KEY => Command::Key {
+                scancode: r.u16()?,
+                down: r.bool()?,
+            },
+            tag::UNICODE => Command::Unicode {
+                ch: char::from_u32(r.u32()?).ok_or(DecodeError("bad char"))?,
+                down: r.bool()?,
+            },
+            tag::MOUSE_MOVE => Command::MouseMove {
+                x: r.u16()?,
+                y: r.u16()?,
+            },
+            tag::MOUSE_BUTTON => {
+                let button = r.u8()?;
+                if button > 4 {
+                    return Err(DecodeError("bad button"));
+                }
+                Command::MouseButton {
+                    button,
+                    down: r.bool()?,
+                }
+            }
+            tag::WHEEL => Command::Wheel {
+                vertical: r.bool()?,
+                units: r.i16()?,
+            },
+            tag::RELEASE_ALL => Command::ReleaseAll,
+            tag::SYNC_LOCKS => Command::SyncLocks {
+                caps: r.bool()?,
+                num: r.bool()?,
+                scroll: r.bool()?,
+            },
+            tag::RESIZE => Command::Resize {
+                width: r.u16()?,
+                height: r.u16()?,
+                scale: r.u16()?,
+            },
+            tag::VISIBLE => Command::Visible(r.bool()?),
+            tag::PASSWORD => {
+                let nonce = r.u64()?;
+                Command::Password {
+                    nonce,
+                    secret: SecretText(Zeroizing::new(r.str()?)),
+                }
+            }
+            tag::DISCONNECT => Command::Disconnect,
+            _ => return Err(DecodeError("unknown command")),
+        };
+        r.end()?;
+        Ok(c)
+    }
+}
+
+impl Event {
+    /// Encodes everything except [`Event::Rect`], whose pixel rows follow the header ([`write_rect`]).
+    pub fn encode(&self) -> Zeroizing<Vec<u8>> {
+        use tag::*;
+        match self {
+            Event::HelloAck { version } => {
+                let mut w = Writer::new(HELLO_ACK);
+                w.u16(*version);
+                w.finish()
+            }
+            Event::Stage(s) => {
+                let mut w = Writer::new(STAGE);
+                w.u8(stage_code(*s));
+                w.finish()
+            }
+            Event::Connected { width, height, nla } => {
+                let mut w = Writer::new(CONNECTED);
+                w.u16(*width).u16(*height).bool(*nla);
+                w.finish()
+            }
+            Event::DesktopSize { width, height } => {
+                let mut w = Writer::new(DESKTOP_SIZE);
+                w.u16(*width).u16(*height);
+                w.finish()
+            }
+            Event::Rect { x, y, w: rw, h } => {
+                let mut w = Writer::new(RECT);
+                w.u16(*x).u16(*y).u16(*rw).u16(*h);
+                w.finish()
+            }
+            Event::FrameEnd => Writer::new(FRAME_END).finish(),
+            Event::CertUntrusted(c) => {
+                let mut w = Writer::new(CERT_UNTRUSTED);
+                w.cert(c);
+                w.finish()
+            }
+            Event::CertChanged { pinned, presented } => {
+                let mut w = Writer::new(CERT_CHANGED);
+                w.bytes(pinned).cert(presented);
+                w.finish()
+            }
+            Event::Failed { kind, message } => {
+                let mut w = Writer::new(FAILED);
+                w.u8(kind.code()).str(message);
+                w.finish()
+            }
+            Event::Closed { reason } => {
+                let mut w = Writer::new(CLOSED);
+                w.str(reason);
+                w.finish()
+            }
+            Event::ResizeUnavailable => Writer::new(RESIZE_UNAVAILABLE).finish(),
+            Event::NeedPassword { nonce } => {
+                let mut w = Writer::new(NEED_PASSWORD);
+                w.u64(*nonce);
+                w.finish()
+            }
+        }
+    }
+
+    /// Decodes a non-rect event. Rects are handled by [`read_event`] because their payload is pixel data.
+    pub fn decode(tag: u8, payload: &[u8]) -> Result<Event, DecodeError> {
+        let mut r = Reader::new(payload);
+        let e = match tag {
+            tag::HELLO_ACK => Event::HelloAck { version: r.u16()? },
+            tag::STAGE => Event::Stage(match r.u8()? {
+                0 => Stage::Connecting,
+                1 => Stage::Tls,
+                2 => Stage::Authenticating,
+                3 => Stage::Negotiating,
+                _ => return Err(DecodeError("bad stage")),
+            }),
+            tag::CONNECTED => Event::Connected {
+                width: r.u16()?,
+                height: r.u16()?,
+                nla: r.bool()?,
+            },
+            tag::DESKTOP_SIZE => Event::DesktopSize {
+                width: r.u16()?,
+                height: r.u16()?,
+            },
+            tag::FRAME_END => Event::FrameEnd,
+            tag::CERT_UNTRUSTED => Event::CertUntrusted(Box::new(r.cert()?)),
+            tag::CERT_CHANGED => {
+                let pinned = r.fp()?;
+                Event::CertChanged {
+                    pinned,
+                    presented: Box::new(r.cert()?),
+                }
+            }
+            tag::FAILED => Event::Failed {
+                kind: FailKind::from_code(r.u8()?).ok_or(DecodeError("bad failure kind"))?,
+                message: r.str()?,
+            },
+            tag::CLOSED => Event::Closed { reason: r.str()? },
+            tag::RESIZE_UNAVAILABLE => Event::ResizeUnavailable,
+            tag::NEED_PASSWORD => Event::NeedPassword { nonce: r.u64()? },
+            _ => return Err(DecodeError("unknown event")),
+        };
+        r.end()?;
+        Ok(e)
+    }
+}
+
+/// Reads one frame header: `(tag, payload length)`. `Ok(None)` at a clean end of stream.
+pub fn read_header(r: &mut impl Read) -> io::Result<Option<(u8, usize)>> {
+    let mut len = [0u8; 4];
+    match r.read_exact(&mut len) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let len = u32::from_le_bytes(len) as usize;
+    if len == 0 || len > MAX_MESSAGE {
+        return Err(DecodeError("bad length").into());
+    }
+    let mut tag = [0u8; 1];
+    r.read_exact(&mut tag)?;
+    Ok(Some((tag[0], len - 1)))
+}
+
+/// Reads a whole command (the helper side). `Ok(None)` at end of stream.
+pub fn read_command(
+    r: &mut impl Read,
+    scratch: &mut Zeroizing<Vec<u8>>,
+) -> io::Result<Option<Command>> {
+    use zeroize::Zeroize;
+    let Some((tag, len)) = read_header(r)? else {
+        return Ok(None);
+    };
+    // Wiped before and after use (not just cleared): a Password frame's bytes never stay in this reused buffer.
+    scratch.zeroize();
+    scratch.resize(len, 0);
+    let read = r.read_exact(&mut scratch[..]);
+    let decoded = read.map(|()| Command::decode(tag, &scratch[..]));
+    scratch.zeroize();
+    Ok(Some(decoded??))
+}
+
+/// Writes one rect: header, then `h` rows of `w * 4` bytes from `rows` (stride `stride` bytes). The caller has
+/// already split it so `8 + w * h * 4 < MAX_MESSAGE` ([`strip_rows`]).
+pub fn write_rect(
+    out: &mut impl Write,
+    x: u16,
+    y: u16,
+    w: u16,
+    h: u16,
+    rows: &[u8],
+    stride: usize,
+) -> io::Result<()> {
+    let row = usize::from(w) * 4;
+    let len = 1 + 8 + row * usize::from(h);
+    if len > MAX_MESSAGE {
+        return Err(io::Error::other("rect too large for one message"));
+    }
+    let mut head = [0u8; 13];
+    head[..4].copy_from_slice(&(len as u32).to_le_bytes());
+    head[4] = tag::RECT;
+    head[5..7].copy_from_slice(&x.to_le_bytes());
+    head[7..9].copy_from_slice(&y.to_le_bytes());
+    head[9..11].copy_from_slice(&w.to_le_bytes());
+    head[11..13].copy_from_slice(&h.to_le_bytes());
+    out.write_all(&head)?;
+    for r in 0..usize::from(h) {
+        let start = r * stride;
+        let slice = rows
+            .get(start..start + row)
+            .ok_or_else(|| io::Error::other("rect rows out of range"))?;
+        out.write_all(slice)?;
+    }
+    Ok(())
+}
+
+/// How many rows of a `w`-pixel-wide rect fit in one message.
+pub fn strip_rows(w: u16) -> u16 {
+    let row = usize::from(w.max(1)) * 4;
+    (((MAX_MESSAGE - 16) / row).min(usize::from(u16::MAX))) as u16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(bytes: &[u8]) -> (u8, Vec<u8>) {
+        let mut rd = bytes;
+        let (tag, len) = read_header(&mut rd).unwrap().unwrap();
+        assert_eq!(rd.len(), len, "length prefix covers the payload exactly");
+        (tag, rd.to_vec())
+    }
+
+    #[test]
+    fn commands_round_trip() {
+        let req = ConnectRequest {
+            address_host: "127.0.0.1".into(),
+            address_port: 40000,
+            server_name: "win.example.test".into(),
+            width: 1280,
+            height: 800,
+            scale: 100,
+            security: Security::Nla,
+            pin: Some([9; 32]),
+            username: "alice".into(),
+            domain: "LAB".into(),
+            send_password_without_nla: false,
+        };
+        let all = [
+            Command::Hello { version: VERSION },
+            Command::Connect(Box::new(req)),
+            Command::Key {
+                scancode: 0xE04B,
+                down: true,
+            },
+            Command::Unicode {
+                ch: 'ж',
+                down: false,
+            },
+            Command::MouseMove { x: 10, y: 20 },
+            Command::MouseButton {
+                button: 2,
+                down: true,
+            },
+            Command::Wheel {
+                vertical: true,
+                units: -120,
+            },
+            Command::ReleaseAll,
+            Command::SyncLocks {
+                caps: true,
+                num: false,
+                scroll: false,
+            },
+            Command::Resize {
+                width: 1920,
+                height: 1080,
+                scale: 100,
+            },
+            Command::Visible(false),
+            Command::Disconnect,
+        ];
+        for c in all {
+            let bytes = c.encode();
+            let (tag, payload) = frame(&bytes);
+            let back = Command::decode(tag, &payload).unwrap();
+            assert_eq!(format!("{c:?}"), format!("{back:?}"));
+        }
+    }
+
+    #[test]
+    fn the_read_buffer_keeps_no_password_bytes() {
+        let pw = Command::Password {
+            nonce: 1,
+            secret: SecretText(Zeroizing::new("tail-of-a-long-password".into())),
+        };
+        let bytes = pw.encode();
+        let mut scratch = Zeroizing::new(Vec::new());
+        let got = read_command(&mut &bytes[..], &mut scratch).unwrap();
+        assert!(matches!(got, Some(Command::Password { .. })));
+        let needle = b"tail-of-a-long-password";
+        assert!(
+            !scratch.windows(needle.len()).any(|w| w == needle),
+            "password bytes left in the buffer"
+        );
+        assert!(scratch.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn connect_debug_never_shows_the_password() {
+        let req = ConnectRequest {
+            address_host: "h".into(),
+            address_port: 1,
+            server_name: "h".into(),
+            width: 800,
+            height: 600,
+            scale: 100,
+            security: Security::TlsOnly,
+            pin: None,
+            username: "u".into(),
+            domain: String::new(),
+            send_password_without_nla: false,
+        };
+        let text = format!("{:?}", Command::Connect(Box::new(req)));
+        assert!(!text.contains("password"), "{text}");
+        let pw = Command::Password {
+            nonce: 42,
+            secret: SecretText(Zeroizing::new("hunter2".into())),
+        };
+        let text = format!("{pw:?}");
+        assert!(!text.contains("hunter2"), "{text}");
+        assert!(text.contains("<redacted>"));
+        // It round-trips intact on the wire.
+        let bytes = pw.encode();
+        let (tag, payload) = frame(&bytes);
+        match Command::decode(tag, &payload).unwrap() {
+            Command::Password { nonce, secret } => {
+                assert_eq!((nonce, secret.0.as_str()), (42, "hunter2"))
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn every_failure_kind_has_its_own_code() {
+        let all = [
+            FailKind::Network,
+            FailKind::NlaNotOffered,
+            FailKind::StandardSecurityOnly,
+            FailKind::Authentication,
+            FailKind::Tls,
+            FailKind::Protocol,
+            FailKind::Engine,
+            FailKind::GraphicsPipelineRequired,
+        ];
+        for k in all {
+            assert_eq!(FailKind::from_code(k.code()), Some(k));
+        }
+        assert_eq!(FailKind::from_code(all.len() as u8), None);
+    }
+
+    #[test]
+    fn events_round_trip() {
+        let cert = CertInfo {
+            subject: "CN=win".into(),
+            issuer: "CN=win".into(),
+            sans: vec!["win".into(), "192.0.2.1".into()],
+            not_before: Some(1),
+            not_after: None,
+            sha256: [3; 32],
+            error: "UnknownIssuer".into(),
+        };
+        let all = [
+            Event::HelloAck { version: 1 },
+            Event::Stage(Stage::Authenticating),
+            Event::Connected {
+                width: 1024,
+                height: 768,
+                nla: true,
+            },
+            Event::DesktopSize {
+                width: 800,
+                height: 600,
+            },
+            Event::FrameEnd,
+            Event::CertUntrusted(Box::new(cert.clone())),
+            Event::CertChanged {
+                pinned: [1; 32],
+                presented: Box::new(cert),
+            },
+            Event::Failed {
+                kind: FailKind::NlaNotOffered,
+                message: "no NLA".into(),
+            },
+            Event::Closed {
+                reason: "bye".into(),
+            },
+            Event::ResizeUnavailable,
+            Event::NeedPassword { nonce: u64::MAX },
+        ];
+        for e in all {
+            let bytes = e.encode();
+            let (tag, payload) = frame(&bytes);
+            assert_eq!(Event::decode(tag, &payload).unwrap(), e);
+        }
+    }
+
+    #[test]
+    fn hostile_messages_are_rejected() {
+        // Unknown tag, truncation, trailing bytes, bad enum values, oversize length.
+        assert!(Event::decode(0xFF, &[]).is_err());
+        assert!(Event::decode(tag::CONNECTED, &[1, 0]).is_err());
+        assert!(Event::decode(tag::FRAME_END, &[0]).is_err());
+        assert!(Event::decode(tag::STAGE, &[9]).is_err());
+        assert!(Event::decode(tag::FAILED, &[99, 0, 0]).is_err());
+        assert!(Command::decode(tag::MOUSE_BUTTON, &[7, 1]).is_err());
+        assert!(Command::decode(tag::UNICODE, &[0, 0xD8, 0, 0, 1]).is_err());
+        let mut big = (MAX_MESSAGE as u32 + 1).to_le_bytes().to_vec();
+        big.push(tag::FRAME_END);
+        assert!(read_header(&mut &big[..]).is_err());
+        let zero = [0u8, 0, 0, 0];
+        assert!(read_header(&mut &zero[..]).is_err());
+        // A string longer than its own prefix allows.
+        let mut s = vec![tag::CLOSED];
+        s.extend_from_slice(&(MAX_STRING as u16 + 1).to_le_bytes());
+        assert!(Event::decode(tag::CLOSED, &s[1..]).is_err());
+        // Clean EOF is not an error.
+        assert!(read_header(&mut &[][..]).unwrap().is_none());
+    }
+
+    #[test]
+    fn rects_are_written_with_stride_and_strips_fit() {
+        let stride = 4 * 4;
+        let rows: Vec<u8> = (0..(stride * 3) as u32).map(|v| v as u8).collect();
+        let mut out = Vec::new();
+        write_rect(&mut out, 1, 0, 2, 3, &rows[4..], stride).unwrap();
+        let (tag, payload) = frame(&out);
+        assert_eq!(tag, tag::RECT);
+        assert_eq!(&payload[..8], &[1, 0, 0, 0, 2, 0, 3, 0]);
+        assert_eq!(&payload[8..16], &rows[4..12]);
+        assert_eq!(&payload[16..24], &rows[20..28]);
+        for w in [1u16, 640, 1920, 8192] {
+            let h = strip_rows(w);
+            assert!(h >= 1);
+            assert!(9 + usize::from(w) * 4 * usize::from(h) <= MAX_MESSAGE);
+        }
+    }
+}

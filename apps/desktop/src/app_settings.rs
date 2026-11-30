@@ -48,6 +48,10 @@ pub struct Settings {
     /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
     #[serde(default)]
     pub lock_arrangement: bool,
+    /// "Open RDP sessions in a tab (experimental)" (PROTO-003). Off: RDP opens in the system client as before. A
+    /// session's own "Open in" choice wins over this.
+    #[serde(default)]
+    pub rdp_in_tab: bool,
 }
 
 /// Session log format (see `myxterm_sessionlog::Format`).
@@ -103,9 +107,9 @@ impl Default for LogSettings {
     }
 }
 
-/// Where logs go when the folder setting is empty.
+/// Where logs go when the folder setting is empty: `<data dir>/logs`, or `data/logs` beside a portable executable.
 pub fn default_log_folder() -> Option<PathBuf> {
-    myxterm_sessions::data_dir().map(|d| d.join("logs"))
+    myxterm_paths::logs_dir()
 }
 
 impl LogSettings {
@@ -113,6 +117,12 @@ impl LogSettings {
     pub fn root(&self) -> Result<PathBuf, String> {
         let f = self.folder.trim();
         if f.is_empty() {
+            if myxterm_paths::ensure_writable().is_err() {
+                return Err(
+                    "The portable data folder is read-only, so logs can't be written there: choose a log folder in Settings."
+                        .into(),
+                );
+            }
             return default_log_folder()
                 .ok_or_else(|| "No home folder: choose a log folder in Settings.".to_string());
         }
@@ -192,6 +202,7 @@ impl Default for Settings {
             logging: LogSettings::default(),
             collapsed_folders: None,
             lock_arrangement: false,
+            rdp_in_tab: false,
         }
     }
 }
@@ -210,8 +221,12 @@ pub fn load() -> Settings {
         .unwrap_or_default()
 }
 
+/// Writes `settings.toml` atomically. A read-only portable folder saves nothing (the startup banner says so).
 pub fn save(s: &Settings) -> std::io::Result<()> {
     let Some(p) = path() else { return Ok(()) };
+    if myxterm_paths::ensure_writable().is_err() {
+        return Ok(());
+    }
     if let Some(dir) = p.parent() {
         std::fs::create_dir_all(dir)?;
     }
