@@ -78,4 +78,5 @@ submits; the project builds the package.
   justifications): only Microsoft runs it; it happens when the owner submits.
 - What CI verifies on a Windows Server runner is listed in `docs/release/MICROSOFT_STORE.md` ("What CI checks"). Not
   done by hand: installing from the Store on Windows 10/11 desktop, Start-menu tiles as a user sees them, the app
-  window of the packaged build (a headless runner may not start the GUI).
+  window of the packaged build as a user sees it (on the runner a Start-menu launch left a `myxterm` process with a
+  window titled "MyXterm" after 15 s, run 46313457430; nothing about what it drew was checked).
