@@ -3920,6 +3920,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "data-encoding",
+ "gethostname",
  "getrandom 0.4.3",
  "hmac 0.13.0",
  "libc",
@@ -3928,6 +3929,7 @@ dependencies = [
  "myxterm-ssh",
  "russh",
  "russh-sftp",
+ "rustix",
  "sha1",
  "tempfile",
  "thiserror 2.0.21",

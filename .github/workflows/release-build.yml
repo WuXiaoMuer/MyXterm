@@ -8,12 +8,19 @@
 # <tag> = the ref name with "/" replaced by "-"; <ver> = a v* tag without the "v", or 0.0.0-dev+<commit> on any other run.
 # Portable mode (APP-101): the Windows .zip and the Linux .tar.gz carry packaging/portable/MyXterm.portable, so they keep
 # everything in a data/ folder beside the program; the .msi, .deb, .rpm, AppImage, macOS .zip and .dmg never do (checked).
+# On every push to main (except website-only changes): the full build, then job `publish-preview` publishes every
+# package and SHA256SUMS as an unsigned pre-release `preview-<short sha>` (only when every build, the MSIX check and
+# SHA256SUMS succeeded, so never a partial set), keeps the newest 5 previews and deletes older ones with their tags; a
+# newer push to main cancels an older preview run. The website's download buttons pick the newest pre-release
+# (website/README.md); the in-app updater never sees these previews (no signed latest.json is attached).
 # Manual, on a version tag, or on a pull request that changes the Windows packaging or the Store-build code (so the MSIX
 # job is tested before it merges): a cold fat-LTO build is slow. A pull-request run is a lighter rehearsal: Windows
 # only, the `release` profile without LTO and with 16 codegen units (same target/release paths, so every packaging step
 # is the one a release runs), no latest.json, its .msix named pr-… and kept 7 days; a newer push cancels it.
 # Everything is UNSIGNED (no Developer ID / Authenticode certificate / GPG key yet: owner gate). A v* tag push ends in a
-# DRAFT pre-release (private until the owner publishes it); a manual run only uploads workflow artifacts.
+# DRAFT pre-release (private until the owner publishes it); a push to main a public `preview-<short sha>` pre-release;
+# a manual run only uploads workflow artifacts.
+# <tag> above is `preview-<short sha>` on a push to main, so the files are named after the preview they belong to.
 # Signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
 name: release-build
 
@@ -21,6 +28,12 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+    branches: [main]
+    # Path filters apply to the branch push only (GitHub never evaluates them for tag pushes). A merge that changes
+    # only the website builds the same app, so it publishes no new preview.
+    paths-ignore:
+      - "website/**"
+      - "scripts/website/**"
   pull_request:
     paths:
       - ".github/workflows/release-build.yml"
@@ -38,9 +51,11 @@ on:
 permissions:
   contents: read
 
+# Pull requests and pushes to main: a newer run cancels the older one (for main, the newest commit gets the preview).
+# The event is part of the group so a push to main never cancels a manual run on main, and tags never cancel.
 concurrency:
-  group: release-build-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: release-build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -83,6 +98,8 @@ jobs:
         run: |
           commit=$(git rev-parse --short HEAD)
           tag=${GITHUB_REF_NAME//\//-}
+          # A push to main becomes the pre-release preview-<short sha> (job publish-preview): files carry that name.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then tag="preview-${GITHUB_SHA::7}"; fi
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
             ver=${GITHUB_REF_NAME#v}
           else
@@ -129,6 +146,12 @@ jobs:
             export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
             echo "pull-request rehearsal: release profile with LTO off, 16 codegen units"
           fi
+          # Windows: static C runtime, as .cargo/config.toml asks (RUSTFLAGS above overrides that table). Without it every
+          # Windows download needed VCRUNTIME140.dll and failed to start on a clean Windows (0xC0000135, found on the lab
+          # Windows Server 2022 on 2026-11-30); the runners have the redistributable, so only the import check below sees it.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+          fi
           cargo build --release -p myxterm-desktop --locked
           # The RDP helper (PROTO-003, its own workspace). Only the zip / tar.gz carry it so far; deb, rpm, AppImage
           # and MSI do not yet, so "RDP in a tab" falls back to "engine not installed" there.
@@ -151,6 +174,12 @@ jobs:
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Windows)
               target/release/myxterm.exe --version
+              # The runner has the VC++ redistributable, so the launch above can't catch a dynamic CRT; check the imports.
+              for exe in target/release/myxterm.exe target/release/myxterm-rdp-engine.exe; do
+                if [ -f "$exe" ] && grep -a -i -q 'vcruntime140\.dll' "$exe"; then
+                  echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+                fi
+              done
               cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               # RDP helper (PROTO-003): shipped beside myxterm.exe once the build produces it.
               if [ -f target/release/myxterm-rdp-engine.exe ]; then cp target/release/myxterm-rdp-engine.exe "$PKG_DIR/"; fi
@@ -516,6 +545,7 @@ jobs:
         run: |
           commit=$(git rev-parse --short HEAD)
           tag=${GITHUB_REF_NAME//\//-}
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then tag="preview-${GITHUB_SHA::7}"; fi   # as in job build
           python scripts/release/msix_version.py --self-test
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
             ver=${GITHUB_REF_NAME#v}
@@ -603,6 +633,37 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # Every push to main: a PUBLIC, UNSIGNED pre-release `preview-<short sha>` with every package and SHA256SUMS, then
+  # only the newest 5 preview-* pre-releases are kept (older ones deleted with their tags; nothing else is touched).
+  # `needs` makes it all-or-nothing: if any platform build or check (the Windows import check, MSI tests, portable
+  # checks, the MSIX install test) or SHA256SUMS fails, this job is skipped and nothing is published. The script
+  # publishes only the files SHA256SUMS lists and fails unless all 8 are there. No latest.json is attached: the in-app
+  # updater only trusts signed metadata, so it never offers these builds. The website's download buttons pick the
+  # newest pre-release automatically (website/assets/releases.js).
+  publish-preview:
+    name: Publish preview pre-release
+    needs: [build, msix, checksums]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0              # history and tags: the notes list the commits since the previous preview
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Publish preview-<short sha> and prune old previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: "5"
+        run: scripts/release/publish-preview.sh dist
+
   # Opt-in by pushing a v* tag (never on a manual run): a DRAFT pre-release with every package and SHA256SUMS.
   # Drafts are visible only to the repo's writers until the owner reviews and publishes them.
   draft-release:
@@ -664,6 +725,7 @@ jobs:
         run: |
           commit=$(git rev-parse --short HEAD)
           tag=${GITHUB_REF_NAME//\//-}
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then tag="preview-${GITHUB_SHA::7}"; fi   # as in job build
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
             ver=${GITHUB_REF_NAME#v}
           else
