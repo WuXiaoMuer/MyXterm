@@ -145,6 +145,21 @@ button shows it; the page says that this hash comes from the same API as the fil
 
 Tests (fixture JSON, no network): `node --test scripts/website/releases.test.cjs`.
 
+### Where the preview builds come from
+
+Every push to `main` (a merged pull request; website-only changes excepted) runs `release-build.yml` in full and, only
+if every package on every platform, the MSIX check and `SHA256SUMS` succeeded, its job `publish-preview`
+(`scripts/release/publish-preview.sh`) publishes all 8 packages plus `SHA256SUMS` as the **unsigned pre-release**
+`preview-<short sha>`, titled "Preview <short sha> (<date>, unsigned test build)", with the commits since the previous
+preview in its notes. Files are named after it (`myxterm-windows-x86_64-preview-<short sha>.zip`, ...), which the
+patterns above match. A newer push cancels an older run still in progress, so the newest commit wins. Only the newest
+5 `preview-*` pre-releases are kept; older ones are deleted with their tags (stable releases and `v*` tags are never
+touched). Nothing on the site needs to change for a new preview: the buttons pick the newest pre-release on the next
+page load (after the 10-minute `sessionStorage` cache). A full run took 22-24 minutes on the manual runs of 2026-11-30 (warm
+cache), so a merge reaches the site roughly half an hour later, or not at all if a package fails (then the previous
+preview stays). Previews carry no `latest.json`,
+so the in-app updater never offers them (`docs/architecture/UPDATE_SYSTEM.md`).
+
 ## Scheduled news
 
 Weekly posts live as Markdown drafts in `scripts/website/news/` (one file per post, outside the deployed folder) and

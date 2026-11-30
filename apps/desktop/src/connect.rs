@@ -1,7 +1,7 @@
 //! Quick connect / paste-to-connect parsing (UI_SPEC §15). Turns user text into a validated SSH target and a
 //! structured argument vector for the system `ssh` (v0.1 transport; russh replaces it in M06). Nothing here runs a shell.
 
-use myxterm_sessions::{Entry, ProxyKind, SshOptions};
+use myxterm_sessions::{Entry, ProxyKind, SshOptions, X11Forward};
 use myxterm_terminal::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -46,16 +46,29 @@ impl SshTarget {
             // A proxied session never shares a master with a direct one (or with another route) to the same
             // user@host:port: `%C` doesn't cover the ProxyCommand, so a proxied session's socket is named after
             // a hash of its route and destination instead (`p` + 40 hex, as long as `%C`) (R1 B3).
-            let name = match &proxy {
-                Some(v) => format!(
+            // X11 (X11_R1 M1): OpenSSH's master does the X11 setup for every session it carries, with its own
+            // ForwardX11Trusted and DISPLAY, and `%C` doesn't cover them. So each X11 mode + display gets its own master:
+            // an untrusted tab never rides a trusted master, and an X11 tab never rides one without X11.
+            let x11 = self.system_x11().control_key();
+            let name = match (&proxy, &x11) {
+                (Some(v), _) => format!(
                     "p{}",
                     route_tag(&format!(
-                        "{v}\0{}\0{}",
+                        "{v}\0{}\0{}{}",
+                        self.destination(),
+                        self.port.unwrap_or(22),
+                        x11.as_deref().map(|k| format!("\0{k}")).unwrap_or_default()
+                    ))
+                ),
+                (None, Some(k)) => format!(
+                    "x{}",
+                    route_tag(&format!(
+                        "x11\0{k}\0{}\0{}",
                         self.destination(),
                         self.port.unwrap_or(22)
                     ))
                 ),
-                None => "%C".to_string(),
+                (None, None) => "%C".to_string(),
             };
             args.extend([
                 "-o".to_string(),
@@ -151,8 +164,17 @@ impl SshTarget {
         if o.compression {
             opt("Compression", "yes".into());
         }
-        if o.x11 {
+        let x11 = self.system_x11();
+        let mut env = Vec::new();
+        if let Some(display) = &x11.display {
+            // Explicit both ways: distributions disagree on the ForwardX11Trusted default (Debian: yes).
             opt("ForwardX11", "yes".into());
+            let trusted = x11.mode == X11Forward::Trusted;
+            opt(
+                "ForwardX11Trusted",
+                if trusted { "yes" } else { "no" }.into(),
+            );
+            env.push(("DISPLAY".to_string(), display.clone()));
         }
         if o.agent_forwarding {
             opt("ForwardAgent", "yes".into());
@@ -181,7 +203,17 @@ impl SshTarget {
         Command {
             program: Some(crate::platform::ssh_program()),
             args,
+            env,
             ..Default::default()
+        }
+    }
+
+    /// X11 forwarding for the system OpenSSH engine, decided from the environment without network probes or `stat`s
+    /// outside the X socket folders (it runs on the UI thread).
+    pub fn system_x11(&self) -> SystemX11 {
+        match self.options.x11_mode() {
+            X11Forward::Off => SystemX11::off(),
+            m => SystemX11::decide(m, &myxterm_ssh::x11::detect::detect(false)),
         }
     }
 
@@ -229,6 +261,64 @@ impl SshTarget {
             destination: self.destination(),
             label: self.label(),
         })
+    }
+}
+
+/// What the system OpenSSH engine does about X11 for one session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemX11 {
+    /// The mode the session asks for (`Off` when it doesn't).
+    pub mode: X11Forward,
+    /// `DISPLAY` for the ssh child; `None` = no X11 option is passed.
+    pub display: Option<String>,
+    /// One dim line for the pane before ssh's own output.
+    pub notice: Option<String>,
+}
+
+impl SystemX11 {
+    fn off() -> SystemX11 {
+        SystemX11 {
+            mode: X11Forward::Off,
+            display: None,
+            notice: None,
+        }
+    }
+
+    /// Pure: the session's mode and a detection result.
+    pub fn decide(mode: X11Forward, status: &myxterm_ssh::X11Status) -> SystemX11 {
+        if mode == X11Forward::Off {
+            return SystemX11::off();
+        }
+        let name = if mode == X11Forward::Trusted {
+            "trusted"
+        } else {
+            "untrusted"
+        };
+        match status {
+            myxterm_ssh::X11Status::Available { display, .. } => SystemX11 {
+                mode,
+                display: Some(display.raw.clone()),
+                notice: Some(format!("X11 forwarding ({name}) to {}.", status.line())),
+            },
+            myxterm_ssh::X11Status::Unavailable { reason } => SystemX11 {
+                mode,
+                display: None,
+                notice: Some(format!(
+                    "X11 forwarding unavailable: {reason}. Connecting without it."
+                )),
+            },
+        }
+    }
+
+    /// What separates control masters: the mode and display, when X11 is forwarded.
+    fn control_key(&self) -> Option<String> {
+        let d = self.display.as_ref()?;
+        let m = if self.mode == X11Forward::Trusted {
+            "trusted"
+        } else {
+            "untrusted"
+        };
+        Some(format!("{m}\0{d}"))
     }
 }
 
@@ -778,9 +868,6 @@ pub fn local_user() -> Option<String> {
 /// Options of a saved session the built-in engine can't honour yet (refused, never silently dropped).
 pub fn builtin_unsupported(o: &SshOptions) -> Option<String> {
     let mut v = Vec::new();
-    if o.x11 {
-        v.push("X11 forwarding");
-    }
     if o.agent_forwarding {
         v.push("agent forwarding");
     }
@@ -890,6 +977,11 @@ impl SshTarget {
         }
         t.proxy = self.builtin_proxy()?;
         let secs = |v: Option<u32>| v.map(|s| std::time::Duration::from_secs(u64::from(s)));
+        t.x11 = match self.options.x11_mode() {
+            X11Forward::Off => None,
+            X11Forward::Untrusted => Some(myxterm_ssh::X11Mode::Untrusted),
+            X11Forward::Trusted => Some(myxterm_ssh::X11Mode::Trusted),
+        };
         t.keepalive = secs(self.options.keepalive_secs);
         t.timeout = secs(self.options.connect_timeout_secs);
         Ok(t)
@@ -955,10 +1047,22 @@ mod tests {
         let mut no_user = parse("db.lab").expect("ok");
         assert_eq!(no_user.builtin(Some("me")).unwrap().hop.user, "me");
         assert!(no_user.builtin(None).is_err());
-        no_user.options.x11 = true;
+        no_user.options.agent_forwarding = true;
         no_user.options.remote_command = Some("sudo -i".into());
         let e = no_user.builtin(Some("me")).unwrap_err();
-        assert!(e.contains("X11 forwarding, a remote command"), "{e}");
+        assert!(e.contains("agent forwarding, a remote command"), "{e}");
+        // X11 is supported by the built-in engine now (SSH-018).
+        let mut x = parse("db.lab").expect("ok");
+        x.options.x11 = true;
+        assert_eq!(
+            x.builtin(Some("me")).unwrap().x11,
+            Some(myxterm_ssh::X11Mode::Untrusted)
+        );
+        x.options.x11_trusted = true;
+        assert_eq!(
+            x.builtin(Some("me")).unwrap().x11,
+            Some(myxterm_ssh::X11Mode::Trusted)
+        );
     }
 
     #[test]
@@ -1494,6 +1598,170 @@ mod tests {
                 std::fs::metadata(&dir).expect("dir").permissions().mode() & 0o777,
                 0o700
             );
+        }
+    }
+
+    fn xquartz() -> myxterm_ssh::X11Status {
+        myxterm_ssh::X11Status::Available {
+            kind: myxterm_ssh::x11::ServerKind::XQuartz,
+            display: myxterm_ssh::XDisplay::parse(
+                "/private/tmp/com.apple.launchd.a/org.xquartz:0",
+                myxterm_ssh::x11::Os::MacOs,
+            )
+            .unwrap(),
+            on_demand: true,
+            assumed: false,
+        }
+    }
+
+    #[test]
+    fn system_x11_decisions() {
+        let none = myxterm_ssh::X11Status::Unavailable {
+            reason: "no X server".into(),
+        };
+        assert_eq!(
+            SystemX11::decide(X11Forward::Off, &xquartz()),
+            SystemX11::off()
+        );
+        let u = SystemX11::decide(X11Forward::Untrusted, &xquartz());
+        assert_eq!(
+            u.display.as_deref(),
+            Some("/private/tmp/com.apple.launchd.a/org.xquartz:0")
+        );
+        assert!(
+            u.notice
+                .unwrap()
+                .starts_with("X11 forwarding (untrusted) to XQuartz")
+        );
+        let n = SystemX11::decide(X11Forward::Trusted, &none);
+        assert!(n.display.is_none());
+        assert_eq!(
+            n.notice.as_deref(),
+            Some("X11 forwarding unavailable: no X server. Connecting without it.")
+        );
+        assert!(
+            n.control_key().is_none(),
+            "no X11 option, so the plain master"
+        );
+        assert_ne!(
+            SystemX11::decide(X11Forward::Trusted, &xquartz()).control_key(),
+            SystemX11::decide(X11Forward::Untrusted, &xquartz()).control_key()
+        );
+    }
+
+    /// SSH-018 end to end, system OpenSSH engine: the exact argv and environment MyXterm builds, run against the CI
+    /// fixture (real sshd with X11Forwarding + xauth, real Xvfb on :99; scripts/ci/x11-e2e-setup.sh). Ignored and
+    /// skipped unless `MYXTERM_X11_E2E=1`.
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "needs the CI fixture (scripts/ci/x11-e2e-setup.sh)"]
+    fn x11_e2e_system_openssh_argv_reaches_xvfb() {
+        if std::env::var("MYXTERM_X11_E2E").as_deref() != Ok("1") {
+            eprintln!(
+                "SKIP: set MYXTERM_X11_E2E=1 with the fixture from scripts/ci/x11-e2e-setup.sh"
+            );
+            return;
+        }
+        let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} not set"));
+        let line = format!(
+            "ssh -p {} -i {} {}@127.0.0.1",
+            var("MYXTERM_X11_E2E_PORT"),
+            var("MYXTERM_X11_E2E_KEY"),
+            var("MYXTERM_X11_E2E_USER")
+        );
+        for (mode, want_xtest) in [(X11Forward::Untrusted, false), (X11Forward::Trusted, true)] {
+            let mut t = parse(&line).expect("target");
+            t.options.set_x11_mode(mode);
+            t.options.remote_command = Some(
+                "echo \"R=$(xdpyinfo -queryExtensions 2>/dev/null | grep -c XTEST)/$(xdpyinfo 2>/dev/null | awk '/dimensions/{print $2}')/${DISPLAY%%:*}\""
+                    .into(),
+            );
+            let x = t.system_x11();
+            assert_eq!(x.display.as_deref(), Some(":99"), "{x:?}");
+            let cmd = t.command();
+            let mut child = std::process::Command::new(cmd.program.as_deref().unwrap_or("ssh"))
+                .args(&cmd.args)
+                .envs(cmd.env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .expect("ssh");
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            while child.try_wait().expect("wait").is_none() {
+                if std::time::Instant::now() > deadline {
+                    let _ = child.kill();
+                    panic!("ssh didn't finish within 60 s ({mode:?})");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            let out = child.wait_with_output().expect("output");
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let got = stdout
+                .lines()
+                .find_map(|l| l.trim().strip_prefix("R="))
+                .unwrap_or_else(|| {
+                    panic!("{mode:?}: no result\nstdout: {stdout}\nstderr: {stderr}")
+                })
+                .to_string();
+            let mut parts = got.split('/');
+            let xtest: u32 = parts.next().unwrap().parse().expect("count");
+            assert_eq!(
+                parts.next(),
+                Some("1234x567"),
+                "{mode:?} reached the runner's Xvfb: {got}\n{stderr}"
+            );
+            assert_eq!(parts.next(), Some("localhost"), "{mode:?}: {got}");
+            assert_eq!(
+                xtest >= 1,
+                want_xtest,
+                "{mode:?}: XTEST visible = trusted: {got}\n{stderr}"
+            );
+        }
+    }
+
+    #[test]
+    fn x11_argv_env_and_separate_masters() {
+        let mut t = parse("ssh tester@127.0.0.1").expect("ok");
+        let off = t.command();
+        assert!(!off.args.iter().any(|a| a.starts_with("ForwardX11")));
+        assert!(off.env.is_empty());
+        for (mode, want) in [(X11Forward::Untrusted, "no"), (X11Forward::Trusted, "yes")] {
+            t.options.set_x11_mode(mode);
+            let x = t.system_x11();
+            let c = t.command();
+            match &x.display {
+                Some(d) => {
+                    assert!(c.args.windows(2).any(|w| w == ["-o", "ForwardX11=yes"]));
+                    assert!(
+                        c.args
+                            .windows(2)
+                            .any(|w| w[0] == "-o" && w[1] == format!("ForwardX11Trusted={want}"))
+                    );
+                    assert_eq!(c.env, vec![("DISPLAY".to_string(), d.clone())]);
+                    // Never in the copyable command line.
+                    assert!(!display_command(&t).contains("DISPLAY"));
+                    #[cfg(unix)]
+                    if control_dir().is_some() {
+                        let cp = |c: &Command| {
+                            c.args
+                                .iter()
+                                .find(|a| a.starts_with("ControlPath="))
+                                .cloned()
+                        };
+                        assert_ne!(cp(&c), cp(&off), "an X11 tab gets its own master");
+                        // Files rides the tab's own master.
+                        let files = t.files_remote().unwrap();
+                        assert!(files.options.contains(&cp(&c).unwrap()));
+                    }
+                }
+                None => {
+                    // No X server on this machine (CI): no X11 option at all, and a notice instead.
+                    assert!(!c.args.iter().any(|a| a.starts_with("ForwardX11")));
+                    assert!(x.notice.unwrap().contains("unavailable"));
+                }
+            }
         }
     }
 

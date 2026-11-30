@@ -15,8 +15,13 @@ use hmac::{Hmac, KeyInit, Mac};
 use russh::keys::ssh_key::{Algorithm, HashAlg, PublicKey};
 use sha1::Sha1;
 use std::fmt;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
+
+/// Serialises every writer of known_hosts files in this process ([`KnownHosts::add`], [`remove_lines`]). Other processes
+/// are kept out by an exclusive lock on the file itself; removal rewrites **in place** (same inode), so that lock stays
+/// meaningful for a waiting `add` (KEY_MANAGER_R1 B1).
+static WRITERS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Hard cap on a known_hosts file we read (bounded everything). 10k hosts with three keys each is about 3 MiB.
 const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
@@ -470,7 +475,6 @@ impl KnownHosts {
         key: &HostKey,
         hashed: bool,
     ) -> io::Result<AddOutcome> {
-        static IN_PROCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
         validate_host_for_entry(host)?;
         let name = lookup_name(host, port);
         let host_field = if hashed {
@@ -486,7 +490,7 @@ impl KnownHosts {
         };
         let entry = format!("{host_field} {}\n", key.openssh_text()?);
 
-        let _guard = IN_PROCESS.lock().unwrap_or_else(|p| p.into_inner());
+        let _guard = WRITERS.lock().unwrap_or_else(|p| p.into_inner());
         let mut opts = std::fs::OpenOptions::new();
         opts.read(true).append(true).create(true);
         #[cfg(unix)]
@@ -523,6 +527,283 @@ impl KnownHosts {
         file.sync_all()?;
         Ok(AddOutcome::Added)
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Known-hosts manager view and removal (SSH-014)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// The host side of a line, for display.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostsView {
+    /// `|1|salt|hash`: the name can't be shown, only tested.
+    Hashed,
+    /// The patterns as written (lower-cased, display-safe, `!` kept for negations).
+    Names(Vec<String>),
+}
+
+/// One usable line of a known_hosts file, as the manager lists it. Never contains anything secret.
+#[derive(Debug, Clone)]
+pub struct KnownHostLine {
+    /// 1-based line number in its file.
+    pub line: usize,
+    /// `None`, `Some("@revoked")` or `Some("@cert-authority")`.
+    pub marker: Option<&'static str>,
+    pub hosts: HostsView,
+    /// Key algorithm and SHA-256 fingerprint, or why the key can't be read (the line still pins its host).
+    pub key: Result<(String, String), String>,
+    /// `Err(reason)`: the manager offers no removal for this line.
+    pub removable: Result<(), &'static str>,
+    /// The line's text (trimmed), used to check that it did not change before removal. Not for display.
+    text: String,
+    matcher: Hosts,
+}
+
+impl KnownHostLine {
+    /// Whether this line applies to `host` on `port` (hashed lines are tested by hashing the name, as OpenSSH does).
+    pub fn matches(&self, host: &str, port: u16) -> bool {
+        self.matcher.matches(&lookup_name(host, port))
+    }
+
+    /// Whether any written pattern contains `needle` (case-insensitive). Hashed lines never match a substring.
+    pub fn contains(&self, needle: &str) -> bool {
+        let needle = needle.to_ascii_lowercase();
+        match &self.hosts {
+            HostsView::Hashed => false,
+            HostsView::Names(n) => n.iter().any(|h| h.contains(&needle)),
+        }
+    }
+
+    /// What [`remove_lines`] needs to remove this line safely.
+    pub fn removal(&self) -> LineRef {
+        LineRef {
+            line: self.line,
+            text: self.text.clone(),
+        }
+    }
+}
+
+/// A line to remove, with the text it must still have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineRef {
+    pub line: usize,
+    text: String,
+}
+
+/// One known_hosts file as the manager shows it.
+#[derive(Debug, Clone, Default)]
+pub struct KnownHostsFile {
+    pub path: PathBuf,
+    pub lines: Vec<KnownHostLine>,
+    /// Lines that could not be used at all (bad host field, unknown marker).
+    pub skipped: Vec<SkippedLine>,
+}
+
+impl KnownHostsFile {
+    /// Reads one file for the manager. A missing file is empty. Slow for large files (32 MiB cap): call it off the UI
+    /// thread.
+    pub fn load(path: &Path) -> io::Result<KnownHostsFile> {
+        let text = match read_bounded(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(e),
+        };
+        let kh = KnownHosts::parse(&text);
+        let raw: Vec<&str> = text
+            .strip_prefix('\u{feff}')
+            .unwrap_or(&text)
+            .lines()
+            .collect();
+        let lines = kh
+            .entries
+            .into_iter()
+            .map(|e| {
+                let marker = match e.marker {
+                    Marker::None => None,
+                    Marker::CertAuthority => Some("@cert-authority"),
+                    Marker::Revoked => Some("@revoked"),
+                };
+                let hosts = match &e.hosts {
+                    Hosts::Hashed { .. } => HostsView::Hashed,
+                    Hosts::Patterns(p) => HostsView::Names(
+                        p.iter()
+                            .map(|p| {
+                                let t = crate::keys::display_safe(&p.text);
+                                if p.negated { format!("!{t}") } else { t }
+                            })
+                            .collect(),
+                    ),
+                };
+                let removable = match e.marker {
+                    Marker::None => Ok(()),
+                    Marker::Revoked => Err("@revoked lines are edited by hand only"),
+                    Marker::CertAuthority => Err("@cert-authority lines are edited by hand only"),
+                };
+                KnownHostLine {
+                    line: e.line,
+                    marker,
+                    hosts,
+                    key: e
+                        .key
+                        .as_ref()
+                        .map(|k| {
+                            (
+                                k.algorithm().as_str().to_string(),
+                                k.fingerprint(HashAlg::Sha256).to_string(),
+                            )
+                        })
+                        .map_err(|r| crate::keys::display_safe(r)),
+                    removable,
+                    text: raw
+                        .get(e.line - 1)
+                        .map(|l| l.trim().to_string())
+                        .unwrap_or_default(),
+                    matcher: e.hosts,
+                }
+            })
+            .collect();
+        Ok(KnownHostsFile {
+            path: path.to_path_buf(),
+            lines,
+            skipped: kh.skipped,
+        })
+    }
+
+    /// The removable lines for `host:port`, as `ssh-keygen -R` would remove them (every plain line that applies).
+    pub fn lines_for_host(&self, host: &str, port: u16) -> Vec<&KnownHostLine> {
+        self.lines
+            .iter()
+            .filter(|l| l.removable.is_ok() && l.matches(host, port))
+            .collect()
+    }
+}
+
+/// Removes the given lines from a known_hosts file.
+///
+/// Safety rules (KEY_MANAGER_R1 B1/B2): only plain lines (never `@revoked` or `@cert-authority`); every target line must
+/// still have the text the caller saw (else nothing is changed: the file changed meanwhile); all other bytes are kept
+/// exactly (BOM, CRLF, comments, a missing final newline). The previous content is saved as `<name>.old` first (the undo,
+/// as OpenSSH does). The file is then rewritten **in place** under the same exclusive lock `add` takes, so a symlinked or
+/// hard-linked file keeps its links, owner and ACLs, and a concurrent `add` can never append to an unlinked copy.
+pub fn remove_lines(path: &Path, targets: &[LineRef]) -> io::Result<usize> {
+    if targets.is_empty() {
+        return Ok(0);
+    }
+    let _guard = WRITERS.lock().unwrap_or_else(|p| p.into_inner());
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "known_hosts is not a regular file",
+        ));
+    }
+    file.lock()?;
+    let text = read_text(&mut file)?;
+    let (bom, body) = match text.strip_prefix('\u{feff}') {
+        Some(rest) => ("\u{feff}", rest),
+        None => ("", text.as_str()),
+    };
+    let segments: Vec<&str> = body.split_inclusive('\n').collect();
+    for t in targets {
+        let Some(seg) = t.line.checked_sub(1).and_then(|i| segments.get(i)) else {
+            return Err(changed_error());
+        };
+        let seg = seg.trim();
+        if seg != t.text || seg.is_empty() {
+            return Err(changed_error());
+        }
+        if seg.starts_with('@') {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "marker lines (@revoked, @cert-authority) are not removed here",
+            ));
+        }
+    }
+    let mut out = String::with_capacity(text.len());
+    out.push_str(bom);
+    let mut removed = 0;
+    for (i, seg) in segments.iter().enumerate() {
+        if targets.iter().any(|t| t.line == i + 1) {
+            removed += 1;
+        } else {
+            out.push_str(seg);
+        }
+    }
+    write_backup(path, &text)?;
+    // Write first, then cut the tail (the new content is never longer): a failed write can never leave an empty file,
+    // and an unlocked reader (the connect path) sees at worst the new prefix followed by old lines, i.e. more pins, never
+    // fewer (KEY_MANAGER_R2 M1). On failure the original bytes are written back; `.old` holds them in any case.
+    let res = file
+        .seek(io::SeekFrom::Start(0))
+        .and_then(|_| file.write_all(out.as_bytes()))
+        .and_then(|()| file.set_len(out.len() as u64))
+        .and_then(|()| file.sync_all());
+    if let Err(e) = res {
+        let restored = file
+            .seek(io::SeekFrom::Start(0))
+            .and_then(|_| file.write_all(text.as_bytes()))
+            .and_then(|()| file.set_len(text.len() as u64))
+            .and_then(|()| file.sync_all());
+        return Err(io::Error::new(
+            e.kind(),
+            match restored {
+                Ok(()) => {
+                    format!("rewriting known_hosts failed ({e}); the original content was put back")
+                }
+                Err(r) => format!(
+                    "rewriting known_hosts failed ({e}) and restoring it failed too ({r}); the previous content is in the .old file next to it"
+                ),
+            },
+        ));
+    }
+    Ok(removed)
+}
+
+fn changed_error() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "known_hosts changed since it was listed; nothing was removed (reload and try again)",
+    )
+}
+
+/// `<file>.old` with the given content: written to a fresh temporary file next to it (0600), flushed, renamed over.
+fn write_backup(path: &Path, text: &str) -> io::Result<()> {
+    // Next to the real file and named after it, so a symlinked known_hosts keeps its backup beside its target.
+    let real = std::fs::canonicalize(path)?;
+    let name = real
+        .file_name()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
+    let dir = real.parent().unwrap_or(Path::new("."));
+    let mut old = name.to_owned();
+    old.push(".old");
+    let mut salt = [0u8; 8];
+    getrandom::fill(&mut salt).map_err(|e| io::Error::other(e.to_string()))?;
+    let mut tmp_name = name.to_owned();
+    tmp_name.push(format!(".tmp-{}", data_encoding::HEXLOWER.encode(&salt)));
+    let tmp = dir.join(tmp_name);
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(&tmp)?;
+    let res = f
+        .write_all(text.as_bytes())
+        .and_then(|()| f.sync_all())
+        .and_then(|()| std::fs::rename(&tmp, dir.join(old)));
+    if res.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return res;
+    }
+    // The rename itself must be durable before the live file is rewritten.
+    #[cfg(unix)]
+    std::fs::File::open(dir)?.sync_all()?;
+    Ok(())
 }
 
 /// A host written into a known_hosts entry must be a single literal name: no pattern characters (a `*` would trust the key
@@ -994,5 +1275,154 @@ mod tests {
         std::fs::write(&path, [0xFFu8, 0xFE, b'h', 0]).unwrap();
         let e = KnownHosts::load(&[path]).unwrap_err();
         assert!(e.to_string().contains("UTF-16"));
+    }
+
+    #[test]
+    fn manager_lists_lines_and_removes_byte_exact() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        let salt = [7u8; 20];
+        let text = format!(
+            "\u{feff}# comment\r\nalpha.example,10.0.0.1 {ED_A}\r\n{} {ED_B}\r\n@revoked beta {ED_B}\r\n\r\n*.lab {RSA}\r\ngamma {ED_A}",
+            hashed_field("hidden.example", &salt)
+        );
+        std::fs::write(&path, &text).unwrap();
+        let f = KnownHostsFile::load(&path).unwrap();
+        assert_eq!(f.lines.len(), 5);
+        assert_eq!(
+            f.lines[0].hosts,
+            HostsView::Names(vec!["alpha.example".into(), "10.0.0.1".into()])
+        );
+        assert_eq!(f.lines[1].hosts, HostsView::Hashed);
+        assert!(f.lines[1].matches("hidden.example", 22));
+        assert!(!f.lines[1].matches("hidden.example", 2222));
+        assert!(!f.lines[1].contains("hidden"));
+        assert_eq!(f.lines[2].marker, Some("@revoked"));
+        assert!(f.lines[2].removable.is_err());
+        assert!(f.lines[3].matches("x.lab", 22));
+        // ssh-keygen -R semantics: every plain line that applies, never the @revoked one.
+        let hits: Vec<usize> = f
+            .lines_for_host("hidden.example", 22)
+            .iter()
+            .map(|l| l.line)
+            .collect();
+        assert_eq!(hits, vec![3]);
+
+        let n = remove_lines(&path, &[f.lines[1].removal(), f.lines[4].removal()]).unwrap();
+        assert_eq!(n, 2);
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            after,
+            format!(
+                "\u{feff}# comment\r\nalpha.example,10.0.0.1 {ED_A}\r\n@revoked beta {ED_B}\r\n\r\n*.lab {RSA}\r\n"
+            )
+        );
+        // The previous content is the undo.
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("known_hosts.old")).unwrap(),
+            text
+        );
+        // The removed host is a first use again.
+        let kh = KnownHosts::load(std::slice::from_ref(&path)).unwrap();
+        assert!(matches!(
+            kh.check("hidden.example", 22, &key(ED_B)),
+            HostKeyCheck::Unknown(_)
+        ));
+        // No temporary files left behind.
+        let names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names.len(), 2, "{names:?}");
+    }
+
+    #[test]
+    fn removal_refuses_a_changed_file_and_markers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, format!("a {ED_A}\n@revoked b {ED_B}\n")).unwrap();
+        let f = KnownHostsFile::load(&path).unwrap();
+        // The file changes after listing: line 1 is now a different key.
+        std::fs::write(&path, format!("a {ED_B}\n@revoked b {ED_B}\n")).unwrap();
+        assert!(remove_lines(&path, &[f.lines[0].removal()]).is_err());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("a {ED_B}\n@revoked b {ED_B}\n")
+        );
+        let f = KnownHostsFile::load(&path).unwrap();
+        assert!(remove_lines(&path, &[f.lines[1].removal()]).is_err());
+        assert!(!dir.path().join("known_hosts.old").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removal_writes_through_a_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real_kh");
+        std::fs::write(&real, format!("a {ED_A}\nb {ED_B}\n")).unwrap();
+        let link = dir.path().join("known_hosts");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let f = KnownHostsFile::load(&link).unwrap();
+        remove_lines(&link, &[f.lines[0].removal()]).unwrap();
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            std::fs::read_to_string(&real).unwrap(),
+            format!("b {ED_B}\n")
+        );
+        assert!(dir.path().join("real_kh.old").exists());
+    }
+
+    #[test]
+    fn concurrent_add_and_remove_lose_no_added_host() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        let filler: String = (0..50).map(|i| format!("filler{i} {ED_A}\n")).collect();
+        std::fs::write(&path, format!("pinned {ED_A}\n{filler}")).unwrap();
+        // An unlocked reader (like the connect path) must never see the pinned host unpinned.
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reader = {
+            let (path, stop) = (path.clone(), stop.clone());
+            std::thread::spawn(move || {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    if let Ok(kh) = KnownHosts::load(std::slice::from_ref(&path)) {
+                        assert!(
+                            !matches!(kh.check("pinned", 22, &key(ED_B)), HostKeyCheck::Unknown(_)),
+                            "pinned host seen as first use"
+                        );
+                    }
+                }
+            })
+        };
+        let remover = {
+            let path = path.clone();
+            std::thread::spawn(move || {
+                for _ in 0..50 {
+                    let f = KnownHostsFile::load(&path).unwrap();
+                    if let Some(l) = f.lines.iter().find(|l| l.contains("filler")) {
+                        // A concurrent add may change the file between load and remove: that is a refusal, not a loss.
+                        let _ = remove_lines(&path, &[l.removal()]);
+                    }
+                }
+            })
+        };
+        for i in 0..50 {
+            KnownHosts::add(&path, &format!("added{i}"), 22, &key(ED_B), false).unwrap();
+        }
+        remover.join().unwrap();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        reader.join().unwrap();
+        let kh = KnownHosts::load(&[path]).unwrap();
+        for i in 0..50 {
+            assert_eq!(
+                kh.check(&format!("added{i}"), 22, &key(ED_B)),
+                HostKeyCheck::Known,
+                "added{i}"
+            );
+        }
     }
 }

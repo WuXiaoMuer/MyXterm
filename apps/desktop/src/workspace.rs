@@ -7,6 +7,7 @@ use crate::connect::{self, SshTarget};
 use crate::credentials_view::CredentialsView;
 use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
+use crate::keys_view::KeysView;
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
 use crate::session_editor::{EditorEvent, SessionEditor};
@@ -134,6 +135,8 @@ enum Tab {
     Credentials(Entity<CredentialsView>),
     Tunnels(Entity<TunnelsView>),
     NetTools(Entity<NettoolsView>),
+    /// SSH keys, agent and known hosts (SSH-014, SSH-111).
+    Keys(Entity<KeysView>),
     /// Run command on hosts (AUTO-002): one tab; a run never blocks the window.
     RunOn(Entity<RunOnView>),
     /// The Settings page (APP-007), rendered by the workspace (it owns the settings).
@@ -170,6 +173,7 @@ impl Tab {
             Tab::Credentials(v) => v.entity_id().as_u64(),
             Tab::Tunnels(v) => v.entity_id().as_u64(),
             Tab::NetTools(v) => v.entity_id().as_u64(),
+            Tab::Keys(v) => v.entity_id().as_u64(),
             Tab::RunOn(v) => v.entity_id().as_u64(),
             Tab::Commander(v) => v.entity_id().as_u64(),
             Tab::Rdp(v) => v.entity_id().as_u64(),
@@ -184,6 +188,7 @@ impl Tab {
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
+            Tab::Keys(_) => "SSH keys".into(),
             Tab::RunOn(_) => "Run on hosts".into(),
             Tab::Settings => "Settings".into(),
             Tab::Updates => "Updates".into(),
@@ -199,6 +204,7 @@ impl Tab {
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
+            Tab::Keys(v) => Some(v.clone().into()),
             Tab::RunOn(v) => Some(v.clone().into()),
             Tab::Settings | Tab::Updates => None,
             Tab::Commander(v) => Some(v.clone().into()),
@@ -214,6 +220,7 @@ impl Tab {
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
             Tab::NetTools(_) => "globe",
+            Tab::Keys(_) => "lock",
             Tab::RunOn(_) => "server",
             Tab::Settings => "gear",
             Tab::Updates => "arrow-down",
@@ -1670,6 +1677,7 @@ impl Workspace {
             Some(Tab::Credentials(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Keys(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::RunOn(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Commander(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Rdp(v)) => window.focus(&v.focus_handle(cx), cx),
@@ -1701,6 +1709,7 @@ impl Workspace {
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Keys(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::RunOn(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Settings => match &self.settings_search {
                 Some(s) => window.focus(&s.focus_handle(cx), cx),
@@ -2219,6 +2228,50 @@ impl Workspace {
         let view = cx.new(|cx| NettoolsView::new(host, cx));
         self.tabs.push(Tab::NetTools(view));
         self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// SSH keys, agent and known hosts (SSH-014): one tab. Opening it reads ~/.ssh and known_hosts off the UI thread and
+    /// never contacts the agent.
+    fn open_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Keys(_))) {
+            self.activate(i, window, cx);
+            return;
+        }
+        let ws = cx.weak_entity();
+        let targets: crate::keys_view::TargetSource = std::rc::Rc::new(move |cx: &App| {
+            ws.upgrade()
+                .map(|w| w.read(cx).deploy_targets(cx))
+                .unwrap_or_default()
+        });
+        let view = cx.new(|cx| KeysView::new(targets, cx));
+        self.tabs.push(Tab::Keys(view));
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// Open SSH panes on the built-in engine that are signed in: where a public key can be deployed over the pane's own
+    /// connection (SSH-111). System-OpenSSH panes have no engine link and are not offered.
+    fn deploy_targets(&self, cx: &App) -> Vec<crate::keys_view::DeployTarget> {
+        let mut out = Vec::new();
+        for tab in &self.tabs {
+            let Tab::Terminal(t) = tab else { continue };
+            for p in &t.panes {
+                let Some(link) = p.link.as_ref().filter(|l| l.is_up()) else {
+                    continue;
+                };
+                let view = p.view.read(cx);
+                let Identity::Ssh(target) = view.identity() else {
+                    continue;
+                };
+                let env = self.session_env(p.session.as_deref());
+                out.push(crate::keys_view::DeployTarget {
+                    label: format!("{} \u{2014} {}", target.label(), view.title()),
+                    prod: crate::close_sheet::is_prod(env.as_deref()),
+                    link: link.clone(),
+                });
+            }
+        }
+        out
     }
 
     fn open_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2935,6 +2988,7 @@ impl Workspace {
                 | Tab::Credentials(_)
                 | Tab::Tunnels(_)
                 | Tab::NetTools(_)
+                | Tab::Keys(_)
                 | Tab::RunOn(_)
                 | Tab::Settings
                 | Tab::Updates
@@ -3198,6 +3252,7 @@ impl Render for Workspace {
                 }
             }))
             .on_action(cx.listener(|ws, _: &OpenNetTools, window, cx| ws.open_nettools(window, cx)))
+            .on_action(cx.listener(|ws, _: &OpenSshKeys, window, cx| ws.open_keys(window, cx)))
             .on_action(cx.listener(|ws, _: &RunOnHosts, window, cx| ws.open_run_on(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenSettings, window, cx| ws.open_settings(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenUpdates, window, cx| ws.open_updates(window, cx)))
