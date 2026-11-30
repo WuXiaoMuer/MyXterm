@@ -272,6 +272,7 @@ pub(crate) struct X11Grant {
     notify: Option<X11Notify>,
     expired_noted: AtomicBool,
     full_noted: AtomicBool,
+    local_noted: AtomicBool,
 }
 
 /// Why an x11 channel was refused (for tests and notes).
@@ -315,6 +316,7 @@ impl InboundGate {
             notify: fwd.notify.clone(),
             expired_noted: AtomicBool::new(false),
             full_noted: AtomicBool::new(false),
+            local_noted: AtomicBool::new(false),
         });
         *slot = Some(g);
         Ok(GrantGuard {
@@ -421,6 +423,16 @@ impl X11Grant {
         }
     }
 
+    /// The local X server couldn't be used for an authenticated X connection: one note per grant (X11_R2 F2).
+    fn local_failed(&self, why: &str) {
+        if !self.local_noted.swap(true, Ordering::AcqRel) {
+            let why: String = why.chars().filter(|c| !c.is_control()).take(200).collect();
+            self.note(&format!(
+                "X11: a remote X program couldn't reach the local X server ({why})."
+            ));
+        }
+    }
+
     fn revoke(&self) {
         self.revoked.store(true, Ordering::Release);
         if let Ok(mut t) = self.tasks.lock() {
@@ -457,14 +469,15 @@ impl X11Grant {
             return; // wrong cookie, malformed, or too slow: the channel closes, the X server never saw it
         };
         cap.store(AUTHED_CAP, Ordering::Release);
-        let Ok(Ok(mut local)) =
-            tokio::time::timeout(CONNECT_TIMEOUT, connect_local(&self.target)).await
-        else {
-            return;
-        };
+        let mut local =
+            match tokio::time::timeout(CONNECT_TIMEOUT, connect_local(&self.target)).await {
+                Ok(Ok(l)) => l,
+                Ok(Err(e)) => return self.local_failed(&e.to_string()),
+                Err(_) => return self.local_failed("no answer within 5 s"),
+            };
         let packet = setup::rewrite(hdr, self.real.as_deref().map(|v| &v[..]));
-        if local.write_all(&packet).await.is_err() {
-            return;
+        if let Err(e) = local.write_all(&packet).await {
+            return self.local_failed(&e.to_string());
         }
         drop(packet);
         let _ = tokio::io::copy_bidirectional(&mut chan, &mut local).await;

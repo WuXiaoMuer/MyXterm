@@ -91,10 +91,10 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Entry>, String> {
 
 /// The cookie to present to the local X server for `display`: the first `MIT-MAGIC-COOKIE-1` entry, in file order,
 /// whose number matches (empty = any) and whose address fits the target, with exactly 16 bytes of data:
-/// - family Wild always fits;
-/// - family Local fits with this machine's `hostname`; with any host name only for a local target (a shared home
-///   directory holds other machines' cookies, which must not go to a remote TCP display);
-/// - Internet/Internet6 fit a TCP display whose host is that address (loopback for `localhost`).
+/// - families Wild and Local fit only a local target (Unix socket or loopback): Local first with this machine's
+///   `hostname`, then with any host name. A cookie for this machine never goes to a remote TCP display (X11_R2 N1);
+/// - Internet/Internet6 fit a TCP display whose host is that address literal (loopback for `localhost`); a display
+///   named by any other host name gets no Internet entry.
 pub fn find_cookie(
     entries: &[Entry],
     display: &XDisplay,
@@ -111,30 +111,34 @@ pub fn find_cookie(
         XTarget::Unix { .. } => None,
     };
     let local = display.target.is_local();
+    // Which addresses an Internet entry must have: loopback for `localhost`, the literal for an IP, and nothing
+    // for any other host name (X11_R2 N1: a name is never assumed to be loopback).
+    enum Want {
+        Loopback,
+        Ip(std::net::IpAddr),
+        Nothing,
+    }
+    let want = match tcp_addr {
+        None => Want::Nothing,
+        Some(h) if h.eq_ignore_ascii_case("localhost") => Want::Loopback,
+        Some(h) => h.parse().map_or(Want::Nothing, Want::Ip),
+    };
     let ip_fits = |e: &Entry| -> bool {
-        let Some(h) = tcp_addr else { return false };
-        let want: Option<std::net::IpAddr> = if h.eq_ignore_ascii_case("localhost") {
-            None
-        } else {
-            h.parse().ok()
-        };
-        match (e.family, e.address.len()) {
+        let ip = match (e.family, e.address.len()) {
             (FAMILY_INTERNET, 4) => {
-                let ip = std::net::IpAddr::from([
-                    e.address[0],
-                    e.address[1],
-                    e.address[2],
-                    e.address[3],
-                ]);
-                want.map_or(ip.is_loopback(), |w| w == ip)
+                std::net::IpAddr::from([e.address[0], e.address[1], e.address[2], e.address[3]])
             }
             (FAMILY_INTERNET6, 16) => {
                 let mut a = [0u8; 16];
                 a.copy_from_slice(&e.address);
-                let ip = std::net::IpAddr::from(a);
-                want.map_or(ip.is_loopback(), |w| w == ip)
+                std::net::IpAddr::from(a)
             }
-            _ => false,
+            _ => return false,
+        };
+        match want {
+            Want::Loopback => ip.is_loopback(),
+            Want::Ip(w) => w == ip,
+            Want::Nothing => false,
         }
     };
     let pick = |pred: &dyn Fn(&Entry) -> bool| {
@@ -144,9 +148,12 @@ pub fn find_cookie(
             .find(|e| pred(e))
             .map(|e| e.data.clone())
     };
+    // Wild and Local entries are this machine's cookies: only for a display on this machine (X11_R2 N1).
     pick(&|e| {
-        e.family == FAMILY_WILD
-            || (e.family == FAMILY_LOCAL && hostname.is_some_and(|h| e.address == h.as_bytes()))
+        (local
+            && (e.family == FAMILY_WILD
+                || (e.family == FAMILY_LOCAL
+                    && hostname.is_some_and(|h| e.address == h.as_bytes()))))
             || ip_fits(e)
     })
     .or_else(|| {
@@ -404,8 +411,10 @@ mod tests {
             find_cookie(&e, &d(":0"), None).as_deref().map(|v| &v[..]),
             Some(C3)
         );
-        // Never another machine's Local cookie to a remote TCP display.
+        // Never a Local cookie (ours or another machine's) to a remote TCP display.
         assert!(find_cookie(&e, &d("far.example:0"), Some("nope")).is_none());
+        assert!(find_cookie(&e, &d("far.example:0"), Some("box")).is_none());
+        assert!(find_cookie(&e, &d("192.0.2.9:0"), Some("box")).is_none());
         assert!(find_cookie(&e, &d(":7"), Some("box")).is_none());
     }
 
@@ -434,6 +443,8 @@ mod tests {
             find_cookie(&e, &d(":5"), None).as_deref().map(|v| &v[..]),
             Some(C2)
         );
+        // A host name is never taken for loopback, and Wild never goes to a remote display.
+        assert!(find_cookie(&e, &d("far.example:0"), None).is_none());
         let mut v6 = [0u8; 16];
         v6[15] = 1;
         let e6 = parse(&encode(&[(

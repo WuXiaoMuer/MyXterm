@@ -463,3 +463,31 @@ async fn finished_x_connections_free_their_slots() {
     }
     assert!(open_x11(&s).await.is_err(), "the cap still holds");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn grant_ends_when_the_server_closes_the_shell() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    assert!(open_x11(&s).await.is_ok());
+    // The server ends the shell while our reader is still held: the channel-end hook revokes the grant.
+    let (h, id) = s.shells.lock().unwrap().last().cloned().expect("shell");
+    h.close(id).await.unwrap();
+    while let Ok(Some(_)) = tokio::time::timeout(Duration::from_secs(5), shell.recv()).await {}
+    let mut refused = false;
+    for _ in 0..50 {
+        if open_x11(&s).await.is_err() {
+            refused = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(refused, "x11 refused once the shell channel ended");
+    drop(shell);
+}

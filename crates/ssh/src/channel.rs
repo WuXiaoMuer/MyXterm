@@ -155,6 +155,7 @@ fn pump_with(
     }
     let (bytes2, reason2, w2, rt2) = (bytes.clone(), reason.clone(), write.clone(), rt.clone());
     rt.spawn(async move {
+        let mut on_end = on_end;
         let mut etx = Some(etx);
         while let Some(msg) = read.wait().await {
             if matches!(msg, ChannelMsg::Close) {
@@ -171,6 +172,10 @@ fn pump_with(
                     *r = Some(ChannelCloseReason::Overflow { cap });
                 }
                 etx = None;
+                // The channel is finished for its owner now, even if the server never answers our CLOSE (X11_R2 F3).
+                if let Some(f) = on_end.take() {
+                    f();
+                }
                 // Close from a separate task: this one must keep draining while the close message is queued.
                 let w = w2.clone();
                 rt2.spawn(async move {
@@ -188,7 +193,7 @@ fn pump_with(
         {
             *r = Some(ChannelCloseReason::Closed);
         }
-        if let Some(f) = on_end {
+        if let Some(f) = on_end.take() {
             f();
         }
     });

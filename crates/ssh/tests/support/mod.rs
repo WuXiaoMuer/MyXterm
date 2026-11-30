@@ -70,6 +70,8 @@ pub struct TestServer {
     pub sftp_pids: Arc<Mutex<Vec<u32>>>,
     /// The server side of every connection that opened a session channel, to open channels towards the client.
     pub handles: Arc<Mutex<Vec<server::Handle>>>,
+    /// Every shell channel, to close one from the server side.
+    pub shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -86,6 +88,8 @@ impl TestServer {
         let pids2 = sftp_pids.clone();
         let handles: Arc<Mutex<Vec<server::Handle>>> = Arc::default();
         let handles2 = handles.clone();
+        let shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>> = Arc::default();
+        let shells2 = shells.clone();
         let thread = std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -119,7 +123,7 @@ impl TestServer {
                         _ = &mut stop_rx => break,
                         acc = listener.accept() => {
                             let Ok((sock, _)) = acc else { continue };
-                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone(), handles: handles2.clone() };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone(), handles: handles2.clone(), shells: shells2.clone() };
                             let config = config.clone();
                             let log3 = log2.clone();
                             tokio::spawn(async move {
@@ -141,6 +145,7 @@ impl TestServer {
             log,
             sftp_pids,
             handles,
+            shells,
             stop: Some(stop_tx),
             thread: Some(thread),
         }
@@ -184,6 +189,7 @@ struct Handler {
     channels: std::collections::HashMap<ChannelId, Channel<Msg>>,
     pids: Arc<Mutex<Vec<u32>>>,
     handles: Arc<Mutex<Vec<server::Handle>>>,
+    shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>>,
 }
 
 impl Handler {
@@ -391,6 +397,10 @@ impl server::Handler for Handler {
         session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log("shell");
+        self.shells
+            .lock()
+            .unwrap()
+            .push((session.handle(), channel));
         // Echoed by `data` below; a kept Channel would only queue a copy nobody reads.
         self.channels.remove(&channel);
         session.channel_success(channel)?;
