@@ -220,6 +220,10 @@ pub(crate) fn remember_notice(
 /// A real checkbox (DES-007 §5.7, as in the session editor): a Tab stop with the focus ring, a 16 px box (on =
 /// accent fill + check, off = inset + 3:1 border), Space or a click toggles, exposed as a checkbox with its state.
 /// Enter is left to the card (it connects).
+/// Shown in place of the password field while the saved credential is ticked (owner review 2026-11-30).
+pub(crate) const SAVED_PASSWORD_HINT: &str =
+    "Saved credential in use \u{2014} click to type a password instead";
+
 fn checkbox(
     id: &'static str,
     on: bool,
@@ -601,6 +605,11 @@ impl RdpView {
 
     pub fn title(&self) -> String {
         self.entry.name.clone()
+    }
+
+    /// The host this tab connects to (tab menu "Copy host address").
+    pub fn host(&self) -> &str {
+        &self.host
     }
 
     pub fn environment(&self) -> Option<String> {
@@ -1261,7 +1270,11 @@ impl RdpView {
     }
 
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        // Over a card, a click on its background must not take the keyboard from the card's field (owner review
+        // 2026-11-30: clicking a sign-in field seemed to do nothing). The desktop itself takes it on any click.
+        if matches!(self.phase, Phase::Connected) || !self.focus.contains_focused(window, cx) {
+            window.focus(&self.focus, cx);
+        }
         let Some((x, y)) = self.remote_point(ev.position) else {
             return;
         };
@@ -1630,7 +1643,37 @@ impl RdpView {
                         |this, _| this.use_credential = !this.use_credential,
                         cx,
                     ));
-                    if !on {
+                    if on {
+                        // Owner review 2026-11-30: a greyed field with no hint read as broken. Say how to type a
+                        // password instead, and make the field itself the way there: a click unticks and focuses it.
+                        body = body.child(
+                            div()
+                                .id("rdp-password-saved")
+                                .h(px(30.0))
+                                .px(px(10.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(size::R_MD))
+                                .border_1()
+                                .border_color(c(color::CONTROL_BORDER))
+                                .bg(c(color::APP))
+                                .cursor_pointer()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .hover(|s| s.border_color(c(color::TEXT_TERTIARY)))
+                                .child(SAVED_PASSWORD_HINT)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, window, cx| {
+                                        this.use_credential = false;
+                                        let h = this.password.read(cx).focus_handle(cx);
+                                        window.focus(&h, cx);
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    }),
+                                ),
+                        );
+                    } else {
                         body = body.child(self.password.clone());
                     }
                 }
@@ -2187,6 +2230,23 @@ impl EntityInputHandler for RdpView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Owner review 2026-11-30: with the saved credential ticked, the password's place says how to type one, and a
+    /// click there unticks and focuses the field; a click on a card never takes the keyboard from its field.
+    #[test]
+    fn saved_credential_explains_the_password_field_and_cards_keep_field_focus() {
+        let src = include_str!("rdp_view.rs");
+        let card = &src[src.find("fn sign_in_card(").unwrap()..];
+        let card = &card[..card.find("\n    fn ").unwrap()];
+        assert!(card.contains("SAVED_PASSWORD_HINT"));
+        assert!(card.contains("this.use_credential = false;"));
+        assert!(SAVED_PASSWORD_HINT.contains("type a password"));
+        let down = &src[src.find("fn mouse_down(").unwrap()..];
+        let down = &down[..down.find("\n    }\n").unwrap()];
+        assert!(down.contains(
+            "matches!(self.phase, Phase::Connected) || !self.focus.contains_focused(window, cx)"
+        ));
+    }
 
     #[test]
     fn remember_reports_success_and_failure_in_the_pane() {
