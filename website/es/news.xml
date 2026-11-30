@@ -9,6 +9,54 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>Reenvío X11, una pestaña de claves SSH y descargas que arrancan en un sistema limpio</title>
+    <id>tag:myxterm.org,2026-11-30:es/news/x11-forwarding-and-ssh-keys</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/x11-forwarding-and-ssh-keys"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>X11 en los dos motores SSH, una pestaña de claves SSH que las genera e instala, una versión preliminar por fusión y arreglos para Windows y macOS.</summary>
+    <content type="html">&lt;p&gt;Todo esto llegó a main el 30 de noviembre de 2026. Las novedades son primeras etapas, parciales. El reenvío X11, la pestaña de claves SSH y los arreglos de SFTP entran en la próxima versión preliminar; los demás arreglos ya están en la &lt;a href=&quot;https://myxterm.org/es/download&quot;&gt;versión preliminar&lt;/a&gt; del 30 de noviembre.&lt;/p&gt;
+&lt;h2 id=&quot;añadido&quot;&gt;Añadido&lt;/h2&gt;
+&lt;h3 id=&quot;reenvío-x11&quot;&gt;Reenvío X11&lt;/h3&gt;
+&lt;p&gt;Los ajustes Advanced de una sesión tienen &lt;strong&gt;X11 forwarding&lt;/strong&gt; y, debajo, &lt;strong&gt;Trusted X11&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Por defecto, el modo es no confiable: los programas X remotos quedan limitados por la extensión X SECURITY y nunca pasan a confiables en silencio.&lt;/li&gt;
+&lt;li&gt;Funciona en los dos motores SSH; el integrado comprueba una cookie aleatoria en cada conexión X antes de su servidor X.&lt;/li&gt;
+&lt;li&gt;MyXterm encuentra su servidor X (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Sin él, el panel explica por qué.&lt;/li&gt;
+&lt;li&gt;Hacer confiable una sesión PROD pide un segundo Save.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Comprobado a mano de macOS con XQuartz a Ubuntu, y en CI con ambos motores contra OpenSSH real y Xvfb. &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md&quot;&gt;Detalles&lt;/a&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;claves-ssh-y-hosts-conocidos&quot;&gt;Claves SSH y hosts conocidos&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → SSH keys and known hosts&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/51&quot;&gt;#51&lt;/a&gt;):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Keys&lt;/strong&gt;: las claves de &lt;code&gt;~/.ssh&lt;/code&gt;: tipo, huellas, caducidad de certificados y problemas, como un &lt;code&gt;.pub&lt;/code&gt; que no coincide con su clave privada. La clave privada nunca se muestra ni se copia.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Generate&lt;/strong&gt;: claves nuevas Ed25519, ECDSA o RSA. Nunca sobrescribe archivos.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Agent&lt;/strong&gt;: las claves que guarda su ssh-agent o Pageant.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Known hosts&lt;/strong&gt;: filtrar y eliminar entradas. Se confirma escribiendo el final de la huella; las demás líneas no cambian.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deploy…&lt;/strong&gt; añade una clave pública al &lt;code&gt;authorized_keys&lt;/code&gt; de un host por una pestaña SSH abierta, sin otro inicio de sesión (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/52&quot;&gt;#52&lt;/a&gt;). La tarjeta muestra antes la cuenta y la clave de host; el archivo nunca se reescribe. Solo pestañas del motor integrado.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;compilaciones-y-proyecto&quot;&gt;Compilaciones y proyecto&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Cada fusión en main publica una versión preliminar sin firmar, solo si los ocho paquetes pasan sus comprobaciones (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/56&quot;&gt;#56&lt;/a&gt;). El actualizador de la app nunca las ofrece.&lt;/li&gt;
+&lt;li&gt;El nombre MyXterm está reservado en Microsoft Store y su paquete se compila (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/44&quot;&gt;#44&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/45&quot;&gt;#45&lt;/a&gt;). Todavía no se ha enviado.&lt;/li&gt;
+&lt;li&gt;Un estudio de usuarios añadió 10 elementos a la lista de funciones (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/47&quot;&gt;#47&lt;/a&gt;); la documentación se actualizó (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/49&quot;&gt;#49&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corregido&quot;&gt;Corregido&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Las descargas para Windows no arrancaban en un Windows limpio&lt;/strong&gt; («VCRUNTIME140.dll was not found»). El runtime de C vuelve a ser estático, y se comprueba (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/48&quot;&gt;#48&lt;/a&gt;). Comprobado en Windows Server 2022 con &lt;code&gt;--self-check&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;macOS decía que las descargas estaban «dañadas».&lt;/strong&gt; La app ya está firmada ad hoc entera; macOS muestra su aviso habitual «no se puede verificar» (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/54&quot;&gt;#54&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;El dictado y la escritura sintética en pestañas RDP&lt;/strong&gt; llegaban como letras sueltas a consolas de Windows. Comprobado en directo contra Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/46&quot;&gt;#46&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SFTP en enlaces lentos&lt;/strong&gt; ya no falla con «Timeout» a mitad de transferencia, y Cancel funciona si el enlace se atasca. Las subidas con 50 ms emulados pasaron de 6,4 a 22,3 MiB/s (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/55&quot;&gt;#55&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;El motor SSH integrado rechaza canales abiertos por el servidor sin petición de MyXterm (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La fila «..», las columnas alineadas del panel Files y el ajuste de texto de la página de inicio llegan a una descarga solo con la versión preliminar del 30 de noviembre (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/80e4ddb&quot;&gt;80e4ddb&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/ef9d779&quot;&gt;ef9d779&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Una prueba X11 inestable en CI (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/59&quot;&gt;#59&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;En revisión:&lt;/strong&gt; enlaces en el terminal, un menú de pestaña, ajustes de registro, ZMODEM y contraseñas recordadas.&lt;/p&gt;
+&lt;h2 id=&quot;aún-sin-probar&quot;&gt;Aún sin probar&lt;/h2&gt;
+&lt;p&gt;Windows 10 y 11 de escritorio (solo Windows Server) y paquetes de Linux a mano. SFTP por un enlace WAN real o desde Windows. X11 desde clientes Windows o Linux. La pestaña de claves SSH en Windows y en pantalla. Deploy contra dispositivos de red. El aviso de macOS en pantalla. La certificación de Microsoft Store.&lt;/p&gt;
+&lt;p&gt;¿Lo ha probado? Cuéntenos qué funcionó en una &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;incidencia&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>La página Hosts y el árbol de sesiones</title>
     <id>tag:myxterm.org,2026-11-30:es/news/hosts-page-and-sessions-tree</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/hosts-page-and-sessions-tree"/>

@@ -85,7 +85,7 @@
             <tr><th scope="row">Ліцензія</th><td data-label="Tabby">MIT <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Apache-2.0</td></tr>
             <tr><th scope="row">На чому побудовано</th><td data-label="Tabby">Electron (вказано в його <code>package.json</code>) <a class="src" href="#s-tabby-pkg">[2]</a></td><td data-label="MyXterm">Rust, нативний інтерфейс із відмальовуванням на GPU</td></tr>
             <tr><th scope="row">Стан релізів</th><td data-label="Tabby">v1.0.238, опубліковано 7&nbsp;жовтня 2026&nbsp;р. <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Пре-альфа; підписаного релізу немає</td></tr>
-            <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2-клієнт із менеджером підключень; переспрямування X11 і портів; автоматичні jump-хости; переспрямування агента, зокрема Pageant; скрипти входу <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 з ланцюжками ProxyJump <span class="st st-partial">частково</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">частково</span> <span class="id">SSH-005</span>; рушій переспрямування портів <span class="st st-partial">частково</span> <span class="id">TUN-001</span>; переспрямування агента <span class="st st-partial">частково</span> <span class="id">SSH-017</span>; переспрямування X11, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">SSH-018</span> <span class="id">AUTO-107</span></td></tr>
+            <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2-клієнт із менеджером підключень; переспрямування X11 і портів; автоматичні jump-хости; переспрямування агента, зокрема Pageant; скрипти входу <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 з ланцюжками ProxyJump <span class="st st-partial">частково</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">частково</span> <span class="id">SSH-005</span>; рушій переадресації портів <span class="st st-partial">частково</span> <span class="id">TUN-001</span>; переадресація агента <span class="st st-partial">частково</span> <span class="id">SSH-017</span>; переадресація X11 <span class="st st-partial">частково</span> <span class="id">SSH-018</span>; скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">Секрети</th><td data-label="Tabby">Вбудований зашифрований контейнер для SSH-секретів і конфігурації <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Лише сховище ключів ОС, без запасного зберігання у файлі <span class="st st-partial">частково</span> <span class="id">VAULT-001</span></td></tr>
             <tr><th scope="row">Файли</th><td data-label="Tabby">Передавання Zmodem із сесій SSH і в них <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Панель SFTP Files і двопанельний Commander на підключенні вкладки <span class="st st-partial">частково</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>; ZMODEM <span class="st st-planned">заплановано</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Serial і Telnet</th><td data-label="Tabby">Вбудований serial-термінал; клієнт Telnet <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Serial із профілями виробників і BREAK; Telnet <span class="st st-partial">частково</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span></td></tr>
@@ -98,7 +98,7 @@
       <ul data-i18n="fact">
         <li><strong>Вам потрібен випущений термінал загального призначення</strong> (Tabby має версію v1.0.238). MyXterm на стадії пре-альфа.</li>
         <li><strong>Ви живете в плагінах і темах.</strong> Tabby має екосистему плагінів; у MyXterm її поки немає.</li>
-        <li><strong>Вам уже сьогодні потрібні Zmodem, переспрямування X11, переспрямування агента або скрипти входу.</strong> У MyXterm їх заплановано.</li>
+        <li><strong>Вам уже сьогодні потрібні Zmodem, переадресація агента або скрипти входу.</strong> У MyXterm усе це заплановано.</li>
         <li><strong>Вам потрібна версія для браузера.</strong> Tabby пропонує вебзастосунок, який можна розмістити й у себе; MyXterm&nbsp;— лише для комп’ютерів.</li>
       </ul>
 
@@ -114,7 +114,7 @@
 
       <h2 id="behind">У чому MyXterm поки відстає</h2>
       <ul data-i18n="fact">
-        <li><strong>Що є в Tabby і поки немає в MyXterm:</strong> плагіни, Zmodem, переспрямування X11 і агента, скрипти входу, переносний режим, вебзастосунок.</li>
+        <li><strong>Що є в Tabby і поки немає в MyXterm:</strong> плагіни, Zmodem, переадресація агента, скрипти входу, портативний режим, вебзастосунок.</li>
         <li><strong>Переспрямування портів:</strong> рушій тунелів є, вкладки інструментів для нього немає.</li>
         <li><strong>Теми:</strong> темна, світла й системна теми в роботі; галереї тем від спільноти немає.</li>
         <li><strong>Зрілість:</strong> непідписані попередні збірки; Windows перевірено вручну один раз, Linux&nbsp;— жодного; стороннього аудиту безпеки не було.</li>
@@ -206,7 +206,7 @@
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Tabby&nbsp;— товарні знаки їхніх власників; MyXterm не пов’язаний із ними, не схвалений і не спонсорований жодним із них. Їх згадано лише для опису сумісності й відмінностей.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-30">30.11.2026</time></p>
     </div>
   </footer>
 </body>
