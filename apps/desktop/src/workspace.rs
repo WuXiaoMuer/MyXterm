@@ -848,6 +848,7 @@ impl Workspace {
         if !target.is_builtin() {
             // System OpenSSH: ssh's password prompt comes to the pane's card (saved password, "Remember this
             // password"); everything else is asked in the terminal as before (VAULT-101).
+            #[cfg_attr(not(unix), allow(unused_mut))]
             let mut cmd = target.command();
             #[cfg(unix)]
             let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);

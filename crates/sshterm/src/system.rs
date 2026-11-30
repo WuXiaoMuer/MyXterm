@@ -123,11 +123,6 @@ pub fn parse_resolved(
     let mut strict = false;
     let mut alias = None;
     let mut files: Vec<PathBuf> = Vec::new();
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let expand = |p: &str| match (p.strip_prefix("~/"), &home) {
-        (Some(rest), Some(h)) => h.join(rest),
-        _ => PathBuf::from(p),
-    };
     for line in text.lines() {
         let Some((k, v)) = line.split_once(' ') else {
             continue;
@@ -139,7 +134,9 @@ pub fn parse_resolved(
             "stricthostkeychecking" => strict = matches!(v, "true" | "yes" | "ask"),
             "hostkeyalias" => alias = Some(v.to_string()),
             "userknownhostsfile" | "globalknownhostsfile" => {
-                files.extend(v.split_whitespace().map(expand));
+                // ssh -G prints these with `~` already expanded; anything else isn't read (no key known: nothing is
+                // released automatically).
+                files.extend(v.split_whitespace().map(PathBuf::from));
             }
             _ => {}
         }
