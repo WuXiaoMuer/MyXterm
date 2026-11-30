@@ -5,9 +5,35 @@
   <id>tag:myxterm.org,2026:news-pt-BR</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/pt-br/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news"/>
-  <updated>2026-11-29T00:00:00Z</updated>
+  <updated>2026-11-30T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>A página Hosts e a árvore de sessões</title>
+    <id>tag:myxterm.org,2026-11-30:pt-br/news/hosts-page-and-sessions-tree</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/hosts-page-and-sessions-tree"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>Onde você chega no MyXterm: a página Hosts com cartões e lista, e a árvore de sessões com pastas, ícones por tipo, arrastar e soltar e desfazer.</summary>
+    <content type="html">&lt;p&gt;&lt;img src=&quot;https://myxterm.org/assets/shots1120/hosts-dark.png&quot; alt=&quot;Janela Hosts no tema escuro com a barra lateral Sessions e cartões marcados PROD, STG e LAB.&quot;&gt;&lt;/p&gt;
+&lt;p&gt;O MyXterm é uma estação de trabalho grátis e de código aberto (Apache-2.0) para quem passa o dia em terminais: shells locais, SSH, transferência de arquivos, túneis e consoles seriais em uma só janela, para macOS, Windows e Linux. Ele é escrito em Rust sobre o toolkit GPUI e está em pré-alfa. É desenvolvido e usado no macOS, os builds para Windows e Linux saem do CI, e ainda não há release assinado. Estas publicações semanais tratam de uma parte do app por vez, com links para os commits por trás de cada uma.&lt;/p&gt;
+&lt;p&gt;A primeira fala do lugar onde você chega: a lista das máquinas às quais você se conecta.&lt;/p&gt;
+&lt;h2 id=&quot;a-página-hosts&quot;&gt;A página Hosts&lt;/h2&gt;
+&lt;p&gt;A aba Hosts fica fixada como a primeira aba. Ela chegou em 27 de novembro de 2026 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a18d5de&quot;&gt;a18d5de&lt;/a&gt;) e foi redesenhada em 28 de novembro (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/8b14f13&quot;&gt;8b14f13&lt;/a&gt;). Cada sessão salva é um cartão compacto com o nome, o endereço e a cadeia de saltos (&lt;code&gt;bastion01 › ops@192.0.2.30&lt;/code&gt;), além de uma marca de ambiente. Os cartões são agrupados por pasta, e o cabeçalho de cada grupo resume o que há dentro, produção primeiro.&lt;/p&gt;
+&lt;p&gt;Uma regra importa mais do que parece: um clique só seleciona o cartão; clique duplo ou Enter conecta. Um clique perdido não abre uma sessão de produção. Com mais de 200 hosts, a página passa por padrão para uma lista virtualizada, com um seletor Cards / List (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/17d62a0&quot;&gt;17d62a0&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;a-árvore-de-sessões&quot;&gt;A árvore de sessões&lt;/h2&gt;
+&lt;p&gt;A barra lateral mostra o mesmo inventário como árvore. Em 28 de novembro ela passou a usar um índice em cache (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/4b07f1b&quot;&gt;4b07f1b&lt;/a&gt;). O índice só é reconstruído quando mudam o armazenamento, o filtro ou o conjunto de pastas recolhidas, e a árvore é desenhada como lista virtualizada de linhas de 28 px. Em um inventário sintético de 10.000 sessões em 867 pastas, construir o índice levou cerca de 5 ms e uma tecla no filtro cerca de 0,09 ms na mediana, no Mac de desenvolvimento (&lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/benchmarks/results/2026-11-28-session-tree-index/README.md&quot;&gt;notas do benchmark&lt;/a&gt;). O tempo de quadro no app em execução ainda não foi medido, então essa parte continua sendo uma meta.&lt;/p&gt;
+&lt;p&gt;No mesmo dia chegou o trabalho com pastas:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Pastas de verdade.&lt;/strong&gt; Pastas vazias existem por si. Cada criação, renomeação, movimentação, desagrupamento ou exclusão é uma única gravação no arquivo de sessões, com um aviso de Undo (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/bb29d69&quot;&gt;bb29d69&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9453a82&quot;&gt;9453a82&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Uma exclusão cuidadosa.&lt;/strong&gt; Excluir uma pasta abre um painel que conta as sessões, subpastas, sessões PROD e abas abertas. Ele avisa que as credenciais não são excluídas, e Cancel é o padrão.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Arrastar e soltar&lt;/strong&gt; uma sessão, uma pasta ou uma seleção múltipla (Cmd/Ctrl-clique, Shift-clique), além de &quot;Move to…&quot;, recortar e colar, expansão automática ao passar o mouse e Escape para cancelar (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/573219b&quot;&gt;573219b&lt;/a&gt;). Soltar uma pasta dentro dela mesma é recusado. &quot;Lock the session tree&quot; em Settings impede qualquer movimentação.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Um ícone por tipo de conexão.&lt;/strong&gt; SSH, mosh, Telnet, shell local, serial, RDP, VNC, SFTP e FTP têm cada um seu glifo, e a dica diz &quot;Telnet · not encrypted&quot; por extenso (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/964923b&quot;&gt;964923b&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;A árvore funciona inteira pelo teclado. As setas movem, Esquerda e Direita recolhem e expandem, Enter abre, Shift+F10 abre o menu da linha, e digitar volta ao filtro.&lt;/p&gt;
+&lt;h2 id=&quot;o-que-ainda-não-está-pronto&quot;&gt;O que ainda não está pronto&lt;/h2&gt;
+&lt;p&gt;Em 28 de novembro de 2026, as pastas ainda não repassam configurações padrão para suas sessões. O conjunto de ícones também ainda não passou pela verificação renderizada em todos os tamanhos e temas. As duas coisas estão registradas em &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/features.toml&quot;&gt;features.toml&lt;/a&gt; (SESS-002).&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Proxies SSH, um comando em muitos hosts e SCP para equipamentos de rede</title>
     <id>tag:myxterm.org,2026-11-29:pt-br/news/ssh-proxies-run-on-many-hosts-and-scp</id>

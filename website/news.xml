@@ -5,9 +5,35 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-11-29T19:47:49Z</updated>
+  <updated>2026-11-30T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>The Hosts page and the sessions tree</title>
+    <id>tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/hosts-page-and-sessions-tree"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>Where you land in MyXterm: a Hosts page with cards and a list view, and a sessions tree with folders, kind icons, drag and drop and undo.</summary>
+    <content type="html">&lt;p&gt;&lt;img src=&quot;https://myxterm.org/assets/shots1120/hosts-dark.png&quot; alt=&quot;Dark Hosts window with Sessions sidebar and cards tagged PROD, STG and LAB.&quot;&gt;&lt;/p&gt;
+&lt;p&gt;MyXterm is a free, open-source (Apache-2.0) workstation for people who spend the day in terminals: local shells, SSH, file transfer, tunnels and serial consoles in one window, for macOS, Windows and Linux. It is written in Rust on the GPUI toolkit, and it is pre-alpha. It is developed and run on macOS, the Windows and Linux builds come out of CI, and there is no signed release yet. These weekly posts go through one part of the app at a time, with links to the commits behind it.&lt;/p&gt;
+&lt;p&gt;The first one is about the place you land: the list of machines you connect to.&lt;/p&gt;
+&lt;h2 id=&quot;the-hosts-page&quot;&gt;The Hosts page&lt;/h2&gt;
+&lt;p&gt;The Hosts tab is pinned as the first tab. It landed on 27 November 2026 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a18d5de&quot;&gt;a18d5de&lt;/a&gt;) and was redrawn on 28 November (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/8b14f13&quot;&gt;8b14f13&lt;/a&gt;). Each saved session is a compact card with its name, the address and the hop chain (&lt;code&gt;bastion01 › ops@192.0.2.30&lt;/code&gt;), and one environment mark. Cards are grouped by folder, and each group header sums up what is inside, production first.&lt;/p&gt;
+&lt;p&gt;One rule matters more than it looks: a single click only selects a card, and double-click or Enter connects. A stray click can&#x27;t open a production session. With more than 200 hosts the page switches to a virtualized list view by default, with a Cards / List switch (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/17d62a0&quot;&gt;17d62a0&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;the-sessions-tree&quot;&gt;The sessions tree&lt;/h2&gt;
+&lt;p&gt;The sidebar shows the same inventory as a tree. On 28 November it moved onto a cached index (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/4b07f1b&quot;&gt;4b07f1b&lt;/a&gt;). The index is rebuilt only when the store, the filter or the set of collapsed folders changes, and the tree is drawn as a virtualized list of 28 px rows. On a synthetic inventory of 10,000 sessions in 867 folders, building the index took about 5 ms and a filter keystroke about 0.09 ms at the median on the development Mac (&lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/benchmarks/results/2026-11-28-session-tree-index/README.md&quot;&gt;benchmark notes&lt;/a&gt;). The frame time in the running app has not been measured yet, so that part is still a target.&lt;/p&gt;
+&lt;p&gt;The same day brought the folder work:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Real folders.&lt;/strong&gt; Empty folders exist on their own. Every create, rename, move, ungroup or delete is one write to the session file, with an Undo toast (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/bb29d69&quot;&gt;bb29d69&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9453a82&quot;&gt;9453a82&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A careful delete.&lt;/strong&gt; Deleting a folder opens a sheet that counts its sessions, sub-folders, PROD sessions and open tabs. It says that credentials are not deleted, and Cancel is the default.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Drag and drop&lt;/strong&gt; for a session, a folder or a multi-selection (Cmd/Ctrl-click, Shift-click), plus &quot;Move to…&quot;, cut and paste, auto-expand on hover and Escape to cancel (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/573219b&quot;&gt;573219b&lt;/a&gt;). Dropping a folder into itself is refused. &quot;Lock the session tree&quot; in Settings stops all moves.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;One icon per connection type.&lt;/strong&gt; SSH, mosh, Telnet, local shell, serial, RDP, VNC, SFTP and FTP each have their own glyph, and the tooltip says &quot;Telnet · not encrypted&quot; in words (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/964923b&quot;&gt;964923b&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The tree works fully from the keyboard. The arrow keys move, Left and Right collapse and expand, Enter opens, Shift+F10 opens the row&#x27;s menu, and typing goes back to the filter.&lt;/p&gt;
+&lt;h2 id=&quot;not-done-yet&quot;&gt;Not done yet&lt;/h2&gt;
+&lt;p&gt;As of 28 November 2026, folders don&#x27;t pass default settings down to their sessions. The icon set has also not had its rendered check at every size and theme. Both are tracked in &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/features.toml&quot;&gt;features.toml&lt;/a&gt; (SESS-002).&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>SSH proxies, one command on many hosts, and SCP for network devices</title>
     <id>tag:myxterm.org,2026-11-29:news/ssh-proxies-run-on-many-hosts-and-scp</id>
