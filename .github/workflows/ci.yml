@@ -120,6 +120,21 @@ jobs:
         run: |
           target/fast/myxterm --version
           ls -l target/fast/myxterm target/fast/myxterm-rdp-engine
+      # SSH-018 end to end against real components on this runner: Xvfb on :99 with cookie access control, a second
+      # OpenSSH sshd on 127.0.0.1:2222 (X11Forwarding yes, xauth), throwaway keys. Both engines run a real remote X
+      # client (xdpyinfo) through the forwarding: the built-in engine (crates/ssh tests/x11_e2e.rs) and the exact argv
+      # the system-OpenSSH engine builds (connect.rs). Untrusted must hide XTEST, trusted must show it. The test
+      # binaries are the ones the Tests step already built. Last, so DISPLAY is set for no other step.
+      - name: X11 end-to-end fixture (Xvfb + sshd)
+        run: scripts/ci/x11-e2e-setup.sh
+      - name: X11 forwarding end to end (both engines)
+        timeout-minutes: 10
+        run: cargo nextest run -p myxterm-ssh -p myxterm-desktop --locked --no-fail-fast --run-ignored only -E 'test(/x11_e2e/)'
+      - name: X11 end-to-end logs (on failure)
+        if: failure()
+        run: |
+          sudo cat "$MYXTERM_X11_E2E_SSHD_LOG" 2>/dev/null | tail -80 || true
+          cat "$RUNNER_TEMP/x11-e2e/xvfb.log" 2>/dev/null | tail -40 || true
       - name: Package (unsigned)
         if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
         run: |

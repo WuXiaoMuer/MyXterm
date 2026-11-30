@@ -1649,6 +1649,78 @@ mod tests {
         );
     }
 
+    /// SSH-018 end to end, system OpenSSH engine: the exact argv and environment MyXterm builds, run against the CI
+    /// fixture (real sshd with X11Forwarding + xauth, real Xvfb on :99; scripts/ci/x11-e2e-setup.sh). Ignored and
+    /// skipped unless `MYXTERM_X11_E2E=1`.
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "needs the CI fixture (scripts/ci/x11-e2e-setup.sh)"]
+    fn x11_e2e_system_openssh_argv_reaches_xvfb() {
+        if std::env::var("MYXTERM_X11_E2E").as_deref() != Ok("1") {
+            eprintln!(
+                "SKIP: set MYXTERM_X11_E2E=1 with the fixture from scripts/ci/x11-e2e-setup.sh"
+            );
+            return;
+        }
+        let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} not set"));
+        let line = format!(
+            "ssh -p {} -i {} {}@127.0.0.1",
+            var("MYXTERM_X11_E2E_PORT"),
+            var("MYXTERM_X11_E2E_KEY"),
+            var("MYXTERM_X11_E2E_USER")
+        );
+        for (mode, want_xtest) in [(X11Forward::Untrusted, false), (X11Forward::Trusted, true)] {
+            let mut t = parse(&line).expect("target");
+            t.options.set_x11_mode(mode);
+            t.options.remote_command = Some(
+                "echo \"R=$(xdpyinfo -queryExtensions 2>/dev/null | grep -c XTEST)/$(xdpyinfo 2>/dev/null | awk '/dimensions/{print $2}')/${DISPLAY%%:*}\""
+                    .into(),
+            );
+            let x = t.system_x11();
+            assert_eq!(x.display.as_deref(), Some(":99"), "{x:?}");
+            let cmd = t.command();
+            let mut child = std::process::Command::new(cmd.program.as_deref().unwrap_or("ssh"))
+                .args(&cmd.args)
+                .envs(cmd.env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .expect("ssh");
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            while child.try_wait().expect("wait").is_none() {
+                if std::time::Instant::now() > deadline {
+                    let _ = child.kill();
+                    panic!("ssh didn't finish within 60 s ({mode:?})");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            let out = child.wait_with_output().expect("output");
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let got = stdout
+                .lines()
+                .find_map(|l| l.trim().strip_prefix("R="))
+                .unwrap_or_else(|| {
+                    panic!("{mode:?}: no result\nstdout: {stdout}\nstderr: {stderr}")
+                })
+                .to_string();
+            let mut parts = got.split('/');
+            let xtest: u32 = parts.next().unwrap().parse().expect("count");
+            assert_eq!(
+                parts.next(),
+                Some("1234x567"),
+                "{mode:?} reached the runner's Xvfb: {got}\n{stderr}"
+            );
+            assert_eq!(parts.next(), Some("localhost"), "{mode:?}: {got}");
+            assert_eq!(
+                xtest >= 1,
+                want_xtest,
+                "{mode:?}: XTEST visible = trusted: {got}\n{stderr}"
+            );
+        }
+    }
+
     #[test]
     fn x11_argv_env_and_separate_masters() {
         let mut t = parse("ssh tester@127.0.0.1").expect("ok");

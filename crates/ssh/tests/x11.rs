@@ -491,3 +491,133 @@ async fn grant_ends_when_the_server_closes_the_shell() {
     assert!(refused, "x11 refused once the shell channel ended");
     drop(shell);
 }
+
+/// X11_R1 M4: a hostile server floods X11 channels. Unauthenticated ones close after the 48-byte check without
+/// ever reaching the X server; the ones past the per-shell cap are refused; an authenticated channel whose local X
+/// server stops reading is closed once its 4 MiB cap is reached instead of buffering without bound. The terminal on
+/// the same connection keeps working throughout.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn flooded_x11_channels_stay_bounded() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let mut f = trusted(&x, dir.path());
+    f.max_channels = 8;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    let mut wrong = fake;
+    wrong[3] ^= 0x55;
+
+    // 8 unauthenticated channels at once, each pushing 1 MiB behind a wrong cookie.
+    let mut floods = Vec::new();
+    for _ in 0..8 {
+        let ch = open_x11(&s).await.expect("within the cap");
+        floods.push(tokio::spawn(async move {
+            let mut st = ch.into_stream();
+            let mut pkt = client_packet(b'l', NAME, &wrong);
+            pkt.resize(1024 * 1024, 0x41);
+            let _ = tokio::time::timeout(Duration::from_secs(10), st.write_all(&pkt)).await;
+            let mut buf = [0u8; 64];
+            // Closed by the client: end of stream (or an error), never an answer.
+            let r = tokio::time::timeout(Duration::from_secs(10), st.read(&mut buf)).await;
+            matches!(r, Ok(Ok(0)) | Ok(Err(_)))
+        }));
+    }
+    for f in floods {
+        assert!(
+            f.await.unwrap(),
+            "an unauthenticated flooded channel was closed"
+        );
+    }
+    assert!(
+        x.setups.lock().unwrap().is_empty(),
+        "nothing reached the X server"
+    );
+    echo_works(&mut shell).await;
+
+    // Over the cap while channels are held open: refused.
+    let mut held = Vec::new();
+    for _ in 0..8 {
+        let mut tries = 0;
+        loop {
+            match open_x11(&s).await {
+                Ok(c) => {
+                    held.push(c);
+                    break;
+                }
+                Err(_) if tries < 100 => {
+                    tries += 1;
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                Err(e) => panic!("slot not freed: {e}"),
+            }
+        }
+    }
+    assert!(
+        open_x11(&s).await.is_err(),
+        "the 9th concurrent X channel is refused"
+    );
+    drop(held);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn authenticated_channel_to_a_stalled_x_server_is_capped() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    // An X server that accepts and never reads.
+    let sock = dir.path().join("stall:0");
+    let listener = tokio::net::UnixListener::bind(&sock).unwrap();
+    let accepted = Arc::new(Mutex::new(Vec::new()));
+    let acc2 = accepted.clone();
+    let _stall = tokio::spawn(async move {
+        while let Ok((c, _)) = listener.accept().await {
+            acc2.lock().unwrap().push(c);
+        }
+    });
+    let display = XDisplay::parse(sock.to_str().unwrap(), Os::current()).unwrap();
+    let conn = connected(&s, dir.path()).await;
+    let mut f = X11Forwarding::new(X11Mode::Trusted, display);
+    f.xauthority = Some(xauthority(dir.path()));
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    let ch = open_x11(&s).await.unwrap();
+    let (mut rd, mut wr) = tokio::io::split(ch.into_stream());
+    // 64 MiB offered; the client must close the channel long before taking it all (cap 4 MiB + socket buffers).
+    let writer = tokio::spawn(async move {
+        let mut sent = 0usize;
+        let _ = wr.write_all(&client_packet(b'l', NAME, &fake)).await;
+        let chunk = vec![0x42u8; 256 * 1024];
+        while sent < 64 * 1024 * 1024 {
+            match tokio::time::timeout(Duration::from_secs(5), wr.write_all(&chunk)).await {
+                Ok(Ok(())) => sent += chunk.len(),
+                _ => break,
+            }
+        }
+        sent
+    });
+    let mut buf = [0u8; 64];
+    let r = tokio::time::timeout(Duration::from_secs(30), rd.read(&mut buf))
+        .await
+        .expect("the client closed the channel");
+    assert!(matches!(r, Ok(0) | Err(_)), "{r:?}");
+    let sent = writer.await.unwrap();
+    assert!(
+        sent < 64 * 1024 * 1024,
+        "the channel was cut before 64 MiB went in ({sent} bytes)"
+    );
+    assert_eq!(
+        accepted.lock().unwrap().len(),
+        1,
+        "it was authenticated and reached the X server"
+    );
+    echo_works(&mut shell).await;
+}
