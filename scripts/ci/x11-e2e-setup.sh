@@ -15,7 +15,9 @@ chmod 700 "$work"
 auth="$work/Xauthority"
 : > "$auth"
 xauth -f "$auth" add ":99" MIT-MAGIC-COOKIE-1 "$(openssl rand -hex 16)"
-Xvfb :99 -screen 0 1234x567x24 -auth "$auth" -nolisten tcp >"$work/xvfb.log" 2>&1 &
+# -noreset: by default an X server with no clients left resets and forgets every cookie made by `xauth generate`
+# (the SECURITY extension's authorizations), which a desktop session, always having clients, never does.
+Xvfb :99 -screen 0 1234x567x24 -auth "$auth" -nolisten tcp -noreset >"$work/xvfb.log" 2>&1 &
 for _ in $(seq 1 50); do
   [ -S /tmp/.X11-unix/X99 ] && break
   sleep 0.1
@@ -23,8 +25,8 @@ done
 DISPLAY=:99 XAUTHORITY="$auth" xdpyinfo >/dev/null
 echo "Xvfb is up; its extensions:"
 DISPLAY=:99 XAUTHORITY="$auth" xdpyinfo -queryExtensions | grep -E '^ +(SECURITY|XTEST)' || true
-# Diagnostic only: does a cookie made by `xauth generate` work on this Xvfb (trusted / untrusted, with and without
-# a timeout)?
+# Diagnostic: a cookie made by `xauth generate` (trusted / untrusted, with and without a timeout) opens the display;
+# untrusted clients don't see XTEST.
 for args in "trusted" "untrusted" "untrusted timeout 120"; do
   ut="$work/gen.auth"
   rm -f "$ut"
