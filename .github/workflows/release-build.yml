@@ -129,6 +129,12 @@ jobs:
             export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
             echo "pull-request rehearsal: release profile with LTO off, 16 codegen units"
           fi
+          # Windows: static C runtime, as .cargo/config.toml asks (RUSTFLAGS above overrides that table). Without it every
+          # Windows download needed VCRUNTIME140.dll and failed to start on a clean Windows (0xC0000135, found on the lab
+          # Windows Server 2022 on 2026-11-30); the runners have the redistributable, so only the import check below sees it.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+          fi
           cargo build --release -p myxterm-desktop --locked
           # The RDP helper (PROTO-003, its own workspace). Only the zip / tar.gz carry it so far; deb, rpm, AppImage
           # and MSI do not yet, so "RDP in a tab" falls back to "engine not installed" there.
@@ -151,6 +157,12 @@ jobs:
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Windows)
               target/release/myxterm.exe --version
+              # The runner has the VC++ redistributable, so the launch above can't catch a dynamic CRT; check the imports.
+              for exe in target/release/myxterm.exe target/release/myxterm-rdp-engine.exe; do
+                if [ -f "$exe" ] && grep -a -i -q 'vcruntime140\.dll' "$exe"; then
+                  echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+                fi
+              done
               cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               # RDP helper (PROTO-003): shipped beside myxterm.exe once the build produces it.
               if [ -f target/release/myxterm-rdp-engine.exe ]; then cp target/release/myxterm-rdp-engine.exe "$PKG_DIR/"; fi
