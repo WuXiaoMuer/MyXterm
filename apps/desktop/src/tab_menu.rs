@@ -1,0 +1,638 @@
+//! The tab context menu and the tab-strip menu (TAB_MENU_R1): which rows a tab gets, in which order, with which
+//! access key and shortcut, and the index logic behind "Close other tabs" / "Close tabs to the right". Pure, so the
+//! applicability rules are tested without a window.
+//!
+//! Rules (review R1): a row the tab's *kind* can't do is hidden; a row only the current *state* blocks is greyed with
+//! the reason. Pane-scoped commands (split down, multi-input, logging) stay in the Pane menu and the strip. At most
+//! 12 rows. Shortcuts show only on the active tab's menu (on a background tab they would act on another tab).
+
+use crate::platform::key;
+
+/// What kind of tab the menu is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TabKind {
+    /// A terminal tab whose panes are all local shells.
+    Local,
+    /// A terminal tab with a remote session in its focused pane (SSH, Telnet, mosh, serial).
+    Remote,
+    Rdp,
+    /// Two-panel Commander: its title is its host binding, so it is never renamed.
+    Commander,
+    /// Tunnels, Credentials, Settings, Updates, About, Network tools, Run on hosts.
+    Tool,
+}
+
+/// What the menu needs to know about the tab (gathered by the workspace at render time).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Facts {
+    pub kind: TabKind,
+    /// The tab is the active one: shortcuts are shown.
+    pub active: bool,
+    /// A pane of the tab is dropped (its reconnect bar shows).
+    pub dropped: bool,
+    /// Duplicate: `Err(reason)` greys it (serial port, unsaved Telnet).
+    pub duplicate: Result<(), &'static str>,
+    /// Edit session…: `Err(reason)` greys it (not a saved session).
+    pub edit: Result<(), &'static str>,
+    /// Open Files: `None` hides it (not SSH), `Err` greys it.
+    pub files: Option<Result<(), &'static str>>,
+    /// Copy host address: `None` hides it (local, serial).
+    pub address: bool,
+    /// Copy SSH command: `None` hides it (not SSH), `Err` greys it (a field failed validation).
+    pub ssh_command: Option<Result<(), &'static str>>,
+    /// Tabs "Close other tabs" would close (Hosts excluded).
+    pub others: usize,
+    /// Tabs "Close tabs to the right" would close.
+    pub right: usize,
+}
+
+/// A row's action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Action {
+    Reconnect,
+    Duplicate,
+    Rename,
+    EditSession,
+    OpenFiles,
+    SplitRight,
+    CopyAddress,
+    CopySsh,
+    Close,
+    CloseOthers,
+    CloseRight,
+    // The tab strip's empty area (and the Hosts tab).
+    NewLocal,
+    NewSession,
+    Connect,
+}
+
+impl Action {
+    /// Whether the action is about what the user must see next, so a background tab is activated first (R1 Q4).
+    /// Copy and the closes complete without the tab.
+    pub fn activates(self) -> bool {
+        matches!(
+            self,
+            Action::Reconnect
+                | Action::Rename
+                | Action::EditSession
+                | Action::OpenFiles
+                | Action::SplitRight
+        )
+    }
+}
+
+/// One menu row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Row {
+    pub action: Action,
+    pub label: String,
+    /// Access key (lower case), shown at the right of the row.
+    pub key: &'static str,
+    /// `Err(reason)`: greyed, the reason shown with the row.
+    pub enabled: Result<(), &'static str>,
+    /// This platform's shortcut text, only when it acts on this tab right now.
+    pub shortcut: Option<&'static str>,
+    /// Rows of one group sit together; a separator goes between groups.
+    pub group: u8,
+}
+
+fn row(action: Action, label: impl Into<String>, k: &'static str, group: u8) -> Row {
+    Row {
+        action,
+        label: label.into(),
+        key: k,
+        enabled: Ok(()),
+        shortcut: None,
+        group,
+    }
+}
+
+/// The rows of a tab's menu, in order (R1 final list).
+pub(crate) fn rows(f: &Facts) -> Vec<Row> {
+    let terminal = matches!(f.kind, TabKind::Local | TabKind::Remote);
+    let shortcut = |s: &'static str| f.active.then_some(s);
+    let mut out = Vec::new();
+    // 1. Reconnect, only when something is dropped: then it is why the menu was opened (PROD panes arm first).
+    if terminal && f.dropped {
+        out.push(row(Action::Reconnect, "Reconnect", "r", 1));
+    }
+    // 2. The tab itself.
+    if terminal {
+        out.push(Row {
+            enabled: f.duplicate,
+            ..row(Action::Duplicate, "Duplicate tab", "d", 2)
+        });
+    }
+    if matches!(f.kind, TabKind::Local | TabKind::Remote | TabKind::Rdp) {
+        out.push(row(Action::Rename, "Rename tab…", "n", 2));
+    }
+    if matches!(f.kind, TabKind::Remote | TabKind::Rdp) {
+        out.push(Row {
+            enabled: f.edit,
+            ..row(Action::EditSession, "Edit session…", "e", 2)
+        });
+    }
+    // 3. Tools on the tab's visible pane.
+    if f.kind == TabKind::Remote
+        && let Some(files) = f.files
+    {
+        out.push(Row {
+            enabled: files,
+            shortcut: shortcut(key("⌘⇧L", "Ctrl+Shift+L")),
+            ..row(Action::OpenFiles, "Open Files (SFTP)", "f", 3)
+        });
+    }
+    if terminal {
+        out.push(Row {
+            shortcut: shortcut(key("⌘D", "Alt+Shift+=")),
+            ..row(Action::SplitRight, "Split right", "s", 3)
+        });
+    }
+    // 4. Copy (never gated: copying acts on no host).
+    if matches!(f.kind, TabKind::Remote | TabKind::Rdp) && f.address {
+        out.push(row(Action::CopyAddress, "Copy host address", "a", 4));
+    }
+    if f.kind == TabKind::Remote
+        && let Some(ssh) = f.ssh_command
+    {
+        out.push(Row {
+            enabled: ssh,
+            ..row(Action::CopySsh, "Copy SSH command", "h", 4)
+        });
+    }
+    // 5. Ending, last and furthest from the pointer. Live sessions always go through the close sheet.
+    out.push(Row {
+        shortcut: shortcut(key("⌘W", "Ctrl+Shift+W")),
+        ..row(Action::Close, "Close tab", "c", 5)
+    });
+    if f.others > 0 {
+        out.push(row(
+            Action::CloseOthers,
+            format!("Close other tabs ({})", f.others),
+            "o",
+            5,
+        ));
+    }
+    if f.right > 0 {
+        out.push(row(
+            Action::CloseRight,
+            format!("Close tabs to the right ({})", f.right),
+            "t",
+            5,
+        ));
+    }
+    out
+}
+
+/// The tab strip's empty area (and Shift+F10 on the Hosts tab): global commands, shortcuts always shown.
+/// "Reopen closed tab" is omitted: there is no closed-tab history to reopen from.
+pub(crate) fn strip_rows() -> Vec<Row> {
+    vec![
+        Row {
+            shortcut: Some(key("⌘T", "Ctrl+Shift+T")),
+            ..row(Action::NewLocal, "New local terminal", "t", 1)
+        },
+        Row {
+            shortcut: Some(key("⌘N", "Ctrl+Shift+N")),
+            ..row(Action::NewSession, "New session…", "n", 1)
+        },
+        row(Action::Connect, "Connect…", "c", 1),
+    ]
+}
+
+/// The enabled row whose access key is `k` (a plain letter, no modifiers).
+pub(crate) fn action_for_key(rows: &[Row], k: &str) -> Option<Action> {
+    rows.iter()
+        .find(|r| r.key == k && r.enabled.is_ok())
+        .map(|r| r.action)
+}
+
+/// "Close other tabs": every tab but `ti` and the pinned Hosts tab.
+pub(crate) fn others(n: usize, ti: usize, is_home: impl Fn(usize) -> bool) -> Vec<usize> {
+    (0..n).filter(|&j| j != ti && !is_home(j)).collect()
+}
+
+/// "Close tabs to the right": the tabs after `ti`, Hosts excluded.
+pub(crate) fn right_of(n: usize, ti: usize, is_home: impl Fn(usize) -> bool) -> Vec<usize> {
+    (ti.saturating_add(1)..n).filter(|&j| !is_home(j)).collect()
+}
+
+/// Where the tabs with `keys` are in the tab list `now` (keys in tab order), skipping any that closed (R1 M1: a
+/// menu or close sheet captured keys, not positions, so a tab opened or closed meanwhile can't shift the action).
+pub(crate) fn resolve(keys: &[u64], now: &[u64]) -> Vec<usize> {
+    keys.iter()
+        .filter_map(|k| now.iter().position(|n| n == k))
+        .collect()
+}
+
+/// The folder a duplicated local shell starts in: the shell's last reported directory (OSC 7, unverified), only when
+/// it is an absolute path that is a directory on this machine; else the shell's default.
+pub(crate) fn local_dir(reported: Option<&str>) -> Option<std::path::PathBuf> {
+    let p = std::path::Path::new(reported?);
+    (p.is_absolute() && p.is_dir()).then(|| p.to_path_buf())
+}
+
+/// Longest custom tab title, in characters.
+pub(crate) const MAX_TITLE: usize = 64;
+
+/// A typed tab name: control characters dropped, trimmed, capped. `None` (empty) restores the automatic title.
+pub(crate) fn custom_title(raw: &str) -> Option<String> {
+    let clean: String = raw.chars().filter(|c| !c.is_control()).collect();
+    let t: String = clean.trim().chars().take(MAX_TITLE).collect();
+    let t = t.trim_end().to_string();
+    (!t.is_empty()).then_some(t)
+}
+
+/// A word for a POSIX shell: as is when it holds only safe characters, else single-quoted.
+fn sh_word(w: &str) -> String {
+    if !w.is_empty()
+        && w.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '.' | '-' | '_' | '@' | ':' | '%' | ',' | '/' | '[' | ']')
+        })
+    {
+        w.to_string()
+    } else {
+        format!("'{}'", w.replace('\'', r"'\''"))
+    }
+}
+
+/// One jump host `[user@]host[:port]`, validated with the same rules as the destination.
+fn valid_jump(j: &str) -> bool {
+    let (user, rest) = match j.rsplit_once('@') {
+        Some((u, r)) => (Some(u), r),
+        None => (None, j),
+    };
+    if user.is_some_and(|u| !crate::connect::valid_user(u)) {
+        return false;
+    }
+    let host = match rest.strip_prefix('[') {
+        // [v6]:port
+        Some(r) => match r.split_once(']') {
+            Some((h, tail)) => {
+                if !(tail.is_empty()
+                    || tail
+                        .strip_prefix(':')
+                        .is_some_and(|p| p.parse::<u16>().is_ok()))
+                {
+                    return false;
+                }
+                h
+            }
+            None => return false,
+        },
+        None => match rest.rsplit_once(':') {
+            Some((h, p)) if !h.contains(':') => {
+                if p.parse::<u16>().is_err() {
+                    return false;
+                }
+                h
+            }
+            _ => rest,
+        },
+    };
+    crate::connect::valid_host(host)
+}
+
+/// "Copy SSH command" (R1 M6): `ssh [-p PORT] [-J JUMP[,JUMP]] [USER@]HOST`, built from the typed fields only, never
+/// from the launch command (no ControlPath, proxy, identity file, options or anything credential-shaped). Every field
+/// is validated first (they are untrusted: a saved host can be `$(bad)`), then quoted for a POSIX shell.
+pub(crate) fn ssh_command(
+    user: Option<&str>,
+    host: &str,
+    port: Option<u16>,
+    jump: Option<&str>,
+) -> Result<String, &'static str> {
+    if !crate::connect::valid_host(host) {
+        return Err("The host name has characters a shell would misread");
+    }
+    if user.is_some_and(|u| !crate::connect::valid_user(u)) {
+        return Err("The user name has characters a shell would misread");
+    }
+    let jumps: Vec<&str> = jump
+        .map(|j| {
+            j.split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    if jumps.iter().any(|j| !valid_jump(j)) {
+        return Err("A jump host has characters a shell would misread");
+    }
+    let mut out = String::from("ssh");
+    if let Some(p) = port.filter(|p| *p != 22) {
+        out.push_str(&format!(" -p {p}"));
+    }
+    if !jumps.is_empty() {
+        out.push_str(" -J ");
+        out.push_str(&sh_word(&jumps.join(",")));
+    }
+    out.push(' ');
+    let dest = match user {
+        Some(u) => format!("{u}@{host}"),
+        None => host.to_string(),
+    };
+    out.push_str(&sh_word(&dest));
+    Ok(out)
+}
+
+/// The host of an address for "Copy host address" (R1 Q6: host only, no user, no port).
+pub(crate) fn host_only(address: &str) -> String {
+    let a = address.rsplit_once('@').map_or(address, |(_, h)| h);
+    if let Some(r) = a.strip_prefix('[') {
+        return r.split_once(']').map_or(r, |(h, _)| h).to_string();
+    }
+    match a.rsplit_once(':') {
+        Some((h, p)) if !h.contains(':') && p.parse::<u16>().is_ok() => h.to_string(),
+        _ => a.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn facts(kind: TabKind) -> Facts {
+        Facts {
+            kind,
+            active: true,
+            dropped: false,
+            duplicate: Ok(()),
+            edit: Ok(()),
+            files: Some(Ok(())),
+            address: true,
+            ssh_command: Some(Ok(())),
+            others: 3,
+            right: 2,
+        }
+    }
+
+    fn actions(f: &Facts) -> Vec<Action> {
+        rows(f).iter().map(|r| r.action).collect()
+    }
+
+    use Action::*;
+
+    #[test]
+    fn each_kind_gets_only_the_rows_it_can_do() {
+        let mut ssh = facts(TabKind::Remote);
+        ssh.dropped = true;
+        assert_eq!(
+            actions(&ssh),
+            [
+                Reconnect,
+                Duplicate,
+                Rename,
+                EditSession,
+                OpenFiles,
+                SplitRight,
+                CopyAddress,
+                CopySsh,
+                Close,
+                CloseOthers,
+                CloseRight
+            ]
+        );
+        // Telnet / serial: no Files, no SSH command; serial has no address either.
+        let mut serial = facts(TabKind::Remote);
+        serial.files = None;
+        serial.ssh_command = None;
+        serial.address = false;
+        assert_eq!(
+            actions(&serial),
+            [
+                Duplicate,
+                Rename,
+                EditSession,
+                SplitRight,
+                Close,
+                CloseOthers,
+                CloseRight
+            ]
+        );
+        assert_eq!(
+            actions(&facts(TabKind::Local)),
+            [
+                Duplicate,
+                Rename,
+                SplitRight,
+                Close,
+                CloseOthers,
+                CloseRight
+            ]
+        );
+        assert_eq!(
+            actions(&facts(TabKind::Rdp)),
+            [
+                Rename,
+                EditSession,
+                CopyAddress,
+                Close,
+                CloseOthers,
+                CloseRight
+            ]
+        );
+        for k in [TabKind::Commander, TabKind::Tool] {
+            assert_eq!(
+                actions(&facts(k)),
+                [Close, CloseOthers, CloseRight],
+                "{k:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_kind_exceeds_twelve_rows_and_access_keys_are_unique() {
+        for k in [
+            TabKind::Local,
+            TabKind::Remote,
+            TabKind::Rdp,
+            TabKind::Commander,
+            TabKind::Tool,
+        ] {
+            let mut f = facts(k);
+            f.dropped = true;
+            let r = rows(&f);
+            assert!(r.len() <= 12, "{k:?}: {} rows", r.len());
+            let mut keys: Vec<&str> = r.iter().map(|r| r.key).collect();
+            keys.sort_unstable();
+            keys.dedup();
+            assert_eq!(keys.len(), r.len(), "{k:?}: duplicate access key");
+            // Groups only ever go forward (separators between them), and Close is last-group.
+            assert!(r.windows(2).all(|w| w[0].group <= w[1].group));
+            assert_eq!(
+                r.iter().find(|r| r.action == Close).map(|r| r.group),
+                Some(5)
+            );
+        }
+        let s = strip_rows();
+        assert_eq!(
+            s.iter().map(|r| r.action).collect::<Vec<_>>(),
+            [NewLocal, NewSession, Connect]
+        );
+    }
+
+    #[test]
+    fn state_greys_with_a_reason_and_kind_hides() {
+        let mut f = facts(TabKind::Remote);
+        f.duplicate = Err("A serial port can only be open in one tab");
+        f.edit = Err("Not a saved session");
+        f.ssh_command = Some(Err("bad"));
+        let r = rows(&f);
+        let get = |a| r.iter().find(|x| x.action == a).unwrap();
+        assert!(get(Duplicate).enabled.is_err());
+        assert!(get(EditSession).enabled.is_err());
+        assert!(get(CopySsh).enabled.is_err());
+        // A greyed row's key does nothing.
+        assert_eq!(action_for_key(&r, "d"), None);
+        assert_eq!(action_for_key(&r, "c"), Some(Close));
+        assert_eq!(
+            action_for_key(&r, "r"),
+            None,
+            "nothing dropped: no Reconnect row"
+        );
+        // Nothing to close beyond this tab: the rows are hidden, not greyed.
+        f.others = 0;
+        f.right = 0;
+        let a = actions(&f);
+        assert!(!a.contains(&CloseOthers) && !a.contains(&CloseRight));
+    }
+
+    #[test]
+    fn shortcuts_show_only_on_the_active_tab() {
+        let mut f = facts(TabKind::Remote);
+        assert!(rows(&f).iter().any(|r| r.shortcut.is_some()));
+        f.active = false;
+        assert!(rows(&f).iter().all(|r| r.shortcut.is_none()));
+        assert!(
+            strip_rows()
+                .iter()
+                .filter(|r| r.action != Connect)
+                .all(|r| r.shortcut.is_some())
+        );
+    }
+
+    #[test]
+    fn background_actions_activate_only_when_the_result_is_on_the_tab() {
+        for a in [Reconnect, Rename, EditSession, OpenFiles, SplitRight] {
+            assert!(a.activates(), "{a:?}");
+        }
+        for a in [
+            CopyAddress,
+            CopySsh,
+            Close,
+            CloseOthers,
+            CloseRight,
+            Duplicate,
+        ] {
+            assert!(!a.activates(), "{a:?}");
+        }
+    }
+
+    #[test]
+    fn close_others_and_right_skip_hosts_and_the_tab_itself() {
+        // [Hosts, a, b, c, d]
+        let home = |j: usize| j == 0;
+        assert_eq!(others(5, 2, home), vec![1, 3, 4]);
+        assert_eq!(right_of(5, 2, home), vec![3, 4]);
+        assert_eq!(right_of(5, 4, home), Vec::<usize>::new());
+        assert_eq!(others(2, 1, home), Vec::<usize>::new());
+        // Hosts anywhere (never closed by a bulk close).
+        let home3 = |j: usize| j == 3;
+        assert_eq!(others(5, 0, home3), vec![1, 2, 4]);
+        assert_eq!(right_of(5, 1, home3), vec![2, 4]);
+        assert_eq!(right_of(1, usize::MAX, home), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn a_captured_target_never_shifts_to_another_tab() {
+        // Menu opened on "c" (key 30) at index 3; "Close tabs to the right" captured d, e.
+        let before = [0, 10, 20, 30, 40, 50];
+        let target = [30];
+        let right: Vec<u64> = right_of(before.len(), 3, |j| j == 0)
+            .iter()
+            .map(|&i| before[i])
+            .collect();
+        assert_eq!(right, [40, 50]);
+        // A tab opens before it (Commander inserts mid-list) and another closes.
+        let now = [0, 10, 15, 30, 50];
+        assert_eq!(resolve(&target, &now), [3]);
+        assert_eq!(
+            resolve(&right, &now),
+            [4],
+            "the closed tab is skipped, never replaced"
+        );
+        // The target itself closed: nothing runs.
+        assert_eq!(resolve(&target, &[0, 10, 20]), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn rename_is_cleaned_capped_and_empty_restores() {
+        assert_eq!(custom_title("  web 1 "), Some("web 1".into()));
+        assert_eq!(custom_title("   "), None);
+        assert_eq!(custom_title(""), None);
+        assert_eq!(custom_title("a\u{1b}[31mb\nc"), Some("a[31mbc".into()));
+        let long = "x".repeat(200);
+        assert_eq!(custom_title(&long).unwrap().chars().count(), MAX_TITLE);
+    }
+
+    #[test]
+    fn ssh_command_is_built_from_validated_fields_and_quoted() {
+        assert_eq!(
+            ssh_command(Some("root"), "db1.lab", None, None).unwrap(),
+            "ssh root@db1.lab"
+        );
+        assert_eq!(ssh_command(None, "db1", Some(22), None).unwrap(), "ssh db1");
+        assert_eq!(
+            ssh_command(
+                Some("ops"),
+                "10.0.0.5",
+                Some(2222),
+                Some("jump1, admin@jump2:2200")
+            )
+            .unwrap(),
+            "ssh -p 2222 -J jump1,admin@jump2:2200 ops@10.0.0.5"
+        );
+        // DOMAIN\user is legal and gets quoted.
+        assert_eq!(
+            ssh_command(Some("CORP\\ann"), "h", None, None).unwrap(),
+            "ssh 'CORP\\ann@h'"
+        );
+        // Hostile fields never reach the clipboard.
+        for (u, h, j) in [
+            (None, "$(bad)", None),
+            (None, "-oProxyCommand=x", None),
+            (None, "a;b", None),
+            (Some("x`id`"), "h", None),
+            (Some("-l"), "h", None),
+            (None, "h", Some("j;rm")),
+            (None, "h", Some("-oProxyCommand=x")),
+            (None, "h", Some("u@$(x)")),
+            (None, "h", Some("j:notaport")),
+            (None, "h c", None),
+        ] {
+            assert!(ssh_command(u, h, None, j).is_err(), "{u:?} {h} {j:?}");
+        }
+    }
+
+    #[test]
+    fn a_duplicated_local_shell_starts_in_its_directory_when_it_exists_here() {
+        let tmp = std::env::temp_dir();
+        let tmp = tmp.to_str().unwrap();
+        assert_eq!(local_dir(Some(tmp)), Some(std::path::PathBuf::from(tmp)));
+        assert_eq!(local_dir(Some("/no/such/dir/myxterm-test")), None);
+        assert_eq!(local_dir(Some("relative/dir")), None);
+        assert_eq!(local_dir(Some("")), None);
+        assert_eq!(local_dir(None), None);
+    }
+
+    #[test]
+    fn host_only_drops_user_and_port() {
+        assert_eq!(host_only("root@db1:2222"), "db1");
+        assert_eq!(host_only("db1"), "db1");
+        assert_eq!(host_only("u@[fe80::1]:22"), "fe80::1");
+        assert_eq!(host_only("fe80::1"), "fe80::1");
+        assert_eq!(host_only("10.0.0.1:3389"), "10.0.0.1");
+    }
+}

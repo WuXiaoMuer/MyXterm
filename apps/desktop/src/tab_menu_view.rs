@@ -1,0 +1,532 @@
+//! The tab context menu and the tab-strip menu in the workspace (TAB_MENU_R1). Which rows a tab gets is decided in
+//! [`crate::tab_menu`] (pure, tested); this file gathers the facts, draws the rows and runs them.
+//!
+//! The menu owns the keyboard while open (R1 M3): opening it remembers what had focus and focuses the menu; Esc,
+//! a click outside and the rows that finish here (copy, close) give focus back exactly. Rows whose result is on the
+//! tab (reconnect, rename, edit, Files, split) activate the tab first: a user's click, not a background event.
+//! The target is the tab's key, resolved when a row runs (R1 M1).
+
+use super::*;
+use crate::tab_menu::{self, Action, Facts, Row, TabKind};
+
+impl Workspace {
+    /// Opens the tab or strip menu at `at`. `keyboard`: the first row gets the keyboard cursor.
+    pub(super) fn open_tab_menu(
+        &mut self,
+        target: MenuTarget,
+        at: gpui::Point<gpui::Pixels>,
+        keyboard: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.renaming.is_some() {
+            self.end_tab_rename(true, false, window, cx);
+        }
+        let reopened = matches!(
+            self.menu.as_ref().map(|m| &m.target),
+            Some(MenuTarget::Tab(_) | MenuTarget::Strip)
+        );
+        if !reopened {
+            self.menu_return = window.focused(cx).filter(|h| *h != self.menu_focus);
+        }
+        let rows = self.menu_rows(&target, cx);
+        if rows.is_empty() {
+            return;
+        }
+        self.menu_cursor =
+            keyboard.then(|| rows.iter().position(|r| r.enabled.is_ok()).unwrap_or(0));
+        self.menu = Some(ContextMenu { target, at });
+        window.focus(&self.menu_focus, cx);
+        cx.notify();
+    }
+
+    /// Shift+F10 / the Menu key on a tab, and "Tab actions…": the menu opens under the tab (the Hosts tab: the
+    /// strip's menu, so the key never does nothing).
+    pub(super) fn open_tab_menu_by_key(
+        &mut self,
+        key: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(i) = self.tab_index(key) else {
+            return;
+        };
+        let target = if matches!(self.tabs[i], Tab::Home) {
+            MenuTarget::Strip
+        } else {
+            MenuTarget::Tab(key)
+        };
+        let at = match self.tab_bounds.borrow().get(&key) {
+            Some(b) => gpui::point(b.origin.x, b.origin.y + b.size.height + px(2.0)),
+            // A tab in the overflow list isn't drawn: under the strip, at its start.
+            None => gpui::point(
+                px(if self.sidebar_open {
+                    sidebar_w(window)
+                } else {
+                    0.0
+                } + 8.0),
+                px(self.bar_height() + size::TAB_BAR),
+            ),
+        };
+        self.open_tab_menu(target, at, true, window, cx);
+    }
+
+    /// Closes the menu and gives the keyboard back to what had it (R1 M3).
+    pub(super) fn dismiss_tab_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        self.menu_cursor = None;
+        self.give_focus_back(window, cx);
+        cx.notify();
+    }
+
+    fn give_focus_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.menu_return.take() {
+            Some(h) => window.focus(&h, cx),
+            None => self.refocus_active(window, cx),
+        }
+    }
+
+    /// The rows for a menu target (empty when the tab is gone).
+    pub(super) fn menu_rows(&self, target: &MenuTarget, cx: &App) -> Vec<Row> {
+        match target {
+            MenuTarget::Strip => tab_menu::strip_rows(),
+            MenuTarget::Tab(k) => self
+                .tab_facts(*k, cx)
+                .map(|f| tab_menu::rows(&f))
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The saved session a tab shows: the focused pane's, or the RDP tab's.
+    fn tab_session(&self, tab: &Tab) -> Option<String> {
+        match tab {
+            Tab::Terminal(t) => t.pane().session.clone(),
+            Tab::Rdp(v) => self.rdp_ids.get(&v.entity_id()).cloned(),
+            _ => None,
+        }
+    }
+
+    /// What the menu needs to know about the tab with `key`.
+    pub(super) fn tab_facts(&self, key: u64, cx: &App) -> Option<Facts> {
+        let i = self.tab_index(key)?;
+        let tab = &self.tabs[i];
+        let n = self.tabs.len();
+        let is_home = |j: usize| matches!(self.tabs.get(j), Some(Tab::Home));
+        let saved = self
+            .tab_session(tab)
+            .and_then(|id| self.entry_by_id(&id).cloned())
+            .filter(|e| e.origin == myxterm_sessions::Origin::Saved);
+        let edit = match &saved {
+            Some(_) => Ok(()),
+            None => Err("Not a saved session"),
+        };
+        let mut f = Facts {
+            kind: TabKind::Tool,
+            active: i == self.active,
+            dropped: false,
+            duplicate: Ok(()),
+            edit,
+            files: None,
+            address: false,
+            ssh_command: None,
+            others: tab_menu::others(n, i, is_home).len(),
+            right: tab_menu::right_of(n, i, is_home).len(),
+        };
+        match tab {
+            Tab::Home => return None,
+            Tab::Terminal(t) => {
+                let v = t.pane().view.read(cx);
+                f.dropped = t.panes.iter().any(|p| p.view.read(cx).link().is_down());
+                match v.identity() {
+                    Identity::Local { .. } => f.kind = TabKind::Local,
+                    id => {
+                        f.kind = TabKind::Remote;
+                        f.address = !matches!(id, Identity::Serial { .. });
+                        f.duplicate = match id {
+                            Identity::Serial { .. } => {
+                                Err("A serial port can only be open in one tab")
+                            }
+                            Identity::Telnet { .. } if saved.is_none() => {
+                                Err("Save this Telnet session to duplicate it")
+                            }
+                            _ => Ok(()),
+                        };
+                        if let Identity::Ssh(target) = id {
+                            f.files = Some(if v.exited() {
+                                Err("The session has ended: reconnect first")
+                            } else {
+                                Ok(())
+                            });
+                            f.ssh_command = Some(
+                                tab_menu::ssh_command(
+                                    target.user.as_deref(),
+                                    &target.host,
+                                    target.port,
+                                    target.jump.as_deref(),
+                                )
+                                .map(|_| ()),
+                            );
+                        }
+                    }
+                }
+            }
+            Tab::Rdp(_) => {
+                f.kind = TabKind::Rdp;
+                f.address = true;
+            }
+            Tab::Commander(_) => f.kind = TabKind::Commander,
+            _ => {}
+        }
+        Some(f)
+    }
+
+    /// The host a tab is connected to, for "Copy host address" (host only, R1 Q6).
+    fn tab_address(&self, tab: &Tab, cx: &App) -> Option<String> {
+        match tab {
+            Tab::Terminal(t) => match t.pane().view.read(cx).identity() {
+                Identity::Ssh(target) => Some(target.host.clone()),
+                Identity::Telnet { host, .. } => Some(host.clone()),
+                Identity::Mosh { label, .. } => Some(tab_menu::host_only(label)),
+                Identity::Local { .. } | Identity::Serial { .. } => None,
+            },
+            Tab::Rdp(v) => Some(v.read(cx).host().to_string()),
+            _ => None,
+        }
+    }
+
+    /// Runs a row. `key`: the tab (None for the strip menu), resolved now; a tab that is gone does nothing.
+    pub(super) fn run_menu_action(
+        &mut self,
+        key: Option<u64>,
+        action: Action,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        self.menu_cursor = None;
+        let i = match key {
+            Some(k) => match self.tab_index(k) {
+                Some(i) => Some(i),
+                None => return self.dismiss_tab_menu(window, cx),
+            },
+            None => None,
+        };
+        if action.activates()
+            && let Some(i) = i
+        {
+            self.menu_return = None;
+            self.activate(i, window, cx);
+        }
+        match (action, i) {
+            (Action::Reconnect, Some(_)) => self.reconnect_dropped(cx),
+            (Action::Duplicate, Some(i)) => {
+                self.menu_return = None;
+                self.duplicate_tab(i, window, cx);
+            }
+            (Action::Rename, Some(_)) => {
+                if let Some(k) = key {
+                    self.start_tab_rename(k, window, cx);
+                }
+            }
+            (Action::EditSession, Some(i)) => {
+                if let Some(id) = self.tab_session(&self.tabs[i]) {
+                    self.open_editor(Some(id), Vec::new(), window, cx);
+                }
+            }
+            (Action::OpenFiles, Some(_)) => {
+                if !self.dock_visible(cx) {
+                    let auto = self.files_auto;
+                    match self.tabs.get_mut(self.active) {
+                        Some(Tab::Terminal(t)) if auto => t.pane_mut().dock = Some(true),
+                        _ => self.files_open = true,
+                    }
+                }
+                self.ensure_files(window, cx);
+            }
+            (Action::SplitRight, Some(_)) => self.split(Layout::Columns, window, cx),
+            (Action::CopyAddress, Some(i)) => {
+                self.give_focus_back(window, cx);
+                if let Some(host) = self.tab_address(&self.tabs[i], cx) {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(host.clone()));
+                    self.info = Some(format!("Copied {host}"));
+                }
+            }
+            (Action::CopySsh, Some(i)) => {
+                self.give_focus_back(window, cx);
+                if let Some(Tab::Terminal(t)) = self.tabs.get(i)
+                    && let Identity::Ssh(target) = t.pane().view.read(cx).identity()
+                {
+                    match tab_menu::ssh_command(
+                        target.user.as_deref(),
+                        &target.host,
+                        target.port,
+                        target.jump.as_deref(),
+                    ) {
+                        Ok(cmd) => {
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(cmd));
+                            self.info = Some(format!("Copied the ssh command for {}", target.host));
+                        }
+                        Err(why) => {
+                            self.banner = Some(format!("Can't copy the ssh command: {why}."))
+                        }
+                    }
+                }
+            }
+            (Action::Close, Some(i)) => {
+                self.give_focus_back(window, cx);
+                self.request_close(vec![i], window, cx);
+            }
+            (Action::CloseOthers, Some(i)) => {
+                self.give_focus_back(window, cx);
+                let n = self.tabs.len();
+                let set = tab_menu::others(n, i, |j| matches!(self.tabs.get(j), Some(Tab::Home)));
+                self.request_close(set, window, cx);
+            }
+            (Action::CloseRight, Some(i)) => {
+                self.give_focus_back(window, cx);
+                let n = self.tabs.len();
+                let set = tab_menu::right_of(n, i, |j| matches!(self.tabs.get(j), Some(Tab::Home)));
+                self.request_close(set, window, cx);
+            }
+            (Action::NewLocal, _) => {
+                self.menu_return = None;
+                self.open_local(window, cx);
+            }
+            (Action::NewSession, _) => {
+                self.menu_return = None;
+                self.open_editor(None, Vec::new(), window, cx);
+            }
+            (Action::Connect, _) => {
+                self.menu_return = None;
+                self.open_palette_with(CONNECT_PLACEHOLDER, "", window, cx);
+            }
+            _ => self.give_focus_back(window, cx),
+        }
+        cx.notify();
+    }
+
+    /// Moves the keyboard row by one, wrapping (greyed rows included: their reason shows under the menu).
+    pub(super) fn step_menu_cursor(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let Some(target) = self.menu.as_ref().map(|m| m.target.clone()) else {
+            return;
+        };
+        let n = self.menu_rows(&target, cx).len();
+        if n == 0 {
+            return;
+        }
+        self.menu_cursor = Some(match (self.menu_cursor, delta >= 0) {
+            (None, true) => 0,
+            (None, false) => n - 1,
+            (Some(c), true) => (c + 1) % n,
+            (Some(c), false) => (c + n - 1) % n,
+        });
+        cx.notify();
+    }
+
+    /// Keys while the tab or strip menu is open: it owns the keyboard (R1 M3), so nothing typed reaches a terminal.
+    pub(super) fn tab_menu_key(
+        &mut self,
+        ev: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self.menu.as_ref().map(|m| m.target.clone()) else {
+            return;
+        };
+        let key = match target {
+            MenuTarget::Tab(k) => Some(k),
+            _ => None,
+        };
+        let rows = self.menu_rows(&target, cx);
+        let n = rows.len();
+        let k = &ev.keystroke;
+        match k.key.as_str() {
+            "escape" => self.dismiss_tab_menu(window, cx),
+            "down" => self.step_menu_cursor(1, cx),
+            "up" => self.step_menu_cursor(-1, cx),
+            "home" if n > 0 => self.menu_cursor = Some(0),
+            "end" if n > 0 => self.menu_cursor = Some(n - 1),
+            "enter" | "space" => {
+                if let Some(r) = self.menu_cursor.and_then(|c| rows.get(c))
+                    && r.enabled.is_ok()
+                {
+                    self.run_menu_action(key, r.action, window, cx);
+                }
+            }
+            letter if !k.modifiers.modified() => {
+                if let Some(a) = tab_menu::action_for_key(&rows, letter) {
+                    self.run_menu_action(key, a, window, cx);
+                }
+            }
+            _ => {}
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    /// The rows of the tab / strip menu, drawn into `items`.
+    pub(super) fn tab_menu_items(
+        &self,
+        mut items: gpui::Div,
+        target: &MenuTarget,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let key = match target {
+            MenuTarget::Tab(k) => Some(*k),
+            _ => None,
+        };
+        let rows = self.menu_rows(target, cx);
+        let mut group = None;
+        for (ri, r) in rows.iter().enumerate() {
+            if group.is_some_and(|g| g != r.group) {
+                items = items.child(div().h(px(1.0)).my_1().bg(c(color::SEPARATOR)));
+            }
+            group = Some(r.group);
+            let on = self.menu_cursor == Some(ri);
+            let action = r.action;
+            let row = div()
+                .id(("tab-menu-row", ri))
+                .h(px(28.0))
+                .px_2()
+                .mx_1()
+                .flex()
+                .items_center()
+                .gap_2()
+                .rounded(px(size::R_MD))
+                .text_size(px(size::UI_TEXT))
+                .when(on, |d| d.bg(c(color::HOVER)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(r.label.clone()),
+                )
+                .when_some(r.shortcut, |d, s| d.child(Self::menu_shortcut(s)))
+                .child(
+                    div()
+                        .w(px(12.0))
+                        .flex_none()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(size::CAPTION))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(r.key.to_uppercase()),
+                );
+            items = items.child(match r.enabled {
+                Ok(()) => row
+                    .cursor_pointer()
+                    .text_color(c(color::TEXT))
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .on_click(cx.listener(move |ws, _, window, cx| {
+                        ws.run_menu_action(key, action, window, cx);
+                    }))
+                    .into_any_element(),
+                Err(why) => row
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .tooltip(crate::files_panel::tip(format!("{why}."), &[]))
+                    .into_any_element(),
+            });
+        }
+        // A greyed row under the keyboard cursor says why (a tooltip alone can't be reached without a mouse, R1 Q2).
+        if let Some(Err(why)) = self
+            .menu_cursor
+            .and_then(|c| rows.get(c))
+            .map(|r| r.enabled)
+        {
+            items = items.child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .max_w(px(300.0))
+                    .text_size(px(size::CAPTION))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(format!("{why}.")),
+            );
+        }
+        items
+    }
+
+    /// F2 on a tab, or "Rename tab…": an inline field in the pill. Terminal and RDP tabs only (a Commander's title is
+    /// its host binding). The tab is activated first, so it is drawn even when it sat in the overflow list.
+    pub(super) fn start_tab_rename(
+        &mut self,
+        key: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(i) = self.tab_index(key) else {
+            return;
+        };
+        if !matches!(self.tabs[i], Tab::Terminal(_) | Tab::Rdp(_)) {
+            return;
+        }
+        if i != self.active {
+            self.activate(i, window, cx);
+        }
+        let current = self
+            .tab_names
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| self.tab_title(&self.tabs[i], cx));
+        let input = cx.new(|cx| {
+            TextInput::new("Tab name", &current, cx)
+                .bare()
+                .first_line_paste()
+                .max_len(tab_menu::MAX_TITLE * 4)
+        });
+        input.update(cx, |i, cx| i.select_whole(cx));
+        let fh = input.focus_handle(cx);
+        window.focus(&fh, cx);
+        // Leaving the field commits, like the sidebar's rename (one rule).
+        let blur = cx.on_blur(&fh, window, |ws, window, cx| {
+            ws.end_tab_rename(true, false, window, cx)
+        });
+        self.renaming = Some(TabRename {
+            key,
+            input,
+            _blur: blur,
+        });
+        cx.notify();
+    }
+
+    /// Ends the inline rename. `commit`: the typed name becomes the tab's (empty, or the automatic title, restores the
+    /// automatic one). `refocus`: Enter / Esc give the keyboard back to the tab; leaving by click doesn't.
+    pub(super) fn end_tab_rename(
+        &mut self,
+        commit: bool,
+        refocus: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(r) = self.renaming.take() else {
+            return;
+        };
+        if commit && let Some(i) = self.tab_index(r.key) {
+            let auto = self.tab_title(&self.tabs[i], cx);
+            match tab_menu::custom_title(&r.input.read(cx).text()) {
+                Some(t) if t != auto => {
+                    self.tab_names.insert(r.key, t);
+                }
+                _ => {
+                    self.tab_names.remove(&r.key);
+                }
+            }
+        }
+        drop(r);
+        if refocus {
+            self.refocus_active(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// What the tab pill and the tab lists show: the custom name, else the automatic title.
+    pub(super) fn tab_label(&self, tab: &Tab, cx: &App) -> String {
+        self.tab_names
+            .get(&tab.key())
+            .cloned()
+            .unwrap_or_else(|| self.tab_title(tab, cx))
+    }
+}

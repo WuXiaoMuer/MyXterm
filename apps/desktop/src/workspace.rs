@@ -41,6 +41,8 @@ mod command_bar;
 mod settings_page;
 #[path = "sidebar_tree.rs"]
 mod sidebar_tree;
+#[path = "tab_menu_view.rs"]
+mod tab_menu_view;
 #[path = "toasts.rs"]
 pub(crate) mod toasts;
 #[path = "update_view.rs"]
@@ -60,6 +62,9 @@ struct PaletteState {
     selected: Option<usize>,
     /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
     tabs_only: bool,
+    /// The session selected when the palette opened: "Edit selected session…" acts on it, the same selection the
+    /// menu bar item uses (owner review 2026-11-30: the palette entry did nothing after a sidebar selection).
+    session: Option<String>,
 }
 
 // One palette row (shared with the pure ranking in `palette.rs`, where it is tested).
@@ -247,8 +252,11 @@ enum MenuTarget {
     Overflow(usize),
     /// The command bar's theme picker (owner request: light/dark one click away).
     Theme,
-    /// A tab's right-click menu.
-    Tab(usize),
+    /// A tab's right-click menu, by the tab's key (`Tab::key`), never its position (TAB_MENU_R1 M1): a tab opened or
+    /// closed while the menu is up can't retarget it to another host.
+    Tab(u64),
+    /// The tab strip's empty area and the Hosts tab: new terminal / session / connect.
+    Strip,
 }
 
 /// DES-007 §5.1.
@@ -282,13 +290,22 @@ struct ContextMenu {
     at: gpui::Point<gpui::Pixels>,
 }
 
+/// An inline tab rename in progress (Enter commits, Esc cancels, leaving the field commits; empty restores the
+/// automatic title).
+struct TabRename {
+    key: u64,
+    input: Entity<TextInput>,
+    _blur: gpui::Subscription,
+}
+
 pub struct Workspace {
     tabs: Vec<Tab>,
     editor: Option<Entity<SessionEditor>>,
     /// A PROD tab's multi-input was requested once; the next toggle turns it on.
     broadcast_armed: bool,
-    /// Tabs waiting for "close anyway?" because they hold live sessions.
-    pending_close: Option<Vec<usize>>,
+    /// Tabs waiting for "close anyway?" because they hold live sessions, by key (TAB_MENU_R1 M1: resolved when the
+    /// sheet is answered, so a tab opened or closed meanwhile never shifts the close onto another tab).
+    pending_close: Option<Vec<u64>>,
     /// The tunnel manager outlives its tab: closing the tab never stops running tunnels.
     tunnels: Option<Entity<TunnelsView>>,
     /// RDP/VNC launcher (SESS-111), created on first use; owns the tunnels it starts.
@@ -328,6 +345,20 @@ pub struct Workspace {
     /// A single live pane of a split tab waiting for "close anyway?".
     pending_pane: Option<Entity<TerminalView>>,
     menu: Option<ContextMenu>,
+    /// The tab and strip menus own the keyboard while open (TAB_MENU_R1 M3): this is their focus, and
+    /// `menu_return` is what had focus before, given back exactly on Esc, click-out or a row that stays here.
+    menu_focus: FocusHandle,
+    menu_return: Option<FocusHandle>,
+    /// Keyboard row of the tab / strip menu (Up/Down, Enter); `None` after a right-click until an arrow key.
+    menu_cursor: Option<usize>,
+    /// Where each drawn tab pill is (for the keyboard route: the menu opens under the tab).
+    tab_bounds:
+        std::rc::Rc<std::cell::RefCell<std::collections::HashMap<u64, gpui::Bounds<gpui::Pixels>>>>,
+    /// Custom tab titles (Rename tab…), for the tab's life only. The pill shows it; everything that identifies a host
+    /// (PROD plate, band, tooltip, close sheet, identity strip) keeps the real names (TAB_MENU_R1 M7).
+    tab_names: std::collections::HashMap<u64, String>,
+    /// The tab being renamed inline in its pill.
+    renaming: Option<TabRename>,
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
@@ -553,6 +584,12 @@ impl Workspace {
             close_on_confirm: false,
             pending_pane: None,
             menu: None,
+            menu_focus: cx.focus_handle(),
+            menu_return: None,
+            menu_cursor: None,
+            tab_bounds: Default::default(),
+            tab_names: std::collections::HashMap::new(),
+            renaming: None,
             active: 0,
             banner,
             info: None,
@@ -1269,6 +1306,18 @@ impl Workspace {
                 return;
             }
             Identity::Ssh(target) => target.command(),
+            // A plain local shell duplicates into the directory it last reported (OSC 7), when that is a directory
+            // here; a saved local session keeps its own command and folder.
+            Identity::Local { .. }
+                if session
+                    .as_deref()
+                    .and_then(|id| self.entry_by_id(id))
+                    .is_none_or(|e| e.kind != Kind::Local) =>
+            {
+                local_command(crate::tab_menu::local_dir(
+                    p.view.read(cx).cwd().map(|d| d.path.as_str()),
+                ))
+            }
             Identity::Local { .. } => self.local_pane_command(session.as_deref()),
             Identity::Mosh { launch, .. } => launch.clone(),
             Identity::Serial { .. } => {
@@ -1388,14 +1437,22 @@ impl Workspace {
                     .collect(),
             ),
         };
-        crate::close_sheet::sheet(&scope, &live)
+        // A running "Run on hosts" counts as live for the guard: the sheet says it is cancelled (TAB_MENU_R1 S2).
+        let runs = if self.pending_pane.is_some() {
+            0
+        } else {
+            tabs.iter()
+                .filter(|i| matches!(self.tabs.get(**i), Some(Tab::RunOn(v)) if v.read(cx).is_running()))
+                .count()
+        };
+        crate::close_sheet::sheet_with_runs(&scope, &live, runs)
     }
 
     /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
     /// Remote closes name every host they disconnect (UI_SPEC §5, APP_REVIEW_R1 #14); Cancel is selected first.
     fn close_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let tabs = self.pending_close.as_ref()?;
-        let sheet = self.close_sheet_text(tabs, cx);
+        let tabs = self.indices_of(self.pending_close.as_ref()?);
+        let sheet = self.close_sheet_text(&tabs, cx);
         let prod = sheet.prod;
         Some(
             div()
@@ -1426,7 +1483,7 @@ impl Workspace {
                                 "enter" | "space" => {
                                     if ws.close_on_confirm {
                                         if let Some(t) = ws.pending_close.take() {
-                                            ws.close_now(t, window, cx);
+                                            ws.close_now(ws.indices_of(&t), window, cx);
                                         }
                                     } else {
                                         ws.pending_close = None;
@@ -1474,10 +1531,18 @@ impl Workspace {
                         )
                         // One line per remote target: its own environment plate, then the hop chain to `user@host`.
                         .when(!sheet.hosts.is_empty(), |d| {
-                            let mut list = div().flex().flex_col().gap_1();
+                            // Every PROD host is listed (never "and N more"), so the list scrolls when long.
+                            let mut list = div()
+                                .id("close-hosts")
+                                .max_h(px(220.0))
+                                .overflow_y_scroll()
+                                .flex()
+                                .flex_col()
+                                .gap_1();
                             for h in &sheet.hosts {
                                 list = list.child(
                                     div()
+                                        .flex_none()
                                         .flex()
                                         .items_center()
                                         .gap_2()
@@ -1564,7 +1629,7 @@ impl Workspace {
                                     .on_click(cx.listener(
                                         |ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
-                                                ws.close_now(t, window, cx);
+                                                ws.close_now(ws.indices_of(&t), window, cx);
                                             }
                                         },
                                     )),
@@ -2037,11 +2102,28 @@ impl Workspace {
             self.close_now(tabs, window, cx);
         } else {
             self.menu = None;
-            self.pending_close = Some(tabs);
+            self.pending_close = Some(self.keys_of(&tabs));
             self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);
             cx.notify();
         }
+    }
+
+    /// The keys (`Tab::key`) of the tabs at `idx`.
+    fn keys_of(&self, idx: &[usize]) -> Vec<u64> {
+        idx.iter()
+            .filter_map(|&i| self.tabs.get(i).map(Tab::key))
+            .collect()
+    }
+
+    /// Where the tabs with `keys` are now; a tab that is gone is skipped.
+    fn indices_of(&self, keys: &[u64]) -> Vec<usize> {
+        let now: Vec<u64> = self.tabs.iter().map(Tab::key).collect();
+        crate::tab_menu::resolve(keys, &now)
+    }
+
+    fn tab_index(&self, key: u64) -> Option<usize> {
+        self.tabs.iter().position(|t| t.key() == key)
     }
 
     fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
@@ -2057,7 +2139,8 @@ impl Workspace {
         tabs.dedup();
         for &i in tabs.iter().rev() {
             if i < self.tabs.len() {
-                self.tabs.remove(i);
+                let gone = self.tabs.remove(i);
+                self.forget_tab(gone.key());
                 if self.active > i {
                     self.active -= 1;
                 }
@@ -2071,11 +2154,24 @@ impl Workspace {
         self.activate(next, window, cx);
     }
 
+    /// A closed tab's custom title, pill position, rename and menu go with it.
+    fn forget_tab(&mut self, key: u64) {
+        self.tab_names.remove(&key);
+        self.tab_bounds.borrow_mut().remove(&key);
+        if self.renaming.as_ref().is_some_and(|r| r.key == key) {
+            self.renaming = None;
+        }
+        if matches!(self.menu.as_ref().map(|m| &m.target), Some(MenuTarget::Tab(k)) if *k == key) {
+            self.menu = None;
+        }
+    }
+
     fn close(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         if i >= self.tabs.len() {
             return;
         }
-        self.tabs.remove(i);
+        let gone = self.tabs.remove(i);
+        self.forget_tab(gone.key());
         if self.tabs.is_empty() {
             cx.quit(); // last tab closed: quit, like closing the last window
             return;
@@ -2373,6 +2469,19 @@ impl Workspace {
 
     /// What a tab is connected to, for the palette's search (every pane of a split).
     fn tab_host(&self, tab: &Tab, cx: &App) -> String {
+        // A renamed tab is still found by its real name (TAB_MENU_R1 M7).
+        let real = self
+            .tab_names
+            .contains_key(&tab.key())
+            .then(|| self.tab_title(tab, cx));
+        let host = self.tab_host_only(tab, cx);
+        match real {
+            Some(r) => format!("{r} {host}"),
+            None => host,
+        }
+    }
+
+    fn tab_host_only(&self, tab: &Tab, cx: &App) -> String {
         match tab {
             Tab::Terminal(t) => t
                 .panes
@@ -2413,7 +2522,7 @@ impl Workspace {
             .filter(|(i, t)| *i != self.active && !matches!(t, Tab::Home))
             .map(|(i, t)| crate::palette::TabRow {
                 index: i,
-                title: self.tab_title(t, cx),
+                title: self.tab_label(t, cx),
                 host: self.tab_host(t, cx),
                 env: self.tab_env(t, cx),
                 recency: self
@@ -2600,6 +2709,8 @@ impl Workspace {
         // inactive, unhovered tabs, so fixed-width inactive tabs still read as separate targets.
         let dark = theme::theme() == theme::Theme::Dark;
         let n_tabs = self.tabs.len();
+        // Refilled by the drawn pills' prepaint: a tab that moved into the overflow list has no position.
+        self.tab_bounds.borrow_mut().clear();
         let mut bar = div()
             .h(px(size::TAB_BAR))
             .flex_none()
@@ -2653,12 +2764,31 @@ impl Workspace {
             let group: gpui::SharedString = format!("tab-{i}").into();
             let env = self.tab_env(tab, cx);
             let prod = env_style(env.as_deref()).is_some_and(|(col, _)| col == color::PROD);
+            let key = tab.key();
+            let custom = self.tab_names.get(&key).cloned();
             let (panes, tooltip) = match tab {
                 Tab::Terminal(t) if t.panes.len() > 1 => {
                     (t.panes.len(), Some(self.tab_tooltip(t, cx)))
                 }
+                // A renamed tab's tooltip keeps the real name (TAB_MENU_R1 M7).
+                Tab::Terminal(t) if custom.is_some() => (1, Some(self.tab_tooltip(t, cx))),
+                _ if custom.is_some() => (1, Some(self.tab_title(tab, cx))),
                 _ => (1, None),
             };
+            // The menu is about this tab (it may not be the active one): show it (TAB_MENU_R1 M8).
+            let targeted = matches!(self.menu.as_ref().map(|m| &m.target), Some(MenuTarget::Tab(k)) if *k == key)
+                || (home
+                    && matches!(
+                        self.menu.as_ref().map(|m| &m.target),
+                        Some(MenuTarget::Strip)
+                    ));
+            let renaming = self
+                .renaming
+                .as_ref()
+                .filter(|r| r.key == key)
+                .map(|r| r.input.clone());
+            let bounds = self.tab_bounds.clone();
+            let is_renaming = renaming.is_some();
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
                 .relative()
@@ -2684,12 +2814,61 @@ impl Workspace {
                 .when(!active, |d| {
                     d.hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
                 })
+                .when(targeted, |d| {
+                    d.bg(c(color::HOVER))
+                        .text_color(c(color::TEXT))
+                        .shadow(theme::focus_ring())
+                })
+                // Where the pill is, for a menu opened from the keyboard (drawn tabs only).
+                .child(
+                    gpui::canvas(
+                        move |b, _, _| {
+                            bounds.borrow_mut().insert(key, b);
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
+                )
                 .on_click(cx.listener(move |ws, _, window, cx| ws.activate(i, window, cx)))
+                // Right-click: the tab's menu, without activating the tab (TAB_MENU_R1); on Hosts, the strip's.
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
+                        let target = if home {
+                            MenuTarget::Strip
+                        } else {
+                            MenuTarget::Tab(key)
+                        };
+                        ws.open_tab_menu(target, ev.position, false, window, cx);
+                        cx.stop_propagation();
+                    }),
+                )
+                // Shift+F10 (bound to "actions") and the Menu key on a focused tab open the same menu (UI_SPEC §6).
+                .on_action(cx.listener(move |ws, _: &SessionActions, window, cx| {
+                    ws.open_tab_menu_by_key(key, window, cx);
+                }))
+                .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
+                    let k = &ev.keystroke;
+                    if k.modifiers.modified() {
+                        return;
+                    }
+                    match k.key.as_str() {
+                        "menu" | "contextmenu" | "apps" => ws.open_tab_menu_by_key(key, window, cx),
+                        "f2" if !home => ws.start_tab_rename(key, window, cx),
+                        _ => return,
+                    }
+                    cx.stop_propagation();
+                }))
                 .when(!home, |d| {
+                    // Middle-click closes, through the same close guard as every close.
                     d.on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |ws, ev: &MouseDownEvent, _, cx| {
-                            ws.open_menu(MenuTarget::Tab(i), ev.position, cx)
+                        MouseButton::Middle,
+                        cx.listener(move |ws, _, window, cx| {
+                            if let Some(i) = ws.tab_index(key) {
+                                ws.request_close(vec![i], window, cx);
+                            }
+                            cx.stop_propagation();
                         }),
                     )
                 });
@@ -2726,6 +2905,7 @@ impl Workspace {
                     .w(px(180.0))
                     .min_w(px(96.0))
                     .flex_shrink(1.0)
+                    .when(is_renaming, |d| d.min_w(px(180.0)).flex_none())
                     .pl(px(12.0))
                     .pr(px(6.0))
                     .gap(px(6.0))
@@ -2748,8 +2928,28 @@ impl Workspace {
                             color::TEXT_TERTIARY
                         },
                     ))
-                    .child(
-                        div()
+                    .child(match renaming {
+                        // Inline rename: the field fills the title's place; Enter commits, Esc cancels.
+                        Some(input) => div()
+                            .flex_1()
+                            .min_w(px(120.0))
+                            .h(px(22.0))
+                            .px_1()
+                            .rounded(px(size::R_SM))
+                            .border_1()
+                            .border_color(c(color::ACCENT))
+                            .bg(c(crate::text_input::field_fill(theme::theme())))
+                            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                                match ev.keystroke.key.as_str() {
+                                    "enter" => ws.end_tab_rename(true, true, window, cx),
+                                    "escape" => ws.end_tab_rename(false, true, window, cx),
+                                    _ => return,
+                                }
+                                cx.stop_propagation();
+                            }))
+                            .child(input)
+                            .into_any_element(),
+                        None => div()
                             .flex_1()
                             .min_w_0()
                             .overflow_hidden()
@@ -2757,8 +2957,9 @@ impl Workspace {
                             .text_ellipsis()
                             .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                             .when(exited, |d| d.text_color(c(color::TEXT_TERTIARY)))
-                            .child(self.tab_title(tab, cx)),
-                    )
+                            .child(custom.unwrap_or_else(|| self.tab_title(tab, cx)))
+                            .into_any_element(),
+                    })
                     // R3 T6: the pane count is a quiet chip, not "+1" in the title (that read as unread count).
                     .when(panes > 1, |d| d.child(count_chip(panes)))
                     .when(prod, |d| d.child(plate("PROD".into(), color::PROD, false)))
@@ -3153,6 +3354,11 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
             .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
+            .on_action(cx.listener(|ws, _: &TabActions, window, cx| {
+                if let Some(key) = ws.tabs.get(ws.active).map(Tab::key) {
+                    ws.open_tab_menu_by_key(key, window, cx);
+                }
+            }))
             .on_action(cx.listener(|ws, _: &FocusNextControl, window, cx| {
                 ws.tab_nav = true;
                 window.focus_next(cx)
@@ -5146,6 +5352,8 @@ impl Workspace {
 
     fn context_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let m = self.menu.as_ref()?;
+        // The tab and strip menus own the keyboard (TAB_MENU_R1 M3); the others keep their row-focus model.
+        let owns_keys = matches!(m.target, MenuTarget::Tab(_) | MenuTarget::Strip);
         // DES-007 §5.8 / R3 M1: as wide as its rows, 200 to 320 px.
         let mut items = div()
             .min_w(px(200.0))
@@ -5160,11 +5368,30 @@ impl Workspace {
             .flex_col()
             // Clicks on the menu must never reach the card or row underneath (it would connect).
             .occlude()
-            .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
+            .when(owns_keys, |d| {
+                // Key bindings run before key listeners: Tab and Shift+F10 must not move focus out of the open
+                // menu or open another one. Tab walks the rows, like the arrows.
+                d.track_focus(&self.menu_focus)
+                    .on_action(
+                        cx.listener(|ws, _: &FocusNextControl, _, cx| ws.step_menu_cursor(1, cx)),
+                    )
+                    .on_action(
+                        cx.listener(|ws, _: &FocusPrevControl, _, cx| ws.step_menu_cursor(-1, cx)),
+                    )
+                    .on_action(cx.listener(|_, _: &SessionActions, _, _| {}))
+            })
+            .on_mouse_down_out(cx.listener(move |ws, _, window, cx| {
+                if owns_keys {
+                    // Focus goes back first; the click's own target then takes it if it is focusable.
+                    return ws.dismiss_tab_menu(window, cx);
+                }
                 ws.menu = None;
                 cx.notify();
             }))
-            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
+                if owns_keys {
+                    return ws.tab_menu_key(ev, window, cx);
+                }
                 match ev.keystroke.key.as_str() {
                     "down" => window.focus_next(cx),
                     "up" => window.focus_prev(cx),
@@ -5335,82 +5562,8 @@ impl Workspace {
                         });
                 }
             }
-            MenuTarget::Tab(ti) => {
-                let ti = *ti;
-                let n = self.tabs.len();
-                let is_term = matches!(self.tabs.get(ti), Some(Tab::Terminal(_)));
-                let others: Vec<usize> = (1..n).filter(|&j| j != ti).collect();
-                let right: Vec<usize> = (ti + 1..n).collect();
-                if is_term {
-                    items = items
-                        .child(
-                            Self::menu_item("t-dup", "", "Duplicate tab".into(), false).on_click(
-                                cx.listener(move |ws, _, window, cx| {
-                                    ws.menu = None;
-                                    ws.duplicate_tab(ti, window, cx);
-                                }),
-                            ),
-                        )
-                        .child(
-                            Self::menu_item("t-split", "", "Split right".into(), false)
-                                .child(Self::menu_shortcut(crate::platform::key(
-                                    "⌘D",
-                                    "Alt+Shift+=",
-                                )))
-                                .on_click(cx.listener(move |ws, _, window, cx| {
-                                    ws.menu = None;
-                                    ws.activate(ti, window, cx);
-                                    ws.split(Layout::Columns, window, cx);
-                                })),
-                        )
-                        .child(div().h(px(1.0)).my_1().bg(c(color::SEPARATOR)));
-                }
-                items = items
-                    .child(
-                        Self::menu_item("t-close", "", "Close tab".into(), false)
-                            .when(ti == self.active, |d| {
-                                d.child(Self::menu_shortcut(crate::platform::key(
-                                    "⌘W",
-                                    "Ctrl+Shift+W",
-                                )))
-                            })
-                            .on_click(cx.listener(move |ws, _, window, cx| {
-                                ws.menu = None;
-                                ws.request_close(vec![ti], window, cx);
-                            })),
-                    )
-                    .when(!others.is_empty(), |d| {
-                        d.child(
-                            Self::menu_item(
-                                "t-others",
-                                "",
-                                format!("Close other tabs ({})", others.len()),
-                                false,
-                            )
-                            .on_click(cx.listener(
-                                move |ws, _, window, cx| {
-                                    ws.menu = None;
-                                    ws.request_close(others.clone(), window, cx);
-                                },
-                            )),
-                        )
-                    })
-                    .when(!right.is_empty(), |d| {
-                        d.child(
-                            Self::menu_item(
-                                "t-right",
-                                "",
-                                format!("Close tabs to the right ({})", right.len()),
-                                false,
-                            )
-                            .on_click(cx.listener(
-                                move |ws, _, window, cx| {
-                                    ws.menu = None;
-                                    ws.request_close(right.clone(), window, cx);
-                                },
-                            )),
-                        )
-                    });
+            MenuTarget::Tab(_) | MenuTarget::Strip => {
+                items = self.tab_menu_items(items, &m.target, cx);
             }
             MenuTarget::Menu(which) => {
                 let which = *which;
@@ -5798,7 +5951,7 @@ impl Workspace {
             .filter(|(_, t)| !matches!(t, Tab::Home))
             .map(|(i, t)| crate::palette::TabRow {
                 index: i,
-                title: self.tab_title(t, cx),
+                title: self.tab_label(t, cx),
                 host: self.tab_host(t, cx),
                 env: self.tab_env(t, cx),
                 recency: 0,
@@ -5839,6 +5992,7 @@ impl Workspace {
             input,
             selected,
             tabs_only: false,
+            session: self.selected.clone(),
         });
         cx.notify();
     }
@@ -5878,6 +6032,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let at_open = self.palette.as_ref().and_then(|p| p.session.clone());
         self.palette = None;
         if let PaletteItem::Tab(i) = item {
             self.activate(i, window, cx);
@@ -5887,7 +6042,23 @@ impl Workspace {
         match item {
             PaletteItem::Command(i) => {
                 if let Some(c) = crate::palette::commands().get(i) {
-                    window.dispatch_action((c.action)(), cx);
+                    // Session commands act on the session selected when the palette opened, run here and now
+                    // (not through a deferred dispatch that depends on where focus lands after the palette).
+                    let target = crate::palette::session_target(
+                        at_open.as_deref(),
+                        self.selected.as_deref(),
+                    );
+                    match (c.id, target) {
+                        ("a-edit", Some(id)) => {
+                            self.selected = Some(id.clone());
+                            self.open_editor(Some(id), Vec::new(), window, cx);
+                        }
+                        ("a-dup" | "a-actions", Some(id)) => {
+                            self.selected = Some(id);
+                            window.dispatch_action((c.action)(), cx);
+                        }
+                        _ => window.dispatch_action((c.action)(), cx),
+                    }
                 }
             }
             PaletteItem::Host(id) => {

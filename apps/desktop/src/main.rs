@@ -34,6 +34,7 @@ mod session_log;
 mod session_tree;
 mod shells;
 mod ssh_tab;
+mod tab_menu;
 mod tab_overflow;
 mod terminal_view;
 mod text_input;
@@ -87,6 +88,7 @@ actions!(
         OpenCredentials,
         OpenPalette,
         ShowOpenTabs,
+        TabActions,
         OpenTunnels,
         SendBreak,
         OpenNetTools,

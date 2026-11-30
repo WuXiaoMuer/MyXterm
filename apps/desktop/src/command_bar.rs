@@ -682,6 +682,13 @@ impl Workspace {
             .flex_1()
             .min_w(px(8.0))
             .h_full()
+            // The strip's empty area: New local terminal / New session… / Connect… (TAB_MENU_R1).
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
+                    ws.open_tab_menu(MenuTarget::Strip, ev.position, false, window, cx);
+                }),
+            )
             .flex()
             .items_center()
             .justify_end()
