@@ -219,7 +219,11 @@ jobs:
           ssh-keygen -q -t ed25519 -N '' -f "$d/client"
           cp "$d/client.pub" "$d/authorized_keys"
           chmod 600 "$d/authorized_keys"
-          sftp_server=$(ls /usr/lib/openssh/sftp-server /usr/libexec/openssh/sftp-server 2>/dev/null | head -1)
+          sftp_server=
+          for p in /usr/lib/openssh/sftp-server /usr/libexec/openssh/sftp-server; do
+            if [ -x "$p" ]; then sftp_server=$p; break; fi
+          done
+          test -n "$sftp_server"
           cat > "$d/sshd_config" <<CFG
           Port 2222
           ListenAddress 127.0.0.1
@@ -262,7 +266,7 @@ jobs:
         if: always()
         run: |
           sudo tc qdisc del dev lo root 2>/dev/null || true
-          { echo "### SFTP at scale ($(nproc) vCPU runner)"; cat "$RUNNER_TEMP/scale.md" 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### SFTP at scale ($(nproc) vCPU runner)"; cat "$RUNNER_TEMP/scale.md" 2>/dev/null || echo "(no results)"; } >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/scale.md" 2>/dev/null || true
       - name: sshd log (on failure)
         if: failure()
