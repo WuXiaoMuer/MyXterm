@@ -165,19 +165,13 @@ pub fn find_cookie(
     })
 }
 
-/// The Xauthority file Xlib would read: `$XAUTHORITY`, else `~/.Xauthority` (`%HOME%`/`%USERPROFILE%` on Windows).
+/// The Xauthority file Xlib would read: `$XAUTHORITY`, else `~/.Xauthority`.
 pub fn default_file() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("XAUTHORITY").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(p));
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| {
-            cfg!(windows)
-                .then(|| std::env::var_os("USERPROFILE"))
-                .flatten()
-        })
-        .filter(|v| !v.is_empty())?;
-    Some(PathBuf::from(home).join(".Xauthority"))
+    // The real home in both modes (myxterm_paths, APP-101): Xauthority is the X server's file, read-only here.
+    Some(myxterm_paths::home_dir()?.join(".Xauthority"))
 }
 
 /// Reads and parses `path` (bounded). A missing file is "no entries".
