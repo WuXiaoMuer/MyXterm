@@ -4,6 +4,7 @@ use crate::client::{self, ClosedTx, HopInfo, SshHandle};
 use crate::config::ConnectConfig;
 use crate::error::{Error, Result};
 use crate::forward::{self, ForwardHandle, LocalForward};
+use crate::x11::{self, InboundGate, X11Forwarding, X11Mode, X11Outcome};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,6 +23,14 @@ pub struct ExecFailure {
 /// Pumped like every channel: a stalled SFTP reader closes this channel, never the transport.
 pub type SftpStream = ChannelStream;
 
+/// Aborts a spawned task when dropped (an early return must not leave an xauth run behind).
+struct AbortOnDrop<T>(tokio::task::JoinHandle<T>);
+impl<T> Drop for AbortOnDrop<T> {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 /// Each hop's DISCONNECT from `Drop` or `disconnect` gives up after this long.
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -34,7 +43,8 @@ pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result
     let broker: Arc<dyn DynBroker> = broker;
     let rt = Runtime::current();
     let closed: ClosedTx = Arc::new(watch::channel(None).0);
-    let hops = client::connect_chain(&config, broker, &rt, closed.clone()).await?;
+    let gate = Arc::new(InboundGate::default());
+    let hops = client::connect_chain(&config, broker, &rt, closed.clone(), gate.clone()).await?;
     let mut handles = Vec::with_capacity(hops.len());
     let mut infos = Vec::with_capacity(hops.len());
     let mut ended = Vec::with_capacity(hops.len());
@@ -52,6 +62,7 @@ pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result
         rt,
         request_timeout: config.timeout,
         byte_cap: config.channel_byte_cap,
+        gate,
     })
 }
 
@@ -72,6 +83,8 @@ pub struct Connection {
     rt: Runtime,
     request_timeout: Duration,
     byte_cap: usize,
+    /// Which server-opened channels are accepted (X11 grants).
+    gate: Arc<InboundGate>,
 }
 
 impl Connection {
@@ -138,6 +151,78 @@ impl Connection {
         channel::wait_reply(&mut ch, &mut pending, "shell", self.request_timeout).await?;
         let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
         Ok(Shell { reader, writer })
+    }
+
+    /// Opens an interactive shell on a PTY with X11 forwarding (SSH-018): the request goes between the PTY and the
+    /// shell, as OpenSSH sends it. X11 problems never fail the shell; they come back as [`X11Outcome::Unavailable`].
+    /// The forwarding ends with this shell (its channel closing or its reader dropped), not with the Connection.
+    pub async fn open_shell_x11(
+        &self,
+        pty: Pty,
+        fwd: &X11Forwarding,
+    ) -> Result<(Shell, X11Outcome)> {
+        // The xauth run may wait for a socket-activated X server; it needs nothing from the server, so start it now.
+        let mut prepared = {
+            let f = fwd.clone();
+            AbortOnDrop(self.rt.spawn(async move { x11::prepare(&f).await }))
+        };
+        let mut ch = self.session_channel().await?;
+        let mut pending = VecDeque::new();
+        ch.request_pty(true, &pty.term, pty.cols, pty.rows, 0, 0, &[])
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "pty", self.request_timeout).await?;
+        let prepared = match (&mut prepared.0).await {
+            Ok(r) => r,
+            Err(e) => Err(format!("internal error: {e}")),
+        };
+        let (guard, outcome) = match prepared {
+            Err(why) => (None, X11Outcome::Unavailable(why)),
+            Ok(p) => {
+                let cookie = p.real.is_some();
+                let fake = x11::hex(&p.fake[..]);
+                // Installed before the request: a fast server may open a channel right after its reply.
+                match self.gate.install(p, fwd, &self.rt) {
+                    Err(why) => (None, X11Outcome::Unavailable(why)),
+                    Ok(guard) => {
+                        ch.request_x11(true, false, "MIT-MAGIC-COOKIE-1", fake, fwd.display.screen)
+                            .await
+                            .map_err(|e| Error::Channel(e.to_string()))?;
+                        match channel::wait_reply(&mut ch, &mut pending, "x11", self.request_timeout).await {
+                            Ok(()) => (
+                                Some(guard),
+                                X11Outcome::Active {
+                                    mode: fwd.mode,
+                                    display: fwd.display.raw.clone(),
+                                    cookie,
+                                    lifetime: (fwd.mode == X11Mode::Untrusted).then_some(fwd.untrusted_lifetime),
+                                    remote_display: !fwd.display.target.is_local(),
+                                },
+                            ),
+                            // Dropping the guard revokes the grant, including any channel opened meanwhile.
+                            Err(Error::RequestRefused(_)) => (
+                                None,
+                                X11Outcome::Unavailable(
+                                    "the server refused it (X11Forwarding is off in its sshd_config, or xauth is missing there)"
+                                        .into(),
+                                ),
+                            ),
+                            Err(e) => return Err(e),
+                        }
+                    }
+                }
+            }
+        };
+        ch.request_shell(true)
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        channel::wait_reply(&mut ch, &mut pending, "shell", self.request_timeout).await?;
+        let end = guard.map(|g| {
+            let hook = g.end_hook();
+            (hook, Box::new(g) as Box<dyn Send + Sync>)
+        });
+        let (reader, writer) = channel::open_halves_with(ch, pending, self.byte_cap, end, &self.rt);
+        Ok((Shell { reader, writer }, outcome))
     }
 
     /// Runs a command given as argv (quoted for a POSIX remote shell, see [`crate::shell_quote`]). No PTY.
@@ -282,6 +367,7 @@ impl Connection {
     /// Disconnects every hop (innermost first) and waits, bounded, until each hop's transport has ended.
     pub async fn disconnect(mut self) {
         let _ = self.stop.send(true);
+        self.gate.shutdown();
         let handles: Vec<Arc<SshHandle>> = self.handles.drain(..).rev().collect();
         let ended: Vec<watch::Receiver<bool>> = self.ended.drain(..).rev().collect();
         for (h, mut e) in handles.into_iter().zip(ended) {
@@ -299,6 +385,7 @@ impl Connection {
 impl Drop for Connection {
     fn drop(&mut self) {
         let _ = self.stop.send(true);
+        self.gate.shutdown();
         if self.handles.is_empty() {
             return; // `disconnect` already ran
         }

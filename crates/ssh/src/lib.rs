@@ -4,7 +4,7 @@
 //! connect(ConnectConfig, Arc<impl Broker>) -> Connection
 //!   ├─ each hop (jumps nearest-first, then target): TCP (or direct-tcpip through the previous hop)
 //!   │    → key exchange → host key checked against known_hosts → auth: agent → key files → password → kbd-interactive
-//!   └─ Connection: open_shell(Pty) · exec(argv) · exec_output · open_sftp / open_sftp_stream · forward_local
+//!   └─ Connection: open_shell(Pty) · open_shell_x11 · exec(argv) · exec_output · open_sftp / open_sftp_stream · forward_local
 //! ```
 //!
 //! Security policy (ENGINEERING_RULES §5, VAULT_SESSION_EDITOR_R1):
@@ -17,6 +17,8 @@
 //!   SHA-1 KEX, CBC) are off.
 //! - **Bounded**: per-channel message queues, keyboard-interactive rounds, banner and server-text sizes, agent identities,
 //!   forwarded connections, file sizes.
+//! - **Server-opened channels** are refused on every hop unless asked for: only `x11`, on the target, while the shell
+//!   that requested X11 forwarding lives ([`x11`]).
 //! - **Cleanup**: dropping a [`ForwardHandle`] stops its listener and connections; dropping a [`Connection`] stops its
 //!   forwards and disconnects every hop.
 //!
@@ -34,6 +36,7 @@ mod forward;
 mod known_hosts;
 mod paths;
 pub mod proxy;
+pub mod x11;
 
 pub use broker::{
     Answer, AuthOutcome, Broker, ConnectPhase, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
@@ -54,3 +57,4 @@ pub use proxy::{Proxy, ProxyAuth, ProxyKind, ProxyServer};
 /// Re-exported so callers of [`Connection::open_sftp`] need no direct russh-sftp dependency (the one russh-family type in
 /// the API until our own SFTP engine lands).
 pub use russh_sftp::client::SftpSession;
+pub use x11::{X11Forwarding, X11Mode, X11Outcome, X11Status, XDisplay};

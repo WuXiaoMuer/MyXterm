@@ -56,6 +56,8 @@ pub struct ServerOpts {
     pub exec_shell: bool,
     /// Offer only these ciphers (default: russh's list).
     pub ciphers: Option<Vec<russh::cipher::Name>>,
+    /// Refuse `x11-req` (like sshd with `X11Forwarding no`).
+    pub x11_refuse: bool,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -66,6 +68,8 @@ pub struct TestServer {
     pub log: Log,
     /// Process ids of the `sftp-server` children serving SFTP channels (a test can kill one to fail that channel).
     pub sftp_pids: Arc<Mutex<Vec<u32>>>,
+    /// The server side of every connection that opened a session channel, to open channels towards the client.
+    pub handles: Arc<Mutex<Vec<server::Handle>>>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -80,6 +84,8 @@ impl TestServer {
         let log2 = log.clone();
         let sftp_pids: Arc<Mutex<Vec<u32>>> = Arc::default();
         let pids2 = sftp_pids.clone();
+        let handles: Arc<Mutex<Vec<server::Handle>>> = Arc::default();
+        let handles2 = handles.clone();
         let thread = std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -113,7 +119,7 @@ impl TestServer {
                         _ = &mut stop_rx => break,
                         acc = listener.accept() => {
                             let Ok((sock, _)) = acc else { continue };
-                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone() };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone(), handles: handles2.clone() };
                             let config = config.clone();
                             let log3 = log2.clone();
                             tokio::spawn(async move {
@@ -134,6 +140,7 @@ impl TestServer {
             host_key,
             log,
             sftp_pids,
+            handles,
             stop: Some(stop_tx),
             thread: Some(thread),
         }
@@ -176,6 +183,7 @@ struct Handler {
     /// Session channels kept for a later subsystem or exec request (only with `sftp_server` / `exec_shell`).
     channels: std::collections::HashMap<ChannelId, Channel<Msg>>,
     pids: Arc<Mutex<Vec<u32>>>,
+    handles: Arc<Mutex<Vec<server::Handle>>>,
 }
 
 impl Handler {
@@ -304,6 +312,7 @@ impl server::Handler for Handler {
         _session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log("channel:session");
+        self.handles.lock().unwrap().push(_session.handle());
         self.sessions.insert(channel.id());
         if self.opts.sftp_server.is_some() || self.opts.exec_shell {
             self.channels.insert(channel.id(), channel);
@@ -335,6 +344,26 @@ impl server::Handler for Handler {
             Err(_) => {
                 reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
             }
+        }
+        Ok(())
+    }
+
+    async fn x11_request(
+        &mut self,
+        channel: ChannelId,
+        single_connection: bool,
+        proto: &str,
+        cookie: &str,
+        screen: u32,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!(
+            "x11-req:{single_connection}:{proto}:{cookie}:{screen}"
+        ));
+        if self.opts.x11_refuse {
+            session.channel_failure(channel)?;
+        } else {
+            session.channel_success(channel)?;
         }
         Ok(())
     }

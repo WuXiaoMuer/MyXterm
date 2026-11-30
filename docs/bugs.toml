@@ -2050,3 +2050,12 @@ title = "High contrast: pure white terminal text invisible"
 expected = "In every theme, terminal text keeps the colour the palette or the server chose. Found 2026-11-29 on Ubuntu 26.04 (X11 and Wayland, also seen over RDP): in High contrast the default foreground, bright white and SGR 38;2;255;255;255 were drawn black on black, because the terminal view passed literal colours to the theme role resolver and 0xFFFFFF equals the ON_ACCENT role. Covered by theme::tests::literal_colours_ignore_roles and terminal_view::tests::terminal_colours_never_go_through_the_role_resolver."
 status = "passing"
 test = "myxterm-desktop: theme::tests::literal_colours_ignore_roles, terminal_view::tests::terminal_colours_never_go_through_the_role_resolver"
+
+# ---------- Found in the X11 design review (2026-11-30, X11_R1 M2) ----------
+
+[[regression]]
+id = "REG-061"
+title = "Built-in engine accepted every server-opened channel"
+expected = "A server or jump host that opens a session, direct-tcpip, forwarded-tcpip, agent, direct-streamlocal, forwarded-streamlocal or x11 channel that MyXterm never requested gets CHANNEL_OPEN_FAILURE, and the terminal keeps working. russh's Handler defaults accepted all of them; ClientHandler now overrides each to refuse, except x11 on the target while the requesting shell's grant lives."
+status = "passing"
+test = "myxterm-ssh: tests/x11.rs unrequested_channels_are_refused, grant_ends_with_its_shell_and_cuts_live_x_connections"

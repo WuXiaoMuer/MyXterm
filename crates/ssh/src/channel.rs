@@ -129,6 +129,21 @@ fn pump(
     cap: usize,
     rt: &Runtime,
 ) -> (Inbox, Arc<ChannelWriteHalf<Msg>>) {
+    pump_with(ch, pending, Arc::new(AtomicUsize::new(cap)), None, rt)
+}
+
+/// Runs when a pump ends (the channel or the transport closed).
+pub(crate) type OnEnd = Box<dyn FnOnce() + Send>;
+
+/// [`pump`] with a byte cap the owner may change later (X11 channels: small until authenticated) and a hook that runs
+/// when the channel ends.
+fn pump_with(
+    ch: Channel<Msg>,
+    pending: VecDeque<ChannelEvent>,
+    cap: Arc<AtomicUsize>,
+    on_end: Option<OnEnd>,
+    rt: &Runtime,
+) -> (Inbox, Arc<ChannelWriteHalf<Msg>>) {
     let (mut read, write) = ch.split();
     let write = Arc::new(write);
     let (etx, erx) = mpsc::unbounded_channel();
@@ -150,6 +165,7 @@ fn pump(
                 continue; // overflowed or reader gone: keep draining so the transport never waits on us
             };
             let n = ev.cost();
+            let cap = cap.load(Ordering::Acquire);
             if bytes2.load(Ordering::Acquire) + n > cap {
                 if let Ok(mut r) = reason2.lock() {
                     *r = Some(ChannelCloseReason::Overflow { cap });
@@ -171,6 +187,9 @@ fn pump(
             && r.is_none()
         {
             *r = Some(ChannelCloseReason::Closed);
+        }
+        if let Some(f) = on_end {
+            f();
         }
     });
     (
@@ -195,6 +214,8 @@ fn spawn_close(rt: &Runtime, tx: Arc<ChannelWriteHalf<Msg>>) {
 /// The receiving side of a channel.
 pub struct ChannelReader {
     inbox: Inbox,
+    /// Something whose life ends with this reader (the shell's X11 grant, X11_R1 M6).
+    _keep: Option<Box<dyn Send + Sync>>,
 }
 
 impl ChannelReader {
@@ -270,9 +291,24 @@ pub(crate) fn open_halves(
     cap: usize,
     rt: &Runtime,
 ) -> (ChannelReader, ChannelWriter) {
-    let (inbox, tx) = pump(ch, pending, cap, rt);
+    open_halves_with(ch, pending, cap, None, rt)
+}
+
+/// [`open_halves`] with a hook run when the channel ends and an object kept alive as long as the reader.
+pub(crate) fn open_halves_with(
+    ch: Channel<Msg>,
+    pending: VecDeque<ChannelEvent>,
+    cap: usize,
+    end: Option<(OnEnd, Box<dyn Send + Sync>)>,
+    rt: &Runtime,
+) -> (ChannelReader, ChannelWriter) {
+    let (on_end, keep) = match end {
+        Some((f, k)) => (Some(f), Some(k)),
+        None => (None, None),
+    };
+    let (inbox, tx) = pump_with(ch, pending, Arc::new(AtomicUsize::new(cap)), on_end, rt);
     (
-        ChannelReader { inbox },
+        ChannelReader { inbox, _keep: keep },
         ChannelWriter {
             tx: Some(tx),
             rt: rt.clone(),
@@ -341,6 +377,20 @@ impl ChannelStream {
         rt: &Runtime,
     ) -> ChannelStream {
         let (inbox, tx) = pump(ch, pending, cap, rt);
+        let writer = Box::pin(tx.make_writer());
+        ChannelStream {
+            inbox,
+            current: None,
+            eof: false,
+            writer,
+            tx: Some(tx),
+            rt: rt.clone(),
+        }
+    }
+
+    /// A stream whose byte cap the caller can change while it runs (X11: small until the cookie is checked).
+    pub(crate) fn with_cap(ch: Channel<Msg>, cap: Arc<AtomicUsize>, rt: &Runtime) -> ChannelStream {
+        let (inbox, tx) = pump_with(ch, VecDeque::new(), cap, None, rt);
         let writer = Box::pin(tx.make_writer());
         ChannelStream {
             inbox,
