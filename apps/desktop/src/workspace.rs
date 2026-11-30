@@ -2238,9 +2238,40 @@ impl Workspace {
             self.activate(i, window, cx);
             return;
         }
-        let view = cx.new(KeysView::new);
+        let ws = cx.weak_entity();
+        let targets: crate::keys_view::TargetSource = std::rc::Rc::new(move |cx: &App| {
+            ws.upgrade()
+                .map(|w| w.read(cx).deploy_targets(cx))
+                .unwrap_or_default()
+        });
+        let view = cx.new(|cx| KeysView::new(targets, cx));
         self.tabs.push(Tab::Keys(view));
         self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// Open SSH panes on the built-in engine that are signed in: where a public key can be deployed over the pane's own
+    /// connection (SSH-111). System-OpenSSH panes have no engine link and are not offered.
+    fn deploy_targets(&self, cx: &App) -> Vec<crate::keys_view::DeployTarget> {
+        let mut out = Vec::new();
+        for tab in &self.tabs {
+            let Tab::Terminal(t) = tab else { continue };
+            for p in &t.panes {
+                let Some(link) = p.link.as_ref().filter(|l| l.is_up()) else {
+                    continue;
+                };
+                let view = p.view.read(cx);
+                let Identity::Ssh(target) = view.identity() else {
+                    continue;
+                };
+                let env = self.session_env(p.session.as_deref());
+                out.push(crate::keys_view::DeployTarget {
+                    label: format!("{} \u{2014} {}", target.label(), view.title()),
+                    prod: crate::close_sheet::is_prod(env.as_deref()),
+                    link: link.clone(),
+                });
+            }
+        }
+        out
     }
 
     fn open_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {

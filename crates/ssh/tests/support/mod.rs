@@ -54,6 +54,8 @@ pub struct ServerOpts {
     pub sftp_server: Option<PathBuf>,
     /// Run exec requests with the local `/bin/sh -c` (stdin and exit status forwarded) instead of the canned reply.
     pub exec_shell: bool,
+    /// HOME for `exec_shell` commands (default: inherited). Tests that write under `~` set a temporary folder.
+    pub exec_home: Option<PathBuf>,
     /// Offer only these ciphers (default: russh's list).
     pub ciphers: Option<Vec<russh::cipher::Name>>,
 }
@@ -394,7 +396,12 @@ impl server::Handler for Handler {
         {
             self.sessions.remove(&channel);
             session.channel_success(channel)?;
-            tokio::spawn(run_shell(ch, session.handle(), cmd));
+            tokio::spawn(run_shell(
+                ch,
+                session.handle(),
+                cmd,
+                self.opts.exec_home.clone(),
+            ));
             return Ok(());
         }
         session.channel_success(channel)?;
@@ -494,10 +501,19 @@ impl server::Handler for Handler {
 
 /// `exec_shell`: runs the exec command with the local `/bin/sh -c`, client data → stdin (EOF closes it), stdout →
 /// channel data, then the exit status, EOF and close.
-async fn run_shell(mut ch: Channel<Msg>, handle: server::Handle, cmd: String) {
+async fn run_shell(
+    mut ch: Channel<Msg>,
+    handle: server::Handle,
+    cmd: String,
+    home: Option<PathBuf>,
+) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let id = ch.id();
-    let child = tokio::process::Command::new("/bin/sh")
+    let mut command = tokio::process::Command::new("/bin/sh");
+    if let Some(h) = home {
+        command.env("HOME", h);
+    }
+    let child = command
         .arg("-c")
         .arg(&cmd)
         .stdin(std::process::Stdio::piped())

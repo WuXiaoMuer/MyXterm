@@ -74,7 +74,39 @@ struct RemoveCard {
     error: Option<String>,
 }
 
+/// Where a public key can be deployed: an open, signed-in SSH pane on the built-in engine (SSH-111).
+#[derive(Clone)]
+pub struct DeployTarget {
+    /// `user@host:port — tab title`, for choosing.
+    pub label: String,
+    pub prod: bool,
+    pub link: myxterm_sshterm::EngineLink,
+}
+
+/// A fresh snapshot of the deploy targets (read when the deploy card opens).
+pub type TargetSource = std::rc::Rc<dyn Fn(&App) -> Vec<DeployTarget>>;
+
+const DEPLOY_TIMEOUT: Duration = Duration::from_secs(30);
+
+struct DeployCard {
+    key_name: String,
+    info: keys::KeyInfo,
+    /// The exact line that will be sent.
+    line: String,
+    targets: Vec<DeployTarget>,
+    chosen: Option<usize>,
+    /// The account read from the chosen pane's connection (its target hop), not from the pane's title.
+    account: Option<Result<String, String>>,
+    /// PROD: the first press arms, the second sends.
+    armed: Option<Instant>,
+    busy: bool,
+    error: Option<String>,
+    _task: Option<Task<()>>,
+}
+
 pub struct KeysView {
+    targets: TargetSource,
+    deploy: Option<DeployCard>,
     focus: FocusHandle,
     key_dir: Option<PathBuf>,
     kh_path: Option<PathBuf>,
@@ -178,7 +210,7 @@ fn hosts_label(h: &HostsView) -> String {
 }
 
 impl KeysView {
-    pub fn new(cx: &mut Context<Self>) -> KeysView {
+    pub fn new(targets: TargetSource, cx: &mut Context<Self>) -> KeysView {
         let filter = cx.new(|cx| {
             TextInput::new(
                 "Filter: host, host:port or fingerprint (hashed entries match the exact host)",
@@ -212,6 +244,8 @@ impl KeysView {
             _filter_task: None,
             _agent_task: None,
             _remove_task: None,
+            targets,
+            deploy: None,
         };
         v.reload_keys(cx);
         v.reload_hosts(cx);
@@ -619,7 +653,7 @@ impl KeysView {
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.form.is_some() || self.card.is_some() {
+        if self.form.is_some() || self.card.is_some() || self.deploy.is_some() {
             return;
         }
         // Page shortcuts when the page itself has focus (not a field): G = generate, A = query agent, F = filter.
@@ -633,6 +667,257 @@ impl KeysView {
             _ => return,
         }
         cx.stop_propagation();
+    }
+
+    // ---- deploy ----------------------------------------------------------------------------------------------------
+
+    fn open_deploy(
+        &mut self,
+        key_name: String,
+        info: keys::KeyInfo,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let targets = (self.targets)(cx);
+        let line = myxterm_ssh::deploy::deploy_line(&info);
+        let mut card = DeployCard {
+            key_name,
+            info,
+            line,
+            targets,
+            chosen: None,
+            account: None,
+            armed: None,
+            busy: false,
+            error: None,
+            _task: None,
+        };
+        // One open SSH pane: preselected (its account is still shown and confirmed before sending).
+        if card.targets.len() == 1 {
+            card.chosen = Some(0);
+            card.account = Some(card.targets[0].link.deploy_target());
+        }
+        self.deploy = Some(card);
+        self.notice = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn choose_target(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some(d) = self.deploy.as_mut() else {
+            return;
+        };
+        if d.busy {
+            return;
+        }
+        let Some(t) = d.targets.get(i) else { return };
+        d.account = Some(t.link.deploy_target());
+        d.chosen = Some(i);
+        d.armed = None;
+        d.error = None;
+        cx.notify();
+    }
+
+    fn close_deploy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.deploy.as_ref().is_some_and(|d| d.busy) {
+            return;
+        }
+        self.deploy = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn confirm_deploy(&mut self, cx: &mut Context<Self>) {
+        let Some(d) = self.deploy.as_mut() else {
+            return;
+        };
+        if d.busy {
+            return;
+        }
+        let Some(t) = d.chosen.and_then(|i| d.targets.get(i)).cloned() else {
+            d.error = Some("Choose the SSH tab whose host gets the key.".into());
+            cx.notify();
+            return;
+        };
+        let account = match &d.account {
+            Some(Ok(a)) => a.clone(),
+            Some(Err(e)) => {
+                d.error = Some(format!("That tab's connection can't be used: {e}"));
+                cx.notify();
+                return;
+            }
+            None => return,
+        };
+        // PROD: a second, separate press at least a second later (a double-click is not two decisions, R3 S4).
+        if t.prod
+            && d.armed
+                .is_none_or(|at| at.elapsed() < Duration::from_secs(1))
+        {
+            d.armed.get_or_insert_with(Instant::now);
+            d.error = Some(format!(
+                "{account} is PROD. Press \u{201c}Add key to PROD\u{201d} once more to add the key there."
+            ));
+            cx.notify();
+            return;
+        }
+        d.busy = true;
+        d.error = None;
+        let fp = d.info.sha256.clone();
+        let work = t.link.deploy_key(d.info.clone(), account, DEPLOY_TIMEOUT);
+        d._task = Some(cx.spawn(async move |this, cx| {
+            let res = work.await;
+            let _ = this.update(cx, |this, cx| {
+                match res {
+                    Ok((outcome, target)) => {
+                        this.notice = Some((
+                            true,
+                            match outcome {
+                                myxterm_ssh::deploy::DeployOutcome::Added => format!(
+                                    "Added {fp} to ~/.ssh/authorized_keys of {target}. Test it by opening a new connection with this key (the server may read keys from another file)."
+                                ),
+                                myxterm_ssh::deploy::DeployOutcome::AlreadyPresent => {
+                                    format!("{target} already has an active line with {fp} in ~/.ssh/authorized_keys; nothing was changed.")
+                                }
+                            },
+                        ));
+                        this.deploy = None;
+                    }
+                    Err(e) => {
+                        if let Some(d) = this.deploy.as_mut() {
+                            d.busy = false;
+                            d.armed = None;
+                            d.error = Some(format!("Not deployed: {e}"));
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn on_deploy_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match ev.keystroke.key.as_str() {
+            "escape" => self.close_deploy(window, cx),
+            // Sending a key to a host is a button press, never a stray Enter.
+            "enter" => {}
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    fn deploy_view(&self, d: &DeployCard, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let mut targets = div().flex().flex_col().gap_1();
+        for (i, t) in d.targets.iter().enumerate() {
+            let on = d.chosen == Some(i);
+            targets = targets.child(
+                crate::workspace::focusable(div().id(("deploy-target", i)))
+                    .min_h(px(28.0))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .border_1()
+                    .border_color(c(if on {
+                        color::ACCENT
+                    } else {
+                        color::SEPARATOR_STRONG
+                    }))
+                    .when(on, |d| d.bg(c(color::SELECTED)))
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .when(t.prod, |d| {
+                        d.child(plate("PROD".into(), color::PROD, false))
+                    })
+                    .child(div().min_w_0().truncate().child(t.label.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.choose_target(i, cx))),
+            );
+        }
+        let account = match &d.account {
+            None => None,
+            Some(Ok(a)) => Some((
+                format!("The key will be added for {a} (read from that tab's connection)."),
+                color::TEXT,
+            )),
+            Some(Err(e)) => Some((
+                format!("That tab's connection can't be used: {e}"),
+                color::WARN,
+            )),
+        };
+        div()
+            .on_key_down(cx.listener(Self::on_deploy_key))
+            .p_4()
+            .rounded(px(8.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(color::TEXT))
+                    .child(format!("Deploy the public key \u{201c}{}\u{201d}", d.key_name)),
+            )
+            .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
+                "{} · {}",
+                d.info.kind, d.info.sha256
+            )))
+            .child(div().text_color(c(color::TEXT_SECONDARY)).child("This exact line is appended to ~/.ssh/authorized_keys on the host (nothing else in the file changes; a key that is already there is left alone):"))
+            .child(
+                div()
+                    .font_family(crate::theme::MONO_FONT)
+                    .text_size(px(size::CAPTION))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(d.line.clone()),
+            )
+            .map(|el| {
+                if d.targets.is_empty() {
+                    el.child(Self::message(
+                        "Open an SSH tab to the host first (built-in SSH engine): the key is sent over that tab's connection, with no second sign-in. Tabs that use the system ssh are not supported yet.".into(),
+                        color::TEXT_SECONDARY,
+                    ))
+                } else {
+                    el.child(div().text_color(c(color::TEXT_SECONDARY)).child("Send it over the connection of:"))
+                        .child(targets)
+                }
+            })
+            .when_some(account, |el, (t, col)| el.child(div().text_color(c(col)).child(t)))
+            .child(
+                div()
+                    .text_size(px(size::CAPTION))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child("Needs a POSIX sh on the host: network devices and Windows servers are not supported."),
+            )
+            .when_some(d.error.clone(), |el, e| el.child(div().text_color(c(color::ERROR)).child(e)))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .when(!d.busy, |el| {
+                        el.child(
+                            Workspace::button("deploy-cancel", "", "Cancel", false)
+                                .on_click(cx.listener(|this, _, window, cx| this.close_deploy(window, cx))),
+                        )
+                    })
+                    .child(if d.busy {
+                        Workspace::button("deploy-busy", "clock", "Adding…", true).into_any_element()
+                    } else {
+                        Workspace::button(
+                            "deploy-go",
+                            "upload",
+                            if d.armed.is_some() { "Add key to PROD" } else { "Add key" },
+                            true,
+                        )
+                            .on_click(cx.listener(|this, _, _, cx| this.confirm_deploy(cx)))
+                            .into_any_element()
+                    }),
+            )
+            .into_any_element()
     }
 
     // ---- rendering -----------------------------------------------------------------------------------------------
@@ -748,6 +1033,12 @@ impl KeysView {
                 }
             )
         });
+        // Deploy only a key whose private file is here and agrees with its .pub (KEY_MANAGER_R1 B4, R2 M3).
+        let deployable = e
+            .key
+            .as_ref()
+            .filter(|_| e.private_path.is_some() && e.key_from_private && !e.public_conflict)
+            .map(|k| (e.name.clone(), k.clone()));
         let public = e.key.as_ref().filter(|_| !e.public_conflict).map(|k| {
             if k.comment.is_empty() {
                 k.openssh_public()
@@ -815,6 +1106,16 @@ impl KeysView {
                             .child(p.clone())
                     })),
             )
+            .when_some(deployable, |d, (name, info)| {
+                d.child(
+                    Workspace::button("key-deploy", "upload", "Deploy…", false)
+                        .id(("deploy", i))
+                        .h(px(28.0))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_deploy(name.clone(), info.clone(), window, cx)
+                        })),
+                )
+            })
             .when_some(public, |d, text| {
                 d.child(
                     Workspace::button("key-copy", "copy", "Copy public key", false)
@@ -1446,6 +1747,9 @@ impl Render for KeysView {
         }
         if let Some(card) = &self.card {
             body = body.child(self.card_view(card, window, cx));
+        }
+        if let Some(d) = &self.deploy {
+            body = body.child(self.deploy_view(d, cx));
         }
         body = body
             .child(self.keys_section(cx))

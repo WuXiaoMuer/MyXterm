@@ -29,6 +29,7 @@ mod channel;
 mod client;
 mod config;
 mod connection;
+pub mod deploy;
 mod error;
 mod forward;
 pub mod keys;
