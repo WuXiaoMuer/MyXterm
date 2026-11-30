@@ -2056,7 +2056,7 @@ test = "myxterm-desktop: theme::tests::literal_colours_ignore_roles, terminal_vi
 # ---------- Found in the OSC 8 / OSC 133 design review (2026-11-30) ----------
 
 [[regression]]
-id = "REG-061"
+id = "REG-062"
 title = "Unbounded zero-width characters on one cell"
 expected = "A stream of combining characters (e.g. U+0301 in a loop) never grows one cell's storage without limit. Pre-existing in the interim engine (alacritty_terminal pushes every zero-width character onto the previous cell's Vec with no cap); found by design review OSC8_OSC133_R1. Fix with the own grid (ADR-0001) or a cap in the pre-parser filter."
 status = "not_implemented"

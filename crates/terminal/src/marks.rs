@@ -114,7 +114,7 @@ impl RowMark {
 /// Zero-width characters a cell may already carry for a sentinel to be added (R2 N1): a cell that remote output
 /// filled with combining marks gets no marks, so every sentinel sits within the first [`SCAN`] characters.
 const MAX_ZW_FOR_MARK: usize = 24;
-/// How far into a cell's zero-width list readers look: constant work per row, however long the list is (REG-061).
+/// How far into a cell's zero-width list readers look: constant work per row, however long the list is (REG-062).
 const SCAN: usize = MAX_ZW_FOR_MARK + 8;
 
 /// The marks on `cell` (column 0 of a row).
