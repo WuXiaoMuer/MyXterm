@@ -11,7 +11,7 @@ consoles and local shells on macOS and Linux. No SFTP server is needed.
    into (your Downloads folder; **Folder…** picks another one).
 3. Click **Receive** (on a PROD session: click it again after a moment). **Decline** or Esc tells `sz` to stop.
 4. A strip shows the current file, bytes and speed. When it ends, the card lists each file with where it was saved and
-   its SHA-256 (**Copy list** copies them; **Show folder** opens the folder). Esc or **Close** hides it.
+   its SHA-256 (**Copy list** copies them; **Show folder** opens the folder). **Close** hides it (Esc stays with the terminal).
 
 ## Upload files to the server
 

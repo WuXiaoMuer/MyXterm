@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// A file being received.
 pub(crate) struct Download {
     pub(crate) part: PathBuf,
-    file: BufWriter<File>,
+    file: Option<BufWriter<File>>,
     hasher: Sha256,
     pub(crate) written: u64,
     /// The size the remote end announced; 0 = unknown (ZMODEM can't tell 0 from absent).
@@ -54,7 +54,7 @@ impl Download {
                 Ok(f) => {
                     return Ok(Download {
                         part,
-                        file: BufWriter::with_capacity(64 * 1024, f),
+                        file: Some(BufWriter::with_capacity(64 * 1024, f)),
                         hasher: Sha256::new(),
                         written: 0,
                         announced,
@@ -71,7 +71,11 @@ impl Download {
     }
 
     pub(crate) fn write(&mut self, data: &[u8]) -> io::Result<()> {
-        self.file.write_all(data)?;
+        let f = self
+            .file
+            .as_mut()
+            .ok_or_else(|| io::Error::other("closed"))?;
+        f.write_all(data)?;
         self.hasher.update(data);
         self.written += data.len() as u64;
         Ok(())
@@ -79,28 +83,30 @@ impl Download {
 
     /// Flushes the buffer (cheap: one write call); [`Download::commit`] does the slow part on the worker.
     pub(crate) fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
+        match self.file.as_mut() {
+            Some(f) => f.flush(),
+            None => Ok(()),
+        }
     }
 
     /// Syncs the data, then puts the file in place under the first free name (`name`, `name (1)`, … `name (999)`):
     /// a hard link that fails rather than replace a file, with a checked rename where links aren't supported. Returns
     /// the final path and the SHA-256 (hex). The temporary file is removed either way.
-    pub(crate) fn commit(self) -> (Result<PathBuf, String>, String) {
-        let Download {
-            part,
-            file,
-            hasher,
-            name,
-            dir,
-            ..
-        } = self;
-        let sha = hasher
+    pub(crate) fn commit(mut self) -> (Result<PathBuf, String>, String) {
+        let file = self.file.take();
+        let (part, name, dir) = (self.part.clone(), self.name.clone(), self.dir.clone());
+        let sha = self
+            .hasher
+            .clone()
             .finalize()
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>();
         let result = (|| {
-            let f = file.into_inner().map_err(|e| e.error().to_string())?;
+            let f = file
+                .ok_or("already closed")?
+                .into_inner()
+                .map_err(|e| e.error().to_string())?;
             f.sync_all().map_err(|e| e.to_string())?;
             #[cfg(unix)]
             {
@@ -115,12 +121,28 @@ impl Download {
                     Ok(()) => return Ok(target),
                     Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                     Err(_) => {
-                        if std::fs::symlink_metadata(&target).is_ok() {
-                            continue;
-                        }
-                        return std::fs::rename(&part, &target)
-                            .map(|()| target.clone())
-                            .map_err(|e| format!("{}: {e}", target.display()));
+                        // No hard links here (exFAT, many SMB shares): copy into an exclusively created file, which
+                        // can't replace one that appeared meanwhile (a rename could, ZMODEM_R2).
+                        let mut o = std::fs::OpenOptions::new();
+                        o.write(true).create_new(true);
+                        #[cfg(unix)]
+                        std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o644);
+                        let mut dst = match o.open(&target) {
+                            Ok(f) => f,
+                            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                            Err(e) => return Err(format!("{}: {e}", target.display())),
+                        };
+                        let copied = File::open(&part)
+                            .and_then(|mut src| io::copy(&mut src, &mut dst))
+                            .and_then(|_| dst.sync_all());
+                        return match copied {
+                            Ok(()) => Ok(target.clone()),
+                            Err(e) => {
+                                drop(dst);
+                                let _ = std::fs::remove_file(&target);
+                                Err(format!("{}: {e}", target.display()))
+                            }
+                        };
                     }
                 }
             }
@@ -137,11 +159,16 @@ impl Download {
         (result, sha)
     }
 
-    /// Removes the temporary file (cancel, failure).
-    pub(crate) fn discard(self) {
-        let part = self.part.clone();
-        drop(self);
-        let _ = std::fs::remove_file(part);
+    /// Removes the temporary file (cancel, failure). Dropping does the same.
+    pub(crate) fn discard(self) {}
+}
+
+impl Drop for Download {
+    /// A download that is dropped for any reason (cancel, failure, a second ZFILE, the worker unwinding) never
+    /// leaves its temporary file behind; after a commit the name is already gone, so this does nothing.
+    fn drop(&mut self) {
+        drop(self.file.take());
+        let _ = std::fs::remove_file(&self.part);
     }
 }
 

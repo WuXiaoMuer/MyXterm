@@ -470,6 +470,10 @@ impl OutputFilter for ZmodemFilter {
             if e.closed.load(Ordering::Acquire) {
                 self.engine = None;
                 self.detector = Detector::default();
+                if keep > 0 {
+                    // What follows may already be the next program's header (`sz a; sz b`).
+                    return self.idle(&mut chunk[..keep]);
+                }
             }
             return keep;
         }
@@ -676,16 +680,12 @@ impl Engine {
                 c.cans = 0;
             }
         }
-        // XON/XOFF from a flow-controlled line are not data (senders escape real ones), as lrzsz drops them.
+        // XON/XOFF from a flow-controlled line are not data (senders escape real ones), as lrzsz drops them. Their
+        // 8-bit forms stay: they are UTF-8 continuation bytes in whatever follows the session (R2).
         let mut scratch = std::mem::take(&mut c.scratch);
         scratch.clear();
         scratch.append(&mut c.carry);
-        scratch.extend(
-            chunk
-                .iter()
-                .copied()
-                .filter(|b| !matches!(b, 0x11 | 0x13 | 0x91 | 0x93)),
-        );
+        scratch.extend(chunk.iter().copied().filter(|b| !matches!(b, 0x11 | 0x13)));
         if scratch.len() > CARRY_MAX + len {
             c.scratch = scratch;
             c.stop(
@@ -808,10 +808,12 @@ impl Engine {
 
     fn work(&self) {
         let mut c = self.lock();
-        if let Proto::Send(_) = c.proto
-            && let Err(e) = c.next_upload(self)
-        {
-            c.stop(self, e, true);
+        if let Proto::Send(_) = c.proto {
+            let (guard, r) = next_upload(self, c);
+            c = guard;
+            if let Err(e) = r {
+                c.stop(self, e, true);
+            }
         }
         loop {
             if self.cancel.load(Ordering::Acquire) && matches!(c.phase, Phase::Running) {
@@ -1069,6 +1071,8 @@ impl Core {
                     e.link.wake_throttled();
                 }
                 Step::Started(raw, size) => {
+                    // A new file is progress too (a run of empty files sends replies and writes nothing, R2 N2).
+                    self.silent_replies = 0;
                     self.answered = true;
                     self.files_started += 1;
                     if let Some(d) = self.current.take() {
@@ -1084,7 +1088,7 @@ impl Core {
                     }
                     let shown: String = String::from_utf8_lossy(&raw)
                         .chars()
-                        .filter(|c| !c.is_control())
+                        .filter(|c| !crate::name::hidden(*c))
                         .take(256)
                         .collect();
                     let name = crate::name::sanitize(&raw);
@@ -1140,46 +1144,58 @@ impl Core {
             }
         }
     }
+}
 
-    /// Opens the next queued local file and offers it, or ends the session when none is left.
-    fn next_upload(&mut self, e: &Engine) -> Result<(), String> {
-        while let Some(path) = self.queue.pop_front() {
-            match Upload::open(&path) {
-                Ok(u) => {
-                    let mut info =
-                        FileInfo::new(u.name.as_bytes(), Some(Position::new(u.size as u32)));
-                    if let Some(m) = u.modified {
-                        info = info.with_modified(m);
-                    }
-                    let Proto::Send(tx) = &mut self.proto else {
-                        return Ok(());
-                    };
-                    tx.start_file(info).map_err(|err| err.to_string())?;
+/// Opens the next queued local file (with the engine lock released: a file on a stalled network mount must not hold
+/// up the session's I/O thread, ZMODEM_R2 N1) and offers it, or ends the session when none is left.
+fn next_upload<'a>(
+    e: &'a Engine,
+    mut c: MutexGuard<'a, Core>,
+) -> (MutexGuard<'a, Core>, Result<(), String>) {
+    while let Some(path) = c.queue.pop_front() {
+        drop(c);
+        let opened = Upload::open(&path);
+        c = e.lock();
+        if !matches!(c.phase, Phase::Running) {
+            return (c, Ok(()));
+        }
+        match opened {
+            Ok(u) => {
+                let mut info = FileInfo::new(u.name.as_bytes(), Some(Position::new(u.size as u32)));
+                if let Some(m) = u.modified {
+                    info = info.with_modified(m);
+                }
+                let r = match &mut c.proto {
+                    Proto::Send(tx) => tx.start_file(info).map_err(|err| err.to_string()),
+                    Proto::Recv(_) => Ok(()),
+                };
+                if r.is_ok() {
                     e.set_file(&u.name, u.size);
-                    self.src = Some(u);
-                    return Ok(());
+                    c.src = Some(u);
                 }
-                Err(reason) => {
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    self.results.push(FileResult {
-                        name,
-                        size: 0,
-                        sha256: None,
-                        outcome: Outcome::Failed(reason),
-                        larger_than_announced: false,
-                    });
-                    e.files_done.fetch_add(1, Ordering::Relaxed);
-                }
+                return (c, r);
+            }
+            Err(reason) => {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                c.results.push(FileResult {
+                    name,
+                    size: 0,
+                    sha256: None,
+                    outcome: Outcome::Failed(reason),
+                    larger_than_announced: false,
+                });
+                e.files_done.fetch_add(1, Ordering::Relaxed);
             }
         }
-        let Proto::Send(tx) = &mut self.proto else {
-            return Ok(());
-        };
-        tx.finish().map_err(|err| err.to_string())
     }
+    let r = match &mut c.proto {
+        Proto::Send(tx) => tx.finish().map_err(|err| err.to_string()),
+        Proto::Recv(_) => Ok(()),
+    };
+    (c, r)
 }
 
 /// One step of the sender (worker thread): the lock is released around file reads, so the guard is passed through.
@@ -1294,14 +1310,15 @@ fn drive_send<'a>(
                 });
                 e.files_done.fetch_add(1, Ordering::Relaxed);
             }
-            let r = c.next_upload(e).map(|()| true);
-            (c, r)
+            let (c, r) = next_upload(e, c);
+            (c, r.map(|()| true))
         }
         Step::SessionDone => {
             c.answered = true;
+            // `rz` sends no `OO`: only the framing of its last header is dropped (os = 2: no `O` is taken).
             c.phase = Phase::Swallow {
                 since: Instant::now(),
-                os: 0,
+                os: 2,
             };
             // The closing `OO` is queued behind the event.
             loop {

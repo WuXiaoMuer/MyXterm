@@ -700,6 +700,7 @@ impl TerminalView {
                 }
                 Notice::Exited => {
                     self.exited = true;
+                    self.zmodem_session_ended();
                     self.link.dropped(self.session.exit_reason());
                     cx.emit(TerminalEvent::Exited);
                 }
@@ -774,7 +775,13 @@ impl TerminalView {
             return;
         }
         // A ZMODEM transfer owns the connection (XFER-101): Ctrl+C cancels it, other keys are not sent.
-        if self.zmodem_key(&k.key, k.modifiers.control, cx) {
+        if self.zmodem_key(
+            &k.key,
+            k.modifiers.control,
+            k.modifiers.shift,
+            k.modifiers.alt,
+            cx,
+        ) {
             cx.stop_propagation();
             return;
         }

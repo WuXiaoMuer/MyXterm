@@ -49,8 +49,14 @@ fn random(len: usize) -> Vec<u8> {
 
 fn corpora() -> [(&'static str, Vec<u8>); 3] {
     [
-        ("plain", b"drwxr-xr-x  5 user staff  160 Nov 27 10:00 projects\r\n".repeat(16 * 1024)),
-        ("ansi", b"\x1b[01;34mprojects\x1b[0m  \x1b[32mrun.sh\x1b[0m\r\n".repeat(16 * 1024)),
+        (
+            "plain",
+            b"drwxr-xr-x  5 user staff  160 Nov 27 10:00 projects\r\n".repeat(16 * 1024),
+        ),
+        (
+            "ansi",
+            b"\x1b[01;34mprojects\x1b[0m  \x1b[32mrun.sh\x1b[0m\r\n".repeat(16 * 1024),
+        ),
         ("random", random(1 << 20)),
     ]
 }
@@ -58,7 +64,10 @@ fn corpora() -> [(&'static str, Vec<u8>); 3] {
 #[test]
 fn the_idle_filter_allocates_nothing() {
     let (_pane, mut f) = myxterm_zmodem::pane(|| {});
-    let mut chunks: Vec<Vec<u8>> = corpora().into_iter().map(|(_, d)| d[..64 * 1024].to_vec()).collect();
+    let mut chunks: Vec<Vec<u8>> = corpora()
+        .into_iter()
+        .map(|(_, d)| d[..64 * 1024].to_vec())
+        .collect();
     // A near-miss header (bad CRC) and a header cut at the chunk end take the slow paths.
     chunks.push(b"text **\x18B0100000023be51\r\n more".to_vec());
     chunks.push(b"text **\x18B01000".to_vec());

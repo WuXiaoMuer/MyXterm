@@ -6,7 +6,7 @@ pub const MAX_NAME: usize = 200;
 
 /// Characters never kept: controls, zero-width characters and bidirectional overrides (a name like
 /// `gpj.exe` shown as `exe.jpg`).
-fn hidden(ch: char) -> bool {
+pub(crate) fn hidden(ch: char) -> bool {
     ch.is_control()
         || matches!(ch, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
             | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{061C}')

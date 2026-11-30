@@ -31,6 +31,8 @@ pub(super) struct Zm {
     files: Option<Vec<(PathBuf, u64)>>,
     /// PROD: when the accepting button was first pressed.
     armed: Option<Instant>,
+    /// The offer the card answers (a new offer resets the arming and the chosen files).
+    offer_since: Option<Instant>,
     note: Option<String>,
     _wake: Task<()>,
 }
@@ -110,6 +112,7 @@ impl TerminalView {
             dir: downloads_dir(),
             files: None,
             armed: None,
+            offer_since: None,
             note: None,
             _wake: wake,
         });
@@ -122,7 +125,13 @@ impl TerminalView {
                 // A header shown by a pager or editor is printed text, not a waiting program.
                 z.pane.ignore();
             }
-            Status::Offered { .. } => {
+            Status::Offered { since, .. } => {
+                if z.offer_since != Some(since) {
+                    z.offer_since = Some(since);
+                    z.armed = None;
+                    z.files = None;
+                    z.note = None;
+                }
                 // Draw again once the quiet period has passed.
                 cx.spawn(async move |this, cx| {
                     cx.background_executor()
@@ -149,15 +158,21 @@ impl TerminalView {
             .is_some_and(|z| matches!(z.pane.status(), Status::Offered { .. }))
     }
 
-    /// While a transfer runs: Ctrl+C cancels it; every other key is dropped (the session drops input anyway).
-    /// Returns whether the key was taken. Esc declines a shown offer.
-    pub(super) fn zmodem_key(&mut self, key: &str, ctrl: bool, cx: &mut Context<Self>) -> bool {
+    /// While a transfer runs, plain Ctrl+C cancels it (other keys go their usual way; the session drops what they
+    /// would send, and app shortcuts such as Ctrl+Shift+C keep working). Esc declines a shown offer. Returns whether
+    /// the key was taken. The summary card never takes a key: it closes with its button (R2 N4).
+    pub(super) fn zmodem_key(
+        &mut self,
+        key: &str,
+        ctrl: bool,
+        shift: bool,
+        alt: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(z) = &mut self.zm else { return false };
         match z.pane.status() {
-            Status::Running(_) | Status::Stopping(_) => {
-                if ctrl && key == "c" {
-                    z.pane.cancel();
-                }
+            Status::Running(_) if ctrl && !shift && !alt && key == "c" => {
+                z.pane.cancel();
                 cx.notify();
                 true
             }
@@ -166,11 +181,14 @@ impl TerminalView {
                 cx.notify();
                 true
             }
-            Status::Done(_) if key == "escape" => {
-                z.pane.dismiss();
-                true
-            }
             _ => false,
+        }
+    }
+
+    /// The session ended (exit, disconnect): a running transfer can't continue.
+    pub(super) fn zmodem_session_ended(&mut self) {
+        if let Some(z) = &self.zm {
+            z.pane.cancel();
         }
     }
 
@@ -556,14 +574,16 @@ impl TerminalView {
                             .on_click(cx.listener(move |_, _, _, cx| cx.reveal_path(&dir))),
                     );
                 }
-                buttons.push(button("zm-close", "Close (Esc)".into(), false).on_click(
-                    cx.listener(|v, _, _, cx| {
-                        if let Some(z) = &v.zm {
-                            z.pane.dismiss();
-                        }
-                        cx.notify();
-                    }),
-                ));
+                buttons.push(
+                    button("zm-close", "Close".into(), false).on_click(cx.listener(
+                        |v, _, _, cx| {
+                            if let Some(z) = &v.zm {
+                                z.pane.dismiss();
+                            }
+                            cx.notify();
+                        },
+                    )),
+                );
             }
         }
         if let Some(n) = &z.note {
@@ -573,7 +593,7 @@ impl TerminalView {
         Some(
             div()
                 .absolute()
-                .bottom(px(12.0))
+                .top(px(12.0))
                 .left(px(12.0))
                 .right(px(12.0))
                 .flex()
