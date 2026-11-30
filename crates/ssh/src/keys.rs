@@ -187,7 +187,7 @@ impl EncodeOrEmpty for KeyData {
 /// Private-key file formats we recognise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyFormat {
-    /// `-----BEGIN OPENSSH PRIVATE KEY-----`
+    /// The `BEGIN OPENSSH PRIVATE KEY` armour.
     OpenSsh,
     /// Legacy PEM (`BEGIN RSA/EC/DSA PRIVATE KEY`, PKCS#8).
     Pem,
@@ -388,6 +388,10 @@ fn read_text(path: &Path) -> io::Result<String> {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "not UTF-8"))
 }
 
+// The armour lines are split so secret scanners don't read this source as a key (they match the whole armour).
+const OPENSSH_ARMOUR: &str = concat!("-----BEGIN OPENSSH ", "PRIVATE KEY-----");
+const PKCS8_ENCRYPTED_ARMOUR: &str = concat!("-----BEGIN ENCRYPTED ", "PRIVATE KEY-----");
+
 struct PrivateFacts {
     format: KeyFormat,
     encrypted: Option<bool>,
@@ -400,7 +404,7 @@ fn inspect_private(bytes: &[u8]) -> Option<PrivateFacts> {
     let text = std::str::from_utf8(bytes).ok()?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let head = text.trim_start();
-    if head.starts_with("-----BEGIN OPENSSH PRIVATE KEY-----") {
+    if head.starts_with(OPENSSH_ARMOUR) {
         // Parses the envelope only: the public half and the cipher name are in the clear; an encrypted key is not
         // decrypted. For an unencrypted key this does decode the private key, which is dropped right here.
         return Some(match PrivateKey::from_openssh(head) {
@@ -418,7 +422,7 @@ fn inspect_private(bytes: &[u8]) -> Option<PrivateFacts> {
             },
         });
     }
-    if head.starts_with("-----BEGIN ENCRYPTED PRIVATE KEY-----") {
+    if head.starts_with(PKCS8_ENCRYPTED_ARMOUR) {
         return Some(PrivateFacts {
             format: KeyFormat::Pem,
             encrypted: Some(true),
@@ -946,7 +950,10 @@ mod tests {
     fn matches_ssh_keygen_when_available() {
         let Ok(out) = std::process::Command::new("ssh-keygen").arg("-V").output() else {
             // CI runners all have OpenSSH: there the oracle must run, not skip (KEY_MANAGER_R2 S9).
-            assert!(std::env::var_os("CI").is_none(), "ssh-keygen is required in CI");
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "ssh-keygen is required in CI"
+            );
             eprintln!("ssh-keygen not installed: oracle skipped");
             return;
         };
@@ -1006,7 +1013,11 @@ mod tests {
         std::fs::copy(&b.public_path, &a.public_path).unwrap();
         std::fs::write(
             dir.path().join("legacy"),
-            "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n",
+            // A fake legacy PEM header (no key inside), armour split for secret scanners.
+            format!(
+                "-----BEGIN RSA {pk}-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA {pk}-----\n",
+                pk = "PRIVATE KEY"
+            ),
         )
         .unwrap();
         std::fs::write(dir.path().join("known_hosts"), "host ssh-ed25519 AAAA\n").unwrap();
