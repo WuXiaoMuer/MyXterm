@@ -1,10 +1,13 @@
-//! Real log files: private, always newly created, never through a link below the log root.
+//! Real log files: private, newly created (or appended to only when safe), never through a link below the log root,
+//! never written by two loggers at once.
 
+use crate::IfExists;
 use crate::template::{self, Names, Os, TemplateError};
 use crate::writer::{LogFile, Opener};
 use std::fs::{File, OpenOptions};
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
 
 /// Collision suffixes tried before giving up (`name-1.log` … `name-999.log`).
 const MAX_ATTEMPTS: u32 = 1000;
@@ -16,6 +19,7 @@ pub(crate) struct RealOpener {
     /// The current run's expanded relative path (rotation parts share it).
     rel: PathBuf,
     target: Option<PathBuf>,
+    if_exists: IfExists,
 }
 
 impl RealOpener {
@@ -31,7 +35,23 @@ impl RealOpener {
             names,
             rel,
             target: None,
+            if_exists: IfExists::New,
         })
+    }
+
+    /// Sets the file-exists rule and, for a pane that is already logging, the file to continue. A `resume` path
+    /// that isn't plainly below the root is ignored (the template is used).
+    pub(crate) fn with(mut self, if_exists: IfExists, resume: Option<PathBuf>) -> RealOpener {
+        self.if_exists = if_exists;
+        if let Some(rel) = resume
+            .as_deref()
+            .and_then(|p| p.strip_prefix(&self.root).ok())
+            && rel.file_name().is_some()
+            && rel.components().all(|c| matches!(c, Component::Normal(_)))
+        {
+            self.rel = rel.to_path_buf();
+        }
+        self
     }
 }
 
@@ -47,7 +67,9 @@ fn expand_now(template: &str, names: &Names) -> Result<PathBuf, TemplateError> {
 
 impl Opener for RealOpener {
     fn open(&mut self, part: u32, fresh: bool) -> io::Result<Box<dyn LogFile>> {
-        if fresh {
+        let append = self.if_exists == IfExists::Append && part == 0;
+        // A retry of an appending log continues the same file (SESSION_LOGGING_R1 M2); otherwise it is a new run.
+        if fresh && !append {
             self.rel = expand_now(&self.template, &self.names)
                 .map_err(|e| io::Error::new(ErrorKind::InvalidInput, e))?;
         }
@@ -59,6 +81,17 @@ impl Opener for RealOpener {
             .unwrap_or(Path::new("session.log"));
         self.target = Some(self.root.join(&self.rel));
         let dir = ensure_dirs(&self.root, dir)?;
+        let mut first_attempt = 0;
+        if append {
+            let path = dir.join(name);
+            self.target = Some(path.clone());
+            match open_append(&path)? {
+                Append::Opened(f) => return Ok(Box::new(f)),
+                Append::Missing => {}
+                // Another pane is writing this file: never interleave, take a numbered name.
+                Append::Busy => first_attempt = 1,
+            }
+        }
         let stem = name
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
@@ -67,7 +100,7 @@ impl Opener for RealOpener {
             .extension()
             .map(|e| format!(".{}", e.to_string_lossy()))
             .unwrap_or_default();
-        for attempt in 0..MAX_ATTEMPTS {
+        for attempt in first_attempt..MAX_ATTEMPTS {
             let mut file_name = stem.clone();
             if part > 0 {
                 file_name.push_str(&format!(".{part:03}"));
@@ -96,8 +129,140 @@ impl Opener for RealOpener {
     }
 }
 
+/// Log files open in this process, so two panes never write one file (SESSION_LOGGING_R1 M3): (device, inode) on
+/// Unix, the path elsewhere (where the share mode also refuses a second writer, from any process).
+#[cfg(unix)]
+type Key = (u64, u64);
+#[cfg(not(unix))]
+type Key = PathBuf;
+
+static HELD: Mutex<Vec<Key>> = Mutex::new(Vec::new());
+
+/// A held log file; released when the file is closed.
+struct Held(Key);
+
+impl Held {
+    /// `None` when another logger of this process holds the file.
+    fn take(key: Key) -> Option<Held> {
+        let mut h = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        if h.contains(&key) {
+            return None;
+        }
+        h.push(key.to_owned());
+        Some(Held(key))
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let mut h = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(i) = h.iter().position(|k| *k == self.0) {
+            h.swap_remove(i);
+        }
+    }
+}
+
+enum Append {
+    Opened(RealFile),
+    /// No file at that name: create one.
+    Missing,
+    /// Held by another logger (this process) or another program (Windows share mode).
+    Busy,
+}
+
+fn unsafe_path(path: &Path, why: &str) -> io::Error {
+    io::Error::new(
+        ErrorKind::NotADirectory,
+        format!("{} {why}, so it isn't appended to", path.display()),
+    )
+}
+
+/// Opens an existing log to append to it, only if it is a regular file this user owns, with one link, that other
+/// users can't write. Never follows a link, never blocks on a FIFO (SESSION_LOGGING_R1 M6).
+fn open_append(path: &Path) -> io::Result<Append> {
+    let mut o = OpenOptions::new();
+    o.read(true).append(true);
+    #[cfg(unix)]
+    {
+        use rustix::fs::OFlags;
+        use std::os::unix::fs::OpenOptionsExt;
+        o.custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ only: a second writer (another pane, another program) can't open it meanwhile.
+        o.share_mode(0x0000_0001);
+        // FILE_FLAG_OPEN_REPARSE_POINT: a link or junction is opened itself (and refused below), never followed.
+        o.custom_flags(0x0020_0000);
+    }
+    let mut f = match o.open(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Append::Missing),
+        #[cfg(unix)]
+        Err(e) if e.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error()) => {
+            return Err(unsafe_path(path, "is a link"));
+        }
+        // ERROR_SHARING_VIOLATION: another program is writing it.
+        #[cfg(windows)]
+        Err(e) if e.raw_os_error() == Some(32) => return Ok(Append::Busy),
+        Err(e) => return Err(e),
+    };
+    let m = f.metadata()?;
+    if !m.is_file() {
+        return Err(unsafe_path(path, "is not a regular file"));
+    }
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut note = None;
+    #[cfg(unix)]
+    let key = {
+        use std::os::unix::fs::MetadataExt;
+        if m.uid() != rustix::process::geteuid().as_raw() {
+            return Err(unsafe_path(path, "belongs to another user"));
+        }
+        if m.nlink() != 1 {
+            return Err(unsafe_path(path, "has other hard links"));
+        }
+        if m.mode() & 0o022 != 0 {
+            return Err(unsafe_path(path, "can be changed by other users"));
+        }
+        if m.mode() & 0o044 != 0 {
+            note = Some(format!(
+                "The log {} can be read by other users on this computer; its permissions were left as they are.",
+                path.display()
+            ));
+        }
+        (m.dev(), m.ino())
+    };
+    #[cfg(windows)]
+    let key = {
+        use std::os::windows::fs::MetadataExt;
+        // FILE_ATTRIBUTE_REPARSE_POINT
+        if m.file_attributes() & 0x400 != 0 {
+            return Err(unsafe_path(path, "is a link"));
+        }
+        path.to_path_buf()
+    };
+    #[cfg(not(any(unix, windows)))]
+    let key = path.to_path_buf();
+    let Some(held) = Held::take(key) else {
+        return Ok(Append::Busy);
+    };
+    // The first new line must not be glued to an old partial line.
+    let needs_newline = m.len() > 0 && {
+        let mut last = [0u8; 1];
+        f.seek(SeekFrom::End(-1))?;
+        f.read_exact(&mut last)?;
+        last[0] != b'\n'
+    };
+    let mut rf = RealFile::with_held(f, path.to_path_buf(), Some(held))?;
+    rf.needs_newline = needs_newline;
+    rf.note = note;
+    Ok(Append::Opened(rf))
+}
+
 /// `O_CREAT | O_EXCL` (a symlink at `path` fails with `AlreadyExists` instead of being followed), 0600 on Unix.
-fn create_private(path: &Path) -> io::Result<File> {
+pub(crate) fn create_private(path: &Path) -> io::Result<File> {
     let mut o = OpenOptions::new();
     o.write(true).create_new(true);
     #[cfg(unix)]
@@ -166,10 +331,27 @@ struct RealFile {
     path: PathBuf,
     #[cfg(unix)]
     id: (u64, u64),
+    needs_newline: bool,
+    note: Option<String>,
+    _held: Option<Held>,
 }
 
 impl RealFile {
+    /// A file this logger just created (a new inode: nobody else holds it).
     fn new(file: File, path: PathBuf) -> io::Result<RealFile> {
+        #[cfg(unix)]
+        let key = {
+            use std::os::unix::fs::MetadataExt;
+            let m = file.metadata()?;
+            (m.dev(), m.ino())
+        };
+        #[cfg(not(unix))]
+        let key = path.clone();
+        let held = Held::take(key);
+        RealFile::with_held(file, path, held)
+    }
+
+    fn with_held(file: File, path: PathBuf, held: Option<Held>) -> io::Result<RealFile> {
         #[cfg(unix)]
         let id = {
             use std::os::unix::fs::MetadataExt;
@@ -181,6 +363,9 @@ impl RealFile {
             path,
             #[cfg(unix)]
             id,
+            needs_newline: false,
+            note: None,
+            _held: held,
         })
     }
 }
@@ -223,5 +408,13 @@ impl LogFile for RealFile {
 
     fn path(&self) -> &Path {
         &self.path
+    }
+
+    fn needs_newline(&self) -> bool {
+        self.needs_newline
+    }
+
+    fn take_note(&mut self) -> Option<String> {
+        self.note.take()
     }
 }
