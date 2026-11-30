@@ -249,7 +249,8 @@ jobs:
         env:
           MYXTERM_SCALE_BIG_MIB: "256"
           MYXTERM_SCALE_SMALL_FILES: "500"
-        run: cargo test --profile fast --locked -p myxterm-files --test scale -- --nocapture --test-threads 1
+        # The slow-link test (about 90 s, no server-dependent numbers) runs in the main job's test step.
+        run: cargo test --profile fast --locked -p myxterm-files --test scale -- --nocapture --test-threads 1 --skip a_slow_link
       - name: Transfers at 50 ms RTT (netem on lo, sshd only)
         env:
           MYXTERM_SCALE_TARGETS: ssh

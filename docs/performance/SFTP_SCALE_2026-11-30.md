@@ -26,8 +26,10 @@ time of one `sftp -b` / `scp` process for the same files on the same server (no 
   compares); "size verify" = checksums off.
 - **Peak RSS growth:** RSS of the test process (the engine runs on a thread in it) sampled with `ps` every 25 ms
   during the transfer, minus RSS just before it.
-- **Linux CI:** job `sftp-scale` in `.github/workflows/ci.yml` (OpenSSH sshd on the runner, loopback, then netem
-  50 ms RTT on `lo`); its table is in each run's job summary. Not copied here until a run on `main` exists.
+- **Linux CI:** job `sftp-scale` in `.github/workflows/ci.yml`: GitHub `ubuntu-24.04` runner (4 vCPU), OpenSSH
+  9.6 sshd started as the runner user on 127.0.0.1, `fast` profile; loopback first, then `tc qdisc … netem delay
+  25ms` on `lo` (50 ms RTT for SSH, a real channel window, unlike the macOS relay). Its table is in each run's job
+  summary; the run below is PR #55, run 46450581602.
 
 Owner rule from 2026-11-30 on: large-data runs (GiB files, thousands of files, a local sshd) only in Linux CI, not on
 the development Mac. The 1 GiB / 5,000-file `local` row below was measured before that rule; it will not be repeated
@@ -87,12 +89,42 @@ repeated (see the owner rule above); 1 GiB over SSH is measured in Linux CI inst
 | download tree 100, SHA-256 / size | 56.8 / 55.2 s | 56.5 / 54.5 s | `get -r` 40.6 s |
 | 100 queued single uploads | 91.1 s | 89.9 s | |
 
+## Linux CI (after this change), run 46450581602
+
+### Loopback (0 RTT): 256 MiB and 500 × 4 KiB
+
+| target | what | MyXterm | OpenSSH |
+|---|---|---|---|
+| local | upload 256 MiB, SHA-256 / size | 245.4 / 444.0 MiB/s | `sftp -D` put 1,395 MiB/s |
+| local | download 256 MiB, SHA-256 / size | 271.5 / 397.0 MiB/s | `sftp -D` get 1,872 MiB/s |
+| local | tree 500 up / down, SHA-256 | 359 / 369 files/s | `put -r` 9,433, `get -r` 7,968 files/s |
+| local | tree 500 up / down, size | 1,000 / 1,053 files/s | |
+| ssh | upload 256 MiB, SHA-256 / size | 168.5 / 254.0 MiB/s | `sftp` 439.8, `scp` 384.1 MiB/s |
+| ssh | download 256 MiB, SHA-256 / size | 189.0 / 254.6 MiB/s | `sftp` 460.7, `scp` 504.9 MiB/s |
+| ssh | tree 500 up / down, SHA-256 | 109 / 118 files/s | `sftp -r` 2,398 / 1,779, `scp -r` 1,934 / 1,703 files/s |
+| ssh | tree 500 up / down, size | 469 / 649 files/s | |
+
+Peak RSS growth ≤ 1.1 MiB for 256 MiB. Kill, cancel, queue cap and stall checks passed (same assertions as above).
+
+### netem 50 ms RTT, real sshd: 128 MiB and 30 × 4 KiB
+
+| what | MyXterm | OpenSSH `sftp` | ratio | budget |
+|---|---|---|---|---|
+| upload 128 MiB, size verify | 29.6 MiB/s | put 33.1 MiB/s (`scp` 33.2) | 0.89× | pass ≥ 1.0×, fail < 0.85×: **between** |
+| upload 128 MiB, SHA-256 verify | 25.7 MiB/s | | 0.78× | below (verify time included) |
+| download 128 MiB, size verify | 34.6 MiB/s | get 31.9 MiB/s (`scp` 32.7) | **1.08×** | pass |
+| download 128 MiB, SHA-256 verify | 31.6 MiB/s | | 0.99× | |
+| tree 30 upload, size / SHA-256 | 24.8 / 29.5 s | `put -r` 8.5 s (`scp -r` 10.0) | 0.34× / 0.29× | fail (budget 10×) |
+| tree 30 download, size / SHA-256 | 18.3 / 23.1 s | `get -r` 13.6 s (`scp -r` 13.5) | 0.74× / 0.59× | fail |
+
+The budget names 1 GB; 128 MiB was used to keep the job short (both tools reach steady state well within it).
+At 0 RTT on Linux the engine is CPU-bound below OpenSSH (about 0.55–0.6× over SSH): not profiled yet.
+
 ## Findings
 
 1. **Upload pipelining window (fixed).** russh-sftp's default is 16 writes × 32 KiB = 512 KiB in flight: 6.4 MiB/s at
    50 ms. Now 64 × 32 KiB = 2 MiB (OpenSSH's session window, every server accepts 32 KiB writes): 22–23 MiB/s, 3.5×.
-   Still below the relay's `sftp` number, which has no window; whether MyXterm reaches ≥ 1.0× `sftp` on a real SSH
-   link at 50 ms is what the CI netem job measures. Larger writes need the server's `limits@openssh.com` answer,
+   On a real SSH link (CI, netem 50 ms) uploads reach 0.89× OpenSSH `sftp` and downloads 1.08×. Larger writes need the server's `limits@openssh.com` answer,
    which russh-sftp doesn't expose (own pipelined engine, SFTP-001).
 2. **Slow links failed with "Timeout" (fixed, regression test).** russh-sftp times each request from the moment it
    is written into the stream; with 16 reads of 255 KiB in flight, a 1 MiB download at 24 KiB/s failed after 30 s
