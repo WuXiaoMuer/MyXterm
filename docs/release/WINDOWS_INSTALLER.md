@@ -1,5 +1,7 @@
 # Windows installer (.msi)
 
+The Microsoft Store package (.msix) is a separate route with the same `myxterm.exe`: `MICROSOFT_STORE.md`, ADR-0012.
+
 Source: `packaging/windows/myxterm.wxs` (WiX Toolset 3.14, preinstalled on GitHub's `windows-latest`). Built and
 tested by `.github/workflows/release-build.yml`. Feature: APP-102. UNSIGNED until there is an Authenticode certificate
 (owner gate, `docs/release/SIGNING.md`).

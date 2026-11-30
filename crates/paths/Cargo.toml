@@ -8,6 +8,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+# Whether this process runs from the Microsoft Store package (ADR-0012): the portable marker is ignored there.
+myxterm-package-identity = { path = "../package-identity" }
 
 [dev-dependencies]
 tempfile = "3"

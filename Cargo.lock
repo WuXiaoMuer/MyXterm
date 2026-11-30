@@ -3775,6 +3775,7 @@ dependencies = [
  "myxterm-highlight",
  "myxterm-kbd-probe",
  "myxterm-nettools",
+ "myxterm-package-identity",
  "myxterm-paths",
  "myxterm-rdp",
  "myxterm-runon",
@@ -3843,9 +3844,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-package-identity"
+version = "0.1.0"
+
+[[package]]
 name = "myxterm-paths"
 version = "0.1.0"
 dependencies = [
+ "myxterm-package-identity",
  "tempfile",
 ]
 

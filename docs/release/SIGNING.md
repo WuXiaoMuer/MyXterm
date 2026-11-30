@@ -43,7 +43,8 @@ off; "More info → Run anyway" / "Open Anyway" is acceptable for preview builds
 ### 2. Microsoft Partner Center (Store + winget, free)
 1. Create an individual developer account at Microsoft Partner Center with your Microsoft account.
 2. Reserve the app name (MyXterm is subject to the trademark decision, T13.4).
-3. Note the publisher identity string the account shows (`CN=…`); it goes into the MSIX manifest.
+3. Note the publisher identity string the account shows (`CN=…`); it goes into `packaging/msix/store-identity.json`
+   (full checklist: `MICROSOFT_STORE.md`).
 
 ### 3. Apple Developer Program (macOS, $99 / year)
 Not urgent: buy it when the first real release is close.
@@ -62,7 +63,9 @@ Not urgent: buy it when the first real release is close.
 - **macOS**: import the `.p12` into a temporary keychain; `codesign --options runtime --timestamp` every binary,
   then the `.app`; `xcrun notarytool submit --wait`; `xcrun stapler staple`; verify with `spctl -a -vv` and
   `codesign --verify --deep --strict`. Skipped when the secrets are absent.
-- **Store**: build an MSIX from the release `myxterm.exe` (publisher from step 2.3); submission stays manual.
+- **Store**: done (ADR-0012): the release workflow's `msix` job packs the release `myxterm.exe` into an unsigned
+  MSIX for Store upload and tests a test-signed copy on the runner; the publisher comes from
+  `packaging/msix/store-identity.json` (step 2.3). Submission stays manual: `MICROSOFT_STORE.md`.
 - **winget**: a manifest pointing at the GitHub release asset and its SHA-256, submitted as a PR to
   `microsoft/winget-pkgs` after each real release.
 
