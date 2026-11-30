@@ -103,6 +103,9 @@ actions!(
         ShowCommandBar,
         ReconnectDropped,
         ToggleLogging,
+        SaveOutput,
+        SaveOutputHtml,
+        SaveScreen,
         OpenSettings,
         FocusSessionFilter,
         NewFolder,
@@ -241,7 +244,7 @@ fn menus(cx: &mut App) {
         }
         let items: Vec<MenuItem> = cmds
             .iter()
-            .filter(|c| c.section == name)
+            .filter(|c| c.section == name && c.menu)
             .map(|c| MenuItem::Action {
                 name: c.label.into(),
                 action: (c.action)(),
