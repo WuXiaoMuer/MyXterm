@@ -87,6 +87,93 @@ pub(crate) fn is_prod(env: Option<&str>) -> bool {
     env_style(env).is_some_and(|(col, _)| col == crate::theme::color::PROD)
 }
 
+/// What else rides on the connections a Disconnect ends (tab menu): it stops with them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Sharing {
+    /// Panes of the tab whose Files panel is open on their connection.
+    pub files: usize,
+    /// Commander tabs over those connections, by title.
+    pub commanders: Vec<String>,
+    /// Transfers in flight on those connections (cancelled; partial files removed).
+    pub transfers: usize,
+    /// File operations in flight (delete, move, permissions …): they stop part-way.
+    pub operations: usize,
+}
+
+impl Sharing {
+    pub fn is_empty(&self) -> bool {
+        self.files == 0 && self.commanders.is_empty() && self.transfers == 0 && self.operations == 0
+    }
+
+    /// "the Files panel, Commander “x” and 2 transfers in progress": what stops, in one phrase.
+    fn phrase(&self) -> String {
+        let mut parts = Vec::new();
+        if self.files > 0 {
+            parts.push(if self.files == 1 {
+                "the Files panel".to_string()
+            } else {
+                format!("{} Files panels", self.files)
+            });
+        }
+        for c in &self.commanders {
+            parts.push(format!("the Commander tab \u{201c}{c}\u{201d}"));
+        }
+        if self.transfers > 0 {
+            parts.push(format!(
+                "{} in progress (cancelled, partial files removed)",
+                plural(self.transfers, "transfer", "transfers")
+            ));
+        }
+        if self.operations > 0 {
+            parts.push(format!(
+                "{} in progress (stops part-way)",
+                plural(self.operations, "file operation", "file operations")
+            ));
+        }
+        match parts.len() {
+            0 => String::new(),
+            1 => parts.remove(0),
+            n => {
+                let last = parts.remove(n - 1);
+                format!("{} and {last}", parts.join(", "))
+            }
+        }
+    }
+}
+
+/// Whether a Disconnect asks first: when something else shares the connection (it would stop without warning),
+/// always for PROD (UI_SPEC §5: the host is named before it is cut off), and whenever it ends more than one session.
+/// Otherwise (one non-PROD session, nothing riding on it) it disconnects at once. That is the owner's trade
+/// (TAB_MENU_R2 M2): a program running in that one session ends without a question, as a typed `exit` would; the tab,
+/// its output and Reconnect stay.
+pub(crate) fn disconnect_asks(live: &[LivePane], sharing: &Sharing) -> bool {
+    !sharing.is_empty() || live.len() > 1 || live.iter().any(|p| is_prod(p.env.as_deref()))
+}
+
+/// The Disconnect confirmation (tab menu): the hosts it disconnects, that the tab stays, and exactly what else stops.
+pub(crate) fn disconnect_sheet(tab: &str, live: &[LivePane], sharing: &Sharing) -> Sheet {
+    let mut s = sheet(&Scope::Tab(tab.to_string()), live);
+    // Same names, plates and host lines as Close; the verb and the consequences differ.
+    s.title = s.title.replacen("Close", "Disconnect", 1);
+    let n = live.iter().filter(|p| p.remote.is_some()).count();
+    s.body = if n == 0 {
+        "The session has already ended.".to_string()
+    } else {
+        format!(
+            "{} will end, with anything still running in {}. The tab stays open with its output and Reconnect:",
+            plural(n, "remote session", "remote sessions"),
+            if n == 1 { "it" } else { "them" }
+        )
+    };
+    let stops = sharing.phrase();
+    s.tail = if stops.is_empty() {
+        String::new()
+    } else {
+        format!("Also stops: {stops}.")
+    };
+    s
+}
+
 /// [`sheet`] for a close that also cancels `runs` running "Run on hosts" jobs (TAB_MENU_R1 S2: a bulk close must
 /// say so, even when the run is the only live thing in it).
 pub(crate) fn sheet_with_runs(scope: &Scope, live: &[LivePane], runs: usize) -> Sheet {
@@ -343,6 +430,86 @@ mod tests {
         assert_eq!(s.title, "Close MyXterm (PROD)?");
         assert!(s.prod);
         assert_eq!(s.body, "11 live remote sessions will be disconnected:");
+    }
+
+    #[test]
+    fn disconnect_asks_only_when_something_shares_the_connection_or_prod() {
+        let plain = [ssh("web", "u@web", None, None)];
+        let prod = [ssh("db", "pg@db", None, Some("prod"))];
+        let none = Sharing::default();
+        assert!(!disconnect_asks(&plain, &none), "nothing shared: at once");
+        assert!(
+            disconnect_asks(&prod, &none),
+            "PROD always names the host first"
+        );
+        let files = Sharing {
+            files: 1,
+            ..Sharing::default()
+        };
+        assert!(disconnect_asks(&plain, &files));
+        let busy = Sharing {
+            transfers: 2,
+            ..Sharing::default()
+        };
+        assert!(disconnect_asks(&plain, &busy));
+        let ops = Sharing {
+            operations: 1,
+            ..Sharing::default()
+        };
+        assert!(disconnect_asks(&plain, &ops), "a delete in flight is named");
+        // A split tab with two live sessions always asks (R2 M2).
+        let two = [ssh("a", "u@a", None, None), ssh("b", "u@b", None, None)];
+        assert!(disconnect_asks(&two, &none));
+    }
+
+    #[test]
+    fn disconnect_sheet_names_hosts_and_exactly_what_stops() {
+        let sharing = Sharing {
+            files: 1,
+            commanders: vec!["Commander \u{b7} pg@db".into()],
+            transfers: 2,
+            operations: 0,
+        };
+        let s = disconnect_sheet("db", &[ssh("db", "pg@db", None, Some("prod"))], &sharing);
+        assert_eq!(s.title, "Disconnect \u{201c}db\u{201d} (PROD)?");
+        assert_eq!(
+            s.body,
+            "1 remote session will end, with anything still running in it. The tab stays open with its output \
+             and Reconnect:"
+        );
+        assert_eq!(s.hosts[0].text(), "pg@db");
+        assert_eq!(
+            s.tail,
+            "Also stops: the Files panel, the Commander tab \u{201c}Commander \u{b7} pg@db\u{201d} and 2 transfers \
+             in progress (cancelled, partial files removed)."
+        );
+        assert!(s.prod);
+        let s = disconnect_sheet(
+            "web",
+            &[ssh("web", "u@web", None, None)],
+            &Sharing {
+                transfers: 1,
+                ..Sharing::default()
+            },
+        );
+        assert_eq!(s.title, "Disconnect \u{201c}web\u{201d}?");
+        assert!(s.tail.starts_with("Also stops: 1 transfer in progress"));
+        let s = disconnect_sheet(
+            "web",
+            &[ssh("web", "u@web", None, None)],
+            &Sharing {
+                operations: 2,
+                ..Sharing::default()
+            },
+        );
+        assert_eq!(
+            s.tail,
+            "Also stops: 2 file operations in progress (stops part-way)."
+        );
+        assert_eq!(
+            disconnect_sheet("web", &[], &Sharing::default()).body,
+            "The session has already ended."
+        );
     }
 
     #[test]

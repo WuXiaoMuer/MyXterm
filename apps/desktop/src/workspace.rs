@@ -351,6 +351,10 @@ pub struct Workspace {
     menu_return: Option<FocusHandle>,
     /// Keyboard row of the tab / strip menu (Up/Down, Enter); `None` after a right-click until an arrow key.
     menu_cursor: Option<usize>,
+    /// The tab menu shows its "Close other tabs" section (all others / left / right) instead of its rows.
+    menu_close_section: bool,
+    /// The close sheet is a Disconnect confirmation for the one tab in `pending_close` (the tab stays).
+    pending_disconnect: bool,
     /// Where each drawn tab pill is (for the keyboard route: the menu opens under the tab).
     tab_bounds:
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<u64, gpui::Bounds<gpui::Pixels>>>>,
@@ -587,6 +591,8 @@ impl Workspace {
             menu_focus: cx.focus_handle(),
             menu_return: None,
             menu_cursor: None,
+            menu_close_section: false,
+            pending_disconnect: false,
             tab_bounds: Default::default(),
             tab_names: std::collections::HashMap::new(),
             renaming: None,
@@ -1389,6 +1395,11 @@ impl Workspace {
     /// The close sheet's words for the pending close: every live pane it ends (APP_REVIEW_R1 #14).
     fn close_sheet_text(&self, tabs: &[usize], cx: &App) -> crate::close_sheet::Sheet {
         use crate::close_sheet::Scope;
+        if self.pending_disconnect
+            && let Some(&i) = tabs.first()
+        {
+            return self.disconnect_sheet_text(i, cx);
+        }
         let panes = |i: &usize| match self.tabs.get(*i) {
             Some(Tab::Terminal(t)) => t.panes.as_slice(),
             _ => &[],
@@ -1472,6 +1483,7 @@ impl Workspace {
                             match ev.keystroke.key.as_str() {
                                 "escape" => {
                                     ws.pending_close = None;
+                                    ws.pending_disconnect = false;
                                     ws.pending_quit = false;
                                     ws.pending_pane = None;
                                     ws.activate(ws.active, window, cx);
@@ -1483,10 +1495,11 @@ impl Workspace {
                                 "enter" | "space" => {
                                     if ws.close_on_confirm {
                                         if let Some(t) = ws.pending_close.take() {
-                                            ws.close_now(ws.indices_of(&t), window, cx);
+                                            ws.confirm_pending(t, window, cx);
                                         }
                                     } else {
                                         ws.pending_close = None;
+                                        ws.pending_disconnect = false;
                                         ws.pending_quit = false;
                                         ws.pending_pane = None;
                                         ws.activate(ws.active, window, cx);
@@ -1609,6 +1622,7 @@ impl Workspace {
                                         })
                                         .on_click(cx.listener(|ws, _, window, cx| {
                                             ws.pending_close = None;
+                                            ws.pending_disconnect = false;
                                             ws.pending_quit = false;
                                             ws.pending_pane = None;
                                             ws.activate(ws.active, window, cx);
@@ -1618,7 +1632,11 @@ impl Workspace {
                                     Self::button_kind(
                                         "close-confirm",
                                         "close",
-                                        "Close and disconnect",
+                                        if self.pending_disconnect {
+                                            "Disconnect"
+                                        } else {
+                                            "Close and disconnect"
+                                        },
                                         ButtonKind::Danger,
                                     )
                                     // Destructive confirm: filled red when a PROD session is in it (DES-007 §5.9).
@@ -1629,7 +1647,7 @@ impl Workspace {
                                     .on_click(cx.listener(
                                         |ws, _, window, cx| {
                                             if let Some(t) = ws.pending_close.take() {
-                                                ws.close_now(ws.indices_of(&t), window, cx);
+                                                ws.confirm_pending(t, window, cx);
                                             }
                                         },
                                     )),
@@ -2102,6 +2120,7 @@ impl Workspace {
             self.close_now(tabs, window, cx);
         } else {
             self.menu = None;
+            self.pending_disconnect = false;
             self.pending_close = Some(self.keys_of(&tabs));
             self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);
@@ -3324,6 +3343,7 @@ impl Render for Workspace {
                             // A live pane gets the same close guard as a tab.
                             ws.menu = None;
                             ws.pending_pane = Some(view);
+                            ws.pending_disconnect = false;
                             ws.pending_close = Some(Vec::new());
                             ws.close_on_confirm = false;
                             window.focus(&ws.close_focus, cx);
@@ -6498,6 +6518,9 @@ impl Workspace {
         });
         if let Some(link) = new_link {
             self.rebind_files(view, link, cx);
+        } else if !view.read(cx).exited() {
+            // A system-ssh pane the user disconnected: its Files start again on the new connection.
+            self.restart_disconnected_files(view, cx);
         }
         cx.notify();
     }

@@ -9,6 +9,31 @@
 use super::*;
 use crate::tab_menu::{self, Action, Facts, Row, TabKind};
 
+/// Runs `ssh … -O exit` off the UI thread and reaps it (bounded: ssh answers from the local socket).
+fn end_control_master(args: Vec<String>) {
+    let program = crate::platform::ssh_program();
+    std::thread::spawn(move || {
+        let child = std::process::Command::new(program)
+            .args(&args)
+            .env_remove("BW_SESSION")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        if let Ok(mut c) = child {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while std::time::Instant::now() < deadline {
+                if let Ok(Some(_)) = c.try_wait() {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    });
+}
+
 impl Workspace {
     /// Opens the tab or strip menu at `at`. `keyboard`: the first row gets the keyboard cursor.
     pub(super) fn open_tab_menu(
@@ -33,6 +58,7 @@ impl Workspace {
         if rows.is_empty() {
             return;
         }
+        self.menu_close_section = false;
         self.menu_cursor =
             keyboard.then(|| rows.iter().position(|r| r.enabled.is_ok()).unwrap_or(0));
         self.menu = Some(ContextMenu { target, at });
@@ -74,6 +100,7 @@ impl Workspace {
     /// Closes the menu and gives the keyboard back to what had it (R1 M3).
     pub(super) fn dismiss_tab_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
+        self.menu_close_section = false;
         self.menu_cursor = None;
         self.give_focus_back(window, cx);
         cx.notify();
@@ -92,7 +119,13 @@ impl Workspace {
             MenuTarget::Strip => tab_menu::strip_rows(),
             MenuTarget::Tab(k) => self
                 .tab_facts(*k, cx)
-                .map(|f| tab_menu::rows(&f))
+                .map(|f| {
+                    if self.menu_close_section {
+                        tab_menu::close_rows(&f)
+                    } else {
+                        tab_menu::rows(&f)
+                    }
+                })
                 .unwrap_or_default(),
             _ => Vec::new(),
         }
@@ -130,7 +163,9 @@ impl Workspace {
             files: None,
             address: false,
             ssh_command: None,
+            live_remote: false,
             others: tab_menu::others(n, i, is_home).len(),
+            left: tab_menu::left_of(n, i, is_home).len(),
             right: tab_menu::right_of(n, i, is_home).len(),
         };
         match tab {
@@ -138,6 +173,10 @@ impl Workspace {
             Tab::Terminal(t) => {
                 let v = t.pane().view.read(cx);
                 f.dropped = t.panes.iter().any(|p| p.view.read(cx).link().is_down());
+                f.live_remote = t.panes.iter().any(|p| {
+                    let v = p.view.read(cx);
+                    !v.exited() && !matches!(v.identity(), Identity::Local { .. })
+                });
                 match v.identity() {
                     Identity::Local { .. } => f.kind = TabKind::Local,
                     id => {
@@ -171,9 +210,10 @@ impl Workspace {
                     }
                 }
             }
-            Tab::Rdp(_) => {
+            Tab::Rdp(v) => {
                 f.kind = TabKind::Rdp;
                 f.address = true;
+                f.live_remote = v.read(cx).is_live();
             }
             Tab::Commander(_) => f.kind = TabKind::Commander,
             _ => {}
@@ -203,8 +243,16 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The close section opens in place: the menu stays, the keyboard cursor goes to its first row.
+        if matches!(action, Action::CloseMore | Action::Back) {
+            self.menu_close_section = action == Action::CloseMore;
+            self.menu_cursor = Some(usize::from(action == Action::CloseMore));
+            cx.notify();
+            return;
+        }
         self.menu = None;
         self.menu_cursor = None;
+        self.menu_close_section = false;
         let i = match key {
             Some(k) => match self.tab_index(k) {
                 Some(i) => Some(i),
@@ -283,6 +331,16 @@ impl Workspace {
                 let set = tab_menu::others(n, i, |j| matches!(self.tabs.get(j), Some(Tab::Home)));
                 self.request_close(set, window, cx);
             }
+            (Action::Disconnect, Some(i)) => {
+                self.give_focus_back(window, cx);
+                self.request_disconnect(i, window, cx);
+            }
+            (Action::CloseLeft, Some(i)) => {
+                self.give_focus_back(window, cx);
+                let n = self.tabs.len();
+                let set = tab_menu::left_of(n, i, |j| matches!(self.tabs.get(j), Some(Tab::Home)));
+                self.request_close(set, window, cx);
+            }
             (Action::CloseRight, Some(i)) => {
                 self.give_focus_back(window, cx);
                 let n = self.tabs.len();
@@ -342,7 +400,17 @@ impl Workspace {
         let n = rows.len();
         let k = &ev.keystroke;
         match k.key.as_str() {
+            "escape" | "left" if self.menu_close_section => {
+                self.run_menu_action(key, Action::Back, window, cx)
+            }
             "escape" => self.dismiss_tab_menu(window, cx),
+            "right" => {
+                if let Some(r) = self.menu_cursor.and_then(|c| rows.get(c))
+                    && r.action == Action::CloseMore
+                {
+                    self.run_menu_action(key, Action::CloseMore, window, cx);
+                }
+            }
             "down" => self.step_menu_cursor(1, cx),
             "up" => self.step_menu_cursor(-1, cx),
             "home" if n > 0 => self.menu_cursor = Some(0),
@@ -447,6 +515,200 @@ impl Workspace {
             );
         }
         items
+    }
+
+    /// The live remote panes of tab `i` (what a Disconnect ends): views, for the terminal; the RDP view otherwise.
+    fn disconnect_targets(&self, i: usize, cx: &App) -> Vec<&Pane> {
+        match self.tabs.get(i) {
+            Some(Tab::Terminal(t)) => t
+                .panes
+                .iter()
+                .filter(|p| {
+                    let v = p.view.read(cx);
+                    !v.exited() && !matches!(v.identity(), Identity::Local { .. })
+                })
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What else rides on the sessions a Disconnect of tab `i` ends: the panes' Files panels, Commander tabs over
+    /// them, their transfers and file operations in flight. Tunnels and Run on hosts have their own ssh connections
+    /// and never stop with a tab. System-ssh panes to one destination share a control master; the master is ended
+    /// only when no other open pane uses it (see `disconnect_now`), so a sibling pane or duplicate keeps working.
+    pub(super) fn sharing_of(&self, i: usize, cx: &App) -> crate::close_sheet::Sharing {
+        let mut s = crate::close_sheet::Sharing::default();
+        for p in self.disconnect_targets(i, cx) {
+            let Some(conn) = &p.conn else { continue };
+            if p.files.is_some() {
+                s.files += 1;
+            }
+            for t in &self.tabs {
+                if let Tab::Commander(v) = t
+                    && v.read(cx).connection() == conn
+                {
+                    s.commanders.push(v.read(cx).title());
+                }
+            }
+            s.transfers += conn.read(cx).transfers.active.len();
+            s.operations += conn.read(cx).ops_in_flight();
+        }
+        s
+    }
+
+    /// The live panes of tab `i` as the close sheet describes them.
+    fn disconnect_live(&self, i: usize, cx: &App) -> Vec<crate::close_sheet::LivePane> {
+        match self.tabs.get(i) {
+            Some(Tab::Rdp(v)) => {
+                let r = v.read(cx);
+                vec![crate::close_sheet::LivePane {
+                    remote: Some(crate::close_sheet::Remote {
+                        name: r.title(),
+                        address: r.close_label(),
+                        jump: None,
+                    }),
+                    env: r.environment(),
+                }]
+            }
+            _ => self
+                .disconnect_targets(i, cx)
+                .into_iter()
+                .map(|p| self.closing_pane(p, cx))
+                .collect(),
+        }
+    }
+
+    pub(super) fn disconnect_sheet_text(&self, i: usize, cx: &App) -> crate::close_sheet::Sheet {
+        let title = self
+            .tabs
+            .get(i)
+            .map(|t| self.tab_title(t, cx))
+            .unwrap_or_default();
+        crate::close_sheet::disconnect_sheet(
+            &title,
+            &self.disconnect_live(i, cx),
+            &self.sharing_of(i, cx),
+        )
+    }
+
+    /// Tab menu Disconnect: at once when nothing else shares the connection and it isn't PROD; otherwise one
+    /// confirmation that names the hosts and exactly what else stops (PROD: no keyboard default, as for Close).
+    pub(super) fn request_disconnect(
+        &mut self,
+        i: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let live = self.disconnect_live(i, cx);
+        if live.is_empty() {
+            return;
+        }
+        if crate::close_sheet::disconnect_asks(&live, &self.sharing_of(i, cx)) {
+            self.menu = None;
+            self.pending_pane = None;
+            self.pending_quit = false;
+            self.pending_close = Some(self.keys_of(&[i]));
+            self.pending_disconnect = true;
+            self.close_on_confirm = false;
+            window.focus(&self.close_focus, cx);
+            cx.notify();
+        } else {
+            self.disconnect_now(i, cx);
+        }
+    }
+
+    /// Ends tab `i`'s live remote sessions and keeps the tab: Files and Commander over them stop first (their
+    /// transfers are cancelled and partial files removed), then each pane shows "disconnected by you" with Reconnect.
+    pub(super) fn disconnect_now(&mut self, i: usize, cx: &mut Context<Self>) {
+        let (views, conns): (Vec<Entity<TerminalView>>, Vec<Entity<FileConn>>) = {
+            let targets = self.disconnect_targets(i, cx);
+            (
+                targets.iter().map(|p| p.view.clone()).collect(),
+                targets.iter().filter_map(|p| p.conn.clone()).collect(),
+            )
+        };
+        for c in conns {
+            c.update(cx, |c, cx| c.disconnect(cx));
+        }
+        // System ssh: the panes' shared control master (ControlPersist) would outlive them, still signed in. End it
+        // when no other live pane uses it (TAB_MENU_R2 M1); a sibling pane or duplicate keeps it.
+        let masters: Vec<(String, Vec<String>)> = views
+            .iter()
+            .filter_map(|v| match v.read(cx).identity() {
+                Identity::Ssh(t) => t.control_key().zip(t.control_exit_args()),
+                _ => None,
+            })
+            .collect();
+        for v in &views {
+            v.update(cx, |v, cx| v.disconnect(cx));
+        }
+        let still_used: Vec<String> = self
+            .tabs
+            .iter()
+            .filter_map(|t| match t {
+                Tab::Terminal(tt) => Some(tt.panes.iter()),
+                _ => None,
+            })
+            .flatten()
+            .filter_map(|p| {
+                let v = p.view.read(cx);
+                match v.identity() {
+                    Identity::Ssh(t) if !v.exited() => t.control_key(),
+                    _ => None,
+                }
+            })
+            .collect();
+        let mut ended: Vec<String> = Vec::new();
+        for (key, args) in masters {
+            if still_used.contains(&key) || ended.contains(&key) {
+                continue;
+            }
+            ended.push(key);
+            end_control_master(args);
+        }
+        if let Some(Tab::Rdp(v)) = self.tabs.get(i) {
+            v.clone().update(cx, |v, cx| v.disconnect(cx));
+        }
+        cx.notify();
+    }
+
+    /// The close sheet's confirm: a Disconnect keeps the tab, a close closes.
+    pub(super) fn confirm_pending(
+        &mut self,
+        keys: Vec<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let tabs = self.indices_of(&keys);
+        if std::mem::take(&mut self.pending_disconnect) {
+            if let Some(&i) = tabs.first() {
+                self.disconnect_now(i, cx);
+            }
+            self.activate(self.active, window, cx);
+            return;
+        }
+        self.close_now(tabs, window, cx);
+    }
+
+    /// A pane reconnected without a new engine link (system ssh): Files the user's Disconnect stopped start again.
+    pub(super) fn restart_disconnected_files(
+        &mut self,
+        view: &Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) {
+        let conn = self.tabs.iter().find_map(|t| match t {
+            Tab::Terminal(tt) => tt
+                .panes
+                .iter()
+                .find(|p| &p.view == view)
+                .and_then(|p| p.conn.clone()),
+            _ => None,
+        });
+        if let Some(c) = conn
+            && c.read(cx).user_disconnected
+        {
+            c.update(cx, |c, cx| c.connect(cx));
+        }
     }
 
     /// F2 on a tab, or "Rename tab…": an inline field in the pill. Terminal and RDP tabs only (a Commander's title is

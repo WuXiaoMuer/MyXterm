@@ -222,6 +222,27 @@ impl SshTarget {
     }
 
     /// How the Files panel reaches this host through the terminal's connection; `None` without a safe control dir.
+    /// System ssh panes to one destination share a control master (`ControlPersist`), so a pane's hang-up leaves
+    /// it running. The identity of that master: equal for every pane, Files and duplicate that would reuse it.
+    pub fn control_key(&self) -> Option<String> {
+        (!self.is_builtin() && control_dir().is_some()).then(|| {
+            format!(
+                "{}\0{}",
+                self.shared_options().join("\0"),
+                self.destination()
+            )
+        })
+    }
+
+    /// `ssh <ControlPath…> -O exit -- dest`: ends the shared master (tab menu Disconnect of its last pane), so a
+    /// disconnected PROD host leaves no signed-in connection behind. Structured arguments, no shell.
+    pub fn control_exit_args(&self) -> Option<Vec<String>> {
+        self.control_key()?;
+        let mut args = self.shared_options();
+        args.extend(["-O".into(), "exit".into(), "--".into(), self.destination()]);
+        Some(args)
+    }
+
     pub fn files_remote(&self) -> Option<myxterm_files::Remote> {
         control_dir()?;
         Some(myxterm_files::Remote {
@@ -899,6 +920,27 @@ impl SshTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tab menu Disconnect (TAB_MENU_R2 M1): panes to one destination share one master key; a different user or
+    /// port is another master; the exit command is structured and names the same socket.
+    #[test]
+    fn control_master_key_and_exit_command() {
+        let a = parse("ops@db1:2222").unwrap();
+        let b = parse("ops@db1:2222").unwrap();
+        let c = parse("root@db1:2222").unwrap();
+        if a.is_builtin() || control_dir().is_none() {
+            assert_eq!(a.control_key(), None);
+            assert_eq!(a.control_exit_args(), None);
+            return;
+        }
+        assert_eq!(a.control_key(), b.control_key());
+        assert_ne!(a.control_key(), c.control_key());
+        let args = a.control_exit_args().unwrap();
+        assert!(args.iter().any(|x| x.starts_with("ControlPath=")));
+        let n = args.len();
+        assert_eq!(&args[n - 4..n - 1], ["-O", "exit", "--"]);
+        assert!(args[n - 1].ends_with("db1"));
+    }
 
     #[cfg(unix)]
     #[test]

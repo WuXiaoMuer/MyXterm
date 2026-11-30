@@ -16,6 +16,9 @@ use crate::terminal_view::{Identity, Launch};
 use myxterm_sessions::{Entry, Kind};
 use myxterm_terminal::Command;
 
+/// The reason a pane shows after the user's own Disconnect (not a lost connection).
+pub const BY_USER: &str = "disconnected by you";
+
 /// Where the pane's session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -429,6 +432,26 @@ pub fn marker(identity: &Identity, hhmm: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// After the user's Disconnect the pane is down with its own reason, nothing is armed, and Reconnect runs at
+    /// once for a non-PROD pane (twice for PROD), exactly like a dropped connection.
+    #[test]
+    fn a_user_disconnect_is_a_down_state_with_its_own_reason() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.dropped(Some(BY_USER.into()));
+        assert!(l.is_down());
+        assert_eq!(l.reason(), Some(BY_USER));
+        assert_eq!(l.armed(), None);
+        // A late exit notice from the hung-up process keeps the user's reason.
+        l.dropped(Some("exit code 129".into()));
+        assert_eq!(l.reason(), Some(BY_USER));
+        assert_eq!(l.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
+        let mut p = Link::default();
+        p.bind(Some("db".into()), true);
+        p.dropped(Some(BY_USER.into()));
+        assert_eq!(p.press(Ask::Reconnect), Press::Armed(Ask::Reconnect));
+    }
+
     use super::*;
     use myxterm_sessions::Engine;
 

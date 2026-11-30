@@ -40,8 +40,12 @@ pub(crate) struct Facts {
     pub address: bool,
     /// Copy SSH command: `None` hides it (not SSH), `Err` greys it (a field failed validation).
     pub ssh_command: Option<Result<(), &'static str>>,
+    /// A remote session of the tab is up (terminal panes or the RDP connection): Disconnect is offered.
+    pub live_remote: bool,
     /// Tabs "Close other tabs" would close (Hosts excluded).
     pub others: usize,
+    /// Tabs "Close tabs to the left" would close.
+    pub left: usize,
     /// Tabs "Close tabs to the right" would close.
     pub right: usize,
 }
@@ -57,7 +61,13 @@ pub(crate) enum Action {
     SplitRight,
     CopyAddress,
     CopySsh,
+    Disconnect,
     Close,
+    /// Opens the "close several tabs" section (others / left / right) in place of the menu's rows.
+    CloseMore,
+    /// Back from that section.
+    Back,
+    CloseLeft,
     CloseOthers,
     CloseRight,
     // The tab strip's empty area (and the Hosts tab).
@@ -160,17 +170,39 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
             ..row(Action::CopySsh, "Copy SSH command", "h", 4)
         });
     }
-    // 5. Ending, last and furthest from the pointer. Live sessions always go through the close sheet.
+    // 5. Ending, last and furthest from the pointer. Disconnect keeps the tab; live sessions always go through the
+    // close sheet. Closing several tabs is one row that opens its own section, so no tab's menu passes 12 rows.
+    if matches!(f.kind, TabKind::Remote | TabKind::Rdp) && f.live_remote {
+        out.push(row(Action::Disconnect, "Disconnect", "x", 5));
+    }
     out.push(Row {
         shortcut: shortcut(key("⌘W", "Ctrl+Shift+W")),
         ..row(Action::Close, "Close tab", "c", 5)
     });
     if f.others > 0 {
+        out.push(row(Action::CloseMore, "Close other tabs \u{203a}", "o", 5));
+    }
+    out
+}
+
+/// The "Close other tabs" section: all others, to the left, to the right (each hidden when it closes nothing), and
+/// Back. Every one goes through the close guard.
+pub(crate) fn close_rows(f: &Facts) -> Vec<Row> {
+    let mut out = vec![row(Action::Back, "\u{2039} Back", "b", 0)];
+    if f.others > 0 {
         out.push(row(
             Action::CloseOthers,
-            format!("Close other tabs ({})", f.others),
+            format!("Close all other tabs ({})", f.others),
             "o",
-            5,
+            1,
+        ));
+    }
+    if f.left > 0 {
+        out.push(row(
+            Action::CloseLeft,
+            format!("Close tabs to the left ({})", f.left),
+            "l",
+            1,
         ));
     }
     if f.right > 0 {
@@ -178,7 +210,7 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
             Action::CloseRight,
             format!("Close tabs to the right ({})", f.right),
             "t",
-            5,
+            1,
         ));
     }
     out
@@ -210,6 +242,11 @@ pub(crate) fn action_for_key(rows: &[Row], k: &str) -> Option<Action> {
 /// "Close other tabs": every tab but `ti` and the pinned Hosts tab.
 pub(crate) fn others(n: usize, ti: usize, is_home: impl Fn(usize) -> bool) -> Vec<usize> {
     (0..n).filter(|&j| j != ti && !is_home(j)).collect()
+}
+
+/// "Close tabs to the left": the tabs before `ti`, Hosts excluded.
+pub(crate) fn left_of(n: usize, ti: usize, is_home: impl Fn(usize) -> bool) -> Vec<usize> {
+    (0..ti.min(n)).filter(|&j| !is_home(j)).collect()
 }
 
 /// "Close tabs to the right": the tabs after `ti`, Hosts excluded.
@@ -363,7 +400,9 @@ mod tests {
             files: Some(Ok(())),
             address: true,
             ssh_command: Some(Ok(())),
+            live_remote: true,
             others: 3,
+            left: 1,
             right: 2,
         }
     }
@@ -376,6 +415,7 @@ mod tests {
 
     #[test]
     fn each_kind_gets_only_the_rows_it_can_do() {
+        // A split SSH tab with one pane dropped and one live: the worst case.
         let mut ssh = facts(TabKind::Remote);
         ssh.dropped = true;
         assert_eq!(
@@ -389,9 +429,9 @@ mod tests {
                 SplitRight,
                 CopyAddress,
                 CopySsh,
+                Disconnect,
                 Close,
-                CloseOthers,
-                CloseRight
+                CloseMore
             ]
         );
         // Telnet / serial: no Files, no SSH command; serial has no address either.
@@ -406,21 +446,18 @@ mod tests {
                 Rename,
                 EditSession,
                 SplitRight,
+                Disconnect,
                 Close,
-                CloseOthers,
-                CloseRight
+                CloseMore
             ]
         );
+        // Nothing live (all dropped): no Disconnect.
+        serial.live_remote = false;
+        assert!(!actions(&serial).contains(&Disconnect));
+        // A local shell has nothing to disconnect: Close tab is the same act.
         assert_eq!(
             actions(&facts(TabKind::Local)),
-            [
-                Duplicate,
-                Rename,
-                SplitRight,
-                Close,
-                CloseOthers,
-                CloseRight
-            ]
+            [Duplicate, Rename, SplitRight, Close, CloseMore]
         );
         assert_eq!(
             actions(&facts(TabKind::Rdp)),
@@ -428,18 +465,37 @@ mod tests {
                 Rename,
                 EditSession,
                 CopyAddress,
+                Disconnect,
                 Close,
-                CloseOthers,
-                CloseRight
+                CloseMore
             ]
         );
         for k in [TabKind::Commander, TabKind::Tool] {
-            assert_eq!(
-                actions(&facts(k)),
-                [Close, CloseOthers, CloseRight],
-                "{k:?}"
-            );
+            assert_eq!(actions(&facts(k)), [Close, CloseMore], "{k:?}");
         }
+    }
+
+    #[test]
+    fn the_close_section_lists_others_left_and_right_and_hides_empty_ones() {
+        let f = facts(TabKind::Remote);
+        let a: Vec<Action> = close_rows(&f).iter().map(|r| r.action).collect();
+        assert_eq!(a, [Back, CloseOthers, CloseLeft, CloseRight]);
+        assert_eq!(close_rows(&f)[2].label, "Close tabs to the left (1)");
+        let mut first = f.clone();
+        first.left = 0;
+        let a: Vec<Action> = close_rows(&first).iter().map(|r| r.action).collect();
+        assert_eq!(a, [Back, CloseOthers, CloseRight]);
+        // Only tab besides Hosts: no section at all.
+        let mut alone = f;
+        alone.others = 0;
+        alone.left = 0;
+        alone.right = 0;
+        assert!(!actions(&alone).contains(&CloseMore));
+        let keys: Vec<&str> = close_rows(&facts(TabKind::Tool))
+            .iter()
+            .map(|r| r.key)
+            .collect();
+        assert_eq!(keys, ["b", "o", "l", "t"]);
     }
 
     #[test]
@@ -492,11 +548,12 @@ mod tests {
             None,
             "nothing dropped: no Reconnect row"
         );
-        // Nothing to close beyond this tab: the rows are hidden, not greyed.
+        // Nothing to close beyond this tab: the section is hidden, not greyed.
         f.others = 0;
+        f.left = 0;
         f.right = 0;
         let a = actions(&f);
-        assert!(!a.contains(&CloseOthers) && !a.contains(&CloseRight));
+        assert!(!a.contains(&CloseMore));
     }
 
     #[test]
@@ -521,8 +578,10 @@ mod tests {
         for a in [
             CopyAddress,
             CopySsh,
+            Disconnect,
             Close,
             CloseOthers,
+            CloseLeft,
             CloseRight,
             Duplicate,
         ] {
@@ -538,6 +597,15 @@ mod tests {
         assert_eq!(right_of(5, 2, home), vec![3, 4]);
         assert_eq!(right_of(5, 4, home), Vec::<usize>::new());
         assert_eq!(others(2, 1, home), Vec::<usize>::new());
+        assert_eq!(left_of(5, 2, home), vec![1]);
+        assert_eq!(
+            left_of(5, 1, home),
+            Vec::<usize>::new(),
+            "Hosts never closes"
+        );
+        assert_eq!(left_of(5, 4, home), vec![1, 2, 3]);
+        assert_eq!(left_of(5, 2, |j| j == 3), vec![0, 1]);
+        assert_eq!(left_of(3, 9, home), vec![1, 2]);
         // Hosts anywhere (never closed by a bulk close).
         let home3 = |j: usize| j == 3;
         assert_eq!(others(5, 0, home3), vec![1, 2, 4]);

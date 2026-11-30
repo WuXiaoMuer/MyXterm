@@ -559,6 +559,22 @@ impl TerminalView {
         self.log.as_ref().map(|l| &l.state)
     }
 
+    /// The user ended this pane's session (tab menu Disconnect): the process or connection is closed, the screen
+    /// stays, and the reconnect bar shows "disconnected by you". Never reconnects by itself.
+    pub fn disconnect(&mut self, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.shut_down();
+        self.auth = None;
+        self._auth_events = None;
+        self.exited = true;
+        self.link.dropped(Some(crate::reconnect::BY_USER.into()));
+        cx.emit(TerminalEvent::Exited);
+        cx.emit(TerminalEvent::Attention);
+        cx.notify();
+    }
+
     /// The reconnect couldn't be started: the bar shows why and offers it again.
     pub fn reconnect_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.link.failed(error);
@@ -1437,6 +1453,9 @@ impl TerminalView {
         let (state, state_col) = match link.phase() {
             Phase::Failed => ("RECONNECT FAILED", color::ERROR),
             Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
+            _ if link.reason() == Some(crate::reconnect::BY_USER) => {
+                ("DISCONNECTED", color::TEXT_SECONDARY)
+            }
             _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
             _ => ("EXITED", color::WARN),
         };
@@ -1452,6 +1471,10 @@ impl TerminalView {
             ),
             _ => match (link.error(), link.reason()) {
                 (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
+                (None, Some(crate::reconnect::BY_USER)) => (
+                    "You disconnected this session. It reconnects only when you ask.".to_string(),
+                    color::TEXT_SECONDARY,
+                ),
                 (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
                 (None, None) if self.identity.is_stream() => {
                     ("The connection closed.".to_string(), color::TEXT_SECONDARY)

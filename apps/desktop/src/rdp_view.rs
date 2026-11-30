@@ -1042,7 +1042,8 @@ impl RdpView {
         cx.notify();
     }
 
-    fn disconnect(&mut self, cx: &mut Context<Self>) {
+    /// Ends the connection (strip button, tab menu Disconnect); the ended card offers Reconnect.
+    pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.release_keyboard(cx);
         if let Some(cl) = &self.client {
             cl.disconnect();
