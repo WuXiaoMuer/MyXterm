@@ -90,6 +90,8 @@ actions!(
         ShowOpenTabs,
         OpenTunnels,
         SendBreak,
+        DismissPaneNotes,
+        StartXQuartz,
         OpenNetTools,
         OpenSshKeys,
         RunOnHosts,

@@ -333,6 +333,22 @@ pub fn commands() -> Vec<Cmd> {
             ShowOpenTabs
         ),
         c!(
+            "a-notes",
+            "Pane",
+            "close",
+            "Dismiss pane notes",
+            "",
+            DismissPaneNotes
+        ),
+        c!(
+            "a-xquartz",
+            "Pane",
+            "monitor",
+            "Start XQuartz (X11)",
+            "",
+            StartXQuartz
+        ),
+        c!(
             "a-creds",
             "Tools",
             "key",

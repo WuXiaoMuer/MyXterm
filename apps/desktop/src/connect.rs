@@ -175,6 +175,11 @@ impl SshTarget {
                 if trusted { "yes" } else { "no" }.into(),
             );
             env.push(("DISPLAY".to_string(), display.clone()));
+            // ssh runs xauth for the cookie; without XAUTHORITY xauth reads $HOME/.Xauthority. Name the real home's
+            // file (myxterm_paths), so both engines read the same file even if this process runs with another HOME.
+            if let Some(f) = xauthority_default() {
+                env.push(("XAUTHORITY".to_string(), f));
+            }
         }
         if o.agent_forwarding {
             opt("ForwardAgent", "yes".into());
@@ -264,6 +269,16 @@ impl SshTarget {
     }
 }
 
+/// `XAUTHORITY` for the ssh child when this process has none: `~/.Xauthority` in the real home.
+fn xauthority_default() -> Option<String> {
+    if std::env::var_os("XAUTHORITY").is_some_and(|v| !v.is_empty()) {
+        return None; // inherited as is
+    }
+    myxterm_ssh::x11::xauth::default_file()?
+        .to_str()
+        .map(str::to_string)
+}
+
 /// What the system OpenSSH engine does about X11 for one session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemX11 {
@@ -273,6 +288,8 @@ pub struct SystemX11 {
     pub display: Option<String>,
     /// One dim line for the pane before ssh's own output.
     pub notice: Option<String>,
+    /// XQuartz is installed but not running: the pane offers "Start XQuartz".
+    pub start_xquartz: bool,
 }
 
 impl SystemX11 {
@@ -281,6 +298,7 @@ impl SystemX11 {
             mode: X11Forward::Off,
             display: None,
             notice: None,
+            start_xquartz: false,
         }
     }
 
@@ -299,13 +317,18 @@ impl SystemX11 {
                 mode,
                 display: Some(display.raw.clone()),
                 notice: Some(format!("X11 forwarding ({name}) to {}.", status.line())),
+                start_xquartz: false,
             },
-            myxterm_ssh::X11Status::Unavailable { reason } => SystemX11 {
+            myxterm_ssh::X11Status::Unavailable {
+                reason,
+                can_start_xquartz,
+            } => SystemX11 {
                 mode,
                 display: None,
                 notice: Some(format!(
                     "X11 forwarding unavailable: {reason}. Connecting without it."
                 )),
+                start_xquartz: *can_start_xquartz,
             },
         }
     }
@@ -1618,6 +1641,7 @@ mod tests {
     fn system_x11_decisions() {
         let none = myxterm_ssh::X11Status::Unavailable {
             reason: "no X server".into(),
+            can_start_xquartz: false,
         };
         assert_eq!(
             SystemX11::decide(X11Forward::Off, &xquartz()),
@@ -1643,6 +1667,13 @@ mod tests {
             n.control_key().is_none(),
             "no X11 option, so the plain master"
         );
+        assert!(!n.start_xquartz);
+        let stopped = myxterm_ssh::X11Status::Unavailable {
+            reason: "XQuartz is installed but DISPLAY isn't set".into(),
+            can_start_xquartz: true,
+        };
+        let s = SystemX11::decide(X11Forward::Untrusted, &stopped);
+        assert!(s.start_xquartz && s.display.is_none());
         assert_ne!(
             SystemX11::decide(X11Forward::Trusted, &xquartz()).control_key(),
             SystemX11::decide(X11Forward::Untrusted, &xquartz()).control_key()
@@ -1739,7 +1770,18 @@ mod tests {
                             .windows(2)
                             .any(|w| w[0] == "-o" && w[1] == format!("ForwardX11Trusted={want}"))
                     );
-                    assert_eq!(c.env, vec![("DISPLAY".to_string(), d.clone())]);
+                    assert_eq!(c.env[0], ("DISPLAY".to_string(), d.clone()));
+                    // XAUTHORITY: inherited, or named explicitly (the real home's ~/.Xauthority).
+                    match std::env::var_os("XAUTHORITY").filter(|v| !v.is_empty()) {
+                        Some(_) => assert_eq!(c.env.len(), 1),
+                        None => assert!(
+                            c.env[1..]
+                                .iter()
+                                .any(|(k, v)| k == "XAUTHORITY" && v.ends_with(".Xauthority")),
+                            "{:?}",
+                            c.env
+                        ),
+                    }
                     // Never in the copyable command line.
                     assert!(!display_command(&t).contains("DISPLAY"));
                     #[cfg(unix)]

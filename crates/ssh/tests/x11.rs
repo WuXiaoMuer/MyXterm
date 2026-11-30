@@ -621,3 +621,47 @@ async fn authenticated_channel_to_a_stalled_x_server_is_capped() {
     );
     echo_works(&mut shell).await;
 }
+
+/// X11_R2 F4: a revoke that lands after the handler accepted an x11 channel and before it is served. The channel is
+/// confirmed, then closed: the server must see the close. If russh ever handled our close before the queued open
+/// confirmation, it would drop the close for a channel it doesn't know yet, the channel would stay open with nobody
+/// reading it, and the read below would time out. Repeated, since russh's loop picks between its queues at random.
+/// Even rounds take the production path (revoked between `accept()` and `spawn`, closed by the stream's drop task);
+/// odd rounds close inside the handler, so the confirmation and the close are both queued before russh's loop runs
+/// again: a deterministic pin of the ordering (X11_R3 G9).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revoked_after_accept_closes_the_confirmed_channel() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    for round in 0..20 {
+        let conn = connected(&s, dir.path()).await;
+        let mut f = trusted(&x, dir.path());
+        f.revoke_after_accept = round % 2 == 0;
+        f.close_in_handler = round % 2 == 1;
+        let (mut shell, outcome) = conn
+            .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+            .await
+            .unwrap();
+        assert!(outcome.is_active());
+        let ch = open_x11(&s)
+            .await
+            .unwrap_or_else(|e| panic!("round {round}: the channel was accepted: {e}"));
+        let mut st = ch.into_stream();
+        let mut buf = [0u8; 4];
+        let r = tokio::time::timeout(Duration::from_secs(5), st.read(&mut buf))
+            .await
+            .unwrap_or_else(|_| panic!("round {round}: the confirmed channel was never closed"));
+        assert!(matches!(r, Ok(0) | Err(_)), "round {round}: {r:?}");
+        // Production path: the grant is gone, the next one is refused. Both: the shell and the transport are fine.
+        if f.revoke_after_accept {
+            assert!(open_x11(&s).await.is_err());
+        }
+        echo_works(&mut shell).await;
+        assert!(!conn.is_closed());
+    }
+    assert!(
+        x.setups.lock().unwrap().is_empty(),
+        "nothing reached the X server"
+    );
+}
