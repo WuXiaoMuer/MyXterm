@@ -935,10 +935,19 @@ id = "SSH-018"
 name = "X11 forwarding (trusted/untrusted, Xauthority)"
 area = "ssh"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.2"
+notes = "2026-11-30 (review X11_R1): session option x11 + x11_trusted (old x11=true = untrusted; trusted written only when set), editor checkbox + Trusted checkbox (PROD confirm when turned trusted). System OpenSSH: -o ForwardX11=yes -o ForwardX11Trusted=yes|no, DISPLAY from detection in the child env, own ControlPath per X11 mode+display (no untrusted tab on a trusted master), one dim notice line. Built-in engine (crates/ssh/src/x11): x11-req between pty and shell with a random fake MIT-MAGIC-COOKIE-1; untrusted cookie from `xauth generate … untrusted timeout` (absolute xauth path, private temp file, refused without xauth, never upgraded to trusted); trusted cookie parsed from Xauthority (bounded parser, hostname/Wild/loopback matching); inbound gate refuses every server-opened channel on every hop except x11 on the target while the requesting shell lives (also fixes russh's accept-all defaults); setup packet checked (48 bytes max, constant-time cookie) before connecting to the local X server; Unix X socket peer uid check; per-channel caps 64 KiB pre-auth / 4 MiB after; 32 X connections per shell; 20-min untrusted window with one note; grant revoked and X connections cut when the shell ends. Tests: crates/ssh unit (DISPLAY, Xauthority, setup packet, gate, detection) + tests/x11.rs against the in-process server and a fake X server (cookie swap both byte orders, wrong cookies never reach the X server, 7 refused channel types, shell-end revocation, refused x11-req, missing xauth, 200-connection churn) + connect.rs argv/ControlPath tests. 2026-11-30 CI end to end (Linux, ci.yml step \"X11 forwarding end to end\", scripts/ci/x11-e2e-setup.sh): real OpenSSH sshd (X11Forwarding, xauth) + real Xvfb with cookie access control; the built-in engine and the exact system-OpenSSH argv each run xdpyinfo remotely: both modes reach the Xvfb screen, untrusted hides XTEST (SECURITY enforced on Xvfb), trusted shows it. Flood tests: unauthenticated floods never reach the X server, the channel cap holds, an authenticated channel to a stalled X server is cut at its byte cap. Not verified: XQuartz, Xorg/XWayland desktops, VcXsrv, X410, WSLg; SECURITY enforcement on those; macOS and Windows clients; the system engine on Windows; an X server that resets when its last client leaves (bare Xvfb without -noreset) drops untrusted cookies; the pane note/editor on screen."
+acceptance = '''
+1. xclock/xeyes/xterm open through forwarding with both engines on macOS (XQuartz) and Linux (Xvfb in CI); untrusted is the default and a SECURITY-restricted request (e.g. XTEST or a root-window grab) fails untrusted and works trusted. [macos, linux]
+2. Untrusted never silently becomes trusted: without xauth X11 is not forwarded and the pane says why. [all]
+3. X auth is never disabled: the server only ever sees a random fake cookie; an X connection without it never reaches the local X server; the real cookie comes from Xauthority or xauth. [all]
+4. Server-opened channels that were not requested (x11 included) are refused on every hop; X11 channels end with the shell that requested them. [all]
+5. No local X server: the session connects and the pane shows one line with the reason. [all]
+Regression requirements: REG-061
+'''
 
 [[feature]]
 id = "VAULT-001"
@@ -1601,10 +1610,15 @@ id = "PROTO-005"
 name = "X11 server detection and status (XQuartz, WSLg, VcXsrv, native)"
 area = "protocols"
 tier = "P2"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.2"
+notes = "2026-11-30: myxterm_ssh::x11::detect: pure classify() over env (DISPLAY, WAYLAND_DISPLAY, WSL_DISTRO_NAME), /opt/X11, /mnt/wslg, socket existence (stat only inside the X socket folders, X11_R1 S11) and a 300 ms localhost TCP probe (Windows, never on the UI thread). Reports XQuartz (launchd socket, starts on first use), Xorg, XWayland, WSLg (only inside WSL), Windows server on localhost:6000+n, remote (unencrypted) display, or a reason. Shown as the X11 note/line of SSH panes. Unit tests per OS. Not yet: a status in Settings or the status bar, verification on real X servers."
+acceptance = '''
+1. Detects XQuartz (installed / running / socket-activated), Xorg, XWayland, WSLg (inside WSL) and a Windows X server on localhost:6000+n, each with a one-line status; no X server gives an actionable reason. [all]
+2. Detection never blocks the UI thread on the network or a network file system. [all]
+'''
 
 [[feature]]
 id = "PROTO-006"

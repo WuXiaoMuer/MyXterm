@@ -9,6 +9,7 @@ use crate::config::{AgentSource, ConnectConfig, HopConfig};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
 use crate::proxy::{self, Proxy};
+use crate::x11::InboundGate;
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
 use russh::keys::agent::client::{AgentClient, AgentStream};
@@ -180,6 +181,8 @@ pub(crate) struct ClientHandler {
     closed: ClosedTx,
     /// This hop's session task has ended (set when russh drops the handler).
     ended: watch::Sender<bool>,
+    /// The target hop's inbound-channel gate (X11 grants). Jump hops have none and refuse every server-opened channel.
+    inbound: Option<Arc<InboundGate>>,
 }
 
 impl ClientHandler {
@@ -198,8 +201,121 @@ impl Drop for ClientHandler {
     }
 }
 
+/// Server-opened channels are refused unless we asked for them (X11_R1 M2). russh's defaults accept them all.
+fn refuse(reply: client::ChannelOpenHandle) -> impl Future<Output = ()> + Send {
+    reply.reject(russh::ChannelOpenFailure::AdministrativelyProhibited)
+}
+
 impl client::Handler for ClientHandler {
     type Error = russh::Error;
+
+    // Every server-initiated channel: never an error (that would end the transport), never a wait (X11_R1 M3).
+
+    async fn server_channel_open_x11(
+        &mut self,
+        channel: russh::Channel<client::Msg>,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        match self.inbound.as_ref().map(|g| g.admit_x11()) {
+            Some(Ok(grant)) => {
+                reply.accept().await;
+                grant.spawn(channel);
+            }
+            Some(Err(_)) | None => refuse(reply).await,
+        }
+        Ok(())
+    }
+
+    async fn server_channel_open_session(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_direct_tcpip(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _host_to_connect: &str,
+        _port_to_connect: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _connected_address: &str,
+        _connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_direct_streamlocal(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _socket_path: &str,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_forwarded_streamlocal(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _socket_path: &str,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_agent_forward(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn should_accept_unknown_server_channel(
+        &mut self,
+        _id: russh::ChannelId,
+        _channel_type: &str,
+    ) -> bool {
+        false
+    }
+
+    async fn server_channel_open_unknown(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
 
     async fn auth_banner(
         &mut self,
@@ -461,6 +577,7 @@ pub(crate) async fn connect_chain(
     broker: Arc<dyn DynBroker>,
     rt: &Runtime,
     closed: ClosedTx,
+    gate: Arc<InboundGate>,
 ) -> Result<Vec<ConnectedHop>> {
     cfg.validate().map_err(Error::Config)?;
     let hops: Vec<&HopConfig> = cfg.hops().collect();
@@ -500,6 +617,7 @@ pub(crate) async fn connect_chain(
             rt,
             cancelled: cancel_rx.clone(),
             closed: closed.clone(),
+            gate: (i + 1 == count).then(|| gate.clone()),
         };
         let prev = done.last().map(|c| &c.handle);
         match connect_hop(ctx, prev).await {
@@ -530,6 +648,7 @@ struct HopCtx<'a> {
     rt: &'a Runtime,
     cancelled: watch::Receiver<bool>,
     closed: ClosedTx,
+    gate: Option<Arc<InboundGate>>,
 }
 
 async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<ConnectedHop> {
@@ -542,6 +661,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         rt,
         cancelled,
         closed,
+        gate: inbound,
     } = ctx;
     let gate = PromptGate::new();
     let shared = Arc::new(Mutex::new(HopShared::default()));
@@ -555,6 +675,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         cancelled,
         closed,
         ended: ended_tx,
+        inbound,
     };
     let rcfg = russh_config(cfg, &known.known_algorithms(&hop_cfg.host, hop_cfg.port));
     let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));

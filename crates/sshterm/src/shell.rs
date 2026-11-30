@@ -4,11 +4,12 @@
 //! that wakes a pending read and drops the connection, whose `Drop` disconnects every hop on the runtime.
 
 use crate::Target;
-use crate::broker::{Step, UiBroker};
+use crate::broker::{NoteLevel, Step, UiBroker};
 use crate::files::EngineLink;
 use bytes::Bytes;
 use myxterm_ssh::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelWriter, Connection, HopLabel, Pty,
+    X11Forwarding, X11Mode, X11Outcome, X11Status,
 };
 use myxterm_terminal::{Size, Stream, StreamControl, StreamSpec};
 use std::io::{self, ErrorKind, Read, Write};
@@ -34,6 +35,7 @@ pub fn stream_spec_linked(
     let config = target.connect_config();
     let label = target.label();
     let term = target.term.clone();
+    let x11 = target.x11;
     let hop_count = target.jumps.len() + 1;
     let target_label = HopLabel {
         index: hop_count - 1,
@@ -48,6 +50,8 @@ pub fn stream_spec_linked(
             // Whatever ends this closure early (error, cancel) ends the link too; `Ctl` takes over once connected.
             let guard = EndOnDrop(Some(link.clone()));
             let rt = crate::runtime()?;
+            // Detection on this (the session's reader) thread: it may probe localhost:6000 on Windows.
+            let x11 = x11.map(|mode| x11_forwarding(mode, &broker));
             let b = broker.clone();
             let opened = rt.block_on(async move {
                 let conn = tokio::select! {
@@ -64,7 +68,7 @@ pub fn stream_spec_linked(
                 b.progress(target_label, Step::OpeningShell);
                 let pty = Pty::new(term, u32::from(initial.0), u32::from(initial.1));
                 let shell = tokio::select! {
-                    r = conn.open_shell(pty) => r,
+                    r = open_shell(&conn, pty, x11, &b) => r,
                     () = b.pane_closed() => return Err(io::Error::new(ErrorKind::Interrupted, "cancelled: the tab was closed")),
                 };
                 match shell {
@@ -110,6 +114,52 @@ pub fn stream_spec_linked(
                 banner: Some(banner),
             })
         }),
+    }
+}
+
+/// What X11 forwarding will use, or why it can't (reported as a note; the session connects anyway).
+fn x11_forwarding(mode: X11Mode, broker: &Arc<UiBroker>) -> Result<X11Forwarding, String> {
+    match myxterm_ssh::x11::detect::detect(true) {
+        X11Status::Available { display, .. } => {
+            let mut f = X11Forwarding::new(mode, display);
+            let weak = Arc::downgrade(broker);
+            f.notify = Some(Arc::new(move |text| {
+                if let Some(b) = weak.upgrade() {
+                    b.note(NoteLevel::Warn, text);
+                }
+            }));
+            Ok(f)
+        }
+        X11Status::Unavailable { reason } => Err(reason),
+    }
+}
+
+/// Opens the shell, with X11 forwarding when the session asks for it. X11 problems become a note, never a failure.
+async fn open_shell(
+    conn: &Connection,
+    pty: Pty,
+    x11: Option<Result<X11Forwarding, String>>,
+    b: &UiBroker,
+) -> myxterm_ssh::Result<myxterm_ssh::Shell> {
+    match x11 {
+        None => conn.open_shell(pty).await,
+        Some(Err(why)) => {
+            b.note(NoteLevel::Warn, X11Outcome::Unavailable(why).line());
+            conn.open_shell(pty).await
+        }
+        Some(Ok(f)) => {
+            let (shell, outcome) = conn.open_shell_x11(pty, &f).await?;
+            let level = match &outcome {
+                X11Outcome::Active {
+                    cookie: true,
+                    remote_display: false,
+                    ..
+                } => NoteLevel::Info,
+                _ => NoteLevel::Warn,
+            };
+            b.note(level, outcome.line());
+            Ok(shell)
+        }
     }
 }
 
