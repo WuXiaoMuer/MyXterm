@@ -59,6 +59,17 @@ submits; the project builds the package.
    built per connection (`connect.rs`, `proxy_option`) and never stored in a file. A `ssh.exe` started by the packaged
    app runs in the package context (children inherit it); if children are ever started outside it (breakaway), re-run
    that check.
+5a. **Registry: write virtualization off too** (review MSIX_STORE R1 S-gate 1). MyXterm itself writes no registry
+   keys, but its children do: a shell in a tab, and whatever the user runs in it, inherit the package context. With
+   registry write virtualization on, their `HKCU` writes could land in the package's private hive, invisible to the
+   rest of the system and deleted on uninstall: a silent wrong result for an administrator's terminal. CI measured it
+   (run 46329063722, manifest without the registry setting): `reg.exe` started by the packaged app wrote
+   `HKCU\Software\MyXtermSelfCheck` and the key **was** visible from outside the package. Why it was not virtualized
+   there (the restricted capability, the Server SKU, or a rule for new keys) is not documented anywhere we found, so
+   the manifest now says `desktop6:RegistryWriteVirtualization disabled` explicitly (same restricted capability, no new
+   request) instead of relying on it, and CI asserts the key is visible outside and survives uninstall. The other
+   option, starting tab processes outside the package (breakaway), needs `unsafe` in the PTY spawn path and would move
+   `ssh.exe` out of the package context (the `ProxyCommand` check would need re-running); not taken.
 6. **Saved passwords** stay in Windows Credential Manager, unchanged: a packaged full-trust process uses the same
    per-user store (checked in CI from inside the package, and that uninstalling keeps the entry).
 7. **Identity values** (`Name`, `Publisher`, `PublisherDisplayName`) live in `packaging/msix/store-identity.json`; the
@@ -96,8 +107,8 @@ submits; the project builds the package.
   requires the checker to be absent; the Store does not. Rejected: one binary, run-time identity from the OS.
 - **Keep MSIX virtualization on**: no restricted capability to justify in certification, but data in a private,
   uninstall-deleted folder that other installs of MyXterm can't see. Rejected (data integrity first). If certification
-  refuses `unvirtualizedResources`, the fallback is to drop it, and to warn in the app that the Store copy's data is
-  removed on uninstall, before any user relies on it.
+  refuses `unvirtualizedResources`, the fallback is to drop it; that is not just a warning in the app: the Store copy's
+  data would then silently diverge from an MSI copy's on the first write, which needs its own design first (open).
 - **Detect the Store build by path** only: simple, but a path is not an identity, and a substring match ("any folder
   named WindowsApps") mislabels an ordinary zip and silently stops its updates. Kept only as the anchored fallback in
   the one predicate.

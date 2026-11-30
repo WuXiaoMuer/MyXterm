@@ -4,9 +4,11 @@
   (identity from packaging/msix/store-identity.json, version from the release tag) and packs it with makeappx.
   - Windows.Desktop only, full trust (runFullTrust): MyXterm is an ordinary Win32 program (ConPTY shells, OpenSSH,
     serial ports, helper processes), not a sandboxed app.
-  - File-system write virtualization is OFF (unvirtualizedResources + desktop6:FileSystemWriteVirtualization), so
-    %APPDATA%\MyXterm is the real per-user folder: the same one the MSI and zip builds use, kept on uninstall
-    (docs/user/DATA_LOCATIONS.md). This needs Windows 10 2004 (build 19041), hence MinVersion.
+  - File-system and registry write virtualization are OFF for the whole package (unvirtualizedResources +
+    desktop6:FileSystemWriteVirtualization / RegistryWriteVirtualization): %APPDATA%\MyXterm is the real per-user folder
+    (the same one the MSI and zip builds use, kept on uninstall, docs/user/DATA_LOCATIONS.md), and what the user's
+    shells in MyXterm tabs write to HKCU goes to the real registry. This needs Windows 10 2004 (build 19041), hence
+    MinVersion.
   - Never carries the portable marker (MyXterm.portable); the app ignores one inside a package anyway.
   - `myxterm` on the command line through the app execution alias.
 -->
@@ -31,6 +33,7 @@
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Remote infrastructure workstation: terminals, SSH, SFTP and tunnels. Free and open source forever. No accounts. No telemetry.</Description>
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
 
   <Dependencies>

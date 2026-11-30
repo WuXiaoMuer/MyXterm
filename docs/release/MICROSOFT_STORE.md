@@ -71,13 +71,15 @@ Everything below is the owner's (an account in your name, a submission under you
 
 **unvirtualizedResources**
 
-> MyXterm keeps the user's saved sessions, settings and logs in %APPDATA%\MyXterm, the same folder that the MSI and
-> portable versions of MyXterm use. With file-system write virtualization the Store version would write them to a
-> package-private copy instead: other installs of MyXterm and the user's backup tools could not see them, and they
-> would be deleted when the app is uninstalled or reinstalled. Users of a terminal manager often keep hundreds of
-> saved sessions; losing them on a reinstall is a data-loss bug. The capability is used only to turn off
-> FileSystemWriteVirtualization for the app's own folders (%APPDATA%\MyXterm and %LOCALAPPDATA%\MyXterm). Registry
-> virtualization is left on; the app writes no registry keys.
+> MyXterm is a terminal: the user's own shells (PowerShell, cmd, WSL) and the tools they run inside it are child
+> processes of the app. The package turns off file-system and registry write virtualization
+> (FileSystemWriteVirtualization and RegistryWriteVirtualization disabled, for the whole package) so that:
+> (1) MyXterm's saved sessions, settings and logs stay in %APPDATA%\MyXterm, the same folder the MSI and portable
+> versions of MyXterm use, instead of a package-private copy that other installs and backup tools can't see and that
+> Windows deletes on uninstall or reinstall (users keep hundreds of saved sessions; losing them is a data-loss bug);
+> (2) what administrators do in a MyXterm terminal (create files in their profile, change HKCU settings, run
+> installers and tools) has the same effect as in any other terminal, instead of silently going into the package's
+> private copy. MyXterm itself writes no registry keys.
 
 ### Screenshots (1366×768 or larger, PNG; at least one, up to ten)
 
@@ -119,23 +121,27 @@ package (all files, logos, `resources.pri`, no portable marker, unsigned). Then,
 certificate with the manifest's Publisher, created in the job, trusted only on that runner, deleted afterwards; neither
 the certificate nor the signed copy is uploaded):
 
+0. The script refuses to run off GitHub Actions (unless `-ThrowawayMachine`) or where MyXterm data, the test registry
+   key or the package already exists, because it deletes MyXterm's data folders at the end.
 1. `Add-AppxPackage`; version, publisher, x64, not development mode, installed under `WindowsApps`, capabilities
    `runFullTrust` and `unvirtualizedResources`, files present, no portable marker.
-2. Through the app execution alias: `--version`; `--paths` (installed mode, the package's full name, config
-   `%APPDATA%\MyXterm`, cache `%LOCALAPPDATA%\MyXterm`, exe inside the package folder).
-3. `--self-check --keep` inside the package: exe is the package's own file; it is a valid OpenSSH `ProxyCommand`
-   program; the app relaunches itself (`--version`) and through `--proxy-exec`; the RDP helper starts; config and cache
-   folders written and read back; a Credential Manager entry stored and read back.
+2. Through the app execution alias: `--version`; `--paths` (installed mode, the package's full name, `store: yes`,
+   config `%APPDATA%\MyXterm`, cache `%LOCALAPPDATA%\MyXterm`, exe inside the package folder).
+3. `--self-check --keep --registry-probe` inside the package: exe is the package's own file; it is a valid OpenSSH
+   `ProxyCommand` program; the app relaunches itself (`--version`) and through `--proxy-exec`; the RDP helper starts;
+   config and cache folders written and read back; a Credential Manager entry stored and read back; `reg.exe` started
+   by the app (as a shell in a tab would be) writes `HKCU\Software\MyXtermSelfCheck`.
 4. From outside the package: the test files are in the real `%APPDATA%\MyXterm` and `%LOCALAPPDATA%\MyXterm` and **not**
-   in `%LOCALAPPDATA%\Packages\<family>\LocalCache`; the credential is visible; `myxterm.exe` in the package folder
-   starts when run directly by its full path (what a system OpenSSH `ProxyCommand` does). The RDP helper is also
+   in `%LOCALAPPDATA%\Packages\<family>\LocalCache`; the credential and the HKCU key are visible; `myxterm.exe` in the
+   package folder starts when run directly by its full path (what a system OpenSSH `ProxyCommand` does), and
+   `--paths` started that way says `store: yes` (on the runner it also had the package identity). The RDP helper is also
    tried that way, informationally: Windows refused it on the runner ("Access is denied": only the package's declared
    app executable may be started from outside the package). Nothing needs that; the app starts the helper from inside
    the package (step 3).
 5. Informational only: a Start-menu launch; whether a `myxterm` process is running 15 s later (a headless runner may
    have no usable GPU, so a miss is a warning, not a failure).
-6. `Remove-AppxPackage`: package and alias gone; a user-data fixture, the files the app wrote and both Credential
-   Manager entries are still there.
+6. `Remove-AppxPackage`: package and alias gone; a user-data fixture, the files the app wrote, the HKCU key and both
+   Credential Manager entries are still there.
 
 Not checked by CI: Store certification (only Microsoft runs it), installing from the Store, Store updates of a running
 MyXterm (whether the Store waits for the app to close or closes it over live sessions), Windows 10/11 desktop editions

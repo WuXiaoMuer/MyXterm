@@ -29,6 +29,9 @@ The Store version uses exactly the Windows folders in the table above: the real 
   MyXterm's is kept there. The release workflow checks this on every build: a test file written by the installed
   package appears in the real folders, not in `LocalCache`, and stays after uninstall.
 - Saved passwords: Windows Credential Manager, as for every Windows build (`org.myxterm.MyXterm/…` entries).
+  Uninstalling keeps them too.
+- What you do in a MyXterm terminal (files in your profile, `HKCU` registry settings, tools you install) goes to the
+  real places, as in any other terminal: the package turns Windows' private redirection off for the registry too.
 - Portable mode does not exist in the Store version: a `MyXterm.portable` file is ignored.
 - `myxterm --paths` in a terminal prints the folders and `package: <the Store package name>`.
 
