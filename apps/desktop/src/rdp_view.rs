@@ -1003,7 +1003,10 @@ impl RdpView {
         let Phase::TlsConsent { source, nonce, .. } = self.phase else {
             return;
         };
-        if let Some(path) = host_security_path() {
+        // The record means "this host may get the password over TLS" (RDP_LAND_R1 L-1): only signing in with the
+        // password writes it. The server's own sign-in screen is for this connection only, and the card shows again
+        // next time (on a downgrade card the host stays `nla`).
+        if send && let Some(path) = host_security_path() {
             let saved =
                 HostSecurity::open(&path).and_then(|mut h| h.accept_tls(&self.host, self.port));
             if let Err(e) = saved {
@@ -1184,6 +1187,20 @@ impl RdpView {
     /// Ends the connection (strip button, tab menu Disconnect); the ended card offers Reconnect.
     pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.release_keyboard(cx);
+        if !matches!(self.phase, Phase::Connected) && self.client.is_some() {
+            // Still connecting (TCP, TLS, CredSSP, capabilities, a handover, or a card waiting for an answer): the
+            // helper reads commands only at a few points of the connection sequence, so a Disconnect would be heard
+            // after the sign-in finished. Stop now, as the card's Cancel does (RDP_LAND_R1 L-2).
+            self.pending_remember = None;
+            self.end_attempt();
+            self.phase = Phase::Ended {
+                text: "Disconnected.".into(),
+                error: false,
+                summary: None,
+            };
+            cx.notify();
+            return;
+        }
         if let Some(cl) = &self.client {
             cl.disconnect();
         }
