@@ -19,6 +19,7 @@ mod file_list;
 mod files_auto;
 mod files_panel;
 mod keys;
+mod keys_view;
 mod nettools_view;
 mod palette;
 mod platform;
@@ -95,6 +96,7 @@ actions!(
         OpenTunnels,
         SendBreak,
         OpenNetTools,
+        OpenSshKeys,
         RunOnHosts,
         OpenCommander,
         FocusNextControl,

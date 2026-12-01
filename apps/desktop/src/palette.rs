@@ -374,6 +374,14 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenCredentials
         ),
+        c!(
+            "a-keys",
+            "Tools",
+            "lock",
+            "SSH keys and known hosts",
+            "",
+            OpenSshKeys
+        ),
         c!("a-tunnels", "Tools", "link", "Tunnels", "", OpenTunnels),
         c!(
             "a-nettools",
@@ -1046,6 +1054,7 @@ mod tests {
         let ids: Vec<&str> = commands().iter().map(|c| c.id).collect();
         for id in [
             "a-creds",
+            "a-keys",
             "a-tunnels",
             "a-nettools",
             "a-commander",

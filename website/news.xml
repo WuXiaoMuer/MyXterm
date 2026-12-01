@@ -5,9 +5,57 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-11-30T00:00:00Z</updated>
+  <updated>2026-11-30T20:41:53Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>X11 forwarding, an SSH keys tab, and downloads that start on a clean system</title>
+    <id>tag:myxterm.org,2026-11-30:news/x11-forwarding-and-ssh-keys</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/x11-forwarding-and-ssh-keys"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>X11 forwarding in both SSH engines, an SSH keys tab that generates and deploys keys, a preview after every merge, and Windows and macOS download fixes.</summary>
+    <content type="html">&lt;p&gt;All of this landed in main on 30 November 2026. New features are first slices, marked partial. X11 forwarding, the SSH keys tab and the SFTP fixes go into the next preview build; the other fixes are already in the &lt;a href=&quot;https://myxterm.org/download&quot;&gt;preview build&lt;/a&gt; of 30 November.&lt;/p&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;h3 id=&quot;x11-forwarding&quot;&gt;X11 forwarding&lt;/h3&gt;
+&lt;p&gt;A session&#x27;s Advanced settings have &lt;strong&gt;X11 forwarding&lt;/strong&gt; and, under it, &lt;strong&gt;Trusted X11&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Untrusted is the default: remote X programs are limited by the X SECURITY extension, and never quietly made trusted.&lt;/li&gt;
+&lt;li&gt;Both SSH engines support it. The built-in engine checks a random cookie on every X connection before anything reaches your X server.&lt;/li&gt;
+&lt;li&gt;MyXterm finds your X server (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Without one the pane says why.&lt;/li&gt;
+&lt;li&gt;Making a PROD session trusted asks for a second Save.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Checked by hand from macOS with XQuartz to an Ubuntu server, and in CI with both engines against a real OpenSSH server and Xvfb. &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md&quot;&gt;Details&lt;/a&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;ssh-keys-and-known-hosts&quot;&gt;SSH keys and known hosts&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → SSH keys and known hosts&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/51&quot;&gt;#51&lt;/a&gt;):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Keys&lt;/strong&gt; in &lt;code&gt;~/.ssh&lt;/code&gt; with type, fingerprints, certificate expiry and problems, such as a &lt;code&gt;.pub&lt;/code&gt; that doesn&#x27;t match its private key. The private key is never shown or copied.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Generate&lt;/strong&gt; Ed25519, ECDSA or RSA keys. Existing files are never overwritten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Agent&lt;/strong&gt;: the keys your ssh-agent or Pageant holds.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Known hosts&lt;/strong&gt;: filter and remove entries. You confirm by typing the end of the fingerprint; every other line stays as it was.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deploy…&lt;/strong&gt; adds a public key to a host&#x27;s &lt;code&gt;authorized_keys&lt;/code&gt; over an open SSH tab, with no second sign-in (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/52&quot;&gt;#52&lt;/a&gt;). The card shows the account and host key first; the file is never rewritten. Built-in engine tabs only.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;builds-and-the-project&quot;&gt;Builds and the project&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Every merge to main now publishes an unsigned preview, only when all eight packages pass their checks (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/56&quot;&gt;#56&lt;/a&gt;). The app&#x27;s updater never offers previews.&lt;/li&gt;
+&lt;li&gt;The name MyXterm is reserved in the Microsoft Store and the Store package is built (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/44&quot;&gt;#44&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/45&quot;&gt;#45&lt;/a&gt;). It is not submitted yet.&lt;/li&gt;
+&lt;li&gt;User research added 10 items to the feature list (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/47&quot;&gt;#47&lt;/a&gt;), and the docs pages were refreshed (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/49&quot;&gt;#49&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Windows downloads didn&#x27;t start on a clean Windows&lt;/strong&gt; (&quot;VCRUNTIME140.dll was not found&quot;). The C runtime is static again, and the build checks it (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/48&quot;&gt;#48&lt;/a&gt;). Checked on Windows Server 2022 with &lt;code&gt;--self-check&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;macOS downloads were reported as &quot;damaged&quot;.&lt;/strong&gt; The whole app is now signed ad hoc, so macOS shows its usual &quot;can&#x27;t be verified&quot; prompt instead (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/54&quot;&gt;#54&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Dictation and synthetic typing in RDP tabs&lt;/strong&gt; reached Windows consoles as a few stray letters. Checked live against Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/46&quot;&gt;#46&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SFTP on slow links&lt;/strong&gt; no longer fails with &quot;Timeout&quot; mid-transfer, and Cancel works on a stalled link. Uploads at an emulated 50 ms went from 6.4 to 22.3 MiB/s (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/55&quot;&gt;#55&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The built-in SSH engine refuses channels the server opens unless MyXterm asked for them (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The Files panel&#x27;s &quot;..&quot; row, aligned columns and wrapping start-page text reached a download only in the 30 November preview (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/80e4ddb&quot;&gt;80e4ddb&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/ef9d779&quot;&gt;ef9d779&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;A flaky CI test (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/59&quot;&gt;#59&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;In review:&lt;/strong&gt; terminal links, a tab menu, logging settings, ZMODEM and remembered passwords.&lt;/p&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;p&gt;Windows 10 and 11 desktops (only Windows Server), and the Linux packages by hand. SFTP over a real WAN link or from Windows. X11 from Windows or Linux clients. The SSH keys tab on Windows and on screen. Deploy against network devices. The macOS prompt on screen. Microsoft&#x27;s Store certification.&lt;/p&gt;
+&lt;p&gt;Tried it? Tell us what worked in an &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>The Hosts page and the sessions tree</title>
     <id>tag:myxterm.org,2026-11-30:news/hosts-page-and-sessions-tree</id>
@@ -163,11 +211,18 @@
   <!-- news:end -->
   <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
   <entry>
+    <title>MyXterm devlog, 2026-11-30</title>
+    <id>tag:myxterm.org,2026-11-30:devlog</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-30"/>
+    <updated>2026-11-30T20:41:53Z</updated>
+    <summary>X11 forwarding in both SSH engines, untrusted by default; an SSH keys tab with key generation, the agent&#x27;s keys, known hosts and deploying a public key to a host; a preview build after every merge; Windows downloads that start on a clean system and macOS downloads that are no longer called damaged; dictation and synthetic typing that reach Windows consoles in RDP tabs; SFTP transfers that no longer time out on slow links. (27 commits)</summary>
+  </entry>
+  <entry>
     <title>MyXterm devlog, 2026-11-29</title>
     <id>tag:myxterm.org,2026-11-29:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-11-29"/>
-    <updated>2026-11-29T19:47:49Z</updated>
-    <summary>28 commits landed on 2026-11-29. (28 commits)</summary>
+    <updated>2026-11-29T21:40:21Z</updated>
+    <summary>SSH through SOCKS5, HTTP CONNECT and proxy commands, one command on many hosts with a preview and a canary host, SCP for devices without SFTP, guarded OSC 52 clipboard writes and clickable web addresses, post-quantum key exchange first in the built-in engine, a fix for invisible white text in High contrast, the Microsoft Store package, and the public roadmap page. (32 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-11-28</title>

@@ -131,6 +131,8 @@ pub struct SessionEditor {
     _scan: Option<Task<()>>,
     compression: bool,
     x11: bool,
+    /// Trusted X11 forwarding (only with `x11`).
+    x11_trusted: bool,
     agent: bool,
     /// Which SSH implementation opens the terminal (ADR-0004).
     engine: Engine,
@@ -159,10 +161,13 @@ impl Focusable for SessionEditor {
 }
 
 /// One line under the engine checkbox: what the choice means.
+/// Under the X11 options (SSH-018).
+const X11_HINT: &str = "Untrusted (the default) limits what remote X programs can see and needs the xauth program; some programs only work trusted. Needs a local X server: XQuartz on macOS, VcXsrv or X410 on Windows.";
+
 fn engine_hint(e: Engine) -> &'static str {
     match e {
         Engine::Builtin => {
-            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no X11, agent forwarding or remote command yet."
+            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no agent forwarding or remote command yet."
         }
         Engine::System if cfg!(windows) => {
             "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
@@ -276,6 +281,17 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
     }
     if new.ssh.agent_forwarding && !old.ssh.agent_forwarding {
         out.push("agent forwarding: off → on".into());
+    }
+    // Trusted X11 gives the host full access to this display (UI_SPEC §5: widening access on PROD is confirmed).
+    let x11 = |e: &Entry| match e.ssh.x11_mode() {
+        myxterm_sessions::X11Forward::Off => "off",
+        myxterm_sessions::X11Forward::Untrusted => "untrusted",
+        myxterm_sessions::X11Forward::Trusted => "trusted",
+    };
+    if new.ssh.x11_mode() == myxterm_sessions::X11Forward::Trusted
+        && old.ssh.x11_mode() != new.ssh.x11_mode()
+    {
+        out.push(format!("X11 forwarding: {} → trusted", x11(old)));
     }
     out
 }
@@ -470,6 +486,7 @@ impl SessionEditor {
             _scan: None,
             compression: base.ssh.compression,
             x11: base.ssh.x11,
+            x11_trusted: base.ssh.x11_trusted,
             agent: base.ssh.agent_forwarding,
             engine: base.ssh.engine,
             favorite: base.favorite,
@@ -718,6 +735,7 @@ impl SessionEditor {
                 e.jump = none_if_empty(self.text(&self.jump, cx));
                 e.ssh.compression = self.compression;
                 e.ssh.x11 = self.x11;
+                e.ssh.x11_trusted = self.x11 && self.x11_trusted;
                 e.ssh.agent_forwarding = self.agent;
                 e.ssh.engine = self.engine;
                 e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
@@ -1186,6 +1204,28 @@ impl SessionEditor {
                             cx,
                         )),
                 )
+                .when(self.x11, |d| {
+                    d.child(
+                        div()
+                            .pl(px(162.0))
+                            .flex()
+                            .flex_col()
+                            .child(Self::checkbox(
+                                "o-x11-trusted",
+                                self.x11_trusted,
+                                "Trusted X11",
+                                Some("remote X programs get full access to your display: other windows, keystrokes, screen"),
+                                |t| t.x11_trusted = !t.x11_trusted,
+                                cx,
+                            ))
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(X11_HINT),
+                            ),
+                    )
+                })
                 .child(
                     div()
                         .pl(px(162.0))
@@ -2569,6 +2609,17 @@ mod tests {
         let r = risky_changes(&old, &new, false);
         assert_eq!(r.len(), 3, "{r:?}");
         assert!(r[0].starts_with("host: 192.0.2.1 → 192.0.2.2"));
+        let mut x = old.clone();
+        x.ssh.x11 = true;
+        assert!(
+            risky_changes(&old, &x, false).is_empty(),
+            "untrusted X11 isn't a widening worth a second Save"
+        );
+        x.ssh.x11_trusted = true;
+        assert_eq!(
+            risky_changes(&old, &x, false),
+            vec!["X11 forwarding: off → trusted".to_string()]
+        );
         assert!(
             risky_changes(&old, &new, true).is_empty(),
             "new sessions have nothing to diff"

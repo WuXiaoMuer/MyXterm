@@ -196,8 +196,13 @@ impl SerialOptions {
 pub struct SshOptions {
     #[serde(default, skip_serializing_if = "is_false")]
     pub compression: bool,
+    /// X11 forwarding (SSH-018). Untrusted unless `x11_trusted` is set too: see [`SshOptions::x11_mode`].
     #[serde(default, skip_serializing_if = "is_false")]
     pub x11: bool,
+    /// Trusted X11 forwarding: remote X clients get full access to the local display. Written only when set, so
+    /// files with untrusted or no forwarding stay readable by earlier versions.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub x11_trusted: bool,
     /// Agent forwarding (`ForwardAgent`): off by default, shown with a warning in the editor.
     #[serde(default, skip_serializing_if = "is_false")]
     pub agent_forwarding: bool,
@@ -355,9 +360,32 @@ impl Default for Engine {
     }
 }
 
+/// X11 forwarding of a session, from [`SshOptions::x11`] and [`SshOptions::x11_trusted`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum X11Forward {
+    Off,
+    /// Remote clients are restricted by the X SECURITY extension (OpenSSH `ForwardX11Trusted no`). The default.
+    Untrusted,
+    Trusted,
+}
+
 impl SshOptions {
     pub fn is_default(&self) -> bool {
         *self == SshOptions::default()
+    }
+
+    /// The X11 forwarding mode both engines use. `x11_trusted` without `x11` is Off (X11_R1 S9).
+    pub fn x11_mode(&self) -> X11Forward {
+        match (self.x11, self.x11_trusted) {
+            (false, _) => X11Forward::Off,
+            (true, false) => X11Forward::Untrusted,
+            (true, true) => X11Forward::Trusted,
+        }
+    }
+
+    pub fn set_x11_mode(&mut self, m: X11Forward) {
+        self.x11 = m != X11Forward::Off;
+        self.x11_trusted = m == X11Forward::Trusted;
     }
 
     /// The proxy settings, validated (SSH-010).
@@ -1485,6 +1513,30 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("sessions.toml")
+    }
+
+    #[test]
+    fn x11_modes_load_old_files_and_write_minimal_keys() {
+        // Old files: `x11 = true` is untrusted forwarding.
+        let o: SshOptions = toml::from_str("x11 = true").expect("parse");
+        assert_eq!(o.x11_mode(), X11Forward::Untrusted);
+        assert_eq!(SshOptions::default().x11_mode(), X11Forward::Off);
+        let o: SshOptions = toml::from_str("x11_trusted = true").expect("parse");
+        assert_eq!(o.x11_mode(), X11Forward::Off, "trusted without x11 is off");
+        let mut o = SshOptions::default();
+        o.set_x11_mode(X11Forward::Untrusted);
+        let text = toml::to_string(&o).unwrap();
+        assert!(
+            text.contains("x11 = true") && !text.contains("x11_trusted"),
+            "{text}"
+        );
+        o.set_x11_mode(X11Forward::Trusted);
+        let text = toml::to_string(&o).unwrap();
+        assert!(text.contains("x11_trusted = true"), "{text}");
+        let back: SshOptions = toml::from_str(&text).unwrap();
+        assert_eq!(back.x11_mode(), X11Forward::Trusted);
+        o.set_x11_mode(X11Forward::Off);
+        assert!(o.is_default());
     }
 
     #[test]

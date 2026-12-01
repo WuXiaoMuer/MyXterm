@@ -70,7 +70,8 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 | `@cert-authority` host certificates | refused for now | yes |
 | Legacy algorithms | off; first per-hop switch (`rsa_sha1_user_sig`) exists, the rest of SSH-015 not yet | per `~/.ssh/config` |
 | ProxyCommand / SOCKS / HTTP proxies | not yet (SSH-010) | yes |
-| X11, agent forwarding, remote/dynamic forwards | not yet | yes |
+| X11 forwarding | yes (SSH-018: untrusted by default via `xauth`, trusted from Xauthority; fake cookie checked before anything reaches the X server; ends with its shell) | yes (`ForwardX11Trusted` set explicitly) |
+| Agent forwarding, remote/dynamic forwards | not yet | yes |
 
 ## Migration plan
 1. **Now (this ADR):** the engine crate with tests; nothing in the app uses it yet. `connect.rs` and `crates/files` are unchanged.
@@ -95,7 +96,7 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 
 ## Step 2, first increment: terminal tabs (2026-11-27)
 - **Opt-in per session** (`Entry.ssh.engine`): System stays the default on macOS/Linux, Builtin is the default on Windows
-  (no ControlMaster there). Sessions whose options the engine can't honour (X11, agent forwarding, remote command) are
+  (no ControlMaster there). Sessions whose options the engine can't honour (agent forwarding, remote command; X11 until SSH-018) are
   refused with the reason, never silently degraded; compression is reported as unused.
 - **Threads:** one process-wide tokio runtime with 2 workers (`myxterm_sshterm::runtime`) carries every built-in
   connection; each tab's connect runs on its terminal session's reader thread (`Session::spawn_stream`), which then

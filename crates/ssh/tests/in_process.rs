@@ -716,3 +716,85 @@ async fn negotiated_names_report_the_mac_actually_in_use() {
     assert_eq!(n.cipher, "aes256-ctr");
     assert!(n.mac.starts_with("hmac-sha2-"), "{n:?}");
 }
+
+/// SSH-111: deploying a public key over a real connection appends it once to `~/.ssh/authorized_keys` (HOME is a
+/// temporary folder; the server runs exec requests with the local /bin/sh) and reports the target hop's account.
+#[cfg(unix)]
+#[tokio::test]
+async fn deploy_public_key_appends_once() {
+    use myxterm_ssh::deploy::{DEPLOY_SCRIPT, DeployOutcome, deploy_public_key, deploy_target};
+    use myxterm_ssh::keys::{KeyGenRequest, KeyType, generate_key};
+    let home = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("pw".into()),
+            exec_shell: true,
+            exec_home: Some(home.path().to_path_buf()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    let conn = connect(cfg(&server, &kh), broker).await.unwrap();
+    assert_eq!(
+        deploy_target(&conn).unwrap(),
+        format!("{USER}@127.0.0.1:{}", server.port())
+    );
+
+    let keys = tempfile::tempdir().unwrap();
+    let info = generate_key(&KeyGenRequest {
+        key_type: KeyType::Ed25519,
+        dir: keys.path().to_path_buf(),
+        name: "id_ed25519".into(),
+        comment: "me@laptop".into(),
+        passphrase: None,
+    })
+    .unwrap()
+    .info;
+    let t = Duration::from_secs(10);
+    assert_eq!(
+        deploy_public_key(&conn, &info, t).await,
+        Ok(DeployOutcome::Added)
+    );
+    assert_eq!(
+        deploy_public_key(&conn, &info, t).await,
+        Ok(DeployOutcome::AlreadyPresent)
+    );
+    let text = std::fs::read_to_string(home.path().join(".ssh/authorized_keys")).unwrap();
+    assert_eq!(text, format!("{} me@laptop\n", info.openssh_public()));
+    // The command string is the constant script; the key travelled on stdin only.
+    assert_eq!(server.count(&format!("exec:sh -c '{DEPLOY_SCRIPT}'")), 2);
+    let blob = info.openssh_public().split(' ').nth(1).unwrap().to_string();
+    assert!(server.events().iter().all(|e| !e.contains(&blob)));
+}
+
+/// R3 M1: a host that does not run the script (here the canned exec reply, exit 7) is never reported as added.
+#[cfg(unix)]
+#[tokio::test]
+async fn deploy_on_a_host_without_the_script_is_an_error() {
+    use myxterm_ssh::deploy::deploy_public_key;
+    use myxterm_ssh::keys::{KeyGenRequest, KeyType, generate_key};
+    let server = password_server("pw");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let conn = connect(cfg(&server, &kh), ScriptBroker::new(vec![password("pw")]))
+        .await
+        .unwrap();
+    let keys = tempfile::tempdir().unwrap();
+    let info = generate_key(&KeyGenRequest {
+        key_type: KeyType::Ed25519,
+        dir: keys.path().to_path_buf(),
+        name: "k".into(),
+        comment: String::new(),
+        passphrase: None,
+    })
+    .unwrap()
+    .info;
+    let err = deploy_public_key(&conn, &info, Duration::from_secs(10))
+        .await
+        .unwrap_err();
+    assert!(err.contains("exit 7"), "{err}");
+}
