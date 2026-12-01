@@ -10,7 +10,8 @@ license.workspace = true
 [dependencies]
 # SIMD byte search for the OSC 7 fast path on the PTY hot path (already in the lockfile).
 memchr = "2"
-alacritty_terminal = "0.26"
+# Pinned (design review OSC8_OSC133_R1 S10): the PTY tap parses inside alacritty 0.26's pty_read (lease-only during read).
+alacritty_terminal = "=0.26.0"
 
 [target.'cfg(unix)'.dependencies]
 # The PTY tap that lets the OSC 7 watcher see output before the parser: its own crate, the only unsafe forwarding.

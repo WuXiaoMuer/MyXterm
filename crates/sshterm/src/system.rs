@@ -310,6 +310,7 @@ impl Core {
         let _ = self.tx.try_send(Request::Note(Note {
             level,
             text: text.into(),
+            action: None,
         }));
     }
 
@@ -676,6 +677,7 @@ fn ask_pane(tx: &mpsc::Sender<Request>, incoming: &Incoming, card: Card) -> Repl
             let _ = tx.try_send(Request::Note(Note {
                 level: NoteLevel::Info,
                 text: "ssh stopped waiting for the password.".into(),
+                action: None,
             }));
             return Reply::Answer(Answer::Cancel);
         }
@@ -755,9 +757,12 @@ mod tests {
     const PROMPT: &str = "ops@db1.lab's password: ";
 
     fn store(hosts: &[&str]) -> (Arc<Store>, String) {
+        // One directory per call: `cargo test` runs these tests as threads of one process (same pid).
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "myxterm-system-unit-{}-{}",
+            "myxterm-system-unit-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             hosts.join("_").replace('*', "x")
         ));
         let mut store = CredentialStore::load(dir.join("c.toml"), MemoryStore::new()).unwrap();

@@ -33,8 +33,8 @@ pub mod target;
 
 pub use broker::{
     Ask, Card, Connected, CredentialPlan, Failure, HardStop, HopSummary, JumpCredential, Note,
-    NoteLevel, ProxyCredential, RememberOffer, RememberSlot, Reply, Request, SignIn, Step,
-    UiBroker, Vault,
+    NoteAction, NoteLevel, ProxyCredential, RememberOffer, RememberSlot, Reply, Request, SignIn,
+    Step, UiBroker, Vault,
 };
 pub use files::EngineLink;
 pub use shell::{stream_spec, stream_spec_linked};

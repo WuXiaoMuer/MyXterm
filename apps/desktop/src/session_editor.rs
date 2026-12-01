@@ -12,7 +12,10 @@ use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use myxterm_sessions::{Engine, Entry, Flow, Kind, Parity, Proxy, ProxyKind, SerialOptions};
+use myxterm_sessions::{
+    Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps, Parity,
+    Proxy, ProxyKind, SerialOptions,
+};
 
 pub enum EditorEvent {
     /// The validated entry (id empty for a new session) and whether to connect right away.
@@ -29,7 +32,17 @@ enum Page {
     Network,
     /// Serial sessions: BREAK length and vendor presets.
     Serial,
+    /// Terminal sessions: this session's log (TERM-014).
+    Logging,
     Bookmark,
+}
+
+/// Session types with a terminal, which can log.
+fn logs(k: Kind) -> bool {
+    matches!(
+        k,
+        Kind::Ssh | Kind::Mosh | Kind::Telnet | Kind::Serial | Kind::Local
+    )
 }
 
 /// The editor's proxy choice (SSH-010): none, a SOCKS5 / HTTP proxy, or a ProxyCommand argv.
@@ -131,6 +144,8 @@ pub struct SessionEditor {
     _scan: Option<Task<()>>,
     compression: bool,
     x11: bool,
+    /// Trusted X11 forwarding (only with `x11`).
+    x11_trusted: bool,
     agent: bool,
     /// Which SSH implementation opens the terminal (ADR-0004).
     engine: Engine,
@@ -143,8 +158,19 @@ pub struct SessionEditor {
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
     confirm: Option<Vec<String>>,
+    /// Logging page (TERM-014): `None` = the app setting.
+    log_mode: LogMode,
+    log_folder: Entity<TextInput>,
+    log_template: Entity<TextInput>,
+    log_if_exists: Option<LogIfExists>,
+    log_format: Option<LogFormat>,
+    log_stamps: Option<LogStamps>,
+    /// Settings → Logging, for the "App setting" values and the preview.
+    app_log: crate::app_settings::LogSettings,
     copied: bool,
     focus: FocusHandle,
+    /// The scrolling body between the header and the footer (Tab keeps the focused field in view).
+    body_scroll: gpui::ScrollHandle,
     _subs: Vec<Subscription>,
 }
 
@@ -157,10 +183,13 @@ impl Focusable for SessionEditor {
 }
 
 /// One line under the engine checkbox: what the choice means.
+/// Under the X11 options (SSH-018).
+const X11_HINT: &str = "Untrusted (the default) limits what remote X programs can see and needs the xauth program; some programs only work trusted. Needs a local X server: XQuartz on macOS, VcXsrv or X410 on Windows.";
+
 fn engine_hint(e: Engine) -> &'static str {
     match e {
         Engine::Builtin => {
-            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no X11, agent forwarding or remote command yet."
+            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no agent forwarding or remote command yet."
         }
         Engine::System if cfg!(windows) => {
             "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
@@ -275,7 +304,65 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
     if new.ssh.agent_forwarding && !old.ssh.agent_forwarding {
         out.push("agent forwarding: off → on".into());
     }
+    // Trusted X11 gives the host full access to this display (UI_SPEC §5: widening access on PROD is confirmed).
+    let x11 = |e: &Entry| match e.ssh.x11_mode() {
+        myxterm_sessions::X11Forward::Off => "off",
+        myxterm_sessions::X11Forward::Untrusted => "untrusted",
+        myxterm_sessions::X11Forward::Trusted => "trusted",
+    };
+    if new.ssh.x11_mode() == myxterm_sessions::X11Forward::Trusted
+        && old.ssh.x11_mode() != new.ssh.x11_mode()
+    {
+        out.push(format!("X11 forwarding: {} → trusted", x11(old)));
+    }
+    // Whether and where a production record exists (SESSION_LOGGING_R1 M8).
+    if new.log.mode == LogMode::Never && old.log.mode != LogMode::Never {
+        out.push(format!(
+            "log automatically: {} → never",
+            log_mode_name(old.log.mode)
+        ));
+    }
+    let mut diff = |what: &str, a: Option<&str>, b: Option<&str>| {
+        if a.unwrap_or("") != b.unwrap_or("") {
+            out.push(format!(
+                "{what}: {} → {}",
+                a.filter(|s| !s.is_empty()).unwrap_or("(app setting)"),
+                b.filter(|s| !s.is_empty()).unwrap_or("(app setting)")
+            ));
+        }
+    };
+    diff(
+        "log folder",
+        old.log.folder.as_deref(),
+        new.log.folder.as_deref(),
+    );
+    diff(
+        "log file name",
+        old.log.template.as_deref(),
+        new.log.template.as_deref(),
+    );
+    let ie = |o: Option<LogIfExists>| o.map(if_exists_name);
+    diff(
+        "if the log exists",
+        ie(old.log.if_exists),
+        ie(new.log.if_exists),
+    );
     out
+}
+
+fn log_mode_name(m: LogMode) -> &'static str {
+    match m {
+        LogMode::Follow => "app setting",
+        LogMode::Always => "always",
+        LogMode::Never => "never",
+    }
+}
+
+fn if_exists_name(m: LogIfExists) -> &'static str {
+    match m {
+        LogIfExists::New => "new file",
+        LogIfExists::Append => "append",
+    }
 }
 
 impl SessionEditor {
@@ -376,6 +463,20 @@ impl SessionEditor {
         let notes = field("optional", opt(&e.notes), false, 1024, cx);
         let workdir = field("home folder", opt(&e.working_dir), true, 1024, cx);
         let via_query = field("Tunnel through a saved SSH session…", "", false, 128, cx);
+        let log_folder = field(
+            "app log folder   (or a folder inside it, e.g. DC-East/Core)",
+            opt(&e.log.folder),
+            true,
+            1024,
+            cx,
+        );
+        let log_template = field(
+            "app setting   (e.g. {host}_{date}_{time}.log)",
+            opt(&e.log.template),
+            true,
+            512,
+            cx,
+        );
         let serial_port = field(
             if cfg!(windows) {
                 "COM3"
@@ -435,6 +536,7 @@ impl SessionEditor {
             (None, true) => ProxyMode::None,
         };
         let proxy_credential = base.ssh.proxy.as_ref().and_then(|p| p.credential.clone());
+        let base_log = base.log.clone();
         let mut editor = SessionEditor {
             is_new,
             kind: base.kind,
@@ -468,6 +570,7 @@ impl SessionEditor {
             _scan: None,
             compression: base.ssh.compression,
             x11: base.ssh.x11,
+            x11_trusted: base.ssh.x11_trusted,
             agent: base.ssh.agent_forwarding,
             engine: base.ssh.engine,
             favorite: base.favorite,
@@ -496,8 +599,16 @@ impl SessionEditor {
             workdir,
             error: None,
             confirm: None,
+            log_mode: base_log.mode,
+            log_folder,
+            log_template,
+            log_if_exists: base_log.if_exists,
+            log_format: base_log.format,
+            log_stamps: base_log.timestamps,
+            app_log: crate::app_settings::LogSettings::default(),
             copied: false,
             focus,
+            body_scroll: gpui::ScrollHandle::new(),
             _subs: subs,
         };
         if editor.kind == Kind::Serial {
@@ -512,6 +623,104 @@ impl SessionEditor {
     /// Saved SSH sessions that can carry an RDP/VNC tunnel (id, name).
     pub fn set_tunnel_hosts(&mut self, hosts: Vec<(String, String)>) {
         self.tunnel_hosts = hosts;
+    }
+
+    /// Settings → Logging, shown as the "App setting" values and used by the preview.
+    pub fn set_app_log(&mut self, settings: crate::app_settings::LogSettings) {
+        self.app_log = settings;
+    }
+
+    /// The Logging page's settings, validated (the template at Save, not at connect: R1 S4).
+    fn build_log(&self, cx: &App) -> Result<LogOptions, String> {
+        let folder = none_if_empty(self.text(&self.log_folder, cx).trim().to_string());
+        if let Some(f) = &folder
+            && f.chars().any(char::is_control)
+        {
+            return Err("log folder can't contain control characters".into());
+        }
+        let template = none_if_empty(self.text(&self.log_template, cx).trim().to_string());
+        if let Some(t) = &template {
+            myxterm_sessionlog::validate(t).map_err(|e| format!("log file name: {e}"))?;
+        }
+        let o = LogOptions {
+            mode: self.log_mode,
+            folder,
+            template,
+            if_exists: self.log_if_exists,
+            format: self.log_format,
+            timestamps: self.log_stamps,
+        };
+        if o.folder_is_absolute() {
+            let f = o.folder.as_deref().unwrap_or("");
+            let full = f.starts_with("~/")
+                || f.starts_with("~\\")
+                || std::path::Path::new(f).is_absolute();
+            if !full {
+                return Err(
+                    "log folder: use a full path, ~/…, or a folder inside the app log folder"
+                        .into(),
+                );
+            }
+        }
+        Ok(o)
+    }
+
+    /// Where a log of this session would go now, as the real logger would name it (the preview, R1 Q9).
+    fn log_preview(&self, cx: &App) -> Result<(std::path::PathBuf, bool), String> {
+        let e = self.build(cx)?;
+        let eff = crate::session_log::effective(&self.app_log, Some(&e.log), false);
+        let identity = match e.kind {
+            Kind::Local => crate::terminal_view::Identity::Local {
+                shell: "local".into(),
+            },
+            Kind::Serial => crate::terminal_view::Identity::Serial {
+                port: e.serial.port.clone(),
+                settings: String::new(),
+                break_len: std::time::Duration::ZERO,
+            },
+            Kind::Telnet => crate::terminal_view::Identity::Telnet {
+                host: e.host.clone(),
+                port: e.port.unwrap_or(myxterm_sessions::TELNET_PORT),
+            },
+            _ => crate::terminal_view::Identity::Ssh(connect::from_entry(&e)?),
+        };
+        let names = crate::session_log::names_for(&identity, Some(&e), &e.name);
+        let path = crate::session_log::preview_path(&eff.settings, &names)?;
+        let outside = e.log.folder_is_absolute();
+        Ok((path, outside))
+    }
+
+    /// "Choose…" for the log folder: a folder inside the app log folder is kept relative.
+    fn pick_log_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Use folder".into()),
+        });
+        let base = self.app_log.base_root().ok();
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let shown = match base.as_deref().and_then(|b| path.strip_prefix(b).ok()) {
+                Some(rel) => rel.to_string_lossy().replace('\\', "/"),
+                None => match (crate::platform::home_dir(), path.to_str()) {
+                    (Some(h), Some(p)) => match p.strip_prefix(&*h.to_string_lossy()) {
+                        Some(rest) if !rest.is_empty() => format!("~{rest}"),
+                        _ => p.to_string(),
+                    },
+                    _ => path.to_string_lossy().into_owned(),
+                },
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.log_folder.update(cx, |k, cx| k.set_text(&shown, cx))
+            });
+        })
+        .detach();
     }
 
     /// Detects local shells off the UI thread (TERM-111: on demand, never at startup).
@@ -574,6 +783,11 @@ impl SessionEditor {
             .filter(|s| !s.is_empty())
             .map(str::to_string)
             .collect();
+        e.log = if logs(self.kind) {
+            self.build_log(cx)?
+        } else {
+            LogOptions::default()
+        };
         match self.kind {
             Kind::Local => {
                 e.host = String::new();
@@ -715,6 +929,7 @@ impl SessionEditor {
                 e.jump = none_if_empty(self.text(&self.jump, cx));
                 e.ssh.compression = self.compression;
                 e.ssh.x11 = self.x11;
+                e.ssh.x11_trusted = self.x11 && self.x11_trusted;
                 e.ssh.agent_forwarding = self.agent;
                 e.ssh.engine = self.engine;
                 e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
@@ -802,11 +1017,67 @@ impl SessionEditor {
         match k.key.as_str() {
             "escape" => cx.emit(EditorEvent::Cancel),
             "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
-            "tab" if k.modifiers.shift => window.focus_prev(cx),
-            "tab" => window.focus_next(cx),
+            "tab" if k.modifiers.shift => {
+                window.focus_prev(cx);
+                self.reveal_focused(window, cx);
+            }
+            "tab" => {
+                window.focus_next(cx);
+                self.reveal_focused(window, cx);
+            }
             _ => return,
         }
         cx.stop_propagation();
+    }
+
+    /// Scrolls the body so the focused text field is fully visible (Tab into a field below the fold or under the
+    /// footer). Fields keep their bounds from the last frame, which is where they still are.
+    fn reveal_focused(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let fields = [
+            &self.host,
+            &self.user,
+            &self.port,
+            &self.key,
+            &self.remote_cmd,
+            &self.keepalive,
+            &self.jump,
+            &self.timeout,
+            &self.proxy_host,
+            &self.proxy_port,
+            &self.proxy_user,
+            &self.proxy_cmd,
+            &self.name,
+            &self.folder,
+            &self.notes,
+            &self.workdir,
+            &self.serial_port,
+            &self.baud,
+            &self.break_ms,
+            &self.telnet_port,
+            &self.rdp_port,
+            &self.vnc_port,
+            &self.via_query,
+        ];
+        let Some(field) = fields
+            .iter()
+            .find(|f| f.read(cx).focus_handle(cx).is_focused(window))
+            .and_then(|f| f.read(cx).painted_bounds())
+        else {
+            return;
+        };
+        let view = self.body_scroll.bounds();
+        let offset = self.body_scroll.offset();
+        let max = self.body_scroll.max_offset().y;
+        let y = reveal_offset(
+            f32::from(offset.y),
+            f32::from(max),
+            (f32::from(view.top()), f32::from(view.bottom())),
+            (f32::from(field.top()), f32::from(field.bottom())),
+        );
+        if y != f32::from(offset.y) {
+            self.body_scroll.set_offset(gpui::point(offset.x, px(y)));
+            cx.notify();
+        }
     }
 
     /// Field label (DES-007 §5.6): 12/500 secondary; "required" spelled out instead of an asterisk.
@@ -982,19 +1253,27 @@ impl SessionEditor {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.kind = kind;
                 this.error = None;
+                // Switching type while on the Logging page stays there when the new type logs too.
+                let keep = this.page == Page::Logging && logs(kind);
                 match kind {
                     Kind::Local => {
-                        this.page = Page::Bookmark;
+                        if !keep {
+                            this.page = Page::Bookmark;
+                        }
                         window.focus(&this.workdir.focus_handle(cx), cx);
                         this.scan_shells(cx);
                     }
                     Kind::Serial => {
-                        this.page = Page::Serial;
+                        if !keep {
+                            this.page = Page::Serial;
+                        }
                         window.focus(&this.serial_port.focus_handle(cx), cx);
                         this.scan_ports(cx);
                     }
                     Kind::Telnet | Kind::Rdp | Kind::Vnc => {
-                        this.page = Page::Bookmark;
+                        if !keep {
+                            this.page = Page::Bookmark;
+                        }
                         window.focus(&this.host.focus_handle(cx), cx);
                     }
                     Kind::Ssh => {
@@ -1127,6 +1406,28 @@ impl SessionEditor {
                             cx,
                         )),
                 )
+                .when(self.x11, |d| {
+                    d.child(
+                        div()
+                            .pl(px(162.0))
+                            .flex()
+                            .flex_col()
+                            .child(Self::checkbox(
+                                "o-x11-trusted",
+                                self.x11_trusted,
+                                "Trusted X11",
+                                Some("remote X programs get full access to your display: other windows, keystrokes, screen"),
+                                |t| t.x11_trusted = !t.x11_trusted,
+                                cx,
+                            ))
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(X11_HINT),
+                            ),
+                    )
+                })
                 .child(
                     div()
                         .pl(px(162.0))
@@ -1212,6 +1513,7 @@ impl SessionEditor {
                     )
                     .into_any_element()
             }
+            Page::Logging => self.logging_page(cx),
             Page::Bookmark => {
                 let mut chips = div().flex().flex_wrap().gap_1().pt_1();
                 for f in self.folders.iter().take(12) {
@@ -1552,6 +1854,227 @@ impl SessionEditor {
             .text_size(px(size::UI_SECONDARY))
             .text_color(c(color::TEXT))
             .child(label)
+    }
+
+    /// Chips without a label (for a settings-page row), one per value, setting a field when clicked.
+    fn chip_row<T: Copy + PartialEq + 'static>(
+        id: &'static str,
+        values: &[(T, &'static str)],
+        current: T,
+        set: fn(&mut Self, T),
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut row = div().flex().flex_wrap().gap_1();
+        for (i, (v, text)) in values.iter().enumerate() {
+            let v = *v;
+            row = row.child(
+                Self::chip(
+                    SharedString::from(format!("{id}-{i}")),
+                    text.to_string(),
+                    v == current,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    set(this, v);
+                    this.error = None;
+                    this.confirm = None;
+                    cx.notify();
+                })),
+            );
+        }
+        row
+    }
+
+    fn hint_line(text: impl Into<SharedString>) -> gpui::Div {
+        div()
+            .pl(px(162.0))
+            .pt_1()
+            .text_size(px(size::UI_SECONDARY))
+            .text_color(c(color::TEXT_TERTIARY))
+            .child(text.into())
+    }
+
+    /// The Logging page (TERM-014): PuTTY's Session › Logging and SecureCRT's Log File page, per session. Every
+    /// control has an "App setting" state; the preview is the real file name the next connection would get.
+    fn logging_page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let app = &self.app_log;
+        let app_fmt_raw = app.format == crate::app_settings::LogFormat::Raw;
+        let raw = match self.log_format {
+            Some(f) => f == LogFormat::Raw,
+            None => app_fmt_raw,
+        };
+        let mode = Self::chip_row(
+            "log-mode",
+            &[
+                (
+                    LogMode::Follow,
+                    if app.enabled {
+                        "App setting (on)"
+                    } else {
+                        "App setting (off)"
+                    },
+                ),
+                (LogMode::Always, "Always"),
+                (LogMode::Never, "Never"),
+            ],
+            self.log_mode,
+            |t, v| t.log_mode = v,
+            cx,
+        );
+        let if_exists = Self::chip_row(
+            "log-exists",
+            &[
+                (
+                    None,
+                    match app.if_exists {
+                        LogIfExists::New => "App setting (new file)",
+                        LogIfExists::Append => "App setting (append)",
+                    },
+                ),
+                (Some(LogIfExists::New), "New file with a number"),
+                (Some(LogIfExists::Append), "Append"),
+            ],
+            self.log_if_exists,
+            |t, v| t.log_if_exists = v,
+            cx,
+        );
+        let format = Self::chip_row(
+            "log-format",
+            &[
+                (
+                    None,
+                    if app_fmt_raw {
+                        "App setting (raw)"
+                    } else {
+                        "App setting (plain)"
+                    },
+                ),
+                (Some(LogFormat::Plain), "Plain text (printable output)"),
+                (Some(LogFormat::Raw), "Raw bytes (everything received)"),
+            ],
+            self.log_format,
+            |t, v| t.log_format = v,
+            cx,
+        );
+        let stamps = Self::chip_row(
+            "log-stamps",
+            &[
+                (None, "App setting"),
+                (Some(LogStamps::Off), "None"),
+                (Some(LogStamps::Local), "Local time"),
+                (Some(LogStamps::Utc), "UTC"),
+            ],
+            self.log_stamps,
+            |t, v| t.log_stamps = v,
+            cx,
+        );
+        let template_text = self.text(&self.log_template, cx);
+        let putty = myxterm_sessionlog::has_putty_codes(&template_text);
+        let (preview, preview_bad) = match self.log_preview(cx) {
+            Ok((p, outside)) => {
+                let exists = match self.log_if_exists.unwrap_or(app.if_exists) {
+                    LogIfExists::New => "a number is added if it exists",
+                    LogIfExists::Append => "appended to if it exists",
+                };
+                let outside = if outside {
+                    " · outside the app log folder"
+                } else {
+                    ""
+                };
+                (format!("→ {} ({exists}){outside}", p.display()), false)
+            }
+            Err(e) => (format!("→ can't log: {e}"), true),
+        };
+        let local_note = (self.kind == Kind::Local && cfg!(windows))
+            .then_some("Local shells can't be logged on Windows yet: their output isn't tapped.");
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .pt_3()
+            .child(Self::row("Log automatically", mode, None))
+            .child(Self::hint_line(
+                "Never only stops the automatic start: Pane › Start or stop logging still works and uses the settings below.",
+            ))
+            .when_some(local_note, |d, n| d.child(Self::hint_line(n)))
+            .child(Self::row(
+                "Folder",
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().child(self.log_folder.clone()))
+                    .child(
+                        Workspace::button("pick-log-folder", "folder", "Choose…", false)
+                            .h(px(28.0))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.pick_log_folder(window, cx)),
+                            ),
+                    ),
+                None,
+            ))
+            .child(Self::row(
+                "File name",
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().child(self.log_template.clone()))
+                    .when(putty, |d| {
+                        d.child(
+                            Workspace::button("log-putty", "refresh", "Convert PuTTY codes", false)
+                                .h(px(28.0))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    let t = myxterm_sessionlog::from_putty(
+                                        &this.log_template.read(cx).text(),
+                                    );
+                                    this.log_template.update(cx, |i, cx| i.set_text(&t, cx));
+                                })),
+                        )
+                    }),
+                None,
+            ))
+            .child(
+                div()
+                    .pl(px(162.0))
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_family(theme::MONO_FONT)
+                    .text_color(c(if preview_bad {
+                        color::WARN
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .child(preview),
+            )
+            .child(Self::hint_line(format!(
+                "Placeholders: {{folder}} {{session}} {{host}} {{user}} {{port}} {{date}} {{time}} {{year}} {{month}} {{day}} {{pid}}. PuTTY: {}. Names always end in .log or .txt.",
+                myxterm_sessionlog::PUTTY_CODES
+                    .iter()
+                    .map(|(a, b)| format!("{a} = {b}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )))
+            .child(Self::row("If the file exists", if_exists, None))
+            .when(self.log_if_exists.unwrap_or(app.if_exists) == LogIfExists::Append, |d| {
+                d.child(Self::hint_line(
+                    "Appended logs get a header line per connection and are never split by size. Only your own private files are appended to.",
+                ))
+            })
+            .child(Self::row("Format", format, None))
+            .child(Self::row(
+                "Timestamps",
+                if raw {
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child("Raw logs have no timestamps: they keep the bytes exactly as received.")
+                } else {
+                    stamps
+                },
+                None,
+            ))
+            .child(Self::hint_line(
+                "Only received output is logged, never what you type, so passwords never reach a log. Writes are flushed continuously. Applies to the next connection.",
+            ))
+            .into_any_element()
     }
 
     /// A labelled group of chips, one per value, that sets a field when clicked.
@@ -2049,6 +2572,20 @@ impl SessionEditor {
     }
 }
 
+/// The body's new scroll offset (≤ 0, at least `-max`) that shows the field `(top, bottom)` inside the viewport
+/// `(top, bottom)` with an 12 px margin, moving as little as possible. All in window coordinates of the last frame.
+fn reveal_offset(offset: f32, max: f32, view: (f32, f32), field: (f32, f32)) -> f32 {
+    const MARGIN: f32 = 12.0;
+    let y = if field.1 + MARGIN > view.1 {
+        offset - (field.1 + MARGIN - view.1)
+    } else if field.0 - MARGIN < view.0 {
+        offset + (view.0 - (field.0 - MARGIN))
+    } else {
+        offset
+    };
+    y.clamp(-max.max(0.0), 0.0)
+}
+
 impl Render for SessionEditor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let title = if self.is_new {
@@ -2163,6 +2700,9 @@ impl Render for SessionEditor {
         }
         if self.kind == Kind::Serial {
             tabs = tabs.child(self.page_tab(Page::Serial, "Serial settings", cx));
+        }
+        if logs(self.kind) {
+            tabs = tabs.child(self.page_tab(Page::Logging, "Logging", cx));
         }
         tabs = tabs.child(self.page_tab(Page::Bookmark, "Bookmark", cx));
 
@@ -2323,11 +2863,17 @@ impl Render for SessionEditor {
                             .flex_1()
                             .min_h_0()
                             .overflow_y_scroll()
+                            .track_scroll(&self.body_scroll)
                             .flex()
                             .flex_col()
+                            // Owner review 2026-11-30: the wheel didn't move the body and the Advanced page's last
+                            // hint hid behind the footer. The settings block had `min_h(200)`, which replaced its
+                            // content-based minimum, so the column shrank it to fit and nothing was left to scroll.
+                            // Every block of the body keeps its full height (`flex_none`); the body scrolls instead.
                             // Session type row
                             .child(
                                 div()
+                                    .flex_none()
                                     .mx_5()
                                     .p(px(2.0))
                                     .rounded(px(size::R_LG))
@@ -2342,6 +2888,7 @@ impl Render for SessionEditor {
                             )
                             .child(
                                 div()
+                                    .flex_none()
                                     .mx_5()
                                     .mt(px(6.0))
                                     .text_size(px(size::UI_SECONDARY))
@@ -2349,12 +2896,23 @@ impl Render for SessionEditor {
                                     .child(kind_blurb(self.kind)),
                             )
                             // Basic settings: no inner panel (DES-007 §5.9), just the fields.
-                            .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .mx_5()
+                                    .mt_4()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(basic),
+                            )
                             // Settings pages
                             .child(
                                 div()
+                                    .flex_none()
                                     .px_5()
                                     .pt_3()
+                                    .pb_3()
                                     .min_h(px(200.0))
                                     .flex()
                                     .flex_col()
@@ -2467,6 +3025,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tab_into_a_field_below_or_above_the_body_scrolls_just_enough() {
+        // Viewport 100..500, content can scroll 300 px.
+        let view = (100.0, 500.0);
+        // Visible field: no change.
+        assert_eq!(reveal_offset(0.0, 300.0, view, (200.0, 230.0)), 0.0);
+        // Field under the footer (480..510): up by 22 (to 12 px above the bottom).
+        assert_eq!(reveal_offset(0.0, 300.0, view, (480.0, 510.0)), -22.0);
+        // Field above the top after scrolling down: back down.
+        assert_eq!(reveal_offset(-200.0, 300.0, view, (60.0, 90.0)), -148.0);
+        // Never past either end.
+        assert_eq!(reveal_offset(0.0, 300.0, view, (1000.0, 1030.0)), -300.0);
+        assert_eq!(reveal_offset(-10.0, 300.0, view, (0.0, 30.0)), 0.0);
+        assert_eq!(reveal_offset(0.0, 0.0, view, (480.0, 510.0)), 0.0);
+    }
+
+    /// Owner review 2026-11-30: every block of the scrolling body keeps its content height, else the column
+    /// squeezes the settings page (it had only `min_h(200)`) and the wheel has nothing to scroll.
+    #[test]
+    fn body_blocks_never_shrink() {
+        let src = include_str!("session_editor.rs");
+        let start = src.find(".id(\"ed-body\")").unwrap();
+        let end = start + src[start..].find("// Footer").unwrap();
+        let body = &src[start..end];
+        assert!(body.contains(".track_scroll(&self.body_scroll)"));
+        assert_eq!(
+            body.matches(".child(\n").count(),
+            body.matches(".flex_none()").count(),
+            "{body}"
+        );
+    }
+
+    #[test]
     fn prod_edits_that_change_the_target_need_confirmation() {
         let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
@@ -2483,6 +3073,17 @@ mod tests {
         let r = risky_changes(&old, &new, false);
         assert_eq!(r.len(), 3, "{r:?}");
         assert!(r[0].starts_with("host: 192.0.2.1 → 192.0.2.2"));
+        let mut x = old.clone();
+        x.ssh.x11 = true;
+        assert!(
+            risky_changes(&old, &x, false).is_empty(),
+            "untrusted X11 isn't a widening worth a second Save"
+        );
+        x.ssh.x11_trusted = true;
+        assert_eq!(
+            risky_changes(&old, &x, false),
+            vec!["X11 forwarding: off → trusted".to_string()]
+        );
         assert!(
             risky_changes(&old, &new, true).is_empty(),
             "new sessions have nothing to diff"
@@ -2532,5 +3133,42 @@ mod tests {
         new.serial.port = old.serial.port.clone();
         new.kind = Kind::Telnet;
         assert_eq!(risky_changes(&old, &new, false), ["type: Serial → Telnet"]);
+    }
+
+    /// SESSION_LOGGING_R1 M8: on PROD, turning automatic logging off or moving or renaming the log is a risky change.
+    #[test]
+    fn prod_log_changes_need_confirmation() {
+        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.log.format = Some(LogFormat::Raw);
+        new.log.timestamps = Some(LogStamps::Utc);
+        new.log.mode = LogMode::Always;
+        assert!(
+            risky_changes(&old, &new, false).is_empty(),
+            "more logging is not risky"
+        );
+        new.log.mode = LogMode::Never;
+        new.log.folder = Some("Elsewhere".into());
+        new.log.template = Some("{host}.log".into());
+        new.log.if_exists = Some(LogIfExists::Append);
+        let r = risky_changes(&old, &new, false);
+        assert_eq!(r.len(), 4, "{r:?}");
+        assert!(
+            r[0].starts_with("log automatically: app setting → never"),
+            "{r:?}"
+        );
+        assert!(
+            r.iter()
+                .any(|x| x == "log folder: (app setting) → Elsewhere"),
+            "{r:?}"
+        );
+        assert!(
+            r.iter()
+                .any(|x| x == "if the log exists: (app setting) → append"),
+            "{r:?}"
+        );
+        old.environment = None;
+        assert!(risky_changes(&old, &new, false).is_empty());
     }
 }

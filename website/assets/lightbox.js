@@ -4,7 +4,8 @@
   const dialog = document.createElement('dialog');
   dialog.className = 'lightbox';
   dialog.setAttribute('aria-label', 'Screenshot viewer');
-  dialog.innerHTML = '<div class="lb-bar"><p class="lb-count" aria-live="polite"></p><div class="lb-controls"><button type="button" class="lb-prev" aria-label="Previous screenshot">Previous</button><button type="button" class="lb-next" aria-label="Next screenshot">Next</button><button type="button" class="lb-close" aria-label="Close screenshot viewer">Close</button></div></div><div class="lb-scroll"><img alt=""></div><div class="lb-caption"><p></p><a target="_blank" rel="noopener">Open image in new tab</a></div>';
+  // The link has a real href from the start (crawlable anchor); show() points it at the open screenshot.
+  dialog.innerHTML = `<div class="lb-bar"><p class="lb-count" aria-live="polite"></p><div class="lb-controls"><button type="button" class="lb-prev" aria-label="Previous screenshot">Previous</button><button type="button" class="lb-next" aria-label="Next screenshot">Next</button><button type="button" class="lb-close" aria-label="Close screenshot viewer">Close</button></div></div><div class="lb-scroll"><img alt=""></div><div class="lb-caption"><p></p><a target="_blank" rel="noopener" href="${links[0].href}">Open image in new tab</a></div>`;
   document.body.append(dialog);
   const img = dialog.querySelector('img');
   const count = dialog.querySelector('.lb-count');

@@ -13,6 +13,10 @@ memchr = "2"
 # Per-line ISO 8601 timestamps and {date}/{time} in file names, in the system time zone. Same features as the app.
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 
+[target.'cfg(unix)'.dependencies]
+# O_NOFOLLOW / O_NONBLOCK and the effective uid for appending to an existing log safely. Already in the graph.
+rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
+
 [dev-dependencies]
 tempfile = "3"
 # The real VT engine, only to check that the plain format equals the screen text (test fixture).

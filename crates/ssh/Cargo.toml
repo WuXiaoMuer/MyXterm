@@ -20,7 +20,18 @@ zeroize = "1.7"
 hmac = "0.13"
 sha1 = "0.11"
 data-encoding = "2.3"
-getrandom = "0.4"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+# Legacy MD5 key fingerprints for the key manager (SSH-014); same version russh uses.
+md5 = "0.8"
+# X11 forwarding: Xauthority host matching; a private temp folder for `xauth generate`. Both already in the tree.
+gethostname = "1.1"
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+# O_NONBLOCK when reading key files, so a FIFO planted in ~/.ssh can't hang a read (already in the graph).
+libc = "0.2"
+# Safe getuid() for the X socket owner check (X11_R1 S3). Already in the tree (through gethostname).
+rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
 
 [features]
 # Builds the ProxyCommand test fixture below. Only this crate's own tests turn it on (through the self

@@ -3767,6 +3767,7 @@ version = "0.1.0"
 dependencies = [
  "embed-resource",
  "futures",
+ "gethostname",
  "gpui",
  "gpui_platform",
  "image",
@@ -3790,6 +3791,7 @@ dependencies = [
  "myxterm-tunnels",
  "myxterm-update",
  "myxterm-vault",
+ "myxterm-zmodem",
  "serde",
  "serde_json",
  "tokio",
@@ -3902,6 +3904,7 @@ dependencies = [
  "alacritty_terminal",
  "jiff",
  "memchr",
+ "rustix",
  "tempfile",
 ]
 
@@ -3921,12 +3924,16 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "data-encoding",
+ "gethostname",
  "getrandom 0.4.3",
  "hmac 0.13.0",
+ "libc",
+ "md5",
  "myxterm-paths",
  "myxterm-ssh",
  "russh",
  "russh-sftp",
+ "rustix",
  "sha1",
  "tempfile",
  "thiserror 2.0.21",
@@ -4044,6 +4051,18 @@ name = "myxterm-vault-format-floor-check"
 version = "0.1.0"
 dependencies = [
  "myxterm-vault-format",
+]
+
+[[package]]
+name = "myxterm-zmodem"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "getrandom 0.3.4",
+ "memchr",
+ "myxterm-terminal",
+ "sha2 0.10.9",
+ "zmodem2",
 ]
 
 [[package]]
@@ -6778,7 +6797,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -8805,6 +8824,17 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zmodem2"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a4c6cda9d8fd2379ce54d171a1a3a387ff6789b4c9de140586b91a217749ff1"
+dependencies = [
+ "bitflags 2.13.2",
+ "hex",
+ "thiserror 1.0.69",
+]
 
 [[package]]
 name = "zruntime"

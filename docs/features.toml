@@ -316,7 +316,7 @@ acceptance = '''
 Regression requirements: REG-004, REG-037
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, disconnect keeping the tab with a confirmation naming what shares the connection, close / close others / left / right through the close guard), strip menu (new terminal / session / connect), middle-click close; reorder by drag (insertion marker, Hosts fixed) and by keys (⌘⇧←/→; Ctrl+Shift+Alt+PgUp/PgDn off-mac) / menu / palette; rename shortcut ⌘⇧R / Ctrl+Shift+F2; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, move to window (single window)"
 
 [[feature]]
 id = "TERM-004"
@@ -400,8 +400,9 @@ id = "TERM-008"
 name = "OSC 8 hyperlinks with URL display and scheme confirmation"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.1 (2026-11-30, design review OSC8_OSC133_R1): pre-parser filter mirrors vte's OSC rules (differential test under random chunking); links validated (≤ 2083 printable ASCII bytes, RFC 3986 scheme) and rewritten to never-reused handles in a capped per-session table (4096 targets / 1 MiB); invalid opens become a close; other OSCs capped (4 KiB; OSC 52 1.4 MB). UI: real target in a status plate on hover, underline on hover, ⌘/Ctrl-click through the scheme policy (http/https direct unless the text names another host or the address hides its host; mailto/ssh/sftp/ftp/tel/telnet/rdp/vnc confirm; file: only reveals local files from local sessions; javascript/data/ms-*/smb/… never; unknown schemes copy-first), palette 'Links on screen…' for keyboard focus. Not met: Windows local shells (ConPTY) are unfiltered (click-time policy still applies); no cargo-fuzz run; UI not verified on screen."
 source = "M05 T5.4"
 acceptance = '''
 1. An OSC 8 link shows its full target URL on hover and on keyboard focus before activation; when the visible text differs from the target, the target is what is shown. [all]
@@ -436,8 +437,8 @@ id = "TERM-010"
 name = "Command marks (OSC 133) and optional command blocks; classic mode default"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §16"
 acceptance = '''
@@ -448,7 +449,7 @@ acceptance = '''
 Regression requirements: REG-014
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: command marks. P1: blocks view"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: command marks. P1: blocks view. v0.1 (2026-11-30, design review OSC8_OSC133_R1): A/B/C/D parsed by the pre-parser filter at their exact byte position (local PTYs on Unix: the PTY tap now parses; stream sessions: their reader), stored as noncharacter sentinels on column 0 of the row so they scroll, reflow and trim with it; exit code per command (last D wins, phase machine + per-chunk scan budget); ⌘↑/⌘↓ (Ctrl+Shift+PgUp/PgDn) jump to prompts; failed-command square marker in the left padding; 'Copy last command output' in the palette. Fixtures: bash-, zsh- and fish-style byte streams (not live shells). Classic mode only: no blocks setting yet (acc. 2/3 open). Not met: Windows local shells; UI not verified on screen."
 
 [[feature]]
 id = "TERM-011"
@@ -511,7 +512,8 @@ area = "terminal"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "2026-11-28: myxterm-sessionlog crate + app wiring. Met (unit/integration tests, macOS only): 1 plain = alacritty screen text for a coloured line-oriented fixture, no ESC bytes; raw byte-identical; ISO 8601 local/UTC line stamps. 2 templates {folder} {host} {user} {session} {date} {time} {pid} with Windows/Unix invalid chars + reserved names replaced, non-ASCII kept, no traversal out of the log root; rotation only at line ends (lines across files == lines received). 3 disk full (injected StorageFull), permission (chmod 0500 root) and folder removed mid-session (real fs) each give one typed failure + input lock in the same event; strip LOG FAILED + Retry/Stop and a lasting warning banner; the input lock drops typed input, pastes and terminal replies in the session (PTY + stream tests); a stalled disk never blocks the producer (8 MiB queue, overflow is a loud failure). 4 LOG plate in the identity strip; policy forcing for PROD exists as LogPolicy with a fixture test, but no policy file exists yet (P1), so nothing forces it at runtime. 5 only received output is logged (no input mode exists); PTY test: a password typed at a stty -echo prompt never reaches the tee. Files O_EXCL (planted symlink never followed), 0600, folders 0700, no link followed below the root. Counting-allocator test: no allocation per chunk in steady state. Demo mode never logs. Not met / not verified: local shells on Windows can't be logged (ConPTY output isn't tapped yet; the command says so); Windows/Linux not verified at runtime; real disk-full on a full volume not tested (injected error only); UI not checked in the running app (no visual-regression run); no perf benchmark of logging under the flood corpus; a reconnect continues logging in a new file."
+notes = "2026-11-28: myxterm-sessionlog crate + app wiring. Met (unit/integration tests, macOS only): 1 plain = alacritty screen text for a coloured line-oriented fixture, no ESC bytes; raw byte-identical; ISO 8601 local/UTC line stamps. 2 templates {folder} {host} {user} {session} {date} {time} {pid} with Windows/Unix invalid chars + reserved names replaced, non-ASCII kept, no traversal out of the log root; rotation only at line ends (lines across files == lines received). 3 disk full (injected StorageFull), permission (chmod 0500 root) and folder removed mid-session (real fs) each give one typed failure + input lock in the same event; strip LOG FAILED + Retry/Stop and a lasting warning banner; the input lock drops typed input, pastes and terminal replies in the session (PTY + stream tests); a stalled disk never blocks the producer (8 MiB queue, overflow is a loud failure). 4 LOG plate in the identity strip; policy forcing for PROD exists as LogPolicy with a fixture test, but no policy file exists yet (P1), so nothing forces it at runtime. 5 only received output is logged (no input mode exists); PTY test: a password typed at a stty -echo prompt never reaches the tee. Files O_EXCL (planted symlink never followed), 0600, folders 0700, no link followed below the root. Counting-allocator test: no allocation per chunk in steady state. Demo mode never logs. Not met / not verified: local shells on Windows can't be logged (ConPTY output isn't tapped yet; the command says so); Windows/Linux not verified at runtime; real disk-full on a full volume not tested (injected error only); UI not checked in the running app (no visual-regression run); no perf benchmark of logging under the flood corpus; a reconnect continues logging in a new file. 2026-11-30 per-session logging + save output (review docs/reviews/ui/SESSION_LOGGING_R1, design gate before implementation; M1-M8 applied, Overwrite dropped per M4): [session.log] table per saved session (mode follow/always/never, folder, template, if_exists new/append, format, timestamps; absent = follow app settings; old files load unchanged; an unknown value fails the load, tested). One resolution function for automatic start, Pane menu start and the editor preview (tested field by field; never = not automatically; a PROD policy still wins). Editor Logging tab for SSH/Telnet/Serial/Mosh/Local with live preview from the real expansion, Choose… folder, Convert PuTTY codes. Template: {port} {year} {month} {day}, PuTTY &H &Y &M &D &T &P converter (tested), names always end in .log/.txt (authorized_keys/.zshenv/plist cases tested). Relative session folders stay inside the log folder; the home folder itself is refused; imports drop absolute folders and append (tested). Append: O_NOFOLLOW|O_NONBLOCK, regular file, owner, nlink 1, not group/other-writable (link, hard link, 0620 file and FIFO refused, tests on macOS); 0644 accepted with one notice and mode unchanged; missing final newline fixed; header forced on; rotation off; a process-wide registry gives a second pane a numbered file; reconnect and Retry continue the same file (tested). Header/footer lines (plain only; raw stays byte-identical, tested), labels with controls/bidi/U+2028 replaced and capped; counting-allocator test runs with headers on. PROD: mode→never, folder, template, if_exists are risky changes (tested). Save output: Edit › Save output to file… / as HTML…, palette-only Save visible screen…; capture off the UI thread at invocation into buffers sized before the lock; text equals alacritty's own text of the range (test); HTML escapes everything, CSP, bidi override, no OSC 8 targets, numeric colours, no selection/find overlay, 64 MB cap (tests incl. a small property test); temp + fsync + rename, 0600, link at target replaced not followed (tests); Run-on-N exports use the same helper. Not done / not verified: UI not checked on screen (no visual-regression run); Windows append (share mode, reparse-point refusal) and save not verified at runtime; capture time under the lock not benchmarked (proposed budget <= 10 ms for 10k x 200, not measured); PuTTY/SecureCRT importers don't import per-session log settings yet; no policy file, so the locked mode row for forced PROD logging isn't shown; tab context menu entries wait for that menu (PR #57); stale .myxterm-save- temp files after a crash aren't cleaned up."
+
 mobaxterm = "both"
 source = "DES-001 R2 §2a"
 acceptance = '''
@@ -520,6 +522,8 @@ acceptance = '''
 3. Loud failure: disk full, permission revoked or directory removed mid-session puts the identity strip into a logging-failure state and raises a toast in the same event; with "lock input on failure" set, zero bytes reach the PTY until resolved (UI_SPEC §8). [all]
 4. A LOG tag is shown in the strip while logging; a policy-scope fixture can force logging for PROD panes. [all]
 5. No-echo input (passwords, OTP) never appears in any log file, including "output plus input" mode (log-scan test, REG-029). [all]
+6. Per saved session (SSH, Telnet, Serial, Mosh, Local): log automatically follow/always/never, folder, file name template, if the file exists new/append, format and timestamps, each defaulting to the app setting; files without the table load as "follow"; the editor previews the exact file name; Append never follows a link, never appends to a file another user can write or that has other links, and never shares a file between two panes. [all]
+7. Save output on demand: scrollback or visible screen as plain text (equal to the copied text) or HTML (all content escaped, no script or external resource), written atomically to a private file without overwriting anything the save dialog didn't confirm. [all]
 Regression requirements: REG-023, REG-029, REG-042
 '''
 wave = 2
@@ -865,8 +869,9 @@ id = "SSH-014"
 name = "Keys, agent and known-hosts manager UI"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
+notes = "v0.1 (2026-11-30, KEY_MANAGER R1/R2): SSH keys tab lists ~/.ssh keys (type, bits, SHA256+MD5, comment, encrypted, format, certificate id/principals/expiry, .pub mismatch), agent identities on explicit click (IN AGENT tag), known_hosts list (virtualized, filter incl. hashed exact-host match) with removal (typed last-6 fingerprint chars, 5 s floor, Enter never confirms, markers not removable, byte-exact in-place rewrite under the add lock, .old backup). Not done: keychain/vault status, 1Password/Bitwarden/hardware-key agent status, pin, import, 10k-entry frame benchmark. Tests: crates/ssh keys + known_hosts manager tests (incl. concurrent add/remove with an unlocked reader). Not verified on screen; Windows/Linux only via CI."
 mobaxterm = "both"
 source = "DES-001 R2 §2b"
 acceptance = '''
@@ -934,10 +939,19 @@ id = "SSH-018"
 name = "X11 forwarding (trusted/untrusted, Xauthority)"
 area = "ssh"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.2"
+notes = "2026-11-30 (review X11_R1): session option x11 + x11_trusted (old x11=true = untrusted; trusted written only when set), editor checkbox + Trusted checkbox (PROD confirm when turned trusted). System OpenSSH: -o ForwardX11=yes -o ForwardX11Trusted=yes|no, DISPLAY from detection in the child env, own ControlPath per X11 mode+display (no untrusted tab on a trusted master), one dim notice line. Built-in engine (crates/ssh/src/x11): x11-req between pty and shell with a random fake MIT-MAGIC-COOKIE-1; untrusted cookie from `xauth generate … untrusted timeout` (absolute xauth path, private temp file, refused without xauth, never upgraded to trusted); trusted cookie parsed from Xauthority (bounded parser, hostname/Wild/loopback matching); inbound gate refuses every server-opened channel on every hop except x11 on the target while the requesting shell lives (also fixes russh's accept-all defaults); setup packet checked (48 bytes max, constant-time cookie) before connecting to the local X server; Unix X socket peer uid check; per-channel caps 64 KiB pre-auth / 4 MiB after; 32 X connections per shell; 20-min untrusted window with one note; grant revoked and X connections cut when the shell ends. Tests: crates/ssh unit (DISPLAY, Xauthority, setup packet, gate, detection) + tests/x11.rs against the in-process server and a fake X server (cookie swap both byte orders, wrong cookies never reach the X server, 7 refused channel types, shell-end revocation, refused x11-req, missing xauth, 200-connection churn) + connect.rs argv/ControlPath tests. 2026-11-30 CI end to end (Linux, ci.yml step \"X11 forwarding end to end\", scripts/ci/x11-e2e-setup.sh): real OpenSSH sshd (X11Forwarding, xauth) + real Xvfb with cookie access control; the built-in engine and the exact system-OpenSSH argv each run xdpyinfo remotely: both modes reach the Xvfb screen, untrusted hides XTEST (SECURITY enforced on Xvfb), trusted shows it. Flood tests: unauthenticated floods never reach the X server, the channel cap holds, an authenticated channel to a stalled X server is cut at its byte cap. 2026-11-30 by hand (docs/testing/LAB_2026-11-30.md): macOS 26 client with XQuartz to an Ubuntu 24.04 server, untrusted, both engines: remote DISPLAY set and a test X client opened a window on the Mac. Not verified: XQuartz, Xorg/XWayland desktops, VcXsrv, X410, WSLg; SECURITY enforcement on those; macOS and Windows clients; the system engine on Windows; an X server that resets when its last client leaves (bare Xvfb without -noreset) drops untrusted cookies; the pane note/editor on screen. 2026-11-30 follow-ups (live test PR #50, review X11_R3): macOS without DISPLAY uses the lowest live user-owned /tmp/.X11-unix/X<n> (probed X0..X63 by name, links never followed, stale sockets skipped) as :n, XAUTHORITY=~/.Xauthority (real home) for system ssh; Start XQuartz offer (note button + palette, open -g); built-in engine notes moved from the overlay over the terminal to a one-line bar under the identity strip with a focusable close button and a palette command; X11_R2 F4 closed (russh drains its priority queue before other messages) with a test that runs the revoke-after-accept path and an in-handler close 20 times. Verified live on macOS 26 + XQuartz 2.8.6 against a local OpenSSH sshd with DISPLAY unset: built-in engine untrusted + trusted and the system-ssh argv both modes reached XQuartz (xdpyinfo vendor The X.Org Foundation). Not verified: the note bar and Start XQuartz on screen."
+acceptance = '''
+1. xclock/xeyes/xterm open through forwarding with both engines on macOS (XQuartz) and Linux (Xvfb in CI); untrusted is the default and a SECURITY-restricted request (e.g. XTEST or a root-window grab) fails untrusted and works trusted. [macos, linux]
+2. Untrusted never silently becomes trusted: without xauth X11 is not forwarded and the pane says why. [all]
+3. X auth is never disabled: the server only ever sees a random fake cookie; an X connection without it never reaches the local X server; the real cookie comes from Xauthority or xauth. [all]
+4. Server-opened channels that were not requested (x11 included) are refused on every hop; X11 channels end with the shell that requested them. [all]
+5. No local X server: the session connects and the pane shows one line with the reason. [all]
+Regression requirements: REG-061
+'''
 
 [[feature]]
 id = "VAULT-001"
@@ -1001,7 +1015,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 interim: SFTP over the session's own ControlMaster (system OpenSSH), streamed generations, no-SFTP survival; fixture tests + real-host round trip (1 MiB up/down, byte-exact). Panel restyle + mkdir/cancel/disconnect detection, concurrent browse during transfers (local sftp-server tests). Own pipelined engine and perf budgets still open. 2026-11-28 (SSH-013): the same engine also runs over the built-in engine tab's own connection (Channels seam: SFTP subsystem + the two constant helper commands as new channels; no second login or host-key prompt); refused subsystem = Event::NoSftp (quiet); a dead SFTP channel closes only itself. Tests: 4 fake-Channels unit tests + 4 tests against the in-process russh server with a real sftp-server behind the subsystem (one auth, list, upload/download SHA-256 verified on the server, refused subsystem, channel killed while the shell keeps echoing, tab close ends Files). Auto-open: setting files_auto_open (default on), View > Open Files automatically; SSH panes connect Files after the shell is up and the dock opens only where SFTP is up (files_auto.rs rule + tests). Not visually verified; Windows/Linux not verified"
+notes = "v0.3 interim: SFTP over the session's own ControlMaster (system OpenSSH), streamed generations, no-SFTP survival; fixture tests + real-host round trip (1 MiB up/down, byte-exact). Panel restyle + mkdir/cancel/disconnect detection, concurrent browse during transfers (local sftp-server tests). Own pipelined engine and perf budgets still open. 2026-11-28 (SSH-013): the same engine also runs over the built-in engine tab's own connection (Channels seam: SFTP subsystem + the two constant helper commands as new channels; no second login or host-key prompt); refused subsystem = Event::NoSftp (quiet); a dead SFTP channel closes only itself. Tests: 4 fake-Channels unit tests + 4 tests against the in-process russh server with a real sftp-server behind the subsystem (one auth, list, upload/download SHA-256 verified on the server, refused subsystem, channel killed while the shell keeps echoing, tab close ends Files). Auto-open: setting files_auto_open (default on), View > Open Files automatically; SSH panes connect Files after the shell is up and the dock opens only where SFTP is up (files_auto.rs rule + tests). Not visually verified; Windows/Linux not verified 2026-11-30 (scale, docs/performance/SFTP_SCALE_2026-11-30.md): upload pipelining 16 -> 64 writes x 32 KiB in flight (6.4 -> 22.3 MiB/s at an emulated 50 ms RTT); slow links no longer fail with Timeout (600 s request limit only while transfer data moves, per-read/write stall watch 120 s naming the side, cancel seen while waiting; tests a_slow_link_never_fails_a_moving_transfer, a_stalled_link_fails_the_transfer_and_cleans_up, cancel_on_a_stalled_link_is_prompt, cancel_while_an_upload_drains_on_a_dead_link_is_bounded). Acc 2 NOT met: small files ~19 sequential RTTs per upload (3.6x slower than sftp -r at 50 ms, budget wants 10x faster: needs concurrent transfers/cross-file pipelining); CI netem 50 ms with real sshd, 128 MiB: upload 0.89x sftp (size verify), download 1.08x; 0 RTT on Linux the engine is CPU-bound at ~0.55-0.6x OpenSSH (not profiled)"
 mobaxterm = "both"
 source = "M08 T8.1"
 acceptance = '''
@@ -1111,6 +1125,7 @@ area = "files"
 tier = "P0"
 status = "planned"
 test_status = "none"
+notes = "2026-11-30: measured only, no queue features yet. The engine runs transfers one at a time from a FIFO queue capped at 1,000 (scale.rs queue_cap: 1,300 submitted, 1,001 done, 299 refused with a message, none dropped; results arrive in submission order). No concurrency limit > 1, priority, pause/resume, offset resume, bandwidth limit or history; serial per-file round trips are the main small-file bottleneck (docs/performance/SFTP_SCALE_2026-11-30.md)"
 mobaxterm = "both"
 source = "M08 T8.2"
 acceptance = '''
@@ -1129,7 +1144,7 @@ area = "files"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, design review R1 fixes): each transfer writes .name.myxterm-RANDOM.part (exclusive create, local 0600, never deletes an existing file), verifies by handle (local hash and dev/ino, remote FSTAT/FSETSTAT), SHA-256 on by default (size verified with the reason when the server cannot run sha256sum/shasum), keeps mtime and mode (owner where allowed), writes through symlink targets, commits by hardlink (no clobber) or posix-rename, rename-aside fallback that reports a failed restore and keeps both files. Engine tests incl. two engines with one name, injected fallback failures. 2026-11-28: folder transfers both ways (lazy walk, one listing in memory, links never followed, empty folders created, specials skipped, 100k entries / 64 levels, per-file conflicts with apply-to-all over the folder, cancellable, no temp files left) and moves (source removed only after each verified commit, and only if unchanged; folders removed only when empty). Not done: 4 GiB+1 and kill-mid-transfer fixtures (acc 1-2), symlink preservation (acc 4: links are skipped and counted), stale temp listing/cleanup UI"
+notes = "v0.3 (2026-11-27, design review R1 fixes): each transfer writes .name.myxterm-RANDOM.part (exclusive create, local 0600, never deletes an existing file), verifies by handle (local hash and dev/ino, remote FSTAT/FSETSTAT), SHA-256 on by default (size verified with the reason when the server cannot run sha256sum/shasum), keeps mtime and mode (owner where allowed), writes through symlink targets, commits by hardlink (no clobber) or posix-rename, rename-aside fallback that reports a failed restore and keeps both files. Engine tests incl. two engines with one name, injected fallback failures. 2026-11-28: folder transfers both ways (lazy walk, one listing in memory, links never followed, empty folders created, specials skipped, 100k entries / 64 levels, per-file conflicts with apply-to-all over the folder, cancellable, no temp files left) and moves (source removed only after each verified commit, and only if unchanged; folders removed only when empty). Not done: 4 GiB+1 and kill-mid-transfer fixtures (acc 1-2), symlink preservation (acc 4: links are skipped and counted), stale temp listing/cleanup UI 2026-11-30 (crates/files/tests/scale.rs): 1 GiB both ways SHA-256 verified by the engine and independently, peak RSS growth <= 8 MiB; 5,000 x 4 KiB folder copies both ways byte-identical incl. an empty folder; cancel and a killed SFTP server mid-file (upload and download over an existing file) leave the old file byte-identical and no local temp file; a killed server leaves its random-named remote temp (connection gone). Download verification hashes both sides concurrently. Still open: 4 GiB+1, kill of the app itself, symlinks, stale remote temp cleanup"
 source = "M08 T8.2; REG-003"
 acceptance = '''
 1. Random binary fixtures (0 B, 1 B, 1 MiB, 4 GiB + 1) keep identical SHA-256 across transfer, retry and interruption; no false success (REG-003). [all]
@@ -1600,10 +1615,15 @@ id = "PROTO-005"
 name = "X11 server detection and status (XQuartz, WSLg, VcXsrv, native)"
 area = "protocols"
 tier = "P2"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M10 T10.2"
+notes = "2026-11-30: myxterm_ssh::x11::detect: pure classify() over env (DISPLAY, WAYLAND_DISPLAY, WSL_DISTRO_NAME), /opt/X11, /mnt/wslg, socket existence (stat only inside the X socket folders, X11_R1 S11) and a 300 ms localhost TCP probe (Windows, never on the UI thread). Reports XQuartz (launchd socket, starts on first use), Xorg, XWayland, WSLg (only inside WSL), Windows server on localhost:6000+n, remote (unencrypted) display, or a reason. Shown as the X11 note/line of SSH panes. Unit tests per OS. Not yet: a status in Settings or the status bar, verification on real X servers. 2026-11-30: macOS without DISPLAY falls back to the lowest live user-owned /tmp/.X11-unix/X<n>; XQuartz installed but not running is reported with can_start_xquartz (UI: Start XQuartz). Live on macOS 26 + XQuartz 2.8.6: detection gives \"XQuartz at :0\" with DISPLAY unset."
+acceptance = '''
+1. Detects XQuartz (installed / running / socket-activated), Xorg, XWayland, WSLg (inside WSL) and a Windows X server on localhost:6000+n, each with a one-line status; no X server gives an actionable reason. [all]
+2. Detection never blocks the UI thread on the network or a network file system. [all]
+'''
 
 [[feature]]
 id = "PROTO-006"
@@ -2294,11 +2314,19 @@ id = "XFER-101"
 name = "In-band ZMODEM/XMODEM/YMODEM transfers (rz/sz) in SSH, telnet and serial terminals"
 area = "files"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm experimental Z-modem (8.6) via lrzsz plugin. Needed for serial-only devices (firmware/config upload)."
+notes = "v0.1 (2026-11-30, design review ZMODEM_R1): ZMODEM only (new crate myxterm-zmodem over zmodem2 =0.7.3). Detection of a waiting sz/rz (hex header + CRC, cheap per chunk, offer withdrawn by any other output, handshake hidden), in-pane card (no Enter default, second press on PROD), downloads into Downloads or a chosen folder (sanitized names, never overwrite, temp file + hard-link commit, quarantine/MotW, SHA-256 shown), uploads of chosen files, progress strip, Ctrl+C cancel with abort + drain, extra escaping for ssh/telnet escape characters in the chain. Session output filter + wire gate in myxterm-terminal (PTY on macOS/Linux and every stream backend). Tested: unit + loopback engine tests; lrzsz sz/rz through a PTY and a stream (Linux CI, incl. 50 MiB and 200 files). Not done: XMODEM/YMODEM (no in-band signature; needs explicit commands), local shells on Windows (no output filter), session-log line per file, telnet BINARY negotiation during a transfer (telnet not verified), free-disk check, keyboard accept of the card, screen-reader announcements, on-screen check of the card (not verified). MobaXterm experimental Z-modem (8.6) via lrzsz plugin. Needed for serial-only devices (firmware/config upload)."
+acceptance = '''
+1. `sz` and `rz` from lrzsz interoperate through a PTY session and a stream session: 0 B, 1 B, 1 MiB, 50 MiB and 200 files arrive byte-identical in both directions. [linux]
+2. Nothing is written or read before the user accepts the in-pane card; a printed header followed by other output is not offered; PROD needs a second press at least 1 s later. [all]
+3. Remote file names never leave the destination folder, never replace an existing file, and lose control, bidi and zero-width characters and Windows device names; downloads appear only when complete. [all]
+4. Cancel at any time sends the abort sequence, removes the partial file, and the terminal shows later output normally. [all]
+5. With no transfer, the filter costs no allocation per chunk and parser throughput stays within noise. [all]
+Ambiguity: XMODEM/YMODEM have no in-band announcement; their trigger (explicit commands) is not specified yet.
+'''
 
 [[feature]]
 id = "XFER-102"
@@ -2785,11 +2813,18 @@ id = "SSH-111"
 name = "Key generation (Ed25519/ECDSA/RSA, passphrase into keychain, OpenSSH + PPK export) and deploy public key to a host (ssh-copy-id equivalent, append-only, fingerprint shown)"
 area = "ssh"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "MobaKeyGen (MobaXterm docs §5.1); Termius keygen (termius.com)"
-notes = "Use vetted crates only (no own crypto, ENGINEERING_RULES §5); deploy never rewrites authorized_keys, only appends after a verified host key."
+notes = "Use vetted crates only (no own crypto, ENGINEERING_RULES §5); deploy never rewrites authorized_keys, only appends after a verified host key. v0.1 (2026-11-30): generation done (Ed25519/ECDSA P-256/P-384/RSA 3072/4096 via ssh-key, OpenSSH format, aes256-ctr + bcrypt-pbkdf 24 rounds, create_new 0600/0644, name allowlist, read-back self-check; ssh-keygen oracle test for fingerprints and ssh-keygen -y reading our encrypted keys). Not done: passphrase into keychain (needs a key-fingerprint link in the vault record, own gate), PPK export (no maintained crate writes PPK). v0.2 (2026-11-30, KEY_MANAGER R3): deploy public key over a built-in-engine SSH tab: constant sh script, key on stdin, account + host key from the connection re-checked at send, PROD second press, exit-code-only outcome (added = 20, so exit 0 from a non-shell is not success), comment lines ignored for already-present; tested through sh/bash/zsh/dash/tcsh/csh on macOS and over an in-process SSH server. Not done: system-OpenSSH tabs, test login after deploy, loose-mode report."
+acceptance = '''
+1. Generates Ed25519 (default), ECDSA P-256/P-384 and RSA 3072/4096 keys in OpenSSH format with vetted crates; an encrypted key uses bcrypt-pbkdf like ssh-keygen and ssh-keygen reads it with the passphrase and prints the same fingerprints. [all]
+2. Never overwrites an existing file; the private key is 0600 on Unix; a failed or unverifiable write leaves no files behind. [all]
+3. The passphrase can be remembered in the OS keychain (or the opt-in vault), linked to the key, and is never written anywhere else. [all]
+4. Exports a key as PuTTY .ppk. [all]
+5. Deploys a public key to an authenticated host append-only (creates ~/.ssh 700 and authorized_keys 600 when missing, skips a key already present), showing the fingerprint and target before sending; no user data is interpolated into a shell command. [macos, linux]
+'''
 
 [[feature]]
 id = "SFTP-105"

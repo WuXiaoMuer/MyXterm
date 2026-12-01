@@ -640,6 +640,8 @@ struct Control {
     policy: std::sync::atomic::AtomicU8,
     /// Transfer and batch ids (the handle's and the files of folder transfers share one space).
     next_id: AtomicU64,
+    /// [`STALL_TIMEOUT`] in milliseconds (tests shorten it).
+    stall_ms: AtomicU64,
 }
 
 impl Default for Control {
@@ -651,6 +653,7 @@ impl Default for Control {
             checksum: AtomicBool::new(true),
             policy: std::sync::atomic::AtomicU8::new(ConflictPolicy::Ask.to_u8()),
             next_id: AtomicU64::new(1),
+            stall_ms: AtomicU64::new(STALL_TIMEOUT.as_millis() as u64),
         }
     }
 }
@@ -698,6 +701,11 @@ impl Control {
         {
             e.cancelled = true;
         }
+    }
+
+    /// How long one read or write of a transfer may move nothing.
+    fn stall(&self) -> Duration {
+        Duration::from_millis(self.stall_ms.load(Ordering::Relaxed))
     }
 
     /// True once the user cancelled `id` or dropped the handle: the transfer stops before its next chunk.
@@ -822,6 +830,36 @@ pub struct Files {
 }
 
 const SFTP_INIT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Upload pipelining: writes in flight per file. 64 x 32 KiB = 2 MiB, the receive window OpenSSH gives a session
+/// channel, so an upload fills the link at any RTT the window allows (16, the library default, capped uploads at
+/// 512 KiB per round trip: about 10 MiB/s at 50 ms). 32 KiB writes are what every SFTP server must accept.
+const SFTP_WRITES_IN_FLIGHT: usize = 64;
+/// Reads in flight per file: 16 x the server's read size (up to 255 KiB with `limits@openssh.com`) already exceeds
+/// the 2 MiB window.
+const SFTP_READS_IN_FLIGHT: usize = 16;
+
+/// How long one SFTP request may wait for its reply while no transfer runs (listing, stat, mkdir …).
+pub(crate) const SFTP_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// The same while a transfer runs. The SFTP layer starts a request's clock when the request enters the stream, so a
+/// request waits for everything queued ahead of it: up to 16 reads of 255 KiB or 64 writes of 32 KiB (plus what the
+/// SSH channel buffers). On a 200 kbit/s link that is far more than 30 s although bytes move all the time; a fixed
+/// 30 s failed such transfers with "Timeout". The long limit keeps links down to about 7 KB/s working; a peer that
+/// really stopped is caught by the transfer's own stall check (`STALL_TIMEOUT`) instead.
+pub(crate) const SFTP_TRANSFER_REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
+/// A transfer fails when one read or write of its data moves no byte for this long (an SFTP read completes per data
+/// packet of up to 255 KiB, so links below about 2 KB/s read as stalled; [`Files::set_stall_timeout`]).
+/// How long removing an upload's temporary file after a failure or cancel may take before the queue moves on.
+const CLEANUP_WAIT: Duration = Duration::from_secs(10);
+const STALL_TIMEOUT: Duration = Duration::from_secs(120);
+
+fn sftp_config() -> russh_sftp::client::Config {
+    russh_sftp::client::Config {
+        max_concurrent_writes: SFTP_WRITES_IN_FLIGHT,
+        max_concurrent_reads: SFTP_READS_IN_FLIGHT,
+        max_write_packet_len: 32 * 1024,
+        ..russh_sftp::client::Config::default()
+    }
+}
 const MASTER_WAIT: Duration = Duration::from_secs(120);
 const CHUNK: usize = 256 * 1024;
 /// Hard cap on queued transfers (bounded queues, ENGINEERING_RULES §4). More are reported as failed, never dropped silently.
@@ -1084,6 +1122,15 @@ impl Files {
     /// The policy for conflicts not covered by an "apply to all" answer (default: Ask).
     pub fn set_conflict_policy(&self, policy: ConflictPolicy) {
         self.control.policy.store(policy.to_u8(), Ordering::Relaxed);
+    }
+
+    /// How long one read or write of a running transfer may move no byte before the transfer fails ("no data moved
+    /// for N s while sending to the server"). Default 120 s; tests shorten it.
+    #[doc(hidden)]
+    pub fn set_stall_timeout(&self, limit: Duration) {
+        self.control
+            .stall_ms
+            .store(limit.as_millis().max(1) as u64, Ordering::Relaxed);
     }
 
     /// Also verify transfers by SHA-256 on both sides (the remote side runs `sha256sum`/`shasum -a 256` through the
@@ -1467,7 +1514,12 @@ async fn worker(
             return scp_worker(&transport, options, rx, notify, control, reason).await;
         }
     };
-    let sftp = match tokio::time::timeout(SFTP_INIT_TIMEOUT, SftpSession::new(stream)).await {
+    let sftp = match tokio::time::timeout(
+        SFTP_INIT_TIMEOUT,
+        SftpSession::new_with_config(stream, sftp_config()),
+    )
+    .await
+    {
         Ok(Ok(s)) => s,
         Ok(Err(e)) => {
             link.shutdown().await;
@@ -1483,7 +1535,7 @@ async fn worker(
             return scp_worker(&transport, options, rx, notify, control, reason).await;
         }
     };
-    sftp.set_timeout(30);
+    sftp.set_timeout(SFTP_REQUEST_TIMEOUT.as_secs());
     let fs = sftp::SftpFs::new(&sftp, &transport);
     let home = fs.canonicalize(".").await.unwrap_or_else(|_| "/".into());
     notify(Event::Ready { home });
@@ -2230,9 +2282,15 @@ fn mtime_secs(m: &std::fs::Metadata) -> Option<u32> {
         .and_then(|d| u32::try_from(d.as_secs()).ok())
 }
 
-/// Copies `src` to `dst` in chunks, checking for cancel before every chunk and reporting progress at most every
-/// 200 ms. Feeds `hasher` with exactly the bytes written.
-async fn pump<F, R, W>(
+/// Copies `src` to `dst` in chunks, reporting progress at most every 200 ms; feeds `hasher` with exactly the bytes
+/// written. `upload` says which side is the server (for messages).
+///
+/// Every single read and write is watched: a cancel is seen while it waits (not only between chunks), and one that
+/// moves no byte for the stall limit fails the transfer naming the side that stopped. The back end is marked as
+/// transferring meanwhile ([`RemoteFs::transferring`]): SFTP then lets a reply wait behind the data queued ahead of
+/// it, and this watch is what bounds a dead peer.
+#[allow(clippy::too_many_arguments)]
+async fn pump<F: RemoteFs, R, W>(
     ctx: &Ctx<'_, F>,
     src: &mut R,
     dst: &mut W,
@@ -2240,12 +2298,20 @@ async fn pump<F, R, W>(
     name: &str,
     total: u64,
     mut hasher: Option<&mut sha2::Sha256>,
+    upload: bool,
 ) -> Result<u64, Stop>
 where
     R: tokio::io::AsyncRead + Unpin,
     W: tokio::io::AsyncWrite + Unpin,
 {
     use sha2::Digest;
+    let _transferring = Transferring::start(ctx.fs);
+    let stall = ctx.control.stall();
+    let (reading, writing) = if upload {
+        ("reading the local file", "sending to the server")
+    } else {
+        ("receiving from the server", "writing the local file")
+    };
     let mut buf = vec![0u8; CHUNK];
     let mut done = 0u64;
     let mut last = std::time::Instant::now();
@@ -2253,11 +2319,18 @@ where
         if ctx.control.stopped(id) {
             return Err(Stop::Cancelled);
         }
-        let n = src.read(&mut buf).await.map_err(|e| e.to_string())?;
+        let n = watched(ctx, id, stall, src.read(&mut buf), reading).await?;
         if n == 0 {
             return Ok(done);
         }
-        dst.write_all(&buf[..n]).await.map_err(|e| e.to_string())?;
+        let mut at = 0;
+        while at < n {
+            let w = watched(ctx, id, stall, dst.write(&buf[at..n]), writing).await?;
+            if w == 0 {
+                return Err(format!("{writing} stopped: nothing more could be written").into());
+            }
+            at += w;
+        }
         if let Some(h) = hasher.as_deref_mut() {
             h.update(&buf[..n]);
         }
@@ -2271,6 +2344,76 @@ where
             });
             last = std::time::Instant::now();
         }
+    }
+}
+
+/// Waits for one I/O step of transfer `id`: its result, or `Cancelled` as soon as the transfer is cancelled, or a
+/// failure when it moved nothing for `limit` while `doing` (e.g. "sending to the server").
+async fn watched<T>(
+    ctx: &Ctx<'_, impl RemoteFs>,
+    id: u64,
+    limit: Duration,
+    step: impl std::future::Future<Output = std::io::Result<T>>,
+    doing: &str,
+) -> Result<T, Stop> {
+    tokio::select! {
+        r = step => r.map_err(|e| Stop::Failed(io_message(&e.to_string()))),
+        () = until_stopped(ctx.control, id) => Err(Stop::Cancelled),
+        () = tokio::time::sleep(limit) => Err(Stop::Failed(format!(
+            "no data moved for {} s while {doing}; the transfer was stopped",
+            limit.as_secs()
+        ))),
+    }
+}
+
+/// After the last byte of an upload was queued: waits until the server confirmed every write (SFTP drains its
+/// writes in flight here, then syncs), cancellable and bounded like the data itself.
+async fn drain<F: RemoteFs, W: tokio::io::AsyncWrite + Unpin>(
+    ctx: &Ctx<'_, F>,
+    dst: &mut W,
+    id: u64,
+) -> Result<(), Stop> {
+    let _transferring = Transferring::start(ctx.fs);
+    watched(
+        ctx,
+        id,
+        SFTP_TRANSFER_REQUEST_TIMEOUT,
+        dst.flush(),
+        "waiting for the server to confirm the written data",
+    )
+    .await
+}
+
+/// The library's bare "Timeout" as a sentence.
+fn io_message(message: &str) -> String {
+    if message == "Timeout" {
+        "the server didn't answer in time (request timed out)".into()
+    } else {
+        message.to_string()
+    }
+}
+
+/// Marks a transfer as running on the back end for as long as it lives ([`RemoteFs::transferring`]); every way out
+/// of a transfer (done, failed, cancelled, parked) drops it.
+struct Transferring<'a, F: RemoteFs>(&'a F);
+
+impl<'a, F: RemoteFs> Transferring<'a, F> {
+    fn start(fs: &'a F) -> Self {
+        fs.transferring(true);
+        Transferring(fs)
+    }
+}
+
+impl<F: RemoteFs> Drop for Transferring<'_, F> {
+    fn drop(&mut self) {
+        self.0.transferring(false);
+    }
+}
+
+/// Resolves once transfer `id` is cancelled (checked every 200 ms, like the checksum wait).
+async fn until_stopped(control: &Control, id: u64) {
+    while !control.stopped(id) {
+        tokio::time::sleep(Duration::from_millis(200)).await;
     }
 }
 
@@ -2321,10 +2464,19 @@ async fn hash_remote<F: RemoteFs>(
     size: u64,
     id: u64,
 ) -> Result<Result<String, NoHash>, Stop> {
-    let run = match ctx.fs.hash(path) {
-        Ok(run) => run,
-        Err(no) => return Ok(Err(no)),
-    };
+    match ctx.fs.hash(path) {
+        Ok(run) => wait_hash(ctx, run, size, id).await,
+        Err(no) => Ok(Err(no)),
+    }
+}
+
+/// Waits for a started remote checksum: bounded by the file size, stopped on cancel. `Err` means cancelled.
+async fn wait_hash<F: RemoteFs>(
+    ctx: &Ctx<'_, F>,
+    run: impl std::future::Future<Output = Result<String, NoHash>>,
+    size: u64,
+    id: u64,
+) -> Result<Result<String, NoHash>, Stop> {
     // Generous for big files (the server reads the whole file), bounded so a stuck server can't hold the queue forever.
     let deadline = Duration::from_secs(30 + size / 50_000_000).min(Duration::from_secs(1800));
     let cancelled = async {
@@ -2368,7 +2520,13 @@ async fn verify_checksum<F: RemoteFs>(
             checksum_unavailable: None,
         });
     };
-    match hash_remote(ctx, remote, size, id).await? {
+    judge(local, hash_remote(ctx, remote, size, id).await?)
+}
+
+/// The verdict on a local hash and the server's answer: a mismatch is a failure, never a success; a server that
+/// couldn't hash leaves "size verified" with the reason.
+fn judge(local: String, remote: Result<String, NoHash>) -> Result<Verified, Stop> {
+    match remote {
         Ok(theirs) if theirs == local => Ok(Verified::Sha256(local)),
         Ok(theirs) => Err(Stop::Failed(format!(
             "checksum mismatch: local {local}, server {theirs}; the transfer is not trusted"
@@ -2958,7 +3116,7 @@ async fn download<F: RemoteFs>(
         // answer differs from the first, can't fill the local disk).
         let done = {
             let mut capped = (&mut src).take(total.saturating_add(1));
-            pump(ctx, &mut capped, &mut dst, id, name, total, None).await?
+            pump(ctx, &mut capped, &mut dst, id, name, total, None, false).await?
         };
         if done > total {
             return Err(if total == 0 {
@@ -2994,13 +3152,28 @@ async fn download<F: RemoteFs>(
         if after.size.unwrap_or(0) != total || after.mtime != meta.mtime {
             return Err("the file changed on the server during the download; try again".into());
         }
-        // B1: hash what this transfer wrote, through its own handle.
-        let local_hash = if ctx.control.checksum.load(Ordering::Relaxed) {
-            Some(hash_handle(ctx, &mut dst, id).await?)
+        // B1: hash what this transfer wrote, through its own handle. The server hashes its copy at the same time
+        // (its own channel or process): the two full reads overlap instead of adding up. The first failure or a
+        // cancel stops both.
+        let verified = if ctx.control.checksum.load(Ordering::Relaxed) {
+            match fs.hash(remote) {
+                // Known before anything runs (SFTP-only account): no point reading the local file again.
+                Err(NoHash::Unavailable(reason) | NoHash::ThisFile(reason)) => Verified::Size {
+                    checksum_unavailable: Some(reason),
+                },
+                Ok(run) => {
+                    let (local, theirs) = tokio::try_join!(
+                        hash_handle(ctx, &mut dst, id),
+                        wait_hash(ctx, run, total, id)
+                    )?;
+                    judge(local, theirs)?
+                }
+            }
         } else {
-            None
+            Verified::Size {
+                checksum_unavailable: None,
+            }
         };
-        let verified = verify_checksum(ctx, local_hash, remote, total, id).await?;
         if !still_ours(&part, ident).await {
             return Err(
                 "the temporary file was replaced by something else; nothing was saved".into(),
@@ -3259,8 +3432,18 @@ async fn upload<F: RemoteFs>(
             .checksum
             .load(Ordering::Relaxed)
             .then(sha2::Sha256::new);
-        let done = pump(ctx, &mut src, &mut dst, id, name, total, hasher.as_mut()).await?;
-        dst.flush().await.map_err(|e| e.to_string())?;
+        let done = pump(
+            ctx,
+            &mut src,
+            &mut dst,
+            id,
+            name,
+            total,
+            hasher.as_mut(),
+            true,
+        )
+        .await?;
+        drain(ctx, &mut dst, id).await?;
         // Minor 9: a local file changed in place while it was read is not "verified".
         let after = tokio::fs::metadata(local)
             .await
@@ -3358,7 +3541,16 @@ async fn upload<F: RemoteFs>(
             drop(dst);
             // Only the exact temporary path this transfer created is removed, and never when it may be the only copy.
             if !matches!(e, Stop::FailedKeep(_)) {
-                let _ = fs.remove(&part).await;
+                let removed = matches!(
+                    tokio::time::timeout(CLEANUP_WAIT, fs.remove(&part)).await,
+                    Ok(Ok(()))
+                );
+                // Say so when it stays behind (a link that stopped can't remove it), so nobody wonders what it is.
+                if !removed && let Stop::Failed(message) = e {
+                    return Err(Stop::Failed(format!(
+                        "{message}; the temporary file {part} couldn't be removed"
+                    )));
+                }
             }
             Err(e)
         }
@@ -3419,7 +3611,7 @@ async fn upload_in_place<F: RemoteFs>(
             .checksum
             .load(Ordering::Relaxed)
             .then(sha2::Sha256::new);
-        let done = pump(ctx, src, &mut dst, id, name, total, hasher.as_mut()).await?;
+        let done = pump(ctx, src, &mut dst, id, name, total, hasher.as_mut(), true).await?;
         tokio::time::timeout(Duration::from_secs(120), dst.flush())
             .await
             .map_err(|_| "the server didn't take the last bytes within 120 s".to_string())?
