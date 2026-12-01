@@ -1073,7 +1073,8 @@ fn truly_absent(path: &Path, e: &io::Error) -> bool {
 }
 
 /// Opens known_hosts for reading. On Windows a rename by a writer (ours or `ssh-keygen -R`) can make an open fail for
-/// a moment with a sharing or access error; that is retried for up to about 50 ms before it is reported (R1 S2).
+/// a moment with a sharing or access error (seen on Windows CI as ERROR_ACCESS_DENIED mid-rename); that is retried for
+/// up to about 250 ms before it is reported (R1 S2). A file that really is unreadable is refused 250 ms later.
 fn open_for_reading(path: &Path) -> io::Result<std::fs::File> {
     const ACCESS_DENIED: i32 = 5;
     const SHARING_VIOLATION: i32 = 32;
@@ -1081,7 +1082,7 @@ fn open_for_reading(path: &Path) -> io::Result<std::fs::File> {
     let transient = |e: &io::Error| {
         cfg!(windows) && matches!(e.raw_os_error(), Some(ACCESS_DENIED | SHARING_VIOLATION))
     };
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(50);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
     loop {
         match std::fs::File::open(path) {
             Err(e) if transient(&e) && std::time::Instant::now() < deadline => {
@@ -1768,7 +1769,8 @@ mod tests {
             .map(|_| {
                 let (path, states) = (path.clone(), states.clone());
                 BackgroundReader::start(move || {
-                    let text = std::fs::read_to_string(&path).expect("a read never fails");
+                    // The connect path's own read (on Windows it rides out the moment a rename refuses opens).
+                    let text = read_bounded(&path).expect("a read never fails");
                     assert!(
                         states.contains(&text),
                         "partial known_hosts seen: {} bytes",
