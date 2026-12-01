@@ -241,14 +241,18 @@ type LoopPty = myxterm_pty_tap::TapPty<PtyObserver>;
 #[cfg(not(unix))]
 type LoopPty = tty::Pty;
 
+type PtyThread = std::thread::JoinHandle<(
+    EventLoop<LoopPty, Listener>,
+    alacritty_terminal::event_loop::State,
+)>;
+
 /// The session's I/O: alacritty's PTY event loop, or a stream backend's reader/writer threads.
 enum Io {
     Pty {
         sender: EventLoopSender,
-        _io: std::thread::JoinHandle<(
-            EventLoop<LoopPty, Listener>,
-            alacritty_terminal::event_loop::State,
-        )>,
+        /// The event loop's thread. It hands the PTY back when it ends, so the PTY (and the hang-up of the child) is
+        /// dropped only once this handle is gone too: [`Session::shut_down`] lets go of it.
+        io: Mutex<Option<PtyThread>>,
     },
     Stream(stream::Handle),
 }
@@ -363,7 +367,10 @@ impl Session {
         let io = event_loop.spawn();
         Ok(Session {
             term,
-            io: Io::Pty { sender, _io: io },
+            io: Io::Pty {
+                sender,
+                io: Mutex::new(Some(io)),
+            },
             size,
             clipboard,
             find: Mutex::new(None),
@@ -779,16 +786,28 @@ fn search_highlight(
     }
 }
 
-impl Drop for Session {
-    fn drop(&mut self) {
+impl Session {
+    /// Ends the session now, as dropping it would (a user's Disconnect): the PTY's child is hung up, a stream is
+    /// closed. The screen and scrollback stay readable; nothing more is read or written. Safe to call twice.
+    pub fn shut_down(&self) {
         match &self.io {
             // Ends the I/O thread; dropping the PTY hangs up the child (no orphans, REG-024).
-            Io::Pty { sender, .. } => {
+            Io::Pty { sender, io } => {
                 let _ = sender.send(Msg::Shutdown);
+                // Detach: the thread returns the PTY as it ends and, with no handle left to collect it, drops it.
+                if let Ok(mut io) = io.lock() {
+                    drop(io.take());
+                }
             }
             // Ends both stream threads; the backend's `close` unblocks a pending read.
             Io::Stream(h) => h.shutdown(),
         }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.shut_down();
     }
 }
 
@@ -939,6 +958,44 @@ mod tests {
             .expect("line");
         assert_eq!(line.runs[0].fg, p.ansi[1], "first run is ANSI red");
         assert_ne!(line.runs[1].fg, p.ansi[1], "reset after RED");
+    }
+
+    /// A user's Disconnect: the child is hung up at once, the screen stays readable, a second call is harmless.
+    #[cfg(unix)]
+    #[test]
+    fn shut_down_ends_the_child_and_keeps_the_screen() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), "printf 'pid=%s;' $$; exec sleep 30".into()],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "pid="));
+        let text = s.transcript();
+        let pid: String = text
+            .split("pid=")
+            .nth(1)
+            .and_then(|r| r.split(';').next())
+            .expect("pid")
+            .trim()
+            .to_string();
+        let alive = |pid: &str| {
+            std::process::Command::new("kill")
+                .args(["-0", pid])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|st| st.success())
+        };
+        assert!(alive(&pid));
+        s.shut_down();
+        s.shut_down();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while alive(&pid) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!alive(&pid), "the child is gone after shut_down");
+        assert!(s.transcript().contains("pid="), "the screen stays readable");
+        s.write(b"ignored".to_vec());
     }
 
     #[test]

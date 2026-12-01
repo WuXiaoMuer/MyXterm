@@ -162,6 +162,23 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘K", "Ctrl+Shift+K"),
             OpenPalette
         ),
+        // Tab order (the Pane menu is full at 12 rows).
+        c!(
+            "a-tab-left",
+            "Edit",
+            "chevron-left",
+            "Move tab left",
+            crate::tab_menu::MOVE_LEFT_SHORTCUT,
+            MoveTabLeft
+        ),
+        c!(
+            "a-tab-right",
+            "Edit",
+            "chevron-right",
+            "Move tab right",
+            crate::tab_menu::MOVE_RIGHT_SHORTCUT,
+            MoveTabRight
+        ),
         c!(
             "a-sidebar",
             "View",
@@ -291,14 +308,6 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘[", "Alt+["),
             PrevPane
         ),
-        c!(
-            "a-multi",
-            "Pane",
-            "multi-input",
-            "Multi-input",
-            key("⌘⌥I", "Ctrl+Shift+I"),
-            ToggleMultiInput
-        ),
         // TERM-014: per pane; the strip shows LOG while it runs.
         c!(
             "a-log",
@@ -341,12 +350,21 @@ pub fn commands() -> Vec<Cmd> {
             DismissPaneNotes
         ),
         c!(
-            "a-xquartz",
+            "a-rename-tab",
             "Pane",
-            "monitor",
-            "Start XQuartz (X11)",
+            "file",
+            "Rename tab…",
+            crate::tab_menu::RENAME_SHORTCUT,
+            RenameTab
+        ),
+        // TAB_MENU_R1: the active tab's context menu from the keyboard (inside a terminal Shift+F10 is the shell's).
+        c!(
+            "a-tab-actions",
+            "Pane",
+            "list",
+            "Tab actions…",
             "",
-            StartXQuartz
+            TabActions
         ),
         c!(
             "a-creds",
@@ -381,6 +399,22 @@ pub fn commands() -> Vec<Cmd> {
             "Run command on hosts…",
             "",
             RunOnHosts
+        ),
+        c!(
+            "a-multi",
+            "Tools",
+            "multi-input",
+            "Multi-input",
+            key("⌘⌥I", "Ctrl+Shift+I"),
+            ToggleMultiInput
+        ),
+        c!(
+            "a-xquartz",
+            "Tools",
+            "monitor",
+            "Start XQuartz (X11)",
+            "",
+            StartXQuartz
         ),
         c!(
             "a-settings",
@@ -509,6 +543,15 @@ pub const EMPTY_TABS: usize = 5;
 pub const EMPTY_HOSTS: usize = 5;
 /// At most this many rows for a typed query.
 pub const MAX_ROWS: usize = 50;
+
+/// The saved session a palette command ("Edit selected session…", "Duplicate…", "Session actions…") acts on: the one
+/// selected when the palette opened, else the current selection; never the local shell row.
+pub fn session_target(at_open: Option<&str>, now: Option<&str>) -> Option<String> {
+    at_open
+        .filter(|id| *id != "local")
+        .or(now.filter(|id| *id != "local"))
+        .map(str::to_string)
+}
 
 /// Commands that open the palette itself: never listed inside it.
 const SELF_COMMANDS: [&str; 2] = ["a-palette", "a-connect"];
@@ -1066,6 +1109,29 @@ mod tests {
                 assert!(!c.shortcut.contains('⌘'), "{}", c.id);
             }
         }
+    }
+
+    #[test]
+    fn session_commands_act_on_the_selection_from_when_the_palette_opened() {
+        assert_eq!(session_target(Some("web1"), None), Some("web1".into()));
+        assert_eq!(
+            session_target(Some("web1"), Some("db2")),
+            Some("web1".into())
+        );
+        assert_eq!(session_target(None, Some("db2")), Some("db2".into()));
+        assert_eq!(
+            session_target(Some("local"), Some("db2")),
+            Some("db2".into())
+        );
+        assert_eq!(session_target(Some("local"), None), None);
+        assert_eq!(session_target(None, None), None);
+        // The palette lists the entry exactly when the menu bar would run it.
+        let c = commands();
+        assert!(
+            c.iter()
+                .any(|c| c.id == "a-edit" && c.label == "Edit selected session…")
+        );
+        assert!(c.iter().any(|c| c.id == "a-tab-actions"));
     }
 
     /// DES-006: short menus that never scroll, every command in exactly one of them, in menu order.

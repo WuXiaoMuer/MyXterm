@@ -54,7 +54,7 @@ SNAPSHOTS = {"docs/features.html"}  # rendered from features.toml at a named com
 
 def pages(site=None):
     site = site or SITE
-    files = sorted(list(site.glob("*.html")) + list((site / "docs").glob("*.html")))
+    files = sorted(list(site.glob("*.html")) + list((site / "docs").glob("*.html")) + list((site / "guides").glob("*.html")))
     return [f for f in files if f.relative_to(site).as_posix() not in SNAPSHOTS]
 
 
@@ -122,7 +122,7 @@ def run(write, site=None):
     all_problems = []
     for path in pages(site):
         text = path.read_text(encoding="utf-8")
-        new, problems = process(text, known, path.relative_to(path.parents[1] if path.parent.name == "docs" else path.parent).as_posix())
+        new, problems = process(text, known, path.relative_to(path.parents[1] if path.parent.name in ("docs", "guides") else path.parent).as_posix())
         all_problems += problems
         if write and new != text:
             path.write_text(new, encoding="utf-8")

@@ -55,6 +55,12 @@ INDEX = [
         ("ssh-client-mac-linux.html", "SSH client for Mac and Linux"),
         ("privacy.html", "Privacy"),
     ]),
+    ("Guides", [
+        ("guides/index.html", "Guides: SSH, RDP and connection managers"),
+        ("guides/what-is-a-connection-manager.html", "What is a connection manager? SSH, RDP and serial in one place"),
+        ("guides/manage-many-ssh-sessions.html", "How to manage hundreds of SSH and RDP sessions"),
+        ("guides/network-engineer-ssh-serial-telnet.html", "SSH, serial and Telnet for network engineers"),
+    ]),
     ("Docs", [
         ("docs/getting-started.html", "Getting started: build from source"),
         ("docs/features.html", "Features and status"),
@@ -73,7 +79,8 @@ FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.htm
               "termius-securecrt-alternative.html", "alternatives.html", "putty-alternative.html", "termius-alternative.html",
               "securecrt-alternative.html", "xshell-alternative.html", "royal-ts-alternative.html",
               "remote-desktop-manager-alternative.html", "tabby-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
-              "docs/getting-started.html"]
+              "docs/getting-started.html", "guides/what-is-a-connection-manager.html",
+              "guides/manage-many-ssh-sessions.html", "guides/network-engineer-ssh-serial-telnet.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}
 SKIP_IDS = {"release-status", "platforms", "release-list"}

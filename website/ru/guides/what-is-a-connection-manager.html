@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Что такое менеджер подключений? SSH, RDP, serial | MyXterm</title>
+  <meta name="description" content="Менеджер подключений: серверы, коммутаторы и Windows-хосты в одном списке; каждый открывается с нужным протоколом, логином, jump-хостом и учётными данными.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/guides/what-is-a-connection-manager">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/guides/what-is-a-connection-manager">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Что такое менеджер подключений? SSH, RDP, serial | MyXterm">
+  <meta property="og:description" content="Менеджер подключений: серверы, коммутаторы и Windows-хосты в одном списке; каждый открывается с нужным протоколом, логином, jump-хостом и учётными данными.">
+  <meta property="og:url" content="https://myxterm.org/ru/guides/what-is-a-connection-manager">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Что такое менеджер подключений? SSH, RDP, serial | MyXterm">
+  <meta name="twitter:description" content="Менеджер подключений: серверы, коммутаторы и Windows-хосты в одном списке; каждый открывается с нужным протоколом, логином, jump-хостом и учётными данными.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Руководства", "item": "https://myxterm.org/ru/guides/"}, {"@type": "ListItem", "position": 3, "name": "Что такое менеджер подключений?", "item": "https://myxterm.org/ru/guides/what-is-a-connection-manager"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "Что такое менеджер подключений? SSH-, RDP- и serial-сессии в одном месте", "description": "Менеджер подключений: серверы, коммутаторы и Windows-хосты в одном списке; каждый открывается с нужным протоколом, логином, jump-хостом и учётными данными.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/guides/what-is-a-connection-manager", "image": "https://myxterm.org/assets/crops/hosts-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Менеджер подключений — то же самое, что SSH-клиент?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. SSH-клиент устанавливает одно подключение и проверяет один ключ хоста. Менеджер подключений хранит список хостов и их настройки (пользователь, порт, jump-хосты, учётные данные) и запускает для каждого нужный клиент. Многие приложения делают и то и другое, поэтому термины и путают."}}, {"@type": "Question", "name": "Нужен ли менеджер подключений, если я уже пользуюсь ~/.ssh/config?", "acceptedAnswer": {"@type": "Answer", "text": "Для нескольких десятков SSH-хостов — нет. Файла конфигурации хватает, пока вам не понадобятся ещё RDP, VNC, serial или Telnet, пометка продакшена в интерфейсе или общий список хостов с людьми, которые не живут в оболочке."}}, {"@type": "Question", "name": "Безопасно ли хранить пароли в менеджере подключений?", "acceptedAnswer": {"@type": "Answer", "text": "Зависит от того, где он их хранит. Ищите хранение паролей в хранилище ключей операционной системы или в зашифрованном хранилище, когда в файле сессии только ссылка. Пароль в обычном файле конфигурации уходит с каждым бэкапом и каждой копией этого файла."}}, {"@type": "Question", "name": "Чем менеджер подключений отличается от бастиона?", "acceptedAnswer": {"@type": "Answer", "text": "Бастион — это сервер, который решает, можно ли вам попасть на машины за ним. Менеджер подключений — приложение на вашем компьютере, которое помнит, как туда попасть. Большинство команд с бастионом всё равно пользуются клиентским менеджером, чтобы до него добраться."}}, {"@type": "Question", "name": "Есть ли бесплатный менеджер подключений с открытым кодом для Mac, Windows и Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Да. MyXterm бесплатен, у него открытый исходный код (Apache-2.0), и он работает на всех трёх системах, но он в стадии пре-альфа, и подписанного релиза пока нет. На нашей странице аналогов он сравнивается с другими инструментами."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/guides/what-is-a-connection-manager" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/guides/what-is-a-connection-manager" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/guides/what-is-a-connection-manager" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/guides/what-is-a-connection-manager" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/guides/what-is-a-connection-manager" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/guides/what-is-a-connection-manager" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/">Главная</a> / <a href="/ru/guides/">Руководства</a> / Что такое менеджер подключений?</p>
+      <article class="doc guide">
+      <h1>Что такое менеджер подключений? SSH-, RDP- и serial-сессии в одном месте</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубликовано <time datetime="2026-12-01">01.12.2026</time> · <a href="/ru/guides/">Все руководства</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Менеджер подключений&nbsp;— это настольное приложение, которое хранит список машин, с которыми вы работаете (серверы, коммутаторы, межсетевые экраны, Windows-хосты), и открывает любую из них с нужным протоколом, адресом, пользователем, jump-хостом и учётными данными. Эмулятор терминала рисует текст, SSH- или RDP-клиент устанавливает одно подключение. Менеджер подключений&nbsp;— адресная книга и пусковая панель поверх обоих.</p>
+      </div>
+
+      <p>Менеджер подключений обычно никто не ищет специально. Просто однажды без него уже не обойтись. Первые десять серверов помещаются в голове. На сорока появляется текстовый файл с IP-адресами. На четырёхстах у вас <code>~/.ssh/config</code>, в котором никто, кроме вас, не разберётся, список сессий PuTTY на одном ноутбуке, RDP-файл на рабочем столе другого и таблица, которая была актуальной в марте.</p>
+      <p>В этом руководстве&nbsp;— что такое менеджер подключений, что он должен и чего не должен хранить, какие инструменты называют себя так и что проверить, прежде чем доверить ему несколько тысяч хостов.</p>
+
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#layers">Три уровня</a></li><li><a href="#stores">Что он хранит</a></li><li><a href="#kinds">Виды инструментов</a></li><li><a href="#checklist">Чек-лист</a></li><li><a href="#myxterm">Место MyXterm</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+
+      <h2 id="layers">Терминал, клиент, менеджер: три уровня, которые путают</h2>
+      <p>Эти слова употребляют как синонимы, и страницы продуктов только добавляют путаницы. Проще думать о трёх уровнях.</p>
+      <ul>
+        <li><strong>Отображение.</strong> Эмулятор терминала превращает байты в символы на сетке: Terminal в macOS, Windows Terminal, GNOME Terminal. Для RDP и VNC его аналог&nbsp;— просмотрщик удалённого рабочего стола, который показывает пиксели.</li>
+        <li><strong>Клиент протокола.</strong> Часть, которая говорит на SSH, RDP, VNC, Telnet или по последовательной линии. Например, <code>ssh</code> из OpenSSH. Он устанавливает одно подключение, проверяет один ключ хоста и завершается, когда вы выходите.</li>
+        <li><strong>Менеджер подключений.</strong> Сам список: имена, папки, окружения, jump-хосты, какой ключ или пароль к чему относится. Он запускает нужный клиент с нужными настройками, когда вы дважды щёлкаете по <em>ams1-fw-prod-01</em>.</li>
+      </ul>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg1-title dg1-desc" viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg1-title">Три уровня инструментов удалённого доступа</title>
+          <desc id="dg1-desc">Менеджер подключений сверху хранит список хостов и запускает клиенты протоколов SSH, SFTP, RDP, VNC, Telnet и serial. Их вывод показывается в эмуляторе терминала или в просмотрщике удалённого рабочего стола.</desc>
+          <defs><marker id="dg1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-accent" x="20" y="16" width="680" height="76" rx="8"/>
+          <text class="dg-head" x="40" y="46">Менеджер подключений</text>
+          <text class="dg-small" x="40" y="72">Список хостов, папки, метки окружения, jump-хосты, ссылки на учётные данные</text>
+          <line class="dg-line" x1="360" y1="92" x2="360" y2="122" marker-end="url(#dg1-ah)"/>
+          <text class="dg-head" x="40" y="144">Клиенты протоколов</text>
+          <rect class="dg-box" x="20" y="156" width="100" height="48" rx="6"/><text x="70" y="185" text-anchor="middle">SSH</text>
+          <rect class="dg-box" x="136" y="156" width="100" height="48" rx="6"/><text x="186" y="185" text-anchor="middle">SFTP</text>
+          <rect class="dg-box" x="252" y="156" width="100" height="48" rx="6"/><text x="302" y="185" text-anchor="middle">RDP</text>
+          <rect class="dg-box" x="368" y="156" width="100" height="48" rx="6"/><text x="418" y="185" text-anchor="middle">VNC</text>
+          <rect class="dg-box" x="484" y="156" width="100" height="48" rx="6"/><text x="534" y="185" text-anchor="middle">Telnet</text>
+          <rect class="dg-box" x="600" y="156" width="100" height="48" rx="6"/><text x="650" y="185" text-anchor="middle">Serial</text>
+          <line class="dg-line" x1="186" y1="204" x2="186" y2="238" marker-end="url(#dg1-ah)"/>
+          <line class="dg-line" x1="360" y1="204" x2="530" y2="238" marker-end="url(#dg1-ah)"/>
+          <rect class="dg-box" x="20" y="242" width="330" height="70" rx="8"/>
+          <text class="dg-head" x="40" y="270">Эмулятор терминала</text>
+          <text class="dg-small" x="40" y="294">Текст: оболочки, CLI, логи</text>
+          <rect class="dg-box" x="370" y="242" width="330" height="70" rx="8"/>
+          <text class="dg-head" x="390" y="270">Просмотрщик рабочего стола</text>
+          <text class="dg-small" x="390" y="294">Пиксели: рабочие столы Windows и Linux</text>
+        </svg>
+        <figcaption>Менеджер подключений стоит над клиентами протоколов. Многие продукты объединяют все три уровня в одном окне.</figcaption>
+      </figure>
+      <p>Многие продукты объединяют все три уровня, поэтому термины и размываются. Это нормально. Важно понимать, к какому уровню относится функция. «Поддерживает 5000 хостов»&nbsp;— это про менеджер. «Отрисовывает <code>htop</code> без мерцания»&nbsp;— про терминал. «Переживает обрыв VPN»&nbsp;— в основном про клиент.</p>
+
+      <h2 id="stores">Что менеджер подключений должен хранить, а что нет</h2>
+      <p>Сохранённая сессия&nbsp;— небольшая запись: отображаемое имя, хост и порт, протокол, пользователь, цепочка jump-хостов, метка окружения, папка, несколько параметров и, может быть, заметка. Ничего из этого не секрет. Это хочется бэкапить, синхронизировать между машинами, сравнивать в git и передавать новому коллеге.</p>
+      <p>С паролями, парольными фразами ключей и OTP-сидами всё иначе. Файлы сессий попадают в бэкапы, синхронизируются в облачные диски и прикладываются к заявкам в поддержку, так что записанный в них секрет путешествует вместе с ними. Надёжнее хранить в сессии <em>ссылку</em> («использовать учётные данные 7f3a»), а само значение&nbsp;— в хранилище, созданном для секретов: Связке ключей macOS, Диспетчере учётных данных Windows, Secret Service в Linux или менеджере паролей.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg2-title dg2-desc" viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg2-title">Запись сессии и хранилище секретов отдельно</title>
+          <desc id="dg2-desc">Файл сессии содержит имя, хост, пользователя, jump-хост, окружение и ссылку на учётные данные. Сам пароль лежит в хранилище ключей операционной системы. Файл можно бэкапить и передавать; хранилище ключей шифрует система.</desc>
+          <defs><marker id="dg2-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="20" y="20" width="330" height="200" rx="8"/>
+          <text class="dg-head" x="40" y="50">Файл сессии</text>
+          <text class="dg-mono" x="40" y="82" data-i18n="skip">name</text><text class="dg-mono" x="110" y="82" data-i18n="skip">ams1-fw-prod-01</text>
+          <text class="dg-mono" x="40" y="104" data-i18n="skip">host</text><text class="dg-mono" x="110" y="104" data-i18n="skip">203.0.113.21:22</text>
+          <text class="dg-mono" x="40" y="126" data-i18n="skip">user</text><text class="dg-mono" x="110" y="126" data-i18n="skip">admin</text>
+          <text class="dg-mono" x="40" y="148" data-i18n="skip">jump</text><text class="dg-mono" x="110" y="148" data-i18n="skip">ams1-bastion</text>
+          <text class="dg-mono" x="40" y="170" data-i18n="skip">env</text><text class="dg-mono" x="110" y="170" data-i18n="skip">PROD</text>
+          <text class="dg-mono" x="40" y="192" data-i18n="skip">secret</text><text class="dg-mono" x="110" y="192" data-i18n="skip">ref:7f3a</text>
+          <rect class="dg-accent" x="430" y="20" width="270" height="200" rx="8"/>
+          <text class="dg-head" x="450" y="50">Хранилище ключей ОС</text>
+          <text class="dg-mono" x="450" y="104" data-i18n="skip">7f3a</text><text class="dg-mono" x="520" y="104" data-i18n="skip">••••••••••••</text>
+          <text class="dg-small" x="450" y="150">Шифруется системой,</text>
+          <text class="dg-small" x="450" y="170">открывается вашим входом</text>
+          <line class="dg-dash" x1="300" y1="188" x2="440" y2="104" marker-end="url(#dg2-ah)"/>
+          <text class="dg-small" x="370" y="250" text-anchor="middle">Файл ссылается на секрет, но никогда его не содержит.</text>
+          <text class="dg-ok-text" x="185" y="282" text-anchor="middle">Можно бэкапить и передавать</text>
+          <text class="dg-ok-text" x="565" y="282" text-anchor="middle">В файл сессии не попадает</text>
+        </svg>
+        <figcaption>Держите список хостов и секреты в разных местах. В примерах&nbsp;— адреса для документации.</figcaption>
+      </figure>
+      <p>Инструменты здесь сильно различаются, так что это стоит проверить. PuTTY просто не сохраняет пароли; в его FAQ так и сказано: «No, it doesn't» <a class="src" href="#s-putty">[1]</a>. Remote Desktop Connection Manager от Microsoft шифрует сохранённые пароли учётными данными Windows вошедшего пользователя или сертификатом X.509, а его профили учётных данных позволяют одной сменой пароля обновить много серверов <a class="src" href="#s-rdcman">[2]</a>. Другие инструменты хранят зашифрованный файл под мастер-паролем. Любой из этих вариантов можно обосновать. Пароль открытым текстом в INI-файле&nbsp;— нельзя.</p>
+      <p>Ещё одно, что хороший менеджер хранит,&nbsp;— сведения о ключах хостов. Защита SSH от атаки «человек посередине»&nbsp;— это ключ хоста, который вы приняли в первый раз. OpenSSH хранит такие ключи в <code>known_hosts</code> и с настройкой по умолчанию <code>StrictHostKeyChecking ask</code> отказывается подключаться, если ключ изменился <a class="src" href="#s-sshconfig">[3]</a>. Менеджер, который при изменившемся ключе предлагает «всё равно подключиться», тихо отключил эту защиту.</p>
+
+      <h2 id="kinds">Какие инструменты называют себя менеджерами подключений</h2>
+      <p>Поищите «connection manager», и вы найдёте шесть разных видов продуктов. Они не конкурируют за одну и ту же задачу.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Виды менеджеров подключений" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Вид</th><th scope="col">Примеры</th><th scope="col">Сильные стороны и чем приходится платить</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">OpenSSH и файл конфигурации</th><td data-label="Примеры"><code>ssh</code> с <code>~/.ssh/config</code> в macOS, Linux и Windows</td><td data-label="Сильные стороны">Скриптуется, простой текст, работает в любой SSH-сессии. Нет RDP, нет папок, кроме тех, что вы соберёте через <code>Include</code>, нет визуальной пометки продакшена.</td></tr>
+            <tr><th scope="row">Терминал с сохранёнными профилями</th><td data-label="Примеры">Профили Windows Terminal, профили iTerm2</td><td data-label="Сильные стороны">Быстрый, хороший терминал. Профили&nbsp;— это список, а не инвентарь: годится для двадцати хостов, неудобен для двух тысяч.</td></tr>
+            <tr><th scope="row">Клиенты с упором на SSH</th><td data-label="Примеры">PuTTY, Termius, Tabby, SecureCRT</td><td data-label="Сильные стороны">Сессии, ключи и SFTP, часто ещё и serial. Удалённого рабочего стола нет или он передан другому приложению. Сравнение по каждому&nbsp;— на нашей <a href="/ru/alternatives">странице аналогов</a>.</td></tr>
+            <tr><th scope="row">Менеджеры RDP</th><td data-label="Примеры">Remote Desktop Connection Manager</td><td data-label="Сильные стороны">Группы Windows-серверов, миниатюры, наследуемые учётные данные. Только Windows, только RDP <a class="src" href="#s-rdcman">[2]</a>.</td></tr>
+            <tr><th scope="row">Мультипротокольные рабочие станции</th><td data-label="Примеры">MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm</td><td data-label="Сильные стороны">SSH, RDP, VNC, Telnet и другое в одном дереве. mRemoteNG, например, поддерживает RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin и raw-сокеты в Windows <a class="src" href="#s-mremoteng">[4]</a>. Тяжелее, а лицензии и платформы сильно различаются.</td></tr>
+            <tr><th scope="row">Шлюзы доступа</th><td data-label="Примеры">Бастионы и сервисы привилегированного доступа, которые держит ваша компания</td><td data-label="Сильные стороны">Централизованная политика, запись сессий и согласование. Работают на серверах, а не на вашем ноутбуке; перед ними всё равно нужен клиент, а часто и менеджер.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Выделяются две вещи. Во-первых, большинство пользуется двумя такими инструментами сразу, обычно OpenSSH плюс один графический, и проблемы начинаются, когда два списка хостов расходятся. Во-вторых, шлюз доступа не заменяет настольный менеджер. Он решает, <em>можно ли</em> вам попасть на хост. Менеджер решает, насколько быстро и безопасно вы попадёте на нужный.</p>
+
+      <h2 id="checklist">Чек-лист перед выбором</h2>
+      <p>Списки функций у всех похожи. Эти вопросы важны через полгода, когда хостов много, а вы устали.</p>
+      <div class="table-wrap" role="region" aria-label="Чек-лист менеджера подключений" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Вопрос</th><th scope="col">Почему это важно</th><th scope="col">Как проверить за десять минут</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Может ли он импортировать то, что у вас есть, и экспортировать обратно?</th><td data-label="Зачем">Список хостов, который нельзя забрать,&nbsp;— это привязка к поставщику, и переезд потом обойдётся в выходные.</td><td data-label="Проверка">Импортируйте свой <code>~/.ssh/config</code> или сессии PuTTY; проверьте, что jump-хосты перенеслись. Поищите экспорт.</td></tr>
+            <tr><th scope="row">Где хранятся пароли?</th><td data-label="Зачем">Файлы сессий бэкапят, синхронизируют и передают.</td><td data-label="Проверка">Сохраните тестовый пароль, затем поищите его в папке данных приложения.</td></tr>
+            <tr><th scope="row">Что происходит при изменившемся ключе хоста?</th><td data-label="Зачем">Это единственное предупреждение, которое защищает от чужого хоста.</td><td data-label="Проверка">Измените строку в <code>known_hosts</code> для лабораторного хоста и подключитесь. Нужна остановка, а не диалог с кнопкой «Continue».</td></tr>
+            <tr><th scope="row">Отмечен ли продакшен словами?</th><td data-label="Зачем">Один цвет не работает на скриншотах, для людей с нарушением цветовосприятия и в два часа ночи.</td><td data-label="Проверка">Откройте рядом сессию PROD и лабораторную. Можно ли отличить их по одной вкладке?</td></tr>
+            <tr><th scope="row">Выстраиваются ли jump-хосты в цепочку?</th><td data-label="Зачем">Два перехода (VPN-хост, затем бастион) в реальных сетях обычное дело.</td><td data-label="Проверка">Создайте сессию с двумя переходами; проверьте, что каждый переход запрашивает свой ключ хоста.</td></tr>
+            <tr><th scope="row">Использует ли передача файлов то же подключение?</th><td data-label="Зачем">Второе подключение&nbsp;— это второй запрос MFA, и оно может попасть на другой хост.</td><td data-label="Проверка">Откройте SFTP из SSH-вкладки на хосте с MFA. Посчитайте запросы.</td></tr>
+            <tr><th scope="row">Быстр ли поиск на вашем объёме?</th><td data-label="Зачем">На тысяче хостов вы перестаёте листать папки и начинаете печатать.</td><td data-label="Проверка">Импортируйте большой список и введите часть имени. Ответ должен появляться по мере ввода.</td></tr>
+            <tr><th scope="row">Работает ли он там, где вы работаете, без учётной записи?</th><td data-label="Зачем">Смешанные команды работают в macOS, Windows и Linux; в некоторых сетях нет интернета.</td><td data-label="Проверка">Установите его без интернета на каждую систему, которой пользуетесь.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Если вы работаете с сетями, добавьте в список serial-консоли, Telnet и запуск одной команды на многих устройствах. Это другой набор потребностей, он разобран в руководстве <a href="/ru/guides/network-engineer-ssh-serial-telnet">SSH, serial и Telnet для сетевых инженеров</a>. Если ваша проблема в основном в объёме, прочитайте, <a href="/ru/guides/manage-many-ssh-sessions">как управлять сотнями SSH- и RDP-сессий</a>.</p>
+
+      <h2 id="myxterm">Место MyXterm</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— бесплатный менеджер подключений и терминал с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows. Он в стадии пре-альфа. <strong>Подписанного релиза нет. Неподписанные предварительные сборки для части платформ или сборка из исходного кода.</strong></p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Открыть окно целиком: страница Hosts MyXterm с карточками хостов, сгруппированными по папкам, с метками PROD и STG."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Страница Hosts MyXterm: карточки хостов, сгруппированные по папкам, у каждой адрес, цепочка переходов и метка PROD или STG."></a><figcaption>Страница Hosts в MyXterm группирует сохранённые сессии по папкам и обозначает окружение словами. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+      <ul data-i18n="fact">
+        <li>Сохранённые сессии в дереве с папками, избранным и метками окружения, рассчитанном на 10&nbsp;000+ записей <span class="st st-partial">частично</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>.</li>
+        <li>Пароли в хранилище ключей ОС, никогда в файле сессии <span class="st st-partial">частично</span> <span class="id">VAULT-001</span>.</li>
+        <li>Изменившийся ключ хоста&nbsp;— жёсткая остановка <span class="st st-partial">частично</span> <span class="id">SSH-008</span>; цепочки jump-хостов <span class="st st-partial">частично</span> <span class="id">SSH-009</span>.</li>
+        <li>Импорт из <code>~/.ssh/config</code>, MobaXterm, PuTTY и SecureCRT <span class="st st-partial">частично</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; экспорт и резервное копирование <span class="st st-planned">в планах</span> <span class="id">SESS-007</span>.</li>
+        <li>Сессии RDP и VNC открываются в системном клиенте <span class="st st-partial">частично</span> <span class="id">SESS-111</span>; встроенные RDP и VNC <span class="st st-planned">в планах</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.</li>
+      </ul>
+      <p>Если вам уже сегодня нужен зрелый, выпущенный инструмент, MyXterm пока не он. На <a href="/ru/alternatives">странице аналогов</a> он честно сравнивается с перечисленными выше инструментами.</p>
+
+      <h2 id="faq">Вопросы и ответы</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-1">
+        <h3 id="faq-what-1">Менеджер подключений&nbsp;— то же самое, что SSH-клиент?</h3>
+        <p>Нет. SSH-клиент устанавливает одно подключение и проверяет один ключ хоста. Менеджер подключений хранит список хостов и их настройки (пользователь, порт, jump-хосты, учётные данные) и запускает для каждого нужный клиент. Многие приложения делают и то и другое, поэтому термины и путают.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-2">
+        <h3 id="faq-what-2">Нужен ли менеджер подключений, если я уже пользуюсь ~/.ssh/config?</h3>
+        <p>Для нескольких десятков SSH-хостов&nbsp;— нет. Файла конфигурации хватает, пока вам не понадобятся ещё RDP, VNC, serial или Telnet, пометка продакшена в интерфейсе или общий список хостов с людьми, которые не живут в оболочке.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-3">
+        <h3 id="faq-what-3">Безопасно ли хранить пароли в менеджере подключений?</h3>
+        <p>Зависит от того, где он их хранит. Ищите хранение паролей в хранилище ключей операционной системы или в зашифрованном хранилище, когда в файле сессии только ссылка. Пароль в обычном файле конфигурации уходит с каждым бэкапом и каждой копией этого файла.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-4">
+        <h3 id="faq-what-4">Чем менеджер подключений отличается от бастиона?</h3>
+        <p>Бастион&nbsp;— это сервер, который решает, можно ли вам попасть на машины за ним. Менеджер подключений&nbsp;— приложение на вашем компьютере, которое помнит, как туда попасть. Большинство команд с бастионом всё равно пользуются клиентским менеджером, чтобы до него добраться.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-5">
+        <h3 id="faq-what-5">Есть ли бесплатный менеджер подключений с открытым кодом для Mac, Windows и Linux?</h3>
+        <p>Да. MyXterm бесплатен, у него открытый исходный код (Apache-2.0), и он работает на всех трёх системах, но он в стадии пре-альфа, и подписанного релиза пока нет. На нашей странице аналогов он сравнивается с другими инструментами.</p>
+      </section>
+      <h2 id="sources">Источники</h2>
+      <p data-i18n="fact" class="small muted">Всё прочитано 1&nbsp;декабря 2026&nbsp;г. Производители меняют свои страницы; перед решением проверьте источник. Статусы MyXterm взяты из <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> в тот же день; <q>частично</q> значит, что функция работает в приложении, но ещё не соответствует всем критериям приёмки.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-putty">PuTTY FAQ A.2.8, запоминание паролей: <a href="https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember">the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html</a></li>
+        <li id="s-rdcman">Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a></li>
+        <li id="s-sshconfig">OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
+        <li id="s-mremoteng">Репозиторий и README mRemoteNG: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a></li>
+      </ol>
+      <p class="updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+            <li><a href="/ru/alternatives">Альтернативы</a></li>
+            <li><a href="/ru/guides/">Руководства</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/guides/what-is-a-connection-manager" hreflang="en" lang="en">English</a></li><li><a href="/de/guides/what-is-a-connection-manager" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/guides/what-is-a-connection-manager" hreflang="es" lang="es">Español</a></li><li><a href="/fr/guides/what-is-a-connection-manager" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/guides/what-is-a-connection-manager" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/guides/what-is-a-connection-manager" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/guides/what-is-a-connection-manager" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG и Windows Terminal&nbsp;— товарные знаки их владельцев; MyXterm не связан ни с одним из них, не одобрен и не спонсируется ими. Они названы только для описания совместимости и различий.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
