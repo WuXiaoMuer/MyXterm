@@ -2,13 +2,25 @@
 #   Linux:   myxterm-linux-x86_64-<tag>.tar.gz, myxterm_<ver>_amd64.deb, myxterm-<ver>-1.x86_64.rpm, MyXterm-<ver>-x86_64.AppImage
 #   macOS:   myxterm-macos-arm64-<tag>.zip, myxterm-macos-arm64-<tag>.dmg
 #   Windows: myxterm-windows-x86_64-<tag>.zip, myxterm-windows-x86_64-<tag>.msi
+#            (+ myxterm-windows-x86_64-<tag>-store.msix for Microsoft Store upload: a workflow artifact only, never in
+#            SHA256SUMS, latest.json or the release; job `msix`, ADR-0012)
 # plus one SHA256SUMS over all of them. The names are what website/assets/releases.js matches (website/README.md).
 # <tag> = the ref name with "/" replaced by "-"; <ver> = a v* tag without the "v", or 0.0.0-dev+<commit> on any other run.
 # Portable mode (APP-101): the Windows .zip and the Linux .tar.gz carry packaging/portable/MyXterm.portable, so they keep
 # everything in a data/ folder beside the program; the .msi, .deb, .rpm, AppImage, macOS .zip and .dmg never do (checked).
-# Manual or on a version tag only: a cold fat-LTO build is slow.
+# On every push to main (except website-only changes): the full build, then job `publish-preview` publishes every
+# package and SHA256SUMS as an unsigned pre-release `preview-<short sha>` (only when every build, the MSIX check and
+# SHA256SUMS succeeded, so never a partial set), keeps the newest 5 previews and deletes older ones with their tags; a
+# newer push to main cancels an older preview run. The website's download buttons pick the newest pre-release
+# (website/README.md); the in-app updater never sees these previews (no signed latest.json is attached).
+# Manual, on a version tag, or on a pull request that changes the Windows packaging or the Store-build code (so the MSIX
+# job is tested before it merges): a cold fat-LTO build is slow. A pull-request run is a lighter rehearsal: Windows
+# only, the `release` profile without LTO and with 16 codegen units (same target/release paths, so every packaging step
+# is the one a release runs), no latest.json, its .msix named pr-… and kept 7 days; a newer push cancels it.
 # Everything is UNSIGNED (no Developer ID / Authenticode certificate / GPG key yet: owner gate). A v* tag push ends in a
-# DRAFT pre-release (private until the owner publishes it); a manual run only uploads workflow artifacts.
+# DRAFT pre-release (private until the owner publishes it); a push to main a public `preview-<short sha>` pre-release;
+# a manual run only uploads workflow artifacts.
+# <tag> above is `preview-<short sha>` on a push to main, so the files are named after the preview they belong to.
 # Signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
 name: release-build
 
@@ -16,13 +28,34 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+    branches: [main]
+    # Path filters apply to the branch push only (GitHub never evaluates them for tag pushes). A merge that changes
+    # only the website builds the same app, so it publishes no new preview.
+    paths-ignore:
+      - "website/**"
+      - "scripts/website/**"
+  pull_request:
+    paths:
+      - ".github/workflows/release-build.yml"
+      - "packaging/msix/**"
+      - "packaging/windows/**"
+      - "scripts/release/msix*"
+      - "crates/package-identity/**"
+      - "crates/paths/**"
+      - "crates/update/src/target.rs"
+      - "apps/desktop/src/updates.rs"
+      - "apps/desktop/src/about.rs"
+      - "apps/desktop/src/self_check.rs"
+      - "docs/PROJECT_INFO.md"
 
 permissions:
   contents: read
 
+# Pull requests and pushes to main: a newer run cancels the older one (for main, the newest commit gets the preview).
+# The event is part of the group so a push to main never cancels a manual run on main, and tags never cancel.
 concurrency:
-  group: release-build-${{ github.ref }}
-  cancel-in-progress: false
+  group: release-build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -50,13 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            label: linux-x86_64
-          - os: macos-15
-            label: macos-arm64
-          - os: windows-latest
-            label: windows-x86_64
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","label":"windows-x86_64"}]' || '[{"os":"ubuntu-24.04","label":"linux-x86_64"},{"os":"macos-15","label":"macos-arm64"},{"os":"windows-latest","label":"windows-x86_64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -75,6 +102,8 @@ jobs:
         run: |
           commit=$(git rev-parse --short HEAD)
           tag=${GITHUB_REF_NAME//\//-}
+          # A push to main becomes the pre-release preview-<short sha> (job publish-preview): files carry that name.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then tag="preview-${GITHUB_SHA::7}"; fi
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
             ver=${GITHUB_REF_NAME#v}
           else
@@ -115,6 +144,18 @@ jobs:
       - name: Build (release profile)
         if: runner.os == 'Windows'
         run: |
+          # Pull-request rehearsals only: the release profile without fat LTO and with 16 codegen units, set for these
+          # two builds alone. Tags and manual runs use the Cargo.toml profiles unchanged.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+            echo "pull-request rehearsal: release profile with LTO off, 16 codegen units"
+          fi
+          # Windows: static C runtime, as .cargo/config.toml asks (RUSTFLAGS above overrides that table). Without it every
+          # Windows download needed VCRUNTIME140.dll and failed to start on a clean Windows (0xC0000135, found on the lab
+          # Windows Server 2022 on 2026-11-30); the runners have the redistributable, so only the import check below sees it.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+          fi
           cargo build --release -p myxterm-desktop --locked
           # The RDP helper (PROTO-003, its own workspace). zip, tar.gz, deb, rpm and AppImage carry it beside the app
           # binary (checked below); the MSI does not yet, so "RDP in a tab" falls back to "engine not installed" there.
@@ -178,6 +219,12 @@ jobs:
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Windows)
               target/release/myxterm.exe --version
+              # The runner has the VC++ redistributable, so the launch above can't catch a dynamic CRT; check the imports.
+              for exe in target/release/myxterm.exe target/release/myxterm-rdp-engine.exe; do
+                if [ -f "$exe" ] && grep -a -i -q 'vcruntime140\.dll' "$exe"; then
+                  echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+                fi
+              done
               cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               # RDP helper (PROTO-003): shipped beside myxterm.exe once the build produces it.
               if [ -f target/release/myxterm-rdp-engine.exe ]; then cp target/release/myxterm-rdp-engine.exe "$PKG_DIR/"; fi
@@ -562,6 +609,73 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # ---------- Windows: Microsoft Store package (.msix), ADR-0012, docs/release/MICROSOFT_STORE.md ----------
+  # Packs the exact myxterm.exe and myxterm-rdp-engine.exe of the Windows zip above (no second build) into an UNSIGNED
+  # .msix for Store upload (the Store signs it), then installs a test-signed COPY on this runner and checks it
+  # (scripts/release/msix-test.ps1). The test certificate is made in the job and never leaves it; the signed copy is
+  # never uploaded. The .msix is a workflow artifact only: SHA256SUMS, latest.json and the draft release leave it out.
+  msix:
+    name: windows-msix
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Version
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          tag=${GITHUB_REF_NAME//\//-}
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then tag="preview-${GITHUB_SHA::7}"; fi   # as in job build
+          python scripts/release/msix_version.py --self-test
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
+            ver=${GITHUB_REF_NAME#v}
+            # vX.Y.Z -> X.Y.(Z*100+99).0, vX.Y.Z-rc.N -> X.Y.(Z*100+N).0; other tags have no MSIX version (fail).
+            msix_ver=$(python scripts/release/msix_version.py "$GITHUB_REF_NAME")
+          else
+            ver="0.0.0-dev+${commit}"
+            msix_ver="0.0.$(( GITHUB_RUN_NUMBER % 65536 )).0"
+          fi
+          # A pull request's package is built from unreviewed code: named so, and kept 7 days (30 otherwise).
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then prefix="pr-"; days=7; else prefix=""; days=30; fi
+          {
+            echo "MYXTERM_VERSION=$ver"
+            echo "PKG_TAG=$tag"
+            echo "MSIX_VER=$msix_ver"
+            echo "PKG_MSIX=${prefix}myxterm-windows-x86_64-$tag-store.msix"
+            echo "MSIX_RETENTION=$days"
+          } >> "$GITHUB_ENV"
+          echo "version $ver, MSIX version $msix_ver"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: myxterm-windows-x86_64-*.zip
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Unpack the Windows zip
+        run: |
+          ls -l dist
+          zip="dist/myxterm-windows-x86_64-${PKG_TAG}.zip"
+          test -f "$zip"
+          7z x -y -o"$(cygpath -w "$RUNNER_TEMP/zip")" "$zip" > /dev/null
+          app="$RUNNER_TEMP/zip/myxterm-windows-x86_64-${PKG_TAG}"
+          ls -l "$app"
+          echo "MSIX_APP_DIR=$(cygpath -w "$app")" >> "$GITHUB_ENV"
+      - name: .msix (unsigned, for Store upload)
+        shell: pwsh
+        run: ./scripts/release/msix.ps1 -AppDir $env:MSIX_APP_DIR -Version $env:MSIX_VER -Identity packaging/msix/store-identity.json -Out $env:PKG_MSIX
+      - name: ".msix test-signed copy: install, alias, helpers, data locations, uninstall"
+        shell: powershell
+        run: ./scripts/release/msix-test.ps1 -Msix $env:PKG_MSIX -ExpectVersion $env:MYXTERM_VERSION
+      - name: "Upload .msix (Store upload, not a release asset)"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PKG_MSIX }}
+          archive: false
+          retention-days: ${{ env.MSIX_RETENTION }}
+          if-no-files-found: error
+
   checksums:
     name: SHA256SUMS
     needs: build
@@ -580,14 +694,18 @@ jobs:
       - name: SHA256SUMS
         working-directory: dist
         run: |
+          rm -f -- *.msix   # the Store package is for Partner Center only (job msix), never a release file
           ls -l
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS
           cat SHA256SUMS
           sha256sum -c SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 8   # Linux 4 + macOS 2 + Windows 2
+          # Linux 4 + macOS 2 + Windows 2; a pull-request rehearsal builds Windows only.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then want=2; else want=8; fi
+          test "$(wc -l < SHA256SUMS)" -eq "$want"
       # UPD-001: build provenance for every package. update-sign.yml checks it, so only hashes of files this
       # workflow built (from this repository, at the release tag) are ever signed into latest.json.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.event_name != 'pull_request'
         with:
           subject-path: dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -596,6 +714,37 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+  # Every push to main: a PUBLIC, UNSIGNED pre-release `preview-<short sha>` with every package and SHA256SUMS, then
+  # only the newest 5 preview-* pre-releases are kept (older ones deleted with their tags; nothing else is touched).
+  # `needs` makes it all-or-nothing: if any platform build or check (the Windows import check, MSI tests, portable
+  # checks, the MSIX install test) or SHA256SUMS fails, this job is skipped and nothing is published. The script
+  # publishes only the files SHA256SUMS lists and fails unless all 8 are there. No latest.json is attached: the in-app
+  # updater only trusts signed metadata, so it never offers these builds. The website's download buttons pick the
+  # newest pre-release automatically (website/assets/releases.js).
+  publish-preview:
+    name: Publish preview pre-release
+    needs: [build, msix, checksums]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0              # history and tags: the notes list the commits since the previous preview
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Publish preview-<short sha> and prune old previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: "5"
+        run: scripts/release/publish-preview.sh dist
 
   # Opt-in by pushing a v* tag (never on a manual run): a DRAFT pre-release with every package and SHA256SUMS.
   # Drafts are visible only to the repo's writers until the owner reviews and publishes them.
@@ -617,6 +766,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          rm -f -- dist/*.msix
           ls -l dist
           (cd dist && sha256sum -c SHA256SUMS)
           notes="Unsigned pre-release build of ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}).
@@ -637,7 +787,7 @@ jobs:
   update-metadata:
     name: latest.json (unsigned)
     needs: [checksums, draft-release]
-    if: always() && needs.checksums.result == 'success' && (needs.draft-release.result == 'success' || needs.draft-release.result == 'skipped')
+    if: always() && github.event_name != 'pull_request' && needs.checksums.result == 'success' && (needs.draft-release.result == 'success' || needs.draft-release.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -657,6 +807,7 @@ jobs:
         run: |
           commit=$(git rev-parse --short HEAD)
           tag=${GITHUB_REF_NAME//\//-}
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then tag="preview-${GITHUB_SHA::7}"; fi   # as in job build
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
             ver=${GITHUB_REF_NAME#v}
           else
@@ -682,7 +833,7 @@ jobs:
           cat "$RUNNER_TEMP/notes.txt"
       - name: latest.json
         run: |
-          rm -f dist/latest.json dist/latest.json.minisig
+          rm -f dist/latest.json dist/latest.json.minisig dist/*.msix
           ls -l dist
           cargo xtask update-metadata --dist dist --version "$UPD_VER" --tag "$UPD_TAG" --channel "$UPD_CHANNEL" \
             --notes-file "$RUNNER_TEMP/notes.txt" --out latest.json

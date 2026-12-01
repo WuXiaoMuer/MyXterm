@@ -1,6 +1,7 @@
 //! Connection configuration. Everything is explicit: no `~/.ssh/config` is read here (the system-ssh path keeps that,
 //! ADR-0004), and the known_hosts files to consult are passed in by the caller.
 
+use crate::proxy::Proxy;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -155,6 +156,9 @@ pub struct ConnectConfig {
     /// confirm) up to `agent_sign_timeout`; neither counts against `timeout`.
     pub agent_timeout: Duration,
     pub agent_sign_timeout: Duration,
+    /// How the first hop (the nearest jump host, or the target without jumps) is reached: a SOCKS5/HTTP proxy or a
+    /// ProxyCommand child. `None` = direct TCP. Later hops always go through the previous hop.
+    pub proxy: Option<Proxy>,
 }
 
 impl ConnectConfig {
@@ -171,6 +175,7 @@ impl ConnectConfig {
             max_key_offers: 5,
             agent_timeout: Duration::from_secs(5),
             agent_sign_timeout: Duration::from_secs(120),
+            proxy: None,
         }
     }
 
@@ -188,6 +193,9 @@ impl ConnectConfig {
         }
         if self.keepalive.is_some_and(|k| k.max_missed == 0) {
             return Err("keepalive.max_missed must be at least 1".into());
+        }
+        if let Some(p) = &self.proxy {
+            p.validate()?;
         }
         if self.channel_byte_cap < 64 * 1024 {
             return Err("channel_byte_cap must be at least 64 KiB".into());

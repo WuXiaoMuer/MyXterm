@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>SecureCRT alternative, free and open source | MyXterm</title>
   <meta data-i18n="fact" name="description" content="A free, open-source SecureCRT alternative for network engineers: tabs, serial and Telnet, keyword highlighting, SecureCRT session import. Pre-alpha.">
   <meta name="color-scheme" content="dark light">
@@ -48,15 +50,17 @@
       <nav class="site-nav" aria-label="Main">
         <ul>
           <li><a href="/docs/">Docs</a></li>
-          <li><a href="/mobaxterm-alternative" aria-current="true">Compare</a></li>
+          <li><a href="/articles/">Articles</a></li>
+          <li><a href="/alternatives" aria-current="true">Compare</a></li>
           <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -78,7 +82,7 @@
             <tr><th scope="row">Platforms</th><td data-label="SecureCRT">Windows, macOS and Linux; VanDyke also lists SecureCRT for iOS <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">macOS, Windows and Linux desktop <span class="st st-partial">partial</span> <span class="id">APP-001</span></td></tr>
             <tr><th scope="row">Price</th><td data-label="SecureCRT">$119 per licence with 1 year of updates, $190 with 3 years; volume tiers; SecureCRT + SecureFX bundle $129 or $206 <a class="src" href="#s-crt-pricing">[2]</a>; 30-day evaluation <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Free, Apache-2.0, no licence keys</td></tr>
             <tr><th scope="row">Protocols</th><td data-label="SecureCRT">SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (Windows only) and others <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">SSH-2, Telnet, serial, mosh <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>. SSH-1 is refused by design</td></tr>
-            <tr><th scope="row">Scripting</th><td data-label="SecureCRT">VBScript, JScript, PerlScript or Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-planned">planned</span> <span class="id">AUTO-002</span></td></tr>
+            <tr><th scope="row">Scripting</th><td data-label="SecureCRT">VBScript, JScript, PerlScript or Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span></td></tr>
             <tr><th scope="row">Tabs and workspaces</th><td data-label="SecureCRT">Tabs, tab groups, snapshots (saved workspaces), cloned sessions <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Tabs <span class="st st-partial">partial</span> <span class="id">TERM-003</span>, up to 9 split panes <span class="st st-partial">partial</span> <span class="id">TERM-004</span>; saved workspaces <span class="st st-planned">planned</span> <span class="id">WS-001</span></td></tr>
             <tr><th scope="row">Commands to many sessions</th><td data-label="SecureCRT">Command Manager and button bar <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Typing into every pane of a tab, production panes excluded unless confirmed <span class="st st-partial">partial</span> <span class="id">AUTO-003</span></td></tr>
             <tr><th scope="row">Highlighting</th><td data-label="SecureCRT">Keyword highlighting, with regular expressions <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Built-in rule sets incl. network devices and Linux syslog <span class="st st-partial">partial</span> <span class="id">TERM-015</span></td></tr>
@@ -108,9 +112,9 @@
       <ul data-i18n="fact">
         <li><strong>Automation:</strong> no scripting, macros, button bar or login scripts yet.</li>
         <li><strong>Workspaces:</strong> no snapshots or saved layouts; split panes don't resize yet.</li>
-        <li data-status-of="PROTO-003=planned"><strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM and XMODEM transfers are <span class="st st-planned">planned</span> <span class="id">XFER-101</span>.</li>
+        <li data-status-of="PROTO-003=planned"><strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.</li>
         <li><strong>Keyword highlighting:</strong> built-in sets only; loading your own rules file in the app is not done.</li>
-        <li><strong>Maturity:</strong> unsigned preview builds; Windows checked by hand once, Linux not yet; no third-party security audit.</li>
+        <li><strong>Maturity:</strong> unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux not yet; no third-party security audit.</li>
       </ul>
 
       <h2 id="move">Importing SecureCRT sessions</h2>
@@ -154,7 +158,7 @@
         <li><a href="/docs/features">What works today, feature by feature</a> and the <a href="/docs/security">security model</a></li>
         <li><a href="/xshell-alternative">Xshell alternative</a> and <a href="/putty-alternative">PuTTY alternative</a></li>
       </ul>
-      <p data-i18n="fact" class="updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+      <p data-i18n="fact" class="updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -166,12 +170,13 @@
           <ul>
             <li><a href="/download">Download</a></li>
             <li><a href="/docs/">Docs</a></li>
-            <li><a href="/mobaxterm-alternative">Compare</a></li>
-            <li><a href="/alternatives">Alternatives</a></li>
+            <li><a href="/alternatives">Compare</a></li>
+            <li><a href="/mobaxterm-alternative">MobaXterm alternative</a></li>
+            <li><a href="/docs/guides/">Guides</a></li>
             <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
             <li><a href="/faq">FAQ</a></li>
             <li><a href="/news">News</a></li>
-            <li><a href="/docs/roadmap">Roadmap</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
             <li><a href="/docs/security">Security</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -195,10 +200,10 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Without your consent this site sets no cookies and loads nothing from other sites. Google Analytics runs only if you accept it; the download and releases pages ask the public GitHub API for the release list (<a href="/privacy">privacy</a>, <button type="button" class="linkish" data-analytics-settings>analytics settings</button>).</p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>SecureCRT, SecureFX and VanDyke are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-11-28">2026-11-28</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
     </div>
   </footer>
 </body>

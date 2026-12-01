@@ -302,6 +302,8 @@ impl Render for SecureInput {
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
                     window.focus(&this.focus, cx);
+                    // Keep the press: a pane around the field must not take the focus back (see TextInput).
+                    cx.stop_propagation();
                     cx.notify();
                 }),
             )

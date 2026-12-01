@@ -145,6 +145,35 @@ async fn changed_host_key_is_refused_before_any_prompt_or_auth() {
     assert_eq!(server.count("auth:"), 0, "no auth request on a changed key");
 }
 
+/// REG-063 (BUG-001): a known_hosts that exists but can't be read refuses the connection with "could not read
+/// known_hosts"; it is never taken as "no hosts known", which would turn a pinned (or changed) host into a first-use
+/// question. Nothing is asked and nothing is sent.
+#[tokio::test]
+async fn unreadable_known_hosts_refuses_instead_of_first_use() {
+    let server = password_server("pw1");
+    let (d, kh) = tmp();
+    // The real file pins a different key (so this host is Changed if it could be read), followed by an unreadable file.
+    let other = host_key_of(&ed25519(98));
+    KnownHosts::add(&kh, "127.0.0.1", server.port(), &other, false).unwrap();
+    let folder = d.path().join("known_hosts2");
+    std::fs::create_dir(&folder).unwrap();
+    let undecodable = d.path().join("known_hosts3");
+    std::fs::write(&undecodable, b"127.0.0.1 \xff\xfe\n").unwrap();
+    for bad in [folder, undecodable] {
+        let mut c = cfg(&server, &kh);
+        c.known_hosts = vec![bad.clone(), kh.clone()];
+        let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+        let err = connect(c, broker.clone()).await.unwrap_err();
+        assert!(matches!(err, Error::KnownHosts { .. }), "{bad:?}: {err}");
+        assert!(
+            err.to_string().contains("could not read known_hosts"),
+            "{err}"
+        );
+        assert!(broker.seen().is_empty(), "no first-use question: {bad:?}");
+        assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+    }
+}
+
 #[tokio::test]
 async fn revoked_and_cert_authority_hosts_are_refused() {
     let server = password_server("pw1");
@@ -715,4 +744,86 @@ async fn negotiated_names_report_the_mac_actually_in_use() {
     let n = conn.hops()[0].negotiated.clone().expect("negotiated names");
     assert_eq!(n.cipher, "aes256-ctr");
     assert!(n.mac.starts_with("hmac-sha2-"), "{n:?}");
+}
+
+/// SSH-111: deploying a public key over a real connection appends it once to `~/.ssh/authorized_keys` (HOME is a
+/// temporary folder; the server runs exec requests with the local /bin/sh) and reports the target hop's account.
+#[cfg(unix)]
+#[tokio::test]
+async fn deploy_public_key_appends_once() {
+    use myxterm_ssh::deploy::{DEPLOY_SCRIPT, DeployOutcome, deploy_public_key, deploy_target};
+    use myxterm_ssh::keys::{KeyGenRequest, KeyType, generate_key};
+    let home = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("pw".into()),
+            exec_shell: true,
+            exec_home: Some(home.path().to_path_buf()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    let conn = connect(cfg(&server, &kh), broker).await.unwrap();
+    assert_eq!(
+        deploy_target(&conn).unwrap(),
+        format!("{USER}@127.0.0.1:{}", server.port())
+    );
+
+    let keys = tempfile::tempdir().unwrap();
+    let info = generate_key(&KeyGenRequest {
+        key_type: KeyType::Ed25519,
+        dir: keys.path().to_path_buf(),
+        name: "id_ed25519".into(),
+        comment: "me@laptop".into(),
+        passphrase: None,
+    })
+    .unwrap()
+    .info;
+    let t = Duration::from_secs(10);
+    assert_eq!(
+        deploy_public_key(&conn, &info, t).await,
+        Ok(DeployOutcome::Added)
+    );
+    assert_eq!(
+        deploy_public_key(&conn, &info, t).await,
+        Ok(DeployOutcome::AlreadyPresent)
+    );
+    let text = std::fs::read_to_string(home.path().join(".ssh/authorized_keys")).unwrap();
+    assert_eq!(text, format!("{} me@laptop\n", info.openssh_public()));
+    // The command string is the constant script; the key travelled on stdin only.
+    assert_eq!(server.count(&format!("exec:sh -c '{DEPLOY_SCRIPT}'")), 2);
+    let blob = info.openssh_public().split(' ').nth(1).unwrap().to_string();
+    assert!(server.events().iter().all(|e| !e.contains(&blob)));
+}
+
+/// R3 M1: a host that does not run the script (here the canned exec reply, exit 7) is never reported as added.
+#[cfg(unix)]
+#[tokio::test]
+async fn deploy_on_a_host_without_the_script_is_an_error() {
+    use myxterm_ssh::deploy::deploy_public_key;
+    use myxterm_ssh::keys::{KeyGenRequest, KeyType, generate_key};
+    let server = password_server("pw");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let conn = connect(cfg(&server, &kh), ScriptBroker::new(vec![password("pw")]))
+        .await
+        .unwrap();
+    let keys = tempfile::tempdir().unwrap();
+    let info = generate_key(&KeyGenRequest {
+        key_type: KeyType::Ed25519,
+        dir: keys.path().to_path_buf(),
+        name: "k".into(),
+        comment: String::new(),
+        passphrase: None,
+    })
+    .unwrap()
+    .info;
+    let err = deploy_public_key(&conn, &info, Duration::from_secs(10))
+        .await
+        .unwrap_err();
+    assert!(err.contains("exit 7"), "{err}");
 }

@@ -12,6 +12,8 @@ pub struct Cmd {
     /// Shortcut text for this platform ("" when none).
     pub shortcut: &'static str,
     pub action: fn() -> Box<dyn gpui::Action>,
+    /// Shown in its menu. `false`: palette only (a menu is at its 12-row cap).
+    pub menu: bool,
 }
 
 /// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
@@ -29,6 +31,16 @@ pub fn commands() -> Vec<Cmd> {
                 label: $label,
                 shortcut: $short,
                 action: || Box::new($action),
+                menu: true,
+            }
+        };
+    }
+    // Palette only: same row, not in the menu.
+    macro_rules! p {
+        ($($t:tt)*) => {
+            Cmd {
+                menu: false,
+                ..c!($($t)*)
             }
         };
     }
@@ -146,6 +158,63 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘F", "Ctrl+Shift+F"),
             Find
         ),
+        // TERM-014: save the output on demand, right above Clear scrollback (people save, then clear; R1 Q7).
+        c!(
+            "a-save-out",
+            "Edit",
+            "download",
+            "Save output to file…",
+            "",
+            SaveOutput
+        ),
+        c!(
+            "a-save-html",
+            "Edit",
+            "download",
+            "Save output as HTML…",
+            "",
+            SaveOutputHtml
+        ),
+        p!(
+            "a-save-screen",
+            "Edit",
+            "download",
+            "Save visible screen to file…",
+            "",
+            SaveScreen
+        ),
+        c!(
+            "a-prev-prompt",
+            "Edit",
+            "arrow-up",
+            "Previous prompt",
+            key("⌘↑", "Ctrl+Shift+PgUp"),
+            PrevPrompt
+        ),
+        c!(
+            "a-next-prompt",
+            "Edit",
+            "arrow-down",
+            "Next prompt",
+            key("⌘↓", "Ctrl+Shift+PgDn"),
+            NextPrompt
+        ),
+        c!(
+            "a-copy-output",
+            "Edit",
+            "copy",
+            "Copy last command output",
+            "",
+            CopyLastOutput
+        ),
+        c!(
+            "a-links",
+            "Edit",
+            "link",
+            "Links on screen…",
+            "",
+            FocusLinks
+        ),
         c!(
             "a-clear",
             "Edit",
@@ -161,6 +230,24 @@ pub fn commands() -> Vec<Cmd> {
             "Search or connect…",
             key("⌘K", "Ctrl+Shift+K"),
             OpenPalette
+        ),
+        // Tab order (the Pane menu is full at 12 rows).
+        // Palette only (Edit is at its 12-row cap): also in the tab menu and on their shortcuts.
+        p!(
+            "a-tab-left",
+            "Edit",
+            "chevron-left",
+            "Move tab left",
+            crate::tab_menu::MOVE_LEFT_SHORTCUT,
+            MoveTabLeft
+        ),
+        p!(
+            "a-tab-right",
+            "Edit",
+            "chevron-right",
+            "Move tab right",
+            crate::tab_menu::MOVE_RIGHT_SHORTCUT,
+            MoveTabRight
         ),
         c!(
             "a-sidebar",
@@ -291,14 +378,6 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘[", "Alt+["),
             PrevPane
         ),
-        c!(
-            "a-multi",
-            "Pane",
-            "multi-input",
-            "Multi-input",
-            key("⌘⌥I", "Ctrl+Shift+I"),
-            ToggleMultiInput
-        ),
         // TERM-014: per pane; the strip shows LOG while it runs.
         c!(
             "a-log",
@@ -333,12 +412,45 @@ pub fn commands() -> Vec<Cmd> {
             ShowOpenTabs
         ),
         c!(
+            "a-notes",
+            "Pane",
+            "close",
+            "Dismiss pane notes",
+            "",
+            DismissPaneNotes
+        ),
+        c!(
+            "a-rename-tab",
+            "Pane",
+            "file",
+            "Rename tab…",
+            crate::tab_menu::RENAME_SHORTCUT,
+            RenameTab
+        ),
+        // TAB_MENU_R1: the active tab's context menu from the keyboard (inside a terminal Shift+F10 is the shell's).
+        c!(
+            "a-tab-actions",
+            "Pane",
+            "list",
+            "Tab actions…",
+            "",
+            TabActions
+        ),
+        c!(
             "a-creds",
             "Tools",
             "key",
             "Credentials",
             "",
             OpenCredentials
+        ),
+        c!(
+            "a-keys",
+            "Tools",
+            "lock",
+            "SSH keys and known hosts",
+            "",
+            OpenSshKeys
         ),
         c!("a-tunnels", "Tools", "link", "Tunnels", "", OpenTunnels),
         c!(
@@ -348,6 +460,31 @@ pub fn commands() -> Vec<Cmd> {
             "Network tools",
             "",
             OpenNetTools
+        ),
+        // AUTO-002: opens the tab with the sidebar selection; nothing runs from here.
+        c!(
+            "a-run-on",
+            "Tools",
+            "server",
+            "Run command on hosts…",
+            "",
+            RunOnHosts
+        ),
+        c!(
+            "a-multi",
+            "Tools",
+            "multi-input",
+            "Multi-input",
+            key("⌘⌥I", "Ctrl+Shift+I"),
+            ToggleMultiInput
+        ),
+        c!(
+            "a-xquartz",
+            "Tools",
+            "monitor",
+            "Start XQuartz (X11)",
+            "",
+            StartXQuartz
         ),
         c!(
             "a-settings",
@@ -477,10 +614,61 @@ pub const EMPTY_HOSTS: usize = 5;
 /// At most this many rows for a typed query.
 pub const MAX_ROWS: usize = 50;
 
+/// The saved session a palette command ("Edit selected session…", "Duplicate…", "Session actions…") acts on: the one
+/// selected when the palette opened, else the current selection; never the local shell row.
+pub fn session_target(at_open: Option<&str>, now: Option<&str>) -> Option<String> {
+    at_open
+        .filter(|id| *id != "local")
+        .or(now.filter(|id| *id != "local"))
+        .map(str::to_string)
+}
+
 /// Commands that open the palette itself: never listed inside it.
 const SELF_COMMANDS: [&str; 2] = ["a-palette", "a-connect"];
 
 /// Text the palette offers to connect to: `user@host`, `ssh …` or `ssh://…`.
+/// `rdp://[user@]host[:port]` or `vnc://host[:port]` typed in the Connect box: an unsaved RDP/VNC session
+/// (lab finding 2026-11-29: the box took only SSH). IPv6 hosts in brackets. `None` for anything else.
+pub fn desktop_entry(query: &str) -> Option<myxterm_sessions::Entry> {
+    use myxterm_sessions::Kind;
+    let q = query.trim();
+    let (kind, rest) = match q.strip_prefix("rdp://") {
+        Some(r) => (Kind::Rdp, r),
+        None => (Kind::Vnc, q.strip_prefix("vnc://")?),
+    };
+    let rest = rest.trim_end_matches('/');
+    let (user, hostport) = match rest.rsplit_once('@') {
+        Some((u, h)) if kind == Kind::Rdp && !u.is_empty() => (Some(u), h),
+        Some(_) => return None,
+        None => (None, rest),
+    };
+    let (host, port) = if let Some(v6) = hostport.strip_prefix('[') {
+        let (h, tail) = v6.split_once(']')?;
+        let port = match tail.strip_prefix(':') {
+            Some(p) => Some(p.parse::<u16>().ok().filter(|p| *p != 0)?),
+            None if tail.is_empty() => None,
+            None => return None,
+        };
+        (h, port)
+    } else {
+        match hostport.rsplit_once(':') {
+            Some((h, p)) => (h, Some(p.parse::<u16>().ok().filter(|p| *p != 0)?)),
+            None => (hostport, None),
+        }
+    };
+    let host_ok = !host.is_empty()
+        && host.len() <= 253
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'));
+    if !host_ok || user.is_some_and(|u| u.chars().any(|c| c.is_control() || c == ' ')) {
+        return None;
+    }
+    let mut e = myxterm_sessions::entry(host, host, user, port);
+    e.kind = kind;
+    Some(e)
+}
+
 pub fn looks_like_connect(query: &str) -> bool {
     let q = query.trim();
     q.contains('@') || q.starts_with("ssh ") || q.starts_with("ssh://")
@@ -566,7 +754,9 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
     scored.sort_by_key(|a| std::cmp::Reverse(a.0));
     let mut total = scored.len();
     let mut out: Vec<Item> = scored.into_iter().take(MAX_ROWS).map(|(_, i)| i).collect();
-    if looks_like_connect(query) && crate::connect::parse(query).is_ok() {
+    if desktop_entry(query).is_some()
+        || (looks_like_connect(query) && crate::connect::parse(query).is_ok())
+    {
         out.insert(0, Item::Connect(query.trim().to_string()));
         total += 1;
     }
@@ -666,6 +856,41 @@ mod tests {
                 Item::Connect(t) => format!("connect:{t}"),
             })
             .collect()
+    }
+
+    #[test]
+    fn rdp_and_vnc_addresses_parse_strictly() {
+        use myxterm_sessions::Kind;
+        let e = desktop_entry("rdp://LAB\\admin@win.example.test:3390").unwrap();
+        assert_eq!(
+            (e.kind, e.host.as_str(), e.user.as_deref(), e.port),
+            (
+                Kind::Rdp,
+                "win.example.test",
+                Some("LAB\\admin"),
+                Some(3390)
+            )
+        );
+        let e = desktop_entry(" vnc://[2001:db8::7]:5901/ ").unwrap();
+        assert_eq!(
+            (e.kind, e.host.as_str(), e.port),
+            (Kind::Vnc, "2001:db8::7", Some(5901))
+        );
+        assert_eq!(desktop_entry("rdp://192.0.2.5").unwrap().port, None);
+        for bad in [
+            "rdp://",
+            "rdp://host:0",
+            "rdp://host:99999",
+            "rdp://host:abc",
+            "vnc://user@host",
+            "rdp://ho st",
+            "rdp://host;rm",
+            "rdp://[2001:db8::7",
+            "ssh://host",
+            "rdp://@host",
+        ] {
+            assert!(desktop_entry(bad).is_none(), "{bad}");
+        }
     }
 
     #[test]
@@ -826,6 +1051,15 @@ mod tests {
         // Not a destination: no connect row.
         let (got, _) = items("split", &src);
         assert!(!got.iter().any(|i| matches!(i, Item::Connect(_))));
+        // RDP and VNC addresses get a connect row too.
+        for q in [
+            "rdp://192.0.2.5",
+            "rdp://LAB\\admin@win.example.test:3390",
+            "vnc://[2001:db8::7]:5901",
+        ] {
+            let (got, _) = items(q, &src);
+            assert_eq!(got.first(), Some(&Item::Connect(q.to_string())), "{q}");
+        }
     }
 
     #[test]
@@ -906,6 +1140,7 @@ mod tests {
         let ids: Vec<&str> = commands().iter().map(|c| c.id).collect();
         for id in [
             "a-creds",
+            "a-keys",
             "a-tunnels",
             "a-nettools",
             "a-commander",
@@ -917,6 +1152,28 @@ mod tests {
             "a-reconnect",
         ] {
             assert!(ids.contains(&id), "{id} missing from the command list");
+        }
+    }
+
+    /// TERM-014: saving output is in Edit above Clear scrollback; "visible screen" is palette-only (Edit is near its
+    /// cap) and still found by "save" and "screen".
+    #[test]
+    fn save_output_commands_are_in_edit_and_the_palette() {
+        let cmds = commands();
+        let get = |id: &str| cmds.iter().find(|c| c.id == id).expect(id);
+        for id in ["a-save-out", "a-save-html", "a-save-screen"] {
+            assert_eq!(get(id).section, "Edit", "{id}");
+        }
+        assert!(get("a-save-out").menu && get("a-save-html").menu);
+        assert!(!get("a-save-screen").menu, "palette only");
+        let pos = |id: &str| cmds.iter().position(|c| c.id == id).expect(id);
+        assert!(pos("a-save-out") < pos("a-clear"));
+        assert!(fuzzy_score("save", get("a-save-screen").label).is_some());
+        assert!(fuzzy_score("screen", get("a-save-screen").label).is_some());
+        assert!(fuzzy_score("html", get("a-save-html").label).is_some());
+        // Every palette-only command is still reachable: it builds its action like any other.
+        for c in cmds.iter().filter(|c| !c.menu) {
+            let _ = (c.action)();
         }
     }
 
@@ -946,6 +1203,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn session_commands_act_on_the_selection_from_when_the_palette_opened() {
+        assert_eq!(session_target(Some("web1"), None), Some("web1".into()));
+        assert_eq!(
+            session_target(Some("web1"), Some("db2")),
+            Some("web1".into())
+        );
+        assert_eq!(session_target(None, Some("db2")), Some("db2".into()));
+        assert_eq!(
+            session_target(Some("local"), Some("db2")),
+            Some("db2".into())
+        );
+        assert_eq!(session_target(Some("local"), None), None);
+        assert_eq!(session_target(None, None), None);
+        // The palette lists the entry exactly when the menu bar would run it.
+        let c = commands();
+        assert!(
+            c.iter()
+                .any(|c| c.id == "a-edit" && c.label == "Edit selected session…")
+        );
+        assert!(c.iter().any(|c| c.id == "a-tab-actions"));
+    }
+
     /// DES-006: short menus that never scroll, every command in exactly one of them, in menu order.
     #[test]
     fn menus_are_short_contiguous_and_cover_every_command() {
@@ -969,7 +1249,7 @@ mod tests {
             "every menu has commands, in menu-bar order"
         );
         for m in MENUS {
-            let n = cmds.iter().filter(|c| c.section == m).count();
+            let n = cmds.iter().filter(|c| c.section == m && c.menu).count();
             assert!(n <= 12, "{m} has {n} rows: menus must not scroll");
         }
         for c in &cmds {

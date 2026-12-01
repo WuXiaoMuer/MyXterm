@@ -33,7 +33,8 @@ status = "not_implemented"
 id = "REG-003"
 title = "File corruption"
 expected = "Random binary fixtures keep identical SHA-256 across transfer, retry and interruption; no false success."
-status = "not_implemented"
+status = "implemented"
+test = "myxterm-files: tests::scp_mode_round_trips_random_binaries_with_identical_sha256 (SCP transfer only; retry and interruption fixtures not yet)"
 
 [[regression]]
 id = "REG-004"
@@ -100,6 +101,8 @@ id = "REG-014"
 title = "Malicious terminal sequences"
 expected = "Malformed and hostile control sequences cause no local actions, crashes or uncontrolled allocations."
 status = "not_implemented"
+# Partial (TERM-008/TERM-010, 2026-11-30): OSC 8 / OSC 133 / over-long OSC handling is covered by the filter's unit tests, a differential test against vte under random chunking and the link-memory bound; no cargo-fuzz run yet, and Windows local shells are unfiltered.
+test = "myxterm-terminal: osc_filter::tests::*, feed::tests::differential_filter_then_vte_equals_vte_under_random_chunking, feed::tests::link_memory_is_bounded_per_session, feed::tests::last_d_wins_and_d_without_a_prompt_does_nothing"
 
 [[regression]]
 id = "REG-015"
@@ -111,13 +114,15 @@ status = "not_implemented"
 id = "REG-016"
 title = "Path handling"
 expected = "Unicode, spaces, long paths, symlinks and traversal attempts are handled correctly with no unauthorized overwrites."
-status = "not_implemented"
+status = "implemented"
+test = "myxterm-files: tests::scp_mode_names_reach_the_device_literally, tests::scp_mode_asks_before_replacing_a_file_in_place, scp::tests::records_parse_strictly (SCP only; symlinks and long paths not yet covered)"
 
 [[regression]]
 id = "REG-017"
 title = "SFTP unavailable"
 expected = "On an SSH server without SFTP, the terminal is fully functional."
-status = "not_implemented"
+status = "passing"
+test = "myxterm-sshterm tests/files.rs: a_refused_sftp_subsystem_is_quiet_and_the_shell_keeps_working, without_sftp_files_fall_back_to_scp_and_the_shell_never_notices, a_failed_sftp_channel_never_touches_the_shell"
 
 [[regression]]
 id = "REG-018"
@@ -218,6 +223,8 @@ id = "REG-033"
 title = "URI handler and launch-argument injection"
 expected = "Crafted myxterm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated."
 status = "not_implemented"
+# Partial (SSH-010): ProxyCommand argv only; URI handler, .session files and CLI arguments not covered yet.
+test = "crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session; crates/ssh/tests/proxy.rs::proxy_exec_argv_survives_every_shell; apps/desktop connect::tests::hostile_proxy_command_arguments_reach_the_program_literally"
 
 [[regression]]
 id = "REG-034"
@@ -345,6 +352,8 @@ id = "REG-054"
 title = "Network topology matrix"
 expected = "Connections work for IPv4-only, IPv6-only and dual stack, short hostnames, SOCKS/HTTP proxy plus jump host, ProxyCommand (e.g. AWS SSM) and per-hop credentials."
 status = "not_implemented"
+# Partial (SSH-010): SOCKS5/HTTP proxy plus jump host and a ProxyCommand stdio fixture pass; IPv4/IPv6-only, dual stack, short names and a real AWS SSM not covered yet.
+test = "crates/ssh/tests/proxy.rs::socks5_user_pass_in_front_of_a_jump_chain; crates/ssh/tests/proxy.rs::http_proxy_in_front_of_a_jump_chain; crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session"
 
 [[regression]]
 id = "REG-055"
@@ -363,6 +372,8 @@ id = "REG-057"
 title = "Deterministic teardown"
 expected = "Closing a tab cancels its transfers, channels and helper processes within a bounded time and prompts at most once."
 status = "not_implemented"
+# Partial (SSH-010): the ProxyCommand child and the proxy-connect helper end with the session; transfers, channels and the at-most-once prompt are not covered by these tests.
+test = "crates/ssh/tests/proxy.rs::proxy_command_gets_literal_argv_and_dies_with_the_session; crates/ssh/tests/proxy.rs::stdio_helper_tunnels_both_ways_and_exits_on_eof"
 
 # ---------- MobaXterm defects (T1.2, 2026-11-27; docs/research/MOBAXTERM_BUG_DATABASE.md). status = whether MyXterm is protected ----------
 
@@ -2032,3 +2043,48 @@ id = "REG-059"
 title = "SFTP init timeout when the subsystem never answers"
 expected = "Requesting SFTP on a server without the subsystem reaches a distinct 'SFTP unavailable' state within the configured timeout (default 5 s); the terminal on the same connection keeps working throughout."
 status = "not_implemented"
+
+# ---------- Found on the Linux lab test (2026-11-29) ----------
+
+[[regression]]
+id = "REG-060"
+title = "High contrast: pure white terminal text invisible"
+expected = "In every theme, terminal text keeps the colour the palette or the server chose. Found 2026-11-29 on Ubuntu 26.04 (X11 and Wayland, also seen over RDP): in High contrast the default foreground, bright white and SGR 38;2;255;255;255 were drawn black on black, because the terminal view passed literal colours to the theme role resolver and 0xFFFFFF equals the ON_ACCENT role. Covered by theme::tests::literal_colours_ignore_roles and terminal_view::tests::terminal_colours_never_go_through_the_role_resolver."
+status = "passing"
+test = "myxterm-desktop: theme::tests::literal_colours_ignore_roles, terminal_view::tests::terminal_colours_never_go_through_the_role_resolver"
+
+# ---------- Found in the X11 design review (2026-11-30, X11_R1 M2) ----------
+
+[[regression]]
+id = "REG-061"
+title = "Built-in engine accepted every server-opened channel"
+expected = "A server or jump host that opens a session, direct-tcpip, forwarded-tcpip, agent, direct-streamlocal, forwarded-streamlocal or x11 channel that MyXterm never requested gets CHANNEL_OPEN_FAILURE, and the terminal keeps working. russh's Handler defaults accepted all of them; ClientHandler now overrides each to refuse, except x11 on the target while the requesting shell's grant lives."
+status = "passing"
+test = "myxterm-ssh: tests/x11.rs unrequested_channels_are_refused, grant_ends_with_its_shell_and_cuts_live_x_connections"
+
+# ---------- Found in the OSC 8 / OSC 133 design review (2026-11-30) ----------
+
+[[regression]]
+id = "REG-062"
+title = "Unbounded zero-width characters on one cell"
+expected = "A stream of combining characters (e.g. U+0301 in a loop) never grows one cell's storage without limit. Pre-existing in the interim engine (alacritty_terminal pushes every zero-width character onto the previous cell's Vec with no cap); found by design review OSC8_OSC133_R1. Fix with the own grid (ADR-0001) or a cap in the pre-parser filter."
+status = "not_implemented"
+
+# ---------- Found on Windows CI (2026-12-01, branch security/known-hosts-lock) ----------
+
+[[regression]]
+id = "REG-063"
+title = "known_hosts writers block or tear concurrent readers"
+expected = "While MyXterm saves a host key or removes known_hosts lines, a concurrent connect-path read on every OS either succeeds and sees the complete old or new file, or fails and refuses the connection; it never sees a partial, empty or missing file and never treats a pinned host as first use. Writers lock a sidecar file (bounded wait), never known_hosts itself; removals go through temp file + atomic rename; only a file that truly does not exist (no dangling link on the path) reads as empty."
+status = "passing"
+test = "myxterm-ssh: known_hosts::tests::concurrent_add_and_remove_lose_no_added_host, readers_are_never_blocked_by_the_writers_lock, writers_wait_a_bounded_time_for_another_process_lock, a_dangling_link_is_a_read_error_not_an_empty_file, a_read_failure_is_an_error_not_an_empty_file, replace_refuses_when_the_file_changed_after_reading, removal_waits_for_a_reader_without_delete_sharing (Windows); tests/in_process.rs unreadable_known_hosts_refuses_instead_of_first_use"
+
+[[bug]]
+id = "BUG-001"
+title = "Windows: known_hosts read failed (OS error 33) while a MyXterm writer held a lock on it; in-place rewrite could expose a half-written file"
+source = "Windows CI, known_hosts::tests::concurrent_add_and_remove_lose_no_added_host"
+report_date = "2026-12-01"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-063"

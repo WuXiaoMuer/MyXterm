@@ -43,7 +43,8 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             pkg-config mold \
             libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
-            libfontconfig-dev libfreetype-dev
+            libfontconfig-dev libfreetype-dev \
+            lrzsz
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - name: Commit id for the About screen
@@ -59,6 +60,37 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo nextest run --workspace --locked --no-fail-fast
+      - name: Secret Service round trip (throw-away gnome-keyring)
+        # VAULT-001/101 on Linux for real: a private session bus, gnome-keyring-daemon unlocked with a test password
+        # (keyring files under $RUNNER_TEMP), and the opt-in vault tests that store, read and delete named credentials
+        # there (`.dev` service, always cleaned up).
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gnome-keyring dbus
+          export XDG_DATA_HOME="$RUNNER_TEMP/xdg-data" XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-run"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- bash -euo pipefail -c '
+            # Creates and unlocks the "login" keyring (the default collection) with a throw-away password.
+            printf "%s" "ci-keyring-test-password" | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            for _ in $(seq 50); do
+              dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
+                string:org.freedesktop.secrets | grep -q "boolean true" && break
+              sleep 0.2
+            done
+            MYXTERM_TEST_KEYCHAIN=1 MYXTERM_TEST_SECRET_SERVICE=1 \
+              cargo nextest run -p myxterm-vault --locked --no-fail-fast -E "test(real_) | binary(secret_service)"
+          '
+      - name: No Secret Service is a clear error, never a file
+        env:
+          DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent/myxterm-no-bus
+          MYXTERM_TEST_EXPECT_NO_SECRET_SERVICE: "1"
+        run: cargo nextest run -p myxterm-vault --locked -E 'binary(secret_service)'
+      # XFER-101: the 50 MiB and 200-file ZMODEM cases against the real lrzsz (installed above); kept out of
+      # developer machines' default test run.
+      - name: ZMODEM against lrzsz, large cases
+        run: MYXTERM_LRZSZ_BIG=1 cargo nextest run -p myxterm-zmodem --locked --no-fail-fast --test lrzsz
       - name: Status page is current
         run: cargo xtask status --check
       # The RDP engine helper is its own workspace (IronRDP's lockfile can't share the app's): same gate.
@@ -120,6 +152,23 @@ jobs:
         run: |
           target/fast/myxterm --version
           ls -l target/fast/myxterm target/fast/myxterm-rdp-engine
+      # SSH-018 end to end against real components on this runner: Xvfb on :99 with cookie access control, a second
+      # OpenSSH sshd on 127.0.0.1:2222 (X11Forwarding yes, xauth), throwaway keys. Both engines run a real remote X
+      # client (xdpyinfo) through the forwarding: the built-in engine (crates/ssh tests/x11_e2e.rs) and the exact argv
+      # the system-OpenSSH engine builds (connect.rs). Untrusted must hide XTEST, trusted must show it. The test
+      # binaries are the ones the Tests step already built. Last, so DISPLAY is set for no other step.
+      - name: X11 end-to-end fixture (Xvfb + sshd)
+        run: scripts/ci/x11-e2e-setup.sh
+      - name: X11 forwarding end to end (both engines)
+        timeout-minutes: 10
+        # One at a time: run in parallel against the one fixture sshd, one of two concurrent x11-req requests was
+        # refused now and then (trusted on main a66cc3a, untrusted on another run), which made main red.
+        run: cargo nextest run -p myxterm-ssh -p myxterm-desktop --locked --no-fail-fast --run-ignored only --test-threads 1 -E 'test(/x11_e2e/)'
+      - name: X11 end-to-end logs (on failure)
+        if: failure()
+        run: |
+          sudo cat "$MYXTERM_X11_E2E_SSHD_LOG" 2>/dev/null | tail -80 || true
+          cat "$RUNNER_TEMP/x11-e2e/xvfb.log" 2>/dev/null | tail -40 || true
       - name: Package (unsigned)
         if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
         run: |
@@ -196,6 +245,86 @@ jobs:
       - name: xrdp logs (on failure)
         if: failure()
         run: sudo journalctl -u xrdp -u xrdp-sesman --no-pager | tail -150 || true
+
+  # SFTP-001 / XFER-001 / XFER-002: transfers at scale against a real OpenSSH sshd on this runner (loopback only, a
+  # throwaway key pair made in this job), with OpenSSH sftp/scp on the same server as the baseline; then the same at
+  # 50 ms RTT (netem on lo). Results go to the job summary. Correctness is asserted; throughput is reported, not gated.
+  sftp-scale:
+    name: sftp-scale (OpenSSH sshd + netem, ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install mold and OpenSSH server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends mold openssh-server openssh-sftp-server
+      - name: Build the scale test (fast profile)
+        run: cargo test --profile fast --locked -p myxterm-files --test scale --no-run
+      - name: Start a loopback sshd for this user
+        run: |
+          d="$RUNNER_TEMP/sshd"
+          mkdir -p "$d"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/host"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/client"
+          cp "$d/client.pub" "$d/authorized_keys"
+          chmod 600 "$d/authorized_keys"
+          sftp_server=
+          for p in /usr/lib/openssh/sftp-server /usr/libexec/openssh/sftp-server; do
+            if [ -x "$p" ]; then sftp_server=$p; break; fi
+          done
+          test -n "$sftp_server"
+          cat > "$d/sshd_config" <<CFG
+          Port 2222
+          ListenAddress 127.0.0.1
+          HostKey $d/host
+          AuthorizedKeysFile $d/authorized_keys
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          UsePAM no
+          StrictModes no
+          PidFile $d/sshd.pid
+          Subsystem sftp $sftp_server
+          CFG
+          sudo mkdir -p /run/sshd
+          /usr/sbin/sshd -f "$d/sshd_config" -E "$d/sshd.log"
+          echo "MYXTERM_SCALE_SSH=$(whoami)@127.0.0.1" >> "$GITHUB_ENV"
+          echo "MYXTERM_SCALE_SSH_OPTS=-p 2222 -i $d/client -o IdentitiesOnly=yes" >> "$GITHUB_ENV"
+          echo "MYXTERM_SCALE_OUT=$RUNNER_TEMP/scale.md" >> "$GITHUB_ENV"
+          {
+            echo "| target | what | size | files | time | MiB/s | files/s | peak RSS growth |"
+            echo "|---|---|---|---|---|---|---|---|"
+          } > "$RUNNER_TEMP/scale.md"
+      - name: Transfers at scale, loopback (local sftp-server and sshd)
+        env:
+          MYXTERM_SCALE_BIG_MIB: "256"
+          MYXTERM_SCALE_SMALL_FILES: "500"
+        # The slow-link test (about 90 s, no server-dependent numbers) runs in the main job's test step.
+        run: cargo test --profile fast --locked -p myxterm-files --test scale -- --nocapture --test-threads 1 --skip a_slow_link
+      - name: Transfers at 50 ms RTT (netem on lo, sshd only)
+        env:
+          MYXTERM_SCALE_TARGETS: ssh
+          MYXTERM_SCALE_ONLY: big,small
+          MYXTERM_SCALE_BIG_MIB: "128"
+          MYXTERM_SCALE_SMALL_FILES: "30"
+        run: |
+          sudo modprobe sch_netem || true
+          sudo tc qdisc add dev lo root netem delay 25ms
+          echo "| (netem: 25 ms each way on lo, 50 ms RTT) | | | | | | | |" >> "$MYXTERM_SCALE_OUT"
+          cargo test --profile fast --locked -p myxterm-files --test scale transfers_at_scale -- --nocapture
+          sudo tc qdisc del dev lo root
+      - name: Results
+        if: always()
+        run: |
+          sudo tc qdisc del dev lo root 2>/dev/null || true
+          { echo "### SFTP at scale ($(nproc) vCPU runner)"; cat "$RUNNER_TEMP/scale.md" 2>/dev/null || echo "(no results)"; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/scale.md" 2>/dev/null || true
+      - name: sshd log (on failure)
+        if: failure()
+        run: tail -50 "$RUNNER_TEMP/sshd/sshd.log" || true
 
   # UPD-001: a PR that changes what installed copies trust (the public keys, RELEASE_KEY_SEQ, the update source
   # constants) must carry the `update-keys` label, set by the owner (CODEOWNERS also requires the owner's review).

@@ -256,6 +256,8 @@ pub struct FilesPanel {
     list_focus: FocusHandle,
     path_field: Option<Field>,
     new_folder: Option<Field>,
+    /// SCP mode (SFTP-002): the typed path on the device (a file to download, or the folder to upload into).
+    scp_field: Option<Field>,
     /// Names of the bound host: the session's host and what `hostname` prints there (OSC 7 matching, SFTP-003).
     bound_hosts: Vec<String>,
     /// The host as the session names it (alias, name or IP).
@@ -576,6 +578,7 @@ impl FilesPanel {
             list_focus: cx.focus_handle(),
             path_field: None,
             new_folder: None,
+            scp_field: None,
             bound_hosts: vec![target.host.clone()],
             target_host: target.host.clone(),
             follow: false,
@@ -640,6 +643,9 @@ impl FilesPanel {
                 self.chmod = None;
             }
         }
+        if matches!(self.conn, Conn::Scp(_)) && self.scp_field.is_none() {
+            self.scp_field = Some(Field::new(String::new(), cx.focus_handle()));
+        }
         if self.sftp() != before {
             cx.emit(FilesEvent::SftpChanged);
         }
@@ -658,7 +664,8 @@ impl FilesPanel {
             Conn::Ready => Sftp::Up,
             _ if self.ever_ready => Sftp::Lost,
             Conn::Starting | Conn::Waiting => Sftp::Pending,
-            Conn::NoSftp(_) => Sftp::Missing,
+            // SCP mode is for when the user opens Files on a network device: the dock never opens by itself for it.
+            Conn::NoSftp(_) | Conn::Scp(_) => Sftp::Missing,
             Conn::Unavailable(_) | Conn::Unsupported(_) => Sftp::Failed,
         }
     }
@@ -819,7 +826,10 @@ impl FilesPanel {
     }
 
     fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String, cx: &mut Context<Self>) {
-        if self.conn != Conn::Ready || remote_dir.is_empty() || paths.is_empty() {
+        if !matches!(self.conn, Conn::Ready | Conn::Scp(_))
+            || remote_dir.is_empty()
+            || paths.is_empty()
+        {
             return;
         }
         // One drop or one dialog = one batch: "apply to all" covers exactly these files.
@@ -2452,8 +2462,235 @@ impl FilesPanel {
         d
     }
 
-    fn body(&self, focused: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// SCP mode: the typed path, Download / Upload, and the oldest "replace in place?" question.
+    fn scp_body(
+        &self,
+        reason: &str,
+        field_focused: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let ask = self.fc.read(cx).in_place.shown().cloned();
+        let waiting = self.fc.read(cx).in_place.len();
+        let cols = ((self.width.get().min(420.0) - 60.0) / MONO_CHAR_PX).max(8.0) as usize;
+        let mut d = Self::state_message(
+            "info",
+            color::TEXT_TERTIARY,
+            "SCP mode: no browsing".into(),
+            vec![
+                (
+                    "This device has no SFTP, so its folders can't be listed. Files are copied one at a time over SCP."
+                        .into(),
+                    false,
+                ),
+                (
+                    "Type a path on the device. Download copies that file into your Downloads folder; Upload sends the files you pick into that folder."
+                        .into(),
+                    false,
+                ),
+                ("The terminal is not affected.".into(), false),
+                (reason.to_string(), true),
+            ],
+        );
+        if let Some(field) = &self.scp_field {
+            let empty = field.text.is_empty();
+            d = d.child(
+                div().pt(px(8.0)).w_full().max_w(px(420.0)).child(
+                    div()
+                        .id("files-scp-path")
+                        .track_focus(&field.focus)
+                        .on_key_down(cx.listener(Self::scp_key))
+                        .on_action(cx.listener(|p, _: &crate::Paste, _, cx| {
+                            if let (Some(f), Some(text)) = (
+                                p.scp_field.as_mut(),
+                                cx.read_from_clipboard().and_then(|i| i.text()),
+                            ) {
+                                f.insert(text.lines().next().unwrap_or_default());
+                                cx.notify();
+                            }
+                        }))
+                        .on_click(cx.listener(|p, _, window, cx| {
+                            if let Some(f) = &p.scp_field {
+                                window.focus(&f.focus, cx);
+                            }
+                            cx.stop_propagation();
+                        }))
+                        .h(px(24.0))
+                        .px(px(6.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(size::R_SM))
+                        .bg(c(color::APP))
+                        .border_1()
+                        .border_color(c(if field_focused {
+                            color::ACCENT
+                        } else {
+                            color::SEPARATOR_STRONG
+                        }))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(size::UI_SECONDARY))
+                        .cursor_text()
+                        .map(|d| {
+                            if empty && !field_focused {
+                                d.text_color(c(color::TEXT_TERTIARY))
+                                    .child("/path/on/device or flash:/image.bin")
+                            } else {
+                                d.text_color(c(color::TEXT))
+                                    .child(field.display(field_focused, cols))
+                            }
+                        }),
+                ),
+            );
+        }
+        d = d.child(
+            div()
+                .pt(px(6.0))
+                .flex()
+                .gap(px(6.0))
+                .child(
+                    text_button("files-scp-download", "Download", true)
+                        .tooltip(tip(
+                            "Copies the typed file into your Downloads folder",
+                            &["↵"],
+                        ))
+                        .on_click(cx.listener(|p, _, _, cx| p.scp_download(cx))),
+                )
+                .child(
+                    text_button("files-scp-upload", "Upload files…", false)
+                        .tooltip(tip("Sends the files you pick into the typed folder", &[]))
+                        .on_click(cx.listener(|p, _, _, cx| p.scp_upload(cx))),
+                ),
+        );
+        if let Some(ask) = ask {
+            let ask_id = ask.id;
+            // No default button (UI_SPEC §5): replacing in place destroys the old file if the upload is interrupted.
+            let mut lines = vec![(ask.target.clone(), true), (ask.reason.clone(), false)];
+            if waiting > 1 {
+                lines.push((
+                    format!("{} more uploads wait for an answer.", waiting - 1),
+                    false,
+                ));
+            }
+            d = d.child(
+                div()
+                    .mt(px(12.0))
+                    .p(px(10.0))
+                    .w_full()
+                    .max_w(px(420.0))
+                    .rounded(px(size::R_SM))
+                    .border_1()
+                    .border_color(c(color::WARN))
+                    .bg(c(color::RAISED))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(
+                        Self::state_message(
+                            "warning",
+                            color::WARN,
+                            format!("Replace {} on {}?", ask.name, self.label),
+                            lines,
+                        )
+                        .pt(px(0.0)),
+                    )
+                    .child(
+                        div()
+                            .pt(px(8.0))
+                            .flex()
+                            .gap(px(6.0))
+                            .child(
+                                text_button("files-scp-replace", "Replace in place", false)
+                                    .on_click(cx.listener(move |p, _, _, cx| {
+                                        p.fc.update(cx, |c, cx| c.replace_in_place(ask_id, cx));
+                                    })),
+                            )
+                            .child(
+                                text_button("files-scp-keep", "Keep the existing file", false)
+                                    .on_click(cx.listener(move |p, _, _, cx| {
+                                        p.fc.update(cx, |c, cx| c.keep_in_place(ask_id, cx));
+                                    })),
+                            ),
+                    ),
+            );
+        }
+        d.into_any_element()
+    }
+
+    fn scp_typed(&self) -> String {
+        self.scp_field
+            .as_ref()
+            .map(|f| f.text.trim().to_string())
+            .unwrap_or_default()
+    }
+
+    /// SCP mode: downloads the typed remote file into Downloads.
+    fn scp_download(&mut self, cx: &mut Context<Self>) {
+        let remote = self.scp_typed();
+        if remote.is_empty() || remote.ends_with('/') || remote.ends_with(':') {
+            self.notice = Some("Type the path of a file on the device to download it.".into());
+            cx.notify();
+            return;
+        }
+        let name = remote
+            .rsplit(['/', ':'])
+            .next()
+            .unwrap_or(&remote)
+            .to_string();
+        self.notice = None;
+        self.start_download(remote, name, 0, cx);
+        cx.notify();
+    }
+
+    /// SCP mode: picks local files and uploads them into the typed remote folder.
+    fn scp_upload(&mut self, cx: &mut Context<Self>) {
+        let remote_dir = self.scp_typed();
+        if remote_dir.is_empty() {
+            self.notice = Some(
+                "Type the folder on the device to upload into (for example /tmp or flash:).".into(),
+            );
+            cx.notify();
+            return;
+        }
+        self.notice = None;
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Upload".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let _ = this.update(cx, |p, cx| {
+                p.upload_paths(paths, remote_dir, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn scp_key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.scp_field.as_mut() else {
+            return;
+        };
+        match field.key(ev) {
+            FieldKey::Ignored => return,
+            FieldKey::Edited => {}
+            FieldKey::Cancel => {
+                field.text.clear();
+                field.caret = 0;
+            }
+            FieldKey::Submit => self.scp_download(cx),
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn body(&self, focused: bool, scp_focused: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
         match &self.conn {
+            Conn::Scp(reason) => self.scp_body(reason, scp_focused, cx),
             Conn::Starting | Conn::Waiting => Self::state_message(
                 "server",
                 color::TEXT_TERTIARY,
@@ -3027,6 +3264,10 @@ impl Render for FilesPanel {
         let width = self.width.clone();
         let entity = cx.entity().downgrade();
         let list_focused = self.list_focus.is_focused(window);
+        let scp_focused = self
+            .scp_field
+            .as_ref()
+            .is_some_and(|f| f.focus.is_focused(window));
         let current = self.list.path.clone();
         let show_list_chrome = ready && self.error.is_none();
         div()
@@ -3108,7 +3349,7 @@ impl Render for FilesPanel {
                     })
                     // A stale listing stays readable while the next one loads.
                     .when(self.loading, |d| d.opacity(0.6))
-                    .child(self.body(list_focused, cx)),
+                    .child(self.body(list_focused, scp_focused, cx)),
             )
             .child(self.footer())
             .children(self.transfers(cx))

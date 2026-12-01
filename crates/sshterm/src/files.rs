@@ -97,6 +97,57 @@ impl EngineLink {
         }
     }
 
+    /// The account a deploy would add a key to: `user@host:port, host key SHA256:…` of the connection's target hop, read
+    /// from the connection itself (not from the pane's title or the session), KEY_MANAGER_R1 B4.
+    pub fn deploy_target(&self) -> Result<String, String> {
+        let (conn, _) = self.conn()?;
+        Self::account(&conn)
+    }
+
+    fn account(conn: &Connection) -> Result<String, String> {
+        let target = myxterm_ssh::deploy::deploy_target(conn)
+            .ok_or_else(|| "the connection has no target hop".to_string())?;
+        let fp = conn
+            .hops()
+            .last()
+            .map(|h| h.host_key.fingerprint())
+            .unwrap_or_default();
+        Ok(format!("{target}, host key {fp}"))
+    }
+
+    /// Appends `key` to the target account's `~/.ssh/authorized_keys` over this connection (SSH-111). Runs on the
+    /// connection's runtime; dropping the future stops it. Returns the outcome and the account it was done on.
+    ///
+    /// `expected` is the account the user confirmed ([`EngineLink::deploy_target`]); if the connection now points
+    /// elsewhere (a reconnect to another host), nothing is sent (KEY_MANAGER_R3 S1).
+    pub fn deploy_key(
+        &self,
+        key: myxterm_ssh::keys::KeyInfo,
+        expected: String,
+        timeout: std::time::Duration,
+    ) -> impl std::future::Future<
+        Output = Result<(myxterm_ssh::deploy::DeployOutcome, String), String>,
+    > + Send
+    + 'static {
+        let got = self.conn();
+        async move {
+            let (conn, rt) = got?;
+            AbortOnDrop(rt.spawn(async move {
+                let target = Self::account(&conn)?;
+                if target != expected {
+                    return Err(format!(
+                        "the tab's connection changed (now {target}); nothing was sent"
+                    ));
+                }
+                myxterm_ssh::deploy::deploy_public_key(&conn, &key, timeout)
+                    .await
+                    .map(|o| (o, target))
+            }))
+            .await
+            .unwrap_or_else(|_| Err("the deploy stopped".into()))
+        }
+    }
+
     fn conn(&self) -> Result<(Arc<Connection>, Handle), String> {
         match &*self.state.borrow() {
             State::Up { conn, rt } => conn
@@ -203,6 +254,30 @@ impl Channels for EngineLink {
             }))
             .await
             .map_err(|e| e.to_string())?
+        })
+    }
+
+    fn server_software(&self) -> Option<String> {
+        self.conn()
+            .ok()
+            .and_then(|(c, _)| c.server_id().map(str::to_string))
+    }
+
+    fn open_exec(&self, command: String) -> BoxFuture<'_, Result<Box<dyn SftpIo>, String>> {
+        Box::pin(async move {
+            let (conn, rt) = self.conn()?;
+            // Opened on the connection's runtime like SFTP; the stream is then driven by the Files thread. A failing
+            // SCP channel closes only itself (the shell channel is a different channel on the same pump design).
+            let opened = AbortOnDrop(rt.spawn(async move {
+                let r = conn.open_exec_stream(&command).await;
+                drop(conn);
+                r
+            }))
+            .await
+            .map_err(|e| e.to_string())?;
+            opened
+                .map(|s| Box::new(s) as Box<dyn SftpIo>)
+                .map_err(|e| e.to_string())
         })
     }
 

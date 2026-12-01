@@ -92,6 +92,14 @@ pub enum Error {
         reason: String,
     },
 
+    /// The proxy (SOCKS5, HTTP CONNECT or ProxyCommand) in front of the first hop failed. Never contains a credential.
+    #[error("{hop}: proxy {proxy}: {message}")]
+    Proxy {
+        hop: Box<HopLabel>,
+        proxy: String,
+        message: String,
+    },
+
     /// russh's error, as text (its types are not part of this crate's API: F21).
     #[error("{hop}: ssh protocol: {message}")]
     Protocol { hop: Box<HopLabel>, message: String },
@@ -117,7 +125,10 @@ impl Error {
     pub fn category(&self) -> &'static str {
         match self {
             Error::Config(_) | Error::KnownHosts { .. } => "config",
-            Error::Timeout { .. } | Error::Network { .. } | Error::JumpRefused { .. } => "network",
+            Error::Timeout { .. }
+            | Error::Network { .. }
+            | Error::JumpRefused { .. }
+            | Error::Proxy { .. } => "network",
             Error::HostKeyChanged { .. }
             | Error::HostKeyRevoked { .. }
             | Error::HostKeyUnsupported { .. }

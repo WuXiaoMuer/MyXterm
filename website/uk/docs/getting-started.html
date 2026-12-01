@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Збирання з коду: macOS, Linux, Windows | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Як зібрати й запустити MyXterm з вихідного коду на macOS, Linux і Windows: інструменти, залежності, демо-режим, де лежать дані, профілі збирання.">
   <meta name="color-scheme" content="dark light">
@@ -40,7 +42,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Документація", "item": "https://myxterm.org/uk/docs/"}, {"@type": "ListItem", "position": 2, "name": "Початок роботи", "item": "https://myxterm.org/uk/docs/getting-started"}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
@@ -50,29 +52,31 @@
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/" aria-current="true">Документація</a></li>
-          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/articles/">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/uk/docs/">Документація</a> / Початок роботи</p>
-      <details class="docs-mobile"><summary>Меню документації</summary>      <nav class="docs-nav" aria-label="Сторінки документації (мобільне меню)"><ul><li><a href="/uk/docs/">Огляд</a></li><li><a href="/uk/docs/getting-started" aria-current="page">Початок роботи</a></li><li><a href="/uk/docs/features">Функції та стан</a></li><li><a href="/uk/docs/roadmap">Дорожня карта</a></li><li><a href="/uk/docs/security">Модель безпеки</a></li><li><a href="/uk/docs/contributing">Участь у проєкті</a></li><li><a href="/uk/docs/changelog">Список змін</a></li></ul></nav></details>
+      <details class="docs-mobile"><summary>Меню документації</summary>      <nav class="docs-nav" aria-label="Сторінки документації (мобільне меню)"><ul><li><a href="/uk/docs/">Огляд</a></li><li><a href="/uk/docs/getting-started" aria-current="page">Початок роботи</a></li><li><a href="/uk/docs/guides/">Посібники</a></li><li><a href="/uk/docs/features">Функції та стан</a></li><li><a href="/uk/docs/roadmap">Дорожня карта</a></li><li><a href="/uk/docs/security">Модель безпеки</a></li><li><a href="/uk/docs/contributing">Участь у проєкті</a></li><li><a href="/uk/docs/changelog">Список змін</a></li></ul></nav></details>
       <div data-i18n="fact" class="docs-layout">
-      <nav class="docs-nav" aria-label="Сторінки документації"><ul><li><a href="/uk/docs/">Огляд</a></li><li><a href="/uk/docs/getting-started" aria-current="page">Початок роботи</a></li><li><a href="/uk/docs/features">Функції та стан</a></li><li><a href="/uk/docs/roadmap">Дорожня карта</a></li><li><a href="/uk/docs/security">Модель безпеки</a></li><li><a href="/uk/docs/contributing">Участь у проєкті</a></li><li><a href="/uk/docs/changelog">Список змін</a></li></ul></nav>
+      <nav class="docs-nav" aria-label="Сторінки документації"><ul><li><a href="/uk/docs/">Огляд</a></li><li><a href="/uk/docs/getting-started" aria-current="page">Початок роботи</a></li><li><a href="/uk/docs/guides/">Посібники</a></li><li><a href="/uk/docs/features">Функції та стан</a></li><li><a href="/uk/docs/roadmap">Дорожня карта</a></li><li><a href="/uk/docs/security">Модель безпеки</a></li><li><a href="/uk/docs/contributing">Участь у проєкті</a></li><li><a href="/uk/docs/changelog">Список змін</a></li></ul></nav>
       <article class="doc">
       <h1>Початок роботи: збирання з вихідного коду</h1>
       
-      <p data-i18n="fact" class="doc-meta">Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> і README, згенеровано на коміті <code>6fb53aa</code>.</p>
-      <p data-i18n="fact" class="callout" role="note">Підписаного релізу немає. Непідписані попередні збірки для частини платформ або збирання з вихідного коду. Збірки для Windows і Linux компілюються в CI, але вручну ще не перевірялися.</p>
+      <p data-i18n="fact" class="doc-meta">Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, README і <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>cb364c8</code>.</p>
+      <p data-i18n="fact" class="callout" role="note">Підписаного релізу немає. Непідписані попередні збірки для частини платформ або збирання з вихідного коду. Збірки для Windows і Linux компілюються в CI; попередню збірку для Windows вручну запускали на чистому Windows Server 2022, а Linux вручну ще не перевірявся.</p>
 
       <p data-i18n="fact" class="lede">MyXterm збирається з вихідного коду за допомогою Rust 1.100 і Cargo на macOS, Linux і Windows: клонуйте репозиторій і виконайте <code>cargo run --release -p myxterm-desktop</code>.</p>
 
@@ -104,6 +108,43 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       </ul>
       <p data-i18n="fact">Дані зберігаються в <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) і <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Секрети зберігаються лише в сховищі ключів ОС.</p>
 
+      <h2 id="newer">Нові функції і де їх знайти</h2>
+      <p data-i18n="fact">Станом на 30 листопада 2026&nbsp;р. ці функції вже є в гілці main, але ще не ввійшли в жодну попередню збірку (найновіша&nbsp;— від 28 листопада), тож щоб спробувати їх, зберіть MyXterm з вихідного коду. Їх перевірено в CI; на Windows і Linux вручну не перевірено.</p>
+
+      <h3 id="proxy">Підключення через проксі</h3>
+      <p data-i18n="fact">Редактор сесії, сторінка <strong>Network</strong>, <strong>Proxy</strong>: None, SOCKS5, HTTP CONNECT або Command <span class="st st-partial">частково</span> <span class="id">SSH-010</span>.</p>
+      <ul data-i18n="fact">
+        <li>SOCKS5 і HTTP CONNECT: <strong>Proxy host</strong>, <strong>Proxy port</strong> (порожнє поле означає 1080 для SOCKS5 і 3128 для HTTP) і за потреби <strong>Proxy user</strong>. SOCKS5-проксі сам розв’язує імена хостів (без локального DNS-запиту).</li>
+        <li>Пароль проксі береться з іменованих облікових даних, у списку хостів яких є цей проксі, і потребує вбудованого SSH-рушія (Advanced SSH).</li>
+        <li>Command: програма та її аргументи, наприклад <code>aws ssm start-session --target %h</code> (<code>%h</code>, <code>%p</code>, <code>%r</code>&nbsp;— це хост, порт і користувач). Її запускають напряму, ніколи через оболонку. У Windows команда проксі потребує вбудованого рушія.</li>
+        <li>Проксі несе перший перехід, тому працює й перед jump-хостами (вбудований рушій). Якщо проксі не спрацював, підключення не встановлюється: MyXterm ніколи не переходить на пряме підключення. Тунелі через сесію з проксі поки що відхиляються.</li>
+      </ul>
+
+      <h3 id="run-on-hosts">Одна команда на багатьох хостах</h3>
+      <p data-i18n="fact">Виберіть хости в бічній панелі, потім <strong>Tools &gt; Run command on hosts…</strong> (також є в палітрі команд; у меню папки є <strong>Run command on N hosts…</strong>) <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>. Саме відкриття вкладки нічого не запускає.</p>
+      <ol data-i18n="fact">
+        <li>Введіть одну команду й натисніть <strong>Preview</strong>. Кожен хост буде показано з його середовищем, адресою, ланцюжком jump-хостів і способом входу. Хости, яким потрібен введений вручну пароль, сесії через системний OpenSSH і не-SSH-сесії позначено як виключені із зазначенням причини.</li>
+        <li>Першим виконується пробний хост. Перш ніж продовжити, прочитайте його результат. PROD-хости виконуються останніми, кожен потребує позначки, і для них є окремий пробний PROD-хост.</li>
+        <li>Типово запуск зупиняється після першої помилки і завжди&nbsp;— після трьох невдалих входів поспіль. Результати групуються за однаковим виводом, їх можна експортувати в TSV або JSON.</li>
+      </ol>
+      <p data-i18n="fact">Кожен запуск ще до надсилання будь-чого записує журнал аудиту в теку логів (<code>run-on-hosts/</code>). Поки немає: хвиль, багаторядкових команд, сесій через системний OpenSSH.</p>
+
+      <h3 id="scp">Файли на пристроях без SFTP (SCP)</h3>
+      <p data-i18n="fact">Панель Files відкривається сама лише там, де працює SFTP. На маршрутизаторі, комутаторі чи іншому пристрої без SFTP відкрийте Files вручну: для цього підключення вона перейде в режим SCP <span class="st st-partial">частково</span> <span class="id">SFTP-002</span>. Переглядати вміст папок не можна. Введіть шлях, потім <strong>Download</strong> (цей файл у вашу папку завантажень) або <strong>Upload files…</strong> (у цю папку на пристрої). По одному файлу, без папок. Файл, що вже існує на пристрої, замінюється лише після натискання <strong>Replace in place</strong>, бо SCP не може спершу записати файл під тимчасовим іменем.</p>
+
+      <h3 id="terminal">Термінал: буфер обміну із серверів, клікабельні посилання</h3>
+      <p data-i18n="fact">Коли tmux, vim чи neovim на сервері копіює в системний буфер обміну (OSC 52), текст потрапляє у ваш буфер лише одразу після того, як ви вводили текст у цій панелі, і не більше 1 МБ; читати ваш буфер обміну програми, як і раніше, не можуть. ⌘-клік (Ctrl-клік у Windows і Linux) на адресі http або https відкриває її в браузері; інші схеми ніколи не відкриваються.</p>
+
+      <h3 id="remote-desktop">Віддалений робочий стіл: rdp:// і vnc://, RDP у вкладці</h3>
+      <p data-i18n="fact">У полі Connect (⌘K або Ctrl+Shift+K) <code>rdp://user@host</code> чи <code>vnc://host</code> відкриває незбережену RDP- або VNC-сесію в системному клієнті.</p>
+      <p data-i18n="fact">RDP усередині вкладки MyXterm&nbsp;— експериментальна функція, типово вимкнена: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong> або для окремої сесії в редакторі, пункт <strong>Open in</strong>. Вхід відбувається прямо в панелі; потрібна Network Level Authentication, якщо сесія не дозволяє лише TLS; вкладка працює в окремому допоміжному процесі, тож збій завершує тільки її. У гілці main поки немає: буфера обміну (копіювання і вставлення на рецензії), дисків, звуку, кількох моніторів, RD Gateway. Диктування та інше синтетичне введення тепер доходять до консолей Windows; це виправлення перевірено лише модульними тестами, на живому Windows-сервері ще ні.</p>
+
+      <h3 id="portable">Портативний режим (Windows .zip, Linux .tar.gz)</h3>
+      <p data-i18n="fact">Архіви <code>.zip</code> для Windows і <code>.tar.gz</code> для Linux містять файл <code>MyXterm.portable</code>, тому зберігають налаштування, збережені сесії, логи й довірені SSH-хости в папці <code>data</code> поруч із програмою і нічого не записують у профіль комп’ютера. Збережені паролі лишаються в сховищі ключів ОС того комп’ютера, де їх зберегли. <code>myxterm --paths</code> показує, де лежать дані. Інсталятори ніколи не вмикають цей режим. Перевірено в CI; на справжній USB-флешці ще ні.</p>
+
+      <h3 id="store">Пакет для Microsoft Store</h3>
+      <p data-i18n="fact">Робочий процес релізу також збирає MSIX-пакет для Microsoft Store. У Store MyXterm поки немає: пакет ще не подано й не сертифіковано. У цьому пакеті вбудоване оновлення вимкнене, а портативний режим увімкнути не можна.</p>
+
       <h2 id="profiles">Профілі</h2>
       <ul data-i18n="fact">
         <li><code>--profile fast</code>: оптимізовано, з налагоджувальною інформацією. Це повсякденна збірка для розробки.</li>
@@ -131,12 +172,13 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
             <li><a href="/uk/docs/">Документація</a></li>
-            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
-            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
-            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
             <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -161,9 +203,9 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-30">30.11.2026</time></p>
     </div>
   </footer>
 </body>

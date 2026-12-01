@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Compilar no macOS, Linux e Windows | Documentação do MyXterm</title>
   <meta data-i18n="fact" name="description" content="Como compilar e executar o MyXterm a partir do código-fonte no macOS, Linux e Windows: toolchain, dependências, modo demo, dados, perfis de build.">
   <meta name="color-scheme" content="dark light">
@@ -40,7 +42,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Documentação", "item": "https://myxterm.org/pt-br/docs/"}, {"@type": "ListItem", "position": 2, "name": "Primeiros passos", "item": "https://myxterm.org/pt-br/docs/getting-started"}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Consentimento para análise", "consent_text": "Este site pode usar o Google Analytics para contar visitas? Ele define cookies e envia visualizações de página ao Google. Nada é carregado a menos que você aceite.", "consent_privacy": "Privacidade", "consent_privacy_href": "/pt-br/privacy#analytics", "consent_accept": "Aceitar", "consent_decline": "Recusar"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "O Google Analytics está ativado neste navegador.", "analytics_off": "Você desativou: o Google Analytics está desligado neste navegador.", "analytics_gpc": "O seu navegador envia o Global Privacy Control, então o Google Analytics está desligado.", "analytics_opt_out": "Desativar a análise", "analytics_opt_in": "Reativar a análise"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -50,29 +52,31 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/pt-br/docs/" aria-current="true">Documentação</a></li>
-          <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
+          <li><a href="/pt-br/articles/">Artigos</a></li>
+          <li><a href="/pt-br/alternatives">Comparação</a></li>
           <li><a href="/pt-br/faq">Perguntas</a></li>
+          <li><a href="/pt-br/roadmap">Roadmap</a></li>
           <li><a href="/pt-br/news">Novidades</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil)"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="i18n-note" role="note">A interface do aplicativo e o rastreador de issues no GitHub estão em inglês. As issues são lidas em inglês (em russo também são aceitas).</p>
       <p data-i18n="fact" class="breadcrumbs"><a href="/pt-br/docs/">Documentação</a> / Primeiros passos</p>
-      <details class="docs-mobile"><summary>Menu da documentação</summary>      <nav class="docs-nav" aria-label="Páginas da documentação (celular)"><ul><li><a href="/pt-br/docs/">Visão geral</a></li><li><a href="/pt-br/docs/getting-started" aria-current="page">Primeiros passos</a></li><li><a href="/pt-br/docs/features">Recursos e status</a></li><li><a href="/pt-br/docs/roadmap">Roadmap</a></li><li><a href="/pt-br/docs/security">Modelo de segurança</a></li><li><a href="/pt-br/docs/contributing">Como contribuir</a></li><li><a href="/pt-br/docs/changelog">Changelog</a></li></ul></nav></details>
+      <details class="docs-mobile"><summary>Menu da documentação</summary>      <nav class="docs-nav" aria-label="Páginas da documentação (celular)"><ul><li><a href="/pt-br/docs/">Visão geral</a></li><li><a href="/pt-br/docs/getting-started" aria-current="page">Primeiros passos</a></li><li><a href="/pt-br/docs/guides/">Guias</a></li><li><a href="/pt-br/docs/features">Recursos e status</a></li><li><a href="/pt-br/docs/roadmap">Roadmap</a></li><li><a href="/pt-br/docs/security">Modelo de segurança</a></li><li><a href="/pt-br/docs/contributing">Como contribuir</a></li><li><a href="/pt-br/docs/changelog">Changelog</a></li></ul></nav></details>
       <div data-i18n="fact" class="docs-layout">
-      <nav class="docs-nav" aria-label="Páginas da documentação"><ul><li><a href="/pt-br/docs/">Visão geral</a></li><li><a href="/pt-br/docs/getting-started" aria-current="page">Primeiros passos</a></li><li><a href="/pt-br/docs/features">Recursos e status</a></li><li><a href="/pt-br/docs/roadmap">Roadmap</a></li><li><a href="/pt-br/docs/security">Modelo de segurança</a></li><li><a href="/pt-br/docs/contributing">Como contribuir</a></li><li><a href="/pt-br/docs/changelog">Changelog</a></li></ul></nav>
+      <nav class="docs-nav" aria-label="Páginas da documentação"><ul><li><a href="/pt-br/docs/">Visão geral</a></li><li><a href="/pt-br/docs/getting-started" aria-current="page">Primeiros passos</a></li><li><a href="/pt-br/docs/guides/">Guias</a></li><li><a href="/pt-br/docs/features">Recursos e status</a></li><li><a href="/pt-br/docs/roadmap">Roadmap</a></li><li><a href="/pt-br/docs/security">Modelo de segurança</a></li><li><a href="/pt-br/docs/contributing">Como contribuir</a></li><li><a href="/pt-br/docs/changelog">Changelog</a></li></ul></nav>
       <article class="doc">
       <h1>Primeiros passos: compilar a partir do código-fonte</h1>
       
-      <p data-i18n="fact" class="doc-meta">Fonte: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a> e o README, gerado no commit <code>6fb53aa</code>.</p>
-      <p data-i18n="fact" class="callout" role="note">Nenhum release assinado. Builds de prévia não assinados para algumas plataformas, ou compilação a partir do código-fonte. Os builds para Windows e Linux compilam na CI, mas ainda não foram testados manualmente.</p>
+      <p data-i18n="fact" class="doc-meta">Fonte: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, o README e o <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, gerado no commit <code>cb364c8</code>.</p>
+      <p data-i18n="fact" class="callout" role="note">Nenhum release assinado. Builds de prévia não assinados para algumas plataformas, ou compilação a partir do código-fonte. Os builds para Windows e Linux compilam na CI; uma prévia para Windows foi iniciada manualmente em um Windows Server 2022 limpo, e o Linux ainda não foi testado manualmente.</p>
 
       <p data-i18n="fact" class="lede">O MyXterm compila a partir do código-fonte com Rust 1.100 e Cargo no macOS, Linux e Windows: clone o repositório e execute <code>cargo run --release -p myxterm-desktop</code>.</p>
 
@@ -104,6 +108,43 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       </ul>
       <p data-i18n="fact">Os dados ficam em <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) e <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Segredos ficam sempre e somente no chaveiro do sistema.</p>
 
+      <h2 id="newer">Recursos novos e onde encontrá-los</h2>
+      <p data-i18n="fact">Em 30 de novembro de 2026, estes recursos estão no branch main, mas ainda em nenhum build de prévia (o mais recente é de 28 de novembro); para experimentá-los, compile a partir do código-fonte. Eles são testados na CI; no Windows e no Linux não foram verificados manualmente.</p>
+
+      <h3 id="proxy">Conectar através de um proxy</h3>
+      <p data-i18n="fact">Editor de sessão, página <strong>Network</strong>, <strong>Proxy</strong>: None, SOCKS5, HTTP CONNECT ou Command <span class="st st-partial">parcial</span> <span class="id">SSH-010</span>.</p>
+      <ul data-i18n="fact">
+        <li>SOCKS5 e HTTP CONNECT: <strong>Proxy host</strong>, <strong>Proxy port</strong> (vazio significa 1080 para SOCKS5 e 3128 para HTTP) e, se necessário, <strong>Proxy user</strong>. Um proxy SOCKS5 resolve os nomes de host por conta própria (sem consulta DNS local).</li>
+        <li>A senha do proxy vem de uma credencial nomeada cuja lista de hosts inclui o proxy, e exige o motor SSH integrado (Advanced SSH).</li>
+        <li>Command: um programa e seus argumentos, por exemplo <code>aws ssm start-session --target %h</code> (<code>%h</code>, <code>%p</code> e <code>%r</code> são host, porta e usuário). Ele é iniciado diretamente, nunca através de um shell. No Windows, um comando de proxy exige o motor integrado.</li>
+        <li>O proxy leva o primeiro salto, então também funciona antes de jump hosts (motor integrado). Se o proxy falhar, a conexão falha: o MyXterm nunca recorre a uma conexão direta. Por enquanto, túneis através de uma sessão com proxy são recusados.</li>
+      </ul>
+
+      <h3 id="run-on-hosts">Executar um comando em vários hosts</h3>
+      <p data-i18n="fact">Selecione hosts na barra lateral e depois <strong>Tools &gt; Run command on hosts…</strong> (também na paleta de comandos; o menu de uma pasta tem <strong>Run command on N hosts…</strong>) <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span>. Abrir a aba não executa nada.</p>
+      <ol data-i18n="fact">
+        <li>Digite um comando e pressione <strong>Preview</strong>. Cada host aparece com o ambiente, o endereço, a cadeia de saltos e a forma como vai fazer login. Hosts que precisariam de uma senha digitada, sessões do OpenSSH do sistema e sessões que não são SSH aparecem como excluídos, com o motivo.</li>
+        <li>Um host canário executa primeiro. Leia o resultado dele antes de continuar. Os hosts PROD executam por último, cada um precisa de uma marcação e eles têm o próprio canário PROD.</li>
+        <li>Por padrão, uma execução para após a primeira falha e sempre para após três falhas de login seguidas. Os resultados são agrupados por saída idêntica e podem ser exportados como TSV ou JSON.</li>
+      </ol>
+      <p data-i18n="fact">Cada execução grava um registro de auditoria na pasta de logs (<code>run-on-hosts/</code>) antes de qualquer coisa ser enviada. Ainda não: ondas, comandos de várias linhas, sessões do OpenSSH do sistema.</p>
+
+      <h3 id="scp">Arquivos em dispositivos sem SFTP (SCP)</h3>
+      <p data-i18n="fact">O painel Files só abre sozinho onde o SFTP funciona. Em um roteador, switch ou appliance sem SFTP, abra o Files manualmente: ele muda para o modo SCP nessa conexão <span class="st st-partial">parcial</span> <span class="id">SFTP-002</span>. Não é possível listar pastas. Digite um caminho e use <strong>Download</strong> (esse arquivo vai para a sua pasta Downloads) ou <strong>Upload files…</strong> (para essa pasta no dispositivo). Um arquivo por vez, sem pastas. Um arquivo que já existe no dispositivo só é substituído depois que você pressiona <strong>Replace in place</strong>, porque o SCP não consegue gravar primeiro com um nome temporário.</p>
+
+      <h3 id="terminal">Terminal: área de transferência vinda de servidores, links clicáveis</h3>
+      <p data-i18n="fact">Quando o tmux, o vim ou o neovim em um servidor copiam para a área de transferência do sistema (OSC 52), o texto chega à sua área de transferência somente logo depois de você digitar naquele painel, até 1 MB; os programas continuam sem poder ler sua área de transferência. ⌘-clique (Ctrl-clique no Windows e no Linux) em um endereço http ou https o abre no navegador; outros esquemas nunca abrem.</p>
+
+      <h3 id="remote-desktop">Área de trabalho remota: rdp:// e vnc://, RDP em uma aba</h3>
+      <p data-i18n="fact">Na caixa Connect (⌘K ou Ctrl+Shift+K), <code>rdp://user@host</code> ou <code>vnc://host</code> abre uma sessão RDP ou VNC não salva no cliente do sistema.</p>
+      <p data-i18n="fact">RDP dentro de uma aba do MyXterm é experimental e vem desativado: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, ou por sessão no editor, em <strong>Open in</strong>. A aba faz o login dentro do painel, exige Network Level Authentication, a menos que a sessão permita só TLS, e roda em um processo auxiliar próprio, então uma falha encerra apenas essa aba. Ainda não estão no branch main: área de transferência (copiar e colar está em revisão), unidades, som, vários monitores, RD Gateway. Ditado e outras digitações sintéticas agora chegam aos consoles do Windows; essa correção é verificada apenas por testes unitários, ainda não em um servidor Windows real.</p>
+
+      <h3 id="portable">Modo portátil (.zip para Windows, .tar.gz para Linux)</h3>
+      <p data-i18n="fact">O <code>.zip</code> para Windows e o <code>.tar.gz</code> para Linux vêm com um arquivo <code>MyXterm.portable</code>, então guardam configurações, sessões salvas, logs e hosts SSH confiáveis numa pasta <code>data</code> ao lado do programa e não gravam nada no perfil do computador. As senhas salvas ficam no chaveiro do computador em que foram salvas. <code>myxterm --paths</code> mostra onde ficam os dados. Os instaladores nunca ativam esse modo. Verificado na CI; ainda não em um pen drive real.</p>
+
+      <h3 id="store">Pacote para a Microsoft Store</h3>
+      <p data-i18n="fact">O workflow de release também gera um pacote MSIX para a Microsoft Store. O MyXterm ainda não está na Store: o pacote não foi enviado nem certificado. Dentro desse pacote, o atualizador integrado fica desativado e o modo portátil não pode ser ativado.</p>
+
       <h2 id="profiles">Perfis</h2>
       <ul data-i18n="fact">
         <li><code>--profile fast</code>: otimizado, com informações de depuração. É o build do dia a dia do desenvolvimento.</li>
@@ -131,12 +172,13 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
           <ul>
             <li><a href="/pt-br/download">Download</a></li>
             <li><a href="/pt-br/docs/">Documentação</a></li>
-            <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
-            <li><a href="/pt-br/alternatives">Alternativas</a></li>
+            <li><a href="/pt-br/alternatives">Comparação</a></li>
+            <li><a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm</a></li>
+            <li><a href="/pt-br/docs/guides/">Guias</a></li>
             <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
             <li><a href="/pt-br/faq">Perguntas</a></li>
             <li><a href="/pt-br/news">Novidades</a></li>
-            <li><a href="/pt-br/docs/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/roadmap">Roadmap</a></li>
             <li><a href="/pt-br/docs/security">Segurança</a></li>
             <li><a href="/pt-br/privacy">Privacidade</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -161,9 +203,9 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Sem o seu consentimento, este site não define cookies e não carrega nada de outros sites. O Google Analytics só é executado se você aceitar; as páginas de download e de releases consultam a API pública do GitHub para obter a lista de releases (<a href="/pt-br/privacy">privacidade</a>, <button type="button" class="linkish" data-analytics-settings>configurações de análise</button>).</p>
+      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-30">30/11/2026</time></p>
     </div>
   </footer>
 </body>

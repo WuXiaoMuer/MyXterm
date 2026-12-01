@@ -54,8 +54,12 @@ pub struct ServerOpts {
     pub sftp_server: Option<PathBuf>,
     /// Run exec requests with the local `/bin/sh -c` (stdin and exit status forwarded) instead of the canned reply.
     pub exec_shell: bool,
+    /// HOME for `exec_shell` commands (default: inherited). Tests that write under `~` set a temporary folder.
+    pub exec_home: Option<PathBuf>,
     /// Offer only these ciphers (default: russh's list).
     pub ciphers: Option<Vec<russh::cipher::Name>>,
+    /// Refuse `x11-req` (like sshd with `X11Forwarding no`).
+    pub x11_refuse: bool,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -66,6 +70,10 @@ pub struct TestServer {
     pub log: Log,
     /// Process ids of the `sftp-server` children serving SFTP channels (a test can kill one to fail that channel).
     pub sftp_pids: Arc<Mutex<Vec<u32>>>,
+    /// The server side of every connection that opened a session channel, to open channels towards the client.
+    pub handles: Arc<Mutex<Vec<server::Handle>>>,
+    /// Every shell channel, to close one from the server side.
+    pub shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -80,6 +88,10 @@ impl TestServer {
         let log2 = log.clone();
         let sftp_pids: Arc<Mutex<Vec<u32>>> = Arc::default();
         let pids2 = sftp_pids.clone();
+        let handles: Arc<Mutex<Vec<server::Handle>>> = Arc::default();
+        let handles2 = handles.clone();
+        let shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>> = Arc::default();
+        let shells2 = shells.clone();
         let thread = std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -113,7 +125,7 @@ impl TestServer {
                         _ = &mut stop_rx => break,
                         acc = listener.accept() => {
                             let Ok((sock, _)) = acc else { continue };
-                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone() };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone(), handles: handles2.clone(), shells: shells2.clone() };
                             let config = config.clone();
                             let log3 = log2.clone();
                             tokio::spawn(async move {
@@ -134,6 +146,8 @@ impl TestServer {
             host_key,
             log,
             sftp_pids,
+            handles,
+            shells,
             stop: Some(stop_tx),
             thread: Some(thread),
         }
@@ -176,6 +190,8 @@ struct Handler {
     /// Session channels kept for a later subsystem or exec request (only with `sftp_server` / `exec_shell`).
     channels: std::collections::HashMap<ChannelId, Channel<Msg>>,
     pids: Arc<Mutex<Vec<u32>>>,
+    handles: Arc<Mutex<Vec<server::Handle>>>,
+    shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>>,
 }
 
 impl Handler {
@@ -304,6 +320,7 @@ impl server::Handler for Handler {
         _session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log("channel:session");
+        self.handles.lock().unwrap().push(_session.handle());
         self.sessions.insert(channel.id());
         if self.opts.sftp_server.is_some() || self.opts.exec_shell {
             self.channels.insert(channel.id(), channel);
@@ -339,6 +356,26 @@ impl server::Handler for Handler {
         Ok(())
     }
 
+    async fn x11_request(
+        &mut self,
+        channel: ChannelId,
+        single_connection: bool,
+        proto: &str,
+        cookie: &str,
+        screen: u32,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!(
+            "x11-req:{single_connection}:{proto}:{cookie}:{screen}"
+        ));
+        if self.opts.x11_refuse {
+            session.channel_failure(channel)?;
+        } else {
+            session.channel_success(channel)?;
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn pty_request(
         &mut self,
@@ -362,6 +399,10 @@ impl server::Handler for Handler {
         session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log("shell");
+        self.shells
+            .lock()
+            .unwrap()
+            .push((session.handle(), channel));
         // Echoed by `data` below; a kept Channel would only queue a copy nobody reads.
         self.channels.remove(&channel);
         session.channel_success(channel)?;
@@ -394,10 +435,25 @@ impl server::Handler for Handler {
         {
             self.sessions.remove(&channel);
             session.channel_success(channel)?;
-            tokio::spawn(run_shell(ch, session.handle(), cmd));
+            tokio::spawn(run_shell(
+                ch,
+                session.handle(),
+                cmd,
+                self.opts.exec_home.clone(),
+            ));
             return Ok(());
         }
         session.channel_success(channel)?;
+        if cmd == "hang-after-exit" {
+            // Like sshd with a background child holding the pipes: the exit status arrives, the channel stays open.
+            session.data(channel, Bytes::from_static(b"restarted\n"))?;
+            session.exit_status_request(channel, 0)?;
+            return Ok(());
+        }
+        if cmd == "hang" {
+            // Never answers: no output, no exit status, no close.
+            return Ok(());
+        }
         if cmd == "flood" {
             // 128 MiB in 32 KiB chunks, paced only by the client's window.
             let handle = session.handle();
@@ -484,10 +540,19 @@ impl server::Handler for Handler {
 
 /// `exec_shell`: runs the exec command with the local `/bin/sh -c`, client data → stdin (EOF closes it), stdout →
 /// channel data, then the exit status, EOF and close.
-async fn run_shell(mut ch: Channel<Msg>, handle: server::Handle, cmd: String) {
+async fn run_shell(
+    mut ch: Channel<Msg>,
+    handle: server::Handle,
+    cmd: String,
+    home: Option<PathBuf>,
+) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let id = ch.id();
-    let child = tokio::process::Command::new("/bin/sh")
+    let mut command = tokio::process::Command::new("/bin/sh");
+    if let Some(h) = home {
+        command.env("HOME", h);
+    }
+    let child = command
         .arg("-c")
         .arg(&cmd)
         .stdin(std::process::Stdio::piped())

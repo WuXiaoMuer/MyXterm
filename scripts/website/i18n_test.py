@@ -74,6 +74,23 @@ class Keys(unittest.TestCase):
         canons = {s.canon for s in t.segments}
         self.assertTrue({"T", "Desc", "A picture", "<img/> Text", "Q?"} <= canons, canons)
 
+    def test_diagram_text_is_translated_other_svg_is_copied(self):
+        t = template('<figure><svg data-i18n="diagram" role="img" aria-label="A chain" viewBox="0 0 10 10">'
+                     '<title>Jump host chain</title><desc>Laptop to bastion</desc><rect x="0" y="0" width="5" height="5"/>'
+                     '<g><text x="1" y="1">Bastion &amp; target</text><text data-i18n="skip">ssh -J b t</text></g></svg><figcaption>Cap</figcaption></figure>'
+                     '<p><svg viewBox="0 0 1 1"><text>Icon</text></svg> Download</p>')
+        canons = [s.canon for s in t.segments]
+        for want in ("A chain", "Jump host chain", "Laptop to bastion", "Bastion &amp; target", "Cap", "<svg/> Download"):
+            self.assertIn(want, canons)
+        self.assertNotIn("Icon", canons)
+        self.assertNotIn("ssh -J b t", canons)
+        seg = next(s for s in t.segments if s.canon == "Bastion &amp; target")
+        lang = lang_with({seg.key: {"src": seg.canon, "tgt": "Бастион и цель"}})
+        ctx = i18n.Ctx(lang, {"ru": {"index"}}, i18n.Source(), [])
+        out = i18n.render_page(t, ctx, [lang], 0.0)
+        self.assertIn('<text x="1" y="1">Бастион и цель</text>', out)
+        self.assertIn('<rect x="0" y="0" width="5" height="5"/>', out)
+
     def test_language_codes(self):
         tmp = pathlib.Path(tempfile.mkdtemp())
         try:
@@ -397,6 +414,24 @@ class RegionCode(SiteCopy):
         plan = i18n.make_plan(self.site)
         self.assertIn('<meta name="robots" content="noindex">', self.page(plan, "pt-br/index.html"))
         self.assertNotIn("/pt-br/", self.page(plan, "index.html"))
+
+
+class NewsPostLinks(unittest.TestCase):
+    """A link to a published news post goes to the same post in the page's language when that translation exists."""
+
+    def ctx(self, rendered):
+        return i18n.Ctx(lang_with({}), {"ru": rendered}, i18n.Source(), [])
+
+    def test_translated_post_is_localized(self):
+        slug = sorted((i18n.ROOT / "scripts/website/news/ru").glob("*.md"))[0].stem[11:]
+        self.assertEqual(self.ctx({"index", "news"}).href(f"/news/{slug}#top"), (f"/ru/news/{slug}#top", False))
+
+    def test_without_the_news_page_it_stays_english(self):
+        slug = sorted((i18n.ROOT / "scripts/website/news/ru").glob("*.md"))[0].stem[11:]
+        self.assertEqual(self.ctx({"index"}).href(f"/news/{slug}"), (f"/news/{slug}", True))
+
+    def test_unknown_post_is_not_localized(self):
+        self.assertEqual(self.ctx({"index", "news"}).href("/news/no-such-post"), ("/news/no-such-post", False))
 
 
 class RealSite(unittest.TestCase):

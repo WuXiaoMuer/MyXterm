@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Приватність | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="MyXterm без телеметрії й облікового запису. Сайт вмикає Google Analytics лише з вашої згоди; без неї не ставить cookie й лише бере в GitHub список релізів.">
+  <meta data-i18n="fact" name="description" content="MyXterm без телеметрії й облікового запису. Сайт використовує Google Analytics з cookie; можна відмовитися, Global Privacy Control враховується.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -27,7 +29,7 @@
   <meta property="og:locale" content="uk_UA">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Приватність | MyXterm">
-  <meta property="og:description" content="MyXterm без телеметрії й облікового запису. Сайт вмикає Google Analytics лише з вашої згоди; без неї не ставить cookie й лише бере в GitHub список релізів.">
+  <meta property="og:description" content="MyXterm без телеметрії й облікового запису. Сайт використовує Google Analytics з cookie; можна відмовитися, Global Privacy Control враховується.">
   <meta property="og:url" content="https://myxterm.org/uk/privacy">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -35,11 +37,11 @@
   <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Приватність | MyXterm">
-  <meta name="twitter:description" content="MyXterm без телеметрії й облікового запису. Сайт вмикає Google Analytics лише з вашої згоди; без неї не ставить cookie й лише бере в GitHub список релізів.">
+  <meta name="twitter:description" content="MyXterm без телеметрії й облікового запису. Сайт використовує Google Analytics з cookie; можна відмовитися, Global Privacy Control враховується.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
@@ -49,15 +51,17 @@
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
-          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/articles/">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/privacy" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/privacy" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/privacy" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/privacy" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/privacy" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/privacy" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/privacy" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/privacy" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/privacy" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/privacy" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/privacy" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/privacy" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -66,24 +70,26 @@
       <article class="doc">
       <h1>Приватність</h1>
       
-      <p data-i18n="fact" class="lede">Коротко: застосунок MyXterm не має телеметрії й облікового запису. Цей сайт використовує Google Analytics, лише якщо ви погодитеся; доти він не встановлює cookie і нічого не завантажує з інших сайтів.</p>
+      <p data-i18n="fact" class="lede">Коротко: у застосунку MyXterm немає телеметрії та облікового запису. Цей сайт рахує відвідування за допомогою Google Tag Manager і Google Analytics, які використовують cookie, і Cloudflare Web Analytics, який cookie не використовує. Від Google Analytics можна відмовитися нижче, а сигнал Global Privacy Control сайт враховує.</p>
 
       <h2 id="site">Цей сайт</h2>
       <ul data-i18n="fact">
-        <li><strong>Нічого з інших сайтів, доки ви не зробите вибір.</strong> Кожна сторінка, таблиця стилів, зображення й скрипт надходять із самого <code>myxterm.org</code>. Єдині винятки&nbsp;— список релізів GitHub (див. нижче) і Google Analytics, що завантажується лише після натискання «Прийняти».</li>
-        <li><strong>Окрім Google Analytics (лише якщо ви погодитеся), єдиний запит до третьої сторони</strong> робить ваш браузер на сторінці <a href="/uk/download">завантаження</a>, на сторінках завантаження для <a href="/uk/download-windows">Windows</a>, <a href="/uk/download-macos">macOS</a> і <a href="/uk/download-linux">Linux</a> та на сторінці <a href="/uk/releases">релізів</a>: він запитує в <code>api.github.com</code> публічний список релізів MyXterm. GitHub отримує цей запит, як і будь-який інший (вашу IP-адресу й дані браузера); cookie і referrer із ним не надсилаються. Те, як GitHub його обробляє, описано в <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">заяві GitHub про конфіденційність</a>.</li>
+        <li><strong>Що надходить з інших сайтів.</strong> Кожна сторінка, таблиця стилів, зображення й скрипт надходять із самого <code>myxterm.org</code>, окрім скриптів Google (див. <a href="#analytics">Google Analytics</a>), скрипта аналітики Cloudflare і списку релізів GitHub (див. нижче).</li>
+        <li><strong>Окрім Google Tag Manager, Google Analytics і Cloudflare Web Analytics, єдиний запит до третьої сторони</strong> робить ваш браузер на сторінці <a href="/uk/download">завантаження</a>, на сторінках завантаження для <a href="/uk/download-windows">Windows</a>, <a href="/uk/download-macos">macOS</a> і <a href="/uk/download-linux">Linux</a> та на сторінці <a href="/uk/releases">релізів</a>: він запитує в <code>api.github.com</code> публічний список релізів MyXterm. GitHub отримує цей запит, як і будь-який інший (вашу IP-адресу й дані браузера); cookie і referrer із ним не надсилаються. Те, як GitHub його обробляє, описано в <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">заяві GitHub про конфіденційність</a>.</li>
         <li>Ці сторінки зберігають список релізів у <code>sessionStorage</code> вашого браузера протягом 10 хвилин, щоб після перезавантаження не звертатися до GitHub знову. Він ніколи не залишає ваш браузер і зникає, коли ви закриваєте вкладку.</li>
-        <li>Сайт розміщено на Cloudflare Pages. Як і будь-який вебхостинг, Cloudflare обробляє запити, потрібні для показу сторінок (наприклад, IP-адресу й запитану URL-адресу). Окрім необов’язкового Google Analytics, описаного нижче, MyXterm не додає жодної аналітики.</li>
+        <li>Сайт розміщено на Cloudflare Pages. Як і будь-який вебхостинг, Cloudflare обробляє запити, потрібні для показу сторінок (наприклад, IP-адресу й запитану URL-адресу). Cloudflare Web Analytics — скрипт із <code>static.cloudflareinsights.com</code> — теж рахує перегляди сторінок і час їх завантаження, без cookie і нічого не зберігаючи у вашому браузері. Відмова нижче стосується лише Google Analytics; блокування <code>cloudflareinsights.com</code> у браузері вимикає підрахунок Cloudflare. Окрім цих двох, MyXterm не додає жодної аналітики.</li>
         <li>Посилання на GitHub (вихідний код, завдання, обговорення, файли релізів) ведуть на github.com, де діють власні правила GitHub.</li>
       </ul>
 
-      <h2 id="analytics">Google Analytics (за бажанням)</h2>
+      <h2 id="analytics">Google Analytics</h2>
       <ul data-i18n="fact">
-        <li>Під час першого відвідування банер запитує, чи може цей сайт використовувати Google Analytics. <strong>Доки ви не натиснете «Прийняти», у Google нічого не запитується і жоден cookie не встановлюється.</strong> Якщо ваш браузер надсилає сигнал Global Privacy Control, сайт сприймає це як відмову й нічого не запитує.</li>
-        <li>Якщо ви погодитеся, ваш браузер завантажить скрипт Google з <code>googletagmanager.com</code> і надсилатиме в Google Analytics перегляди сторінок: адресу сторінки, сторінку, з якої ви перейшли, ваш браузер і тип пристрою, розмір екрана, мову та приблизне місцезнаходження, визначене за вашою IP-адресою. Google Analytics встановлює власні cookie сайту (first-party: <code>_ga</code>, <code>_ga_*</code>), щоб розрізняти повторні відвідування. Google signals і персоналізацію реклами вимкнено.</li>
+        <li>Кожна сторінка завантажує Google Tag Manager (контейнер <code>GTM-TGWDWL9G</code>) і Google Analytics (ресурс <code>G-H48F0XMTFN</code>) з <code>googletagmanager.com</code>. Банера згоди немає: підрахунок починається під час завантаження сторінки, якщо ви не відмовилися або ваш браузер не надсилає сигнал Global Privacy Control.</li>
+        <li>Google Analytics надсилає в Google перегляди сторінок: адресу сторінки, сторінку, з якої ви перейшли, ваш браузер і тип пристрою, розмір екрана, мову та приблизне місцезнаходження, яке Google визначає за вашою IP-адресою. За заявою Google, Google Analytics 4 не записує й не зберігає IP-адреси. Він встановлює власні cookie сайту (first-party: <code>_ga</code>, <code>_ga_*</code>), щоб розрізняти повторні відвідування.</li>
+        <li>Рекламні функції вимкнено: Google signals і персоналізацію реклами вимкнено, усі рекламні сигнали згоди (зберігання рекламних даних, дані користувача для реклами, персоналізація реклами) відхилено, а приховування рекламних даних (ad data redaction) увімкнено.</li>
         <li>Ми використовуємо звіти лише для того, щоб бачити, які сторінки читають і як відвідувачі знаходять сайт. Google обробляє дані відповідно до <a href="https://policies.google.com/privacy">Політики конфіденційності Google</a> і зберігає їх протягом строку зберігання, заданого в Google Analytics.</li>
-        <li>Ваш вибір зберігається в localStorage вашого браузера, а не в cookie. Змінити його можна будь-коли в <button type="button" class="linkish" data-analytics-settings>налаштуваннях аналітики</button>; вибір «Відхилити» видаляє cookie Google Analytics для цього сайту.</li>
+        <li><strong>Як відмовитися.</strong> Натисніть кнопку нижче. Ваш вибір зберігається в localStorage вашого браузера, а не в cookie, і діє на всіх сторінках цього сайту в цьому браузері. Відмова видаляє cookie Google Analytics для цього сайту; після цього Google Analytics не завантажується, не встановлює cookie й не надсилає переглядів сторінок. Скрипт Google Tag Manager і далі завантажується, із забороною зберігати дані аналітики, тож Google отримує цей запит, як і будь-який вебзапит (вашу IP-адресу й дані браузера). Якщо ваш браузер надсилає сигнал Global Privacy Control, сайт сприймає це як відмову. Якщо заблокувати в браузері скрипти з <code>googletagmanager.com</code>, не буде ні того, ні іншого.</li>
       </ul>
+      <div class="analytics-control" data-analytics-control></div>
       <h2 id="app">Застосунок MyXterm</h2>
       <ul data-i18n="fact">
         <li><strong>Без телеметрії, облікового запису й хмарного сервісу.</strong> Працює офлайн.</li>
@@ -106,12 +112,13 @@
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
             <li><a href="/uk/docs/">Документація</a></li>
-            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
-            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
-            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
             <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -136,9 +143,9 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-29">29.11.2026</time></p>
     </div>
   </footer>
 </body>

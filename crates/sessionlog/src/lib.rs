@@ -31,12 +31,15 @@
 
 mod file;
 mod plain;
+mod save;
 mod template;
 mod writer;
 
 pub use plain::{MAX_LINE, PlainText};
+pub use save::{SAVE_TEMP_PREFIX, save_atomic};
 pub use template::{
-    DEFAULT_TEMPLATE, MAX_PIECE, Names, Os, TemplateError, expand, sanitize_piece, validate,
+    DEFAULT_TEMPLATE, MAX_PIECE, Names, Os, PLACEHOLDERS, PUTTY_CODES, TemplateError, expand,
+    from_putty, has_putty_codes, sanitize_piece, validate,
 };
 
 use std::fmt;
@@ -79,6 +82,20 @@ pub enum Timestamps {
     Utc,
 }
 
+/// What happens when the expanded file name already exists (PuTTY "What to do if the log file already exists").
+/// There is deliberately no "overwrite": a setting whose effect is destroying the previous record contradicts the
+/// purpose of a log (SESSION_LOGGING_R1 M4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IfExists {
+    /// A new file with a number added (`name-1.log`); never opens an existing file.
+    #[default]
+    New,
+    /// Continue at the end of the existing file. Only a regular file owned by this user, with one link, that no one
+    /// else can write is appended to; anything else is refused. Size rotation is off for appended logs, and a
+    /// second pane logging to the same file at the same time gets a numbered file instead.
+    Append,
+}
+
 /// What to log and where.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -92,6 +109,20 @@ pub struct Config {
     pub rotate_bytes: Option<u64>,
     /// Set while logging is failed ("lock input on failure"); the app drops every byte to the PTY while it is set.
     pub input_lock: Option<Arc<AtomicBool>>,
+    pub if_exists: IfExists,
+    /// Plain format only: a `=== MyXterm log … ===` line when a file starts and when logging ends (always on for
+    /// appended plain logs, so runs stay apart). Raw logs stay byte-identical to what was received.
+    pub header: bool,
+    /// Continue this file (a path an earlier logger of the same pane opened) instead of expanding the template: a
+    /// reconnect of an appending pane carries on in the same file (SESSION_LOGGING_R1 M2). Must be below `root`.
+    pub resume: Option<PathBuf>,
+}
+
+impl Config {
+    /// Whether header and footer lines are written.
+    pub fn writes_header(&self) -> bool {
+        self.format == Format::Plain && (self.header || self.if_exists == IfExists::Append)
+    }
 }
 
 /// Why logging stopped writing.
@@ -178,6 +209,8 @@ pub enum Event {
     Resumed { path: PathBuf, unlogged_bytes: u64 },
     /// Logging ended (stopped, or the pane closed) after writing `bytes` in total.
     Stopped { bytes: u64 },
+    /// Something the user should know once that isn't a failure (an appended file other users can read).
+    Note(String),
 }
 
 type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
@@ -247,6 +280,11 @@ impl Shared {
         (self.on_event)(e);
     }
 
+    /// Bytes received while failed, not yet reported by a resume.
+    pub(crate) fn unlogged(&self) -> u64 {
+        self.unlogged.load(Ordering::Acquire)
+    }
+
     pub(crate) fn add_unlogged(&self, n: u64) {
         self.unlogged.fetch_add(n, Ordering::Relaxed);
     }
@@ -311,15 +349,59 @@ pub fn start(
     names: Names,
     on_event: impl Fn(Event) + Send + Sync + 'static,
 ) -> Result<Logger, StartError> {
+    let label = header_label(&names);
     let opener = file::RealOpener::new(&config.root, &config.template, names)
-        .map_err(StartError::Template)?;
-    start_with(Box::new(opener), &config, Arc::new(on_event)).map_err(StartError::Spawn)
+        .map_err(StartError::Template)?
+        .with(config.if_exists, config.resume.clone());
+    start_with(Box::new(opener), &config, Arc::new(on_event), label).map_err(StartError::Spawn)
+}
+
+/// Longest session label in a header line, in characters.
+const MAX_LABEL: usize = 160;
+
+/// `session "Core switch" · ops@sw1.example.test:22` for the header line. Only the session name, user, host and port:
+/// never a credential, key path, proxy, note, local user or machine name (SESSION_LOGGING_R1 Q2). Control, line and
+/// paragraph separator and bidi control characters are replaced, and the label is capped.
+pub fn header_label(n: &Names) -> String {
+    let mut s = format!("session \"{}\"", n.session);
+    if !n.host.is_empty() {
+        s.push_str(" · ");
+        if !n.user.is_empty() {
+            s.push_str(&n.user);
+            s.push('@');
+        }
+        s.push_str(&n.host);
+        if !n.port.is_empty() {
+            s.push(':');
+            s.push_str(&n.port);
+        }
+    }
+    clean_line(&s, MAX_LABEL)
+}
+
+/// One printable line: controls, U+2028/2029 and bidi controls become U+FFFD; at most `max` characters.
+pub fn clean_line(s: &str, max: usize) -> String {
+    s.chars()
+        .take(max)
+        .map(|c| if is_unsafe_char(c) { '\u{fffd}' } else { c })
+        .collect()
+}
+
+/// Characters that must never reach a saved line as they are: C0/C1 controls and DEL, line and paragraph
+/// separators, and the bidi embedding/override/isolate controls (they reorder what a reader sees).
+pub fn is_unsafe_char(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{2028}' | '\u{2029}' | '\u{200e}' | '\u{200f}' | '\u{061c}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
 }
 
 pub(crate) fn start_with(
     opener: Box<dyn writer::Opener>,
     config: &Config,
     on_event: OnEvent,
+    label: String,
 ) -> std::io::Result<Logger> {
     let shared = Arc::new(Shared {
         queue: Mutex::new(Queue::with_capacity()),
@@ -332,7 +414,7 @@ pub(crate) fn start_with(
         input_lock: config.input_lock.clone(),
         on_event,
     });
-    let w = writer::Writer::new(opener, config, shared.clone());
+    let w = writer::Writer::new(opener, config, shared.clone(), label);
     std::thread::Builder::new()
         .name("myxterm-log-write".into())
         .spawn(move || w.run())?;

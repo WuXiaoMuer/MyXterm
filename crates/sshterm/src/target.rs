@@ -1,7 +1,7 @@
 //! Where a built-in-engine tab connects: an explicit, validated description built by the app from a saved session.
 //! Nothing here reads `~/.ssh/config` (ADR-0004: the system-ssh path keeps that).
 
-use myxterm_ssh::{AgentSource, ConnectConfig, HopConfig, Keepalive};
+use myxterm_ssh::{AgentSource, ConnectConfig, HopConfig, Keepalive, Proxy, X11Mode};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -55,6 +55,10 @@ pub struct Target {
     pub timeout: Option<Duration>,
     /// `TERM` sent with the PTY request.
     pub term: String,
+    /// SOCKS5 / HTTP proxy or ProxyCommand in front of the first hop (SSH-010).
+    pub proxy: Option<Proxy>,
+    /// X11 forwarding for the shell (SSH-018); `None` = off.
+    pub x11: Option<X11Mode>,
 }
 
 impl Target {
@@ -67,6 +71,8 @@ impl Target {
             keepalive: None,
             timeout: None,
             term: "xterm-256color".into(),
+            proxy: None,
+            x11: None,
         }
     }
 
@@ -78,6 +84,16 @@ impl Target {
             s.push_str(" via ");
             s.push_str(&via.join(", "));
         }
+        match &self.proxy {
+            Some(Proxy::Server(p)) => {
+                s.push_str(&format!(" through {} {}:{}", p.kind.name(), p.host, p.port))
+            }
+            Some(Proxy::Command(argv)) => {
+                s.push_str(" through ");
+                s.push_str(argv.first().map(String::as_str).unwrap_or("proxy command"));
+            }
+            None => {}
+        }
         s
     }
 
@@ -86,6 +102,7 @@ impl Target {
         let mut c = ConnectConfig::new(self.hop.config(), self.known_hosts.clone());
         c.jumps = self.jumps.iter().map(Hop::config).collect();
         c.agent = self.agent.clone();
+        c.proxy = self.proxy.clone();
         if let Some(t) = self.timeout {
             c.timeout = t;
         }
@@ -127,5 +144,21 @@ mod tests {
         assert_eq!(c.keepalive.unwrap().interval, Duration::from_secs(10));
         assert_eq!(c.known_hosts, vec![PathBuf::from("/tmp/kh")]);
         assert_eq!(t.save_file(), Some(&PathBuf::from("/tmp/kh")));
+        assert!(c.proxy.is_none());
+    }
+
+    #[test]
+    fn proxy_is_passed_on_and_shown_in_the_label() {
+        let mut t = Target::new(Hop::new("db", 22, "root"), vec!["/tmp/kh".into()]);
+        t.proxy = Some(Proxy::Server(myxterm_ssh::ProxyServer {
+            kind: myxterm_ssh::ProxyKind::Socks5,
+            host: "proxy.corp".into(),
+            port: 1080,
+            auth: None,
+        }));
+        assert_eq!(t.label(), "root@db through socks5 proxy.corp:1080");
+        assert_eq!(t.connect_config().proxy, t.proxy);
+        t.proxy = Some(Proxy::Command(vec!["aws".into(), "ssm".into()]));
+        assert_eq!(t.label(), "root@db through aws");
     }
 }

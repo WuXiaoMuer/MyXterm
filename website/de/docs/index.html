@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Dokumentation | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Dokumentation zu MyXterm: Build-Anleitung, Stand der Funktionen, Roadmap, Sicherheitsmodell, Mitwirken, Changelog.">
   <meta name="color-scheme" content="dark light">
@@ -40,7 +42,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Doku", "item": "https://myxterm.org/de/docs/"}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Einwilligung zu Analytics", "consent_text": "Darf diese Website Google Analytics nutzen, um Besuche zu zählen? Dabei werden Cookies gesetzt und Seitenaufrufe an Google gesendet. Ohne Ihre Zustimmung wird nichts geladen.", "consent_privacy": "Datenschutz", "consent_privacy_href": "/de/privacy#analytics", "consent_accept": "Akzeptieren", "consent_decline": "Ablehnen"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -50,31 +52,35 @@
       <nav class="site-nav" aria-label="Hauptnavigation">
         <ul>
           <li><a href="/de/docs/" aria-current="page">Doku</a></li>
-          <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
+          <li><a href="/de/articles/">Artikel</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
           <li><a href="/de/faq">FAQ</a></li>
+          <li><a href="/de/roadmap">Roadmap</a></li>
           <li><a href="/de/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/docs/" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/docs/" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/docs/" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/docs/" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
-      <nav class="docs-nav" aria-label="Dokumentationsseiten"><ul><li><a href="/de/docs/" aria-current="page">Übersicht</a></li><li><a href="/de/docs/getting-started">Erste Schritte</a></li><li><a href="/de/docs/features">Funktionen und Stand</a></li><li><a href="/de/docs/roadmap">Roadmap</a></li><li><a href="/de/docs/security">Sicherheitsmodell</a></li><li><a href="/de/docs/contributing">Mitwirken</a></li><li><a href="/de/docs/changelog">Changelog</a></li></ul></nav>
+      <nav class="docs-nav" aria-label="Dokumentationsseiten"><ul><li><a href="/de/docs/" aria-current="page">Übersicht</a></li><li><a href="/de/docs/getting-started">Erste Schritte</a></li><li><a href="/de/docs/guides/">Ratgeber</a></li><li><a href="/de/docs/features">Funktionen und Stand</a></li><li><a href="/de/docs/roadmap">Roadmap</a></li><li><a href="/de/docs/security">Sicherheitsmodell</a></li><li><a href="/de/docs/contributing">Mitwirken</a></li><li><a href="/de/docs/changelog">Changelog</a></li></ul></nav>
       <h1>Dokumentation</h1>
-      <details class="docs-mobile"><summary>Doku-Menü</summary>      <nav class="docs-nav" aria-label="Dokumentationsseiten (mobil)"><ul><li><a href="/de/docs/" aria-current="page">Übersicht</a></li><li><a href="/de/docs/getting-started">Erste Schritte</a></li><li><a href="/de/docs/features">Funktionen und Stand</a></li><li><a href="/de/docs/roadmap">Roadmap</a></li><li><a href="/de/docs/security">Sicherheitsmodell</a></li><li><a href="/de/docs/contributing">Mitwirken</a></li><li><a href="/de/docs/changelog">Changelog</a></li></ul></nav></details>
+      <details class="docs-mobile"><summary>Doku-Menü</summary>      <nav class="docs-nav" aria-label="Dokumentationsseiten (mobil)"><ul><li><a href="/de/docs/" aria-current="page">Übersicht</a></li><li><a href="/de/docs/getting-started">Erste Schritte</a></li><li><a href="/de/docs/guides/">Ratgeber</a></li><li><a href="/de/docs/features">Funktionen und Stand</a></li><li><a href="/de/docs/roadmap">Roadmap</a></li><li><a href="/de/docs/security">Sicherheitsmodell</a></li><li><a href="/de/docs/contributing">Mitwirken</a></li><li><a href="/de/docs/changelog">Changelog</a></li></ul></nav></details>
       
       <p data-i18n="fact" class="lede">Diese Seiten werden aus den Markdown-Dateien im Repository erzeugt. Jede verlinkt auf ihre Quelle; wenn sie voneinander abweichen, gilt das Repository.</p>
       <ul data-i18n="fact" class="doc-list">
-        <li class="card"><a href="/de/docs/getting-started">Erste Schritte</a><br><span class="muted small">Aus dem Quellcode bauen und starten unter macOS, Linux und Windows; Demo-Modus; Speicherorte der Daten; die Prüfungen vor jedem Commit.</span></li>
+        <li class="card"><a href="/de/docs/getting-started">Erste Schritte</a><br><span class="muted small">Aus dem Quellcode bauen und starten unter macOS, Linux und Windows; Demo-Modus; Speicherorte der Daten; wo Sie Proxys, Run command on hosts, SCP und RDP in Tabs finden; die Prüfungen vor jedem Commit.</span></li>
+        <li class="card"><a href="/de/docs/guides/">Ratgeber</a><br><span class="muted small">Schritt-für-Schritt-Anleitungen: große SSH- und RDP-Inventare ordnen sowie seriell, Telnet und Massenbefehle für Netzwerkingenieure.</span></li>
         <li class="card"><a href="/de/docs/features">Funktionen und Stand</a><br><span class="muted small">Was heute funktioniert, dazu Gesamtzahlen nach Status und eine Liste aller erfassten Funktionen.</span></li>
         <li class="card"><a href="/de/docs/roadmap">Roadmap</a><br><span class="muted small">Meilensteine M00 bis M14 und der Umfang von v1.0. Keine Termine versprochen.</span></li>
         <li class="card"><a href="/de/docs/security">Sicherheitsmodell</a><br><span class="muted small">Entwicklungsregeln, Schutz von Produktionssystemen und wie Sie eine Schwachstelle melden.</span></li>
         <li class="card"><a href="/de/docs/contributing">Mitwirken</a><br><span class="muted small">Grundregeln, DCO-Sign-off, Arbeitsablauf und Lizenzierung.</span></li>
+        <li class="card"><a href="/de/articles/">Artikel</a><br><span class="muted small">Der Entwicklungsblog: Fehler, die wir aufgespürt haben, wie wir testen, Designentscheidungen und Hintergründe, etwa was ein Verbindungsmanager ist.</span></li>
         <li class="card"><a href="/de/docs/changelog">Changelog</a><br><span class="muted small">Jede nennenswerte Änderung, aus CHANGELOG.md.</span></li>
       </ul>
       <p data-i18n="fact" class="small muted">Mehr im Repository: <a href="https://github.com/adramelech/MyXterm/tree/main/docs/architecture/adr">Architekturentscheidungen (ADRs)</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">UI-Spezifikation</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/PERFORMANCE_BUDGET.md">Performance-Budget</a>.</p>
@@ -90,12 +96,13 @@
           <ul>
             <li><a href="/de/download">Download</a></li>
             <li><a href="/de/docs/">Doku</a></li>
-            <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
-            <li><a href="/de/alternatives">Alternativen</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
+            <li><a href="/de/docs/guides/">Ratgeber</a></li>
             <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
             <li><a href="/de/faq">FAQ</a></li>
             <li><a href="/de/news">News</a></li>
-            <li><a href="/de/docs/roadmap">Roadmap</a></li>
+            <li><a href="/de/roadmap">Roadmap</a></li>
             <li><a href="/de/docs/security">Sicherheit</a></li>
             <li><a href="/de/privacy">Datenschutz</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -120,9 +127,9 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Ohne Ihre Einwilligung setzt diese Website keine Cookies und lädt nichts von anderen Websites. Google Analytics läuft nur, wenn Sie zustimmen; die Download- und Release-Seiten fragen die Release-Liste bei der öffentlichen GitHub-API ab (<a href="/de/privacy">Datenschutz</a>, <button type="button" class="linkish" data-analytics-settings>Analytics-Einstellungen</button>).</p>
+      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-01">01.12.2026</time></p>
     </div>
   </footer>
 </body>

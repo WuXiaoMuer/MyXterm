@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Alternativa a SecureCRT de código abierto | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Alternativa a SecureCRT gratis y de código abierto para redes: pestañas, serie y Telnet, resaltado, importación de sesiones de SecureCRT. Prealfa.">
   <meta name="color-scheme" content="dark light">
@@ -41,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://myxterm.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Alternativas", "item": "https://myxterm.org/es/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Alternativa a SecureCRT", "item": "https://myxterm.org/es/securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Es MyXterm una alternativa gratuita a SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Para el trabajo interactivo con SSH, Telnet, serie y SFTP, pretende serlo: es gratuito bajo Apache-2.0, sin claves de licencia. Está en fase prealfa y todavía no admite scripts, así que SecureCRT sigue siendo la opción para el trabajo con scripts."}}, {"@type": "Question", "name": "¿Puede MyXterm importar sesiones de SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Lee una exportación XML o la carpeta Config de SecureCRT e importa las sesiones SSH2 con sus carpetas, host, puerto y usuario. Las sesiones de otros tipos se omiten y se cuentan, y las contraseñas guardadas nunca se leen."}}, {"@type": "Question", "name": "¿Admite MyXterm scripts como SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Todavía no. Los fragmentos de comandos y las macros, los scripts de inicio de sesión y Run on N hosts están previstos. Hoy MyXterm permite escribir en todos los paneles de una pestaña, con los paneles de producción excluidos salvo que se confirme."}}, {"@type": "Question", "name": "¿Sirve MyXterm para ingenieros de redes?", "acceptedAnswer": {"@type": "Answer", "text": "Está pensado para ingenieros de redes: consolas serie con perfiles por fabricante y BREAK, Telnet para equipos de laboratorio, resaltado de palabras clave en la salida de los dispositivos y marcado de producción. Estas funciones son parciales y están en fase prealfa."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Consentimiento de analítica", "consent_text": "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte.", "consent_privacy": "Privacidad", "consent_privacy_href": "/es/privacy#analytics", "consent_accept": "Aceptar", "consent_decline": "Rechazar"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics está activado en este navegador.", "analytics_off": "La analítica está desactivada: Google Analytics no se ejecuta en este navegador.", "analytics_gpc": "El navegador envía Global Privacy Control, así que Google Analytics está desactivado.", "analytics_opt_out": "Desactivar la analítica", "analytics_opt_in": "Volver a activar la analítica"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -51,15 +53,17 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/es/docs/">Documentación</a></li>
-          <li><a href="/es/mobaxterm-alternative" aria-current="true">Comparativa</a></li>
+          <li><a href="/es/articles/">Artículos</a></li>
+          <li><a href="/es/alternatives" aria-current="true">Comparativa</a></li>
           <li><a href="/es/faq">Preguntas frecuentes</a></li>
+          <li><a href="/es/roadmap">Hoja de ruta</a></li>
           <li><a href="/es/news">Noticias</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español ES"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/es/download">Descargar</a>
-      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/articles/">Artículos</a><a href="/es/alternatives">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/roadmap">Hoja de ruta</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,7 +86,7 @@
             <tr><th scope="row">Plataformas</th><td data-label="SecureCRT">Windows, macOS y Linux; VanDyke también ofrece SecureCRT para iOS <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Escritorio: macOS, Windows y Linux <span class="st st-partial">parcial</span> <span class="id">APP-001</span></td></tr>
             <tr><th scope="row">Precio</th><td data-label="SecureCRT">$119 por licencia con 1 año de actualizaciones, $190 con 3 años; descuentos por volumen; paquete SecureCRT + SecureFX $129 o $206 <a class="src" href="#s-crt-pricing">[2]</a>; evaluación de 30 días <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Gratuito, Apache-2.0, sin claves de licencia</td></tr>
             <tr><th scope="row">Protocolos</th><td data-label="SecureCRT">SSH2, SSH1, Telnet, Telnet/TLS, serie, RDP (solo Windows) y otros <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">SSH-2, Telnet, serie, mosh <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP y VNC en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>. SSH-1 se rechaza por diseño</td></tr>
-            <tr><th scope="row">Scripts</th><td data-label="SecureCRT">VBScript, JScript, PerlScript o Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Todavía nada. Fragmentos de comandos y macros <span class="st st-planned">previsto</span> <span class="id">AUTO-001</span>, scripts de inicio de sesión <span class="st st-planned">previsto</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-planned">previsto</span> <span class="id">AUTO-002</span></td></tr>
+            <tr><th scope="row">Scripts</th><td data-label="SecureCRT">VBScript, JScript, PerlScript o Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Todavía nada. Fragmentos de comandos y macros <span class="st st-planned">previsto</span> <span class="id">AUTO-001</span>, scripts de inicio de sesión <span class="st st-planned">previsto</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span></td></tr>
             <tr><th scope="row">Pestañas y espacios de trabajo</th><td data-label="SecureCRT">Pestañas, grupos de pestañas, instantáneas (espacios de trabajo guardados), sesiones clonadas <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Pestañas <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>, hasta 9 paneles divididos <span class="st st-partial">parcial</span> <span class="id">TERM-004</span>; espacios de trabajo guardados <span class="st st-planned">previsto</span> <span class="id">WS-001</span></td></tr>
             <tr><th scope="row">Comandos a muchas sesiones</th><td data-label="SecureCRT">Command Manager y barra de botones <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Escritura en todos los paneles de una pestaña, con los paneles de producción excluidos salvo que se confirme <span class="st st-partial">parcial</span> <span class="id">AUTO-003</span></td></tr>
             <tr><th scope="row">Resaltado</th><td data-label="SecureCRT">Resaltado de palabras clave, con expresiones regulares <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Conjuntos de reglas integrados, incluidos dispositivos de red y syslog de Linux <span class="st st-partial">parcial</span> <span class="id">TERM-015</span></td></tr>
@@ -112,9 +116,9 @@
       <ul data-i18n="fact">
         <li><strong>Automatización:</strong> todavía no hay scripts, macros, barra de botones ni scripts de inicio de sesión.</li>
         <li><strong>Espacios de trabajo:</strong> no hay instantáneas ni diseños guardados; los paneles divididos aún no se pueden redimensionar.</li>
-        <li data-status-of="PROTO-003=planned"><strong>Protocolos:</strong> sin Telnet/TLS, sin SSH-1, sin RDP integrado (RDP se abre en el cliente del sistema); las transferencias ZMODEM y XMODEM están <span class="st st-planned">previstas</span> <span class="id">XFER-101</span>.</li>
+        <li data-status-of="PROTO-003=planned"><strong>Protocolos:</strong> sin Telnet/TLS, sin SSH-1, sin RDP integrado (RDP se abre en el cliente del sistema); las transferencias ZMODEM son <span class="st st-partial">parciales</span> <span class="id">XFER-101</span> y XMODEM todavía no está disponible.</li>
         <li><strong>Resaltado de palabras clave:</strong> solo conjuntos integrados; cargar un archivo de reglas propio en la aplicación no está hecho.</li>
-        <li><strong>Madurez:</strong> versiones preliminares sin firmar; Windows comprobado a mano una vez, Linux todavía no; sin auditoría de seguridad de terceros.</li>
+        <li><strong>Madurez:</strong> versiones preliminares sin firmar; la compilación para Windows solo comprobada a mano en Windows Server 2022 (arranca y pasa su autocomprobación), todavía no en Windows 10 ni 11, y la de Linux todavía no; sin auditoría de seguridad de terceros.</li>
       </ul>
 
       <h2 id="move">Importar sesiones de SecureCRT</h2>
@@ -158,7 +162,7 @@
         <li><a href="/es/docs/features">Qué funciona hoy, función por función</a> y el <a href="/es/docs/security">modelo de seguridad</a></li>
         <li><a href="/es/xshell-alternative">Alternativa a Xshell</a> y <a href="/es/putty-alternative">alternativa a PuTTY</a></li>
       </ul>
-      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -170,12 +174,13 @@
           <ul>
             <li><a href="/es/download">Descargar</a></li>
             <li><a href="/es/docs/">Documentación</a></li>
-            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
-            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/alternatives">Comparativa</a></li>
+            <li><a href="/es/mobaxterm-alternative">Alternativa a MobaXterm</a></li>
+            <li><a href="/es/docs/guides/">Guías</a></li>
             <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
             <li><a href="/es/faq">Preguntas frecuentes</a></li>
             <li><a href="/es/news">Noticias</a></li>
-            <li><a href="/es/docs/roadmap">Hoja de ruta</a></li>
+            <li><a href="/es/roadmap">Hoja de ruta</a></li>
             <li><a href="/es/docs/security">Seguridad</a></li>
             <li><a href="/es/privacy">Privacidad</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -200,10 +205,10 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
       <p>SecureCRT, SecureFX y VanDyke son marcas de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
-      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </footer>
 </body>

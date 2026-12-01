@@ -8,6 +8,8 @@ use crate::channel::ChannelStream;
 use crate::config::{AgentSource, ConnectConfig, HopConfig};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
+use crate::proxy::{self, Proxy};
+use crate::x11::InboundGate;
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
 use russh::keys::agent::client::{AgentClient, AgentStream};
@@ -43,6 +45,9 @@ pub struct Negotiated {
     /// The MAC in use, or [`IMPLICIT_MAC`] when the cipher is an AEAD (chacha20-poly1305, AES-GCM): their integrity
     /// comes from the cipher, and the MAC name negotiated alongside is not used.
     pub mac: String,
+    /// The server's SSH identification line (`SSH-2.0-OpenSSH_9.6`), printable ASCII only, at most 255 bytes
+    /// (server-chosen text: for display and coarse decisions such as "Windows OpenSSH", never trusted further).
+    pub server_id: String,
 }
 
 /// [`Negotiated::mac`] for AEAD ciphers, as OpenSSH prints it (`ssh -v`: "MAC: <implicit>").
@@ -77,6 +82,9 @@ pub struct HopInfo {
     pub authenticated_with: &'static str,
     /// Legacy algorithms used on this hop because its [`crate::LegacyAlgorithms`] allowed them (never silent).
     pub legacy_used: Vec<String>,
+    /// The address the TCP connection went to, for the first hop. `None` for a hop reached through a jump host (the
+    /// jump host resolves the name, so this side never learns the address).
+    pub peer_addr: Option<std::net::SocketAddr>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -173,6 +181,8 @@ pub(crate) struct ClientHandler {
     closed: ClosedTx,
     /// This hop's session task has ended (set when russh drops the handler).
     ended: watch::Sender<bool>,
+    /// The target hop's inbound-channel gate (X11 grants). Jump hops have none and refuse every server-opened channel.
+    inbound: Option<Arc<InboundGate>>,
 }
 
 impl ClientHandler {
@@ -191,8 +201,126 @@ impl Drop for ClientHandler {
     }
 }
 
+/// Server-opened channels are refused unless we asked for them (X11_R1 M2). russh's defaults accept them all.
+fn refuse(reply: client::ChannelOpenHandle) -> impl Future<Output = ()> + Send {
+    reply.reject(russh::ChannelOpenFailure::AdministrativelyProhibited)
+}
+
 impl client::Handler for ClientHandler {
     type Error = russh::Error;
+
+    // Every server-initiated channel: never an error (that would end the transport), never a wait (X11_R1 M3).
+
+    async fn server_channel_open_x11(
+        &mut self,
+        channel: russh::Channel<client::Msg>,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        match self.inbound.as_ref().map(|g| g.admit_x11()) {
+            Some(Ok(grant)) => {
+                reply.accept().await;
+                #[cfg(feature = "test-fixture")]
+                if grant.close_in_handler {
+                    let _ = channel.close().await;
+                    return Ok(());
+                }
+                grant.spawn(channel);
+            }
+            Some(Err(_)) | None => refuse(reply).await,
+        }
+        Ok(())
+    }
+
+    async fn server_channel_open_session(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_direct_tcpip(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _host_to_connect: &str,
+        _port_to_connect: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _connected_address: &str,
+        _connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_direct_streamlocal(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _socket_path: &str,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_forwarded_streamlocal(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        _socket_path: &str,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn server_channel_open_agent_forward(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
+
+    async fn should_accept_unknown_server_channel(
+        &mut self,
+        _id: russh::ChannelId,
+        _channel_type: &str,
+    ) -> bool {
+        false
+    }
+
+    async fn server_channel_open_unknown(
+        &mut self,
+        _channel: russh::Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> std::result::Result<(), Self::Error> {
+        refuse(reply).await;
+        Ok(())
+    }
 
     async fn auth_banner(
         &mut self,
@@ -212,10 +340,18 @@ impl client::Handler for ClientHandler {
         &mut self,
         _shared_secret: Option<&[u8]>,
         names: &russh::Names,
-        _session: &mut client::Session,
+        session: &mut client::Session,
     ) -> std::result::Result<(), Self::Error> {
+        let server_id: String = session
+            .remote_sshid()
+            .iter()
+            .take(255)
+            .filter(|b| b.is_ascii_graphic() || **b == b' ')
+            .map(|&b| b as char)
+            .collect();
         if let Ok(mut s) = self.shared.lock() {
             s.negotiated = Some(Negotiated {
+                server_id,
                 kex: names.kex.as_ref().to_string(),
                 host_key: names.key.as_str().to_string(),
                 cipher: names.cipher.as_ref().to_string(),
@@ -285,6 +421,7 @@ impl client::Handler for ClientHandler {
                     host_key: key.clone(),
                     host_key_status: None,
                     host_key_first_use: false,
+                    after_partial_success: false,
                 };
                 let mut cancelled = self.cancelled.clone();
                 let answer = tokio::select! {
@@ -446,6 +583,7 @@ pub(crate) async fn connect_chain(
     broker: Arc<dyn DynBroker>,
     rt: &Runtime,
     closed: ClosedTx,
+    gate: Arc<InboundGate>,
 ) -> Result<Vec<ConnectedHop>> {
     cfg.validate().map_err(Error::Config)?;
     let hops: Vec<&HopConfig> = cfg.hops().collect();
@@ -485,6 +623,7 @@ pub(crate) async fn connect_chain(
             rt,
             cancelled: cancel_rx.clone(),
             closed: closed.clone(),
+            gate: (i + 1 == count).then(|| gate.clone()),
         };
         let prev = done.last().map(|c| &c.handle);
         match connect_hop(ctx, prev).await {
@@ -515,6 +654,7 @@ struct HopCtx<'a> {
     rt: &'a Runtime,
     cancelled: watch::Receiver<bool>,
     closed: ClosedTx,
+    gate: Option<Arc<InboundGate>>,
 }
 
 async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<ConnectedHop> {
@@ -527,6 +667,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         rt,
         cancelled,
         closed,
+        gate: inbound,
     } = ctx;
     let gate = PromptGate::new();
     let shared = Arc::new(Mutex::new(HopShared::default()));
@@ -540,13 +681,45 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         cancelled,
         closed,
         ended: ended_tx,
+        inbound,
     };
     let rcfg = russh_config(cfg, &known.known_algorithms(&hop_cfg.host, hop_cfg.port));
     let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));
     phase(ConnectPhase::Connecting);
 
-    let handshake = match prev {
-        None => {
+    // Only a direct TCP connection has a meaningful peer address; via a proxy it stays None.
+    let mut peer_addr = None;
+    let handshake = match (prev, &cfg.proxy) {
+        (None, Some(Proxy::Server(p))) => {
+            let what = format!("{} {}:{}", p.kind.name(), p.host, p.port);
+            let tcp = proxy::connect_via(p, &hop_cfg.host, hop_cfg.port, cfg.timeout)
+                .await
+                .map_err(|e| Error::Proxy {
+                    hop: label.clone().into(),
+                    proxy: what,
+                    message: e.to_string(),
+                })?;
+            phase(ConnectPhase::KeyExchange);
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
+                .await
+        }
+        (None, Some(Proxy::Command(argv))) => {
+            let proxy_err = |message: String| Error::Proxy {
+                hop: label.clone().into(),
+                proxy: "command".into(),
+                message,
+            };
+            let argv = proxy::expand_command(argv, &hop_cfg.host, hop_cfg.port, &hop_cfg.user)
+                .map_err(proxy_err)?;
+            let child = proxy::ChildStream::spawn(&argv)
+                .map_err(|e| proxy_err(format!("can't start {:?}: {e}", argv[0])))?;
+            phase(ConnectPhase::KeyExchange);
+            // The child lives inside russh's session task: when the transport ends, the stream is dropped and the
+            // child killed (REG-057).
+            gate.timeout(cfg.timeout, client::connect_stream(rcfg, child, handler))
+                .await
+        }
+        (None, None) => {
             let tcp = tokio::time::timeout(
                 cfg.timeout,
                 tokio::net::TcpStream::connect((hop_cfg.host.as_str(), hop_cfg.port)),
@@ -562,11 +735,12 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                 source,
             })?;
             let _ = tcp.set_nodelay(true);
+            peer_addr = tcp.peer_addr().ok();
             phase(ConnectPhase::KeyExchange);
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
                 .await
         }
-        Some(outer) => {
+        (Some(outer), _) => {
             let ch = tokio::time::timeout(
                 cfg.timeout,
                 outer.channel_open_direct_tcpip(
@@ -630,6 +804,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         host_key: host_key.clone(),
         host_key_status,
         counts: HashMap::new(),
+        after_partial_success: false,
     };
     let auth = gate
         .timeout(
@@ -675,6 +850,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             negotiated,
             authenticated_with: done.method,
             legacy_used: done.legacy_used,
+            peer_addr,
         },
     })
 }
@@ -690,6 +866,8 @@ struct Asker {
     host_key_status: HostKeyStatus,
     /// Attempts per (kind, key path): enforces "at most once per kind per connection" unless the broker opted in.
     counts: HashMap<(PromptKindTag, Option<PathBuf>), u32>,
+    /// A method on this hop already returned partial success: what is asked now is a further factor.
+    after_partial_success: bool,
 }
 
 impl Asker {
@@ -719,6 +897,7 @@ impl Asker {
             host_key: self.host_key.clone(),
             host_key_status: Some(self.host_key_status),
             host_key_first_use: self.host_key_status == HostKeyStatus::AcceptedFirstUse,
+            after_partial_success: self.after_partial_success,
         };
         self.gate.ask(&*self.broker, prompt).await
     }
@@ -925,6 +1104,72 @@ async fn agent_client(src: &AgentSource) -> Option<(DynAgent, &'static str)> {
     }
 }
 
+/// The identities an agent holds, for the key manager (SSH-014). Called only on an explicit user act: some agents
+/// (1Password) show an unlock window when asked (KEY_MANAGER_R1 S6). Bounded by `timeout` and
+/// [`crate::keys::MAX_AGENT_IDENTITIES`].
+#[derive(Debug, Clone)]
+pub struct AgentListing {
+    /// Which agent answered (`ssh-agent`, `Windows OpenSSH agent`, `Pageant` …).
+    pub agent: &'static str,
+    /// Public facts only; certificates are listed by their certified key, with `certificate` set.
+    pub identities: Vec<AgentKey>,
+    /// The agent held more than the cap.
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct AgentKey {
+    pub info: crate::keys::KeyInfo,
+    pub certificate: bool,
+}
+
+/// Lists the agent's identities. `Ok(None)`: no agent is configured or reachable.
+pub async fn agent_identities(
+    src: &AgentSource,
+    timeout: Duration,
+) -> std::result::Result<Option<AgentListing>, String> {
+    let Ok(conn) = tokio::time::timeout(timeout, agent_client(src)).await else {
+        return Err("the agent did not answer in time".into());
+    };
+    let Some((mut agent, which)) = conn else {
+        return Ok(None);
+    };
+    let ids = match tokio::time::timeout(timeout, agent.request_identities()).await {
+        Ok(Ok(ids)) => ids,
+        Ok(Err(e)) => return Err(format!("the agent refused to list keys ({e})")),
+        Err(_) => return Err("the agent did not answer in time".into()),
+    };
+    let truncated = ids.len() > crate::keys::MAX_AGENT_IDENTITIES;
+    let identities = ids
+        .into_iter()
+        .take(crate::keys::MAX_AGENT_IDENTITIES)
+        .map(|id| match id {
+            AgentIdentity::PublicKey { key, comment } => AgentKey {
+                info: crate::keys::KeyInfo::from_public(&russh::keys::PublicKey::new(
+                    key.key_data().clone(),
+                    comment.as_str(),
+                )),
+                certificate: false,
+            },
+            AgentIdentity::Certificate {
+                certificate,
+                comment,
+            } => AgentKey {
+                info: crate::keys::KeyInfo::from_public(&russh::keys::PublicKey::new(
+                    certificate.public_key().clone(),
+                    comment.as_str(),
+                )),
+                certificate: true,
+            },
+        })
+        .collect();
+    Ok(Some(AgentListing {
+        agent: which,
+        identities,
+        truncated,
+    }))
+}
+
 /// How to sign with an RSA key, or why not (M9).
 enum RsaSig {
     NotRsa,
@@ -985,7 +1230,7 @@ async fn auth_agent(
     handle: &mut SshHandle,
     cfg: &ConnectConfig,
     hop: &HopConfig,
-    asker: &Asker,
+    asker: &mut Asker,
     st: &mut AuthState,
 ) -> Result<Step> {
     // A hung agent is skipped, not allowed to fail the hop (M3).
@@ -1067,6 +1312,7 @@ async fn auth_agent(
             }) => {
                 st.failed(remaining_methods);
                 if partial_success {
+                    asker.after_partial_success = true;
                     break;
                 }
             }
@@ -1085,14 +1331,8 @@ async fn auth_agent(
 }
 
 fn read_key_file(path: &Path) -> std::io::Result<Zeroizing<String>> {
-    let meta = std::fs::metadata(path)?;
-    if !meta.is_file() || meta.len() > MAX_KEY_FILE_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "not a key file",
-        ));
-    }
-    let bytes = Zeroizing::new(std::fs::read(path)?);
+    // Regular files only, checked on the open handle, never blocking on a FIFO (KEY_MANAGER_R1 S2).
+    let bytes = crate::keys::read_small_file(path, MAX_KEY_FILE_BYTES)?;
     std::str::from_utf8(&bytes)
         .map(|s| Zeroizing::new(s.to_string()))
         .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "not UTF-8"))
@@ -1201,6 +1441,7 @@ async fn auth_key_file(
                 partial_success,
             } => {
                 st.failed(remaining_methods);
+                asker.after_partial_success |= partial_success;
                 if partial_success || !st.can_offer_key() {
                     return Ok(Step::Continue);
                 }
@@ -1253,6 +1494,7 @@ async fn auth_password(
                 partial_success,
             } => {
                 st.failed(remaining_methods);
+                asker.after_partial_success |= partial_success;
                 // Never re-send automatically; only a fresh answer, and only if the broker opted in.
                 if partial_success
                     || !st.offers(MethodKind::Password)
@@ -1353,6 +1595,7 @@ async fn auth_kbd(
             }
         };
         let (remaining, partial) = failed;
+        asker.after_partial_success |= partial;
         if asked {
             asker.outcome(
                 PromptKindTag::KeyboardInteractive,
@@ -1377,6 +1620,34 @@ async fn auth_kbd(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn post_quantum_key_exchange_is_offered_first() {
+        // SSH-106: the hybrid ML-KEM-768 + X25519 exchange leads the list, so every server that supports it
+        // (OpenSSH 9.9+) gets a post-quantum session; classic curves follow for older servers, and the extension
+        // pseudo-algorithms stay last.
+        let kex = super::kex_preference();
+        let names: Vec<&str> = kex.iter().map(|n| n.as_ref()).collect();
+        assert_eq!(names.first(), Some(&"mlkem768x25519-sha256"), "{names:?}");
+        assert!(names.contains(&"curve25519-sha256"));
+        assert!(
+            names.contains(&"ecdh-sha2-nistp256"),
+            "NIST curves for FIPS hosts and devices"
+        );
+        let first_ext = names
+            .iter()
+            .position(|n| n.starts_with("ext-info") || n.starts_with("kex-strict"))
+            .expect("extension markers present");
+        assert!(
+            names[first_ext..]
+                .iter()
+                .all(|n| n.starts_with("ext-info") || n.starts_with("kex-strict"))
+        );
+        assert!(
+            !names.iter().any(|n| n.contains("sha1")),
+            "no SHA-1 key exchange by default"
+        );
+    }
+
     use super::*;
 
     #[test]

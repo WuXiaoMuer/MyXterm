@@ -729,7 +729,10 @@ impl Launcher {
                 );
             }
         };
-        let ssh = SshVia::from_entry(via);
+        let ssh = match tunnel_carrier(via) {
+            Ok(s) => s,
+            Err(m) => return self.notice(m, cx),
+        };
         let mut tun = Tunnel::new(
             &format!("{name} ({})", t.protocol.name()),
             TunnelKind::Local,
@@ -973,9 +976,38 @@ fn watch(
     let _ = tx.unbounded_send(Msg::Exit { tunnel, exit });
 }
 
+/// The SSH carrier for an RDP/VNC tunnel through saved session `via`. A session with a proxy is refused: the tunnel
+/// runner can't use proxies yet, and connecting to its host directly would bypass the proxy (SSH_PROXIES_R1 B4).
+fn tunnel_carrier(via: &myxterm_sessions::Entry) -> Result<SshVia, String> {
+    if via.ssh.proxy.is_some() || !via.ssh.proxy_command.is_empty() {
+        return Err(format!(
+            "\"{}\" goes through a proxy, and remote-desktop tunnels can't use proxies yet. Pick another session for the tunnel.",
+            via.name
+        ));
+    }
+    Ok(SshVia::from_entry(via))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_proxied_session_is_never_a_direct_tunnel_carrier() {
+        let mut e = myxterm_sessions::entry("gw", "gw.example", Some("ops"), None);
+        assert!(tunnel_carrier(&e).is_ok());
+        e.ssh.proxy_command = vec!["nc".into(), "%h".into(), "%p".into()];
+        assert!(tunnel_carrier(&e).unwrap_err().contains("proxy"));
+        e.ssh.proxy_command.clear();
+        e.ssh.proxy = Some(myxterm_sessions::Proxy {
+            kind: myxterm_sessions::ProxyKind::Socks5,
+            host: "proxy.corp".into(),
+            port: 1080,
+            username: None,
+            credential: None,
+        });
+        assert!(tunnel_carrier(&e).is_err());
+    }
 
     fn rdp(host: &str, user: Option<&str>) -> Target {
         let mut e = myxterm_sessions::entry("win", host, user, None);

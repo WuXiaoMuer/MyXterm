@@ -2,19 +2,19 @@
 title: Die Website und Barrierefreiheit in der App und auf der Seite
 slug: website-and-accessibility
 publish: 2027-04-05
-summary: Wie myxterm.org gebaut ist (statisch, ohne Tracker, mit strikter CSP) und was MyXterm heute für Tastatur und Kontrast tut, einschließlich dessen, was fehlt.
+summary: Wie myxterm.org gebaut ist (statisch, strikte CSP, Google Analytics) und was MyXterm heute für Tastatur und Kontrast tut, einschließlich dessen, was fehlt.
 image: assets/crops/hosts-theme-high-contrast.png
 image_alt: Host-Karten im Theme mit hohem Kontrast mit Umgebungsmarkierungen.
 image_full: assets/shots1120/hosts-high-contrast.png
 image_caption: Host-Karten im Theme mit hohem Kontrast. Fiktive Demodaten.
-source: 150d34360d7f
+source: fd2ac5ffeb20
 ---
 
-Diese Website ging am 28. November 2026 online ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Sie folgt denselben Regeln wie die App: nichts versteckt, nichts verfolgt und nichts behauptet, was nicht im Repository steht.
+Diese Website ging am 28. November 2026 online ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Sie folgt denselben Regeln wie die App: nichts versteckt und nichts behauptet, was nicht im Repository steht.
 
 ## Wie die Website gebaut ist
 
-Die Website ist einfaches HTML und CSS, ausgeliefert von Cloudflare Pages, mit ein paar kleinen eigenen Skripten: Eines füllt die Download-Schaltflächen aus der API von GitHub Releases, eines öffnet Screenshots in einem Betrachter, und eines fragt nach, bevor es Google Analytics lädt. Webfonts und Frameworks gibt es nicht. Solange Sie Analytics nicht zustimmen, setzt die Website keine Cookies, und die einzige Anfrage an eine andere Website ist die Release-Liste von `api.github.com` auf den Seiten Download und Releases. Die Antwort-Header setzen eine strikte Content Security Policy (`default-src 'none'`; Skripte, Styles und Bilder von dieser Website, nach Ihrer Zustimmung zusätzlich das Analytics-Skript von Google). Die [Datenschutzseite](/privacy) sagt genau das.
+Die Website ist einfaches HTML und CSS, ausgeliefert von Cloudflare Pages, mit ein paar kleinen eigenen Skripten: Eines füllt die Download-Schaltflächen aus der API von GitHub Releases, eines öffnet Screenshots in einem Betrachter, und eines lädt Google Analytics. Webfonts und Frameworks gibt es nicht. Google Tag Manager und Google Analytics zählen auf jeder Seite Besuche, mit Cookies, es sei denn, Sie widersprechen auf der [Datenschutzseite](/privacy#analytics) oder Ihr Browser sendet Global Privacy Control; Werbefunktionen sind aus. Die einzige andere Anfrage an eine andere Website ist die Release-Liste von `api.github.com` auf den Seiten Download und Releases. Die Antwort-Header setzen eine strikte Content Security Policy (`default-src 'none'`; Skripte, Styles und Bilder von dieser Website plus das Tag- und das Analytics-Skript von Google, keine Inline-Skripte). Die Datenschutzseite sagt genau das.
 
 Ein paar Regeln halten sie ehrlich ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 
