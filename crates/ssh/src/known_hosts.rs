@@ -15,13 +15,36 @@ use hmac::{Hmac, KeyInit, Mac};
 use russh::keys::ssh_key::{Algorithm, HashAlg, PublicKey};
 use sha1::Sha1;
 use std::fmt;
-use std::io::{self, Read, Seek, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-/// Serialises every writer of known_hosts files in this process ([`KnownHosts::add`], [`remove_lines`]). Other processes
-/// are kept out by an exclusive lock on the file itself; removal rewrites **in place** (same inode), so that lock stays
-/// meaningful for a waiting `add` (KEY_MANAGER_R1 B1).
+/// Serialises every writer of known_hosts files in this process ([`KnownHosts::add`], [`remove_lines`]). Other MyXterm
+/// processes are kept out by an exclusive lock on a **sidecar lock file** next to the real known_hosts file
+/// ([`WriteLock`]), never on known_hosts itself: Windows byte-range locks are mandatory, so locking known_hosts made the
+/// unlocked connect-path read fail with ERROR_LOCK_VIOLATION (BUG-001, REG-063, KNOWN_HOSTS_LOCK_R1).
+///
+/// The concurrency contract (each point has a test below):
+/// - Readers ([`KnownHosts::load`], [`KnownHostsFile::load`]) take no lock and never block a writer. They see either the
+///   old or the new complete file after a removal (temp file + atomic rename), never a partial, empty or missing one.
+///   An append by [`KnownHosts::add`] is one short write of one line; it can only ever add a pin, never remove one.
+/// - Any read error is returned, never treated as "no hosts known": the connect path then refuses the connection
+///   (`Error::KnownHosts`). Only a file that does not exist at all counts as empty, as in OpenSSH.
+/// - Writers serialise on the sidecar lock, which is never renamed or deleted, so a waiting `add` always opens the file
+///   a finished removal left behind (KEY_MANAGER_R1 B1).
+/// - OpenSSH takes no locks. A host line `ssh` appends (accept-new, "yes" to the first-use question) while a removal
+///   runs is detected by re-reading the file just before the rename (the removal then refuses, nothing changes); a
+///   few-microsecond window between that check and the rename remains, the same window `ssh-keygen -R` has against
+///   `ssh`. A line written by another tool inside that window is lost: usually a host line (the host is back to first
+///   use), but in principle also a just-added `@revoked` line or a just-made removal by another tool. MyXterm itself
+///   never loses a line this way: its own writers serialise on the sidecar lock.
 static WRITERS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// How long a writer waits for another process's sidecar lock before it gives up with a clear error.
+const LOCK_WAIT: std::time::Duration = if cfg!(test) {
+    std::time::Duration::from_millis(1500)
+} else {
+    std::time::Duration::from_secs(10)
+};
 
 /// Hard cap on a known_hosts file we read (bounded everything). 10k hosts with three keys each is about 3 MiB.
 const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
@@ -351,7 +374,7 @@ impl KnownHosts {
         for path in paths {
             match read_bounded(path) {
                 Ok(text) => kh.extend_from(&text),
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) if truly_absent(path, &e) => {}
                 Err(e) => return Err(e),
             }
         }
@@ -461,10 +484,11 @@ impl KnownHosts {
     /// With `hashed`, the host is written as `|1|salt|hash`. Creates the file (mode 0600 on Unix) if missing; the parent
     /// directory must exist.
     ///
-    /// Refuses unless the host is currently **unknown** for this key, re-checked under an exclusive lock on the file: a
-    /// recorded different key (Changed), `@revoked`, `@cert-authority` or an unreadable entry for the host is an error, so
-    /// this can never turn a hard stop into Known. The exact key already recorded is [`AddOutcome::AlreadyKnown`]. Writers
-    /// in this process are serialised, and other MyXterm processes wait on the file lock (OpenSSH itself does not lock).
+    /// Refuses unless the host is currently **unknown** for this key, re-checked under the writers' lock: a recorded
+    /// different key (Changed), `@revoked`, `@cert-authority` or an unreadable entry for the host is an error, so this can
+    /// never turn a hard stop into Known. The exact key already recorded is [`AddOutcome::AlreadyKnown`]. Writers in this
+    /// process are serialised, and other MyXterm processes wait on the sidecar lock file (OpenSSH itself does not lock).
+    /// known_hosts itself is never locked, so readers are never blocked.
     ///
     /// This is a separate, explicit call on purpose: connecting never writes to known_hosts by itself. Replacing a changed
     /// key is a different operation and is not offered yet.
@@ -490,22 +514,22 @@ impl KnownHosts {
         };
         let entry = format!("{host_field} {}\n", key.openssh_text()?);
 
-        let _guard = WRITERS.lock().unwrap_or_else(|p| p.into_inner());
+        let real = resolve_target(path)?;
+        let _lock = WriteLock::acquire(&real)?;
         let mut opts = std::fs::OpenOptions::new();
         opts.read(true).append(true).create(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
+            opts.mode(0o600).custom_flags(libc::O_NOFOLLOW);
         }
-        let mut file = opts.open(path)?;
+        let mut file = opts.open(&real)?;
         if !file.metadata()?.is_file() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "known_hosts is not a regular file",
             ));
         }
-        file.lock()?;
         let existing = read_text(&mut file)?;
         match KnownHosts::parse(&existing).check(host, port, key) {
             HostKeyCheck::Unknown(_) => {}
@@ -605,7 +629,7 @@ impl KnownHostsFile {
     pub fn load(path: &Path) -> io::Result<KnownHostsFile> {
         let text = match read_bounded(path) {
             Ok(t) => t,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(e) if truly_absent(path, &e) => String::new(),
             Err(e) => return Err(e),
         };
         let kh = KnownHosts::parse(&text);
@@ -683,25 +707,34 @@ impl KnownHostsFile {
 /// Safety rules (KEY_MANAGER_R1 B1/B2): only plain lines (never `@revoked` or `@cert-authority`); every target line must
 /// still have the text the caller saw (else nothing is changed: the file changed meanwhile); all other bytes are kept
 /// exactly (BOM, CRLF, comments, a missing final newline). The previous content is saved as `<name>.old` first (the undo,
-/// as OpenSSH does). The file is then rewritten **in place** under the same exclusive lock `add` takes, so a symlinked or
-/// hard-linked file keeps its links, owner and ACLs, and a concurrent `add` can never append to an unlinked copy.
+/// as OpenSSH does).
+///
+/// The new content goes to a fresh temporary file beside the real file, is flushed, and is renamed over it, under the
+/// writers' sidecar lock (BUG-001): a reader opens either the old or the new complete file, never a partial, empty or
+/// missing one, and known_hosts itself is never locked, so readers on Windows are never refused. A symlinked known_hosts
+/// is resolved and its **target** is replaced (the link stays a link). The new file gets the old one's permission bits,
+/// owner and group on Unix (if the owner can't be kept, nothing is changed); on Windows it gets the folder's inherited
+/// ACL, as with `ssh-keygen -R`. Other hard links to the old file keep the old content. A read-only file is refused.
 pub fn remove_lines(path: &Path, targets: &[LineRef]) -> io::Result<usize> {
     if targets.is_empty() {
         return Ok(0);
     }
-    let _guard = WRITERS.lock().unwrap_or_else(|p| p.into_inner());
+    let real = std::fs::canonicalize(path)?;
+    let _lock = WriteLock::acquire(&real)?;
+    // Opened for writing too, though it is never written through: a read-only known_hosts stays untouched, as before.
     let mut file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .open(path)?;
-    if !file.metadata()?.is_file() {
+        .open(&real)?;
+    let meta = file.metadata()?;
+    if !meta.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "known_hosts is not a regular file",
         ));
     }
-    file.lock()?;
     let text = read_text(&mut file)?;
+    drop(file);
     let (bom, body) = match text.strip_prefix('\u{feff}') {
         Some(rest) => ("\u{feff}", rest),
         None => ("", text.as_str()),
@@ -732,33 +765,8 @@ pub fn remove_lines(path: &Path, targets: &[LineRef]) -> io::Result<usize> {
             out.push_str(seg);
         }
     }
-    write_backup(path, &text)?;
-    // Write first, then cut the tail (the new content is never longer): a failed write can never leave an empty file,
-    // and an unlocked reader (the connect path) sees at worst the new prefix followed by old lines, i.e. more pins, never
-    // fewer (KEY_MANAGER_R2 M1). On failure the original bytes are written back; `.old` holds them in any case.
-    let res = file
-        .seek(io::SeekFrom::Start(0))
-        .and_then(|_| file.write_all(out.as_bytes()))
-        .and_then(|()| file.set_len(out.len() as u64))
-        .and_then(|()| file.sync_all());
-    if let Err(e) = res {
-        let restored = file
-            .seek(io::SeekFrom::Start(0))
-            .and_then(|_| file.write_all(text.as_bytes()))
-            .and_then(|()| file.set_len(text.len() as u64))
-            .and_then(|()| file.sync_all());
-        return Err(io::Error::new(
-            e.kind(),
-            match restored {
-                Ok(()) => {
-                    format!("rewriting known_hosts failed ({e}); the original content was put back")
-                }
-                Err(r) => format!(
-                    "rewriting known_hosts failed ({e}) and restoring it failed too ({r}); the previous content is in the .old file next to it"
-                ),
-            },
-        ));
-    }
+    write_backup(&real, &text)?;
+    replace_file(&real, &meta, text.as_bytes(), out.as_bytes())?;
     Ok(removed)
 }
 
@@ -769,21 +777,117 @@ fn changed_error() -> io::Error {
     )
 }
 
-/// `<file>.old` with the given content: written to a fresh temporary file next to it (0600), flushed, renamed over.
-fn write_backup(path: &Path, text: &str) -> io::Result<()> {
-    // Next to the real file and named after it, so a symlinked known_hosts keeps its backup beside its target.
-    let real = std::fs::canonicalize(path)?;
+/// The file a writer works on: `path` with every symlink resolved, so a symlinked known_hosts and its target share one
+/// lock and the target is what gets written. A path that does not exist yet (the first `add`) resolves through its
+/// folder; a dangling symlink is refused rather than guessed at.
+fn resolve_target(path: &Path) -> io::Result<PathBuf> {
+    match std::fs::canonicalize(path) {
+        Ok(p) => Ok(p),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            if std::fs::symlink_metadata(path).is_ok() {
+                // Either a dangling link, or the file appeared since (another writer's first add): resolve again.
+                return match std::fs::canonicalize(path) {
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => Err(io::Error::new(
+                        io::ErrorKind::NotFound,
+                        "known_hosts is a link to a file that does not exist",
+                    )),
+                    other => other,
+                };
+            }
+            let name = path
+                .file_name()
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
+            let dir = match path.parent() {
+                Some(d) if !d.as_os_str().is_empty() => d,
+                _ => Path::new("."),
+            };
+            Ok(std::fs::canonicalize(dir)?.join(name))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// `<dir>/<name>` with `suffix` appended to the name.
+fn sibling(real: &Path, prefix: &str, suffix: &str) -> io::Result<PathBuf> {
     let name = real
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
-    let dir = real.parent().unwrap_or(Path::new("."));
-    let mut old = name.to_owned();
-    old.push(".old");
+    let mut s = std::ffi::OsString::from(prefix);
+    s.push(name);
+    s.push(suffix);
+    Ok(real.parent().unwrap_or(Path::new(".")).join(s))
+}
+
+/// The writers' lock for one known_hosts file: the in-process [`WRITERS`] mutex plus an exclusive OS lock on
+/// `.<name>.myxterm-lock` beside the real file. The lock file is created once (0600 on Unix) and never renamed or
+/// deleted (deleting it would let two writers lock two different files). It holds no data. Released on drop.
+struct WriteLock {
+    _file: std::fs::File,
+    _guard: std::sync::MutexGuard<'static, ()>,
+}
+
+impl WriteLock {
+    fn acquire(real: &Path) -> io::Result<WriteLock> {
+        let guard = WRITERS.lock().unwrap_or_else(|p| p.into_inner());
+        let lock_path = sibling(real, ".", ".myxterm-lock")?;
+        let mut opts = std::fs::OpenOptions::new();
+        opts.read(true).write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+        }
+        let file = opts.open(&lock_path).map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!(
+                    "can't open the known_hosts lock file {}: {e}",
+                    lock_path.display()
+                ),
+            )
+        })?;
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the known_hosts lock file is not a regular file",
+            ));
+        }
+        // Bounded wait (R1 K2): a stuck peer process must not freeze every save and removal in this process, which
+        // waits here holding WRITERS.
+        let deadline = std::time::Instant::now() + LOCK_WAIT;
+        let mut delay = std::time::Duration::from_millis(5);
+        loop {
+            match file.try_lock() {
+                Ok(()) => break,
+                Err(std::fs::TryLockError::WouldBlock) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(delay);
+                    delay = (delay * 2).min(std::time::Duration::from_millis(100));
+                }
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::WouldBlock,
+                        "another MyXterm window is still writing known_hosts; nothing was changed (try again)",
+                    ));
+                }
+                Err(std::fs::TryLockError::Error(e)) => return Err(e),
+            }
+        }
+        Ok(WriteLock {
+            _file: file,
+            _guard: guard,
+        })
+    }
+}
+
+/// A fresh, uniquely named temporary file beside `real` (`create_new`, 0600 on Unix: never follows a planted link).
+fn create_temp(real: &Path) -> io::Result<(PathBuf, std::fs::File)> {
     let mut salt = [0u8; 8];
     getrandom::fill(&mut salt).map_err(|e| io::Error::other(e.to_string()))?;
-    let mut tmp_name = name.to_owned();
-    tmp_name.push(format!(".tmp-{}", data_encoding::HEXLOWER.encode(&salt)));
-    let tmp = dir.join(tmp_name);
+    let tmp = sibling(
+        real,
+        "",
+        &format!(".tmp-{}", data_encoding::HEXLOWER.encode(&salt)),
+    )?;
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create_new(true);
     #[cfg(unix)]
@@ -791,18 +895,128 @@ fn write_backup(path: &Path, text: &str) -> io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         opts.mode(0o600);
     }
-    let mut f = opts.open(&tmp)?;
+    let f = opts.open(&tmp)?;
+    Ok((tmp, f))
+}
+
+/// Replaces `real` (whose metadata is `meta` and whose content was `old`) with `new`: temp file, fsync, the old file's
+/// mode/owner/group on Unix, a last check that `real` still holds `old` (OpenSSH may have appended a line meanwhile:
+/// then nothing is changed), atomic rename, fsync of the folder. On any failure the temp file is removed and `real` is
+/// untouched.
+fn replace_file(real: &Path, meta: &std::fs::Metadata, old: &[u8], new: &[u8]) -> io::Result<()> {
+    let (tmp, mut f) = create_temp(real)?;
+    let res = (|| {
+        f.write_all(new)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            let mine = f.metadata()?;
+            // The owner must be kept. The group only matters when the mode gives it access (R1 S6): a 0600 file
+            // whose group can't be kept (e.g. a setgid folder) is still rewritten.
+            let group_matters = meta.mode() & 0o070 != 0;
+            if mine.uid() != meta.uid() || (group_matters && mine.gid() != meta.gid()) {
+                std::os::unix::fs::fchown(&f, Some(meta.uid()), Some(meta.gid())).map_err(|e| {
+                    io::Error::new(
+                        e.kind(),
+                        format!("known_hosts belongs to another user or group and can't be rewritten keeping it ({e}); nothing was removed"),
+                    )
+                })?;
+            } else if mine.gid() != meta.gid() {
+                let _ = std::os::unix::fs::fchown(&f, None, Some(meta.gid()));
+            }
+            // Plain permission bits only: never carry setuid/setgid/sticky onto the new file.
+            f.set_permissions(std::fs::Permissions::from_mode(meta.mode() & 0o777))?;
+        }
+        #[cfg(not(unix))]
+        let _ = meta;
+        f.sync_all()?;
+        drop(f);
+        // Last check before the swap: a line OpenSSH appended since we read would be lost by the rename.
+        let mut now = open_for_reading(real)?;
+        let mut current = Vec::with_capacity(old.len());
+        (&mut now)
+            .take(MAX_FILE_BYTES + 1)
+            .read_to_end(&mut current)?;
+        drop(now);
+        if current != old {
+            return Err(changed_error());
+        }
+        rename_replacing(&tmp, real)
+    })();
+    if let Err(e) = res {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    // The rename has happened, so this is a success whatever the folder fsync says (R1 K3): a failed folder sync can
+    // only mean a crash right now might bring the previous file back, never a torn one.
+    #[cfg(unix)]
+    if let Ok(dir) = std::fs::File::open(real.parent().unwrap_or(Path::new("."))) {
+        let _ = dir.sync_all();
+    }
+    Ok(())
+}
+
+/// Atomic rename over an existing file. On Windows `std::fs::rename` replaces the target in one step (POSIX semantics
+/// where the file system offers them, else `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`), and a reader that holds the target
+/// open without delete sharing (OpenSSH's `fopen`) makes it fail with a sharing or access error: retried for up to about
+/// two seconds, then reported. The target keeps its name throughout, so no reader ever finds it missing.
+#[cfg(windows)]
+fn rename_replacing(from: &Path, to: &Path) -> io::Result<()> {
+    const ACCESS_DENIED: i32 = 5;
+    const SHARING_VIOLATION: i32 = 32;
+    const LOCK_VIOLATION: i32 = 33;
+    let mut delay = std::time::Duration::from_millis(5);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e)
+                if matches!(
+                    e.raw_os_error(),
+                    Some(ACCESS_DENIED | SHARING_VIOLATION | LOCK_VIOLATION)
+                ) && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(delay);
+                delay = (delay * 2).min(std::time::Duration::from_millis(100));
+            }
+            Err(e) => {
+                return Err(io::Error::new(
+                    e.kind(),
+                    format!("can't replace known_hosts (another program may have it open): {e}"),
+                ));
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn rename_replacing(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::rename(from, to)
+}
+
+/// `<file>.old` with the given content: written to a fresh temporary file next to it (0600), flushed, renamed over.
+/// `real` is the resolved file, so a symlinked known_hosts keeps its backup beside its target.
+fn write_backup(real: &Path, text: &str) -> io::Result<()> {
+    let old = sibling(real, "", ".old")?;
+    let (tmp, mut f) = create_temp(real)?;
     let res = f
         .write_all(text.as_bytes())
         .and_then(|()| f.sync_all())
-        .and_then(|()| std::fs::rename(&tmp, dir.join(old)));
+        .and_then(|()| {
+            drop(f);
+            rename_replacing(&tmp, &old)
+        });
     if res.is_err() {
         let _ = std::fs::remove_file(&tmp);
         return res;
     }
-    // The rename itself must be durable before the live file is rewritten.
+    // The backup must be durable before the live file is replaced.
+    // The rename has happened, so this is a success whatever the folder fsync says (R1 K3): a failed folder sync can
+    // only mean a crash right now might bring the previous file back, never a torn one.
     #[cfg(unix)]
-    std::fs::File::open(dir)?.sync_all()?;
+    if let Ok(dir) = std::fs::File::open(real.parent().unwrap_or(Path::new("."))) {
+        let _ = dir.sync_all();
+    }
     Ok(())
 }
 
@@ -824,8 +1038,63 @@ fn validate_host_for_entry(host: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// "This file does not exist" in the narrow sense (ENOENT; on Windows only ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND,
+/// not an offline share or a missing drive that std may also map to `NotFound`).
+fn is_plain_not_found(e: &io::Error) -> bool {
+    let os_ok = if cfg!(windows) {
+        matches!(e.raw_os_error(), Some(2 | 3))
+    } else {
+        true
+    };
+    e.kind() == io::ErrorKind::NotFound && os_ok
+}
+
+/// Whether the read error `e` on `path` means the file really is absent, so it may count as empty (as in OpenSSH).
+/// Anything else fails closed (KNOWN_HOSTS_LOCK_R1 K1): a dangling link anywhere on the path (a known_hosts or `.ssh`
+/// linked to an unmounted volume) is "can't read", not "no hosts known". The walk stops at the first existing
+/// ancestor, which must resolve to a folder; a user with no `.ssh` folder at all still connects (first use).
+fn truly_absent(path: &Path, e: &io::Error) -> bool {
+    if !is_plain_not_found(e) {
+        return false;
+    }
+    let mut p = path;
+    loop {
+        match std::fs::symlink_metadata(p) {
+            Ok(_) if p == path => return false,
+            Ok(_) => return std::fs::metadata(p).map(|m| m.is_dir()).unwrap_or(false),
+            Err(e) if is_plain_not_found(&e) => {}
+            Err(_) => return false,
+        }
+        match p.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => p = parent,
+            _ => return true,
+        }
+    }
+}
+
+/// Opens known_hosts for reading. On Windows a rename by a writer (ours or `ssh-keygen -R`) can make an open fail for
+/// a moment with a sharing or access error (seen on Windows CI as ERROR_ACCESS_DENIED mid-rename); that is retried for
+/// up to about 250 ms before it is reported (R1 S2). A file that really is unreadable is refused 250 ms later.
+fn open_for_reading(path: &Path) -> io::Result<std::fs::File> {
+    const ACCESS_DENIED: i32 = 5;
+    const SHARING_VIOLATION: i32 = 32;
+    // Plain code on every OS (only the error numbers are Windows'), so the macOS build checks what Windows runs.
+    let transient = |e: &io::Error| {
+        cfg!(windows) && matches!(e.raw_os_error(), Some(ACCESS_DENIED | SHARING_VIOLATION))
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
+    loop {
+        match std::fs::File::open(path) {
+            Err(e) if transient(&e) && std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            other => return other,
+        }
+    }
+}
+
 fn read_bounded(path: &Path) -> io::Result<String> {
-    let mut file = std::fs::File::open(path)?;
+    let mut file = open_for_reading(path)?;
     if !file.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -867,6 +1136,17 @@ mod tests {
 
     fn key(s: &str) -> HostKey {
         HostKey::from_openssh(s).expect("test key parses")
+    }
+
+    /// File names in `dir`, sorted, without the writers' lock file (which is created once and kept on purpose).
+    fn dir_names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| !n.ends_with(".myxterm-lock"))
+            .collect();
+        names.sort();
+        names
     }
 
     fn hashed_field(name: &str, salt: &[u8]) -> String {
@@ -1054,12 +1334,8 @@ mod tests {
         assert_eq!(kh.check("server1", 2201, &key(ED_A)), HostKeyCheck::Known);
         assert_eq!(kh.check("server2", 22, &key(ED_A)), HostKeyCheck::Known);
         assert_eq!(kh.check("existing", 22, &key(ED_B)), HostKeyCheck::Known);
-        // No temporary files left behind.
-        let names: Vec<_> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        assert_eq!(names.len(), 1, "{names:?}");
+        // No temporary files left behind (the writers' lock file stays, by design).
+        assert_eq!(dir_names(dir.path()), ["known_hosts"]);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1329,11 +1605,7 @@ mod tests {
             HostKeyCheck::Unknown(_)
         ));
         // No temporary files left behind.
-        let names: Vec<_> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        assert_eq!(names.len(), 2, "{names:?}");
+        assert_eq!(dir_names(dir.path()), ["known_hosts", "known_hosts.old"]);
     }
 
     #[test]
@@ -1381,21 +1653,18 @@ mod tests {
     fn concurrent_add_and_remove_lose_no_added_host() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("known_hosts");
-        let filler: String = (0..50).map(|i| format!("filler{i} {ED_A}\n")).collect();
+        let filler: String = (0..60).map(|i| format!("filler{i} {ED_A}\n")).collect();
         std::fs::write(&path, format!("pinned {ED_A}\n{filler}")).unwrap();
-        // An unlocked reader (like the connect path) must never see the pinned host unpinned.
-        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        // An unlocked reader (like the connect path) must never fail and never see the pinned host unpinned. Writers
+        // never lock known_hosts itself (BUG-001: on Windows the read failed with ERROR_LOCK_VIOLATION).
         let reader = {
-            let (path, stop) = (path.clone(), stop.clone());
-            std::thread::spawn(move || {
-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
-                    if let Ok(kh) = KnownHosts::load(std::slice::from_ref(&path)) {
-                        assert!(
-                            !matches!(kh.check("pinned", 22, &key(ED_B)), HostKeyCheck::Unknown(_)),
-                            "pinned host seen as first use"
-                        );
-                    }
-                }
+            let path = path.clone();
+            BackgroundReader::start(move || {
+                let kh = KnownHosts::load(std::slice::from_ref(&path)).unwrap();
+                assert!(
+                    !matches!(kh.check("pinned", 22, &key(ED_B)), HostKeyCheck::Unknown(_)),
+                    "pinned host seen as first use"
+                );
             })
         };
         let remover = {
@@ -1404,8 +1673,12 @@ mod tests {
                 for _ in 0..50 {
                     let f = KnownHostsFile::load(&path).unwrap();
                     if let Some(l) = f.lines.iter().find(|l| l.contains("filler")) {
-                        // A concurrent add may change the file between load and remove: that is a refusal, not a loss.
-                        let _ = remove_lines(&path, &[l.removal()]);
+                        // A concurrent add may change the file between load and remove: that is a refusal, not a
+                        // loss. Any other error fails the test (R1 S7).
+                        match remove_lines(&path, &[l.removal()]) {
+                            Ok(_) => {}
+                            Err(e) => assert!(e.to_string().contains("changed"), "{e}"),
+                        }
                     }
                 }
             })
@@ -1414,8 +1687,11 @@ mod tests {
             KnownHosts::add(&path, &format!("added{i}"), 22, &key(ED_B), false).unwrap();
         }
         remover.join().unwrap();
-        stop.store(true, std::sync::atomic::Ordering::Relaxed);
-        reader.join().unwrap();
+        reader.finish();
+        // With the writers quiet, a removal must go through.
+        let f = KnownHostsFile::load(&path).unwrap();
+        let l = f.lines.iter().find(|l| l.contains("filler")).unwrap();
+        assert_eq!(remove_lines(&path, &[l.removal()]).unwrap(), 1);
         let kh = KnownHosts::load(&[path]).unwrap();
         for i in 0..50 {
             assert_eq!(
@@ -1424,5 +1700,306 @@ mod tests {
                 "added{i}"
             );
         }
+    }
+
+    /// Runs `body` in a loop on its own thread until [`BackgroundReader::finish`] (which re-raises its panic) or drop
+    /// (which stops and joins it first, so a failing test never lets the reader run on into a deleted temp folder and
+    /// report a misleading second failure, as the original BUG-001 run did).
+    struct BackgroundReader {
+        stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<u64>>,
+    }
+
+    impl BackgroundReader {
+        fn start(body: impl Fn() + Send + 'static) -> BackgroundReader {
+            let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let s = stop.clone();
+            let handle = std::thread::spawn(move || {
+                let mut rounds = 0u64;
+                while !s.load(std::sync::atomic::Ordering::Relaxed) {
+                    body();
+                    rounds += 1;
+                }
+                rounds
+            });
+            BackgroundReader {
+                stop,
+                handle: Some(handle),
+            }
+        }
+
+        /// Stops the reader and returns how many rounds it ran; panics if the reader panicked.
+        fn finish(mut self) -> u64 {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            match self.handle.take().unwrap().join() {
+                Ok(n) => n,
+                Err(p) => std::panic::resume_unwind(p),
+            }
+        }
+    }
+
+    impl Drop for BackgroundReader {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(h) = self.handle.take() {
+                let _ = h.join();
+            }
+        }
+    }
+
+    /// REG-063: a reader racing removals sees exactly the old or the new complete file at every instant: never a
+    /// partial, empty or missing one (temp file + atomic rename).
+    #[test]
+    fn reader_racing_rewrites_sees_only_complete_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        let lines: Vec<String> = std::iter::once(format!("pinned {ED_A}\n"))
+            .chain((0..40).map(|i| format!("filler{i} {RSA}\n")))
+            .collect();
+        // Fillers are removed in order, so the only valid states are "pinned + filler k.." for k in 0..=40.
+        let states: std::collections::HashSet<String> = (0..=40)
+            .map(|k| {
+                let mut s = lines[0].clone();
+                s.extend(lines[1 + k..].iter().cloned());
+                s
+            })
+            .collect();
+        std::fs::write(&path, lines.concat()).unwrap();
+        let readers: Vec<BackgroundReader> = (0..3)
+            .map(|_| {
+                let (path, states) = (path.clone(), states.clone());
+                BackgroundReader::start(move || {
+                    // The connect path's own read (on Windows it rides out the moment a rename refuses opens).
+                    let text = read_bounded(&path).expect("a read never fails");
+                    assert!(
+                        states.contains(&text),
+                        "partial known_hosts seen: {} bytes",
+                        text.len()
+                    );
+                })
+            })
+            .collect();
+        for i in 0..40 {
+            let f = KnownHostsFile::load(&path).unwrap();
+            let l = f
+                .lines
+                .iter()
+                .find(|l| l.contains(&format!("filler{i}")))
+                .unwrap();
+            assert_eq!(remove_lines(&path, &[l.removal()]).unwrap(), 1);
+        }
+        let rounds: u64 = readers.into_iter().map(BackgroundReader::finish).sum();
+        assert!(rounds > 0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), lines[0]);
+        assert_eq!(dir_names(dir.path()), ["known_hosts", "known_hosts.old"]);
+    }
+
+    /// REG-063: a known_hosts that exists but can't be read is an error, never "no hosts known" (which would turn a
+    /// changed key into a first-use question). Only a file that does not exist counts as empty.
+    #[test]
+    fn a_read_failure_is_an_error_not_an_empty_file() {
+        let dir = tempfile::tempdir().unwrap();
+        // A folder where the file should be.
+        let folder = dir.path().join("known_hosts_dir");
+        std::fs::create_dir(&folder).unwrap();
+        assert!(KnownHosts::load(std::slice::from_ref(&folder)).is_err());
+        // Undecodable bytes, after a perfectly good file: the whole load fails, it does not drop the bad file.
+        let good = dir.path().join("good");
+        std::fs::write(&good, format!("other {ED_A}\n")).unwrap();
+        let bad = dir.path().join("bad");
+        std::fs::write(&bad, b"pinned \xff\xfe\n").unwrap();
+        assert!(KnownHosts::load(&[good.clone(), bad]).is_err());
+        // Larger than the cap.
+        let big = dir.path().join("big");
+        std::fs::File::create(&big)
+            .unwrap()
+            .set_len(MAX_FILE_BYTES + 1)
+            .unwrap();
+        assert!(KnownHosts::load(&[big]).is_err());
+        // The manager reports the same errors instead of showing an empty list.
+        assert!(KnownHostsFile::load(&folder).is_err());
+        // Missing is empty (OpenSSH's behaviour too).
+        assert!(
+            KnownHosts::load(&[dir.path().join("missing"), good])
+                .unwrap()
+                .len()
+                == 1
+        );
+    }
+
+    /// BUG-001: while a writer holds the writers' lock (another MyXterm window saving a host, the key manager removing
+    /// one), readers still read: known_hosts itself is never locked.
+    #[test]
+    fn readers_are_never_blocked_by_the_writers_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, format!("pinned {ED_A}\n")).unwrap();
+        let real = std::fs::canonicalize(&path).unwrap();
+        let held = WriteLock::acquire(&real).unwrap();
+        let reader = {
+            let path = path.clone();
+            std::thread::spawn(move || {
+                let kh = KnownHosts::load(std::slice::from_ref(&path)).unwrap();
+                kh.check("pinned", 22, &key(ED_A))
+            })
+        };
+        assert_eq!(reader.join().unwrap(), HostKeyCheck::Known);
+        drop(held);
+        // The lock file sits beside the real file and holds nothing.
+        let lock = dir.path().join(".known_hosts.myxterm-lock");
+        assert_eq!(std::fs::metadata(&lock).unwrap().len(), 0);
+    }
+
+    /// A line OpenSSH appended after the removal read the file (ssh takes no lock) is not overwritten: the replace
+    /// refuses and leaves the file as it is, with no temp file behind.
+    #[test]
+    fn replace_refuses_when_the_file_changed_after_reading() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        let before = format!("a {ED_A}\nb {ED_B}\n");
+        std::fs::write(&path, &before).unwrap();
+        let real = std::fs::canonicalize(&path).unwrap();
+        let meta = std::fs::metadata(&real).unwrap();
+        // ssh appends meanwhile.
+        let appended = format!("{before}c {ED_A}\n");
+        std::fs::write(&path, &appended).unwrap();
+        let e = replace_file(
+            &real,
+            &meta,
+            before.as_bytes(),
+            format!("a {ED_A}\n").as_bytes(),
+        )
+        .unwrap_err();
+        assert!(e.to_string().contains("changed"), "{e}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), appended);
+        assert_eq!(dir_names(dir.path()), ["known_hosts"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removal_keeps_the_permission_bits() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, format!("a {ED_A}\nb {ED_B}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let f = KnownHostsFile::load(&path).unwrap();
+        remove_lines(&path, &[f.lines[0].removal()]).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode, 0o644);
+        // A read-only known_hosts is left alone, as before (the folder is writable, so a rename alone would succeed).
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let f = KnownHostsFile::load(&path).unwrap();
+        assert!(remove_lines(&path, &[f.lines[0].removal()]).is_err());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("b {ED_B}\n")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn add_refuses_a_dangling_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("known_hosts");
+        std::os::unix::fs::symlink(dir.path().join("nowhere"), &link).unwrap();
+        assert!(KnownHosts::add(&link, "h", 22, &key(ED_A), false).is_err());
+        assert!(!dir.path().join("nowhere").exists());
+    }
+
+    /// R1 K1: only a file that really does not exist reads as empty. A known_hosts (or `.ssh` folder) linked to
+    /// something that is not there (an unmounted volume) is a read error, so the connect path refuses instead of
+    /// treating every pinned host as first use.
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_link_is_a_read_error_not_an_empty_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("known_hosts");
+        std::os::unix::fs::symlink(dir.path().join("unmounted/known_hosts"), &link).unwrap();
+        assert!(KnownHosts::load(std::slice::from_ref(&link)).is_err());
+        assert!(KnownHostsFile::load(&link).is_err());
+        let ssh_dir = dir.path().join("dot_ssh");
+        std::os::unix::fs::symlink(dir.path().join("unmounted"), &ssh_dir).unwrap();
+        assert!(KnownHosts::load(&[ssh_dir.join("known_hosts")]).is_err());
+    }
+
+    /// No `.ssh` folder at all (a new user) is still "no hosts known": first use, not a refusal.
+    #[test]
+    fn a_missing_folder_reads_as_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dot_ssh").join("known_hosts");
+        assert!(
+            KnownHosts::load(std::slice::from_ref(&path))
+                .unwrap()
+                .is_empty()
+        );
+        assert!(KnownHostsFile::load(&path).unwrap().lines.is_empty());
+    }
+
+    /// R1 K2: the sidecar lock is a real OS lock (held here through a second handle, as another MyXterm process would
+    /// hold it), writers wait for it, and a lock that is never released fails with a clear error instead of hanging.
+    #[test]
+    fn writers_wait_a_bounded_time_for_another_process_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, format!("a {ED_A}\nb {ED_B}\n")).unwrap();
+        let real = std::fs::canonicalize(&path).unwrap();
+        let lock_path = sibling(&real, ".", ".myxterm-lock").unwrap();
+        let other = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&lock_path)
+            .unwrap();
+        other.lock().unwrap();
+        let started = std::time::Instant::now();
+        let e = KnownHosts::add(&path, "c", 22, &key(ED_A), false).unwrap_err();
+        assert!(e.to_string().contains("still writing"), "{e}");
+        assert!(started.elapsed() >= LOCK_WAIT);
+        let f = KnownHostsFile::load(&path).unwrap();
+        assert!(remove_lines(&path, &[f.lines[0].removal()]).is_err());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("a {ED_A}\nb {ED_B}\n")
+        );
+        // Released while a writer waits: the writer goes ahead.
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            drop(other);
+        });
+        KnownHosts::add(&path, "c", 22, &key(ED_A), false).unwrap();
+        release.join().unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("\nc "));
+    }
+
+    /// OpenSSH for Windows opens known_hosts without delete sharing while it reads it; the rename then fails with a
+    /// sharing error until ssh closes the file. The removal waits briefly instead of failing at once.
+    #[cfg(windows)]
+    #[test]
+    fn removal_waits_for_a_reader_without_delete_sharing() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_WRITE: u32 = 2;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, format!("a {ED_A}\nb {ED_B}\n")).unwrap();
+        let f = KnownHostsFile::load(&path).unwrap();
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(&path)
+            .unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        });
+        assert_eq!(remove_lines(&path, &[f.lines[0].removal()]).unwrap(), 1);
+        release.join().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("b {ED_B}\n")
+        );
+        assert_eq!(dir_names(dir.path()), ["known_hosts", "known_hosts.old"]);
     }
 }

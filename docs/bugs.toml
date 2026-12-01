@@ -2069,3 +2069,22 @@ id = "REG-062"
 title = "Unbounded zero-width characters on one cell"
 expected = "A stream of combining characters (e.g. U+0301 in a loop) never grows one cell's storage without limit. Pre-existing in the interim engine (alacritty_terminal pushes every zero-width character onto the previous cell's Vec with no cap); found by design review OSC8_OSC133_R1. Fix with the own grid (ADR-0001) or a cap in the pre-parser filter."
 status = "not_implemented"
+
+# ---------- Found on Windows CI (2026-12-01, branch security/known-hosts-lock) ----------
+
+[[regression]]
+id = "REG-063"
+title = "known_hosts writers block or tear concurrent readers"
+expected = "While MyXterm saves a host key or removes known_hosts lines, a concurrent connect-path read on every OS either succeeds and sees the complete old or new file, or fails and refuses the connection; it never sees a partial, empty or missing file and never treats a pinned host as first use. Writers lock a sidecar file (bounded wait), never known_hosts itself; removals go through temp file + atomic rename; only a file that truly does not exist (no dangling link on the path) reads as empty."
+status = "passing"
+test = "myxterm-ssh: known_hosts::tests::concurrent_add_and_remove_lose_no_added_host, readers_are_never_blocked_by_the_writers_lock, writers_wait_a_bounded_time_for_another_process_lock, a_dangling_link_is_a_read_error_not_an_empty_file, a_read_failure_is_an_error_not_an_empty_file, replace_refuses_when_the_file_changed_after_reading, removal_waits_for_a_reader_without_delete_sharing (Windows); tests/in_process.rs unreadable_known_hosts_refuses_instead_of_first_use"
+
+[[bug]]
+id = "BUG-001"
+title = "Windows: known_hosts read failed (OS error 33) while a MyXterm writer held a lock on it; in-place rewrite could expose a half-written file"
+source = "Windows CI, known_hosts::tests::concurrent_add_and_remove_lose_no_added_host"
+report_date = "2026-12-01"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-063"
