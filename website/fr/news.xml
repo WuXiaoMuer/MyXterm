@@ -5,9 +5,217 @@
   <id>tag:myxterm.org,2026:news-fr</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/fr/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news"/>
-  <updated>2026-11-28T00:00:00Z</updated>
+  <updated>2026-12-01T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Un menu d’onglet, des liens dans le terminal, ZMODEM et la journalisation par session</title>
+    <id>tag:myxterm.org,2026-12-01:fr/news/tab-menu-terminal-links-and-zmodem</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/tab-menu-terminal-links-and-zmodem"/>
+    <published>2026-12-01T00:00:00Z</published>
+    <updated>2026-12-01T00:00:00Z</updated>
+    <summary>Menu d’onglet avec Disconnect, liens montrant leur vraie adresse, ZMODEM, journaux par session, mots de passe SSH mémorisés et correctif known_hosts.</summary>
+    <content type="html">&lt;p&gt;Tout ceci est arrivé dans main le 1er décembre 2026. Les nouveautés sont des premières étapes, marquées partielles. Tout est dans la &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/preview-f1fe4e2&quot;&gt;préversion f1fe4e2 du 1er décembre&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;ajouté&quot;&gt;Ajouté&lt;/h2&gt;
+&lt;h3 id=&quot;un-menu-sur-chaque-onglet&quot;&gt;Un menu sur chaque onglet&lt;/h3&gt;
+&lt;p&gt;Clic droit sur un onglet, ou Shift+F10 dessus (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/57&quot;&gt;#57&lt;/a&gt;) :&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Duplicate&lt;/strong&gt;, &lt;strong&gt;Rename&lt;/strong&gt; (⌘⇧R sous macOS, Ctrl+Shift+F2 ailleurs), &lt;strong&gt;Edit session&lt;/strong&gt;, &lt;strong&gt;Open Files&lt;/strong&gt;, &lt;strong&gt;Split right&lt;/strong&gt;, &lt;strong&gt;Copy SSH command&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Disconnect&lt;/strong&gt; coupe la connexion mais garde l’onglet et sa sortie. Seuls R ou le bouton Reconnect reconnectent.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Close other tabs&lt;/strong&gt;, ou ceux de gauche ou de droite. Les hôtes PROD sont toujours nommés.&lt;/li&gt;
+&lt;li&gt;Faites glisser les onglets pour les réordonner, ou utilisez Move tab left et right.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;liens-dans-le-terminal-et-marques-de-commande&quot;&gt;Liens dans le terminal et marques de commande&lt;/h3&gt;
+&lt;p&gt;Les liens OSC 8 (&lt;code&gt;ls --hyperlink&lt;/code&gt;, &lt;code&gt;gcc&lt;/code&gt;, &lt;code&gt;git&lt;/code&gt;) montrent leur vraie adresse avant toute ouverture (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/53&quot;&gt;#53&lt;/a&gt;). Les liens web s’ouvrent par ⌘-clic ou Ctrl-clic ; les liens ssh, mailto et rdp demandent d’abord ; les liens javascript et data ne s’ouvrent jamais. Avec les marques OSC 133 du shell, vous sautez d’une invite à l’autre, les commandes en échec sont marquées, et &lt;strong&gt;Copy last command output&lt;/strong&gt; est disponible (&lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/LINKS_AND_PROMPTS.md&quot;&gt;réglage du shell&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;journalisation-zmodem-et-mots-de-passe&quot;&gt;Journalisation, ZMODEM et mots de passe&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;L’éditeur de session a un onglet &lt;strong&gt;Logging&lt;/strong&gt; : journaliser automatiquement ou jamais, dossier, nom de fichier avec aperçu en direct, ajout ou nouveau fichier, texte brut ou octets bruts, horodatage. La saisie n’est jamais journalisée. &lt;strong&gt;Edit → Save output to file&lt;/strong&gt; ou &lt;strong&gt;as HTML&lt;/strong&gt; enregistre le défilement (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/58&quot;&gt;#58&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Lancez &lt;code&gt;sz&lt;/code&gt; ou &lt;code&gt;rz&lt;/code&gt; sur un serveur, un commutateur ou une console série, et le volet propose de recevoir ou d’envoyer des fichiers par le terminal lui-même (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/60&quot;&gt;#60&lt;/a&gt;). Les fichiers reçus ne remplacent jamais des fichiers existants.&lt;/li&gt;
+&lt;li&gt;Avec le ssh système par défaut sous macOS et Linux, une demande de mot de passe affiche une carte avec &lt;strong&gt;Remember this password&lt;/strong&gt;, jamais cochée par défaut (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/25&quot;&gt;#25&lt;/a&gt;). Comme dans MobaXterm, la session enregistrée se connecte ensuite d’elle-même, mais seulement à un hôte déjà présent dans known_hosts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;x11-et-le-site&quot;&gt;X11 et le site&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;X11 utilise un XQuartz en cours d’exécution juste après son installation, sans fermer la session, et propose &lt;strong&gt;Start XQuartz&lt;/strong&gt;. Les notes du volet ne cachent plus le terminal (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/62&quot;&gt;#62&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Le site a des &lt;a href=&quot;https://myxterm.org/fr/articles/&quot;&gt;articles&lt;/a&gt;, des guides dans la &lt;a href=&quot;https://myxterm.org/fr/docs/guides/&quot;&gt;documentation&lt;/a&gt; et une page &lt;a href=&quot;https://myxterm.org/fr/alternatives&quot;&gt;Comparer&lt;/a&gt; avec 12 outils, dont mRemoteNG, Remmina, WindTerm et electerm (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/64&quot;&gt;#64&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/68&quot;&gt;#68&lt;/a&gt;). Le nom du menu des langues contient désormais son texte visible, ce que Lighthouse signalait (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/65&quot;&gt;#65&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Windows : une connexion ouverte pendant que MyXterm enregistrait known_hosts pouvait échouer.&lt;/strong&gt; Les écritures verrouillent désormais un fichier à part et remplacent known_hosts en une seule étape, et un known_hosts illisible arrête la connexion au lieu de compter comme « aucun hôte connu » (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/67&quot;&gt;#67&lt;/a&gt;). La CI Windows l’a trouvé.&lt;/li&gt;
+&lt;li&gt;L’éditeur de session défile de nouveau, les champs de texte acceptent un clic n’importe où dans leur cadre, et « Edit selected session » de la palette fonctionne (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/57&quot;&gt;#57&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La sortie enregistrée ne contient jamais les marques de commande cachées (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/03be1dc&quot;&gt;03be1dc&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;p&gt;Vu à l’écran sous macOS : les liens du terminal, le menu d’onglet, Rename et Disconnect depuis ce menu, et la fermeture des onglets de gauche ou de droite. Pas encore vu à l’écran : le glisser des onglets, ⌘⇧R, l’onglet Logging, Save output, la barre de notes X11, la carte ZMODEM et la carte de mémorisation du mot de passe. Pas testé : les postes Windows et Linux, ZMODEM sur un vrai Telnet, Disconnect face à un vrai hôte, les mots de passe mémorisés avec le ssh système de Windows (inchangé, il demande toujours dans le terminal).&lt;/p&gt;
+&lt;p&gt;Vous l’avez essayé ? Dites-nous ce qui a marché dans un &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;ticket&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Redirection X11, un onglet de clés SSH et des téléchargements qui démarrent sur un système neuf</title>
+    <id>tag:myxterm.org,2026-11-30:fr/news/x11-forwarding-and-ssh-keys</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/x11-forwarding-and-ssh-keys"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>X11 dans les deux moteurs SSH, un onglet de clés SSH qui les génère et les déploie, une préversion à chaque fusion, et des correctifs Windows et macOS.</summary>
+    <content type="html">&lt;p&gt;Tout ceci est arrivé dans main le 30 novembre 2026. Les nouveautés sont des premières étapes, marquées partielles. La redirection X11, l’onglet de clés SSH et les correctifs SFTP entrent dans la prochaine préversion ; les autres correctifs sont déjà dans la &lt;a href=&quot;https://myxterm.org/fr/download&quot;&gt;préversion&lt;/a&gt; du 30 novembre.&lt;/p&gt;
+&lt;h2 id=&quot;ajouté&quot;&gt;Ajouté&lt;/h2&gt;
+&lt;h3 id=&quot;redirection-x11&quot;&gt;Redirection X11&lt;/h3&gt;
+&lt;p&gt;Les réglages Advanced d’une session ont &lt;strong&gt;X11 forwarding&lt;/strong&gt; et, en dessous, &lt;strong&gt;Trusted X11&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Par défaut, le mode est non fiable : les programmes X distants sont limités par l’extension X SECURITY, jamais rendus fiables en douce.&lt;/li&gt;
+&lt;li&gt;Les deux moteurs SSH le gèrent ; l’intégré vérifie un cookie aléatoire sur chaque connexion X en amont de votre serveur X.&lt;/li&gt;
+&lt;li&gt;MyXterm trouve votre serveur X (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Sans lui, le volet dit pourquoi.&lt;/li&gt;
+&lt;li&gt;Rendre fiable une session PROD demande un second Save.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vérifié à la main de macOS avec XQuartz vers Ubuntu, et en CI avec les deux moteurs face à OpenSSH et Xvfb réels. &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md&quot;&gt;Détails&lt;/a&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;clés-ssh-et-hôtes-connus&quot;&gt;Clés SSH et hôtes connus&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → SSH keys and known hosts&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/51&quot;&gt;#51&lt;/a&gt;) :&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Keys&lt;/strong&gt; : les clés de &lt;code&gt;~/.ssh&lt;/code&gt; : type, empreintes, expiration des certificats et problèmes, comme un &lt;code&gt;.pub&lt;/code&gt; qui ne correspond pas à sa clé privée. La clé privée n’est jamais affichée ni copiée.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Generate&lt;/strong&gt; : de nouvelles clés Ed25519, ECDSA ou RSA. Les fichiers existants ne sont jamais écrasés.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Agent&lt;/strong&gt; : les clés que détient votre ssh-agent ou Pageant.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Known hosts&lt;/strong&gt; : filtrer et supprimer des entrées. Vous confirmez en tapant la fin de l’empreinte ; les autres lignes ne changent pas.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deploy…&lt;/strong&gt; ajoute une clé publique au &lt;code&gt;authorized_keys&lt;/code&gt; d’un hôte par un onglet SSH ouvert, sans nouvelle connexion (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/52&quot;&gt;#52&lt;/a&gt;). La carte montre d’abord le compte et la clé d’hôte ; le fichier n’est jamais réécrit. Onglets du moteur intégré seulement.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;builds-et-projet&quot;&gt;Builds et projet&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Chaque fusion dans main publie une préversion non signée, seulement si les huit paquets passent leurs vérifications (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/56&quot;&gt;#56&lt;/a&gt;). La mise à jour intégrée ne les propose jamais.&lt;/li&gt;
+&lt;li&gt;Le nom MyXterm est réservé dans le Microsoft Store et le paquet Store est construit (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/44&quot;&gt;#44&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/45&quot;&gt;#45&lt;/a&gt;). Il n’est pas encore soumis.&lt;/li&gt;
+&lt;li&gt;Une étude des utilisateurs a ajouté 10 fonctionnalités à la liste (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/47&quot;&gt;#47&lt;/a&gt;) ; la documentation est à jour (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/49&quot;&gt;#49&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Les téléchargements Windows ne démarraient pas sur un Windows neuf&lt;/strong&gt; (« VCRUNTIME140.dll was not found »). Le runtime C est de nouveau statique, et le build le vérifie (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/48&quot;&gt;#48&lt;/a&gt;). Vérifié sur Windows Server 2022 avec &lt;code&gt;--self-check&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;macOS disait les téléchargements « endommagés ».&lt;/strong&gt; L’application entière est signée ad hoc ; macOS affiche son avertissement habituel « impossible de vérifier » (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/54&quot;&gt;#54&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;La dictée et la saisie synthétique dans les onglets RDP&lt;/strong&gt; arrivaient en lettres isolées dans les consoles Windows. Vérifié en direct contre Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/46&quot;&gt;#46&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SFTP sur liens lents&lt;/strong&gt; n’échoue plus en « Timeout » en plein transfert, et Cancel agit sur un lien bloqué. Les envois à 50 ms émulées sont passés de 6,4 à 22,3 Mio/s (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/55&quot;&gt;#55&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Le moteur SSH intégré refuse les canaux ouverts par le serveur sans demande de MyXterm (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La ligne « .. », les colonnes alignées du panneau Files et le retour à la ligne de la page d’accueil n’arrivent dans un téléchargement qu’avec la préversion du 30 novembre (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/80e4ddb&quot;&gt;80e4ddb&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/ef9d779&quot;&gt;ef9d779&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Un test X11 instable en CI (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/59&quot;&gt;#59&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;En revue :&lt;/strong&gt; liens dans le terminal, menu d’onglet, réglages de journalisation, ZMODEM et mots de passe mémorisés.&lt;/p&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;p&gt;Windows 10 et 11 sur poste de travail (seulement Windows Server), et les paquets Linux à la main. SFTP sur un vrai lien WAN ou depuis Windows. X11 depuis des clients Windows ou Linux. L’onglet de clés SSH sous Windows et à l’écran. Deploy contre des équipements réseau. L’avertissement macOS à l’écran. La certification du Microsoft Store.&lt;/p&gt;
+&lt;p&gt;Vous l’avez essayé ? Dites-nous ce qui a marché dans un &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;ticket&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>La page Hosts et l’arborescence des sessions</title>
+    <id>tag:myxterm.org,2026-11-30:fr/news/hosts-page-and-sessions-tree</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/hosts-page-and-sessions-tree"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>Là où vous arrivez dans MyXterm : une page Hosts en cartes ou en liste, et une arborescence de sessions avec dossiers, icônes, glisser-déposer et annulation.</summary>
+    <content type="html">&lt;p&gt;&lt;img src=&quot;https://myxterm.org/assets/shots1120/hosts-dark.png&quot; alt=&quot;Fenêtre Hosts en thème sombre avec la barre latérale Sessions et des cartes marquées PROD, STG et LAB.&quot;&gt;&lt;/p&gt;
+&lt;p&gt;MyXterm est un poste de travail gratuit et open source (Apache-2.0) pour les personnes qui passent la journée dans des terminaux : shells locaux, SSH, transfert de fichiers, tunnels et consoles série dans une seule fenêtre, pour macOS, Windows et Linux. Il est écrit en Rust avec la boîte à outils GPUI, et il en est au stade pré-alpha. Il est développé et utilisé sur macOS, les versions Windows et Linux sortent de la CI, et il n’existe pas encore de version signée. Ces articles hebdomadaires présentent une partie de l’application à la fois, avec des liens vers les commits qui la portent.&lt;/p&gt;
+&lt;p&gt;Le premier porte sur l’endroit où vous arrivez : la liste des machines auxquelles vous vous connectez.&lt;/p&gt;
+&lt;h2 id=&quot;la-page-hosts&quot;&gt;La page Hosts&lt;/h2&gt;
+&lt;p&gt;L’onglet Hosts est épinglé en premier. Il est arrivé le 27 novembre 2026 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a18d5de&quot;&gt;a18d5de&lt;/a&gt;) et a été redessiné le 28 novembre (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/8b14f13&quot;&gt;8b14f13&lt;/a&gt;). Chaque session enregistrée est une carte compacte avec son nom, l’adresse et la chaîne de rebonds (&lt;code&gt;bastion01 › ops@192.0.2.30&lt;/code&gt;), et une seule marque d’environnement. Les cartes sont regroupées par dossier, et l’en-tête de chaque groupe résume son contenu, production en premier.&lt;/p&gt;
+&lt;p&gt;Une règle compte plus qu’il n’y paraît : un simple clic ne fait que sélectionner une carte, et c’est le double-clic ou Entrée qui connecte. Un clic égaré ne peut pas ouvrir une session de production. Au-delà de 200 hôtes, la page passe par défaut à une vue en liste virtualisée, avec un sélecteur Cards / List (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/17d62a0&quot;&gt;17d62a0&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;l-arborescence-des-sessions&quot;&gt;L’arborescence des sessions&lt;/h2&gt;
+&lt;p&gt;La barre latérale montre le même inventaire sous forme d’arbre. Le 28 novembre, elle est passée sur un index en cache (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/4b07f1b&quot;&gt;4b07f1b&lt;/a&gt;). L’index n’est reconstruit que lorsque le stockage, le filtre ou l’ensemble des dossiers repliés change, et l’arbre est dessiné comme une liste virtualisée de lignes de 28 px. Sur un inventaire fictif de 10 000 sessions réparties dans 867 dossiers, la construction de l’index a pris environ 5 ms et une frappe dans le filtre environ 0,09 ms en médiane sur le Mac de développement (&lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/benchmarks/results/2026-11-28-session-tree-index/README.md&quot;&gt;notes du benchmark&lt;/a&gt;). Le temps d’image dans l’application en fonctionnement n’a pas encore été mesuré, cette partie reste donc un objectif.&lt;/p&gt;
+&lt;p&gt;Le même jour est arrivé le travail sur les dossiers :&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;De vrais dossiers.&lt;/strong&gt; Les dossiers vides existent par eux-mêmes. Chaque création, renommage, déplacement, dégroupement ou suppression est une seule écriture dans le fichier de sessions, avec une notification Undo (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/bb29d69&quot;&gt;bb29d69&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/9453a82&quot;&gt;9453a82&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Une suppression prudente.&lt;/strong&gt; Supprimer un dossier ouvre une fenêtre qui compte ses sessions, sous-dossiers, sessions PROD et onglets ouverts. Elle précise que les identifiants ne sont pas supprimés, et Cancel est le choix par défaut.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Le glisser-déposer&lt;/strong&gt; pour une session, un dossier ou une sélection multiple (Cmd/Ctrl-clic, Maj-clic), plus « Move to… », couper-coller, dépliage automatique au survol et Échap pour annuler (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/573219b&quot;&gt;573219b&lt;/a&gt;). Déposer un dossier dans lui-même est refusé. « Lock the session tree » dans Settings bloque tout déplacement.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Une icône par type de connexion.&lt;/strong&gt; SSH, mosh, Telnet, shell local, série, RDP, VNC, SFTP et FTP ont chacun leur glyphe, et l’infobulle dit « Telnet · not encrypted » en toutes lettres (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/964923b&quot;&gt;964923b&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;L’arbre s’utilise entièrement au clavier. Les flèches déplacent la sélection, Gauche et Droite replient et déplient, Entrée ouvre, Shift+F10 ouvre le menu de la ligne, et la saisie revient au filtre.&lt;/p&gt;
+&lt;h2 id=&quot;pas-encore-fait&quot;&gt;Pas encore fait&lt;/h2&gt;
+&lt;p&gt;Au 28 novembre 2026, les dossiers ne transmettent pas encore de réglages par défaut à leurs sessions. Le jeu d’icônes n’a pas non plus été vérifié à l’affichage pour chaque taille et chaque thème. Les deux points sont suivis dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/features.toml&quot;&gt;features.toml&lt;/a&gt; (SESS-002).&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Proxys SSH, une commande sur de nombreux hôtes et SCP pour les équipements réseau</title>
+    <id>tag:myxterm.org,2026-11-29:fr/news/ssh-proxies-run-on-many-hosts-and-scp</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/ssh-proxies-run-on-many-hosts-and-scp"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>SSH via SOCKS5, HTTP et commandes proxy, une commande sur de nombreux hôtes avec un canari d&#x27;abord, et SCP pour les équipements sans SFTP. Préversions.</summary>
+    <content type="html">&lt;p&gt;Tout ce qui suit est fusionné dans la branche principale et arrive dans la prochaine préversion, sauf mention contraire. Les nouvelles fonctions sont des premières étapes, marquées partielles.&lt;/p&gt;
+&lt;h2 id=&quot;nouveautés&quot;&gt;Nouveautés&lt;/h2&gt;
+&lt;h3 id=&quot;ssh-via-un-proxy&quot;&gt;SSH via un proxy&lt;/h3&gt;
+&lt;p&gt;Une session SSH enregistrée peut passer par un proxy SOCKS5, un proxy HTTP CONNECT ou une commande proxy, comme le gestionnaire de sessions d&#x27;un fournisseur cloud (&lt;code&gt;aws ssm start-session --target %h&lt;/code&gt;). Cela se règle dans l&#x27;éditeur de session, sous &lt;strong&gt;Network → Proxy&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/38&quot;&gt;#38&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Il fonctionne aussi devant des hôtes de rebond.&lt;/li&gt;
+&lt;li&gt;Une commande proxy est une liste d&#x27;arguments, jamais une ligne de shell.&lt;/li&gt;
+&lt;li&gt;Le mot de passe d&#x27;un proxy vient uniquement d&#x27;un identifiant de mot de passe nommé dont la liste d&#x27;hôtes comprend le proxy, et il demande le moteur SSH intégré.&lt;/li&gt;
+&lt;li&gt;Une session aux réglages de proxy invalides ne s&#x27;ouvre pas ; elle ne se rabat jamais sur une connexion directe.&lt;/li&gt;
+&lt;li&gt;Avec le moteur OpenSSH du système, les commandes proxy sont refusées sous Windows pour l&#x27;instant.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;lancer-une-commande-sur-de-nombreux-hôtes&quot;&gt;Lancer une commande sur de nombreux hôtes&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → Run command on hosts…&lt;/strong&gt; reprend les hôtes sélectionnés dans la barre latérale (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/40&quot;&gt;#40&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Preview&lt;/strong&gt; liste chaque hôte avec son environnement, son adresse, sa chaîne de rebonds et sa façon de se connecter.&lt;/li&gt;
+&lt;li&gt;Un hôte canari passe en premier ; vous lisez son résultat, puis appuyez sur Continue.&lt;/li&gt;
+&lt;li&gt;Les hôtes PROD, et ceux sans environnement, demandent chacun une coche et ont leur propre canari.&lt;/li&gt;
+&lt;li&gt;Un enregistrement d&#x27;audit est écrit avant tout envoi.&lt;/li&gt;
+&lt;li&gt;Les résultats sont regroupés par sortie identique et s&#x27;exportent en TSV ou en JSON.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Moteur intégré seulement ; pas encore de commandes sur plusieurs lignes.&lt;/p&gt;
+&lt;h3 id=&quot;scp-quand-un-équipement-n-a-pas-de-sftp&quot;&gt;SCP quand un équipement n&#x27;a pas de SFTP&lt;/h3&gt;
+&lt;p&gt;Routeurs, commutateurs et appliances refusent souvent SFTP. Le panneau Files passe maintenant en &lt;strong&gt;SCP mode&lt;/strong&gt; : saisissez un chemin, puis &lt;strong&gt;Download&lt;/strong&gt; ou &lt;strong&gt;Upload files…&lt;/strong&gt;, sur la connexion même du terminal (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/41&quot;&gt;#41&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Avec les sommes de contrôle activées, les deux sens sont vérifiés par SHA-256.&lt;/li&gt;
+&lt;li&gt;Remplacer un fichier existant demande confirmation : SCP ne peut pas écrire sous un nom temporaire.&lt;/li&gt;
+&lt;li&gt;Fichiers isolés seulement ; pas encore de dossiers.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;petits-ajouts&quot;&gt;Petits ajouts&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;tmux, vim et neovim peuvent copier dans votre presse-papiers (OSC 52), seulement juste après une saisie dans ce volet et jusqu&#x27;à 1 Mo. ⌘-clic (Ctrl-clic sous Windows et Linux) ouvre les adresses web (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/34&quot;&gt;#34&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Le moteur SSH intégré propose en premier l&#x27;échange de clés post-quantique ML-KEM (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/37&quot;&gt;#37&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Le site a une page &lt;a href=&quot;https://myxterm.org/fr/roadmap&quot;&gt;feuille de route&lt;/a&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/42&quot;&gt;#42&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;La zone Connect accepte les adresses &lt;code&gt;rdp://&lt;/code&gt; et &lt;code&gt;vnc://&lt;/code&gt; ; fermer un onglet avec un RDP actif nomme la session au lieu de « 0 live sessions » (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/32&quot;&gt;#32&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La correction du texte blanc invisible dans le thème High contrast est fusionnée (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/30&quot;&gt;#30&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Une mise à jour de bibliothèque après un avis de sécurité sur curve25519-dalek ; nos builds n&#x27;utilisaient pas le code concerné (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/36&quot;&gt;#36&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La page &lt;a href=&quot;https://myxterm.org/fr/privacy&quot;&gt;confidentialité&lt;/a&gt; mentionne désormais Cloudflare Web Analytics, qui ne dépose aucun cookie (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/35&quot;&gt;#35&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/39&quot;&gt;#39&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Préversion du copier-coller RDP (encore en relecture, pas encore fusionnée) :&lt;/strong&gt; copier plusieurs fichiers dans la session distante ne mettait que le premier dans le presse-papiers du Mac, et le Finder collait un seul fichier. Désormais tous y vont, et une écriture incomplète est signalée comme erreur. Trouvé lors d&#x27;un test réel contre Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/a0cfb84&quot;&gt;a0cfb84&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;p&gt;Les tests macOS et Windows sur GitHub sont sautés pour le moment ; ces changements n&#x27;ont passé que l&#x27;exécution Linux. Les proxys, SCP et Run on hosts n&#x27;ont pas été essayés à la main sous Windows ni sous Linux, et leurs nouveaux écrans n&#x27;ont pas été regardés dans l&#x27;application en marche. SCP n&#x27;a encore vu aucun vrai équipement réseau, et SCP via le moteur OpenSSH du système n&#x27;a pas été testé de bout en bout.&lt;/p&gt;
+&lt;p&gt;Vous avez essayé ? Dites-nous ce qui a marché dans une &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Copier-coller dans les onglets RDP, et des paquets Linux pour plus de systèmes</title>
+    <id>tag:myxterm.org,2026-11-29:fr/news/rdp-clipboard-and-linux-packages</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages"/>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>Texte et fichiers passent dans les deux sens entre votre ordinateur et un onglet RDP. Plus des corrections pour les paquets Linux et le thème High contrast.</summary>
+    <content type="html">&lt;p&gt;Ce travail est en relecture et en test ; il arrivera dans la prochaine préversion une fois les relectures terminées. D&#x27;abord les nouveautés, ensuite les corrections.&lt;/p&gt;
+&lt;h2 id=&quot;nouveautés&quot;&gt;Nouveautés&lt;/h2&gt;
+&lt;h3 id=&quot;copier-coller-du-texte-dans-les-onglets-rdp&quot;&gt;Copier-coller du texte dans les onglets RDP&lt;/h3&gt;
+&lt;p&gt;Le texte passe maintenant dans les deux sens entre votre ordinateur et la session distante (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/501154b&quot;&gt;501154b&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Copiez sur votre Mac ou PC, cliquez dans le bureau distant et collez. Sous macOS, &lt;strong&gt;⌘C, ⌘X et ⌘V&lt;/strong&gt; fonctionnent aussi dans la session distante ; ils sont envoyés comme Ctrl+C/X/V, comme le fait le client Mac de Microsoft.&lt;/li&gt;
+&lt;li&gt;Copiez dans la session distante et collez sur votre ordinateur.&lt;/li&gt;
+&lt;li&gt;Votre texte ne part que lorsque le distant le demande pendant que cet onglet a votre clavier ; jusqu&#x27;à 1 Mo, jamais tronqué.&lt;/li&gt;
+&lt;li&gt;Un distant qui copie quelque chose de lui-même ne peut pas remplacer votre presse-papiers : le texte n&#x27;y arrive que juste après votre travail dans l&#x27;onglet. Sinon, &lt;strong&gt;Copy remote text&lt;/strong&gt; apparaît dans la bande de l&#x27;onglet.&lt;/li&gt;
+&lt;li&gt;Sur les hôtes de production (PROD), votre texte ne part qu&#x27;au collage, et coller plusieurs lignes demande un second appui.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vérifié à la main avec Windows Server 2022.&lt;/p&gt;
+&lt;h3 id=&quot;copier-des-fichiers-vers-et-depuis-les-onglets-rdp&quot;&gt;Copier des fichiers vers et depuis les onglets RDP&lt;/h3&gt;
+&lt;p&gt;Les fichiers fonctionnent aussi, dans les deux sens (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e3b3dd9&quot;&gt;e3b3dd9&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Depuis votre ordinateur :&lt;/strong&gt; copiez des fichiers dans le Finder ou l&#x27;Explorateur et appuyez sur ⌘V ou Ctrl+V dans un dossier distant. Vous pouvez aussi déposer des fichiers sur le bureau distant ou utiliser &lt;strong&gt;Send files…&lt;/strong&gt;. Quand vous quittez l&#x27;onglet, les fichiers sont retirés du presse-papiers distant.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Depuis le distant :&lt;/strong&gt; copiez-y des fichiers ; les petites copies (jusqu&#x27;à 256 Mo et 200 fichiers) arrivent dans votre presse-papiers, prêtes à coller dans le Finder ou l&#x27;Explorateur. Les plus grosses attendent &lt;strong&gt;Copy to clipboard&lt;/strong&gt; ou &lt;strong&gt;Save remote files…&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;Rien n&#x27;est jamais écrasé : un fichier qui existe déjà reçoit un nouveau nom, comme « report (1).pdf ». Les noms dangereux sont ignorés et listés. Les fichiers enregistrés sont marqués comme téléchargés, comme le ferait un navigateur.&lt;/li&gt;
+&lt;li&gt;Pas pour les hôtes PROD. Les dossiers ne sont pas encore copiés.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vérifié avec Windows Server 2022 : deux fichiers dans chaque sens sont arrivés octet pour octet.&lt;/p&gt;
+&lt;h3 id=&quot;rdp-dans-un-onglet-depuis-les-paquets-linux&quot;&gt;RDP dans un onglet depuis les paquets Linux&lt;/h3&gt;
+&lt;p&gt;Les paquets &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt; et AppImage incluent désormais l&#x27;assistant RDP, donc RDP dans un onglet fonctionne dès l&#x27;installation (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/65b0e65&quot;&gt;65b0e65&lt;/a&gt;). Sur un ordinateur sans client RDP à lui (ni Remmina ni FreeRDP), les sessions RDP s&#x27;ouvrent dans un onglet MyXterm au lieu d&#x27;afficher une erreur (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/1a71b27&quot;&gt;1a71b27&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Paquets Linux sur des systèmes plus anciens.&lt;/strong&gt; Le &lt;code&gt;.rpm&lt;/code&gt; ne s&#x27;installait pas sur Rocky Linux 9, car le programme demandait une bibliothèque C plus récente que celle de RHEL 9, Debian 12 ou Ubuntu 22.04. Il est maintenant compilé pour ces systèmes et les suivants, et la compilation le vérifie (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/388e297&quot;&gt;388e297&lt;/a&gt;). Vérifié sur Rocky Linux 9.9 : il s&#x27;installe et démarre.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;L&#x27;archive Linux portable sur un bureau Ubuntu tout neuf.&lt;/strong&gt; Le &lt;code&gt;.tar.gz&lt;/code&gt; ne démarrait pas, car il manque deux petites bibliothèques de clavier dans une installation Ubuntu normale. L&#x27;archive et l&#x27;AppImage les embarquent désormais (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/e2d7a8a&quot;&gt;e2d7a8a&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Texte blanc dans le thème High contrast.&lt;/strong&gt; Le texte du terminal en blanc pur était dessiné en noir sur noir, si bien que les commandes et presque toute la sortie disparaissaient. Trouvé sous Linux ; tous les systèmes étaient touchés (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/c1e37f6&quot;&gt;c1e37f6&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deux corrections du presse-papiers trouvées pendant les tests :&lt;/strong&gt; une note « files on the remote clipboard » restée périmée, et Save qui interrompait une copie vers le presse-papiers encore en cours (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/0ee3695&quot;&gt;0ee3695&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/caf639c&quot;&gt;caf639c&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;p&gt;Copier des fichiers depuis une session Windows et les coller dans le Finder, copier-coller avec des serveurs xrdp et GNOME, enregistrer sur des clés USB en FAT ou exFAT, et les très grosses copies.&lt;/p&gt;
+&lt;p&gt;Vous avez essayé ? Dites-nous ce qui a marché dans une &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>RDP dans un onglet : la première version expérimentale</title>
     <id>tag:myxterm.org,2026-11-28:fr/news/rdp-in-a-tab</id>

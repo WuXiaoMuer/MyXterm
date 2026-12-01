@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>SSH, serial and Telnet for network engineers | MyXterm</title>
+  <meta name="description" content="Console settings, USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs and SCP for routers, switches and firewalls.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/guides/network-engineer-ssh-serial-telnet">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="SSH, serial and Telnet for network engineers | MyXterm">
+  <meta property="og:description" content="Console settings, USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs and SCP for routers, switches and firewalls.">
+  <meta property="og:url" content="https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSH, serial and Telnet for network engineers | MyXterm">
+  <meta name="twitter:description" content="Console settings, USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs and SCP for routers, switches and firewalls.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Guides", "item": "https://myxterm.org/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "SSH, serial and Telnet for network engineers", "item": "https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "SSH, serial and Telnet for network engineers: a working setup", "description": "Console settings, USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs and SCP for routers, switches and firewalls.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet", "image": "https://myxterm.org/assets/crops/highlight-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What terminal settings do I use for a Cisco console port?", "acceptedAnswer": {"@type": "Answer", "text": "9600 bps, 8 data bits, no parity, 1 stop bit and no flow control, often written 9600 8N1. That is what Cisco's troubleshooting note recommends for router consoles."}}, {"@type": "Question", "name": "Why does SSH say no matching key exchange method found?", "acceptedAnswer": {"@type": "Answer", "text": "The device only offers algorithms that your OpenSSH no longer enables by default. Add the old algorithm for that host only, for example KexAlgorithms +diffie-hellman-group1-sha1 in a Host block, never under Host *."}}, {"@type": "Question", "name": "How do I run the same command on many switches safely?", "acceptedAnswer": {"@type": "Answer", "text": "Freeze the list of targets, run on one canary device first, read its output, then continue in small waves and stop on any error or unexpected output. For changes that could cut you off, use a confirmed commit or a scheduled reload."}}, {"@type": "Question", "name": "How do I copy a file to a switch that has no SFTP?", "acceptedAnswer": {"@type": "Answer", "text": "Use SCP if the device supports it. With OpenSSH 9.0 or later, add -O so scp uses the legacy protocol. TFTP and ZMODEM are other options. Compare a checksum after the transfer."}}, {"@type": "Question", "name": "Is Telnet safe to use?", "acceptedAnswer": {"@type": "Answer", "text": "Telnet sends everything, passwords included, in clear text. Use it only on an isolated management network or a local lab, ideally through a jump host on that network, and never with a password you use elsewhere."}}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/" aria-current="true">Docs</a></li>
+          <li><a href="/articles/">Articles</a></li>
+          <li><a href="/alternatives">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/docs/guides/network-engineer-ssh-serial-telnet" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/guides/network-engineer-ssh-serial-telnet" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/guides/network-engineer-ssh-serial-telnet" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/guides/network-engineer-ssh-serial-telnet" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/guides/network-engineer-ssh-serial-telnet" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/guides/network-engineer-ssh-serial-telnet" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/">Home</a> / <a href="/docs/">Docs</a> / <a href="/docs/guides/">Guides</a> / SSH, serial and Telnet for network engineers</p>
+      <article class="doc guide">
+      <h1>SSH, serial and Telnet for network engineers: a working setup</h1>
+      <p class="guide-meta">By Pavel Stegnii · Published <time datetime="2026-12-01">2026-12-01</time> · <a href="/docs/guides/">All guides</a></p>
+      <div class="tldr">
+        <p><strong>Short answer.</strong> Network gear needs more from a terminal than servers do: a serial console with a real BREAK, Telnet for console servers and old boxes, legacy SSH algorithms switched on per device (never globally), a way to run one command on many devices that starts with a single canary, session logs that are on before you need them, and SCP when the device refuses SFTP.</p>
+      </div>
+
+      <p>A sysadmin's SSH client assumes a Linux box on the other end: a shell, SFTP, a modern OpenSSH. Network devices break each of those assumptions. The switch you're rescuing has no IP address yet. The firewall in the branch office speaks an SSH dialect from 2012. The router accepts SCP but answers SFTP with "subsystem request failed". And the change you're about to make can cut off the very session you're typing it into.</p>
+      <p>This guide walks through the setup that works for that kind of day, with the commands and settings you'll actually type.</p>
+
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#serial">Serial consoles</a></li><li><a href="#telnet">Telnet</a></li><li><a href="#legacy">Old SSH</a></li><li><a href="#pagers">Pagers</a></li><li><a href="#bulk">One command, many devices</a></li><li><a href="#logs">Session logs</a></li><li><a href="#files">Moving files</a></li><li><a href="#x11">X11</a></li><li><a href="#checklist">Checklist</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+
+      <h2 id="serial">Serial consoles: the cable for when nothing else works</h2>
+      <p>The console port is how you configure a box out of the box, recover a password, and watch it boot after a bad upgrade. Cisco's own troubleshooting note gives the settings that fit most gear: 9600 bps, 8 data bits, no parity, 1 stop bit, no flow control <a class="src" href="#s-cisco">[1]</a>. People shorten that to "9600 8N1". If you get garbage, try 115200 next; some platforms ship with it, and someone may have changed the speed.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg5-title dg5-desc" viewBox="0 0 720 270" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg5-title">Two ways to reach a console port</title>
+          <desc id="dg5-desc">Direct: laptop, USB-to-serial adapter, rollover cable, device console port. Remote: laptop connects over SSH or Telnet to a console server, which has serial lines to many devices.</desc>
+          <defs><marker id="dg5-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <text class="dg-head" x="20" y="28">Direct</text>
+          <rect class="dg-box" x="20" y="40" width="150" height="60" rx="8"/><text x="95" y="75" text-anchor="middle">Laptop</text>
+          <rect class="dg-box" x="210" y="40" width="150" height="60" rx="8"/><text x="285" y="66" text-anchor="middle">USB-serial</text><text class="dg-small" x="285" y="86" text-anchor="middle">adapter</text>
+          <rect class="dg-box" x="400" y="40" width="130" height="60" rx="8"/><text x="465" y="66" text-anchor="middle">Rollover</text><text class="dg-small" x="465" y="86" text-anchor="middle">cable</text>
+          <rect class="dg-accent" x="570" y="40" width="130" height="60" rx="8"/><text x="635" y="66" text-anchor="middle">Console</text><text class="dg-small" x="635" y="86" text-anchor="middle">port</text>
+          <line class="dg-line" x1="170" y1="70" x2="206" y2="70" marker-end="url(#dg5-ah)"/>
+          <line class="dg-line" x1="360" y1="70" x2="396" y2="70" marker-end="url(#dg5-ah)"/>
+          <line class="dg-line" x1="530" y1="70" x2="566" y2="70" marker-end="url(#dg5-ah)"/>
+          <text class="dg-head" x="20" y="146">Remote</text>
+          <rect class="dg-box" x="20" y="158" width="150" height="60" rx="8"/><text x="95" y="193" text-anchor="middle">Laptop</text>
+          <rect class="dg-box" x="290" y="158" width="170" height="60" rx="8"/><text x="375" y="184" text-anchor="middle">Console server</text><text class="dg-small" x="375" y="204" text-anchor="middle">one TCP port per line</text>
+          <line class="dg-line" x1="170" y1="188" x2="286" y2="188" marker-end="url(#dg5-ah)"/>
+          <text class="dg-small" x="230" y="176" text-anchor="middle">SSH or Telnet</text>
+          <rect class="dg-accent" x="520" y="140" width="180" height="30" rx="6"/><text class="dg-small" x="610" y="160" text-anchor="middle">core-sw-01 console</text>
+          <rect class="dg-accent" x="520" y="176" width="180" height="30" rx="6"/><text class="dg-small" x="610" y="196" text-anchor="middle">fw-edge-01 console</text>
+          <rect class="dg-accent" x="520" y="212" width="180" height="30" rx="6"/><text class="dg-small" x="610" y="232" text-anchor="middle">rtr-wan-01 console</text>
+          <line class="dg-line" x1="460" y1="180" x2="516" y2="155" marker-end="url(#dg5-ah)"/>
+          <line class="dg-line" x1="460" y1="188" x2="516" y2="191" marker-end="url(#dg5-ah)"/>
+          <line class="dg-line" x1="460" y1="196" x2="516" y2="227" marker-end="url(#dg5-ah)"/>
+        </svg>
+        <figcaption>Directly with a USB adapter, or remotely through a console server that maps each serial line to a network port.</figcaption>
+      </figure>
+      <p>The adapter is where most of the lost time goes:</p>
+      <ul>
+        <li><strong>macOS:</strong> use the <code>/dev/cu.usbserial-…</code> device, not <code>/dev/tty.usbserial-…</code>. The <code>tty.</code> one waits for a carrier signal that a console port never sends, so the session just hangs.</li>
+        <li><strong>Linux:</strong> the adapter is usually <code>/dev/ttyUSB0</code>, or <code>/dev/ttyACM0</code> for USB consoles built into the device. "Permission denied" means your user isn't in the group that owns it: <code>dialout</code> on Debian and Ubuntu, <code>uucp</code> on Arch. Add yourself, then log out and back in.</li>
+        <li><strong>Windows:</strong> it's a COM port, and the number changes when you plug into another USB port. Check Device Manager before blaming the cable.</li>
+      </ul>
+      <p>BREAK matters more than it looks. On many routers a BREAK during boot drops you into the ROM monitor, which is where password recovery starts. A terminal that can't send a proper BREAK (a line condition, not a character) leaves you with a box you can't get into.</p>
+
+      <h2 id="telnet">Telnet still exists, so contain it</h2>
+      <p>You'll meet Telnet on console servers, on lab emulators, and on equipment older than some of your colleagues. It sends everything, passwords included, in clear text. That's acceptable on an isolated management network or a lab on your own machine. It isn't acceptable across an office LAN.</p>
+      <p>Practical rules: reach Telnet-only devices through a jump host on the management network rather than directly; make the tab say "not encrypted" so nobody mistakes it for SSH; and never reuse a password on a Telnet device that you also use anywhere encrypted.</p>
+
+      <h2 id="legacy">Old SSH on old gear</h2>
+      <p>Modern OpenSSH turns off algorithms that old devices still need. Since OpenSSH 8.8 (26 September 2021), RSA signatures with SHA-1 (<code>ssh-rsa</code>) are disabled by default <a class="src" href="#s-ssh88">[2]</a>, and older key exchanges were dropped before that. The result is a refusal before you ever see a login prompt:</p>
+      <pre><code>Unable to negotiate with 192.0.2.50 port 22: no matching key exchange method found.
+Their offer: diffie-hellman-group1-sha1</code></pre>
+      <p>The fix is to add the old algorithm for that host only. The <code>+</code> appends it to the default list instead of replacing the list, so modern algorithms are still preferred <a class="src" href="#s-legacy">[3]</a>:</p>
+      <pre><code>Host branch-fw-01
+    HostName 192.0.2.50
+    KexAlgorithms +diffie-hellman-group1-sha1
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa</code></pre>
+      <p>Don't put that under <code>Host *</code>. You'd be weakening every connection to fix one device. OpenSSH itself calls group1 weak and says re-enabling these is a stopgap until the device is upgraded <a class="src" href="#s-legacy">[3]</a>. Keep a list of the devices that need it; it's also your upgrade list.</p>
+
+      <h2 id="pagers">Turn off the pager before you capture anything</h2>
+      <p>Network CLIs page long output with <code>--More--</code>, which breaks copying, logging and scripts. Turn it off for the session: <code>terminal length 0</code> on Cisco IOS and similar, <code>set cli screen-length 0</code> on Junos, or pipe a single command through <code>| no-more</code> on Junos. If your terminal can send a command after login, put the pager command there.</p>
+
+      <h2 id="bulk">One command on many devices: canary first</h2>
+      <p>Sooner or later you need to check or change the same thing on forty switches. There are two very different tools for that, and mixing them up is how outages start.</p>
+      <ul>
+        <li><strong>Broadcast typing</strong> sends your keystrokes to several open sessions at once. It's handy for interactive work on two or three similar boxes. It's dangerous for changes: you don't see the forty outputs, and a typo goes everywhere at once.</li>
+        <li><strong>Run on N hosts</strong> sends one command to a list and collects the results per device. This is what you want for changes, as long as it starts small.</li>
+      </ul>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg6-title dg6-desc" viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg6-title">A canary-first run on many devices</title>
+          <desc id="dg6-desc">Preview the target list, run on one canary device, read its result, then continue in waves to a few devices and then the rest. Unexpected output at any step stops the run.</desc>
+          <defs><marker id="dg6-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="20" y="40" width="140" height="80" rx="8"/><text class="dg-head" x="90" y="74" text-anchor="middle">Preview</text><text class="dg-small" x="90" y="98" text-anchor="middle">40 targets, frozen</text>
+          <rect class="dg-accent" x="200" y="40" width="140" height="80" rx="8"/><text class="dg-head" x="270" y="74" text-anchor="middle">Canary</text><text class="dg-small" x="270" y="98" text-anchor="middle">1 device</text>
+          <rect class="dg-box" x="380" y="40" width="140" height="80" rx="8"/><text class="dg-head" x="450" y="74" text-anchor="middle">Wave 2</text><text class="dg-small" x="450" y="98" text-anchor="middle">4 devices</text>
+          <rect class="dg-box" x="560" y="40" width="140" height="80" rx="8"/><text class="dg-head" x="630" y="74" text-anchor="middle">Wave 3</text><text class="dg-small" x="630" y="98" text-anchor="middle">the other 35</text>
+          <line class="dg-line" x1="160" y1="80" x2="196" y2="80" marker-end="url(#dg6-ah)"/>
+          <line class="dg-line" x1="340" y1="80" x2="376" y2="80" marker-end="url(#dg6-ah)"/>
+          <line class="dg-line" x1="520" y1="80" x2="556" y2="80" marker-end="url(#dg6-ah)"/>
+          <text class="dg-ok-text" x="360" y="28" text-anchor="middle">You read the result, then press Continue</text>
+          <line class="dg-warn" x1="270" y1="120" x2="270" y2="186"/>
+          <line class="dg-warn" x1="450" y1="120" x2="450" y2="186"/>
+          <line class="dg-warn" x1="630" y1="120" x2="630" y2="186"/>
+          <rect class="dg-prod" x="200" y="186" width="500" height="44" rx="8"/>
+          <text class="dg-prod-text" x="450" y="214" text-anchor="middle">Error, timeout or unexpected output: stop</text>
+        </svg>
+        <figcaption>Run on one device, look at it, then widen. The same idea as a canary release, applied to a CLI change.</figcaption>
+      </figure>
+      <p>Freeze the target list before you start, so an edit to the inventory halfway through doesn't change who gets the command. Look at the canary's output yourself, not just its exit status; on network gear, a command that "succeeded" can still print <code>% Invalid input</code>. Group the results by identical output, so the three devices that answered differently stand out from the thirty-seven that agree.</p>
+      <p>For changes that might cut you off, give the device a way back. On Junos, <code>commit confirmed 10</code> rolls the change back after 10 minutes unless you confirm it <a class="src" href="#s-junos">[4]</a>. On Cisco IOS the old habit is <code>reload in 10</code> before the change and <code>reload cancel</code> after it. If you script this instead, Ansible's <code>serial</code> takes a list of batch sizes, such as <code>1</code>, then <code>"10%"</code>, then <code>"100%"</code> <a class="src" href="#s-ansible">[5]</a>.</p>
+
+      <h2 id="logs">Session logs: on before you need them</h2>
+      <p>Change tickets ask what you did and what the device said. Memory isn't evidence. Log every session to a file, named so you can find it later, for example <code>2026-12-01_ams1-fw-prod-01.log</code>, with a timestamp on each line. Two things go wrong with logging: the log silently stops when the disk fills, and passwords typed at a prompt end up in the file. A logging feature should fail loudly in the first case, and only record what the device sent in the second.</p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/terminal-highlight-dark.png" aria-label="View full window: terminal log with link-down, error and timeout lines highlighted."><img src="/assets/crops/highlight-detail.png" width="760" height="250" loading="lazy" decoding="async" alt="Terminal output with highlighted lines: an interface changed state to down in red, a neighbour session established in green, a hold timer expired warning in amber, and timed out errors."></a><figcaption>Keyword highlighting in MyXterm: errors, state changes and warnings stand out in a scrolling log. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
+
+      <h2 id="files">Getting files on and off the box</h2>
+      <p>Upgrading firmware or pulling a config means moving files, and network devices are picky about how.</p>
+      <div class="table-wrap" role="region" aria-label="File transfer methods for network devices" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Method</th><th scope="col">When it fits</th><th scope="col">Watch out for</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">SFTP</th><td data-label="When">Servers, many firewalls and newer devices</td><td data-label="Watch out">Plenty of switches and routers don't run an SFTP subsystem at all.</td></tr>
+            <tr><th scope="row">SCP</th><td data-label="When">Devices with SSH but no SFTP</td><td data-label="Watch out">Since OpenSSH 9.0 (8 April 2022), <code>scp</code> uses the SFTP protocol by default; add <code>-O</code> for the legacy protocol these devices expect <a class="src" href="#s-ssh90">[6]</a>.</td></tr>
+            <tr><th scope="row">TFTP</th><td data-label="When">The device pulls from a server, for example <code>copy running-config tftp:</code></td><td data-label="Watch out">No authentication and no encryption. Run the server only for the transfer, on the management network.</td></tr>
+            <tr><th scope="row">ZMODEM</th><td data-label="When">A file over the session you already have, including a serial console</td><td data-label="Watch out">Slow on a 9600 bps console; your terminal must support it.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Whatever the method, compare a checksum after the transfer. Many platforms can print one, for example Cisco's <code>verify /md5 flash:</code> followed by the file name. A firmware image that's a few bytes short is a bad way to find out the link dropped.</p>
+
+      <h2 id="x11">X11, briefly</h2>
+      <p>Sometimes the tool you need is graphical and lives on a jump box: a capture viewer, a vendor's old management GUI. SSH can forward X11 for that. Prefer untrusted forwarding (<code>ssh -X</code>), which limits what the remote program can do to your display, over trusted (<code>ssh -Y</code>). On macOS you need XQuartz; on Windows, an X server such as VcXsrv or WSLg.</p>
+
+      <h2 id="checklist">Checklist, and where MyXterm stands</h2>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. <strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> Its serial support has been tested on a virtual port pair, not yet on real USB hardware, and SCP has not met a real network device yet.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Network engineer checklist and MyXterm status" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Task</th><th scope="col">What you need from the tool</th><th scope="col">MyXterm today</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Console access</th><td data-label="Need">Serial with line settings, BREAK, vendor presets</td><td data-label="MyXterm">Serial with BREAK and Cisco, Juniper, Arista and FortiGate presets <span class="st st-partial">partial</span> <span class="id">SER-001</span></td></tr>
+            <tr><th scope="row">Old and lab gear</th><td data-label="Need">Telnet, clearly marked as unencrypted</td><td data-label="MyXterm">Telnet with a "TELNET · unencrypted" identity strip <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>; Telnet through a jump host <span class="st st-planned">planned</span> <span class="id">TUN-101</span></td></tr>
+            <tr><th scope="row">Old SSH</th><td data-label="Need">Legacy algorithms per host, never silently</td><td data-label="MyXterm">Per-session algorithm order <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; per-host legacy opt-in <span class="st st-planned">planned</span> <span class="id">SSH-015</span></td></tr>
+            <tr><th scope="row">Bulk commands</th><td data-label="Need">Preview, canary, per-device results</td><td data-label="MyXterm">Run command on hosts with a canary and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; broadcast input across split panes <span class="st st-partial">partial</span> <span class="id">AUTO-003</span></td></tr>
+            <tr><th scope="row">Evidence</th><td data-label="Need">Logs with timestamps and name templates; loud failure</td><td data-label="MyXterm">Session logging <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; keyword highlighting <span class="st st-partial">partial</span> <span class="id">TERM-015</span></td></tr>
+            <tr><th scope="row">Files</th><td data-label="Need">SFTP, SCP fallback, ZMODEM</td><td data-label="MyXterm">SFTP on the tab's connection <span class="st st-partial">partial</span> <span class="id">SFTP-003</span>; SCP mode for devices without SFTP <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>; ZMODEM <span class="st st-partial">partial</span> <span class="id">XFER-101</span></td></tr>
+            <tr><th scope="row">Login steps</th><td data-label="Need">Send the pager command after login</td><td data-label="MyXterm">Login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span></td></tr>
+            <tr><th scope="row">GUI tools</th><td data-label="Need">X11 forwarding, untrusted by default</td><td data-label="MyXterm">X11 forwarding <span class="st st-partial">partial</span> <span class="id">SSH-018</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>If you're still choosing a tool, start with <a href="/articles/what-is-a-connection-manager">what a connection manager is</a> and how to <a href="/docs/guides/manage-many-ssh-sessions">organise a large inventory</a>. The <a href="/securecrt-alternative">SecureCRT alternative</a> page compares MyXterm with the tool many network teams use today.</p>
+
+      <h2 id="faq">FAQ</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-network-1">
+        <h3 id="faq-network-1">What terminal settings do I use for a Cisco console port?</h3>
+        <p>9600 bps, 8 data bits, no parity, 1 stop bit and no flow control, often written 9600 8N1. That is what Cisco's troubleshooting note recommends for router consoles.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-network-2">
+        <h3 id="faq-network-2">Why does SSH say no matching key exchange method found?</h3>
+        <p>The device only offers algorithms that your OpenSSH no longer enables by default. Add the old algorithm for that host only, for example KexAlgorithms +diffie-hellman-group1-sha1 in a Host block, never under Host *.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-network-3">
+        <h3 id="faq-network-3">How do I run the same command on many switches safely?</h3>
+        <p>Freeze the list of targets, run on one canary device first, read its output, then continue in small waves and stop on any error or unexpected output. For changes that could cut you off, use a confirmed commit or a scheduled reload.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-network-4">
+        <h3 id="faq-network-4">How do I copy a file to a switch that has no SFTP?</h3>
+        <p>Use SCP if the device supports it. With OpenSSH 9.0 or later, add -O so scp uses the legacy protocol. TFTP and ZMODEM are other options. Compare a checksum after the transfer.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-network-5">
+        <h3 id="faq-network-5">Is Telnet safe to use?</h3>
+        <p>Telnet sends everything, passwords included, in clear text. Use it only on an isolated management network or a local lab, ideally through a jump host on that network, and never with a password you use elsewhere.</p>
+      </section>
+      <h2 id="sources">Sources</h2>
+      <p data-i18n="fact" class="small muted">All read on 1 December 2026. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-cisco">Cisco, Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections: <a href="https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html">cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html</a></li>
+        <li id="s-ssh88">OpenSSH 8.8 release notes: <a href="https://www.openssh.org/txt/release-8.8">openssh.org/txt/release-8.8</a></li>
+        <li id="s-legacy">OpenSSH, Using OpenSSH with legacy SSH implementations: <a href="https://www.openssh.org/legacy.html">openssh.org/legacy.html</a></li>
+        <li id="s-junos">Junos <code>commit</code> command reference (confirmed commit): <a href="https://www.juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html">juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html</a></li>
+        <li id="s-ansible">Ansible, Controlling playbook execution (serial batches): <a href="https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html">docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html</a></li>
+        <li id="s-ssh90">OpenSSH 9.0 release notes (scp uses SFTP): <a href="https://www.openssh.org/txt/release-9.0">openssh.org/txt/release-9.0</a></li>
+      </ol>
+      <p class="updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/alternatives">Compare</a></li>
+            <li><a href="/mobaxterm-alternative">MobaXterm alternative</a></li>
+            <li><a href="/docs/guides/">Guides</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/docs/guides/network-engineer-ssh-serial-telnet" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/docs/guides/network-engineer-ssh-serial-telnet" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/guides/network-engineer-ssh-serial-telnet" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/guides/network-engineer-ssh-serial-telnet" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/guides/network-engineer-ssh-serial-telnet" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/guides/network-engineer-ssh-serial-telnet" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/guides/network-engineer-ssh-serial-telnet" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>Cisco, Juniper, Junos, Arista, FortiGate, Ansible and SecureCRT are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility.</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
+    </div>
+  </footer>
+</body>
+</html>

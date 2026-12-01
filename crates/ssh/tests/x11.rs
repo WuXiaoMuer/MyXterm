@@ -1,0 +1,667 @@
+//! X11 forwarding (SSH-018) against the in-process russh server and a fake local X server on a Unix socket
+//! (X11_R1 Q7): the request, the cookie swap, default-deny for every server-opened channel, grant lifetime, churn.
+#![cfg(unix)]
+
+mod support;
+
+use myxterm_ssh::x11::setup::{NAME, client_packet};
+use myxterm_ssh::x11::{Os, X11Forwarding, X11Mode, X11Outcome, XDisplay};
+use myxterm_ssh::{
+    AgentSource, ChannelEvent, ConnectConfig, Connection, HopConfig, KnownHosts, Pty, connect,
+};
+use russh::MethodKind;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use support::*;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+const PW: &str = "pw-x11";
+const REAL: [u8; 16] = [0x5a; 16];
+
+fn server(refuse: bool) -> TestServer {
+    TestServer::start(
+        7,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some(PW.into()),
+            x11_refuse: refuse,
+            ..Default::default()
+        },
+    )
+}
+
+async fn connected(s: &TestServer, dir: &Path) -> Connection {
+    let kh = dir.join("known_hosts");
+    KnownHosts::add(&kh, "127.0.0.1", s.port(), &s.host_key, false).unwrap();
+    let mut c = ConnectConfig::new(HopConfig::new("127.0.0.1", s.port(), "tester"), vec![kh]);
+    c.agent = AgentSource::Disabled;
+    c.timeout = Duration::from_secs(5);
+    let broker = ScriptBroker::new(vec![password(PW)]);
+    connect(c, broker).await.expect("connect")
+}
+
+/// A fake X server: records each connection's 48-byte setup packet, answers "X-OK", then echoes until EOF.
+struct FakeX {
+    display: XDisplay,
+    setups: Arc<Mutex<Vec<Vec<u8>>>>,
+    closed: Arc<std::sync::atomic::AtomicUsize>,
+    _task: tokio::task::JoinHandle<()>,
+}
+
+fn fake_x(dir: &Path) -> FakeX {
+    // The `/path:n` DISPLAY form: the socket is `<dir>/x:0` (like XQuartz's launchd socket).
+    let sock: PathBuf = dir.join("x:0");
+    let listener = tokio::net::UnixListener::bind(&sock).unwrap();
+    let display = XDisplay::parse(sock.to_str().unwrap(), Os::current()).unwrap();
+    let setups: Arc<Mutex<Vec<Vec<u8>>>> = Arc::default();
+    let closed: Arc<std::sync::atomic::AtomicUsize> = Arc::default();
+    let (s2, c2) = (setups.clone(), closed.clone());
+    let task = tokio::spawn(async move {
+        loop {
+            let Ok((mut c, _)) = listener.accept().await else {
+                break;
+            };
+            let (s3, c3) = (s2.clone(), c2.clone());
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 48];
+                let n = c.read_exact(&mut buf).await.map(|_| 48).unwrap_or(0);
+                buf.truncate(n);
+                s3.lock().unwrap().push(buf);
+                let _ = c.write_all(b"X-OK").await;
+                let mut rest = [0u8; 1024];
+                loop {
+                    match c.read(&mut rest).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            if c.write_all(&rest[..n]).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                }
+                c3.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+    });
+    FakeX {
+        display,
+        setups,
+        closed,
+        _task: task,
+    }
+}
+
+fn xauthority(dir: &Path) -> PathBuf {
+    // One FamilyWild entry, any display: the cookie the local X server expects.
+    let mut v = Vec::new();
+    v.extend_from_slice(&65535u16.to_be_bytes());
+    for f in [&b""[..], b"", NAME, &REAL] {
+        v.extend_from_slice(&(f.len() as u16).to_be_bytes());
+        v.extend_from_slice(f);
+    }
+    let p = dir.join("Xauthority");
+    std::fs::write(&p, v).unwrap();
+    p
+}
+
+fn trusted(x: &FakeX, dir: &Path) -> X11Forwarding {
+    let mut f = X11Forwarding::new(X11Mode::Trusted, x.display.clone());
+    f.xauthority = Some(xauthority(dir));
+    f
+}
+
+fn fake_cookie(s: &TestServer) -> [u8; 16] {
+    let ev = s
+        .events()
+        .into_iter()
+        .find(|e| e.starts_with("x11-req:"))
+        .expect("x11-req sent");
+    let parts: Vec<&str> = ev.split(':').collect();
+    assert_eq!(parts[1], "false", "never single-connection");
+    assert_eq!(parts[2], "MIT-MAGIC-COOKIE-1");
+    assert_eq!(parts[4], "0", "screen");
+    let hex = parts[3];
+    assert_eq!(hex.len(), 32);
+    let mut out = [0u8; 16];
+    for i in 0..16 {
+        out[i] = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap();
+    }
+    out
+}
+
+fn handle(s: &TestServer) -> russh::server::Handle {
+    s.handles
+        .lock()
+        .unwrap()
+        .last()
+        .cloned()
+        .expect("a session was opened")
+}
+
+async fn open_x11(s: &TestServer) -> Result<russh::Channel<russh::server::Msg>, russh::Error> {
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        handle(s).channel_open_x11("127.0.0.1", 40000),
+    )
+    .await
+    .expect("open answered")
+}
+
+async fn echo_works(shell: &mut myxterm_ssh::Shell) {
+    shell.write(b"still-here").await.unwrap();
+    let mut got = Vec::new();
+    while !got.windows(10).any(|w| w == b"still-here") {
+        match tokio::time::timeout(Duration::from_secs(5), shell.recv())
+            .await
+            .expect("echo")
+        {
+            Some(ChannelEvent::Data(d)) => got.extend_from_slice(&d),
+            Some(_) => {}
+            None => panic!("shell closed"),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn trusted_forward_swaps_in_the_real_cookie() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            outcome,
+            X11Outcome::Active {
+                mode: X11Mode::Trusted,
+                cookie: true,
+                lifetime: None,
+                remote_display: false,
+                ..
+            }
+        ),
+        "{outcome:?}"
+    );
+    let fake = fake_cookie(&s);
+    assert_ne!(fake, REAL);
+    // The request came between the PTY and the shell.
+    let ev = s.events();
+    let pos = |p: &str| ev.iter().position(|e| e.starts_with(p)).unwrap();
+    assert!(
+        pos("pty:") < pos("x11-req:") && pos("x11-req:") < pos("shell"),
+        "{ev:?}"
+    );
+
+    for order in *b"lB" {
+        let ch = open_x11(&s).await.expect("x11 channel accepted");
+        let mut st = ch.into_stream();
+        st.write_all(&client_packet(order, NAME, &fake))
+            .await
+            .unwrap();
+        let mut ok = [0u8; 4];
+        tokio::time::timeout(Duration::from_secs(5), st.read_exact(&mut ok))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&ok, b"X-OK");
+        st.write_all(b"ping").await.unwrap();
+        let mut back = [0u8; 4];
+        tokio::time::timeout(Duration::from_secs(5), st.read_exact(&mut back))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&back, b"ping");
+        let last = x.setups.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(
+            last,
+            client_packet(order, NAME, &REAL),
+            "the X server sees the real cookie only"
+        );
+    }
+    echo_works(&mut shell).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn wrong_cookie_never_reaches_the_x_server() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    let mut wrong = fake;
+    wrong[0] ^= 0xff;
+    let bad: Vec<Vec<u8>> = vec![
+        client_packet(b'l', NAME, &wrong),
+        client_packet(b'l', NAME, &REAL),
+        client_packet(b'l', b"XDM-AUTHORIZATION-1", &fake),
+        client_packet(b'l', b"", b""),
+        b"GET / HTTP/1.1\r\n\r\n.........................".to_vec(),
+    ];
+    for pkt in bad {
+        let ch = open_x11(&s).await.expect("accepted, then checked");
+        let mut st = ch.into_stream();
+        let _ = st.write_all(&pkt).await;
+        let mut buf = [0u8; 8];
+        let r = tokio::time::timeout(Duration::from_secs(5), st.read(&mut buf))
+            .await
+            .expect("closed promptly");
+        assert!(matches!(r, Ok(0) | Err(_)), "{r:?}");
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(
+        x.setups.lock().unwrap().is_empty(),
+        "the X server saw no connection"
+    );
+    echo_works(&mut shell).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unrequested_channels_are_refused() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
+    let h = handle(&s);
+    let t = Duration::from_secs(5);
+    assert!(
+        tokio::time::timeout(t, h.channel_open_x11("127.0.0.1", 1))
+            .await
+            .unwrap()
+            .is_err(),
+        "x11"
+    );
+    assert!(
+        tokio::time::timeout(t, h.channel_open_session())
+            .await
+            .unwrap()
+            .is_err(),
+        "session"
+    );
+    assert!(
+        tokio::time::timeout(t, h.channel_open_agent())
+            .await
+            .unwrap()
+            .is_err(),
+        "agent"
+    );
+    assert!(
+        tokio::time::timeout(
+            t,
+            h.channel_open_direct_tcpip("127.0.0.1", 22, "127.0.0.1", 1)
+        )
+        .await
+        .unwrap()
+        .is_err(),
+        "direct-tcpip"
+    );
+    assert!(
+        tokio::time::timeout(
+            t,
+            h.channel_open_forwarded_tcpip("127.0.0.1", 22, "127.0.0.1", 1)
+        )
+        .await
+        .unwrap()
+        .is_err(),
+        "forwarded-tcpip"
+    );
+    assert!(
+        tokio::time::timeout(t, h.channel_open_direct_streamlocal("/tmp/s"))
+            .await
+            .unwrap()
+            .is_err(),
+        "direct-streamlocal"
+    );
+    assert!(
+        tokio::time::timeout(t, h.channel_open_forwarded_streamlocal("/tmp/s"))
+            .await
+            .unwrap()
+            .is_err(),
+        "forwarded-streamlocal"
+    );
+    assert!(x.setups.lock().unwrap().is_empty());
+    // Refusals cost the session nothing.
+    echo_works(&mut shell).await;
+    drop(conn);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn grant_ends_with_its_shell_and_cuts_live_x_connections() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let (shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    // A second shell on the same connection can't take over the forwarding.
+    let (_shell2, second) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(
+        matches!(&second, X11Outcome::Unavailable(w) if w.contains("already on")),
+        "{second:?}"
+    );
+    let ch = open_x11(&s).await.unwrap();
+    let mut st = ch.into_stream();
+    st.write_all(&client_packet(b'l', NAME, &fake))
+        .await
+        .unwrap();
+    let mut ok = [0u8; 4];
+    st.read_exact(&mut ok).await.unwrap();
+    // The shell ends (tab closed): live X connections are cut, new ones refused; the Connection stays (Files).
+    drop(shell);
+    let mut buf = [0u8; 4];
+    let r = tokio::time::timeout(Duration::from_secs(5), st.read(&mut buf))
+        .await
+        .expect("cut");
+    assert!(matches!(r, Ok(0) | Err(_)), "{r:?}");
+    assert!(open_x11(&s).await.is_err());
+    assert!(!conn.is_closed());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn refused_request_or_missing_xauth_keeps_the_shell() {
+    let s = server(true);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(
+        matches!(&outcome, X11Outcome::Unavailable(w) if w.contains("refused")),
+        "{outcome:?}"
+    );
+    assert!(
+        open_x11(&s).await.is_err(),
+        "no grant after a refused request"
+    );
+    echo_works(&mut shell).await;
+    drop(shell);
+
+    // Untrusted without xauth: nothing is requested, never a silent upgrade to trusted.
+    let s = server(false);
+    let conn = connected(&s, dir.path()).await;
+    let mut f = X11Forwarding::new(X11Mode::Untrusted, x.display.clone());
+    f.xauth_program = Some(dir.path().join("no-such-xauth"));
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+        .await
+        .unwrap();
+    assert!(
+        matches!(&outcome, X11Outcome::Unavailable(w) if w.contains("Trusted")),
+        "{outcome:?}"
+    );
+    assert_eq!(s.count("x11-req:"), 0);
+    assert!(open_x11(&s).await.is_err());
+    echo_works(&mut shell).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn finished_x_connections_free_their_slots() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let mut f = trusted(&x, dir.path());
+    f.max_channels = 3;
+    let (_shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    let rounds = 200;
+    for i in 0..rounds {
+        let mut tries = 0;
+        let ch = loop {
+            match open_x11(&s).await {
+                Ok(c) => break c,
+                Err(_) if tries < 100 => {
+                    tries += 1;
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                Err(e) => panic!("round {i}: refused for good: {e}"),
+            }
+        };
+        let mut st = ch.into_stream();
+        st.write_all(&client_packet(b'l', NAME, &fake))
+            .await
+            .unwrap();
+        let mut ok = [0u8; 4];
+        st.read_exact(&mut ok).await.unwrap();
+        st.shutdown().await.unwrap();
+        drop(st);
+    }
+    // Slots really come back: a full set of concurrent connections still fits at the end.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while x.closed.load(std::sync::atomic::Ordering::SeqCst) < rounds
+        && tokio::time::Instant::now() < deadline
+    {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(x.closed.load(std::sync::atomic::Ordering::SeqCst), rounds);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let mut keep = Vec::new();
+    for _ in 0..3 {
+        keep.push(open_x11(&s).await.expect("slot free"));
+    }
+    assert!(open_x11(&s).await.is_err(), "the cap still holds");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn grant_ends_when_the_server_closes_the_shell() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &trusted(&x, dir.path()))
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    assert!(open_x11(&s).await.is_ok());
+    // The server ends the shell while our reader is still held: the channel-end hook revokes the grant.
+    let (h, id) = s.shells.lock().unwrap().last().cloned().expect("shell");
+    h.close(id).await.unwrap();
+    while let Ok(Some(_)) = tokio::time::timeout(Duration::from_secs(5), shell.recv()).await {}
+    let mut refused = false;
+    for _ in 0..50 {
+        if open_x11(&s).await.is_err() {
+            refused = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(refused, "x11 refused once the shell channel ended");
+    drop(shell);
+}
+
+/// X11_R1 M4: a hostile server floods X11 channels. Unauthenticated ones close after the 48-byte check without
+/// ever reaching the X server; the ones past the per-shell cap are refused; an authenticated channel whose local X
+/// server stops reading is closed once its 4 MiB cap is reached instead of buffering without bound. The terminal on
+/// the same connection keeps working throughout.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn flooded_x11_channels_stay_bounded() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    let conn = connected(&s, dir.path()).await;
+    let mut f = trusted(&x, dir.path());
+    f.max_channels = 8;
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    let mut wrong = fake;
+    wrong[3] ^= 0x55;
+
+    // 8 unauthenticated channels at once, each pushing 1 MiB behind a wrong cookie.
+    let mut floods = Vec::new();
+    for _ in 0..8 {
+        let ch = open_x11(&s).await.expect("within the cap");
+        floods.push(tokio::spawn(async move {
+            let mut st = ch.into_stream();
+            let mut pkt = client_packet(b'l', NAME, &wrong);
+            pkt.resize(1024 * 1024, 0x41);
+            let _ = tokio::time::timeout(Duration::from_secs(10), st.write_all(&pkt)).await;
+            let mut buf = [0u8; 64];
+            // Closed by the client: end of stream (or an error), never an answer.
+            let r = tokio::time::timeout(Duration::from_secs(10), st.read(&mut buf)).await;
+            matches!(r, Ok(Ok(0)) | Ok(Err(_)))
+        }));
+    }
+    for f in floods {
+        assert!(
+            f.await.unwrap(),
+            "an unauthenticated flooded channel was closed"
+        );
+    }
+    assert!(
+        x.setups.lock().unwrap().is_empty(),
+        "nothing reached the X server"
+    );
+    echo_works(&mut shell).await;
+
+    // Over the cap while channels are held open: refused.
+    let mut held = Vec::new();
+    for _ in 0..8 {
+        let mut tries = 0;
+        loop {
+            match open_x11(&s).await {
+                Ok(c) => {
+                    held.push(c);
+                    break;
+                }
+                Err(_) if tries < 100 => {
+                    tries += 1;
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                Err(e) => panic!("slot not freed: {e}"),
+            }
+        }
+    }
+    assert!(
+        open_x11(&s).await.is_err(),
+        "the 9th concurrent X channel is refused"
+    );
+    drop(held);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn authenticated_channel_to_a_stalled_x_server_is_capped() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    // An X server that accepts and never reads.
+    let sock = dir.path().join("stall:0");
+    let listener = tokio::net::UnixListener::bind(&sock).unwrap();
+    let accepted = Arc::new(Mutex::new(Vec::new()));
+    let acc2 = accepted.clone();
+    let _stall = tokio::spawn(async move {
+        while let Ok((c, _)) = listener.accept().await {
+            acc2.lock().unwrap().push(c);
+        }
+    });
+    let display = XDisplay::parse(sock.to_str().unwrap(), Os::current()).unwrap();
+    let conn = connected(&s, dir.path()).await;
+    let mut f = X11Forwarding::new(X11Mode::Trusted, display);
+    f.xauthority = Some(xauthority(dir.path()));
+    let (mut shell, outcome) = conn
+        .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+        .await
+        .unwrap();
+    assert!(outcome.is_active());
+    let fake = fake_cookie(&s);
+    let ch = open_x11(&s).await.unwrap();
+    let (mut rd, mut wr) = tokio::io::split(ch.into_stream());
+    // 64 MiB offered; the client must close the channel long before taking it all (cap 4 MiB + socket buffers).
+    let writer = tokio::spawn(async move {
+        let mut sent = 0usize;
+        let _ = wr.write_all(&client_packet(b'l', NAME, &fake)).await;
+        let chunk = vec![0x42u8; 256 * 1024];
+        while sent < 64 * 1024 * 1024 {
+            match tokio::time::timeout(Duration::from_secs(5), wr.write_all(&chunk)).await {
+                Ok(Ok(())) => sent += chunk.len(),
+                _ => break,
+            }
+        }
+        sent
+    });
+    let mut buf = [0u8; 64];
+    let r = tokio::time::timeout(Duration::from_secs(30), rd.read(&mut buf))
+        .await
+        .expect("the client closed the channel");
+    assert!(matches!(r, Ok(0) | Err(_)), "{r:?}");
+    let sent = writer.await.unwrap();
+    assert!(
+        sent < 64 * 1024 * 1024,
+        "the channel was cut before 64 MiB went in ({sent} bytes)"
+    );
+    assert_eq!(
+        accepted.lock().unwrap().len(),
+        1,
+        "it was authenticated and reached the X server"
+    );
+    echo_works(&mut shell).await;
+}
+
+/// X11_R2 F4: a revoke that lands after the handler accepted an x11 channel and before it is served. The channel is
+/// confirmed, then closed: the server must see the close. If russh ever handled our close before the queued open
+/// confirmation, it would drop the close for a channel it doesn't know yet, the channel would stay open with nobody
+/// reading it, and the read below would time out. Repeated, since russh's loop picks between its queues at random.
+/// Even rounds take the production path (revoked between `accept()` and `spawn`, closed by the stream's drop task);
+/// odd rounds close inside the handler, so the confirmation and the close are both queued before russh's loop runs
+/// again: a deterministic pin of the ordering (X11_R3 G9).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revoked_after_accept_closes_the_confirmed_channel() {
+    let s = server(false);
+    let dir = tempfile::tempdir().unwrap();
+    let x = fake_x(dir.path());
+    for round in 0..20 {
+        let conn = connected(&s, dir.path()).await;
+        let mut f = trusted(&x, dir.path());
+        f.revoke_after_accept = round % 2 == 0;
+        f.close_in_handler = round % 2 == 1;
+        let (mut shell, outcome) = conn
+            .open_shell_x11(Pty::new("xterm", 80, 24), &f)
+            .await
+            .unwrap();
+        assert!(outcome.is_active());
+        let ch = open_x11(&s)
+            .await
+            .unwrap_or_else(|e| panic!("round {round}: the channel was accepted: {e}"));
+        let mut st = ch.into_stream();
+        let mut buf = [0u8; 4];
+        let r = tokio::time::timeout(Duration::from_secs(5), st.read(&mut buf))
+            .await
+            .unwrap_or_else(|_| panic!("round {round}: the confirmed channel was never closed"));
+        assert!(matches!(r, Ok(0) | Err(_)), "round {round}: {r:?}");
+        // Production path: the grant is gone, the next one is refused. Both: the shell and the transport are fine.
+        if f.revoke_after_accept {
+            assert!(open_x11(&s).await.is_err());
+        }
+        echo_works(&mut shell).await;
+        assert!(!conn.is_closed());
+    }
+    assert!(
+        x.setups.lock().unwrap().is_empty(),
+        "nothing reached the X server"
+    );
+}

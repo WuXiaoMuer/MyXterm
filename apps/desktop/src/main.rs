@@ -19,6 +19,7 @@ mod file_list;
 mod files_auto;
 mod files_panel;
 mod keys;
+mod keys_view;
 mod nettools_view;
 mod palette;
 mod platform;
@@ -26,12 +27,16 @@ mod rdp_files;
 mod rdp_view;
 mod reconnect;
 mod remote_desktop;
+mod run_on;
+mod run_on_view;
 mod secure_input;
+mod self_check;
 mod session_editor;
 mod session_log;
 mod session_tree;
 mod shells;
 mod ssh_tab;
+mod tab_menu;
 mod tab_overflow;
 mod terminal_view;
 mod text_input;
@@ -85,9 +90,18 @@ actions!(
         OpenCredentials,
         OpenPalette,
         ShowOpenTabs,
+        TabActions,
+        RenameTab,
+        MoveTabLeft,
+        MoveTabRight,
         OpenTunnels,
         SendBreak,
+        SendSavedPassword,
+        DismissPaneNotes,
+        StartXQuartz,
         OpenNetTools,
+        OpenSshKeys,
+        RunOnHosts,
         OpenCommander,
         FocusNextControl,
         FocusPrevControl,
@@ -100,6 +114,9 @@ actions!(
         ShowCommandBar,
         ReconnectDropped,
         ToggleLogging,
+        SaveOutput,
+        SaveOutputHtml,
+        SaveScreen,
         OpenSettings,
         FocusSessionFilter,
         NewFolder,
@@ -108,7 +125,11 @@ actions!(
         TreeCut,
         TreePaste,
         OpenUpdates,
-        CheckForUpdates
+        CheckForUpdates,
+        PrevPrompt,
+        NextPrompt,
+        CopyLastOutput,
+        FocusLinks
     ]
 );
 
@@ -159,6 +180,21 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
+        // Rename the active tab from anywhere (owner test 2026-12-01: F2 is brightness on a Mac keyboard and belongs to
+        // the remote program inside a terminal). Shift-qualified, so a terminal never loses a chord (UI_SPEC §6).
+        KeyBinding::new(k("cmd-shift-r", "ctrl-shift-f2"), RenameTab, None),
+        // Move the active tab (UI_SPEC §18: the keyboard route of dragging a tab). Not in text fields, where ⌘⇧←/→
+        // select to the line's ends; off-mac Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010).
+        KeyBinding::new(
+            k("cmd-shift-left", "ctrl-shift-alt-pageup"),
+            MoveTabLeft,
+            Some("Workspace && !TextInput"),
+        ),
+        KeyBinding::new(
+            k("cmd-shift-right", "ctrl-shift-alt-pagedown"),
+            MoveTabRight,
+            Some("Workspace && !TextInput"),
+        ),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
         KeyBinding::new(
@@ -188,10 +224,29 @@ fn key_bindings() -> Vec<KeyBinding> {
             FocusPrevControl,
             Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
         ),
+        // Shell-integration prompts (TERM-010): ⌘↑/⌘↓ like Terminal.app and iTerm2; Ctrl+Shift+PgUp/PgDn elsewhere
+        // (Ghostty's choice: Ctrl+Shift+↑/↓ scroll by line in Windows Terminal and GNOME Terminal; Ctrl+PgUp/PgDn
+        // switch tabs here).
+        KeyBinding::new(
+            k("cmd-up", "ctrl-shift-pageup"),
+            PrevPrompt,
+            Some("Terminal"),
+        ),
+        KeyBinding::new(
+            k("cmd-down", "ctrl-shift-pagedown"),
+            NextPrompt,
+            Some("Terminal"),
+        ),
         // Serial BREAK (SER-001). Ctrl+Shift+Alt so it never collides with a shell chord or AltGr text.
         KeyBinding::new(
             k("cmd-alt-b", "ctrl-shift-alt-b"),
             SendBreak,
+            Some("Terminal"),
+        ),
+        // Telnet / serial "Send saved password" (VAULT_R1 §5): one press, one send; never automatic.
+        KeyBinding::new(
+            k("cmd-alt-p", "ctrl-shift-alt-p"),
+            SendSavedPassword,
             Some("Terminal"),
         ),
     ];
@@ -238,7 +293,7 @@ fn menus(cx: &mut App) {
         }
         let items: Vec<MenuItem> = cmds
             .iter()
-            .filter(|c| c.section == name)
+            .filter(|c| c.section == name && c.menu)
             .map(|c| MenuItem::Action {
                 name: c.label.into(),
                 action: (c.action)(),
@@ -277,7 +332,28 @@ pub static EARLY_NOTICE: std::sync::Mutex<Option<myxterm_update::boot::Notice>> 
     std::sync::Mutex::new(None);
 
 fn main() {
+    // The system-OpenSSH engine's askpass helper (VAULT-101): ssh runs `myxterm "<prompt>"` with MYXTERM_ASKPASS_*
+    // set. It asks the pane over its private socket, or reads ssh's own terminal; no window, no store, no logging.
+    #[cfg(unix)]
+    if let Some(code) = myxterm_vault::askpass::helper_main() {
+        std::process::exit(code);
+    }
+    // The system-OpenSSH engine's ProxyCommand helper (SSH-010): `myxterm --proxy-connect <socks5|http> <proxy-host>
+    // <proxy-port> <host> <port>` relays stdio through the proxy. No window, no session store, no secrets.
+    if std::env::args().nth(1).as_deref() == Some("--proxy-connect") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(myxterm_ssh::proxy::stdio_main(&args));
+    }
+    // ... and its ProxyCommand runner: `myxterm --proxy-exec <hex argv> <host> <port>` starts the decoded argv with
+    // no shell (SSH_PROXIES_R1 B5).
+    if std::env::args().nth(1).as_deref() == Some("--proxy-exec") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(myxterm_ssh::proxy::exec_main(&args));
+    }
     STARTED.get_or_init(std::time::Instant::now);
+    // The askpass helper is this executable: remember which file it is, so a replaced binary is never forced on ssh.
+    #[cfg(unix)]
+    ssh_tab::note_startup_exe();
     // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
     // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).
     myxterm_vault::external::capture_launch_session();
@@ -302,6 +378,12 @@ fn main() {
         if let Some(why) = l.read_only() {
             println!("read-only: {why}");
         }
+        println!("package: {}", l.package().unwrap_or("-"));
+        println!("store: {}", if l.is_store_build() { "yes" } else { "no" });
+        println!(
+            "exe: {}",
+            std::env::current_exe().map_or_else(|_| "-".into(), |p| p.display().to_string())
+        );
         println!("config: {}", show(l.config_dir()));
         println!("logs: {}", show(l.logs_dir()));
         println!("cache: {}", show(l.cache_dir()));
@@ -313,6 +395,11 @@ fn main() {
             )
         );
         return;
+    }
+    // Launch diagnostic (ADR-0012): helper paths, data folders, Credential Manager; the MSIX job runs it in the package.
+    if std::env::args().nth(1).as_deref() == Some("--self-check") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(self_check::main(&args));
     }
     // The Windows update helpers (UPD-002): a checked copy of an executable, run after the app exited. No window.
     // Windows only, and each checks that its job lies inside this install's updates folder.
@@ -386,6 +473,40 @@ fn main() {
 #[cfg(test)]
 mod tests {
     /// `KeyBinding::new` panics on an unparsable keystroke, which would crash the app at launch.
+    #[test]
+    fn tab_rename_and_move_have_their_platform_keys() {
+        use gpui::Keystroke;
+        let b = super::key_bindings();
+        let hits = |action: &str, typed: &'static str| {
+            let ks = Keystroke::parse(typed).unwrap();
+            b.iter().any(|kb| {
+                kb.action().name().ends_with(action)
+                    && kb.match_keystrokes(std::slice::from_ref(&ks)) == Some(false)
+            })
+        };
+        let (rename, left, right) = if super::platform::IS_MAC {
+            ("cmd-shift-r", "cmd-shift-left", "cmd-shift-right")
+        } else {
+            (
+                "ctrl-shift-f2",
+                "ctrl-shift-alt-pageup",
+                "ctrl-shift-alt-pagedown",
+            )
+        };
+        assert!(hits("RenameTab", rename));
+        assert!(hits("MoveTabLeft", left));
+        assert!(hits("MoveTabRight", right));
+        // Plain ⌘R / Ctrl+R stays free (Files refresh, the shell's reverse search).
+        assert!(!hits(
+            "RenameTab",
+            if super::platform::IS_MAC {
+                "cmd-r"
+            } else {
+                "ctrl-r"
+            }
+        ));
+    }
+
     #[test]
     fn every_shortcut_parses_on_this_platform() {
         assert!(super::key_bindings().len() > 20);

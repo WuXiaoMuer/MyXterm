@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе · Новости MyXterm</title>
+  <meta name="description" content="X11 в обоих SSH-движках, вкладка SSH-ключей с генерацией и установкой ключей на хост, сборка после каждого слияния и исправления загрузок для Windows и macOS.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Новости MyXterm" href="/ru/news.xml">
+  <link rel="canonical" href="https://myxterm.org/ru/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/x11-forwarding-and-ssh-keys">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/x11-forwarding-and-ssh-keys">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе">
+  <meta property="og:description" content="X11 в обоих SSH-движках, вкладка SSH-ключей с генерацией и установкой ключей на хост, сборка после каждого слияния и исправления загрузок для Windows и macOS.">
+  <meta property="og:url" content="https://myxterm.org/ru/news/x11-forwarding-and-ssh-keys">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-11-30">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе">
+  <meta name="twitter:description" content="X11 в обоих SSH-движках, вкладка SSH-ключей с генерацией и установкой ключей на хост, сборка после каждого слияния и исправления загрузок для Windows и macOS.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе", "description": "X11 в обоих SSH-движках, вкладка SSH-ключей с генерацией и установкой ключей на хост, сборка после каждого слияния и исправления загрузок для Windows и macOS.", "datePublished": "2026-11-30", "dateModified": "2026-11-30", "url": "https://myxterm.org/ru/news/x11-forwarding-and-ssh-keys", "mainEntityOfPage": "https://myxterm.org/ru/news/x11-forwarding-and-ssh-keys", "inLanguage": "ru", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Новости", "item": "https://myxterm.org/ru/news"}, {"@type": "ListItem", "position": 2, "name": "Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе", "item": "https://myxterm.org/ru/news/x11-forwarding-and-ssh-keys"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/articles/">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news" aria-current="page">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/news/x11-forwarding-and-ssh-keys" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/x11-forwarding-and-ssh-keys" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/x11-forwarding-and-ssh-keys" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/x11-forwarding-and-ssh-keys" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/x11-forwarding-and-ssh-keys" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/news/x11-forwarding-and-ssh-keys" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub — на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/news">Новости</a> / Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе</p>
+      <article class="doc post">
+<h1>Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе</h1>
+<p class="doc-meta">Опубликовано <time datetime="2026-11-30">30 ноября 2026 г.</time> · <a href="/ru/news.xml">Atom-лента</a></p>
+<p>Всё описанное ниже влито в основную ветку 30 ноября 2026 г. Новые функции — первые этапы, отмечены как частичные. Перенаправление X11, вкладка SSH-ключей и исправления SFTP войдут в следующую предварительную сборку; остальные исправления уже есть в <a href="/ru/download">предварительной сборке</a> от 30 ноября.</p>
+<h2 id="добавлено">Добавлено</h2>
+<h3 id="перенаправление-x11">Перенаправление X11</h3>
+<p>В расширенных настройках сессии (Advanced) есть <strong>X11 forwarding</strong>, а под ним — <strong>Trusted X11</strong> (<a href="https://github.com/adramelech/MyXterm/pull/50">#50</a>).</p>
+<ul>
+<li>По умолчанию режим недоверенный: удалённые X-программы ограничены расширением X SECURITY и никогда не становятся доверенными втихую.</li>
+<li>Работает в обоих SSH-движках. Встроенный движок проверяет случайный cookie на каждом X-подключении, прежде чем что-либо дойдёт до вашего X-сервера.</li>
+<li>MyXterm сам находит X-сервер (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Если его нет, сессия всё равно подключается, а в панели написано почему.</li>
+<li>Чтобы сделать PROD-сессию доверенной, нужно нажать Save второй раз.</li>
+</ul>
+<p>Проверено вручную: с macOS и XQuartz на сервер Ubuntu, а также в CI с обоими движками против настоящего сервера OpenSSH и Xvfb. <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">Подробнее</a>.</p>
+<h3 id="ssh-ключи-и-известные-хосты">SSH-ключи и известные хосты</h3>
+<p><strong>Tools → SSH keys and known hosts</strong> (<a href="https://github.com/adramelech/MyXterm/pull/51">#51</a>):</p>
+<ul>
+<li><strong>Keys</strong> — ключи из <code>~/.ssh</code>: тип, отпечатки, есть ли парольная фраза, срок действия сертификата и проблемы, например <code>.pub</code>, не совпадающий со своим закрытым ключом. Закрытый ключ никогда не показывается и не копируется.</li>
+<li><strong>Generate</strong> — новые ключи Ed25519, ECDSA или RSA. Существующие файлы никогда не перезаписываются.</li>
+<li><strong>Agent</strong> — ключи, которые держит ваш ssh-agent или Pageant.</li>
+<li><strong>Known hosts</strong> — фильтр и удаление записей. Удаление подтверждается вводом конца отпечатка; все остальные строки остаются как были.</li>
+<li><strong>Deploy…</strong> добавляет открытый ключ в <code>authorized_keys</code> хоста через уже открытую SSH-вкладку, без повторного входа (<a href="https://github.com/adramelech/MyXterm/pull/52">#52</a>). Карточка сначала показывает учётную запись и ключ хоста, а файл никогда не переписывается целиком. Пока только для вкладок со встроенным движком.</li>
+</ul>
+<h3 id="сборки-и-проект">Сборки и проект</h3>
+<ul>
+<li>Каждое слияние в main теперь публикует свежую неподписанную предварительную сборку со всеми восемью пакетами — только если каждый пакет прошёл свои проверки (<a href="https://github.com/adramelech/MyXterm/pull/56">#56</a>). Встроенное обновление приложения никогда не предлагает такие сборки.</li>
+<li>Имя MyXterm зарезервировано в Microsoft Store, пакет для Store собирается (<a href="https://github.com/adramelech/MyXterm/pull/44">#44</a>, <a href="https://github.com/adramelech/MyXterm/pull/45">#45</a>). Он ещё не отправлен.</li>
+<li>Исследование пользователей добавило 10 пунктов в список функций (<a href="https://github.com/adramelech/MyXterm/pull/47">#47</a>), страницы документации обновлены (<a href="https://github.com/adramelech/MyXterm/pull/49">#49</a>).</li>
+</ul>
+<h2 id="исправлено">Исправлено</h2>
+<ul>
+<li><strong>Загрузки для Windows не запускались на чистой Windows</strong> («VCRUNTIME140.dll was not found»). Среда выполнения C снова связывается статически, и сборка это проверяет (<a href="https://github.com/adramelech/MyXterm/pull/48">#48</a>). Проверено на Windows Server 2022 с <code>--self-check</code>.</li>
+<li><strong>macOS называла загруженное приложение «повреждённым».</strong> Теперь приложение целиком подписано ad hoc, поэтому macOS показывает обычное предупреждение «не удаётся проверить», пока сборки не нотаризованы (<a href="https://github.com/adramelech/MyXterm/pull/54">#54</a>).</li>
+<li><strong>Диктовка и синтетический ввод во вкладках RDP</strong> доходили до консолей Windows лишь отдельными буквами. Проверено вживую на Windows Server 2022 (<a href="https://github.com/adramelech/MyXterm/pull/46">#46</a>).</li>
+<li><strong>SFTP на медленных каналах</strong> больше не обрывается с «Timeout» посреди передачи, а Cancel срабатывает на зависшем канале. Отправка при эмулированной задержке 50 мс ускорилась с 6,4 до 22,3 МиБ/с (<a href="https://github.com/adramelech/MyXterm/pull/55">#55</a>).</li>
+<li>Встроенный SSH-движок отклоняет каналы, которые открывает сервер, если MyXterm их не запрашивал (<a href="https://github.com/adramelech/MyXterm/pull/50">#50</a>).</li>
+<li>Строка «..» и выровненные столбцы в панели Files, а также перенос текста на стартовой странице попали в загрузку только сейчас, в предварительную сборку от 30 ноября (<a href="https://github.com/adramelech/MyXterm/commit/80e4ddb">80e4ddb</a>, <a href="https://github.com/adramelech/MyXterm/commit/ef9d779">ef9d779</a>).</li>
+<li>Нестабильный тест X11 в CI (<a href="https://github.com/adramelech/MyXterm/pull/59">#59</a>).</li>
+</ul>
+<p><strong>На ревью:</strong> ссылки в терминале, меню вкладки, настройки журналирования, ZMODEM и запоминание паролей.</p>
+<h2 id="ещё-не-проверено">Ещё не проверено</h2>
+<p>Настольные Windows 10 и 11 (пробовали только Windows Server) и пакеты Linux вручную. SFTP по настоящему WAN-каналу или из Windows. X11 с клиентов на Windows или Linux. Вкладка SSH-ключей в Windows и на экране. Deploy на сетевых устройствах. Предупреждение macOS на экране. Сертификация Microsoft Store.</p>
+<p>Попробовали? Расскажите, что сработало, в <a href="https://github.com/adramelech/MyXterm/issues">issue</a>.</p>
+<nav class="post-nav" aria-label="Другие новости"><a href="/ru/news/hosts-page-and-sessions-tree" rel="prev">Раньше: Страница Hosts и дерево сессий</a> <a href="/ru/news/tab-menu-terminal-links-and-zmodem" rel="next">Позже: Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии</a> <a href="/ru/news">Все новости</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/news/x11-forwarding-and-ssh-keys" hreflang="en" lang="en">English</a></li><li><a href="/de/news/x11-forwarding-and-ssh-keys" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/x11-forwarding-and-ssh-keys" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/x11-forwarding-and-ssh-keys" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/x11-forwarding-and-ssh-keys" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/x11-forwarding-and-ssh-keys" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/news/x11-forwarding-and-ssh-keys" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-11-30">30.11.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

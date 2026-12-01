@@ -16,6 +16,12 @@ use crate::terminal_view::{Identity, Launch};
 use myxterm_sessions::{Entry, Kind};
 use myxterm_terminal::Command;
 
+/// The reason a pane shows after the user's own Disconnect (not a lost connection).
+pub const BY_USER: &str = "disconnected by you";
+
+/// The reconnect bar after the user's own Disconnect: only R or the button reconnects.
+pub const BY_USER_BAR: &str = "Disconnected by you. Press R or click Reconnect to connect again.";
+
 /// Where the pane's session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -65,6 +71,9 @@ pub struct Link {
     error: Option<String>,
     armed: Option<Ask>,
     attempts: u32,
+    /// The user ended the session (tab menu Disconnect): only R (no modifiers) or the button reconnects, so text
+    /// typed into the dead pane never brings the session back by accident (owner test 2026-12-01).
+    by_user: bool,
 }
 
 impl Default for Link {
@@ -77,6 +86,7 @@ impl Default for Link {
             error: None,
             armed: None,
             attempts: 0,
+            by_user: false,
         }
     }
 }
@@ -125,6 +135,7 @@ impl Link {
     pub fn dropped(&mut self, reason: Option<String>) {
         match self.phase {
             Phase::Live | Phase::Reconnecting => {
+                self.by_user = false;
                 self.phase = Phase::Dropped;
                 self.reason = reason;
                 self.armed = None;
@@ -194,7 +205,39 @@ impl Link {
         if self.phase == Phase::Reconnecting {
             self.phase = Phase::Live;
             self.reason = None;
+            self.by_user = false;
         }
+    }
+
+    /// The user disconnected this live session on purpose (the bar says so; see [`Link::key_with`]).
+    pub fn disconnected_by_user(&mut self) {
+        let was_live = !self.is_down();
+        self.dropped(Some(BY_USER.into()));
+        if was_live {
+            self.reason = Some(BY_USER.into());
+            self.by_user = true;
+        }
+    }
+
+    /// The session ended because the user disconnected it, not because the connection dropped.
+    pub fn is_by_user(&self) -> bool {
+        self.by_user
+    }
+
+    /// [`Link::key`] with the Shift state. After the user's own Disconnect only a plain R reconnects (PROD: arms,
+    /// then R again); every other key, Enter and N included, does nothing. A dropped connection keeps the full set.
+    pub fn key_with(&mut self, key: &str, shift: bool) -> Press {
+        if self.by_user && self.is_down() {
+            return match key {
+                "r" if !shift => self.press(Ask::Reconnect),
+                "escape" => {
+                    self.armed = None;
+                    Press::Ignored
+                }
+                _ => Press::Ignored,
+            };
+        }
+        self.key(key)
     }
 
     /// The reconnect couldn't be started; the bar shows `error` and offers it again.
@@ -287,7 +330,7 @@ pub fn plan(
     current: &Identity,
     session: Option<&str>,
     entry: Option<&Entry>,
-    ssh_target: impl Fn(&Entry) -> SshTarget,
+    ssh_target: impl Fn(&Entry) -> Result<SshTarget, String>,
     local_default: impl Fn() -> Command,
 ) -> Result<Relaunch, String> {
     if session.is_some() && entry.is_none() {
@@ -318,7 +361,7 @@ pub fn plan(
             cmd: local_default(),
             identity: current.clone(),
         },
-        (Identity::Ssh(_), Some(e)) if e.kind == Kind::Ssh => ssh(ssh_target(e)),
+        (Identity::Ssh(_), Some(e)) if e.kind == Kind::Ssh => ssh(ssh_target(e)?),
         (Identity::Ssh(t), None) => ssh(t.clone()),
         (Identity::Mosh { .. }, Some(e)) if e.kind == Kind::Mosh => {
             let (cmd, label) = crate::connect::mosh_session(e)?;
@@ -374,10 +417,26 @@ pub type Planned = (Launch, Identity, Option<myxterm_sshterm::EngineLink>);
 pub fn launch(
     relaunch: Relaunch,
     entry: Option<&Entry>,
+    sessions: &[Entry],
     prod: bool,
     size: (u16, u16),
 ) -> Result<Planned, String> {
     Ok(match relaunch {
+        #[cfg(unix)]
+        Relaunch::Pty {
+            mut cmd,
+            identity: Identity::Ssh(target),
+        } if !target.is_builtin() => {
+            // System OpenSSH: the new ssh gets its own askpass socket and the pane's password card (VAULT-101).
+            let launch = match crate::ssh_tab::system_sign_in(&target, entry, prod, &mut cmd) {
+                Some(plan) => Launch::SystemSsh {
+                    cmd,
+                    plan: Box::new(plan),
+                },
+                None => Launch::Pty(cmd),
+            };
+            (launch, Identity::Ssh(target), None)
+        }
         Relaunch::Pty { cmd, identity } => (Launch::Pty(cmd), identity, None),
         Relaunch::Telnet { host, port } => (
             Launch::Stream(crate::backends::telnet_spec(&host, port, size)),
@@ -396,7 +455,7 @@ pub fn launch(
             // A fresh connection seat; the workspace hands it to the pane's Files connection.
             let link = myxterm_sshterm::EngineLink::default();
             let (target, spec, requests) =
-                crate::ssh_tab::prepare(&target, entry, size, link.clone())?;
+                crate::ssh_tab::prepare(&target, entry, sessions, size, link.clone())?;
             (
                 Launch::Engine {
                     spec,
@@ -429,6 +488,72 @@ pub fn marker(identity: &Identity, hhmm: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// After the user's Disconnect the pane is down with its own reason, nothing is armed, and Reconnect runs at
+    /// once for a non-PROD pane (twice for PROD), exactly like a dropped connection.
+    #[test]
+    fn a_user_disconnect_is_a_down_state_with_its_own_reason() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.disconnected_by_user();
+        assert!(l.is_by_user());
+        assert!(l.is_down());
+        assert_eq!(l.reason(), Some(BY_USER));
+        assert_eq!(l.armed(), None);
+        // A late exit notice from the hung-up process keeps the user's reason.
+        l.dropped(Some("exit code 129".into()));
+        assert_eq!(l.reason(), Some(BY_USER));
+        assert_eq!(l.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
+        let mut p = Link::default();
+        p.bind(Some("db".into()), true);
+        p.disconnected_by_user();
+        assert_eq!(p.press(Ask::Reconnect), Press::Armed(Ask::Reconnect));
+    }
+
+    /// Owner test 2026-12-01: after a deliberate Disconnect, typing must not reconnect. Only a plain R does (PROD:
+    /// R arms, R again connects); Enter, N, Shift+R and any other key do nothing.
+    #[test]
+    fn after_a_user_disconnect_only_plain_r_reconnects() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.disconnected_by_user();
+        for k in ["enter", "n", "a", "l", "s", " ", "space", "1", "tab", "up"] {
+            assert_eq!(l.key_with(k, false), Press::Ignored, "{k}");
+        }
+        assert_eq!(l.key_with("r", true), Press::Ignored, "Shift+R");
+        assert_eq!(l.key_with("r", false), Press::Run(Ask::Reconnect));
+        // Reconnected: the next drop is a lost connection again, with the full key set.
+        l.begin();
+        l.started();
+        assert!(!l.is_by_user());
+        l.dropped(Some("Connection reset by peer".into()));
+        assert!(!l.is_by_user());
+        assert_eq!(l.key_with("enter", false), Press::Run(Ask::Reconnect));
+        // PROD: R arms, R again runs; Enter never confirms.
+        let mut p = Link::default();
+        p.bind(Some("db".into()), true);
+        p.disconnected_by_user();
+        assert_eq!(p.key_with("enter", false), Press::Ignored);
+        assert_eq!(p.key_with("r", false), Press::Armed(Ask::Reconnect));
+        assert_eq!(p.key_with("enter", false), Press::Ignored);
+        assert_eq!(p.key_with("r", false), Press::Run(Ask::Reconnect));
+    }
+
+    /// A dropped connection (not the user's Disconnect) keeps today's bar keys.
+    #[test]
+    fn a_dropped_connection_keeps_the_full_bar_keys() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.dropped(Some("Connection reset by peer".into()));
+        assert!(!l.is_by_user());
+        assert_eq!(l.key_with("enter", false), Press::Run(Ask::Reconnect));
+        let mut l = Link::default();
+        l.dropped(None);
+        assert_eq!(l.key_with("n", false), Press::Run(Ask::Duplicate));
+        let mut l = Link::default();
+        l.dropped(None);
+        assert_eq!(l.key_with("x", false), Press::Ignored);
+    }
+
     use super::*;
     use myxterm_sessions::Engine;
 
@@ -581,7 +706,7 @@ mod tests {
     fn plan_reopens_the_same_destination_from_the_saved_session() {
         let current = Identity::Ssh(ssh("db1.example", false));
         let e = entry(Kind::Ssh, "db1.example");
-        let target = |e: &Entry| crate::connect::from_entry(e).expect("target");
+        let target = |e: &Entry| crate::connect::from_entry(e);
         let r = plan(&current, Some("s-1"), Some(&e), target, Command::default).expect("plan");
         assert!(
             matches!(&r, Relaunch::Pty { identity: Identity::Ssh(t), .. } if t.host == "db1.example")
@@ -600,7 +725,7 @@ mod tests {
     fn plan_refuses_a_session_that_now_points_elsewhere_or_is_gone() {
         let current = Identity::Ssh(ssh("db1.example", false));
         let moved = entry(Kind::Ssh, "db2.example");
-        let target = |e: &Entry| crate::connect::from_entry(e).expect("target");
+        let target = |e: &Entry| crate::connect::from_entry(e);
         let err = plan(
             &current,
             Some("s-1"),
@@ -646,7 +771,8 @@ mod tests {
     #[test]
     fn unsaved_tabs_reconnect_from_their_own_identity() {
         let current = Identity::Ssh(ssh("10.0.0.5", false));
-        let never = |_: &Entry| -> SshTarget { unreachable!("no entry to resolve") };
+        let never =
+            |_: &Entry| -> Result<SshTarget, String> { unreachable!("no entry to resolve") };
         let r = plan(&current, None, None, never, Command::default).expect("plan");
         assert!(same_destination(&current, &r.identity()));
         let telnet = Identity::Telnet {
@@ -667,7 +793,7 @@ mod tests {
     fn builtin_engine_reconnect_carries_only_the_destination() {
         let target = ssh("db1.example", true);
         let current = Identity::Ssh(target.clone());
-        let never = |_: &Entry| -> SshTarget { unreachable!() };
+        let never = |_: &Entry| -> Result<SshTarget, String> { unreachable!() };
         let r = plan(&current, None, None, never, Command::default).expect("plan");
         // A new engine connection (new broker, sign-in in the pane again), not a PTY command line, and its only
         // input is the destination the pane was opened with: no answer, password or passphrase from the earlier
@@ -682,7 +808,7 @@ mod tests {
             &current,
             Some("s-1"),
             Some(&e),
-            |e| crate::connect::from_entry(e).expect("target"),
+            crate::connect::from_entry,
             Command::default,
         )
         .expect("plan");
@@ -691,7 +817,7 @@ mod tests {
 
     #[test]
     fn only_builtin_engine_launches_hand_files_a_new_seat() {
-        let never = |_: &Entry| -> SshTarget { unreachable!() };
+        let never = |_: &Entry| -> Result<SshTarget, String> { unreachable!() };
         let engine = plan(
             &Identity::Ssh(ssh("db1.example", true)),
             None,
@@ -700,7 +826,7 @@ mod tests {
             Command::default,
         )
         .expect("plan");
-        let (_, _, link) = launch(engine, None, false, (80, 24)).expect("launch");
+        let (_, _, link) = launch(engine, None, &[], false, (80, 24)).expect("launch");
         assert!(
             link.is_some(),
             "Files must follow the new engine connection"
@@ -716,7 +842,7 @@ mod tests {
             Command::default,
         )
         .expect("plan");
-        let (_, _, link) = launch(telnet, None, false, (80, 24)).expect("launch");
+        let (_, _, link) = launch(telnet, None, &[], false, (80, 24)).expect("launch");
         assert!(link.is_none());
     }
 

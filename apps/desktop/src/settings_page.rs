@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 22] = [
+pub(crate) const SETTINGS: [SettingDef; 24] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -102,7 +102,7 @@ pub(crate) const SETTINGS: [SettingDef; 22] = [
         id: "log_template",
         section: "Logging",
         label: "Log file name",
-        help: "{folder} {session} {host} {user} {date} {time} {pid}; / makes sub-folders. Characters the OS can't use become _.",
+        help: "{folder} {session} {host} {user} {port} {date} {time} {year} {month} {day} {pid}; / makes sub-folders. Characters the OS can't use become _; names always end in .log or .txt. Each saved session can override this in its Logging tab.",
         synonyms: &["log", "template", "file name", "pattern", "naming"],
         needs: Needs::Reconnect,
     },
@@ -120,6 +120,22 @@ pub(crate) const SETTINGS: [SettingDef; 22] = [
         label: "Timestamp each line",
         help: "ISO 8601 with milliseconds, local time or UTC. Plain logs only.",
         synonyms: &["log", "time", "timestamp", "date", "utc", "iso"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_if_exists",
+        section: "Logging",
+        label: "If the log file exists",
+        help: "New file: a number is added (name-1.log). Append: continue your own private file, with a header line per connection; appended logs are never split by size.",
+        synonyms: &["log", "append", "overwrite", "exists", "existing", "putty"],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "log_header",
+        section: "Logging",
+        label: "Header and footer lines",
+        help: "Plain logs: a line with the session, host and start time, and one with the end time. Always on when appending. The remote host can print look-alike lines, so a log is a record, not evidence.",
+        synonyms: &["log", "header", "footer", "banner", "start", "end"],
         needs: Needs::Reconnect,
     },
     SettingDef {
@@ -400,6 +416,8 @@ impl Workspace {
             "log_format" => self.log_settings.format != d.logging.format,
             "log_timestamps" => self.log_settings.timestamps != d.logging.timestamps,
             "log_rotate" => self.log_settings.rotate_mb != d.logging.rotate_mb,
+            "log_if_exists" => self.log_settings.if_exists != d.logging.if_exists,
+            "log_header" => self.log_settings.header != d.logging.header,
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
             "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
@@ -452,6 +470,8 @@ impl Workspace {
             "log_format" => self.log_settings.format = d.logging.format,
             "log_timestamps" => self.log_settings.timestamps = d.logging.timestamps,
             "log_rotate" => self.log_settings.rotate_mb = d.logging.rotate_mb,
+            "log_if_exists" => self.log_settings.if_exists = d.logging.if_exists,
+            "log_header" => self.log_settings.header = d.logging.header,
             "log_lock_input" => self.log_settings.lock_input = d.logging.lock_input,
             "lock_arrangement" => {
                 if self.tree.locked != d.lock_arrangement {
@@ -773,6 +793,37 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "log_if_exists" => self
+                .segments(
+                    "set-log-exists",
+                    &["New file", "Append"],
+                    usize::from(
+                        self.log_settings.if_exists == myxterm_sessions::LogIfExists::Append,
+                    ),
+                    locked.is_none(),
+                    cx,
+                    |ws, i| {
+                        ws.log_settings.if_exists = if i == 1 {
+                            myxterm_sessions::LogIfExists::Append
+                        } else {
+                            myxterm_sessions::LogIfExists::New
+                        };
+                    },
+                )
+                .into_any_element(),
+            "log_header" => self
+                .switch(
+                    "set-log-header",
+                    self.log_settings.header,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.log_settings.header = !ws.log_settings.header;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
             "log_rotate" => self
                 .segments(
                     "set-log-rotate",
@@ -1088,7 +1139,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 22] = [
+const SETTING_RESET_IDS: [&str; 24] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1099,6 +1150,8 @@ const SETTING_RESET_IDS: [&str; 22] = [
     "reset-log-template",
     "reset-log-format",
     "reset-log-time",
+    "reset-log-exists",
+    "reset-log-header",
     "reset-log-rotate",
     "reset-log-lock",
     "reset-highlight",
@@ -1197,6 +1250,8 @@ mod tests {
                 "log_template",
                 "log_format",
                 "log_timestamps",
+                "log_if_exists",
+                "log_header",
                 "log_rotate",
                 "log_lock_input"
             ]

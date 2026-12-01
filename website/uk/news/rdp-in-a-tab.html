@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>RDP у вкладці: перша експериментальна збірка · Новини MyXterm</title>
   <meta name="description" content="MyXterm тепер уміє показувати робочий стіл Windows у власній вкладці поруч із SSH-сесіями. Експериментально й вимкнено за замовчуванням: як це влаштовано.">
   <meta name="color-scheme" content="dark light">
@@ -51,15 +53,17 @@
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
-          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/articles/">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news" aria-current="page">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/rdp-in-a-tab" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/rdp-in-a-tab" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/rdp-in-a-tab" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/rdp-in-a-tab" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -93,7 +97,7 @@
 <h2 id="чого-поки-немає">Чого поки немає</h2>
 <p>Спільного буфера обміну, переспрямування дисків і принтерів, звуку, кількох моніторів, RD Gateway, автоматичного повторного підключення та RDP через SSH-тунель у вкладці (сесія через тунель поки відкривається в системному клієнті). Пакети <code>.deb</code>, <code>.rpm</code>, AppImage і <code>.msi</code> отримають допоміжний процес наступними; доти вони пропонують системний клієнт.</p>
 <p>Уже спробували? Розкажіть, що спрацювало, у <a href="https://github.com/adramelech/MyXterm/issues">завданні на GitHub</a>.</p>
-<nav class="post-nav" aria-label="Інші новини"><a href="/uk/news">Усі новини</a></nav>
+<nav class="post-nav" aria-label="Інші новини"><a href="/uk/news/rdp-clipboard-and-linux-packages" rel="next">Пізніше: Копіювання та вставлення у вкладках RDP і пакети Linux для більшої кількості систем</a> <a href="/uk/news">Усі новини</a></nav>
       </article>
     </div>
   </main>
@@ -106,12 +110,13 @@
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
             <li><a href="/uk/docs/">Документація</a></li>
-            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
-            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
-            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
             <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -136,7 +141,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

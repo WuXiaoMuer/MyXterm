@@ -16,9 +16,10 @@ Language: these files are in English and cover the English pages only. Translate
 - [MyXterm for macOS](https://myxterm.org/download-macos): MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. .dmg and Open Anyway steps. Pre-alpha.
 - [MyXterm for Linux](https://myxterm.org/download-linux): MyXterm is a free, open-source SSH and SFTP client for Linux: .deb for Ubuntu and Debian, .rpm for Fedora, AppImage. Wayland or X11, Vulkan. Pre-alpha.
 - [FAQ](https://myxterm.org/faq): Is MyXterm free? Does it run on Mac and Linux? Can it import MobaXterm or PuTTY sessions? Where are passwords kept? Short, honest answers.
+- [Roadmap: done, in review, next, later](https://myxterm.org/roadmap): What works in the MyXterm preview builds, what is in review now and what comes next, with each item's status. No dates promised, no paid editions.
 - [MobaXterm alternative: comparison](https://myxterm.org/mobaxterm-alternative): MobaXterm runs on Windows. MyXterm is a free, open-source alternative for Mac, Linux and Windows that imports MobaXterm sessions. A sourced comparison.
 - [Termius, SecureCRT, Royal TS, PuTTY and Tabby compared](https://myxterm.org/termius-securecrt-alternative): MyXterm, a free, open-source SSH connection manager, next to Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. Sourced and dated.
-- [Alternatives: MyXterm next to other SSH clients and connection managers](https://myxterm.org/alternatives): MyXterm next to MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager and Tabby: platforms, prices and imports, sourced and dated.
+- [Compare: MyXterm next to twelve other SSH clients and connection managers](https://myxterm.org/alternatives): Compare SSH clients and connection managers: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm and more, sourced.
 - [PuTTY alternative](https://myxterm.org/putty-alternative): A PuTTY alternative with tabs, a session tree and SFTP on the same connection. Free and open source for Mac, Linux and Windows; imports PuTTY sessions.
 - [Termius alternative](https://myxterm.org/termius-alternative): A free, open-source Termius alternative for desktop SSH and SFTP: no account, no subscription, secrets in your OS keychain. Mac, Linux, Windows. Pre-alpha.
 - [SecureCRT alternative](https://myxterm.org/securecrt-alternative): A free, open-source SecureCRT alternative for network engineers: tabs, serial and Telnet, keyword highlighting, SecureCRT session import. Pre-alpha.
@@ -26,8 +27,25 @@ Language: these files are in English and cover the English pages only. Translate
 - [Royal TS and Royal TSX alternative](https://myxterm.org/royal-ts-alternative): A free, open-source Royal TS and Royal TSX alternative for SSH and SFTP work on Mac, Linux and Windows: what it does, what it lacks, import plans.
 - [Remote Desktop Manager alternative](https://myxterm.org/remote-desktop-manager-alternative): A free, open-source alternative to Devolutions Remote Desktop Manager for SSH, SFTP, serial and Telnet work on Mac, Linux and Windows. Sourced, pre-alpha.
 - [Tabby alternative](https://myxterm.org/tabby-alternative): Tabby and MyXterm are both open-source SSH clients for Mac, Linux and Windows. How they differ: native app vs Electron, keychain secrets, SFTP, plugins.
+- [mRemoteNG alternative](https://myxterm.org/mremoteng-alternative): mRemoteNG is a free, Windows-only remote connections manager. How MyXterm compares: macOS and Linux too, SSH and SFTP first, RDP via the system client.
+- [Remmina alternative](https://myxterm.org/remmina-alternative): Remmina is a free Linux remote desktop client. MyXterm is a free SSH client and connection manager for Linux, Mac and Windows. Where each fits.
+- [WindTerm alternative](https://myxterm.org/windterm-alternative): WindTerm is a free SSH, SFTP, Telnet and serial terminal whose source is partly open. MyXterm is fully open source (Apache-2.0). How they compare.
+- [electerm alternative](https://myxterm.org/electerm-alternative): electerm and MyXterm are both free, open-source SSH and SFTP clients. How they differ: native app vs Electron, keychain secrets, sync, AI, platforms.
 - [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux): A free, open-source SSH client and SSH manager for Mac and Linux: tabs and split panes, SFTP, jump hosts, tunnels, serial consoles, keychain secrets.
-- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website uses Google Analytics only after you accept it; otherwise it sets no cookies and only asks GitHub for the release list.
+- [Privacy](https://myxterm.org/privacy): MyXterm has no telemetry and no account. The website uses Google Analytics, which sets cookies; you can opt out, and Global Privacy Control is honoured.
+
+## Guides (how-tos in the docs)
+
+- [Guides: SSH, RDP and serial how-tos](https://myxterm.org/docs/guides/): Practical how-tos: organising SSH and RDP sessions, ssh_config Include, jump hosts, serial consoles and Telnet for sysadmins and network engineers.
+- [How to manage hundreds of SSH and RDP sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions): Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts.
+- [SSH, serial and Telnet for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet): Console settings, USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs and SCP for routers, switches and firewalls.
+
+## Articles (engineering blog)
+
+- [Articles: engineering notes from building MyXterm](https://myxterm.org/articles/): Engineering notes from building MyXterm, a free SSH client and connection manager: bugs we hunted down, how we test, design decisions.
+- ["MyXterm.app is damaged": what macOS actually checks](https://myxterm.org/articles/macos-app-is-damaged): Why macOS called our app damaged: an unsealed bundle with only the linker's signature, what Gatekeeper checks, the fix, and why notarization matters.
+- [Why our Windows build didn't start on a clean Windows](https://myxterm.org/articles/windows-build-did-not-start): Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.
+- [What is a connection manager? SSH, RDP and serial in one place](https://myxterm.org/articles/what-is-a-connection-manager): A connection manager keeps servers, switches and Windows hosts in one inventory and opens each with the right protocol, user, jump host and credential.
 
 ## Docs
 
@@ -45,6 +63,11 @@ Language: these files are in English and cover the English pages only. Translate
 
 ## News
 
+- [A tab menu, terminal links, ZMODEM and per-session logging](https://myxterm.org/news/tab-menu-terminal-links-and-zmodem) (2026-12-01): A tab menu with Disconnect, terminal links that show their real address, ZMODEM, per-session logging, remembered SSH passwords and a known_hosts fix.
+- [X11 forwarding, an SSH keys tab, and downloads that start on a clean system](https://myxterm.org/news/x11-forwarding-and-ssh-keys) (2026-11-30): X11 forwarding in both SSH engines, an SSH keys tab that generates and deploys keys, a preview after every merge, and Windows and macOS download fixes.
+- [The Hosts page and the sessions tree](https://myxterm.org/news/hosts-page-and-sessions-tree) (2026-11-30): Where you land in MyXterm: a Hosts page with cards and a list view, and a sessions tree with folders, kind icons, drag and drop and undo.
+- [SSH proxies, one command on many hosts, and SCP for network devices](https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp) (2026-11-29): SSH through SOCKS5, HTTP and proxy commands, one command on many hosts with a canary first, and SCP for devices without SFTP. All first previews.
+- [Copy and paste in RDP tabs, and Linux packages that run on more systems](https://myxterm.org/news/rdp-clipboard-and-linux-packages) (2026-11-29): Text and files now cross between your computer and an RDP tab in both directions. Plus fixes for Linux packages and the High contrast theme.
 - [RDP in a tab: the first experimental build](https://myxterm.org/news/rdp-in-a-tab) (2026-11-28): MyXterm can now show a Windows desktop in its own tab, next to your SSH sessions. Experimental and off by default: how it works and what is missing.
 
 ## Source

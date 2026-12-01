@@ -1,0 +1,23 @@
+[package]
+name = "myxterm-zmodem"
+version = "0.1.0"
+publish = false
+description = "MyXterm in-band ZMODEM transfers (rz/sz) through a terminal session's byte stream (XFER-101)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+myxterm-terminal = { path = "../terminal" }
+# The ZMODEM state machines (sans-IO, heapless; MIT OR Apache-2.0). Pinned exactly: every bump is a reviewed diff
+# (design review ZMODEM_R1, Q1).
+zmodem2 = "=0.7.3"
+# SIMD search for ZDLE in received chunks (already in the lockfile).
+memchr = "2"
+sha2 = "0.10"
+# Unpredictable temporary file names (already in the lockfile).
+getrandom = "0.3"
+
+[dev-dependencies]
+# The VT parser, for the throughput probe in tests/hot_path.rs (same version as myxterm-terminal).
+alacritty_terminal = "0.26"

@@ -25,6 +25,9 @@ How it works
 - English changed: `extract` gives the new text a new entry. If an old entry of the same page is similar enough, its
   translation is carried over as a starting point with `old_src`; either way the entry gets `stale_since`. A stale or
   missing segment renders in English (`lang="en"`). A translator who updates `tgt` deletes `stale_since`/`old_src`.
+- An inline `<svg data-i18n="diagram">` (a drawn figure) is translated too: the text of each of its `<text>`,
+  `<tspan>`, `<title>` and `<desc>` elements that holds only text is a segment (`data-i18n="skip"` keeps one, such
+  as a command, in English). Any other `<svg>` is copied as it is.
 - Segments inside an element with `data-i18n="fact"` (release and platform status, security and privacy claims,
   comparison claims, prices) must never be stale on a served page: the build fails. `data-i18n="skip"` leaves an
   element untranslated.
@@ -73,6 +76,7 @@ TEMPLATES = {
     "termius-securecrt-alternative": ("termius-securecrt-alternative", "termius-securecrt-alternative.html"),
     "ssh-client-mac-linux": ("ssh-client-mac-linux", "ssh-client-mac-linux.html"),
     "faq": ("faq", "faq.html"),
+    "roadmap": ("roadmap", "roadmap.html"),
     "privacy": ("privacy", "privacy.html"),
     "alternatives": ("alternatives", "alternatives.html"),
     "putty-alternative": ("putty-alternative", "putty-alternative.html"),
@@ -82,6 +86,10 @@ TEMPLATES = {
     "royal-ts-alternative": ("royal-ts-alternative", "royal-ts-alternative.html"),
     "remote-desktop-manager-alternative": ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
     "tabby-alternative": ("tabby-alternative", "tabby-alternative.html"),
+    "mremoteng-alternative": ("mremoteng-alternative", "mremoteng-alternative.html"),
+    "remmina-alternative": ("remmina-alternative", "remmina-alternative.html"),
+    "windterm-alternative": ("windterm-alternative", "windterm-alternative.html"),
+    "electerm-alternative": ("electerm-alternative", "electerm-alternative.html"),
     "news": ("news", "news.html"),
     "releases": ("releases", "releases.html"),
     "docs/index": ("docs/", "docs/index.html"),
@@ -91,6 +99,13 @@ TEMPLATES = {
     "docs/security": ("docs/security", "docs/security.html"),
     "docs/contributing": ("docs/contributing", "docs/contributing.html"),
     "docs/changelog": ("docs/changelog", "docs/changelog.html"),
+    "docs/guides/index": ("docs/guides/", "docs/guides/index.html"),
+    "docs/guides/manage-many-ssh-sessions": ("docs/guides/manage-many-ssh-sessions", "docs/guides/manage-many-ssh-sessions.html"),
+    "docs/guides/network-engineer-ssh-serial-telnet": ("docs/guides/network-engineer-ssh-serial-telnet", "docs/guides/network-engineer-ssh-serial-telnet.html"),
+    "articles/index": ("articles/", "articles/index.html"),
+    "articles/macos-app-is-damaged": ("articles/macos-app-is-damaged", "articles/macos-app-is-damaged.html"),
+    "articles/windows-build-did-not-start": ("articles/windows-build-did-not-start", "articles/windows-build-did-not-start.html"),
+    "articles/what-is-a-connection-manager": ("articles/what-is-a-connection-manager", "articles/what-is-a-connection-manager.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py
@@ -110,6 +125,7 @@ ATOMIC_TEXT = {"code", "kbd", "samp"}         # text kept exactly
 ATOMIC_VOID = {"svg", "img", "br", "wbr", "time", "data"}  # copied from English; <time> becomes a localized date
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 SKIP = {"script", "style", "pre", "template", "svg", "textarea"}
+SVG_TEXT = {"text", "tspan", "title", "desc"}  # text elements of a <svg data-i18n="diagram">
 SIG_ATTRS = ("href", "class", "datetime")
 TEXT_ATTRS = ("alt", "aria-label", "title", "placeholder", "data-formats", "data-label")
 META_TEXT = {"description", "og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description"}
@@ -490,11 +506,31 @@ class Template:
                     flush()
                     self._walk_inline_fact(c)
                     continue
+                if isinstance(c, Node) and c.tag == "svg" and c.get("data-i18n") == "diagram":
+                    flush()
+                    self._attrs(c, fact)
+                    self._walk_svg(c, fact)
+                    continue
                 run.append(c)
             else:
                 flush()
                 self._walk(c, fact)
         flush()
+
+    def _walk_svg(self, node, fact):
+        """Text of a drawn diagram: each <text>/<tspan>/<title>/<desc> that holds only text is one segment."""
+        for c in node.children:
+            if not isinstance(c, Node) or c.get("data-i18n") == "skip":
+                continue
+            if c.tag in SVG_TEXT and c.children and all(isinstance(k, (Text, Comment)) for k in c.children):
+                t = trim(c.children)
+                if t and has_text(t[0]):
+                    nodes, start, end = t
+                    canon = canonical(nodes)
+                    self.segments.append(Segment(key_of(canon), canon, "html", fact, self.id, nodes=nodes,
+                                                 start=start, end=end))
+            else:
+                self._walk_svg(c, fact)
 
     def _walk_inline_fact(self, c):
         """An inline element marked as fact on its own: its run is one fact segment."""
@@ -787,9 +823,23 @@ class Ctx:
         if pid and pid in self.rendered.get(self.lang.code, set()):
             new = f"/{self.lang.folder}{path_q}" if path_q != "/" else f"/{self.lang.folder}/"
             return new + (qsep + query) + (sep + frag), False
+        if self.news_post_translated(path_q):
+            return f"/{self.lang.folder}{path_q}" + (qsep + query) + (sep + frag), False
         if path_q.startswith("/assets/") or not self.is_html_page(path_q):
             return href, False
         return href, True
+
+    def news_post_translated(self, path):
+        """A link to a news post (/news/<slug>) whose translated draft exists for this language.
+
+        Decided from the drafts in scripts/website/news/, not from the generated pages, so the result doesn't depend
+        on which posts an earlier build left on disk. news.py publishes every translation on the same day as its
+        English post (a missing one fails the build), and an English page only links to a post that is published."""
+        m = re.fullmatch(r"/news/([a-z0-9-]+)", path)
+        if not m or "news" not in self.rendered.get(self.lang.code, set()):
+            return False
+        slug, drafts = m.group(1), ROOT / "scripts" / "website" / "news"
+        return any(drafts.glob(f"????-??-??-{slug}.md")) and any((drafts / self.lang.folder).glob(f"????-??-??-{slug}.md"))
 
 
 def date_local(lang, iso, long_form):
@@ -1073,7 +1123,9 @@ def header_switch(items, current, label=None):
     label = label or EN["strings"]["language_label"]
     links = [f'<a class="lang-link" href="{esc_attr(h)}" hreflang="{c}" lang="{c}">{esc_text(n)}</a>'
              for c, n, h in items if c != current]
-    return (f'<details class="lang-menu"><summary aria-label="{esc_attr(label)}: {esc_attr(names.get(current, current))}">'
+    # The accessible name contains the visible text (the name, or the code on phones): WCAG 2.5.3 label in name.
+    return (f'<details class="lang-menu"><summary aria-label="{esc_attr(label)}: {esc_attr(names.get(current, current))}'
+            f' {esc_attr(current.upper())}">'
             f'<span class="lang-name" lang="{current}">{esc_text(names.get(current, current))}</span>'
             f'<span class="lang-code" aria-hidden="true">{esc_text(current.upper())}</span></summary>'
             f'<nav aria-label="{esc_attr(label)}">{"".join(links)}</nav></details>')
@@ -1383,10 +1435,25 @@ def make_plan(site=None, catalogs=None, overrides=None):
     return Plan(files, rendered, dropped, shares, problems, stale_facts, langs, outputs)
 
 
+# Pages that moved (old path -> new path, both without a language folder). Every language gets a 301 too.
+MOVED = {
+    "guides": "docs/guides/",
+    "guides/": "docs/guides/",
+    "guides/manage-many-ssh-sessions": "docs/guides/manage-many-ssh-sessions",
+    "guides/network-engineer-ssh-serial-telnet": "docs/guides/network-engineer-ssh-serial-telnet",
+    "guides/what-is-a-connection-manager": "articles/what-is-a-connection-manager",
+}
+
+
 def redirects(langs, dropped):
     lines = ["# Cloudflare Pages redirects. Generated by scripts/website/i18n.py; do not edit by hand.",
              "# English lives at the root: a guessed /en/ URL goes to the same page without the prefix.",
              "/en / 301", "/en/* /:splat 301",
+             "# Moved pages: the guides are under /docs/guides/; \"What is a connection manager?\" is an article."]
+    for prefix in [""] + [f"{l.folder}/" for l in sorted(langs, key=lambda l: l.code)]:
+        for old, new in MOVED.items():
+            lines.append(f"/{prefix}{old} /{prefix}{new} 301")
+    lines += [
              "# Translated pages that are mostly out of date go to the English page until they are updated."]
     for lang in sorted(langs, key=lambda l: l.code):
         for pid in sorted(dropped.get(lang.code, {})):

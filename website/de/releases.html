@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Releases | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Jedes Release und jeder Vorschau-Build von MyXterm, live aus der öffentlichen GitHub-Releases-API gelesen.">
   <meta name="color-scheme" content="dark light">
@@ -39,7 +41,7 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/json" id="ui-strings">{"download": "Download", "download_preview": "Unsignierte Vorschau herunterladen", "download_aria": "{name} herunterladen", "download_preview_aria": "Unsignierte Vorschau {name} herunterladen", "preview_plate": "PREVIEW", "preview_note": "Vorschau-Build (unsigniert, kein Release)", "sha256": "SHA-256 {hash}", "check_failed": "GitHub konnte nicht abgefragt werden.", "open_releases": "GitHub Releases öffnen", "not_released": "Noch nicht veröffentlicht", "see_build": "siehe Build aus dem Quellcode", "card_error": "Die Dateien konnten nicht bei GitHub abgefragt werden. {link}", "card_empty": "Noch kein Vorschau-Build. {link}", "card_empty_formats": "Noch kein Vorschau-Build. Formate bei Veröffentlichung: {formats}. {link}", "build_from_source": "Aus dem Quellcode bauen", "card_missing": "Noch nicht veröffentlicht: {list}.", "nothing_published": "Auf GitHub Releases ist noch nichts veröffentlicht.", "use_build": "Nutzen Sie {link}.", "build_from_source_lower": "den Build aus dem Quellcode", "latest_release": "Neuestes Release: {name}", "release_meta": "({tag}, {date})", "no_stable": "Noch kein stabiles Release.", "newest_preview": "Neuester Vorschau-Build (unsigniert, kein Release): {name}", "release_notes": "Release Notes", "release_fallback": "Release", "rate_limited": "Das API-Limit von GitHub für Ihr Netzwerk ist erreicht; versuchen Sie es in ein paar Minuten erneut.", "api_error": "GitHub hat mit einem Fehler geantwortet ({status}).", "load_failed": "Die Release-Liste konnte nicht geladen werden (offline oder vom Netzwerk blockiert).", "no_fetch": "Dieser Browser kann die Release-Liste nicht lesen. {link}", "list_build_meantime": "Bis dahin: {link}.", "entries_one": "{n} Eintrag auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_few": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_many": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_other": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "release_title_fallback": "Release", "no_files": "Keine Dateien angehängt.", "size_units": "B KB MB GB", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Einwilligung zu Analytics", "consent_text": "Darf diese Website Google Analytics nutzen, um Besuche zu zählen? Dabei werden Cookies gesetzt und Seitenaufrufe an Google gesendet. Ohne Ihre Zustimmung wird nichts geladen.", "consent_privacy": "Datenschutz", "consent_privacy_href": "/de/privacy#analytics", "consent_accept": "Akzeptieren", "consent_decline": "Ablehnen"}</script>
+  <script type="application/json" id="ui-strings">{"download": "Download", "download_preview": "Unsignierte Vorschau herunterladen", "download_aria": "{name} herunterladen", "download_preview_aria": "Unsignierte Vorschau {name} herunterladen", "preview_plate": "PREVIEW", "preview_note": "Vorschau-Build (unsigniert, kein Release)", "sha256": "SHA-256 {hash}", "check_failed": "GitHub konnte nicht abgefragt werden.", "open_releases": "GitHub Releases öffnen", "not_released": "Noch nicht veröffentlicht", "see_build": "siehe Build aus dem Quellcode", "card_error": "Die Dateien konnten nicht bei GitHub abgefragt werden. {link}", "card_empty": "Noch kein Vorschau-Build. {link}", "card_empty_formats": "Noch kein Vorschau-Build. Formate bei Veröffentlichung: {formats}. {link}", "build_from_source": "Aus dem Quellcode bauen", "card_missing": "Noch nicht veröffentlicht: {list}.", "nothing_published": "Auf GitHub Releases ist noch nichts veröffentlicht.", "use_build": "Nutzen Sie {link}.", "build_from_source_lower": "den Build aus dem Quellcode", "latest_release": "Neuestes Release: {name}", "release_meta": "({tag}, {date})", "no_stable": "Noch kein stabiles Release.", "newest_preview": "Neuester Vorschau-Build (unsigniert, kein Release): {name}", "release_notes": "Release Notes", "release_fallback": "Release", "rate_limited": "Das API-Limit von GitHub für Ihr Netzwerk ist erreicht; versuchen Sie es in ein paar Minuten erneut.", "api_error": "GitHub hat mit einem Fehler geantwortet ({status}).", "load_failed": "Die Release-Liste konnte nicht geladen werden (offline oder vom Netzwerk blockiert).", "no_fetch": "Dieser Browser kann die Release-Liste nicht lesen. {link}", "list_build_meantime": "Bis dahin: {link}.", "entries_one": "{n} Eintrag auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_few": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_many": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "entries_other": "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases.", "release_title_fallback": "Release", "no_files": "Keine Dateien angehängt.", "size_units": "B KB MB GB", "decimal_separator": ",", "date": "{d}.{m}.{y}", "analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -48,17 +50,18 @@
       <a class="wordmark" href="/de/">MyXterm</a>
       <nav class="site-nav" aria-label="Hauptnavigation">
         <ul>
-          <li><a href="/de/download" aria-current="true">Download</a></li>
           <li><a href="/de/docs/">Doku</a></li>
-          <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
+          <li><a href="/de/articles/">Artikel</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
           <li><a href="/de/faq">FAQ</a></li>
+          <li><a href="/de/roadmap">Roadmap</a></li>
           <li><a href="/de/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/releases" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/releases" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/releases" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/releases" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/releases" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/releases" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/releases" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/releases" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/releases" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/releases" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/releases" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/releases" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,12 +85,13 @@
           <h2 class="footer-h">Website</h2>
           <ul>
             <li><a href="/de/docs/">Doku</a></li>
-            <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
-            <li><a href="/de/alternatives">Alternativen</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
+            <li><a href="/de/docs/guides/">Ratgeber</a></li>
             <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
             <li><a href="/de/faq">FAQ</a></li>
             <li><a href="/de/news">News</a></li>
-            <li><a href="/de/docs/roadmap">Roadmap</a></li>
+            <li><a href="/de/roadmap">Roadmap</a></li>
             <li><a href="/de/docs/security">Sicherheit</a></li>
             <li><a href="/de/privacy">Datenschutz</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -112,7 +116,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Ohne Ihre Einwilligung setzt diese Website keine Cookies und lädt nichts von anderen Websites. Google Analytics läuft nur, wenn Sie zustimmen; die Download- und Release-Seiten fragen die Release-Liste bei der öffentlichen GitHub-API ab (<a href="/de/privacy">Datenschutz</a>, <button type="button" class="linkish" data-analytics-settings>Analytics-Einstellungen</button>).</p>
+      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
       <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

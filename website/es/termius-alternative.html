@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Alternativa a Termius de código abierto y gratuita | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Alternativa a Termius gratis y de código abierto para SSH y SFTP: sin cuenta ni suscripción, secretos en el llavero del sistema. Mac, Linux, Windows.">
   <meta name="color-scheme" content="dark light">
@@ -41,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://myxterm.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Alternativas", "item": "https://myxterm.org/es/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Alternativa a Termius", "item": "https://myxterm.org/es/termius-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Es MyXterm una alternativa gratuita a Termius?", "acceptedAnswer": {"@type": "Answer", "text": "Para SSH y SFTP de escritorio, sí: MyXterm es gratuito para todos bajo Apache-2.0, sin cuenta y sin plan de pago. No tiene aplicaciones móviles ni sincronización y está en fase prealfa, así que hoy Termius está más acabado."}}, {"@type": "Question", "name": "¿Necesita MyXterm una cuenta?", "acceptedAnswer": {"@type": "Answer", "text": "No. No hay registro, ni inicio de sesión, ni servidor de MyXterm. Las sesiones se guardan en su equipo y los secretos guardados, en el llavero del sistema operativo."}}, {"@type": "Question", "name": "¿Sincroniza MyXterm los hosts entre dispositivos?", "acceptedAnswer": {"@type": "Answer", "text": "No. MyXterm no tiene sincronización ni almacén en la nube. Las listas de sesiones compartidas de solo lectura por HTTPS o SFTP están previstas, pero no la sincronización entre dispositivos."}}, {"@type": "Question", "name": "¿Hay una aplicación de MyXterm para iPhone o Android?", "acceptedAnswer": {"@type": "Answer", "text": "No. MyXterm es una aplicación de escritorio para macOS, Windows y Linux, y no hay aplicaciones móviles previstas."}}, {"@type": "Question", "name": "¿Puedo importar mis hosts de Termius en MyXterm?", "acceptedAnswer": {"@type": "Answer", "text": "No directamente; no hay importador de Termius. Si sus hosts también están en ~/.ssh/config, MyXterm importa ese archivo. La importación de CSV y JSON está prevista."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Consentimiento de analítica", "consent_text": "¿Puede este sitio usar Google Analytics para contar las visitas? Instala cookies y envía las páginas vistas a Google. No se carga nada salvo que se acepte.", "consent_privacy": "Privacidad", "consent_privacy_href": "/es/privacy#analytics", "consent_accept": "Aceptar", "consent_decline": "Rechazar"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics está activado en este navegador.", "analytics_off": "La analítica está desactivada: Google Analytics no se ejecuta en este navegador.", "analytics_gpc": "El navegador envía Global Privacy Control, así que Google Analytics está desactivado.", "analytics_opt_out": "Desactivar la analítica", "analytics_opt_in": "Volver a activar la analítica"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -51,15 +53,17 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/es/docs/">Documentación</a></li>
-          <li><a href="/es/mobaxterm-alternative" aria-current="true">Comparativa</a></li>
+          <li><a href="/es/articles/">Artículos</a></li>
+          <li><a href="/es/alternatives" aria-current="true">Comparativa</a></li>
           <li><a href="/es/faq">Preguntas frecuentes</a></li>
+          <li><a href="/es/roadmap">Hoja de ruta</a></li>
           <li><a href="/es/news">Noticias</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/termius-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/termius-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/termius-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/termius-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/termius-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/termius-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español ES"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/termius-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/termius-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/termius-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/termius-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/termius-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/termius-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/es/download">Descargar</a>
-      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/articles/">Artículos</a><a href="/es/alternatives">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/roadmap">Hoja de ruta</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -113,7 +117,7 @@
         <li><strong>Autocompletado:</strong> Termius ofrece autocompletado inteligente en su plan gratuito. MyXterm no tiene nada parecido; un asistente local opcional, desactivado por defecto, está <span class="st st-planned">previsto</span> <span class="id">AI-001</span>.</li>
         <li><strong>Fragmentos de comandos:</strong> <span class="st st-planned">previsto</span> <span class="id">AUTO-001</span>.</li>
         <li><strong>Reenvío de puertos:</strong> el motor de túneles existe, su pestaña de herramienta todavía no <span class="st st-partial">parcial</span> <span class="id">TUN-001</span>.</li>
-        <li><strong>Madurez:</strong> versiones preliminares sin firmar, Windows comprobado a mano una vez y Linux ninguna, sin auditoría de seguridad de terceros.</li>
+        <li><strong>Madurez:</strong> versiones preliminares sin firmar; la compilación para Windows solo comprobada a mano en Windows Server 2022 (arranca y pasa su autocomprobación), todavía no en Windows 10 ni 11, y la de Linux en absoluto; sin auditoría de seguridad de terceros.</li>
       </ul>
 
       <h2 id="move">Trasladar los hosts desde Termius</h2>
@@ -161,7 +165,7 @@
         <li><a href="/es/docs/features">Qué funciona hoy, función por función</a> y el <a href="/es/docs/security">modelo de seguridad</a></li>
         <li><a href="/es/tabby-alternative">Alternativa a Tabby</a>, otro cliente SSH multiplataforma</li>
       </ul>
-      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -173,12 +177,13 @@
           <ul>
             <li><a href="/es/download">Descargar</a></li>
             <li><a href="/es/docs/">Documentación</a></li>
-            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
-            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/alternatives">Comparativa</a></li>
+            <li><a href="/es/mobaxterm-alternative">Alternativa a MobaXterm</a></li>
+            <li><a href="/es/docs/guides/">Guías</a></li>
             <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
             <li><a href="/es/faq">Preguntas frecuentes</a></li>
             <li><a href="/es/news">Noticias</a></li>
-            <li><a href="/es/docs/roadmap">Hoja de ruta</a></li>
+            <li><a href="/es/roadmap">Hoja de ruta</a></li>
             <li><a href="/es/docs/security">Seguridad</a></li>
             <li><a href="/es/privacy">Privacidad</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -203,10 +208,10 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Sin consentimiento previo, este sitio no instala cookies ni carga nada de otros sitios. Google Analytics solo se ejecuta si se acepta; las páginas de descarga y de versiones consultan la API pública de GitHub para obtener la lista de versiones (<a href="/es/privacy">privacidad</a>, <button type="button" class="linkish" data-analytics-settings>ajustes de analítica</button>).</p>
+      <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
       <p>Termius es una marca de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
-      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </footer>
 </body>

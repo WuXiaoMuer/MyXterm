@@ -1,0 +1,148 @@
+# Microsoft Store (MSIX)
+
+Owner decision 2026-11-29: MyXterm is distributed on Windows through the Microsoft Store. The Store signs the package,
+so Store installs get no SmartScreen warning. Design and alternatives: ADR-0012. The MSI and the portable zip stay
+(`WINDOWS_INSTALLER.md`); the Store build is the same `myxterm.exe`.
+
+| Piece | Where |
+|---|---|
+| Manifest template | `packaging/msix/AppxManifest.xml.in` |
+| Store identity (owner fills in) | `packaging/msix/store-identity.json` |
+| Logo images (generated, not committed) | `scripts/release/msix_assets.py` |
+| Packing (makepri + makeappx, unsigned) | `scripts/release/msix.ps1` |
+| Package version from the tag | `scripts/release/msix_version.py` |
+| CI install test (test-signed copy) | `scripts/release/msix-test.ps1` (**CI only**: it deletes MyXterm's data folders; it refuses to run off GitHub Actions or where MyXterm data exists) |
+| Workflow job | `msix` in `.github/workflows/release-build.yml` |
+| Store-build behaviour in the app | `crates/package-identity`, `crates/paths`, `crates/update/src/target.rs`, `apps/desktop/src/self_check.rs` |
+
+## Owner checklist
+
+Everything below is the owner's (an account in your name, a submission under your name). Nothing here costs money.
+
+1. **Register** as an individual developer: https://storedeveloper.microsoft.com (sign in with your Microsoft account,
+   choose *Individual*, complete the identity check). Free for individuals.
+2. **Reserve the name** "MyXterm": Partner Center › Apps and games › New product › MSIX or PWA app › name `MyXterm`.
+   (Subject to the trademark note in `docs/research/NAME_CHECK.md`.)
+3. **Copy the identity into the repo**: Partner Center › Apps and games › MyXterm › Product management ›
+   **Product identity**. Put its three values into `packaging/msix/store-identity.json`:
+   - `Package/Identity/Name` → `IdentityName` (looks like `12345PavelStegnii.MyXterm`)
+   - `Package/Identity/Publisher` → `Publisher` (looks like `CN=1A2B3C4D-…`), copied exactly
+   - `Package/Properties/PublisherDisplayName` → `PublisherDisplayName`
+   `PublisherDisplayName` must equal the developer in `docs/PROJECT_INFO.md` (the build checks it; change both
+   together). These values are public (every Store package shows them); committing them is fine. Open a PR with that one change,
+   or ask the agent to do it. The workflow stops warning about `PLACEHOLDER` once they are in.
+4. **Build the package**: push a version tag `vX.Y.Z` (or run *release-build* by hand on `main`). When the run is green,
+   download the artifact **`myxterm-windows-x86_64-vX.Y.Z-store.msix`** from the run's page (Actions › the run ›
+   Artifacts; kept 30 days). It is unsigned on purpose: the Store signs it.
+   Package version from the tag (`scripts/release/msix_version.py`): `vX.Y.Z` → `X.Y.(Z×100+99).0`,
+   `vX.Y.Z-rc.N` → `X.Y.(Z×100+N).0`, so every tag has its own, increasing version (Windows shows e.g. 1.2.99.0 for
+   1.2.0; the app's About shows 1.2.0). Other pre-release words (`-beta.1`) have no MSIX version and fail the job.
+   Every submission needs a higher version than the last one. Pull-request runs make a `pr-…` package from
+   unreviewed code: never submit one.
+5. **Create the submission** (Partner Center › MyXterm › Start your submission):
+   - **Pricing and availability**: Free. Markets: all. Visibility: public (or private while testing).
+   - **Properties**: category *Developer tools* (subcategory none), or *Utilities & tools*. Privacy policy URL:
+     **https://myxterm.org/privacy**. Website: https://myxterm.org. Support contact: https://github.com/adramelech/MyXterm/issues.
+     Product declarations: leave "This app has been tested to meet accessibility guidelines" unchecked until it has.
+   - **Age ratings**: complete the IARC questionnaire. Honest answers for MyXterm: no violence, sexual content,
+     gambling, drugs or bad language; users do not interact or share content with each other through the app; no
+     location sharing; no purchases. The app does connect to servers the user chooses (SSH, RDP…) and can download
+     files from them: answer "yes" to unrestricted internet access if the questionnaire asks (a terminal can reach
+     anything). Expected result: the lowest age rating, possibly with an "unrestricted internet" note.
+   - **Packages**: upload the `.msix` from step 4. Device family: Windows 10/11 Desktop only.
+   - **Store listing** (English): description and short description from `README.md`, plus this sentence at the end
+     of the description: "Uninstalling MyXterm keeps your saved sessions, settings and logs (%APPDATA%\MyXterm) and
+     your saved passwords (Windows Credential Manager), shared with the MyXterm installer and zip; delete them
+     yourself to remove everything.", "What's new" from the release
+     notes, keywords `SSH, terminal, SFTP, RDP, telnet, serial, tunnels, MobaXterm alternative`, screenshots below.
+   - **Submission options › restricted capabilities**: paste the two justifications below.
+6. **Submit** and watch for the certification result (usually 1–3 business days). If it fails, send the report to the
+   agent: the usual causes are a capability justification, the age rating or a manifest value.
+
+### Restricted capability justifications (ready to paste)
+
+**runFullTrust**
+
+> MyXterm is a desktop terminal and remote-access workstation for system and network administrators (open source,
+> Apache-2.0: https://github.com/adramelech/MyXterm). It is a Win32 program: it runs the user's local shells through
+> ConPTY (PowerShell, cmd, WSL), starts the Windows OpenSSH client, opens serial (COM) ports, and runs its own RDP
+> helper process from its package folder. None of this is possible in an app container, so the app needs full trust.
+> It installs no services, drivers or scheduled tasks and writes nothing to the registry.
+
+**unvirtualizedResources**
+
+> MyXterm is a terminal: the user's own shells (PowerShell, cmd, WSL) and the tools they run inside it are child
+> processes of the app. The package turns off file-system and registry write virtualization
+> (FileSystemWriteVirtualization and RegistryWriteVirtualization disabled, for the whole package) so that:
+> (1) MyXterm's saved sessions, settings and logs stay in %APPDATA%\MyXterm, the same folder the MSI and portable
+> versions of MyXterm use, instead of a package-private copy that other installs and backup tools can't see and that
+> Windows deletes on uninstall or reinstall (users keep hundreds of saved sessions; losing them is a data-loss bug);
+> (2) what administrators do in a MyXterm terminal (create files in their profile, change HKCU settings, run
+> installers and tools) has the same effect as in any other terminal, instead of silently going into the package's
+> private copy. MyXterm itself writes no registry keys.
+
+### Screenshots (1366×768 or larger, PNG; at least one, up to ten)
+
+Take them from the packaged app on a Windows 10/11 desktop, dark theme first, with demo data only (`MYXTERM_DEMO=1`:
+no real hostnames or users):
+
+1. Hosts page with the sessions sidebar (first run).
+2. A local PowerShell tab plus an SSH tab with the identity strip visible.
+3. Split panes (2×2 grid).
+4. Files panel beside an SSH session.
+5. Tunnels tool tab.
+6. Settings › Appearance in light theme.
+7. Command palette open.
+
+Never put a real hostname, IP, username or customer name in a screenshot.
+
+## What the Store build does differently
+
+The same binary decides at run time (ADR-0012):
+
+- **Updates**: the built-in checker never runs; Settings › Updates and About say "Updates come from Microsoft Store."
+  The Store installs new versions (whether it waits for, or closes, a running MyXterm with live sessions is **not
+  verified**; see below).
+- **Portable mode**: impossible. `MyXterm.portable` is ignored.
+- **Data** (`docs/user/DATA_LOCATIONS.md`): the real `%APPDATA%\MyXterm` and `%LOCALAPPDATA%\MyXterm`, shared with the
+  MSI and zip builds, kept on uninstall. Saved passwords: Windows Credential Manager, as before.
+- `myxterm` works in a terminal (app execution alias); `myxterm --paths` prints `package: <full name>`.
+- `myxterm --self-check` (no window) checks helper paths, the data folders and Credential Manager, and prints one
+  `ok`/`FAIL` line per check; useful in a bug report. It writes a test file into each data folder and a test
+  credential, never over existing ones, and removes them again (unless `--keep`).
+- **Uninstalling keeps your data and your saved passwords**, as the MSI's uninstall does: `%APPDATA%\MyXterm`,
+  `%LOCALAPPDATA%\MyXterm` and the `org.myxterm.MyXterm/…` entries in Credential Manager stay
+  (`docs/user/DATA_LOCATIONS.md` says how to remove them).
+
+## What CI checks (job `msix`, windows-latest, every release build and every PR that touches the packaging)
+
+From the Windows zip of the same run: pack with `makepri` + `makeappx` (schema validation of the manifest), list the
+package (all files, logos, `resources.pri`, no portable marker, unsigned). Then, on a test-signed copy (self-signed
+certificate with the manifest's Publisher, created in the job, trusted only on that runner, deleted afterwards; neither
+the certificate nor the signed copy is uploaded):
+
+0. The script refuses to run off GitHub Actions (unless `-ThrowawayMachine`) or where MyXterm data, the test registry
+   key or the package already exists, because it deletes MyXterm's data folders at the end.
+1. `Add-AppxPackage`; version, publisher, x64, not development mode, installed under `WindowsApps`, capabilities
+   `runFullTrust` and `unvirtualizedResources`, files present, no portable marker.
+2. Through the app execution alias: `--version`; `--paths` (installed mode, the package's full name, `store: yes`,
+   config `%APPDATA%\MyXterm`, cache `%LOCALAPPDATA%\MyXterm`, exe inside the package folder).
+3. `--self-check --keep --registry-probe` inside the package: exe is the package's own file; it is a valid OpenSSH
+   `ProxyCommand` program; the app relaunches itself (`--version`) and through `--proxy-exec`; the RDP helper starts;
+   config and cache folders written and read back; a Credential Manager entry stored and read back; `reg.exe` started
+   by the app (as a shell in a tab would be) writes `HKCU\Software\MyXtermSelfCheck`.
+4. From outside the package: the test files are in the real `%APPDATA%\MyXterm` and `%LOCALAPPDATA%\MyXterm` and **not**
+   in `%LOCALAPPDATA%\Packages\<family>\LocalCache`; the credential and the HKCU key are visible; `myxterm.exe` in the
+   package folder starts when run directly by its full path (what a system OpenSSH `ProxyCommand` does), and
+   `--paths` started that way says `store: yes` (on the runner it also had the package identity). The RDP helper is also
+   tried that way, informationally: Windows refused it on the runner ("Access is denied": only the package's declared
+   app executable may be started from outside the package). Nothing needs that; the app starts the helper from inside
+   the package (step 3).
+5. Informational only: a Start-menu launch; whether a `myxterm` process is running 15 s later (a headless runner may
+   have no usable GPU, so a miss is a warning, not a failure).
+6. `Remove-AppxPackage`: package and alias gone; a user-data fixture, the files the app wrote, the HKCU key and both
+   Credential Manager entries are still there.
+
+Not checked by CI: Store certification (only Microsoft runs it), installing from the Store, Store updates of a running
+MyXterm (whether the Store waits for the app to close or closes it over live sessions), Windows 10/11 desktop editions
+(the runner is Windows Server), the app window and tiles as a user sees them.

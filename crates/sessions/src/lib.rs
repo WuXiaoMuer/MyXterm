@@ -196,8 +196,13 @@ impl SerialOptions {
 pub struct SshOptions {
     #[serde(default, skip_serializing_if = "is_false")]
     pub compression: bool,
+    /// X11 forwarding (SSH-018). Untrusted unless `x11_trusted` is set too: see [`SshOptions::x11_mode`].
     #[serde(default, skip_serializing_if = "is_false")]
     pub x11: bool,
+    /// Trusted X11 forwarding: remote X clients get full access to the local display. Written only when set, so
+    /// files with untrusted or no forwarding stay readable by earlier versions.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub x11_trusted: bool,
     /// Agent forwarding (`ForwardAgent`): off by default, shown with a warning in the editor.
     #[serde(default, skip_serializing_if = "is_false")]
     pub agent_forwarding: bool,
@@ -213,6 +218,115 @@ pub struct SshOptions {
     /// Which SSH implementation opens the terminal. Written only when it differs from this platform's default.
     #[serde(default, skip_serializing_if = "Engine::is_platform_default")]
     pub engine: Engine,
+    /// ProxyCommand as an argv list (SSH-010): element 0 is the program (absolute path or bare name), each later
+    /// element one argument; `%h %p %r %%` are filled in. Never a shell string. Exclusive with `proxy`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proxy_command: Vec<String>,
+    /// SOCKS5 / HTTP CONNECT proxy in front of the first hop (SSH-010).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<Proxy>,
+}
+
+/// Proxy protocol (SSH-010).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProxyKind {
+    Socks5,
+    Http,
+}
+
+/// A SOCKS5 or HTTP CONNECT proxy. The password, if any, is a named credential (OS keychain), never this file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Proxy {
+    pub kind: ProxyKind,
+    pub host: String,
+    pub port: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    /// Id of a named credential whose secret is the proxy password (built-in engine). Its login name is used when
+    /// `username` is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
+}
+
+/// Proxy host names: letters, digits and `. - _ :` (IPv6 literals), not starting with `-`, at most 253 bytes. The
+/// set is safe unquoted in any shell, which the system-OpenSSH engine relies on.
+pub fn valid_proxy_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 253
+        && !h.starts_with('-')
+        && h.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
+impl Proxy {
+    /// Host, port 1–65535, user name (printable, no spaces, ≤ 255 bytes, not an option, no `:` for HTTP Basic).
+    pub fn validate(&self) -> Result<(), String> {
+        if !valid_proxy_host(&self.host) {
+            return Err(format!(
+                "invalid proxy host `{}` (letters, digits and . - _ : only)",
+                self.host
+            ));
+        }
+        if self.port == 0 {
+            return Err("proxy port must be 1–65535".into());
+        }
+        if let Some(u) = &self.username {
+            let bad = u.is_empty()
+                || u.len() > 255
+                || u.starts_with('-')
+                || u.chars().any(|c| c.is_control() || c.is_whitespace())
+                || (self.kind == ProxyKind::Http && u.contains(':'));
+            if bad {
+                return Err(format!("invalid proxy user name `{u}`"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// ProxyCommand argv rules: 1–64 elements of at most 4096 bytes, no control characters, element 0 an absolute path
+/// (`/x`, `C:\x`, `\\server\x`) or a bare program name and never an option, and only the `%h %p %r %%` tokens.
+pub fn validate_proxy_command(argv: &[String]) -> Result<(), String> {
+    let Some(program) = argv.first() else {
+        return Err("the proxy command is empty".into());
+    };
+    if argv.len() > 64 {
+        return Err("the proxy command has more than 64 arguments".into());
+    }
+    for a in argv {
+        if a.len() > 4096 {
+            return Err("a proxy command argument is too long".into());
+        }
+        if a.chars().any(char::is_control) {
+            return Err("the proxy command can't contain control characters".into());
+        }
+        let mut it = a.chars();
+        while let Some(c) = it.next() {
+            if c == '%' && !matches!(it.next(), Some('h' | 'p' | 'r' | '%')) {
+                return Err(format!(
+                    "`{a}`: only %h, %p, %r and %% are allowed in the proxy command"
+                ));
+            }
+        }
+    }
+    let b = program.as_bytes();
+    let absolute = program.starts_with('/')
+        || program.starts_with("\\\\")
+        || (b.len() >= 3
+            && b[0].is_ascii_alphabetic()
+            && b[1] == b':'
+            && matches!(b[2], b'\\' | b'/'));
+    let bare = program
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+'));
+    if program.is_empty() || program.starts_with('-') || !(absolute || bare) {
+        return Err(format!(
+            "the proxy program must be an absolute path or a plain program name, not `{program}`"
+        ));
+    }
+    Ok(())
 }
 
 /// The SSH implementation behind a session's terminal (ADR-0004).
@@ -246,9 +360,46 @@ impl Default for Engine {
     }
 }
 
+/// X11 forwarding of a session, from [`SshOptions::x11`] and [`SshOptions::x11_trusted`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum X11Forward {
+    Off,
+    /// Remote clients are restricted by the X SECURITY extension (OpenSSH `ForwardX11Trusted no`). The default.
+    Untrusted,
+    Trusted,
+}
+
 impl SshOptions {
     pub fn is_default(&self) -> bool {
         *self == SshOptions::default()
+    }
+
+    /// The X11 forwarding mode both engines use. `x11_trusted` without `x11` is Off (X11_R1 S9).
+    pub fn x11_mode(&self) -> X11Forward {
+        match (self.x11, self.x11_trusted) {
+            (false, _) => X11Forward::Off,
+            (true, false) => X11Forward::Untrusted,
+            (true, true) => X11Forward::Trusted,
+        }
+    }
+
+    pub fn set_x11_mode(&mut self, m: X11Forward) {
+        self.x11 = m != X11Forward::Off;
+        self.x11_trusted = m == X11Forward::Trusted;
+    }
+
+    /// The proxy settings, validated (SSH-010).
+    pub fn validate_proxy(&self) -> Result<(), String> {
+        if self.proxy.is_some() && !self.proxy_command.is_empty() {
+            return Err("choose either a proxy or a proxy command, not both".into());
+        }
+        if let Some(p) = &self.proxy {
+            p.validate()?;
+        }
+        if !self.proxy_command.is_empty() {
+            validate_proxy_command(&self.proxy_command)?;
+        }
+        Ok(())
     }
 }
 
@@ -341,6 +492,102 @@ impl DesktopOptions {
     }
 }
 
+/// Whether a session logs by itself when it opens (TERM-014, per session). Unknown values fail the load like any
+/// other unknown field, so an older build never silently stops logging a session marked "always"
+/// (SESSION_LOGGING_R1 M5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LogMode {
+    /// As Settings → Logging says.
+    #[default]
+    Follow,
+    Always,
+    /// Not started automatically (Pane → Start or stop logging still works, with this session's settings). A
+    /// policy that forces logging for PROD wins over this.
+    Never,
+}
+
+/// Per-session log format override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogFormat {
+    Plain,
+    Raw,
+}
+
+/// Per-session timestamp override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogStamps {
+    Off,
+    Local,
+    Utc,
+}
+
+/// "If the log file exists". There is no overwrite (SESSION_LOGGING_R1 M4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LogIfExists {
+    #[default]
+    New,
+    Append,
+}
+
+/// A session's own logging settings, the `[session.log]` table. Every field left out follows Settings → Logging, so
+/// files from before this table load as "follow app settings".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct LogOptions {
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub mode: LogMode,
+    /// Log folder. Relative = inside the app's log folder (the normal form, portable between machines); a full path
+    /// or `~/…` only as typed in this machine's editor (imports drop it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// File name template (`myxterm_sessionlog::expand`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_exists: Option<LogIfExists>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<LogFormat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamps: Option<LogStamps>,
+}
+
+impl LogOptions {
+    pub fn is_default(&self) -> bool {
+        *self == LogOptions::default()
+    }
+
+    /// Whether `folder` is a full path (or `~/…`) rather than a folder inside the app's log folder.
+    pub fn folder_is_absolute(&self) -> bool {
+        self.folder.as_deref().is_some_and(|f| {
+            let f = f.trim();
+            f.starts_with('~')
+                || f.starts_with('/')
+                || f.starts_with('\\')
+                || std::path::Path::new(f).is_absolute()
+                || f.as_bytes().get(1) == Some(&b':')
+        })
+    }
+
+    /// What an imported entry may keep (SESSION_LOGGING_R1 M1.3): a session file from elsewhere chooses no folder
+    /// outside the app's log folder and never appends to an existing file. Returns whether anything was dropped.
+    pub fn neutralise_for_import(&mut self) -> bool {
+        let mut changed = false;
+        if self.folder_is_absolute() {
+            self.folder = None;
+            changed = true;
+        }
+        if self.if_exists == Some(LogIfExists::Append) {
+            self.if_exists = None;
+            changed = true;
+        }
+        changed
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -390,6 +637,9 @@ pub struct Entry {
     pub desktop: DesktopOptions,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
+    #[serde(default, skip_serializing_if = "LogOptions::is_default")]
+    pub log: LogOptions,
     #[serde(skip)]
     pub origin: Origin,
 }
@@ -507,6 +757,15 @@ struct FolderRecord {
 
 /// The newest file format this build writes. A file with a higher version opens read-only.
 pub const FILE_VERSION: u32 = 2;
+
+/// What [`Store::import_counting`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Imported {
+    pub added: usize,
+    pub duplicates: usize,
+    /// Entries whose log folder (outside the app's log folder) or "append" was dropped.
+    pub log_reset: usize,
+}
 
 /// The saved-session store.
 #[derive(Debug)]
@@ -717,10 +976,20 @@ impl Store {
     /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
     /// Returns (added, already_present).
     pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
+        self.import_counting(entries)
+            .map(|r| (r.added, r.duplicates))
+    }
+
+    /// [`Store::import`], also counting entries whose log settings were neutralised (absolute folder, append).
+    pub fn import_counting(&mut self, entries: Vec<Entry>) -> Result<Imported, Error> {
         self.writable()?;
         let mut added = 0;
         let mut dup = 0;
+        let mut log_reset = 0;
         for mut e in entries {
+            if e.log.neutralise_for_import() {
+                log_reset += 1;
+            }
             if e.id.is_empty() {
                 e.id = new_id();
             }
@@ -736,7 +1005,11 @@ impl Store {
             self.revision = next_revision();
             self.save()?;
         }
-        Ok((added, dup))
+        Ok(Imported {
+            added,
+            duplicates: dup,
+            log_reset,
+        })
     }
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
@@ -1423,6 +1696,30 @@ mod tests {
     }
 
     #[test]
+    fn x11_modes_load_old_files_and_write_minimal_keys() {
+        // Old files: `x11 = true` is untrusted forwarding.
+        let o: SshOptions = toml::from_str("x11 = true").expect("parse");
+        assert_eq!(o.x11_mode(), X11Forward::Untrusted);
+        assert_eq!(SshOptions::default().x11_mode(), X11Forward::Off);
+        let o: SshOptions = toml::from_str("x11_trusted = true").expect("parse");
+        assert_eq!(o.x11_mode(), X11Forward::Off, "trusted without x11 is off");
+        let mut o = SshOptions::default();
+        o.set_x11_mode(X11Forward::Untrusted);
+        let text = toml::to_string(&o).unwrap();
+        assert!(
+            text.contains("x11 = true") && !text.contains("x11_trusted"),
+            "{text}"
+        );
+        o.set_x11_mode(X11Forward::Trusted);
+        let text = toml::to_string(&o).unwrap();
+        assert!(text.contains("x11_trusted = true"), "{text}");
+        let back: SshOptions = toml::from_str(&text).unwrap();
+        assert_eq!(back.x11_mode(), X11Forward::Trusted);
+        o.set_x11_mode(X11Forward::Off);
+        assert!(o.is_default());
+    }
+
+    #[test]
     fn ssh_engine_defaults_per_platform_and_is_written_only_when_chosen() {
         assert_eq!(SshOptions::default().engine, Engine::platform_default());
         assert_eq!(
@@ -1759,5 +2056,213 @@ mod tests {
         assert!(e.matches("west ops"));
         assert!(e.matches("STAGING"));
         assert!(!e.matches("east"));
+    }
+
+    #[test]
+    fn proxy_settings_round_trip_and_old_files_load() {
+        let mut e = entry("db", "db.example", Some("ops"), None);
+        e.ssh.proxy = Some(Proxy {
+            kind: ProxyKind::Socks5,
+            host: "proxy.corp".into(),
+            port: 1080,
+            username: Some("ana".into()),
+            credential: Some("c-1".into()),
+        });
+        let file = File {
+            version: 1,
+            folders: Vec::new(),
+            sessions: vec![e.clone()],
+        };
+        let text = toml::to_string(&file).expect("serialise");
+        assert!(text.contains("kind = \"socks5\""), "{text}");
+        assert!(!text.contains("proxy_command"), "empty argv is not written");
+        let back: File = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.sessions[0].ssh, e.ssh);
+
+        let mut c = entry("ssm", "i-0abc", Some("ec2-user"), None);
+        c.ssh.proxy_command = vec![
+            "aws".into(),
+            "ssm".into(),
+            "start-session".into(),
+            "--target".into(),
+            "%h".into(),
+            "a b; $(x)".into(),
+        ];
+        let text = toml::to_string(&File {
+            version: 1,
+            folders: Vec::new(),
+            sessions: vec![c.clone()],
+        })
+        .expect("serialise");
+        let back: File = toml::from_str(&text).expect("reparse");
+        assert_eq!(back.sessions[0].ssh.proxy_command, c.ssh.proxy_command);
+
+        // A file written before SSH-010 has neither field.
+        let old: File =
+            toml::from_str("[[session]]\nid = \"s\"\nname = \"x\"\nhost = \"h\"\n[session.ssh]\ncompression = true\n")
+                .expect("old file");
+        assert!(old.sessions[0].ssh.proxy.is_none());
+        assert!(old.sessions[0].ssh.proxy_command.is_empty());
+        assert!(toml::from_str::<Proxy>("kind = \"socks4\"\nhost = \"h\"\nport = 1").is_err());
+    }
+
+    #[test]
+    fn proxy_validation() {
+        let ok = Proxy {
+            kind: ProxyKind::Http,
+            host: "10.0.0.5".into(),
+            port: 3128,
+            username: None,
+            credential: None,
+        };
+        assert!(ok.validate().is_ok());
+        let bad = |f: &dyn Fn(&mut Proxy)| {
+            let mut p = ok.clone();
+            f(&mut p);
+            p.validate().is_err()
+        };
+        assert!(bad(&|p| p.host = String::new()));
+        assert!(bad(&|p| p.host = "-oProxyCommand=x".into()));
+        assert!(bad(&|p| p.host = "a b".into()));
+        assert!(bad(&|p| p.host = "$(id)".into()));
+        assert!(bad(&|p| p.host = "h%h".into()));
+        assert!(bad(&|p| p.port = 0));
+        assert!(bad(&|p| p.username = Some("a:b".into())));
+        assert!(bad(&|p| p.username = Some("a\nb".into())));
+        assert!(bad(&|p| p.username = Some("-l".into())));
+
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(
+            validate_proxy_command(&v(&["aws", "ssm", "start-session", "--target", "%h"])).is_ok()
+        );
+        assert!(validate_proxy_command(&v(&["/opt/bin/nc", "%h", "%p"])).is_ok());
+        assert!(validate_proxy_command(&v(&["C:\\Tools\\plink.exe", "-nc", "%h:%p"])).is_ok());
+        for argv in [
+            v(&[]),
+            v(&["-oProxyCommand=evil"]),
+            v(&["bin/nc"]),
+            v(&["nc host"]),
+            v(&["nc", "a\nb"]),
+            v(&["nc", "%C"]),
+            v(&["nc", "50%"]),
+        ] {
+            assert!(validate_proxy_command(&argv).is_err(), "{argv:?}");
+        }
+        let mut o = SshOptions {
+            proxy: Some(ok),
+            proxy_command: v(&["nc", "%h", "%p"]),
+            ..SshOptions::default()
+        };
+        assert!(o.validate_proxy().is_err(), "both at once");
+        o.proxy = None;
+        assert!(o.validate_proxy().is_ok());
+    }
+
+    /// TERM-014 per-session logging: files from before `[session.log]` load as "follow app settings"; a session with
+    /// overrides round-trips; default settings write no table.
+    #[test]
+    fn log_options_round_trip_and_old_files_follow_the_app() {
+        let p = tmp("log-options");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n",
+        )
+        .expect("old file");
+        let mut s = Store::load(&p).expect("old file loads");
+        assert_eq!(s.entries()[0].log, LogOptions::default());
+        assert_eq!(s.entries()[0].log.mode, LogMode::Follow);
+        let mut e = entry("core1", "core1.example.test", None, None);
+        e.log = LogOptions {
+            mode: LogMode::Always,
+            folder: Some("DC-East".into()),
+            template: Some("{host}.log".into()),
+            if_exists: Some(LogIfExists::Append),
+            format: Some(LogFormat::Raw),
+            timestamps: Some(LogStamps::Utc),
+        };
+        let id = s.add(e.clone()).expect("add");
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("[session.log]"), "{text}");
+        assert!(text.contains("mode = \"always\"") && text.contains("if_exists = \"append\""));
+        let first = &text[..text.find("core1").expect("core1")];
+        assert!(
+            !first.contains("[session.log]"),
+            "no table for a default entry: {first}"
+        );
+        let back = Store::load(&p).expect("reload");
+        assert_eq!(back.get(&id).expect("entry").log, e.log);
+    }
+
+    /// SESSION_LOGGING_R1 M5: an unknown value fails the load like an unknown field, never silently "follow".
+    #[test]
+    fn an_unknown_log_mode_fails_the_load() {
+        let p = tmp("log-unknown");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n[session.log]\nmode = \"sometimes\"\n",
+        )
+        .expect("file");
+        assert!(matches!(Store::load(&p), Err(Error::Parse(..))));
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n[session.log]\nif_exists = \"overwrite\"\n",
+        )
+        .expect("file");
+        assert!(
+            matches!(Store::load(&p), Err(Error::Parse(..))),
+            "there is no overwrite"
+        );
+    }
+
+    /// SESSION_LOGGING_R1 M1.3: an imported entry can't send a log outside the app's log folder or append to a file.
+    #[test]
+    fn imports_drop_absolute_log_folders_and_append() {
+        let p = tmp("log-import");
+        let mut s = Store::load(&p).expect("load");
+        let mut evil = entry("evil", "h.example.test", None, None);
+        evil.log = LogOptions {
+            mode: LogMode::Always,
+            folder: Some("~/.ssh".into()),
+            template: Some("authorized_keys".into()),
+            if_exists: Some(LogIfExists::Append),
+            format: Some(LogFormat::Raw),
+            timestamps: None,
+        };
+        let mut fine = entry("fine", "h2.example.test", None, None);
+        fine.log.folder = Some("Lab/Core".into());
+        let mut win = entry("win", "h3.example.test", None, None);
+        win.log.folder = Some("C:\\Users\\x\\Startup".into());
+        let r = s.import_counting(vec![evil, fine, win]).expect("import");
+        assert_eq!((r.added, r.log_reset), (3, 2));
+        let got = |n: &str| {
+            s.entries()
+                .iter()
+                .find(|e| e.name == n)
+                .expect(n)
+                .log
+                .clone()
+        };
+        let evil = got("evil");
+        assert_eq!(evil.folder, None);
+        assert_eq!(evil.if_exists, None);
+        assert_eq!(evil.mode, LogMode::Always, "the rest stays");
+        assert_eq!(got("fine").folder.as_deref(), Some("Lab/Core"));
+        assert_eq!(got("win").folder, None);
+        for f in ["/etc", "~/x", "\\\\server\\share", "D:logs", "C:\\x"] {
+            let o = LogOptions {
+                folder: Some(f.into()),
+                ..LogOptions::default()
+            };
+            assert!(o.folder_is_absolute(), "{f}");
+        }
+        assert!(
+            !LogOptions {
+                folder: Some("DC-East/Core".into()),
+                ..LogOptions::default()
+            }
+            .folder_is_absolute()
+        );
     }
 }

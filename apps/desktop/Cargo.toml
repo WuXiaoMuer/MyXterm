@@ -21,8 +21,11 @@ update-checker = ["myxterm-update/checker"]
 
 [dependencies]
 myxterm-terminal = { path = "../../crates/terminal" }
+myxterm-zmodem = { path = "../../crates/zmodem" }
 myxterm-sessions = { path = "../../crates/sessions" }
 myxterm-paths = { path = "../../crates/paths" }
+# Microsoft Store package identity (ADR-0012): the self-check's package folder. The OS calls live in that crate.
+myxterm-package-identity = { path = "../../crates/package-identity" }
 myxterm-files = { path = "../../crates/files" }
 myxterm-vault = { path = "../../crates/vault" }
 myxterm-tunnels = { path = "../../crates/tunnels" }
@@ -31,6 +34,8 @@ myxterm-telnet = { path = "../../crates/telnet" }
 myxterm-nettools = { path = "../../crates/nettools" }
 myxterm-ssh = { path = "../../crates/ssh" }
 myxterm-sshterm = { path = "../../crates/sshterm" }
+# Run on N hosts (AUTO-002): plan, flow, runner, audit.
+myxterm-runon = { path = "../../crates/runon" }
 myxterm-sessionlog = { path = "../../crates/sessionlog" }
 myxterm-highlight = { path = "../../crates/highlight" }
 # RDP in a tab (PROTO-003): the helper-process client and the shared certificate pins. IronRDP itself is in the
@@ -50,6 +55,8 @@ futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 unicode-width = "0.2"
+# The local host name, so `file://<this host>/…` links (ls --hyperlink) count as local (TERM-008). Already in the graph.
+gethostname = "1.1"
 unicode-segmentation = "1"
 # Local wall-clock time for the "reconnected HH:MM" marker (SSH-012). Already in the graph through russh-sftp;
 # chrono (via GPUI) is unmaintained (RUSTSEC-2026-0543) so it is not used directly. System time zone with the OS

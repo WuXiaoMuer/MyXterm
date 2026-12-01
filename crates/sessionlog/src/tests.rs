@@ -42,6 +42,9 @@ fn config(root: &Path, format: Format) -> Config {
         timestamps: Timestamps::Off,
         rotate_bytes: None,
         input_lock: None,
+        if_exists: IfExists::New,
+        header: false,
+        resume: None,
     }
 }
 
@@ -51,14 +54,17 @@ fn names() -> Names {
         host: "sw1.example.test".into(),
         user: "ops".into(),
         session: "Core switch".into(),
+        port: "22".into(),
     }
 }
 
 /// Runs a real logger over `chunks` and returns the files it wrote, in creation order, with their contents.
 fn log_to_files(cfg: Config, chunks: &[&[u8]]) -> Vec<(PathBuf, Vec<u8>)> {
     let (on, rx) = events();
-    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names()).expect("template");
-    let logger = start_with(Box::new(opener), &cfg, on).expect("start");
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("template")
+        .with(cfg.if_exists, cfg.resume.clone());
+    let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
     let mut tap = logger.tap();
     let (first, _) = wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
     let mut paths = vec![match first {
@@ -368,8 +374,10 @@ fn files_are_private_and_never_follow_a_planted_link() {
     std::os::unix::fs::symlink(outside.path(), dir2.path().join("Lab/Core")).expect("dir link");
     let (on, rx) = events();
     let cfg = config(dir2.path(), Format::Raw);
-    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names()).expect("template");
-    let _logger = start_with(Box::new(opener), &cfg, on).expect("start");
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("template")
+        .with(cfg.if_exists, cfg.resume.clone());
+    let _logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
     let (e, _) = wait_for(&rx, |e| {
         matches!(e, Event::Failed(_) | Event::Opened { .. })
     });
@@ -398,8 +406,10 @@ fn a_removed_folder_mid_session_is_a_loud_failure() {
         ..config(dir.path(), Format::Plain)
     };
     let (on, rx) = events();
-    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names()).expect("template");
-    let logger = start_with(Box::new(opener), &cfg, on).expect("start");
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("template")
+        .with(cfg.if_exists, cfg.resume.clone());
+    let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
     let mut tap = logger.tap();
     wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
     tap.observe(b"before\r\n");
@@ -444,8 +454,10 @@ fn a_folder_without_write_permission_is_reported() {
     }
     let (on, rx) = events();
     let cfg = config(&root, Format::Plain);
-    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names()).expect("template");
-    let _logger = start_with(Box::new(opener), &cfg, on).expect("start");
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("template")
+        .with(cfg.if_exists, cfg.resume.clone());
+    let _logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
     let (e, _) = wait_for(&rx, |e| {
         matches!(e, Event::Failed(_) | Event::Opened { .. })
     });
@@ -536,7 +548,7 @@ fn disk_full_is_reported_once_locks_input_and_retry_resumes() {
         ..config(Path::new("unused"), Format::Raw)
     };
     let (on, rx) = events();
-    let logger = start_with(Box::new(opener), &cfg, on).expect("start");
+    let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
     let mut tap = logger.tap();
     wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
     let line = [b'x'; 99];
@@ -595,7 +607,7 @@ fn a_stalled_disk_never_blocks_the_producer_and_the_gap_is_loud() {
         ..config(Path::new("unused"), Format::Raw)
     };
     let (on, rx) = events();
-    let logger = start_with(Box::new(opener), &cfg, on).expect("start");
+    let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
     let mut tap = logger.tap();
     wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
     let chunk = vec![b'y'; BUF_CAP];
@@ -632,8 +644,13 @@ fn stopping_writes_what_was_already_received_and_reports_the_total() {
         gate: None,
     };
     let (on, rx) = events();
-    let logger =
-        start_with(Box::new(opener), &config(Path::new("u"), Format::Plain), on).expect("start");
+    let logger = start_with(
+        Box::new(opener),
+        &config(Path::new("u"), Format::Plain),
+        on,
+        String::new(),
+    )
+    .expect("start");
     let mut tap = logger.tap();
     for i in 0..500 {
         tap.observe(format!("line {i}\r\n").as_bytes());
@@ -670,4 +687,276 @@ fn a_bad_template_is_refused_before_anything_starts() {
         r,
         Err(StartError::Template(TemplateError::Unknown(_)))
     ));
+}
+
+// ---- Per-session logging (SESSION_LOGGING_R1): Append, header/footer, one writer per file, continuation ----
+
+fn append_cfg(root: &Path, format: Format) -> Config {
+    Config {
+        if_exists: IfExists::Append,
+        template: "{host}.log".into(),
+        ..config(root, format)
+    }
+}
+
+fn read_text(p: &Path) -> String {
+    String::from_utf8(std::fs::read(p).expect("read")).expect("utf8")
+}
+
+#[test]
+fn append_continues_an_existing_log_with_a_separating_header() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let target = dir.path().join("sw1.example.test.log");
+    // Yesterday's log, cut off mid-line.
+    std::fs::write(&target, b"old line\npartial").expect("old");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).expect("chmod");
+    }
+    let files = log_to_files(append_cfg(dir.path(), Format::Plain), &[b"new\r\n"]);
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].0, target, "appended to the same file");
+    let text = read_text(&target);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "old line");
+    assert_eq!(
+        lines[1], "partial",
+        "the old partial line keeps its own line"
+    );
+    assert!(
+        lines[2].starts_with(
+            "=== MyXterm log · session \"Core switch\" · ops@sw1.example.test:22 · started "
+        ),
+        "{text}"
+    );
+    assert_eq!(lines[3], "new");
+    assert!(lines[4].starts_with("=== MyXterm log · ended "), "{text}");
+    assert_eq!(lines.len(), 5, "{text}");
+}
+
+#[test]
+fn append_creates_a_missing_file_and_raw_stays_byte_identical() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let files = log_to_files(
+        append_cfg(dir.path(), Format::Raw),
+        &[b"\x1b[1mraw\x1b[0m\r\n"],
+    );
+    assert_eq!(files[0].0, dir.path().join("sw1.example.test.log"));
+    assert_eq!(
+        files[0].1, b"\x1b[1mraw\x1b[0m\r\n",
+        "no header in raw logs"
+    );
+    // A second run appends.
+    let again = log_to_files(append_cfg(dir.path(), Format::Raw), &[b"two\n"]);
+    assert_eq!(again[0].0, files[0].0);
+    assert_eq!(again[0].1, b"\x1b[1mraw\x1b[0m\r\ntwo\n");
+}
+
+#[test]
+fn header_and_footer_lines_frame_a_plain_log_only_when_asked() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let plain = log_to_files(config(dir.path(), Format::Plain), &[b"x\r\n"]);
+    assert_eq!(plain[0].1, b"x\n", "off by default");
+    let cfg = Config {
+        header: true,
+        timestamps: Timestamps::Utc,
+        ..config(dir.path(), Format::Plain)
+    };
+    let with = log_to_files(cfg, &[b"x\r\n"]);
+    let text = String::from_utf8(with[0].1.clone()).expect("utf8");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    let started = lines[0]
+        .strip_prefix(
+            "=== MyXterm log · session \"Core switch\" · ops@sw1.example.test:22 · started ",
+        )
+        .and_then(|r| r.strip_suffix(" ==="))
+        .expect("header");
+    assert!(
+        started.parse::<jiff::Timestamp>().is_ok() && started.ends_with('Z'),
+        "{started}"
+    );
+    assert!(lines[1].ends_with(" x"), "line stamps still apply: {text}");
+    assert!(lines[2].starts_with("=== MyXterm log · ended ") && lines[2].ends_with("Z ==="));
+    let raw = log_to_files(
+        Config {
+            header: true,
+            ..config(dir.path(), Format::Raw)
+        },
+        &[b"x\r\n"],
+    );
+    assert_eq!(raw[0].1, b"x\r\n", "raw ignores the header setting");
+}
+
+#[test]
+fn header_labels_carry_no_control_or_bidi_characters() {
+    let n = Names {
+        session: "evil\n=== ended ===\u{202e}gnp.exe\u{2028}x\x1b[31m".into(),
+        host: "h\u{2066}ost".into(),
+        user: String::new(),
+        port: String::new(),
+        folder: String::new(),
+    };
+    let l = header_label(&n);
+    assert!(!l.chars().any(is_unsafe_char), "{l:?}");
+    assert!(!l.contains('\n') && !l.contains('\x1b'));
+    assert!(
+        header_label(&Names {
+            session: "s".repeat(1000),
+            ..n
+        })
+        .chars()
+        .count()
+            <= 160
+    );
+}
+
+#[test]
+fn two_appending_loggers_never_share_a_file() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let cfg = append_cfg(dir.path(), Format::Raw);
+    let (on_a, rx_a) = events();
+    let a = start_with(
+        Box::new(
+            file::RealOpener::new(&cfg.root, &cfg.template, names())
+                .expect("t")
+                .with(cfg.if_exists, None),
+        ),
+        &cfg,
+        on_a,
+        String::new(),
+    )
+    .expect("a");
+    let (Event::Opened { path: pa }, _) = wait_for(&rx_a, |e| matches!(e, Event::Opened { .. }))
+    else {
+        unreachable!()
+    };
+    let (on_b, rx_b) = events();
+    let b = start_with(
+        Box::new(
+            file::RealOpener::new(&cfg.root, &cfg.template, names())
+                .expect("t")
+                .with(cfg.if_exists, None),
+        ),
+        &cfg,
+        on_b,
+        String::new(),
+    )
+    .expect("b");
+    let (Event::Opened { path: pb }, _) = wait_for(&rx_b, |e| matches!(e, Event::Opened { .. }))
+    else {
+        unreachable!()
+    };
+    assert_ne!(pa, pb, "the second pane gets a numbered file");
+    assert_eq!(pb.file_name().unwrap_or_default(), "sw1.example.test-1.log");
+    a.tap().observe(b"from a\n");
+    b.tap().observe(b"from b\n");
+    drop(a);
+    drop(b);
+    wait_for(&rx_a, |e| matches!(e, Event::Stopped { .. }));
+    wait_for(&rx_b, |e| matches!(e, Event::Stopped { .. }));
+    assert_eq!(std::fs::read(&pa).expect("a"), b"from a\n");
+    assert_eq!(std::fs::read(&pb).expect("b"), b"from b\n");
+    // Once A has closed, the next pane appends to A's file again.
+    let again = log_to_files(cfg, &[b"later\n"]);
+    assert_eq!(again[0].0, pa);
+}
+
+#[test]
+fn a_reconnect_continues_the_same_appended_file() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let first = log_to_files(
+        Config {
+            template: "{host}_{time}.log".into(),
+            ..append_cfg(dir.path(), Format::Plain)
+        },
+        &[b"before\r\n"],
+    );
+    // A second later the template would name another file; the pane passes the file it had.
+    let cfg = Config {
+        template: "{host}_{time}_other.log".into(),
+        resume: Some(first[0].0.clone()),
+        ..append_cfg(dir.path(), Format::Plain)
+    };
+    let second = log_to_files(cfg, &[b"after\r\n"]);
+    assert_eq!(second[0].0, first[0].0);
+    let text = read_text(&first[0].0);
+    assert!(text.contains("before\n"), "{text}");
+    assert!(text.contains(" · continued "), "{text}");
+    assert!(
+        text.ends_with(" ===\n") && text.contains("after\n"),
+        "{text}"
+    );
+    // A resume path outside the root is ignored.
+    let outside = tempfile::tempdir().expect("tmp");
+    let evil = Config {
+        resume: Some(outside.path().join("x.log")),
+        ..append_cfg(dir.path(), Format::Plain)
+    };
+    let f = log_to_files(evil, &[b"y\r\n"]);
+    assert!(f[0].0.starts_with(dir.path()));
+    assert_eq!(std::fs::read_dir(outside.path()).expect("ls").count(), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn append_refuses_links_hard_links_shared_files_and_fifos() {
+    use std::os::unix::fs::PermissionsExt;
+    let refuse = |setup: &dyn Fn(&Path)| {
+        let dir = tempfile::tempdir().expect("tmp");
+        setup(&dir.path().join("sw1.example.test.log"));
+        let cfg = append_cfg(dir.path(), Format::Raw);
+        let (on, rx) = events();
+        let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+            .expect("t")
+            .with(cfg.if_exists, None);
+        let _l = start_with(Box::new(opener), &cfg, on, String::new()).expect("start");
+        let (e, _) = wait_for(&rx, |e| {
+            matches!(e, Event::Failed(_) | Event::Opened { .. })
+        });
+        match e {
+            Event::Failed(f) => assert_eq!(f.kind, FailureKind::UnsafePath, "{f}"),
+            other => panic!("appended: {other:?}"),
+        }
+    };
+    let outside = tempfile::tempdir().expect("tmp");
+    let victim = outside.path().join("authorized_keys");
+    std::fs::write(&victim, b"untouched").expect("victim");
+    refuse(&|p| std::os::unix::fs::symlink(&victim, p).expect("link"));
+    refuse(&|p| std::fs::hard_link(&victim, p).expect("hard link"));
+    refuse(&|p| {
+        std::fs::write(p, b"x\n").expect("w");
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o620)).expect("chmod");
+    });
+    refuse(&|p| {
+        std::process::Command::new("mkfifo")
+            .arg(p)
+            .status()
+            .expect("mkfifo");
+    });
+    assert_eq!(std::fs::read(&victim).expect("victim"), b"untouched");
+}
+
+#[cfg(unix)]
+#[test]
+fn appending_to_a_file_others_can_read_says_so_once_and_keeps_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("tmp");
+    let target = dir.path().join("sw1.example.test.log");
+    std::fs::write(&target, b"").expect("w");
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).expect("chmod");
+    let cfg = append_cfg(dir.path(), Format::Raw);
+    let (on, rx) = events();
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("t")
+        .with(cfg.if_exists, None);
+    let l = start_with(Box::new(opener), &cfg, on, String::new()).expect("start");
+    let (e, _) = wait_for(&rx, |e| matches!(e, Event::Note(_)));
+    let Event::Note(m) = e else { unreachable!() };
+    assert!(m.contains("can be read by other users"), "{m}");
+    drop(l);
+    wait_for(&rx, |e| matches!(e, Event::Stopped { .. }));
+    let mode = std::fs::metadata(&target).expect("m").permissions().mode();
+    assert_eq!(mode & 0o777, 0o644, "never chmod");
 }

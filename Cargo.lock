@@ -1392,9 +1392,9 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -3767,6 +3767,7 @@ version = "0.1.0"
 dependencies = [
  "embed-resource",
  "futures",
+ "gethostname",
  "gpui",
  "gpui_platform",
  "image",
@@ -3775,8 +3776,10 @@ dependencies = [
  "myxterm-highlight",
  "myxterm-kbd-probe",
  "myxterm-nettools",
+ "myxterm-package-identity",
  "myxterm-paths",
  "myxterm-rdp",
+ "myxterm-runon",
  "myxterm-serial",
  "myxterm-sessionlog",
  "myxterm-sessions",
@@ -3788,6 +3791,7 @@ dependencies = [
  "myxterm-tunnels",
  "myxterm-update",
  "myxterm-vault",
+ "myxterm-zmodem",
  "serde",
  "serde_json",
  "tokio",
@@ -3804,6 +3808,7 @@ dependencies = [
  "getrandom 0.3.4",
  "myxterm-ftp",
  "myxterm-paths",
+ "myxterm-vault",
  "russh-sftp",
  "sha2 0.10.9",
  "tokio",
@@ -3842,9 +3847,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-package-identity"
+version = "0.1.0"
+
+[[package]]
 name = "myxterm-paths"
 version = "0.1.0"
 dependencies = [
+ "myxterm-package-identity",
  "tempfile",
 ]
 
@@ -3866,6 +3876,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "myxterm-runon"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "jiff",
+ "myxterm-ssh",
+ "russh",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "myxterm-serial"
 version = "0.1.0"
 dependencies = [
@@ -3880,6 +3904,7 @@ dependencies = [
  "alacritty_terminal",
  "jiff",
  "memchr",
+ "rustix",
  "tempfile",
 ]
 
@@ -3899,11 +3924,16 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "data-encoding",
+ "gethostname",
  "getrandom 0.4.3",
  "hmac 0.13.0",
+ "libc",
+ "md5",
  "myxterm-paths",
+ "myxterm-ssh",
  "russh",
  "russh-sftp",
+ "rustix",
  "sha1",
  "tempfile",
  "thiserror 2.0.21",
@@ -3923,6 +3953,7 @@ dependencies = [
  "russh",
  "tempfile",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
@@ -4020,6 +4051,18 @@ name = "myxterm-vault-format-floor-check"
 version = "0.1.0"
 dependencies = [
  "myxterm-vault-format",
+]
+
+[[package]]
+name = "myxterm-zmodem"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "getrandom 0.3.4",
+ "memchr",
+ "myxterm-terminal",
+ "sha2 0.10.9",
+ "zmodem2",
 ]
 
 [[package]]
@@ -8781,6 +8824,17 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zmodem2"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a4c6cda9d8fd2379ce54d171a1a3a387ff6789b4c9de140586b91a217749ff1"
+dependencies = [
+ "bitflags 2.13.2",
+ "hex",
+ "thiserror 1.0.69",
+]
 
 [[package]]
 name = "zruntime"

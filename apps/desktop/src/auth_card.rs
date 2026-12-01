@@ -7,7 +7,12 @@
 //! - one card at a time for the broker's questions: host key (first use), password, key passphrase,
 //!   keyboard-interactive, "send stored password?";
 //! - the host-key hard stop (changed, revoked, unverifiable, unsupported) with Disconnect as the only action;
-//! - non-blocking notes (stored password rejected, host key saved) that the user dismisses;
+//! - non-blocking notes (stored password rejected, host key saved, password remembered or not, X11 status) are handed
+//!   to the terminal view ([`AuthEvent::Note`]), which shows them in a bar above the terminal: never over its first
+//!   lines;
+//! - "Remember this password" (VAULT_R1 §5) on password cards and on keyboard-interactive cards with one no-echo
+//!   question, when the broker offers it: a real checkbox, never ticked by default (PROD included), stored only after
+//!   that hop signed in (the broker holds the answer until then), then assigned to the saved session by the app;
 //! - the server's pre-login banner under a "from the server, not verified" label.
 //!
 //! Focus: a card never takes focus by itself. The terminal view moves focus into the card only while its own pane
@@ -20,18 +25,16 @@ use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::workspace::Workspace;
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent,
-    MouseButton, Task, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    KeyDownEvent, KeyboardButton, MouseButton, Role, Task, Toggled, Window, div, prelude::*, px,
 };
 use myxterm_ssh::{Answer, HopLabel, PromptKind, Secret, Unverified};
 use myxterm_sshterm::{
-    Ask, Card, Connected, Failure, HardStop, Note, NoteLevel, Reply, Request, Step,
+    Ask, Card, Connected, Failure, HardStop, Note, RememberOffer, Reply, Request, Step,
 };
 use std::collections::VecDeque;
 use tokio::sync::mpsc;
 
-/// Notes kept on screen at most (oldest dropped).
-const MAX_NOTES: usize = 4;
 /// Cards queued behind the visible one at most. The engine asks one question at a time, so this is only a bound.
 const MAX_QUEUED: usize = 4;
 
@@ -40,6 +43,15 @@ pub enum AuthEvent {
     Changed,
     /// Disconnect on a hard stop: close this pane.
     CloseRequested,
+    /// "Remember this password" stored the hop's password as `credential` (already in the OS store): assign it to
+    /// saved session `session` (one write of the sessions file).
+    Remembered {
+        session: String,
+        credential: String,
+        label: String,
+    },
+    /// A note for the pane's note bar (terminal_view.rs).
+    Note(Note),
 }
 
 enum Field {
@@ -74,19 +86,25 @@ impl Field {
 struct Active {
     card: Card,
     fields: Vec<Field>,
+    /// "Remember this password" ticked (only meaningful when the card offers it). Starts unticked.
+    remember: bool,
 }
 
 pub struct AuthPane {
     prod: bool,
+    /// System OpenSSH (askpass): the terminal stays usable (ssh asks its other questions there); input is held only
+    /// while a card is up.
+    pty: bool,
     step: Option<(HopLabel, Step)>,
     banner: Option<Unverified>,
-    notes: VecDeque<Note>,
     active: Option<Active>,
     queue: VecDeque<Card>,
     connected: Option<Connected>,
     failure: Option<Failure>,
     /// Card root: takes focus for cards without fields.
     focus: FocusHandle,
+    /// The "Remember this password" checkbox (a Tab stop after the fields).
+    remember_focus: FocusHandle,
     /// Where focus goes back after a card is answered.
     terminal_focus: FocusHandle,
     _task: Task<()>,
@@ -98,6 +116,7 @@ impl AuthPane {
     pub fn new(
         mut rx: mpsc::Receiver<Request>,
         prod: bool,
+        pty: bool,
         terminal_focus: FocusHandle,
         cx: &mut Context<Self>,
     ) -> AuthPane {
@@ -123,20 +142,33 @@ impl AuthPane {
         });
         AuthPane {
             prod,
+            pty,
             step: None,
             banner: None,
-            notes: VecDeque::new(),
             active: None,
             queue: VecDeque::new(),
             connected: None,
             failure: None,
             focus: cx.focus_handle(),
+            remember_focus: cx.focus_handle(),
             terminal_focus,
             _task: task,
         }
     }
 
     fn handle(&mut self, r: Request, cx: &mut Context<Self>) {
+        // A card nobody waits for any more (ssh stopped waiting for its password) leaves the pane.
+        if self.active.as_ref().is_some_and(|a| !a.card.is_live()) {
+            if let Some(a) = self.active.take() {
+                for f in &a.fields {
+                    drop(f.take(cx));
+                }
+            }
+            self.queue.retain(Card::is_live);
+            if let Some(next) = self.queue.pop_front() {
+                self.show(next, cx);
+            }
+        }
         match r {
             Request::Card(card) => {
                 if self.active.is_none() {
@@ -147,12 +179,7 @@ impl AuthPane {
             }
             Request::Progress { hop, step } => self.step = Some((hop, step)),
             Request::Banner { text, .. } => self.banner = Some(text),
-            Request::Note(n) => {
-                if self.notes.len() == MAX_NOTES {
-                    self.notes.pop_front();
-                }
-                self.notes.push_back(n);
-            }
+            Request::Note(n) => cx.emit(AuthEvent::Note(n)),
             Request::Connected(c) => {
                 self.connected = Some(c);
                 self.step = None;
@@ -162,6 +189,16 @@ impl AuthPane {
                 self.failure = Some(f);
                 self.step = None;
             }
+            Request::Remembered {
+                session,
+                credential,
+                label,
+                ..
+            } => cx.emit(AuthEvent::Remembered {
+                session,
+                credential,
+                label,
+            }),
         }
     }
 
@@ -186,9 +223,44 @@ impl AuthPane {
                 }
                 PromptKind::HostKey { .. } => {}
             },
-            Ask::ConfirmRelease { .. } => {}
+            Ask::SystemPassword { .. } => {
+                fields.push(Field::Secret(cx.new(|cx| SecureInput::new("Password", cx))))
+            }
+            Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => {}
         }
-        self.active = Some(Active { card, fields });
+        self.active = Some(Active {
+            card,
+            fields,
+            remember: myxterm_vault::remember::DEFAULT_TICKED,
+        });
+    }
+
+    /// Whether the visible card shows the "Remember this password" checkbox.
+    fn remember_offered(&self) -> bool {
+        self.active
+            .as_ref()
+            .is_some_and(|a| matches!(a.card.remember, RememberOffer::Offered { .. }))
+    }
+
+    fn toggle_remember(&mut self, cx: &mut Context<Self>) {
+        if let Some(a) = self.active.as_mut()
+            && matches!(a.card.remember, RememberOffer::Offered { .. })
+        {
+            a.remember = !a.remember;
+            cx.notify();
+        }
+    }
+
+    /// The Tab stops of the visible card: its fields, then the checkbox.
+    fn tab_stops(&self, cx: &App) -> Vec<FocusHandle> {
+        let Some(a) = &self.active else {
+            return Vec::new();
+        };
+        let mut v: Vec<FocusHandle> = a.fields.iter().map(|f| f.focus(cx)).collect();
+        if self.remember_offered() {
+            v.push(self.remember_focus.clone());
+        }
+        v
     }
 
     /// True while a card waits for the user (tab badge).
@@ -199,6 +271,10 @@ impl AuthPane {
     /// Typing goes to the remote shell only once it is open: before that, keys typed into the terminal (a password
     /// typed too early) are dropped, never queued for the shell.
     pub fn blocks_input(&self) -> bool {
+        if self.pty {
+            // ssh waits for the card's answer: anything typed now would reach the remote shell later.
+            return self.active.is_some();
+        }
         self.connected.is_none()
     }
 
@@ -234,7 +310,16 @@ impl AuthPane {
     }
 
     fn submit(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        let remember = self.remember_offered() && self.active.as_ref().is_some_and(|a| a.remember);
         let Some(a) = &self.active else { return };
+        // The answer, marked "remember" only where the broker offered it (it re-checks).
+        let answer = |a: Answer| {
+            if remember {
+                Reply::AnswerAndRemember(a)
+            } else {
+                Reply::Answer(a)
+            }
+        };
         let reply = match &a.card.ask {
             Ask::Ssh(p) => match &p.kind {
                 // An encrypted key has no empty passphrase: Enter on an empty field skips the key.
@@ -243,19 +328,27 @@ impl AuthPane {
                 {
                     Reply::Answer(Answer::SkipKey)
                 }
-                PromptKind::Password | PromptKind::KeyPassphrase { .. } => match a.fields.first() {
+                PromptKind::Password => match a.fields.first() {
+                    Some(f) => answer(Answer::Secret(f.take(cx))),
+                    None => return,
+                },
+                PromptKind::KeyPassphrase { .. } => match a.fields.first() {
                     Some(f) => Reply::Answer(Answer::Secret(f.take(cx))),
                     None => return,
                 },
                 PromptKind::KeyboardInteractive { .. } => {
                     let answers = a.fields.iter().map(|f| f.take(cx)).collect();
-                    Reply::Answer(Answer::Responses(answers))
+                    answer(Answer::Responses(answers))
                 }
                 // Enter on a first-use host key: "Trust and save", never on PROD (UI_SPEC §5: no default button).
                 PromptKind::HostKey { .. } if !self.prod => Reply::TrustAndSave,
                 PromptKind::HostKey { .. } => return,
             },
-            Ask::ConfirmRelease { .. } => Reply::Confirm(true),
+            Ask::SystemPassword { .. } => match a.fields.first() {
+                Some(f) => answer(Answer::Secret(f.take(cx))),
+                None => return,
+            },
+            Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => Reply::Confirm(true),
         };
         self.finish(reply, window, cx);
     }
@@ -263,8 +356,8 @@ impl AuthPane {
     fn cancel(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
         let Some(a) = &self.active else { return };
         let reply = match &a.card.ask {
-            Ask::ConfirmRelease { .. } => Reply::Confirm(false),
-            Ask::Ssh(_) => {
+            Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => Reply::Confirm(false),
+            Ask::Ssh(_) | Ask::SystemPassword { .. } => {
                 for f in &a.fields {
                     drop(f.take(cx)); // wipe whatever was typed
                 }
@@ -292,29 +385,22 @@ impl AuthPane {
         match k.key.as_str() {
             "enter" => self.submit(Some(window), cx),
             "escape" => self.cancel(Some(window), cx),
-            "tab" if a.fields.len() > 1 => {
-                let focused = a.fields.iter().position(|f| f.focus(cx).is_focused(window));
-                let n = a.fields.len();
+            "tab" if self.tab_stops(cx).len() > 1 => {
+                let stops = self.tab_stops(cx);
+                let focused = stops.iter().position(|h| h.is_focused(window));
+                let n = stops.len();
                 let next = match (focused, k.modifiers.shift) {
                     (Some(i), false) => (i + 1) % n,
                     (Some(i), true) => (i + n - 1) % n,
                     (None, _) => 0,
                 };
-                let h = a.fields[next].focus(cx);
-                window.focus(&h, cx);
+                window.focus(&stops[next], cx);
             }
             "s" if host_key => self.finish(Reply::TrustAndSave, Some(window), cx),
             "o" if host_key => self.finish(Reply::Answer(Answer::AcceptHostKey), Some(window), cx),
             _ => return,
         }
         cx.stop_propagation();
-    }
-
-    fn dismiss_note(&mut self, i: usize, cx: &mut Context<Self>) {
-        if i < self.notes.len() {
-            self.notes.remove(i);
-            cx.notify();
-        }
     }
 }
 
@@ -530,6 +616,15 @@ impl AuthPane {
                             .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
                     ),
             },
+            Ask::SystemPassword { .. } => row
+                .child(
+                    btn("pw-ok", "lock", "Sign in", true)
+                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                )
+                .child(
+                    btn("pw-terminal", "terminal", "Type in terminal", false)
+                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                ),
             Ask::ConfirmRelease { .. } => row
                 .child(
                     btn("cr-send", "key", "Send stored password", true)
@@ -537,6 +632,15 @@ impl AuthPane {
                 )
                 .child(
                     btn("cr-type", "close", "Type it instead", false)
+                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                ),
+            Ask::ConfirmProxyRelease { .. } => row
+                .child(
+                    btn("cpr-send", "key", "Send to the proxy", true)
+                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                )
+                .child(
+                    btn("cpr-cancel", "close", "Cancel", false)
                         .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
                 ),
         }
@@ -592,8 +696,13 @@ impl AuthPane {
                     )))
                     .when_some(note, |d, n| d.child(note_line(&n)))
                     .when_some(field_el(&mut fields), |d, f| d.child(f))
+                    .children(self.remember_row(cx))
                     .child(self.buttons(cx))
-                    .child(hint("Enter: sign in · Esc: cancel this connection".into())),
+                    .child(hint(if self.remember_offered() {
+                        "Enter: sign in · Tab: Remember checkbox, Space ticks it · Esc: cancel this connection".into()
+                    } else {
+                        "Enter: sign in · Esc: cancel this connection".into()
+                    })),
                 PromptKind::KeyPassphrase { path, fingerprint } => frame(prod)
                     .child(header("key", "Key passphrase".into(), Some(&p.hop), prod))
                     .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
@@ -661,19 +770,53 @@ impl AuthPane {
                                 .when_some(field_el(&mut fields), |d, f| d.child(f)),
                         );
                     }
-                    d.child(self.buttons(cx)).child(hint(
-                        "Enter: send · Tab: next field · Esc: cancel this connection".into(),
-                    ))
+                    d.children(self.remember_row(cx))
+                        .child(self.buttons(cx))
+                        .child(hint(
+                            "Enter: send · Tab: next field · Esc: cancel this connection".into(),
+                        ))
                 }
             },
+            Ask::SystemPassword { hop } => frame(prod)
+                .child(header("lock", "Password".into(), Some(hop), prod))
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
+                    "Password for {}@{} (system OpenSSH asks for it).",
+                    hop.user, hop.host
+                )))
+                .when_some(note, |d, n| d.child(note_line(&n)))
+                .when_some(field_el(&mut fields), |d, f| d.child(f))
+                .children(self.remember_row(cx))
+                .child(self.buttons(cx))
+                .child(hint(if self.remember_offered() {
+                    "Enter: sign in · Tab: Remember checkbox, Space ticks it · Esc: type it in the terminal instead".into()
+                } else {
+                    "Enter: sign in · Esc: type it in the terminal instead".into()
+                })),
             Ask::ConfirmRelease { hop, credential } => frame(prod)
                 .child(header("key", "Send stored password?".into(), Some(hop), prod))
                 .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
                     "\"{credential}\" asks for confirmation before each use. Send it to {}@{}:{}?",
                     hop.user, hop.host, hop.port
                 )))
+                .when_some(note, |d, n| d.child(note_line(&n)))
                 .child(self.buttons(cx))
                 .child(hint("Enter: send · Esc: type the password instead".into())),
+            Ask::ConfirmProxyRelease {
+                proxy,
+                user,
+                credential,
+            } => frame(prod)
+                .child(header("key", "Sign in to the proxy?".into(), None, prod))
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
+                    "\"{credential}\" asks for confirmation before each use. Send it as {user} to the {proxy} proxy?"
+                )))
+                .child(
+                    div()
+                        .text_color(c(color::WARN))
+                        .child("Proxy sign-in is not encrypted: anyone on the path to the proxy can read it."),
+                )
+                .child(self.buttons(cx))
+                .child(hint("Enter: send · Esc: cancel this connection".into())),
         };
         Some(body)
     }
@@ -784,51 +927,6 @@ impl AuthPane {
         )
     }
 
-    fn notes_view(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
-        if self.notes.is_empty() {
-            return None;
-        }
-        let mut col = div().flex().flex_col().gap_1().w_full().max_w(px(540.0));
-        for (i, n) in self.notes.iter().enumerate() {
-            col = col.child(
-                div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .bg(c(color::RAISED))
-                    .border_1()
-                    .border_color(c(match n.level {
-                        NoteLevel::Warn => color::WARN,
-                        NoteLevel::Info => color::SEPARATOR_STRONG,
-                    }))
-                    .rounded(px(size::R_MD))
-                    .text_size(px(size::UI_SECONDARY))
-                    .child(icon(
-                        match n.level {
-                            NoteLevel::Warn => "status-error",
-                            NoteLevel::Info => "info",
-                        },
-                        12.0,
-                        match n.level {
-                            NoteLevel::Warn => color::WARN,
-                            NoteLevel::Info => color::TEXT_TERTIARY,
-                        },
-                    ))
-                    .child(div().flex_1().min_w_0().child(n.text.clone()))
-                    .child(
-                        div()
-                            .id(("note-close", i))
-                            .cursor_pointer()
-                            .child(icon("close", 11.0, color::TEXT_TERTIARY))
-                            .on_click(cx.listener(move |p, _, _, cx| p.dismiss_note(i, cx))),
-                    ),
-            );
-        }
-        Some(col)
-    }
-
     fn banner_view(&self) -> Option<gpui::Div> {
         if self.connected.is_some() {
             return None;
@@ -844,6 +942,90 @@ impl AuthPane {
                     b.as_str().lines().map(str::to_string).collect(),
                 )),
         )
+    }
+}
+
+impl AuthPane {
+    /// "Remember this password" under the field: a real checkbox (DES-007 §5.7, as in the session editor and the RDP
+    /// card), unticked until the user ticks it; or the reason it isn't offered for this hop.
+    fn remember_row(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let a = self.active.as_ref()?;
+        match &a.card.remember {
+            RememberOffer::None => None,
+            RememberOffer::Unavailable(why) => Some(hint(why.clone()).into_any_element()),
+            RememberOffer::Offered { label, store } => {
+                let on = a.remember;
+                let text = format!(
+                    "Remember this password in the {store} as \u{201c}{label}\u{201d} (stored only after a successful sign-in)"
+                );
+                let prod = self.prod;
+                Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(
+                            crate::workspace::focusable(div().id("auth-remember"))
+                                .track_focus(&self.remember_focus)
+                                .role(Role::CheckBox)
+                                .aria_label(text.clone())
+                                .aria_toggled(if on { Toggled::True } else { Toggled::False })
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .min_h(px(24.0))
+                                .px_1()
+                                .rounded(px(size::R_SM))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
+                                    // Enter belongs to the card (it signs in); Space and clicks toggle.
+                                    if let ClickEvent::Keyboard(k) = ev
+                                        && k.button == KeyboardButton::Enter
+                                    {
+                                        return;
+                                    }
+                                    this.toggle_remember(cx);
+                                }))
+                                .child(
+                                    div()
+                                        .size(px(16.0))
+                                        .flex_none()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(size::R_SM))
+                                        .when(!on, |d| {
+                                            d.bg(c(color::APP))
+                                                .border_1()
+                                                .border_color(c(color::CONTROL_BORDER))
+                                        })
+                                        .when(on, |d| {
+                                            d.bg(c(color::ACCENT_FILL)).child(icon(
+                                                "check",
+                                                12.0,
+                                                color::ON_ACCENT,
+                                            ))
+                                        }),
+                                )
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .text_size(px(size::UI_SECONDARY))
+                                        .text_color(c(color::TEXT))
+                                        .child(text),
+                                ),
+                        )
+                        .when(on, |d| {
+                            d.child(hint(if prod {
+                                "PROD: the password is kept for this host only and never sent to another one.".into()
+                            } else {
+                                "Kept for this host only, never in the sessions file. If the sign-in fails, nothing is stored.".into()
+                            }))
+                        })
+                        .into_any_element(),
+                )
+            }
+        }
     }
 }
 
@@ -865,7 +1047,6 @@ impl Render for AuthPane {
             .or_else(|| self.hard_stop_view(cx))
             .or_else(|| self.other_failure_view());
         let progress = self.progress_view();
-        let notes = self.notes_view(cx);
         let banner = if card.is_some() || progress.is_some() {
             self.banner_view()
         } else {
@@ -897,6 +1078,27 @@ impl Render for AuthPane {
                 )
             })
             .when_some(banner, |d, b| d.child(b))
-            .when_some(notes, |d, n| d.child(n))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// VAULT_R1 §5: the card's checkbox starts unticked (PROD included) and only a password or keyboard-interactive
+    /// answer can carry "remember"; a passphrase or host key never does.
+    #[test]
+    fn remember_starts_unticked_and_only_password_answers_carry_it() {
+        const { assert!(!myxterm_vault::remember::DEFAULT_TICKED) };
+        let src = include_str!("auth_card.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap_or(src);
+        assert!(code.contains("remember: myxterm_vault::remember::DEFAULT_TICKED,"));
+        assert_eq!(
+            code.matches("answer(Answer::").count(),
+            3,
+            "password (built-in and system OpenSSH) + kbd only"
+        );
+        assert!(code.contains("Some(f) => answer(Answer::Secret(f.take(cx))),"));
+        assert!(code.contains("answer(Answer::Responses(answers))"));
+        // The checkbox is real: a Tab stop exposed as a checkbox with its state.
+        assert!(code.contains(".role(Role::CheckBox)") && code.contains(".aria_toggled("));
     }
 }

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Руководства: SSH, RDP и менеджеры подключений | MyXterm</title>
+  <meta name="description" content="Практические инструкции: SSH- и RDP-сессии, ssh_config Include, jump-хосты, serial-консоли и Telnet для сисадминов и сетевых инженеров.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/docs/guides/">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/guides/">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/guides/">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/guides/">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/guides/">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/guides/">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/guides/">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/guides/">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/guides/">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Руководства: SSH, RDP и менеджеры подключений | MyXterm">
+  <meta property="og:description" content="Практические инструкции: SSH- и RDP-сессии, ssh_config Include, jump-хосты, serial-консоли и Telnet для сисадминов и сетевых инженеров.">
+  <meta property="og:url" content="https://myxterm.org/ru/docs/guides/">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Руководства: SSH, RDP и менеджеры подключений | MyXterm">
+  <meta name="twitter:description" content="Практические инструкции: SSH- и RDP-сессии, ssh_config Include, jump-хосты, serial-консоли и Telnet для сисадминов и сетевых инженеров.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://myxterm.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Руководства", "item": "https://myxterm.org/ru/docs/guides/"}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/" aria-current="true">Документация</a></li>
+          <li><a href="/ru/articles/">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/docs/guides/" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/guides/" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/guides/" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/guides/" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/guides/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/docs/guides/" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/">Главная</a> / <a href="/ru/docs/">Документация</a> / Руководства</p>
+      <article class="doc guide">
+      <h1>Руководства</h1>
+      <p class="lede">Практические инструкции по работе с SSH, RDP и serial-консолями, с шагами и командами, для тех, кто управляет множеством машин. Они пригодятся, каким бы инструментом вы ни пользовались; там, где речь заходит о MyXterm, его состояние описано таким, какое оно сегодня. Справочные материалы, например <a href="/ru/articles/what-is-a-connection-manager">что такое менеджер подключений</a>, собраны в <a href="/ru/articles/">статьях</a>.</p>
+      <ul class="guide-list">
+        <li><h2><a href="/ru/docs/guides/manage-many-ssh-sessions">Как управлять сотнями SSH- и RDP-сессий и не запутаться</a></h2><p>Один источник истины, имена для поиска, папки и метки окружения, разбиение <code>ssh_config</code> через <code>Include</code>, jump-хосты, изменившиеся ключи хоста и маркировка продакшена.</p></li>
+        <li><h2><a href="/ru/docs/guides/network-engineer-ssh-serial-telnet">SSH, serial и Telnet для сетевых инженеров: рабочая настройка</a></h2><p>Параметры консоли и USB-serial-адаптеры, Telnet, устаревшие алгоритмы SSH, массовые команды начиная с канарейки, журналы сессий и передача файлов через SCP, TFTP или ZMODEM.</p></li>
+      </ul>
+      <p>Сравнения с конкретными продуктами&nbsp;— на <a href="/ru/alternatives">странице сравнения</a>, по одной странице на инструмент: например, <a href="/ru/mobaxterm-alternative">MobaXterm</a>, <a href="/ru/securecrt-alternative">SecureCRT</a>, <a href="/ru/mremoteng-alternative">mRemoteNG</a> и <a href="/ru/remmina-alternative">Remmina</a>. Что MyXterm умеет сегодня, функция за функцией,&nbsp;— в разделе <a href="/ru/docs/features">функции и статус</a>.</p>
+      <p class="updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/docs/guides/" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/guides/" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/guides/" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/guides/" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/guides/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/guides/" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/docs/guides/" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>SecureCRT, mRemoteNG и Remmina&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

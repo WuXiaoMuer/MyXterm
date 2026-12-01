@@ -8,6 +8,7 @@
 //! | AppImage | self-replace the file if it is writable |
 //! | DEB / RPM | notify only, with the exact command |
 //! | Flatpak | the checker is compiled out; "Updates are delivered by Flatpak" |
+//! | Microsoft Store (MSIX package) | no checks, no downloads; "Updates come from Microsoft Store" (ADR-0012) |
 //!
 //! The kind comes from the compile-time marker `MYXTERM_PACKAGE` (`deb`, `rpm`, `msi`, `flatpak`, `appimage`, `dmg`,
 //! `zip`, `portable`, `tar`) when the build sets it, otherwise from where the executable is ([`detect`]): today's
@@ -100,6 +101,8 @@ pub enum InstallKind {
     Deb,
     Rpm,
     Flatpak,
+    /// The MSIX package from Microsoft Store (ADR-0012): the Store updates it; its folder is read-only anyway.
+    MicrosoftStore,
     /// The Linux tar.gz, unpacked by hand.
     LinuxTarball,
     /// Running from a build tree (`target/…`): never replaced.
@@ -114,6 +117,9 @@ pub struct Probe {
     pub appimage: Option<PathBuf>,
     /// `/.flatpak-info` exists.
     pub flatpak: bool,
+    /// This is the Microsoft Store copy: `myxterm_paths::is_store_build()`, the one predicate every caller uses
+    /// (package identity, or the exe exactly under `%ProgramFiles%\WindowsApps\<package>\`; ADR-0012).
+    pub store_build: bool,
     /// dpkg's database lists the `myxterm` package (`/var/lib/dpkg/info/myxterm.list`).
     pub dpkg_owns: bool,
     /// `%ProgramFiles%` and friends.
@@ -127,6 +133,11 @@ pub struct Probe {
 /// The install kind from the marker (when set) or the probe.
 pub fn detect(os: Os, marker: Option<&str>, p: &Probe) -> InstallKind {
     let exe = p.exe.to_string_lossy().replace('\\', "/");
+    // First, whatever else is true: the Store copy must never download an MSI or replace files (ADR-0012). Whether
+    // this is the Store copy is decided in one place (`myxterm_paths::is_store_build`), never here from the path.
+    if os == Os::Windows && p.store_build {
+        return InstallKind::MicrosoftStore;
+    }
     let dev = ["/target/debug/", "/target/fast/", "/target/release/"]
         .iter()
         .any(|d| exe.contains(d));
@@ -222,10 +233,15 @@ pub fn target_id(os: Os, arch: Arch, kind: &InstallKind) -> Option<String> {
         InstallKind::Deb => "deb",
         InstallKind::Rpm => "rpm",
         InstallKind::LinuxTarball => "tar",
-        InstallKind::Flatpak | InstallKind::Development => return None,
+        InstallKind::Flatpak | InstallKind::MicrosoftStore | InstallKind::Development => {
+            return None;
+        }
     };
     Some(format!("{}-{}-{pkg}", os.id(), arch.id()))
 }
+
+/// What the Updates page and About say in the Microsoft Store build.
+pub const STORE_UPDATES: &str = "Updates come from Microsoft Store.";
 
 /// How an available update is applied to this copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -285,6 +301,7 @@ pub fn method(kind: &InstallKind, target: Option<&Target>) -> Method {
                 .into(),
         },
         InstallKind::Flatpak => Method::Managed("Updates are delivered by Flatpak."),
+        InstallKind::MicrosoftStore => Method::Managed(STORE_UPDATES),
         InstallKind::Development => {
             Method::Managed("A development build: rebuild from source to update.")
         }
@@ -396,6 +413,69 @@ mod tests {
         };
         assert_eq!(detect(Os::Windows, None, &ro), InstallKind::WindowsReadOnly);
         assert!(!method(&InstallKind::WindowsReadOnly, None).downloads());
+    }
+
+    /// ADR-0012: a packaged copy is the Store's to update, whatever its folder, marker or compile-time package says.
+    #[test]
+    fn the_store_package_is_never_updated_by_the_app() {
+        let pf = vec![PathBuf::from("C:/Program Files")];
+        let store = "C:/Program Files/WindowsApps/Example.MyXterm_1.2.0.0_x64__abc/myxterm.exe";
+        let flagged = Probe {
+            store_build: true,
+            program_files: pf.clone(),
+            writable: false,
+            ..probe(store)
+        };
+        assert_eq!(
+            detect(Os::Windows, None, &flagged),
+            InstallKind::MicrosoftStore
+        );
+        let by_identity = Probe {
+            store_build: true,
+            portable_marker: true,
+            program_files: pf.clone(),
+            ..probe("C:/Program Files/MyXterm/myxterm.exe")
+        };
+        assert_eq!(
+            detect(Os::Windows, None, &by_identity),
+            InstallKind::MicrosoftStore
+        );
+        assert_eq!(
+            detect(Os::Windows, Some("msi"), &by_identity),
+            InstallKind::MicrosoftStore,
+            "the package identity beats the compile-time marker"
+        );
+        // Review R1 M2: a path alone decides nothing here. A zip in the per-user alias folder or in any folder named
+        // WindowsApps is a zip (it gets updates); the paths crate's predicate is tested for the real Store folder.
+        for zip in [
+            "C:/Users/me/AppData/Local/Microsoft/WindowsApps/myxterm.exe",
+            "D:/Tools/WindowsApps/myxterm/myxterm.exe",
+        ] {
+            let p = Probe {
+                program_files: pf.clone(),
+                ..probe(zip)
+            };
+            assert!(
+                matches!(
+                    detect(Os::Windows, None, &p),
+                    InstallKind::WindowsZip { .. }
+                ),
+                "{zip}"
+            );
+        }
+        let m = method(&InstallKind::MicrosoftStore, None);
+        assert_eq!(m, Method::Managed(STORE_UPDATES));
+        assert!(!m.downloads());
+        assert_eq!(m.describe(), "Updates come from Microsoft Store.");
+        assert_eq!(
+            target_id(Os::Windows, Arch::X86_64, &InstallKind::MicrosoftStore),
+            None
+        );
+        // Only Windows has packages: the same names elsewhere mean nothing.
+        assert_ne!(
+            detect(Os::Linux, None, &probe("/home/me/WindowsApps/myxterm")),
+            InstallKind::MicrosoftStore
+        );
     }
 
     /// M6: `$APPIMAGE` inherited from another AppImage application is not this copy.

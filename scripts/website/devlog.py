@@ -62,6 +62,21 @@ DAY_NOTES = {
                   "two-panel Commander, Files opening by itself on SSH tabs, an in-pane reconnect bar, session logging, "
                   "output highlighting, the FTP/FTPS engine and a sessions tree with folders and drag and drop. Internal "
                   "milestone 3 merged this into main through the first pull request.",
+    "2026-11-29": "SSH through SOCKS5, HTTP CONNECT and proxy commands, one command on many hosts with a preview and a "
+                  "canary host, SCP for devices without SFTP, guarded OSC 52 clipboard writes and clickable web "
+                  "addresses, post-quantum key exchange first in the built-in engine, a fix for invisible white text in "
+                  "High contrast, the Microsoft Store package, and the public roadmap page.",
+    "2026-11-30": "X11 forwarding in both SSH engines, untrusted by default; an SSH keys tab with key generation, the "
+                  "agent's keys, known hosts and deploying a public key to a host; a preview build after every merge; "
+                  "Windows downloads that start on a clean system and macOS downloads that are no longer called "
+                  "damaged; dictation and synthetic typing that reach Windows consoles in RDP tabs; SFTP transfers that no "
+                  "longer time out on slow links.",
+    "2026-12-01": "A tab menu with Duplicate, Rename, Disconnect and closing other tabs, and tabs that reorder by drag "
+                  "or by keys; per-session logging settings and Save output to a file or as HTML; terminal links that "
+                  "show their real address and command marks for jumping between prompts; ZMODEM sz and rz in the "
+                  "terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging "
+                  "out; a Windows fix for connections made while known_hosts was being saved; and an Articles section "
+                  "and four more comparison pages on the website.",
 }
 
 SECTIONS = [

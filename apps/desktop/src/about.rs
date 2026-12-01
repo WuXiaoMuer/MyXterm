@@ -27,13 +27,23 @@ pub fn commit() -> &'static str {
 /// What portable mode means for saved passwords (APP-101): shown in Settings › Security and on the Credentials page.
 pub const PORTABLE_PASSWORDS: &str = "Saved passwords stay on this computer: they are kept in its system keychain, never in the portable folder. The encrypted vault file (coming) will make them portable.";
 
-/// "Installed" / "Portable" for About and version info.
+/// "Installed" / "Microsoft Store" / "Portable" for About and version info.
 pub fn install_kind() -> &'static str {
     let l = myxterm_paths::layout();
     match (l.is_portable(), l.read_only().is_some()) {
+        (false, _) if l.is_store_build() => "Microsoft Store",
         (false, _) => "Installed",
         (true, false) => "Portable",
         (true, true) => "Portable (read-only)",
+    }
+}
+
+/// The About page's Updates row: the Store build is updated by the Store (ADR-0012).
+pub fn updates_line() -> &'static str {
+    if myxterm_paths::is_store_build() {
+        myxterm_update::target::STORE_UPDATES
+    } else {
+        "Arrive with the first public release: opt-in, signed, no tracking"
     }
 }
 
@@ -272,7 +282,7 @@ impl Render for AboutView {
                                 "Updates",
                                 div()
                                     .text_color(c(color::TEXT_SECONDARY))
-                                    .child("Arrive with the first public release: opt-in, signed, no tracking"),
+                                    .child(updates_line()),
                                 false,
                             ))
                             .child(row("Developed by", div().font_weight(FontWeight::MEDIUM).child(DEVELOPER), false))

@@ -11,11 +11,12 @@
 //! Neither thread ever touches the UI. The UI hears about output, title changes and disconnects through the same
 //! [`Notice`](crate::Notice) callback as the PTY path.
 
+use crate::feed::Feeder;
+use crate::links::LinkTable;
 use crate::{Listener, Size};
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::Term;
-use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
 use std::borrow::Cow;
 use std::io::{self, ErrorKind, Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -108,6 +109,11 @@ impl Handle {
         }
     }
 
+    /// The writer queue, for protocol bytes ([`crate::RawWriter`]).
+    pub(crate) fn sender(&self) -> SyncSender<Out> {
+        self.tx.clone()
+    }
+
     pub(crate) fn resize(&self, size: Size) {
         *self.shared.size.lock().unwrap_or_else(|e| e.into_inner()) = size;
         self.shared.resize_pending.store(true, Ordering::Release);
@@ -157,6 +163,14 @@ impl Handle {
 }
 
 /// Starts the reader thread (which connects, then starts the writer). Returns the session's handle.
+/// Where received output goes besides the grid: the in-band transfer filter (first, on the raw bytes), the
+/// session-log tee and the OSC 8 link table.
+pub(crate) struct OutputSide {
+    pub filter: crate::filter::FilterReader,
+    pub tee: crate::tee::TeeReader,
+    pub links: Arc<LinkTable>,
+}
+
 pub(crate) fn start(
     spec: StreamSpec,
     term: Arc<FairMutex<Term<Listener>>>,
@@ -164,7 +178,7 @@ pub(crate) fn start(
     size: Size,
     tx: SyncSender<Out>,
     rx: Receiver<Out>,
-    tee: crate::tee::TeeReader,
+    out: OutputSide,
 ) -> io::Result<Handle> {
     let shared = Arc::new(Shared {
         closed: AtomicBool::new(false),
@@ -177,26 +191,28 @@ pub(crate) fn start(
     let reader_shared = shared.clone();
     std::thread::Builder::new()
         .name("myxterm-stream-read".into())
-        .spawn(move || reader(spec, term, listener, reader_shared, rx, tee))?;
+        .spawn(move || reader(spec, term, listener, reader_shared, rx, out))?;
     Ok(Handle { tx, shared })
 }
 
 /// Feeds locally generated text (status lines) through the parser. CAN first aborts any escape sequence the
 /// remote left half-finished, so the line can't be swallowed.
 fn local_line(
-    parser: &mut Processor<StdSyncHandler>,
+    parser: &mut Feeder,
     term: &FairMutex<Term<Listener>>,
     listener: &Listener,
     style: &str,
     text: &str,
 ) {
     let mut t = term.lock();
-    parser.advance(&mut *t, b"\x18\x1b[0m");
-    parser.advance(&mut *t, style.as_bytes());
+    // Also forgets any half-received OSC the filter was holding.
+    parser.reset_filter();
+    parser.advance_raw(&mut *t, b"\x18\x1b[0m");
+    parser.advance_raw(&mut *t, style.as_bytes());
     // Status text is ours, but may quote an OS error or a device name: never let it carry control characters.
     let clean: String = text.chars().filter(|c| !c.is_control()).collect();
-    parser.advance(&mut *t, clean.as_bytes());
-    parser.advance(&mut *t, b"\x1b[0m\r\n");
+    parser.advance_raw(&mut *t, clean.as_bytes());
+    parser.advance_raw(&mut *t, b"\x1b[0m\r\n");
     drop(t);
     listener.send_event(Event::Wakeup);
 }
@@ -218,9 +234,15 @@ fn reader(
     listener: Listener,
     shared: Arc<Shared>,
     rx: Receiver<Out>,
-    mut tee: crate::tee::TeeReader,
+    out: OutputSide,
 ) {
-    let mut parser: Processor<StdSyncHandler> = Processor::new();
+    let OutputSide {
+        mut filter,
+        mut tee,
+        links,
+    } = out;
+    // Filter + parser + OSC 133 marks (TERM-008, TERM-010).
+    let mut parser = Feeder::new(links);
     if let Some(msg) = &spec.connecting {
         local_line(&mut parser, &term, &listener, "\x1b[2m", msg);
     }
@@ -276,14 +298,24 @@ fn reader(
         match reader.read(&mut buf) {
             Ok(0) => break Some("closed by the remote end".to_string()),
             Ok(n) => {
-                // The output tee (session logging) sees exactly what the parser gets, before it.
-                tee.observe(&buf[..n]);
-                let mut t = term.lock();
-                parser.advance(&mut *t, &buf[..n]);
-                drop(t);
-                // Unless every byte went into an open synchronized update, the screen changed.
-                if parser.sync_bytes_count() < n {
-                    listener.send_event(Event::Wakeup);
+                // An in-band transfer (ZMODEM) takes its bytes out first, before the OSC filter or the parser sees
+                // anything; the output tee (session logging) sees exactly what the parser gets, before it.
+                let keep = filter.filter(&mut buf[..n]);
+                if keep > 0 {
+                    tee.observe(&buf[..keep]);
+                    let mut t = term.lock();
+                    // A bug in the feeder ends this session with a reason instead of a silently dead tab (R2 S7).
+                    let fed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        parser.feed(&mut *t, &buf[..keep]);
+                    }));
+                    drop(t);
+                    if fed.is_err() {
+                        break Some("terminal engine error (output parser)".to_string());
+                    }
+                    // Unless every byte went into an open synchronized update, the screen changed.
+                    if parser.sync_bytes_count() < keep {
+                        listener.send_event(Event::Wakeup);
+                    }
                 }
             }
             Err(e)
@@ -294,11 +326,11 @@ fn reader(
             Err(e) => break Some(e.to_string()),
         }
         // DEC 2026 synchronized update: flush it when its timeout passes even if the stream goes quiet.
-        match parser.sync_timeout().sync_timeout() {
+        match parser.sync_deadline() {
             Some(deadline) => {
                 let now = Instant::now();
                 if now >= deadline {
-                    parser.stop_sync(&mut *term.lock());
+                    parser.flush_sync(&mut *term.lock(), true);
                     listener.send_event(Event::Wakeup);
                     if timeout_set {
                         control.set_read_timeout(None);

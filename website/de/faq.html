@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>FAQ: kostenloser SSH-Client, MobaXterm-Import | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Ist MyXterm kostenlos? Läuft es auf Mac und Linux? Importiert es MobaXterm- oder PuTTY-Sessions? Wo liegen Passwörter? Kurze, ehrliche Antworten.">
   <meta name="color-scheme" content="dark light">
@@ -40,7 +42,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "dateModified": "2026-11-28", "mainEntity": [{"@type": "Question", "name": "Ist MyXterm kostenlos?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, und es bleibt für immer kostenlos. MyXterm ist Open Source unter der Apache License 2.0. Es gibt keine kostenpflichtige Edition, keine Premium-Funktion, keinen Lizenzschlüssel, kein Abo und keine Werbung. Unternehmen bekommen jede Funktion, auch die für Unternehmen."}}, {"@type": "Question", "name": "Auf welchen Plattformen läuft es?", "acceptedAnswer": {"@type": "Answer", "text": "macOS, Windows und Linux, als eine native App. Heute wird es unter macOS mit Apple Silicon entwickelt und genutzt. Die Builds für Windows und Linux kompilieren und bestehen die CI, wurden aber noch nicht von Hand getestet, und Intel-Macs sind nicht geprüft."}}, {"@type": "Question", "name": "Ist es einsatzbereit?", "acceptedAnswer": {"@type": "Answer", "text": "Nicht als fertiges Produkt. MyXterm ist im Pre-Alpha-Stadium. Kein signiertes Release. Unsignierte Vorschau-Builds für einige Plattformen oder Build aus dem Quellcode. Die meisten Funktionen arbeiten, sind aber gemessen an ihrer vollständigen Spezifikation erst teilweise umgesetzt. Verlassen Sie sich bei Produktivarbeit nicht auf unsignierte Vorschau-Builds."}}, {"@type": "Question", "name": "Wo kann ich es herunterladen?", "acceptedAnswer": {"@type": "Answer", "text": "Auf der Download-Seite, die auf Dateien bei GitHub Releases verlinkt. Heute sind das unsignierte Vorschau-Builds für einige Plattformen; Sie können es auch mit Rust 1.100 aus dem Quellcode bauen, mit cargo run --release -p myxterm-desktop."}}, {"@type": "Question", "name": "Wo werden meine Passwörter und Schlüssel gespeichert?", "acceptedAnswer": {"@type": "Answer", "text": "Nur im Schlüsselbund Ihres Betriebssystems: im macOS-Schlüsselbund, in der Windows-Anmeldeinformationsverwaltung oder im Secret Service unter Linux. Einen Klartext-Fallback gibt es nicht. Optional kann ein Zugangsdatum über die Kommandozeilen-Tools von 1Password, Bitwarden oder KeePassXC kommen, nur bei Bedarf abgerufen und nie zwischengespeichert."}}, {"@type": "Question", "name": "Sammelt MyXterm Telemetrie?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Es gibt keine Telemetrie, kein Konto und keinen Cloud-Dienst, und es funktioniert offline. Eine geplante Update-Prüfung wird zuerst um Ihre Einwilligung bitten und dann mit signierten Metadaten und ohne Tracking auf GitHub nach neuen Versionen suchen."}}, {"@type": "Question", "name": "Wie schützt es Produktiv-Hosts?", "acceptedAnswer": {"@type": "Answer", "text": "Indem es Produktion in Worten markiert und vor riskanten Aktionen noch einmal nachfragt. Jeder Remote-Bereich hat einen Identitätsstreifen mit Host, Hops und Umgebung, der sich nicht ausblenden lässt. PROD wird durch eine Textmarkierung und ein Band gekennzeichnet, nicht nur durch Farbe. Riskante Aktionen auf PROD, etwa eine laufende Session schließen, eine entfernte Datei überschreiben oder löschen oder neu verbinden, fragen erneut nach und werden nie allein mit Enter bestätigt. Ein geänderter Host-Key führt zum harten Abbruch."}}, {"@type": "Question", "name": "Kann es meine MobaXterm-Sessions importieren?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. File, Import MobaXterm Sessions liest einen .mxtsessions-Export oder die MobaXterm.ini und importiert SSH-Sessions samt Ordnern. Andere Session-Typen werden übersprungen und gezählt. Gespeicherte Passwörter werden nie ausgelesen. Importe aus PuTTY, SecureCRT und der OpenSSH-Konfiguration gibt es ebenfalls; Royal TS ist geplant. MyXterm steht in keiner Verbindung zu Mobatek oder MobaXterm."}}, {"@type": "Question", "name": "Gibt es MobaXterm für Mac oder Linux?", "acceptedAnswer": {"@type": "Answer", "text": "MobaXterm selbst ist ein Windows-Programm von Mobatek; mit Stand 27.11.2026 verweist sein Changelog macOS- und Linux-Nutzer auf Wine, PlayOnMac oder CrossOver. MyXterm ist ein eigenständiges Open-Source-Projekt ohne Verbindung zu Mobatek, das nativ unter macOS und Linux ebenso wie unter Windows läuft und MobaXterm-Session-Dateien importieren kann."}}, {"@type": "Question", "name": "Ist es eine Alternative zu Termius, SecureCRT oder PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Für die Arbeit am Desktop ja: MyXterm ist ein SSH-Client und Verbindungsmanager mit SFTP, Tunneln und seriellen Konsolen, kostenlos unter Apache-2.0 ohne Konto, und es importiert PuTTY- und SecureCRT-Sessions. Es hat keine mobilen Apps und keine Gerätesynchronisierung und ist im Pre-Alpha-Stadium. Der Vergleich mit Termius, SecureCRT, Royal TS und anderen enthält Details und Quellen."}}, {"@type": "Question", "name": "Wer entwickelt es?", "acceptedAnswer": {"@type": "Answer", "text": "Pavel Stegnii entwickelt MyXterm. Ein menschliches oder externes Sicherheitsaudit gab es bisher nicht. Beiträge sind mit einem DCO-Sign-off willkommen; Fragen und Ideen gehören in die GitHub Discussions."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Einwilligung zu Analytics", "consent_text": "Darf diese Website Google Analytics nutzen, um Besuche zu zählen? Dabei werden Cookies gesetzt und Seitenaufrufe an Google gesendet. Ohne Ihre Zustimmung wird nichts geladen.", "consent_privacy": "Datenschutz", "consent_privacy_href": "/de/privacy#analytics", "consent_accept": "Akzeptieren", "consent_decline": "Ablehnen"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -50,15 +52,17 @@
       <nav class="site-nav" aria-label="Hauptnavigation">
         <ul>
           <li><a href="/de/docs/">Doku</a></li>
-          <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
+          <li><a href="/de/articles/">Artikel</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
           <li><a href="/de/faq" aria-current="page">FAQ</a></li>
+          <li><a href="/de/roadmap">Roadmap</a></li>
           <li><a href="/de/news">News</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/faq" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/faq" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/faq" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/faq" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/faq" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/faq" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/faq" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/faq" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/faq" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/faq" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/faq" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/faq" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -107,6 +111,7 @@
         <h3 id="who">Wer entwickelt es?</h3>
         <p>Pavel Stegnii entwickelt MyXterm. Ein menschliches oder externes Sicherheitsaudit gab es bisher nicht. Beiträge sind mit einem DCO-Sign-off willkommen; Fragen und Ideen gehören in die <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>.</p>
       </section></div>
+      <p>Hintergrund: <a href="/de/docs/guides/">Ratgeber zu Verbindungsmanagern, SSH-Sessions und seriellen Konsolen</a>.</p>
       <p><a href="/de/download">Download</a> · <a href="/de/mobaxterm-alternative">MyXterm und MobaXterm im Vergleich</a> · <a href="/de/docs/security">Sicherheitsmodell</a></p>
     </div>
   </main>
@@ -119,12 +124,13 @@
           <ul>
             <li><a href="/de/download">Download</a></li>
             <li><a href="/de/docs/">Doku</a></li>
-            <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
-            <li><a href="/de/alternatives">Alternativen</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
+            <li><a href="/de/docs/guides/">Ratgeber</a></li>
             <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
             <li><a href="/de/faq">FAQ</a></li>
             <li><a href="/de/news">News</a></li>
-            <li><a href="/de/docs/roadmap">Roadmap</a></li>
+            <li><a href="/de/roadmap">Roadmap</a></li>
             <li><a href="/de/docs/security">Sicherheit</a></li>
             <li><a href="/de/privacy">Datenschutz</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -149,9 +155,9 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Ohne Ihre Einwilligung setzt diese Website keine Cookies und lädt nichts von anderen Websites. Google Analytics läuft nur, wenn Sie zustimmen; die Download- und Release-Seiten fragen die Release-Liste bei der öffentlichen GitHub-API ab (<a href="/de/privacy">Datenschutz</a>, <button type="button" class="linkish" data-analytics-settings>Analytics-Einstellungen</button>).</p>
+      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-01">01.12.2026</time></p>
     </div>
   </footer>
 </body>

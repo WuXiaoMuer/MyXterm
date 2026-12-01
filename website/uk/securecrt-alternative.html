@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Аналог SecureCRT, безкоштовний і з відкритим кодом | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Безкоштовний аналог SecureCRT з відкритим кодом для мережевих інженерів: вкладки, serial і Telnet, підсвічування, імпорт сесій SecureCRT. Пре-альфа.">
   <meta name="color-scheme" content="dark light">
@@ -41,7 +43,7 @@
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Альтернативи", "item": "https://myxterm.org/uk/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Аналог SecureCRT", "item": "https://myxterm.org/uk/securecrt-alternative"}]}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "MyXterm — безкоштовний аналог SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Для інтерактивної роботи з SSH, Telnet, serial і SFTP він прагне ним бути: він безкоштовний під Apache-2.0 без ліцензійних ключів. Він на стадії пре-альфа і поки не має скриптів, тож для роботи зі скриптами SecureCRT лишається правильним вибором."}}, {"@type": "Question", "name": "Чи може MyXterm імпортувати сесії SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Так. Він читає XML-експорт або теку Config SecureCRT та імпортує сесії SSH2 з папками, хостом, портом і користувачем. Сесії інших типів пропускаються й підраховуються, а збережені паролі ніколи не читаються."}}, {"@type": "Question", "name": "Чи підтримує MyXterm скрипти, як SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Поки ні. Сніпети й макроси, скрипти входу і запуск на N хостах заплановано. Сьогодні MyXterm пропонує введення в усі панелі вкладки, причому продакшн-панелі пропускаються, якщо ви не підтвердите."}}, {"@type": "Question", "name": "Чи підходить MyXterm мережевим інженерам?", "acceptedAnswer": {"@type": "Answer", "text": "Він створюється з думкою про мережевих інженерів: serial-консолі з профілями виробників і BREAK, Telnet для лабораторного обладнання, підсвічування ключових слів у виводі пристроїв і позначення продакшну. Ці функції реалізовано частково, на стадії пре-альфа."}}]}</script>
-  <script type="application/json" id="ui-strings">{"consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
@@ -51,15 +53,17 @@
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
-          <li><a href="/uk/mobaxterm-alternative" aria-current="true">Порівняння</a></li>
+          <li><a href="/uk/articles/">Статті</a></li>
+          <li><a href="/uk/alternatives" aria-current="true">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/securecrt-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,7 +86,7 @@
             <tr><th scope="row">Платформи</th><td data-label="SecureCRT">Windows, macOS і Linux; VanDyke також пропонує SecureCRT для iOS <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Настільні macOS, Windows і Linux <span class="st st-partial">частково</span> <span class="id">APP-001</span></td></tr>
             <tr><th scope="row">Ціна</th><td data-label="SecureCRT">$119 за ліцензію з оновленнями на 1 рік, $190&nbsp;— на 3 роки; знижки за обсяг; комплект SecureCRT + SecureFX&nbsp;— $129 або $206 <a class="src" href="#s-crt-pricing">[2]</a>; 30-денний пробний період <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Безкоштовно, Apache-2.0, без ліцензійних ключів</td></tr>
             <tr><th scope="row">Протоколи</th><td data-label="SecureCRT">SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (лише Windows) та інші <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">SSH-2, Telnet, послідовний порт, mosh <span class="st st-partial">частково</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP і VNC у системному клієнті <span class="st st-partial">частково</span> <span class="id">SESS-111</span>. SSH-1 свідомо не підтримується</td></tr>
-            <tr><th scope="row">Скрипти</th><td data-label="SecureCRT">VBScript, JScript, PerlScript або Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Поки немає. Сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, запуск на N хостах <span class="st st-planned">заплановано</span> <span class="id">AUTO-002</span></td></tr>
+            <tr><th scope="row">Скрипти</th><td data-label="SecureCRT">VBScript, JScript, PerlScript або Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Поки немає. Сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, запуск на N хостах <span class="st st-partial">частково</span> <span class="id">AUTO-002</span></td></tr>
             <tr><th scope="row">Вкладки й робочі простори</th><td data-label="SecureCRT">Вкладки, групи вкладок, знімки (збережені робочі простори), клоновані сесії <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Вкладки <span class="st st-partial">частково</span> <span class="id">TERM-003</span>, до 9 панелей <span class="st st-partial">частково</span> <span class="id">TERM-004</span>; збережені робочі простори <span class="st st-planned">заплановано</span> <span class="id">WS-001</span></td></tr>
             <tr><th scope="row">Команди в багато сесій</th><td data-label="SecureCRT">Command Manager і панель кнопок <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Введення в кожну панель вкладки, продакшн-панелі пропускаються, якщо не підтвердити <span class="st st-partial">частково</span> <span class="id">AUTO-003</span></td></tr>
             <tr><th scope="row">Підсвічування</th><td data-label="SecureCRT">Підсвічування ключових слів із регулярними виразами <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Вбудовані набори правил, зокрема для мережевих пристроїв і syslog Linux <span class="st st-partial">частково</span> <span class="id">TERM-015</span></td></tr>
@@ -112,9 +116,9 @@
       <ul data-i18n="fact">
         <li><strong>Автоматизація:</strong> поки немає скриптів, макросів, панелі кнопок і скриптів входу.</li>
         <li><strong>Робочі простори:</strong> немає знімків і збережених компонувань; розмір панелей поки не змінюється.</li>
-        <li data-status-of="PROTO-003=planned"><strong>Протоколи:</strong> немає Telnet/TLS, SSH-1 і вбудованого RDP (RDP відкривається в системному клієнті); передавання ZMODEM і XMODEM <span class="st st-planned">заплановано</span> <span class="id">XFER-101</span>.</li>
+        <li data-status-of="PROTO-003=planned"><strong>Протоколи:</strong> немає Telnet/TLS, SSH-1 і вбудованого RDP (RDP відкривається в системному клієнті); передавання ZMODEM <span class="st st-partial">частково</span> <span class="id">XFER-101</span>, XMODEM поки немає.</li>
         <li><strong>Підсвічування ключових слів:</strong> лише вбудовані набори; завантаження власного файлу правил у застосунку не зроблено.</li>
-        <li><strong>Зрілість:</strong> непідписані попередні збірки; Windows перевірено вручну один раз, Linux ще ні; стороннього аудиту безпеки не було.</li>
+        <li><strong>Зрілість:</strong> непідписані попередні збірки; збірку для Windows вручну перевіряли лише на Windows Server 2022 (вона запускається й проходить самоперевірку), на Windows 10 і 11 ще ні, Linux теж ще ні; стороннього аудиту безпеки не було.</li>
       </ul>
 
       <h2 id="move">Імпорт сесій SecureCRT</h2>
@@ -158,7 +162,7 @@
         <li><a href="/uk/docs/features">Що працює сьогодні: функція за функцією</a> і <a href="/uk/docs/security">модель безпеки</a></li>
         <li><a href="/uk/xshell-alternative">Аналог Xshell</a> і <a href="/uk/putty-alternative">аналог PuTTY</a></li>
       </ul>
-      <p data-i18n="fact" class="updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p data-i18n="fact" class="updated">Оновлено <time datetime="2026-12-01">01.12.2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -170,12 +174,13 @@
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
             <li><a href="/uk/docs/">Документація</a></li>
-            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
-            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
-            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
             <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -200,10 +205,10 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>SecureCRT, SecureFX і VanDyke&nbsp;— товарні знаки їхніх власників; MyXterm не пов’язаний із ними, не схвалений і не спонсорований жодним із них. Їх згадано лише для опису сумісності й відмінностей.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-01">01.12.2026</time></p>
     </div>
   </footer>
 </body>

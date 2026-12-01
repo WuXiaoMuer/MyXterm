@@ -1,0 +1,1326 @@
+//! Sign-in for SSH tabs on the **system OpenSSH** engine (VAULT-101, Unix): the pane's `ssh` asks every question
+//! through MyXterm's askpass helper (`myxterm_vault::askpass`), and this module answers the target's password
+//! prompt the way the built-in engine's broker does, with the same rules and the same in-pane card:
+//!
+//! - A saved session's stored password is sent by itself on the first `user@host's password:` prompt of the target,
+//!   once, only when OpenSSH verified the host key against known_hosts (no host-key question in this run and
+//!   `StrictHostKeyChecking` yes or ask) and inside the credential's scope (vault `release_to`: the resolved host,
+//!   PROD never gets an any-host credential, rejected marks, presence confirmation).
+//! - Otherwise the pane shows the password card ([`Ask::SystemPassword`]) with "Remember this password", never
+//!   ticked by default. A remembered password is held in memory until the sign-in is known to have succeeded and is
+//!   then stored as a new credential for exactly that host, assigned to the saved session ([`Request::Remembered`]).
+//! - A second password prompt means the server refused the previous answer: a stored password is marked rejected
+//!   and never sent again; a typed one is wiped. The card comes again (Remember unticked).
+//! - Everything else (host-key questions, passphrases, keyboard-interactive and 2FA questions, jump hops, Cancel on
+//!   the card) is asked by the helper in the terminal, as ssh would ask it without a helper.
+//!
+//! Success is read from OpenSSH itself: the pane's connection is a ControlMaster, and `ssh -O check` names the
+//! master's pid, which must be the pane's `ssh` or its ControlPersist child. A password is never stored when any
+//! other question came after it (the server may have refused it and moved to another method).
+
+use crate::broker::{Ask, Card, Note, NoteLevel, RememberOffer, Reply, Request, SignIn, Vault};
+use myxterm_ssh::{Answer, HopLabel, Secret};
+use myxterm_vault::Destination;
+use myxterm_vault::askpass::{self, Accepted, Canceller, Expected, Incoming, Listener};
+use myxterm_vault::remember::Held;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::{mpsc, oneshot};
+
+/// Requests queued for the pane at most (cards wait for the user, so this is only a bound).
+const QUEUE: usize = 16;
+/// While an answer's outcome is pending, OpenSSH is asked this often whether the connection is up.
+const CHECK_EVERY: Duration = Duration::from_millis(400);
+/// An answer whose outcome isn't known after this long is dropped (a held password is wiped, never stored).
+const OUTCOME_WINDOW: Duration = Duration::from_secs(120);
+
+/// Stored credentials whose last automatic sign-in never finished (ssh ended without signing in, e.g. a server that
+/// drops the connection after one wrong password): not known to be wrong, so not "rejected", but the next automatic
+/// release asks first (REMEMBER_PW_R2 S1). Cleared by a completed sign-in or "Change secret".
+fn incomplete() -> std::sync::MutexGuard<'static, std::collections::HashSet<String>> {
+    static S: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+}
+
+/// The secret of `id` was changed: its unfinished-sign-in mark goes.
+pub fn clear_incomplete(id: &str) {
+    incomplete().remove(id);
+}
+
+/// What OpenSSH resolved for this connection (`ssh -G`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resolved {
+    pub user: String,
+    pub host: String,
+    pub port: u16,
+    /// `StrictHostKeyChecking` is yes or ask: an unknown or changed host key is never accepted silently.
+    pub strict: bool,
+    /// known_hosts already holds a key for this host (`HostKeyAlias` if set).
+    pub host_key_known: bool,
+    /// How many key types known_hosts holds for it: a change between connecting and the password prompt means ssh
+    /// added a key in this run (REMEMBER_PW_R2 B1).
+    pub known_keys: usize,
+    /// The host name ssh's password prompt names: `HostKeyAlias` if set, else `host` (R2 S3).
+    pub prompt_host: String,
+}
+
+/// The two questions put to OpenSSH; a trait so tests can answer them.
+pub trait Probe: Send + 'static {
+    /// `ssh -G`: the user, host name and port the password prompt will name.
+    fn resolve(&self) -> Result<Resolved, String>;
+    /// Whether this pane's connection is signed in: its ControlMaster runs and is `ssh_pid` or a child of it.
+    fn signed_in(&self, ssh_pid: u32) -> bool;
+    /// Whether `ssh_pid` still runs.
+    fn alive(&self, ssh_pid: u32) -> bool {
+        askpass::process_alive(ssh_pid)
+    }
+}
+
+/// [`Probe`] with the system `ssh`: the same options and destination as the pane's command (so `%C` names the same
+/// control socket), never a shell, bounded in time.
+#[derive(Debug, Clone)]
+pub struct OpenSsh {
+    pub program: String,
+    /// Connection options shared with the terminal's command (ControlPath, port, ProxyCommand / -J, -i).
+    pub options: Vec<String>,
+    pub destination: String,
+}
+
+fn run_bounded(cmd: &mut std::process::Command, limit: Duration) -> Option<std::process::Output> {
+    use std::process::Stdio;
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let end = Instant::now() + limit;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return child.wait_with_output().ok(),
+            Ok(None) if Instant::now() < end => std::thread::sleep(Duration::from_millis(15)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
+/// Parses `ssh -G` output into [`Resolved`] (`known` answers whether known_hosts has a key for `(name, port)`).
+pub fn parse_resolved(
+    text: &str,
+    known: impl Fn(&[PathBuf], &str, u16) -> usize,
+) -> Result<Resolved, String> {
+    let mut user = None;
+    let mut host = None;
+    let mut port = 22u16;
+    let mut strict = false;
+    let mut alias = None;
+    let mut files: Vec<PathBuf> = Vec::new();
+    for line in text.lines() {
+        let Some((k, v)) = line.split_once(' ') else {
+            continue;
+        };
+        match k {
+            "user" => user = Some(v.to_string()),
+            "hostname" => host = Some(v.to_string()),
+            "port" => port = v.parse().map_err(|_| "ssh -G: bad port")?,
+            "stricthostkeychecking" => strict = matches!(v, "true" | "yes" | "ask"),
+            "hostkeyalias" => alias = Some(v.to_string()),
+            "userknownhostsfile" | "globalknownhostsfile" => {
+                // ssh -G prints these with `~` already expanded; anything else isn't read (no key known: nothing is
+                // released automatically).
+                files.extend(v.split_whitespace().map(PathBuf::from));
+            }
+            _ => {}
+        }
+    }
+    let (Some(user), Some(host)) = (user, host) else {
+        return Err("ssh -G didn't name the user and host".into());
+    };
+    let known_keys = known(&files, alias.as_deref().unwrap_or(&host), port);
+    Ok(Resolved {
+        user,
+        prompt_host: alias.unwrap_or_else(|| host.clone()),
+        host,
+        port,
+        strict,
+        host_key_known: known_keys > 0,
+        known_keys,
+    })
+}
+
+/// The pid in `ssh -O check` output ("Master running (pid=1234)").
+pub fn master_pid(text: &str) -> Option<u32> {
+    let rest = &text[text.find("Master running (pid=")? + "Master running (pid=".len()..];
+    rest[..rest.find(')')?].parse().ok()
+}
+
+impl Probe for OpenSsh {
+    fn resolve(&self) -> Result<Resolved, String> {
+        let out = run_bounded(
+            std::process::Command::new(&self.program)
+                .args(&self.options)
+                .args(["-G", "--", &self.destination]),
+            Duration::from_secs(5),
+        )
+        .ok_or("ssh -G didn't finish")?;
+        if !out.status.success() {
+            return Err("ssh -G failed".into());
+        }
+        parse_resolved(
+            &String::from_utf8_lossy(&out.stdout),
+            |files, name, port| {
+                // OpenSSH checks the host key itself here; this count only decides whether a stored password may be sent
+                // without asking. A read error counts as "no key known", which fails closed: the password is withheld.
+                let present: Vec<PathBuf> = files.iter().filter(|f| f.is_file()).cloned().collect();
+                myxterm_ssh::KnownHosts::load(&present)
+                    .map_or(0, |kh| kh.known_algorithms(name, port).len())
+            },
+        )
+    }
+
+    fn signed_in(&self, ssh_pid: u32) -> bool {
+        let Some(out) = run_bounded(
+            std::process::Command::new(&self.program)
+                .args(&self.options)
+                .args([
+                    "-o",
+                    "BatchMode=yes",
+                    "-O",
+                    "check",
+                    "--",
+                    &self.destination,
+                ]),
+            Duration::from_secs(3),
+        ) else {
+            return false;
+        };
+        let text = String::from_utf8_lossy(&out.stderr);
+        out.status.success()
+            && master_pid(&text)
+                .is_some_and(|m| m == ssh_pid || askpass::parent_pid(m) == Some(ssh_pid))
+    }
+}
+
+/// The askpass socket of a pane's `ssh`, made before the process starts (its variables go into the command).
+pub struct SystemSignIn {
+    listener: Listener,
+}
+
+impl std::fmt::Debug for SystemSignIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SystemSignIn").finish_non_exhaustive()
+    }
+}
+
+/// Cancels the pane's sign-in thread when dropped (pane closed, reconnected or ended); the socket goes with it.
+#[derive(Debug)]
+pub struct SystemGuard(Canceller);
+
+impl Drop for SystemGuard {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
+impl SystemSignIn {
+    /// Creates the socket in `dir` (the app's private 0700 control directory).
+    pub fn bind(dir: &Path) -> Result<SystemSignIn, String> {
+        let (listener, _token) = Listener::bind(dir).map_err(|e| e.to_string())?;
+        Ok(SystemSignIn { listener })
+    }
+
+    /// The environment for the pane's `ssh`: `helper` is MyXterm's own executable (absolute path).
+    pub fn env(&self, helper: &Path) -> Vec<(String, String)> {
+        self.listener
+            .child_env(helper)
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string_lossy().into_owned()))
+            .collect()
+    }
+
+    /// Starts answering for `ssh_pid` on a thread of its own. The pane renders the returned requests (cards and
+    /// notes) and keeps the guard for as long as this `ssh` runs.
+    pub fn start(
+        self,
+        ssh_pid: u32,
+        probe: impl Probe,
+        plan: SignIn,
+        vault: Option<Arc<dyn Vault>>,
+    ) -> (SystemGuard, mpsc::Receiver<Request>) {
+        let (tx, rx) = mpsc::channel(QUEUE);
+        let guard = SystemGuard(self.listener.canceller());
+        let mut listener = self.listener;
+        let spawned = std::thread::Builder::new()
+            .name("ssh-askpass".into())
+            .spawn(move || {
+                let mut core = Core::new(plan, vault, tx);
+                core.resolve(&probe);
+                serve(&mut listener, &mut core, &probe, ssh_pid);
+            });
+        // Without the thread the helper finds no broker and asks in the terminal.
+        drop(spawned);
+        (guard, rx)
+    }
+}
+
+/// The pane's answers and what is pending, for one `ssh` process.
+pub struct Core {
+    plan: SignIn,
+    vault: Option<Arc<dyn Vault>>,
+    tx: mpsc::Sender<Request>,
+    resolved: Option<Resolved>,
+    host_key_asked: bool,
+    /// Target password prompts seen.
+    attempts: u32,
+    /// A stored credential was sent and its outcome is pending: (id, label).
+    released: Option<(String, String)>,
+    /// The stored credential couldn't be used or was refused: "Remember" may replace it.
+    refused: bool,
+    rejected_label: Option<String>,
+    /// A typed password with "Remember" ticked, until the outcome is known.
+    held: Option<Held>,
+    /// When the last answer was sent (pending outcome).
+    answered_at: Option<Instant>,
+}
+
+impl Core {
+    pub fn new(plan: SignIn, vault: Option<Arc<dyn Vault>>, tx: mpsc::Sender<Request>) -> Core {
+        Core {
+            plan,
+            vault,
+            tx,
+            resolved: None,
+            host_key_asked: false,
+            attempts: 0,
+            released: None,
+            refused: false,
+            rejected_label: None,
+            held: None,
+            answered_at: None,
+        }
+    }
+
+    fn note(&self, level: NoteLevel, text: impl Into<String>) {
+        let _ = self.tx.try_send(Request::Note(Note {
+            level,
+            text: text.into(),
+            action: None,
+        }));
+    }
+
+    /// A request the helper sent that couldn't be classified (unreadable, not UTF-8): it may have been a host-key
+    /// question, so nothing is released automatically on this connection (fail closed, R2 B1).
+    pub fn unclassified(&mut self) {
+        self.host_key_asked = true;
+    }
+
+    /// Before the first automatic release: known_hosts must still hold the same keys as when ssh started (a key added
+    /// in between means ssh asked and the user accepted it in the terminal, R2 B1).
+    pub fn recheck(&mut self, probe: &dyn Probe) {
+        if self.attempts > 0 || self.plan.target.is_none() || self.host_key_asked {
+            return;
+        }
+        match (probe.resolve(), &self.resolved) {
+            (Ok(now), Some(then)) if now == *then => {}
+            _ => self.host_key_asked = true,
+        }
+    }
+
+    pub fn resolve(&mut self, probe: &dyn Probe) {
+        match probe.resolve() {
+            Ok(r) => self.resolved = Some(r),
+            Err(e) => {
+                // Nothing is answered without knowing the exact prompt: the terminal asks everything.
+                if self.plan.target.is_some() || !self.plan.remember.is_empty() {
+                    self.note(
+                        NoteLevel::Info,
+                        format!("Saved passwords aren't used for this connection: {e}. ssh asks in the terminal."),
+                    );
+                }
+            }
+        }
+    }
+
+    fn hop(&self) -> Option<HopLabel> {
+        self.resolved.as_ref().map(|r| HopLabel {
+            index: 0,
+            count: 1,
+            host: r.host.clone(),
+            port: r.port,
+            user: r.user.clone(),
+        })
+    }
+
+    /// Whether an answer's outcome is pending (OpenSSH is then asked whether the connection is up).
+    pub fn pending(&self) -> bool {
+        self.released.is_some() || self.held.is_some()
+    }
+
+    /// One prompt from the helper. Returns the secret to send, or `None`: the helper asks in the terminal. `ask`
+    /// shows a card in the pane and waits for its reply.
+    pub fn on_prompt(
+        &mut self,
+        prompt: &str,
+        trusted: bool,
+        ask: &mut dyn FnMut(Card) -> Reply,
+    ) -> Option<Secret> {
+        if askpass::is_yes_no_question(prompt) {
+            // A host-key question (also a jump hop's, or one whose parent couldn't be checked): whatever the answer,
+            // a key wasn't known before this run, so nothing is released automatically on this connection.
+            self.host_key_asked = true;
+            return None;
+        }
+        if !trusted {
+            // A jump hop's ssh (a grandchild), or a request without our token: never anything but the terminal.
+            return None;
+        }
+        let hop = self.hop()?;
+        let prompt_host = self
+            .resolved
+            .as_ref()
+            .map_or(hop.host.clone(), |r| r.prompt_host.clone());
+        if !Expected::new(&hop.user, &prompt_host).matches(prompt) {
+            if self.pending() && self.answered_at.is_some() {
+                // Another question after our answer (a second factor, or the server moved on to another method after
+                // refusing it): the password's outcome can't be known, so it is neither stored nor marked.
+                if self.held.take().is_some() {
+                    self.note(
+                        NoteLevel::Info,
+                        "The password wasn't remembered: the server asked further questions after it.",
+                    );
+                }
+                self.released = None;
+                self.answered_at = None;
+            }
+            return None;
+        }
+        self.attempts += 1;
+        if self.attempts > 1 {
+            // The same prompt again: the server refused the previous answer.
+            if let Some((id, label)) = self.released.take() {
+                if let Some(v) = &self.vault {
+                    v.mark_rejected(&id);
+                }
+                self.refused = true;
+                self.note(NoteLevel::Warn, crate::broker::rejected_text(&label));
+                self.rejected_label = Some(label);
+            }
+            self.held = None;
+            self.answered_at = None;
+        }
+        let mut note = None;
+        if self.attempts == 1 {
+            match self.try_release(&hop, ask) {
+                Ok(secret) => {
+                    self.answered_at = Some(Instant::now());
+                    return Some(secret);
+                }
+                Err(n) => note = n,
+            }
+        }
+        if note.is_none() && self.attempts > 1 {
+            note = Some(match &self.rejected_label {
+                Some(label) if self.attempts == 2 => crate::broker::rejected_text(label),
+                _ => format!("The server didn't accept that. Attempt {}.", self.attempts),
+            });
+        }
+        let offer = self.remember_offer(&hop);
+        let (reply, rx) = oneshot::channel();
+        drop(rx);
+        let card = Card {
+            ask: Ask::SystemPassword { hop: hop.clone() },
+            note,
+            remember: offer.clone(),
+            reply,
+        };
+        let (secret, remember) = match ask(card) {
+            Reply::AnswerAndRemember(Answer::Secret(s)) => (s, true),
+            Reply::Answer(Answer::Secret(s)) => (s, false),
+            // Cancel: the helper asks in the terminal instead.
+            _ => return None,
+        };
+        if let Err(e) = askpass::servable(&myxterm_vault::Secret::from_slice(
+            secret.expose().as_bytes(),
+        )) {
+            self.note(
+                NoteLevel::Warn,
+                format!("That password can't be passed to ssh ({e}); type it in the terminal."),
+            );
+            return None;
+        }
+        if remember && let RememberOffer::Offered { label, .. } = &offer {
+            self.held = Some(Held::new(
+                myxterm_vault::Secret::from_slice(secret.expose().as_bytes()),
+                Some(&hop.user),
+                &hop.host,
+                label,
+                false,
+            ));
+        }
+        self.answered_at = Some(Instant::now());
+        Some(secret)
+    }
+
+    /// The stored password for the target's first prompt, or why not (a note for the card; `None` = nothing to say).
+    fn try_release(
+        &mut self,
+        hop: &HopLabel,
+        ask: &mut dyn FnMut(Card) -> Reply,
+    ) -> Result<Secret, Option<String>> {
+        let Some(plan) = self.plan.target.clone() else {
+            return Err(None);
+        };
+        let label = plan.label.clone();
+        let refuse = |me: &mut Core, text: String| {
+            me.refused = true;
+            Err(Some(text))
+        };
+        if let Some(provider) = plan.external {
+            return refuse(
+                self,
+                format!(
+                    "\"{label}\" comes from {}; using it at sign-in is not enabled yet. Type the password.",
+                    provider.name()
+                ),
+            );
+        }
+        let r = self.resolved.clone().ok_or(None)?;
+        if self.host_key_asked || !r.host_key_known || !r.strict {
+            return Err(Some(format!(
+                "\"{label}\" wasn't sent automatically because ssh couldn't check this host's key against a key known before this connection. Type the password this time."
+            )));
+        }
+        if let Some(u) = &plan.username
+            && *u != hop.user
+        {
+            return refuse(
+                self,
+                format!(
+                    "\"{label}\" is for user {u}; this sign-in is for {}.",
+                    hop.user
+                ),
+            );
+        }
+        let Some(vault) = self.vault.clone() else {
+            return Err(Some(format!(
+                "The credential store isn't available, so \"{label}\" can't be used."
+            )));
+        };
+        let unfinished = incomplete().contains(&plan.id);
+        if plan.require_presence || unfinished {
+            let (reply, rx) = oneshot::channel();
+            drop(rx);
+            let card = Card {
+                ask: Ask::ConfirmRelease {
+                    hop: hop.clone(),
+                    credential: label.clone(),
+                },
+                note: unfinished.then(|| {
+                    "The last sign-in with it didn't finish (ssh ended before signing in), so it may be wrong.".to_string()
+                }),
+                remember: RememberOffer::None,
+                reply,
+            };
+            if !matches!(ask(card), Reply::Confirm(true)) {
+                return Err(None);
+            }
+        }
+        let res = vault.release_to(
+            &plan.id,
+            &Destination {
+                host: &hop.host,
+                encrypted: true,
+                prod: self.plan.prod,
+                exact_scope: false,
+            },
+        );
+        match res {
+            Ok(rel) => {
+                let ok = std::str::from_utf8(rel.secret.expose())
+                    .ok()
+                    .filter(|_| askpass::servable(&rel.secret).is_ok())
+                    .map(Secret::new);
+                match ok {
+                    Some(secret) => {
+                        self.released = Some((plan.id.clone(), label));
+                        Ok(secret)
+                    }
+                    None => refuse(
+                        self,
+                        format!(
+                            "\"{label}\" can't be passed to ssh as a password (not one line of text). Type the password."
+                        ),
+                    ),
+                }
+            }
+            Err(myxterm_vault::Error::Rejected(_)) => {
+                let text = crate::broker::rejected_text(&label);
+                refuse(self, text)
+            }
+            Err(myxterm_vault::Error::HostNotAllowed { host, .. }) => refuse(
+                self,
+                format!(
+                    "\"{label}\" isn't allowed for {host} (its host list doesn't include it). Type the password or edit the credential."
+                ),
+            ),
+            Err(myxterm_vault::Error::AnyHostToProd(_)) => refuse(
+                self,
+                format!(
+                    "\"{label}\" allows any host, so it isn't sent to a PROD session. Type the password, or give the credential an explicit host list."
+                ),
+            ),
+            Err(e) => refuse(self, format!("\"{label}\" couldn't be used: {e}.")),
+        }
+    }
+
+    /// Whether the card offers "Remember this password" (never ticked by default).
+    fn remember_offer(&self, hop: &HopLabel) -> RememberOffer {
+        let Some(vault) = &self.vault else {
+            return RememberOffer::None;
+        };
+        if self.plan.remember.is_empty() {
+            return RememberOffer::Unavailable(
+                "Save this connection as a session to remember its password.".into(),
+            );
+        }
+        // A session with a usable credential keeps it; one that couldn't be used may get a new one.
+        if self.plan.target.is_some() && !self.refused {
+            return RememberOffer::None;
+        }
+        if hop.host.contains('*') {
+            return RememberOffer::None;
+        }
+        RememberOffer::Offered {
+            label: myxterm_vault::default_label(
+                Some(&hop.user),
+                &hop.host,
+                (hop.port != 22).then_some(hop.port),
+            ),
+            store: vault.store_name(),
+        }
+    }
+
+    /// OpenSSH says the connection is signed in: a released password was right (nothing to do), a held one is stored
+    /// now and assigned to the saved session.
+    pub fn signed_in(&mut self) {
+        if let Some((id, _)) = self.released.take() {
+            incomplete().remove(&id);
+        }
+        self.answered_at = None;
+        let Some(held) = self.held.take() else {
+            return;
+        };
+        let (Some(vault), Some(slot), Some(hop)) =
+            (self.vault.clone(), self.plan.remember.first(), self.hop())
+        else {
+            return;
+        };
+        let store = vault.store_name();
+        let saved = vault.remember(held).map_err(|e| e.to_string());
+        let (text, error) = myxterm_vault::remember::notice(&saved, &store);
+        self.note(
+            if error {
+                NoteLevel::Warn
+            } else {
+                NoteLevel::Info
+            },
+            text,
+        );
+        if let Ok((credential, label)) = saved {
+            let _ = self.tx.blocking_send(Request::Remembered {
+                hop,
+                session: slot.session.clone(),
+                credential,
+                label,
+            });
+        }
+    }
+
+    /// The outcome never became known (ssh ended, or too long): a held password is wiped, never stored.
+    pub fn give_up(&mut self) {
+        self.held = None;
+        if let Some((id, _)) = self.released.take() {
+            incomplete().insert(id);
+        }
+        self.answered_at = None;
+    }
+
+    fn outcome_overdue(&self) -> bool {
+        self.answered_at
+            .is_some_and(|t| t.elapsed() > OUTCOME_WINDOW)
+    }
+}
+
+/// Shows `card` in the pane and waits for the reply, or until the helper goes away (ssh gave up) or the pane is
+/// closed (the card's queue is gone). Polls only while a card is up.
+fn ask_pane(tx: &mpsc::Sender<Request>, incoming: &Incoming, card: Card) -> Reply {
+    let (reply, mut rx) = oneshot::channel();
+    let card = Card { reply, ..card };
+    if tx.blocking_send(Request::Card(card)).is_err() {
+        return Reply::Answer(Answer::Cancel);
+    }
+    loop {
+        match rx.try_recv() {
+            Ok(r) => return r,
+            Err(oneshot::error::TryRecvError::Closed) => return Reply::Answer(Answer::Cancel),
+            Err(oneshot::error::TryRecvError::Empty) => {}
+        }
+        if incoming.peer_gone() || tx.is_closed() {
+            // Dropping `rx` makes the card dead; the pane removes it when this note arrives.
+            drop(rx);
+            let _ = tx.try_send(Request::Note(Note {
+                level: NoteLevel::Info,
+                text: "ssh stopped waiting for the password.".into(),
+                action: None,
+            }));
+            return Reply::Answer(Answer::Cancel);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn serve(listener: &mut Listener, core: &mut Core, probe: &dyn Probe, ssh_pid: u32) {
+    let tx = core.tx.clone();
+    loop {
+        if core.pending() {
+            if probe.signed_in(ssh_pid) {
+                core.signed_in();
+            } else if !probe.alive(ssh_pid) || core.outcome_overdue() {
+                core.give_up();
+            }
+        }
+        if listener.is_closed() {
+            if !core.pending() {
+                return;
+            }
+            std::thread::sleep(CHECK_EVERY);
+            continue;
+        }
+        // Idle: block until the helper or the canceller connects. Pending: wake up to ask OpenSSH again.
+        let timeout = core.pending().then_some(CHECK_EVERY);
+        let incoming = match listener.accept(timeout, ssh_pid) {
+            Ok(Accepted::Request(i)) => i,
+            Ok(Accepted::Cancelled) | Err(askpass::Error::Closed) => {
+                core.give_up();
+                return;
+            }
+            Err(askpass::Error::Timeout) => continue,
+            // One bad connection: its helper asks in the terminal by itself, unseen, so fail closed.
+            Err(_) => {
+                core.unclassified();
+                continue;
+            }
+        };
+        let Some(prompt) = incoming.prompt().map(str::to_string) else {
+            core.unclassified();
+            let _ = incoming.to_terminal();
+            continue;
+        };
+        if incoming.trusted() {
+            core.recheck(probe);
+        }
+        let trusted = incoming.trusted();
+        let answer = core.on_prompt(&prompt, trusted, &mut |card| ask_pane(&tx, &incoming, card));
+        let sent = match answer {
+            Some(s) => {
+                let secret = myxterm_vault::Secret::from_slice(s.expose().as_bytes());
+                incoming.answer(&secret).is_ok()
+            }
+            None => {
+                let _ = incoming.to_terminal();
+                true
+            }
+        };
+        if !sent {
+            core.give_up();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use crate::broker::{CredentialPlan, RememberSlot};
+    use myxterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret as VaultSecret};
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    type Store = Mutex<CredentialStore<MemoryStore>>;
+    const CANARY: &str = "CANARY-system-ssh-5e1f";
+    const PROMPT: &str = "ops@db1.lab's password: ";
+
+    fn store(hosts: &[&str]) -> (Arc<Store>, String) {
+        // One directory per call: `cargo test` runs these tests as threads of one process (same pid).
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "myxterm-system-unit-{}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            hosts.join("_").replace('*', "x")
+        ));
+        let mut store = CredentialStore::load(dir.join("c.toml"), MemoryStore::new()).unwrap();
+        let mut c = Credential::new("db1-ops", Kind::Password);
+        c.hosts = hosts.iter().map(|h| h.to_string()).collect();
+        let id = store
+            .add(c, &VaultSecret::from(CANARY.to_string()))
+            .unwrap();
+        (Arc::new(Mutex::new(store)), id)
+    }
+
+    fn plan(id: &str) -> CredentialPlan {
+        CredentialPlan {
+            id: id.into(),
+            label: "db1-ops".into(),
+            username: None,
+            require_presence: false,
+            external: None,
+        }
+    }
+
+    fn resolved(known: bool) -> Resolved {
+        Resolved {
+            user: "ops".into(),
+            host: "db1.lab".into(),
+            port: 22,
+            strict: true,
+            host_key_known: known,
+            known_keys: usize::from(known),
+            prompt_host: "db1.lab".into(),
+        }
+    }
+
+    fn slot() -> RememberSlot {
+        RememberSlot {
+            host: "db1.lab".into(),
+            port: 22,
+            user: "ops".into(),
+            session: "sess-1".into(),
+        }
+    }
+
+    fn core(
+        sign_in: SignIn,
+        vault: Option<Arc<dyn Vault>>,
+        r: Resolved,
+    ) -> (Core, mpsc::Receiver<Request>) {
+        let (tx, rx) = mpsc::channel(64);
+        let mut c = Core::new(sign_in, vault, tx);
+        c.resolved = Some(r);
+        (c, rx)
+    }
+
+    fn drain(rx: &mut mpsc::Receiver<Request>) -> Vec<String> {
+        let mut out = Vec::new();
+        while let Ok(r) = rx.try_recv() {
+            out.push(match r {
+                Request::Note(n) => format!("note: {}", n.text),
+                Request::Remembered { session, label, .. } => {
+                    format!("remembered {label} -> {session}")
+                }
+                other => format!("{other:?}"),
+            });
+        }
+        out
+    }
+
+    /// Answers cards from a script; records what each card offered.
+    struct Pane {
+        replies: Vec<Reply>,
+        seen: Vec<(String, Option<String>, RememberOffer)>,
+    }
+
+    impl Pane {
+        fn new(replies: Vec<Reply>) -> Pane {
+            Pane {
+                replies,
+                seen: Vec::new(),
+            }
+        }
+        fn ask(&mut self) -> impl FnMut(Card) -> Reply + '_ {
+            move |card| {
+                let kind = match &card.ask {
+                    Ask::SystemPassword { hop } => format!("password {}@{}", hop.user, hop.host),
+                    Ask::ConfirmRelease { .. } => "confirm".into(),
+                    _ => "other".into(),
+                };
+                self.seen
+                    .push((kind, card.note.clone(), card.remember.clone()));
+                if self.replies.is_empty() {
+                    Reply::Answer(Answer::Cancel)
+                } else {
+                    self.replies.remove(0)
+                }
+            }
+        }
+    }
+
+    fn typed(s: &str) -> Reply {
+        Reply::Answer(Answer::Secret(Secret::new(s)))
+    }
+
+    fn typed_remember(s: &str) -> Reply {
+        Reply::AnswerAndRemember(Answer::Secret(Secret::new(s)))
+    }
+
+    #[test]
+    fn a_stored_password_goes_once_to_the_exact_target_prompt_and_a_refusal_marks_it() {
+        let (store, id) = store(&["db1.lab"]);
+        let sign_in = SignIn {
+            target: Some(plan(&id)),
+            remember: vec![slot()],
+            ..SignIn::default()
+        };
+        let (mut c, mut rx) = core(sign_in, Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![typed_remember("right")]);
+        // Other prompts and untrusted requests: the terminal, never the vault.
+        assert!(
+            c.on_prompt("Enter passphrase for key '/k': ", true, &mut pane.ask())
+                .is_none()
+        );
+        assert!(
+            c.on_prompt(PROMPT, false, &mut pane.ask()).is_none(),
+            "jump hop / bad token"
+        );
+        assert!(
+            c.on_prompt("ops@db1.lab.evil's password: ", true, &mut pane.ask())
+                .is_none()
+        );
+        let s = c
+            .on_prompt(PROMPT, true, &mut pane.ask())
+            .expect("released");
+        assert_eq!(s.expose(), CANARY);
+        assert!(pane.seen.is_empty(), "no card for a stored password");
+        assert!(c.pending());
+        // Asked again: refused. Marked rejected, never re-sent; the card comes with Remember offered (unticked).
+        let s = c.on_prompt(PROMPT, true, &mut pane.ask()).expect("typed");
+        assert_eq!(s.expose(), "right");
+        assert!(store.lock().unwrap().is_rejected(&id));
+        let (kind, note, offer) = &pane.seen[0];
+        assert_eq!(kind, "password ops@db1.lab");
+        assert!(
+            note.as_deref().unwrap().contains("was rejected"),
+            "{note:?}"
+        );
+        assert!(matches!(offer, RememberOffer::Offered { label, .. } if label == "ops@db1.lab"));
+        // Signed in: the typed password is stored as a new credential and assigned to the session.
+        c.signed_in();
+        let notes = drain(&mut rx);
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.starts_with("remembered ops@db1.lab -> sess-1")),
+            "{notes:?}"
+        );
+        assert!(!notes.join("|").contains(CANARY) && !notes.join("|").contains("right"));
+        let st = store.lock().unwrap();
+        let new = st
+            .list()
+            .iter()
+            .find(|r| r.label == "ops@db1.lab")
+            .expect("new credential")
+            .id
+            .clone();
+        assert_eq!(
+            st.release_for_host(&new, "db1.lab")
+                .unwrap()
+                .secret
+                .expose(),
+            b"right"
+        );
+        assert!(
+            st.release_for_host(&new, "db2.lab").is_err(),
+            "scoped to exactly that host"
+        );
+    }
+
+    #[test]
+    fn nothing_is_released_without_a_host_key_known_before_this_connection() {
+        let (store, id) = store(&["db1.lab"]);
+        for (r, asked) in [
+            (resolved(false), false),
+            (resolved(true), true),
+            (
+                Resolved {
+                    strict: false,
+                    ..resolved(true)
+                },
+                false,
+            ),
+        ] {
+            let sign_in = SignIn {
+                target: Some(plan(&id)),
+                ..SignIn::default()
+            };
+            let (mut c, _rx) = core(sign_in, Some(store.clone()), r);
+            if asked {
+                assert!(
+                    c.on_prompt(
+                        "Are you sure you want to continue connecting (yes/no/[fingerprint])? ",
+                        true,
+                        &mut |_| unreachable!()
+                    )
+                    .is_none()
+                );
+            }
+            let mut pane = Pane::new(vec![typed("typed")]);
+            assert_eq!(
+                c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+                "typed"
+            );
+            assert!(
+                pane.seen[0]
+                    .1
+                    .as_deref()
+                    .unwrap()
+                    .contains("wasn't sent automatically")
+            );
+        }
+    }
+
+    #[test]
+    fn prod_never_gets_an_any_host_credential_and_presence_is_confirmed() {
+        let (store, id) = store(&["*"]);
+        let sign_in = SignIn {
+            target: Some(plan(&id)),
+            prod: true,
+            ..SignIn::default()
+        };
+        let (mut c, _rx) = core(sign_in, Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![typed("typed")]);
+        assert_eq!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+            "typed"
+        );
+        assert!(
+            pane.seen[0].1.as_deref().unwrap().contains("PROD"),
+            "{:?}",
+            pane.seen
+        );
+
+        let (store, id) = store_scoped();
+        let mut p = plan(&id);
+        p.require_presence = true;
+        for (confirm, released) in [(false, false), (true, true)] {
+            let sign_in = SignIn {
+                target: Some(p.clone()),
+                ..SignIn::default()
+            };
+            let (mut c, _rx) = core(sign_in, Some(store.clone()), resolved(true));
+            let mut pane = Pane::new(vec![Reply::Confirm(confirm), typed("typed")]);
+            let s = c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+            assert_eq!(s.expose() == CANARY, released);
+            assert_eq!(pane.seen[0].0, "confirm");
+        }
+    }
+
+    #[test]
+    fn a_release_that_never_finished_asks_before_the_next_one() {
+        let (store, id) = store(&["db1.lab", "unfinished.lab"]);
+        let sign_in = SignIn {
+            target: Some(plan(&id)),
+            ..SignIn::default()
+        };
+        let (mut c, _rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![]);
+        assert_eq!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+            CANARY
+        );
+        c.give_up(); // ssh ended without signing in
+        assert!(
+            !store.lock().unwrap().is_rejected(&id),
+            "not known to be wrong"
+        );
+        let (mut c, _rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![Reply::Confirm(true)]);
+        assert_eq!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+            CANARY
+        );
+        assert_eq!(pane.seen[0].0, "confirm");
+        assert!(pane.seen[0].1.as_deref().unwrap().contains("didn't finish"));
+        c.signed_in();
+        let (mut c, _rx) = core(sign_in, Some(store), resolved(true));
+        let mut pane = Pane::new(vec![]);
+        assert!(c.on_prompt(PROMPT, true, &mut pane.ask()).is_some());
+        assert!(pane.seen.is_empty(), "a completed sign-in clears the mark");
+    }
+
+    #[test]
+    fn unclassified_requests_and_a_key_added_meanwhile_stop_the_automatic_release() {
+        let (store, id) = store(&["db1.lab", "fail.lab"]);
+        let sign_in = SignIn {
+            target: Some(plan(&id)),
+            ..SignIn::default()
+        };
+        // A jump hop's host-key question (untrusted) still counts.
+        let (mut c, _rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        assert!(
+            c.on_prompt(
+                "Are you sure you want to continue connecting (yes/no)? ",
+                false,
+                &mut |_| unreachable!()
+            )
+            .is_none()
+        );
+        let mut pane = Pane::new(vec![typed("t")]);
+        assert_eq!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+            "t"
+        );
+        // An unreadable request.
+        let (mut c, _rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        c.unclassified();
+        let mut pane = Pane::new(vec![typed("t")]);
+        assert_eq!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+            "t"
+        );
+        // known_hosts changed between connecting and the prompt.
+        struct Changed;
+        impl Probe for Changed {
+            fn resolve(&self) -> Result<Resolved, String> {
+                Ok(Resolved {
+                    known_keys: 2,
+                    ..resolved(true)
+                })
+            }
+            fn signed_in(&self, _: u32) -> bool {
+                false
+            }
+        }
+        let (mut c, _rx) = core(sign_in, Some(store), resolved(true));
+        c.recheck(&Changed);
+        let mut pane = Pane::new(vec![typed("t")]);
+        assert_eq!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap().expose(),
+            "t"
+        );
+        assert!(
+            pane.seen[0]
+                .1
+                .as_deref()
+                .unwrap()
+                .contains("wasn't sent automatically")
+        );
+    }
+
+    fn store_scoped() -> (Arc<Store>, String) {
+        store(&["db1.lab", "db9.lab"])
+    }
+
+    #[test]
+    fn a_typed_password_is_remembered_only_when_ticked_and_only_after_signing_in() {
+        // Not ticked (the default): never stored.
+        let (store, _) = store(&["other.lab"]);
+        let sign_in = SignIn {
+            remember: vec![slot()],
+            ..SignIn::default()
+        };
+        let (mut c, mut rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![typed("pw")]);
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        assert!(matches!(pane.seen[0].2, RememberOffer::Offered { .. }));
+        c.signed_in();
+        assert!(drain(&mut rx).is_empty());
+        assert_eq!(store.lock().unwrap().list().len(), 1);
+
+        // Ticked, but the server refused it: wiped, the card comes again.
+        let (mut c, mut rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![typed_remember("wrong"), typed("right")]);
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        assert!(pane.seen[1].1.as_deref().unwrap().contains("didn't accept"));
+        c.signed_in();
+        assert!(drain(&mut rx).is_empty(), "nothing stored");
+
+        // Ticked, then a further question: the outcome is unknown, so it isn't stored.
+        let (mut c, mut rx) = core(sign_in.clone(), Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![typed_remember("pw")]);
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        assert!(
+            c.on_prompt("(ops@db1.lab) Verification code: ", true, &mut pane.ask())
+                .is_none()
+        );
+        c.signed_in();
+        let notes = drain(&mut rx);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("wasn't remembered"));
+
+        // ssh ended before signing in: wiped.
+        let (mut c, mut rx) = core(sign_in, Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![typed_remember("pw")]);
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        c.give_up();
+        c.signed_in();
+        assert!(drain(&mut rx).is_empty());
+        assert_eq!(store.lock().unwrap().list().len(), 1);
+    }
+
+    #[test]
+    fn remember_needs_a_saved_session_and_isnt_offered_over_a_working_credential() {
+        let (store, id) = store(&["db1.lab"]);
+        let (mut c, _rx) = core(SignIn::default(), Some(store.clone()), resolved(true));
+        let mut pane = Pane::new(vec![]);
+        assert!(
+            c.on_prompt(PROMPT, true, &mut pane.ask()).is_none(),
+            "Cancel: the terminal asks"
+        );
+        assert!(
+            matches!(&pane.seen[0].2, RememberOffer::Unavailable(t) if t.contains("Save this connection"))
+        );
+        // A credential that works keeps its place: a typed retry (host key just trusted) isn't offered Remember.
+        let sign_in = SignIn {
+            target: Some(plan(&id)),
+            remember: vec![slot()],
+            ..SignIn::default()
+        };
+        let (mut c, _rx) = core(sign_in, Some(store), resolved(false));
+        let mut pane = Pane::new(vec![typed("x")]);
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        assert_eq!(pane.seen[0].2, RememberOffer::None);
+        // No vault: nothing offered.
+        let (mut c, _rx) = core(
+            SignIn {
+                remember: vec![slot()],
+                ..SignIn::default()
+            },
+            None,
+            resolved(true),
+        );
+        let mut pane = Pane::new(vec![typed("x")]);
+        c.on_prompt(PROMPT, true, &mut pane.ask()).unwrap();
+        assert_eq!(pane.seen[0].2, RememberOffer::None);
+    }
+
+    /// A probe whose answers the test sets.
+    struct Fake {
+        signed_in: Arc<AtomicBool>,
+    }
+
+    impl Probe for Fake {
+        fn resolve(&self) -> Result<Resolved, String> {
+            Ok(resolved(true))
+        }
+        fn signed_in(&self, _: u32) -> bool {
+            self.signed_in.load(Ordering::SeqCst)
+        }
+        fn alive(&self, _: u32) -> bool {
+            true
+        }
+    }
+
+    /// End to end over the real socket: the helper's client asks, the pane's card answers with Remember ticked,
+    /// OpenSSH (the fake probe) reports the sign-in, and the password is stored and assigned.
+    #[test]
+    fn the_helper_gets_the_typed_password_and_it_is_remembered_after_sign_in() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("mxs{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let sys = SystemSignIn::bind(&dir).unwrap();
+        let env = sys.env(Path::new("/x/myxterm"));
+        let sock = env
+            .iter()
+            .find(|(k, _)| k == askpass::ENV_SOCK)
+            .unwrap()
+            .1
+            .clone();
+        let token = env
+            .iter()
+            .find(|(k, _)| k == askpass::ENV_TOKEN)
+            .unwrap()
+            .1
+            .clone();
+        assert!(
+            env.iter()
+                .any(|(k, v)| k == "SSH_ASKPASS_REQUIRE" && v == "force")
+        );
+        let (store, _) = store(&["unrelated.lab"]);
+        let flag = Arc::new(AtomicBool::new(false));
+        // The test process plays ssh's helper, so "the pane's ssh" is our own parent.
+        let (guard, mut rx) = sys.start(
+            std::os::unix::process::parent_id(),
+            Fake {
+                signed_in: flag.clone(),
+            },
+            SignIn {
+                remember: vec![slot()],
+                ..SignIn::default()
+            },
+            Some(store.clone()),
+        );
+        let helper = std::thread::spawn(move || {
+            let token = askpass::Token::from_hex(&token).unwrap();
+            askpass::client(Path::new(&sock), &token, PROMPT)
+        });
+        let card = match rx.blocking_recv() {
+            Some(Request::Card(card)) => card,
+            other => panic!("{other:?}"),
+        };
+        assert!(matches!(card.ask, Ask::SystemPassword { .. }));
+        assert!(matches!(card.remember, RememberOffer::Offered { .. }));
+        card.answer(typed_remember("s3cret"));
+        match helper.join().unwrap().unwrap() {
+            askpass::Answer::Secret(s) => assert_eq!(s.expose(), b"s3cret"),
+            other => panic!("{other:?}"),
+        }
+        flag.store(true, Ordering::SeqCst);
+        let mut got = Vec::new();
+        while let Some(r) = rx.blocking_recv() {
+            if let Request::Remembered { session, .. } = &r {
+                got.push(session.clone());
+                break;
+            }
+        }
+        assert_eq!(got, ["sess-1"]);
+        drop(guard);
+        assert_eq!(store.lock().unwrap().list().len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ssh_g_output_is_parsed() {
+        let text = "user ops\nhostname db1.lab.example\nport 2222\nstricthostkeychecking ask\nuserknownhostsfile ~/.ssh/known_hosts ~/.ssh/known_hosts2\nglobalknownhostsfile /etc/ssh/ssh_known_hosts\n";
+        let r = parse_resolved(text, |files, name, port| {
+            usize::from(files.len() == 3 && name == "db1.lab.example" && port == 2222)
+        })
+        .unwrap();
+        assert_eq!(
+            r,
+            Resolved {
+                user: "ops".into(),
+                host: "db1.lab.example".into(),
+                port: 2222,
+                strict: true,
+                host_key_known: true,
+                known_keys: 1,
+                prompt_host: "db1.lab.example".into(),
+            }
+        );
+        let r = parse_resolved(
+            "user a\nhostname h\nport 22\nstricthostkeychecking accept-new\nhostkeyalias other\n",
+            |_, name, _| usize::from(name == "h"),
+        )
+        .unwrap();
+        assert!(!r.strict && !r.host_key_known, "alias is looked up");
+        assert_eq!(r.prompt_host, "other", "the prompt names the alias");
+        assert!(parse_resolved("port 22\n", |_, _, _| 1).is_err());
+    }
+
+    #[test]
+    fn master_pid_is_read_from_ssh_o_check() {
+        assert_eq!(master_pid("Master running (pid=4242)\r\n"), Some(4242));
+        assert_eq!(master_pid("Control socket connect(x): No such file"), None);
+    }
+}

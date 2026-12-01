@@ -66,6 +66,13 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo nextest run ${{ matrix.test-scope }} --locked --no-fail-fast
+      - name: Credential Manager round trip (Windows)
+        # The opt-in vault tests against the real Windows Credential Manager (`.dev` service, cleaned up). macOS runs
+        # the same tests on a developer machine (a runner's login keychain may be locked).
+        if: runner.os == 'Windows'
+        env:
+          MYXTERM_TEST_KEYCHAIN: "1"
+        run: cargo nextest run -p myxterm-vault --locked --no-fail-fast -E 'test(real_)'
       - name: Status page is current
         run: cargo xtask status --check
       # The RDP engine helper is its own workspace (IronRDP's lockfile can't share the app's). Its tests drive the

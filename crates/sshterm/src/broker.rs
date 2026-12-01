@@ -1,19 +1,38 @@
-//! The in-pane auth broker (SSH-013) with stored-credential release (VAULT-101).
+//! The in-pane auth broker (SSH-013) with stored-credential release (VAULT-101) and "Remember this password"
+//! (VAULT_R1 §5).
 //!
 //! [`UiBroker`] implements the engine's [`Broker`]. Every question becomes a [`Card`] sent to the pane over a bounded
-//! queue; the pane answers through the card's oneshot. Progress, the server banner, notes, the connected summary and
-//! the failure reason are non-blocking [`Request`]s on the same queue.
+//! queue; the pane answers through the card's oneshot. Progress, the server banner, notes, the connected summary, the
+//! failure reason and "remembered as credential X" are non-blocking [`Request`]s on the same queue.
 //!
-//! Release policy (DES-005 B3, VAULT_SESSION_EDITOR_R1 §2, SSH_ENGINE_R1 M2, VAULT_102_R1), enforced here on top of
-//! the engine's [`Prompt::may_release_stored_secret`]:
-//! - only the client-generated **password** prompt of the **target** hop, first attempt, host key already known;
-//! - only to the session's own target (host, port and user equal the plan this broker was built for) and only inside
-//!   the credential's scope, which the vault reads from the keychain record;
-//! - **at most once per connection**, decided before the vault is read, so a failed read never leads to a second try;
-//! - never to a jump hop, never for keyboard-interactive (server-chosen text), never for an external password-manager
-//!   source (not enabled at sign-in yet);
+//! Release policy (DES-005 B3, VAULT_SESSION_EDITOR_R1 §2, SSH_ENGINE_R1 M2, VAULT_102_R1, VAULT_R1 §5), enforced
+//! here on top of the engine's [`Prompt::may_release_stored_secret`] / [`Prompt::may_release_own_secret`] /
+//! [`Prompt::may_answer_with_stored_secret`]:
+//! - each hop signs in with **its own** credential only: the target with the session's credential, a jump hop with the
+//!   credential of that jump host's own saved session ([`JumpCredential`]); the target's secret never goes to a jump
+//!   hop and a jump host's never to another hop;
+//! - only the client-generated **password** prompt, or a **keyboard-interactive** round that is the attempt's first
+//!   question and asks exactly one no-echo question; first attempt, host key already known;
+//! - only to the hop the credential was planned for (host, port and user equal) and only inside the credential's
+//!   scope, which the vault reads from the keychain record; for a PROD session never an any-host credential;
+//! - **at most once per hop per connection**, decided before the vault is read, so a failed read never leads to a
+//!   second try;
+//! - never for an external password-manager source (not enabled at sign-in yet);
 //! - a released password the server rejects is marked rejected in the vault ([`Vault::mark_rejected`]) and never
-//!   re-sent; the manual card follows, once, with the reason.
+//!   re-sent (by this connection, a reconnect or another session sharing it); the manual card follows, once, with the
+//!   reason. A keyboard-interactive attempt that fails after the user answered further questions is ambiguous (the
+//!   server doesn't say which answer was wrong): it is not marked, and the next connection releases nothing more than
+//!   one answer either.
+//!
+//! "Remember this password" (never ticked by default, PROD included):
+//! - offered on a password card, or on a keyboard-interactive card that is the attempt's first question and asks one
+//!   no-echo question, for a hop that has a saved session ([`RememberSlot`]) and no usable credential of its own;
+//! - the typed answer is held ([`myxterm_vault::remember::Held`]) until that hop's authentication completes; it is
+//!   stored only after the server accepted it and the hop reached [`ConnectPhase::Authenticated`], and wiped on
+//!   rejection, cancel, failure, or as soon as the same keyboard-interactive attempt asks a second question (a
+//!   one-time code is never stored);
+//! - the new credential is scoped to exactly that host; the pane is told ([`Request::Remembered`]) so the app assigns
+//!   it to the saved session in one write, and a note says where it went or why it couldn't be saved.
 //!
 //! Secrets typed into cards arrive as [`Secret`]s; nothing in this module formats a secret.
 
@@ -22,7 +41,9 @@ use myxterm_ssh::{
     HostKeyStatus, KnownHosts, MAX_ATTEMPTS, Notice, Prompt, PromptKind, PromptKindTag, Secret,
     Unverified,
 };
-use myxterm_vault::{CredentialStore, ProviderKind, Release, SecretStore};
+use myxterm_vault::remember::Held;
+use myxterm_vault::{CredentialStore, Destination, ProviderKind, Release, SecretStore};
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, oneshot};
@@ -31,21 +52,33 @@ use tokio::sync::{mpsc, oneshot};
 /// only bounds progress and notes from a pane that is not drawing (background tab).
 pub const REQUEST_QUEUE: usize = 16;
 
-/// Where stored passwords come from. Implemented for a locked [`CredentialStore`]; the app adds its own process-wide
-/// rejected marks.
+/// Where stored passwords come from and where remembered ones go. Implemented for a locked [`CredentialStore`]; the
+/// app adds its own process-wide rejected marks.
 pub trait Vault: Send + Sync + 'static {
-    /// The user name and secret of a keychain-stored credential for `host`: refused outside the keychain record's
-    /// scope, for a credential marked rejected, and for a credential whose secret lives in an external password
-    /// manager. Runs off the UI thread and off the runtime workers (blocking pool).
-    fn release(&self, id: &str, host: &str) -> Result<Release, myxterm_vault::Error>;
+    /// The user name and secret of a keychain-stored credential for an explicit destination: refused outside the
+    /// keychain record's scope, for a credential marked rejected, for a credential whose secret lives in an external
+    /// password manager, for an any-host credential to PROD, over an unencrypted channel without the credential's
+    /// flag, and for a jump hop or proxy without an exact host entry. Every caller states the destination (there is
+    /// no "encrypted, not PROD" default). Runs off the UI thread and off the runtime workers (blocking pool).
+    fn release_to(&self, id: &str, to: &Destination<'_>) -> Result<Release, myxterm_vault::Error>;
     /// A released secret was rejected by the server: no automatic release until it is rotated or confirmed.
     fn mark_rejected(&self, id: &str);
+    /// "Remember this password": store the held secret as a new credential scoped to exactly its host, after a
+    /// successful sign-in. Returns (id, label). Runs on the blocking pool. Default: no store to write to.
+    fn remember(&self, held: Held) -> Result<(String, String), myxterm_vault::Error> {
+        drop(held);
+        Err(myxterm_vault::Error::Unsupported)
+    }
+    /// The store's name for messages ("macOS Keychain").
+    fn store_name(&self) -> String {
+        "system keychain".into()
+    }
 }
 
 impl<S: SecretStore + 'static> Vault for Mutex<CredentialStore<S>> {
-    fn release(&self, id: &str, host: &str) -> Result<Release, myxterm_vault::Error> {
+    fn release_to(&self, id: &str, to: &Destination<'_>) -> Result<Release, myxterm_vault::Error> {
         let store = self.lock().unwrap_or_else(|p| p.into_inner());
-        release_stored(&store, id, host)
+        release_stored_to(&store, id, to)
     }
 
     fn mark_rejected(&self, id: &str) {
@@ -53,14 +86,19 @@ impl<S: SecretStore + 'static> Vault for Mutex<CredentialStore<S>> {
             .unwrap_or_else(|p| p.into_inner())
             .mark_rejected(id);
     }
+
+    fn remember(&self, held: Held) -> Result<(String, String), myxterm_vault::Error> {
+        held.store(&mut self.lock().unwrap_or_else(|p| p.into_inner()))
+    }
 }
 
 /// [`CredentialStore::release_for_host`] for keychain-stored credentials only: an external source (index hint or
-/// keychain record) is refused before any provider could run.
-pub fn release_stored<S: SecretStore>(
+/// keychain record) is refused before any provider could run. The destination is explicit (PROD, encryption, exact
+/// scope for a jump hop or proxy).
+pub fn release_stored_to<S: SecretStore>(
     store: &CredentialStore<S>,
     id: &str,
-    host: &str,
+    to: &Destination<'_>,
 ) -> Result<Release, myxterm_vault::Error> {
     let external = store.get(id).and_then(|e| e.provider);
     let external = match external {
@@ -73,7 +111,7 @@ pub fn release_stored<S: SecretStore>(
             p.name()
         )));
     }
-    store.release_for_host(id, host)
+    store.release_to(id, to)
 }
 
 /// The credential a session signs in with, read before connecting (no secret).
@@ -89,6 +127,54 @@ pub struct CredentialPlan {
     pub external: Option<ProviderKind>,
 }
 
+/// A jump host's own credential: the one of the saved session for exactly this host, port and user. Released only if
+/// the credential lists this host exactly (no wildcard), so an edited sessions file can't route a broad credential to
+/// a new jump host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JumpCredential {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub plan: CredentialPlan,
+    /// That jump host's own session is PROD (the PROD rules apply to its hop even when the target isn't).
+    pub prod: bool,
+}
+
+impl JumpCredential {
+    fn matches(&self, hop: &HopLabel) -> bool {
+        !hop.is_target() && self.host == hop.host && self.port == hop.port && self.user == hop.user
+    }
+}
+
+/// A hop whose password may be remembered: it has a saved session the new credential is assigned to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RememberSlot {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    /// Saved session id.
+    pub session: String,
+}
+
+impl RememberSlot {
+    fn matches(&self, hop: &HopLabel) -> bool {
+        self.host == hop.host && self.port == hop.port && self.user == hop.user
+    }
+}
+
+/// Everything a connection's sign-in may use, decided before connecting (no secret).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SignIn {
+    /// The target's credential (the session's own).
+    pub target: Option<CredentialPlan>,
+    /// Jump hops' own credentials.
+    pub jumps: Vec<JumpCredential>,
+    /// Hops with a saved session, for "Remember this password".
+    pub remember: Vec<RememberSlot>,
+    /// The session is PROD: no any-host credential is released.
+    pub prod: bool,
+}
+
 /// What a card asks.
 #[derive(Debug)]
 pub enum Ask {
@@ -96,12 +182,47 @@ pub enum Ask {
     Ssh(Box<Prompt>),
     /// "Send the stored password of `credential` to `hop`?" (credentials that require presence).
     ConfirmRelease { hop: HopLabel, credential: String },
+    /// The password prompt of the system OpenSSH engine (askpass, [`crate::system`]): the target's `password`
+    /// method. Answered with [`Answer::Secret`]; Cancel sends the question back to the terminal.
+    SystemPassword { hop: HopLabel },
+    /// "Send the stored password of `credential` to the proxy?" (SSH-010; credentials that require presence). The
+    /// proxy sign-in (SOCKS5 user/password, HTTP Basic) is not encrypted.
+    ConfirmProxyRelease {
+        /// `socks5 host:port` or `http host:port`.
+        proxy: String,
+        user: String,
+        credential: String,
+    },
+}
+
+/// The stored credential a session's proxy signs in with (SSH-010), read before connecting (no secret).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProxyCredential {
+    pub plan: CredentialPlan,
+    /// The credential lists hosts it may be sent to. An unscoped credential ("any host") is never sent to a proxy:
+    /// a session file could otherwise name any proxy host and receive it in clear text (SSH_PROXIES_R1 B6).
+    pub scoped: bool,
+    /// The credential is a login password. A key passphrase is never sent to a proxy (SSH_PROXIES_R2 N1).
+    pub password: bool,
+}
+
+/// "Remember this password" on a card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RememberOffer {
+    /// Not applicable to this card (host key, passphrase, a multi-question round, ...).
+    None,
+    /// Show the checkbox, unticked. `label` is the credential name it would get, `store` where it would go.
+    Offered { label: String, store: String },
+    /// Show this line instead (ours, never server text): why it can't be remembered here.
+    Unavailable(String),
 }
 
 /// The pane's answer to a card.
 #[derive(Debug)]
 pub enum Reply {
     Answer(Answer),
+    /// The answer, with "Remember this password" ticked: stored after a successful sign-in on this hop.
+    AnswerAndRemember(Answer),
     /// Host key, first use: connect and append the key to known_hosts once the key exchange is verified.
     TrustAndSave,
     /// For [`Ask::ConfirmRelease`].
@@ -115,7 +236,9 @@ pub struct Card {
     /// Why this card is shown, when the reason matters ("the stored password was rejected", "host key trusted just
     /// now, so the stored password wasn't sent", ...). Ours, never server text.
     pub note: Option<String>,
-    reply: oneshot::Sender<Reply>,
+    /// Whether the card offers "Remember this password".
+    pub remember: RememberOffer,
+    pub(crate) reply: oneshot::Sender<Reply>,
 }
 
 impl Card {
@@ -151,11 +274,19 @@ pub enum NoteLevel {
     Warn,
 }
 
+/// What a note's button does, when it has one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteAction {
+    /// macOS: XQuartz is installed but not running (SSH-018): start it (`open -a XQuartz`).
+    StartXQuartz,
+}
+
 /// A non-blocking line for the pane (dismissible). Never contains a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     pub level: NoteLevel,
     pub text: String,
+    pub action: Option<NoteAction>,
 }
 
 /// One hop of an established connection, for the identity strip.
@@ -284,6 +415,14 @@ pub enum Request {
     Note(Note),
     Connected(Connected),
     Failed(Failure),
+    /// "Remember this password" stored the hop's password as credential `credential` (already in the OS store):
+    /// assign it to saved session `session` (one write of the sessions file, which never holds a secret).
+    Remembered {
+        hop: HopLabel,
+        session: String,
+        credential: String,
+        label: String,
+    },
 }
 
 /// The hop a stored credential may be released to: the session's own target.
@@ -294,14 +433,38 @@ struct Scope {
     user: String,
 }
 
+/// A released secret whose outcome is pending.
+struct InFlight {
+    hop: usize,
+    kind: PromptKindTag,
+    id: String,
+    label: String,
+    /// Keyboard-interactive: questions the user answered after the release in the same attempt.
+    answered_after: u32,
+}
+
+/// A typed secret held for "Remember this password" until its hop finishes signing in.
+struct Remembering {
+    hop: usize,
+    kind: PromptKindTag,
+    accepted: bool,
+    session: String,
+    held: Held,
+}
+
 #[derive(Default)]
 struct State {
-    /// The one release of this connection has been decided (made or attempted).
-    released: bool,
-    /// A released secret was sent; its outcome is pending.
-    in_flight: bool,
-    /// The server rejected the released secret.
-    stored_rejected: bool,
+    /// Hops whose one release of this connection has been decided (made or attempted).
+    released: HashSet<usize>,
+    in_flight: Option<InFlight>,
+    /// Hops on which the server rejected a released secret (label for the manual card's note).
+    stored_rejected: HashMap<usize, String>,
+    /// Hops whose own credential couldn't be used on this connection (rejected, refused by the vault): the card
+    /// may offer to remember a new one.
+    replaceable: HashSet<usize>,
+    /// Keyboard-interactive questions (cards or releases) seen per (hop, attempt).
+    kbd_seen: HashMap<(usize, u32), u32>,
+    remembering: Option<Remembering>,
     /// Host keys to append once their hop's key exchange is verified ("Trust and save").
     pending_save: Vec<(HopLabel, HostKey)>,
 }
@@ -310,7 +473,7 @@ struct State {
 pub struct UiBroker {
     tx: mpsc::Sender<Request>,
     scope: Scope,
-    credential: Option<CredentialPlan>,
+    plan: SignIn,
     vault: Option<Arc<dyn Vault>>,
     save_file: Option<PathBuf>,
     state: Mutex<State>,
@@ -320,9 +483,16 @@ impl std::fmt::Debug for UiBroker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("UiBroker")
             .field("scope", &self.scope)
-            .field("credential", &self.credential.as_ref().map(|c| &c.id))
+            .field("credential", &self.plan.target.as_ref().map(|c| &c.id))
             .finish_non_exhaustive()
     }
+}
+
+/// How a hop's credential is planned: the target's, or a jump host's own.
+struct Planned<'a> {
+    plan: &'a CredentialPlan,
+    scope: Scope,
+    prod: bool,
 }
 
 impl UiBroker {
@@ -333,6 +503,22 @@ impl UiBroker {
         credential: Option<CredentialPlan>,
         vault: Option<Arc<dyn Vault>>,
     ) -> (Arc<UiBroker>, mpsc::Receiver<Request>) {
+        Self::with_sign_in(
+            target,
+            SignIn {
+                target: credential,
+                ..SignIn::default()
+            },
+            vault,
+        )
+    }
+
+    /// A broker for one connection with every hop's credential and the hops whose password may be remembered.
+    pub fn with_sign_in(
+        target: &crate::Target,
+        plan: SignIn,
+        vault: Option<Arc<dyn Vault>>,
+    ) -> (Arc<UiBroker>, mpsc::Receiver<Request>) {
         let (tx, rx) = mpsc::channel(REQUEST_QUEUE);
         let broker = UiBroker {
             tx,
@@ -341,7 +527,7 @@ impl UiBroker {
                 port: target.hop.port,
                 user: target.hop.user.clone(),
             },
-            credential,
+            plan,
             vault,
             save_file: target.save_file().cloned(),
             state: Mutex::new(State::default()),
@@ -364,9 +550,15 @@ impl UiBroker {
     }
 
     pub fn note(&self, level: NoteLevel, text: impl Into<String>) {
+        self.note_with(level, text, None);
+    }
+
+    /// A note with a button.
+    pub fn note_with(&self, level: NoteLevel, text: impl Into<String>, action: Option<NoteAction>) {
         self.send(Request::Note(Note {
             level,
             text: text.into(),
+            action,
         }));
     }
 
@@ -391,14 +583,21 @@ impl UiBroker {
     }
 
     pub fn failed(&self, e: &SshError) {
+        // A held "remember" secret of a hop that never finished signing in is wiped, never stored.
+        self.state().remembering = None;
         self.send(Request::Failed(Failure::from_error(e)));
     }
 
-    async fn ask(&self, ask: Ask, note: Option<String>) -> Reply {
+    async fn ask(&self, ask: Ask, note: Option<String>, remember: RememberOffer) -> Reply {
         let (reply, rx) = oneshot::channel();
         if self
             .tx
-            .send(Request::Card(Card { ask, note, reply }))
+            .send(Request::Card(Card {
+                ask,
+                note,
+                remember,
+                reply,
+            }))
             .await
             .is_err()
         {
@@ -407,19 +606,54 @@ impl UiBroker {
         rx.await.unwrap_or(Reply::Answer(Answer::Cancel))
     }
 
+    /// The credential planned for this hop: the target's for the target, a jump host's own for a jump hop.
+    fn planned(&self, hop: &HopLabel) -> Option<Planned<'_>> {
+        if hop.is_target() {
+            self.plan.target.as_ref().map(|plan| Planned {
+                plan,
+                scope: self.scope.clone(),
+                prod: self.plan.prod,
+            })
+        } else {
+            self.plan
+                .jumps
+                .iter()
+                .find(|j| j.matches(hop))
+                .map(|j| Planned {
+                    plan: &j.plan,
+                    scope: Scope {
+                        host: j.host.clone(),
+                        port: j.port,
+                        user: j.user.clone(),
+                    },
+                    prod: self.plan.prod || j.prod,
+                })
+        }
+    }
+
     /// The stored password for `p`, or why not (a note for the manual card; `None` = nothing worth saying).
-    async fn try_release(&self, p: &Prompt) -> Result<Secret, Option<String>> {
-        let Some(plan) = &self.credential else {
+    async fn try_release(&self, p: &Prompt, kbd_first: bool) -> Result<Secret, Option<String>> {
+        let kbd = p.kind.tag() == PromptKindTag::KeyboardInteractive;
+        let Some(planned) = self.planned(&p.hop) else {
+            if !p.hop.is_target() && self.plan.target.is_some() && !kbd && p.attempt == 1 {
+                return Err(Some(format!(
+                    "The target's stored credential is never sent to a jump host. Type the password for {}@{}.",
+                    p.hop.user, p.hop.host
+                )));
+            }
             return Err(None);
         };
+        let (plan, s, prod) = (planned.plan, planned.scope, planned.prod);
         let label = &plan.label;
-        if p.attempt != 1 {
+        if p.attempt != 1
+            || (kbd
+                && (!kbd_first || !p.is_single_secret_question() || looks_like_second_factor(p)))
+        {
             return Err(None);
         }
-        if !p.hop.is_target() {
+        if kbd && kbd_declined_set().contains(&plan.id) {
             return Err(Some(format!(
-                "Stored credentials are never sent to a jump host. Type the password for {}@{}.",
-                p.hop.user, p.hop.host
+                "\"{label}\" isn't used for keyboard-interactive questions again in this run: an earlier sign-in with it failed there. Type the answer."
             )));
         }
         if let Some(provider) = plan.external {
@@ -433,10 +667,16 @@ impl UiBroker {
                 "\"{label}\" wasn't sent automatically because this host's key was trusted just now. Type the password this time."
             )));
         }
-        if !p.may_release_stored_secret() {
+        let engine_ok = if kbd {
+            p.may_answer_with_stored_secret()
+        } else if p.hop.is_target() {
+            p.may_release_stored_secret()
+        } else {
+            p.may_release_own_secret()
+        };
+        if !engine_ok {
             return Err(None);
         }
-        let s = &self.scope;
         if p.hop.host != s.host || p.hop.port != s.port || p.hop.user != s.user {
             return Err(Some(format!(
                 "\"{label}\" belongs to {}@{}; this prompt is for {}@{}.",
@@ -458,27 +698,39 @@ impl UiBroker {
         };
         {
             let mut st = self.state();
-            if st.released {
+            if !st.released.insert(p.hop.index) {
                 return Err(Some(format!(
                     "\"{label}\" was already used on this connection."
                 )));
             }
-            st.released = true;
         }
         if plan.require_presence {
             let ask = Ask::ConfirmRelease {
                 hop: p.hop.clone(),
                 credential: label.clone(),
             };
-            match self.ask(ask, None).await {
+            match self.ask(ask, None, RememberOffer::None).await {
                 Reply::Confirm(true) => {}
                 _ => return Err(None),
             }
         }
         let id = plan.id.clone();
         let host = p.hop.host.clone();
+        // A jump hop gets only a credential that names it exactly.
+        let exact_scope = !p.hop.is_target();
+        let release = move || {
+            vault.release_to(
+                &id,
+                &Destination {
+                    host: &host,
+                    encrypted: true,
+                    prod,
+                    exact_scope,
+                },
+            )
+        };
         let res = match tokio::runtime::Handle::try_current() {
-            Ok(rt) => match rt.spawn_blocking(move || vault.release(&id, &host)).await {
+            Ok(rt) => match rt.spawn_blocking(release).await {
                 Ok(r) => r,
                 Err(_) => {
                     return Err(Some(format!(
@@ -486,25 +738,303 @@ impl UiBroker {
                     )));
                 }
             },
-            Err(_) => vault.release(&id, &host),
+            Err(_) => release(),
+        };
+        let refused = |st: &mut State| {
+            st.replaceable.insert(p.hop.index);
         };
         match res {
             Ok(rel) => match std::str::from_utf8(rel.secret.expose()) {
                 Ok(text) => {
                     let secret = Secret::new(text);
-                    self.state().in_flight = true;
+                    self.state().in_flight = Some(InFlight {
+                        hop: p.hop.index,
+                        kind: p.kind.tag(),
+                        id: plan.id.clone(),
+                        label: label.clone(),
+                        answered_after: 0,
+                    });
                     Ok(secret)
                 }
                 Err(_) => Err(Some(format!(
                     "\"{label}\" isn't valid text, so it can't be sent as a password. Type the password."
                 ))),
             },
-            Err(myxterm_vault::Error::Rejected(_)) => Err(Some(rejected_text(label))),
-            Err(myxterm_vault::Error::HostNotAllowed { host, .. }) => Err(Some(format!(
-                "\"{label}\" isn't allowed for {host} (its host list doesn't include it). Type the password or edit the credential."
-            ))),
-            Err(e) => Err(Some(format!("\"{label}\" couldn't be used: {e}."))),
+            Err(myxterm_vault::Error::Rejected(_)) => {
+                refused(&mut self.state());
+                Err(Some(rejected_text(label)))
+            }
+            Err(myxterm_vault::Error::HostNotAllowed { host, .. }) => {
+                refused(&mut self.state());
+                Err(Some(format!(
+                    "\"{label}\" isn't allowed for {host} (its host list doesn't include it). Type the password or edit the credential."
+                )))
+            }
+            Err(myxterm_vault::Error::AnyHostToProd(_)) => {
+                refused(&mut self.state());
+                Err(Some(format!(
+                    "\"{label}\" allows any host, so it isn't sent to a PROD session. Type the password, or give the credential an explicit host list."
+                )))
+            }
+            Err(myxterm_vault::Error::ScopeNotExact { host, .. }) => {
+                refused(&mut self.state());
+                Err(Some(format!(
+                    "\"{label}\" matches {host} only through a wildcard; a jump host gets only a credential that lists it exactly. Type the password or edit the credential."
+                )))
+            }
+            Err(e) => {
+                refused(&mut self.state());
+                Err(Some(format!("\"{label}\" couldn't be used: {e}.")))
+            }
         }
+    }
+
+    /// Whether `p`'s card offers "Remember this password".
+    fn remember_offer(&self, p: &Prompt, kbd_first: bool) -> RememberOffer {
+        match &p.kind {
+            PromptKind::Password => {}
+            PromptKind::KeyboardInteractive { .. }
+                if kbd_first
+                    && p.is_single_secret_question()
+                    && !p.after_partial_success
+                    && !looks_like_second_factor(p) => {}
+            _ => return RememberOffer::None,
+        }
+        let Some(vault) = &self.vault else {
+            // No credential store wired to this connection (tests, Files-only brokers): nothing to offer.
+            return RememberOffer::None;
+        };
+        if !self.plan.remember.iter().any(|s| s.matches(&p.hop)) {
+            return RememberOffer::Unavailable(if p.hop.is_target() {
+                "Save this connection as a session to remember its password.".into()
+            } else {
+                format!(
+                    "To remember the password of jump host {}@{}, save a session for it.",
+                    p.hop.user, p.hop.host
+                )
+            });
+        }
+        // A hop that has a usable credential of its own keeps it; one that couldn't be used may get a new one.
+        if self.planned(&p.hop).is_some() && !self.state().replaceable.contains(&p.hop.index) {
+            return RememberOffer::None;
+        }
+        if p.hop.host.contains('*') {
+            return RememberOffer::None;
+        }
+        RememberOffer::Offered {
+            label: myxterm_vault::default_label(
+                Some(&p.hop.user),
+                &p.hop.host,
+                (p.hop.port != 22).then_some(p.hop.port),
+            ),
+            store: vault.store_name(),
+        }
+    }
+
+    /// Holds the typed answer of a "Remember" card until its hop finishes signing in.
+    fn hold(&self, p: &Prompt, secret: &Secret, offer: &RememberOffer) {
+        let RememberOffer::Offered { label, .. } = offer else {
+            return;
+        };
+        let Some(slot) = self.plan.remember.iter().find(|s| s.matches(&p.hop)) else {
+            return;
+        };
+        if self
+            .state()
+            .remembering
+            .as_ref()
+            .is_some_and(|r| r.hop == p.hop.index && r.accepted)
+        {
+            // An accepted password of this hop is kept; a later answer never replaces it.
+            return;
+        }
+        let held = Held::new(
+            myxterm_vault::Secret::from_slice(secret.expose().as_bytes()),
+            Some(&p.hop.user),
+            &p.hop.host,
+            label,
+            false,
+        );
+        self.state().remembering = Some(Remembering {
+            hop: p.hop.index,
+            kind: p.kind.tag(),
+            accepted: false,
+            session: slot.session.clone(),
+            held,
+        });
+    }
+
+    /// The hop finished signing in: store a held secret the server accepted (on the blocking pool).
+    fn store_remembered(&self, hop: &HopLabel) {
+        let r = {
+            let mut st = self.state();
+            match st.remembering.take() {
+                Some(r) if r.hop == hop.index && r.accepted => r,
+                Some(r) if r.hop != hop.index => {
+                    st.remembering = Some(r);
+                    return;
+                }
+                _ => return,
+            }
+        };
+        let Some(vault) = self.vault.clone() else {
+            return;
+        };
+        let tx = self.tx.clone();
+        let hop = hop.clone();
+        let work = move || {
+            let store = vault.store_name();
+            let saved = vault.remember(r.held).map_err(|e| e.to_string());
+            let (text, error) = myxterm_vault::remember::notice(&saved, &store);
+            // Blocking sends (this runs on the blocking pool): the pane's task drains the queue whether or not the
+            // tab is drawn, and a lost "Remembered" would leave the credential unassigned.
+            let _ = tx.blocking_send(Request::Note(Note {
+                level: if error {
+                    NoteLevel::Warn
+                } else {
+                    NoteLevel::Info
+                },
+                text,
+                action: None,
+            }));
+            if let Ok((credential, label)) = saved {
+                let _ = tx.blocking_send(Request::Remembered {
+                    hop,
+                    session: r.session,
+                    credential,
+                    label,
+                });
+            }
+        };
+        match tokio::runtime::Handle::try_current() {
+            Ok(rt) => drop(rt.spawn_blocking(work)),
+            Err(_) => work(),
+        }
+    }
+
+    /// Proxy sign-in with a stored credential (SSH-010, SSH_PROXIES_R1 B6), under the same gates as the SSH
+    /// release: keychain-stored only (no password manager yet), the credential must be scoped and its scope must
+    /// allow the proxy host (checked by the vault at release), its login must equal the proxy user, at most one
+    /// release per connection, a presence card when the credential asks for one, and a refused password is marked
+    /// rejected and never re-sent. Refusals here stop the connection before anything is sent.
+    pub fn proxy_auth(
+        self: &Arc<Self>,
+        cred: ProxyCredential,
+        proxy_user: Option<&str>,
+        proxy: &myxterm_ssh::ProxyServer,
+    ) -> Result<myxterm_ssh::ProxyAuth, String> {
+        let plan = cred.plan;
+        let label = plan.label.clone();
+        if let Some(provider) = plan.external {
+            return Err(format!(
+                "\"{label}\" comes from {}; proxy sign-in with it is not enabled yet",
+                provider.name()
+            ));
+        }
+        if !cred.password {
+            return Err(format!(
+                "\"{label}\" is a key passphrase, not a password, so it is never sent to a proxy"
+            ));
+        }
+        if !cred.scoped {
+            return Err(format!(
+                "\"{label}\" may be sent to any host, so it isn't used for a proxy: add the proxy host {} to its hosts in Credentials",
+                proxy.host
+            ));
+        }
+        let user = match (proxy_user, plan.username.as_deref()) {
+            (Some(p), Some(c)) if p != c => {
+                return Err(format!(
+                    "\"{label}\" is for user {c}; the proxy user is {p}"
+                ));
+            }
+            (Some(p), _) => p.to_string(),
+            (None, Some(c)) => c.to_string(),
+            (None, None) => {
+                return Err(format!("\"{label}\" has no login name: set the proxy user"));
+            }
+        };
+        let Some(vault) = self.vault.clone() else {
+            return Err(format!(
+                "The credential store isn't available, so \"{label}\" can't be used for the proxy."
+            ));
+        };
+        let what = format!("{} {}:{}", proxy.kind.name(), proxy.host, proxy.port);
+        let used = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let me = self.clone();
+        let (id, host, presence) = (plan.id.clone(), proxy.host.clone(), plan.require_presence);
+        let prod = self.plan.prod;
+        let (l2, u2, w2, v2) = (label.clone(), user.clone(), what.clone(), vault.clone());
+        let fetch = move || -> myxterm_ssh::proxy::PasswordFuture {
+            let (me, used, id, host) = (me.clone(), used.clone(), id.clone(), host.clone());
+            let (label, user, what, vault) = (l2.clone(), u2.clone(), w2.clone(), v2.clone());
+            Box::pin(async move {
+                if used.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    return Err(format!("\"{label}\" was already used on this connection"));
+                }
+                if presence {
+                    let ask = Ask::ConfirmProxyRelease {
+                        proxy: what,
+                        user,
+                        credential: label.clone(),
+                    };
+                    match me.ask(ask, None, RememberOffer::None).await {
+                        Reply::Confirm(true) => {}
+                        _ => return Err("proxy sign-in was not confirmed".into()),
+                    }
+                }
+                // Proxy sign-in (SOCKS5 user/password, HTTP Basic) is not encrypted: only a credential marked "may be
+                // sent unencrypted" that lists the proxy host exactly, and never for a PROD session (VAULT_R1 §5,
+                // REMEMBER_PW_R2 B4).
+                let release = move || {
+                    vault.release_to(
+                        &id,
+                        &Destination {
+                            host: &host,
+                            encrypted: false,
+                            prod,
+                            exact_scope: true,
+                        },
+                    )
+                };
+                let res = match tokio::runtime::Handle::try_current() {
+                    Ok(rt) => rt
+                        .spawn_blocking(release)
+                        .await
+                        .map_err(|_| format!("reading \"{label}\" failed unexpectedly"))?,
+                    Err(_) => release(),
+                };
+                match res {
+                    Ok(rel) => std::str::from_utf8(rel.secret.expose())
+                        .map(|t| zeroize::Zeroizing::new(t.to_string()))
+                        .map_err(|_| format!("\"{label}\" isn't valid text")),
+                    Err(myxterm_vault::Error::Rejected(_)) => Err(rejected_text(&label)),
+                    Err(myxterm_vault::Error::HostNotAllowed { host, .. }) => Err(format!(
+                        "\"{label}\" isn't allowed for the proxy host {host} (its host list doesn't include it)"
+                    )),
+                    Err(myxterm_vault::Error::Unencrypted { prod: true, .. })
+                    | Err(myxterm_vault::Error::AnyHostToProd(_)) => Err(format!(
+                        "\"{label}\" isn't sent to the proxy of a PROD session: proxy sign-in is not encrypted"
+                    )),
+                    Err(myxterm_vault::Error::Unencrypted { .. }) => Err(format!(
+                        "\"{label}\" can't be used for the proxy: proxy sign-in is not encrypted, so the credential must be marked \"May be sent unencrypted\" and list the proxy host exactly (Credentials)"
+                    )),
+                    Err(myxterm_vault::Error::ScopeNotExact { .. }) => Err(format!(
+                        "\"{label}\" matches the proxy host only through a wildcard; list the proxy host exactly in Credentials"
+                    )),
+                    Err(e) => Err(format!("\"{label}\" couldn't be used: {e}")),
+                }
+            })
+        };
+        let me = self.clone();
+        let id = plan.id.clone();
+        Ok(myxterm_ssh::ProxyAuth::new(user, fetch).with_on_rejected(move || {
+            vault.mark_rejected(&id);
+            me.note(
+                NoteLevel::Warn,
+                format!("The proxy rejected the stored password for \"{label}\"; it won't be sent again until it is updated in Credentials."),
+            );
+        }))
     }
 
     fn save_host_keys(&self, hop: &HopLabel) {
@@ -534,6 +1064,7 @@ impl UiBroker {
                     Ok(()) => Note {
                         level: NoteLevel::Info,
                         text: format!("Saved the host key of {} to {}.", hop.host, path.display()),
+                        action: None,
                     },
                     Err(e) => Note {
                         level: NoteLevel::Warn,
@@ -542,6 +1073,7 @@ impl UiBroker {
                             hop.host,
                             path.display()
                         ),
+                        action: None,
                     },
                 };
                 let _ = tx.try_send(Request::Note(text));
@@ -570,7 +1102,58 @@ fn save_key(path: &std::path::Path, hop: &HopLabel, key: &HostKey) -> std::io::R
     KnownHosts::add(path, &hop.host, hop.port, key, false).map(|_| ())
 }
 
-fn rejected_text(label: &str) -> String {
+/// Credentials that failed at a keyboard-interactive question in this app run: not used for keyboard-interactive
+/// again until rotated ([`clear_kbd_declined`]). Process-wide, so a reconnect or another tab doesn't repeat it.
+fn kbd_declined_set() -> std::sync::MutexGuard<'static, HashSet<String>> {
+    static S: std::sync::OnceLock<Mutex<HashSet<String>>> = std::sync::OnceLock::new();
+    S.get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+}
+
+/// The user rotated the secret of `id`: it may answer keyboard-interactive questions again.
+pub fn clear_kbd_declined(id: &str) {
+    kbd_declined_set().remove(id);
+}
+
+/// Server text that names a second factor. Matching server text can only *withhold* a stored password (never send
+/// one): a question that mentions a code, token or similar is never answered automatically or remembered.
+fn looks_like_second_factor(p: &Prompt) -> bool {
+    const WORDS: &[&str] = &[
+        "code",
+        "otp",
+        "token",
+        "one-time",
+        "one time",
+        "verification",
+        "verify",
+        "passcode",
+        "2fa",
+        "mfa",
+        "authenticator",
+        "duo",
+        "pin",
+        "challenge",
+        "response",
+    ];
+    let PromptKind::KeyboardInteractive {
+        name,
+        instructions,
+        prompts,
+    } = &p.kind
+    else {
+        return false;
+    };
+    let mut text = format!("{} {}", name.as_str(), instructions.as_str());
+    for q in prompts {
+        text.push(' ');
+        text.push_str(q.text.as_str());
+    }
+    let text = text.to_ascii_lowercase();
+    WORDS.iter().any(|w| text.contains(w))
+}
+
+pub(crate) fn rejected_text(label: &str) -> String {
     format!(
         "Stored password for \"{label}\" was rejected; enter it manually or update it in Credentials."
     )
@@ -578,33 +1161,73 @@ fn rejected_text(label: &str) -> String {
 
 impl Broker for UiBroker {
     async fn prompt(&self, p: Prompt) -> Answer {
+        let tag = p.kind.tag();
+        // Keyboard-interactive: is this the first question of the attempt? A later one means a second prompt (a
+        // one-time code, or the server asking again): a held answer of this attempt is never stored, and a released
+        // one's failure is no longer unambiguous.
+        let kbd_first = if tag == PromptKindTag::KeyboardInteractive {
+            let mut st = self.state();
+            let n = st.kbd_seen.entry((p.hop.index, p.attempt)).or_insert(0);
+            *n += 1;
+            let first = *n == 1;
+            if !first {
+                if st
+                    .remembering
+                    .as_ref()
+                    .is_some_and(|r| r.hop == p.hop.index && r.kind == tag)
+                {
+                    st.remembering = None;
+                }
+                if let Some(f) = st.in_flight.as_mut()
+                    && f.hop == p.hop.index
+                    && f.kind == tag
+                {
+                    f.answered_after += 1;
+                }
+            }
+            first
+        } else {
+            false
+        };
         let mut note = None;
-        if p.kind == PromptKind::Password {
-            match self.try_release(&p).await {
-                Ok(secret) => return Answer::Secret(secret),
+        if matches!(
+            tag,
+            PromptKindTag::Password | PromptKindTag::KeyboardInteractive
+        ) {
+            match self.try_release(&p, kbd_first).await {
+                Ok(secret) if tag == PromptKindTag::Password => return Answer::Secret(secret),
+                Ok(secret) => return Answer::Responses(vec![secret]),
                 Err(n) => note = n,
             }
         }
         if note.is_none() && p.attempt > 1 {
-            note = Some(
-                if p.kind == PromptKind::Password && self.state().stored_rejected {
-                    rejected_text(
-                        self.credential
-                            .as_ref()
-                            .map(|c| c.label.as_str())
-                            .unwrap_or(""),
-                    )
-                } else {
-                    format!(
-                        "The server didn't accept that. Attempt {} of {MAX_ATTEMPTS}.",
-                        p.attempt
-                    )
-                },
-            );
+            let rejected = self.state().stored_rejected.get(&p.hop.index).cloned();
+            note = Some(match rejected {
+                Some(label) if tag == PromptKindTag::Password => rejected_text(&label),
+                _ => format!(
+                    "The server didn't accept that. Attempt {} of {MAX_ATTEMPTS}.",
+                    p.attempt
+                ),
+            });
         }
+        let offer = self.remember_offer(&p, kbd_first);
         let save = (p.hop.clone(), p.host_key.clone());
-        let tag = p.kind.tag();
-        match self.ask(Ask::Ssh(Box::new(p)), note).await {
+        let prompt = p.clone();
+        match self.ask(Ask::Ssh(Box::new(p)), note, offer.clone()).await {
+            Reply::AnswerAndRemember(a) => {
+                match &a {
+                    Answer::Secret(s) if tag == PromptKindTag::Password => {
+                        self.hold(&prompt, s, &offer)
+                    }
+                    Answer::Responses(r)
+                        if tag == PromptKindTag::KeyboardInteractive && r.len() == 1 =>
+                    {
+                        self.hold(&prompt, &r[0], &offer)
+                    }
+                    _ => {}
+                }
+                a
+            }
             Reply::Answer(a) => a,
             Reply::TrustAndSave if tag == PromptKindTag::HostKey => {
                 self.state().pending_save.push(save);
@@ -621,22 +1244,58 @@ impl Broker for UiBroker {
     }
 
     fn outcome(&self, hop: &HopLabel, kind: PromptKindTag, outcome: AuthOutcome) {
-        if kind != PromptKindTag::Password || !hop.is_target() {
-            return;
-        }
-        {
+        let rejected = {
             let mut st = self.state();
-            if !std::mem::take(&mut st.in_flight) {
+            if let Some(r) = st.remembering.as_mut()
+                && r.hop == hop.index
+                && r.kind == kind
+            {
+                if outcome == AuthOutcome::Rejected {
+                    // A wrong typed password is wiped, never stored.
+                    st.remembering = None;
+                } else {
+                    r.accepted = true;
+                }
+            }
+            let ours = st
+                .in_flight
+                .as_ref()
+                .is_some_and(|f| f.hop == hop.index && f.kind == kind);
+            if !ours {
                 return;
             }
+            let Some(f) = st.in_flight.take() else { return };
             if outcome != AuthOutcome::Rejected {
                 return;
             }
-            st.stored_rejected = true;
-        }
-        if let (Some(plan), Some(vault)) = (&self.credential, &self.vault) {
-            vault.mark_rejected(&plan.id);
-            self.note(NoteLevel::Warn, rejected_text(&plan.label));
+            if f.kind == PromptKindTag::KeyboardInteractive {
+                // Keyboard-interactive questions are server-chosen: the stored password may have gone to a question
+                // that wasn't the password (a one-time code asked first), or another answer of the attempt was
+                // wrong. Either way it is never used for keyboard-interactive again in this run (no lockout loop on
+                // reconnect), and it isn't marked rejected for the password method, where it may well be right.
+                drop(st);
+                kbd_declined_set().insert(f.id.clone());
+                self.note(
+                    NoteLevel::Warn,
+                    format!(
+                        "Signing in failed after the stored password of \"{}\" answered a keyboard-interactive question{}. It won't answer such questions again until you update it in Credentials.",
+                        f.label,
+                        if f.answered_after > 0 {
+                            " and you answered further questions"
+                        } else {
+                            ""
+                        }
+                    ),
+                );
+                return;
+            }
+            st.stored_rejected.insert(hop.index, f.label.clone());
+            st.replaceable.insert(hop.index);
+            f
+        };
+        if let Some(vault) = &self.vault {
+            vault.mark_rejected(&rejected.id);
+            self.note(NoteLevel::Warn, rejected_text(&rejected.label));
         }
     }
 
@@ -660,6 +1319,10 @@ impl Broker for UiBroker {
                 if phase == ConnectPhase::Authenticating {
                     // The key exchange with this hop's key is verified: a "Trust and save" can be written now.
                     self.save_host_keys(hop);
+                }
+                if phase == ConnectPhase::Authenticated {
+                    // Only now is a remembered password known to be right: store it.
+                    self.store_remembered(hop);
                 }
                 self.progress(hop.clone(), step);
             }
@@ -692,6 +1355,7 @@ mod tests {
             .unwrap(),
             host_key_status: Some(HostKeyStatus::Known),
             host_key_first_use: false,
+            after_partial_success: false,
         }
     }
 
@@ -792,7 +1456,7 @@ mod tests {
         let hop = p.hop.clone();
         assert!(matches!(rt.block_on(b.prompt(p)), Answer::Secret(_)));
         b.outcome(&hop, PromptKindTag::Password, AuthOutcome::Rejected);
-        let id = b.credential.as_ref().unwrap().id.clone();
+        let id = b.plan.target.as_ref().unwrap().id.clone();
         assert!(store.lock().unwrap().is_rejected(&id));
         assert!(
             b.allow_retry(&hop, PromptKindTag::Password, 1),

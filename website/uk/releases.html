@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Релізи | MyXterm</title>
   <meta data-i18n="fact" name="description" content="Усі релізи й попередні збірки MyXterm, прочитані наживо з відкритого API GitHub Releases.">
   <meta name="color-scheme" content="dark light">
@@ -39,7 +41,7 @@
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/json" id="ui-strings">{"download": "Завантажити", "download_preview": "Завантажити непідписану попередню збірку", "download_aria": "Завантажити {name}", "download_preview_aria": "Завантажити непідписану попередню збірку {name}", "preview_plate": "PREVIEW", "preview_note": "Попередня збірка (непідписана, не реліз)", "sha256": "SHA-256 {hash}", "check_failed": "Не вдалося перевірити GitHub.", "open_releases": "Відкрити GitHub Releases", "not_released": "Ще не випущено", "see_build": "див. збирання з вихідного коду", "card_error": "Не вдалося перевірити файли на GitHub. {link}", "card_empty": "Попередньої збірки ще немає. {link}", "card_empty_formats": "Попередньої збірки ще немає. Формати після випуску: {formats}. {link}", "build_from_source": "Зібрати з вихідного коду", "card_missing": "Ще не опубліковано: {list}.", "nothing_published": "На GitHub Releases ще нічого не опубліковано.", "use_build": "Можна {link}.", "build_from_source_lower": "зібрати з вихідного коду", "latest_release": "Останній реліз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабільного релізу ще немає.", "newest_preview": "Найновіша попередня збірка (непідписана, не реліз): {name}", "release_notes": "примітки до релізу", "release_fallback": "реліз", "rate_limited": "Досягнуто ліміту API GitHub для вашої мережі; спробуйте ще раз за кілька хвилин.", "api_error": "GitHub відповів помилкою ({status}).", "load_failed": "Не вдалося завантажити список релізів (немає з’єднання з мережею або доступ заблоковано).", "no_fetch": "Цей браузер не може прочитати список релізів. {link}", "list_build_meantime": "Тим часом: {link}.", "entries_one": "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_few": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_many": "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_other": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "release_title_fallback": "Реліз", "no_files": "Файлів не додано.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "consent_label": "Згода на аналітику", "consent_text": "Чи може цей сайт використовувати Google Analytics для підрахунку відвідувань? Він встановлює файли cookie й надсилає до Google дані про перегляди сторінок. Нічого не завантажується, доки ви не погодитеся.", "consent_privacy": "Конфіденційність", "consent_privacy_href": "/uk/privacy#analytics", "consent_accept": "Прийняти", "consent_decline": "Відхилити"}</script>
+  <script type="application/json" id="ui-strings">{"download": "Завантажити", "download_preview": "Завантажити непідписану попередню збірку", "download_aria": "Завантажити {name}", "download_preview_aria": "Завантажити непідписану попередню збірку {name}", "preview_plate": "PREVIEW", "preview_note": "Попередня збірка (непідписана, не реліз)", "sha256": "SHA-256 {hash}", "check_failed": "Не вдалося перевірити GitHub.", "open_releases": "Відкрити GitHub Releases", "not_released": "Ще не випущено", "see_build": "див. збирання з вихідного коду", "card_error": "Не вдалося перевірити файли на GitHub. {link}", "card_empty": "Попередньої збірки ще немає. {link}", "card_empty_formats": "Попередньої збірки ще немає. Формати після випуску: {formats}. {link}", "build_from_source": "Зібрати з вихідного коду", "card_missing": "Ще не опубліковано: {list}.", "nothing_published": "На GitHub Releases ще нічого не опубліковано.", "use_build": "Можна {link}.", "build_from_source_lower": "зібрати з вихідного коду", "latest_release": "Останній реліз: {name}", "release_meta": "({tag}, {date})", "no_stable": "Стабільного релізу ще немає.", "newest_preview": "Найновіша попередня збірка (непідписана, не реліз): {name}", "release_notes": "примітки до релізу", "release_fallback": "реліз", "rate_limited": "Досягнуто ліміту API GitHub для вашої мережі; спробуйте ще раз за кілька хвилин.", "api_error": "GitHub відповів помилкою ({status}).", "load_failed": "Не вдалося завантажити список релізів (немає з’єднання з мережею або доступ заблоковано).", "no_fetch": "Цей браузер не може прочитати список релізів. {link}", "list_build_meantime": "Тим часом: {link}.", "entries_one": "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_few": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_many": "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "entries_other": "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи.", "release_title_fallback": "Реліз", "no_files": "Файлів не додано.", "size_units": "Б КБ МБ ГБ", "decimal_separator": ",", "date": "{d}.{m}.{y}", "analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
@@ -48,17 +50,18 @@
       <a class="wordmark" href="/uk/">MyXterm</a>
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
-          <li><a href="/uk/download" aria-current="true">Завантажити</a></li>
           <li><a href="/uk/docs/">Документація</a></li>
-          <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
+          <li><a href="/uk/articles/">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/releases" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/releases" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/releases" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/releases" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/releases" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/releases" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/releases" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/releases" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/releases" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/releases" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/releases" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/releases" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,12 +85,13 @@
           <h2 class="footer-h">Сайт</h2>
           <ul>
             <li><a href="/uk/docs/">Документація</a></li>
-            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
-            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
-            <li><a href="/uk/docs/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
             <li><a href="/uk/docs/security">Безпека</a></li>
             <li><a href="/uk/privacy">Конфіденційність</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -112,7 +116,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Без вашої згоди цей сайт не встановлює файлів cookie й нічого не завантажує з інших сайтів. Google Analytics працює, лише якщо ви погодитеся; сторінки завантаження й релізів запитують список релізів у публічного API GitHub (<a href="/uk/privacy">конфіденційність</a>, <button type="button" class="linkish" data-analytics-settings>налаштування аналітики</button>).</p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
     </div>

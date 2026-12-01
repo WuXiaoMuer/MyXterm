@@ -168,6 +168,17 @@ impl Via {
                         format!("session `{}` isn't an SSH session", e.name),
                     ));
                 }
+                // The tunnel runner doesn't carry a session's proxy yet: refused rather than connecting directly
+                // to a host the session reaches only through its proxy (SSH_PROXIES_R1 B4).
+                if e.ssh.proxy.is_some() || !e.ssh.proxy_command.is_empty() {
+                    return Err(err(
+                        Field::Via,
+                        format!(
+                            "session `{}` goes through a proxy, and tunnels can't use proxies yet",
+                            e.name
+                        ),
+                    ));
+                }
                 Ok(Carrier {
                     ssh: SshVia::from_entry(e),
                     environment: e.environment.clone(),
@@ -801,6 +812,26 @@ mod tests {
         assert_eq!(c.ssh.jump.as_deref(), Some("j1@a.example,j2@b.example"));
         assert!(c.is_prod());
         assert_eq!(c.ssh.parts().expect("valid").1, "2001:db8::7");
-        assert!(Via::Session("gone".into()).resolve(&[e]).is_err());
+        assert!(Via::Session("gone".into()).resolve(&[e.clone()]).is_err());
+        // A carrier with a proxy is refused, never reached directly (SSH_PROXIES_R1 B4).
+        let mut p = e.clone();
+        p.ssh.proxy_command = vec!["nc".into(), "%h".into(), "%p".into()];
+        let err = Via::Session(p.id.clone())
+            .resolve(std::slice::from_ref(&p))
+            .unwrap_err();
+        assert!(format!("{err:?}").contains("proxy"), "{err:?}");
+        p.ssh.proxy_command.clear();
+        p.ssh.proxy = Some(myxterm_sessions::Proxy {
+            kind: myxterm_sessions::ProxyKind::Http,
+            host: "proxy.corp".into(),
+            port: 3128,
+            username: None,
+            credential: None,
+        });
+        assert!(
+            Via::Session(p.id.clone())
+                .resolve(std::slice::from_ref(&p))
+                .is_err()
+        );
     }
 }

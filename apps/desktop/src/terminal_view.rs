@@ -4,8 +4,11 @@ use crate::auth_card::{AuthEvent, AuthPane};
 use crate::connect::SshTarget;
 use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
-use crate::theme::{self, c, color, size};
-use crate::{ClearScrollback, Copy, Find, Paste, SendBreak, ZoomIn, ZoomOut, ZoomReset};
+use crate::theme::{self, c, color, lit, size};
+use crate::{
+    ClearScrollback, Copy, CopyLastOutput, DismissPaneNotes, Find, FocusLinks, NextPrompt, Paste,
+    PrevPrompt, SendBreak, SendSavedPassword, StartXQuartz, ZoomIn, ZoomOut, ZoomReset,
+};
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
 use gpui::{
@@ -15,11 +18,17 @@ use gpui::{
     Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, point, prelude::*, px, size as gsize,
 };
-use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec};
+use myxterm_sshterm::{Note, NoteAction, NoteLevel};
+use myxterm_terminal::{
+    Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec,
+    Why,
+};
 use unicode_width::UnicodeWidthChar;
 
 #[path = "find_bar.rs"]
 mod find_bar;
+#[path = "zmodem_card.rs"]
+mod zmodem_card;
 
 /// Inner padding of the terminal pane in logical px (VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
 const PAD_X: f32 = 8.0;
@@ -116,6 +125,40 @@ impl Identity {
     }
 }
 
+/// Telnet and serial consoles: the saved session's credential, sent only when the user presses "Send saved password"
+/// (VAULT_R1 §5). Never sent by itself on a matched prompt: the remote's text is untrusted and the channel has no
+/// server authentication, so whoever controls the wire or the device could print "Password:" to collect it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedPassword {
+    pub id: String,
+    pub label: String,
+    /// The scope host the vault checks: the Telnet host, or `serial:` + the serial port's device name
+    /// ("serial:ttyUSB0", "serial:COM3").
+    pub host: String,
+}
+
+/// The scope host of a Telnet or serial session's saved password (see [`SavedPassword::host`]).
+pub fn saved_password_host(e: &myxterm_sessions::Entry) -> Option<String> {
+    let h = match e.kind {
+        myxterm_sessions::Kind::Telnet => e.host.trim().to_string(),
+        // A namespace of its own, so a serial credential can never match a host name.
+        myxterm_sessions::Kind::Serial => {
+            let port = e.serial.port.trim();
+            format!("serial:{}", port.rsplit(['/', '\\']).next().unwrap_or(port))
+        }
+        _ => return None,
+    };
+    (!h.is_empty()).then_some(h)
+}
+
+/// What one press of "Send saved password" writes: the secret and a carriage return, nothing else.
+pub fn saved_password_bytes(secret: &[u8]) -> Vec<u8> {
+    let mut v = Vec::with_capacity(secret.len() + 1);
+    v.extend_from_slice(secret);
+    v.push(b'\r');
+    v
+}
+
 pub enum TerminalEvent {
     TitleChanged,
     Exited,
@@ -135,6 +178,13 @@ pub enum TerminalEvent {
     DuplicateRequested,
     /// Something to tell the user about this pane's session log (a failure is a lasting warning, TERM-014).
     Log(crate::session_log::Tell),
+    /// "Remember this password" stored a password as `credential` (in the OS store already): point saved session
+    /// `session` at it (one write of the sessions file, which never holds a secret).
+    AssignCredential {
+        session: String,
+        credential: String,
+        label: String,
+    },
 }
 
 /// How [`TerminalView::restart`] starts the pane's next session.
@@ -147,11 +197,20 @@ pub enum Launch {
         requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
         prod: bool,
     },
+    /// System OpenSSH with the in-pane password card (VAULT-101): `cmd` already carries the askpass variables.
+    #[cfg(unix)]
+    SystemSsh {
+        cmd: Command,
+        plan: Box<crate::ssh_tab::SystemPlan>,
+    },
 }
 
 pub struct TerminalView {
     session: Session,
     focus: FocusHandle,
+    /// When you last typed in this pane (not input mirrored from another pane): a remote program's clipboard write
+    /// (OSC 52) is applied only right after (TERM-020).
+    typed_at: Option<std::time::Instant>,
     palette: Palette,
     palette_theme: crate::theme::Theme,
     identity: Identity,
@@ -164,8 +223,21 @@ pub struct TerminalView {
     selecting: bool,
     option_as_meta: bool,
     pending_paste: Option<PendingPaste>,
-    /// Result of the last Send BREAK on a serial tab, shown in the identity strip.
+    /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
     break_note: Option<(String, bool)>,
+    /// The OSC 8 link under the pointer (TERM-008): underlined; its real target is shown in the link status line.
+    hover_link: Option<LinkHit>,
+    /// A link waiting for the user's decision (confirm / copy first / refused), shown as a card.
+    link_card: Option<LinkCard>,
+    /// Keyboard access to the links on screen: the list and the focused one (TERM-008 acceptance 1).
+    link_focus: Option<(Vec<LinkHit>, usize)>,
+    /// The cell the pointer is on, so the hovered link is re-read when output changes it (R2 N2).
+    hover_cell: Option<(u16, u16)>,
+    /// When a link card or link focus appeared: Enter does nothing for a moment, so a key press meant for something
+    /// else (or a held key) can't confirm it (R2 N3).
+    link_armed_at: Option<std::time::Instant>,
+    /// One-shot timer flushing an open synchronized update (DEC 2026) on a local PTY (OSC8_OSC133_R1 M4).
+    sync_timer: Option<Task<()>>,
     /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
@@ -179,6 +251,9 @@ pub struct TerminalView {
     /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
     auth: Option<Entity<AuthPane>>,
     _auth_events: Option<Subscription>,
+    /// System OpenSSH: stops the pane's askpass thread when the pane, or this `ssh`, goes away.
+    #[cfg(unix)]
+    _system: Option<myxterm_sshterm::system::SystemGuard>,
     _io: Task<()>,
     /// Last OSC 7 report (TERM-011).
     cwd: Option<myxterm_terminal::WorkingDir>,
@@ -190,6 +265,63 @@ pub struct TerminalView {
     bar_key_taken: bool,
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
+    /// Telnet / serial: the saved password offered as "Send saved password" (never sent by itself).
+    saved_password: Option<SavedPassword>,
+    /// The keychain read of a press in progress (one at a time).
+    _saved_task: Option<Task<()>>,
+    /// In-band ZMODEM transfers (XFER-101); `None` where the session's output can't be filtered.
+    zm: Option<zmodem_card::Zm>,
+    /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
+    /// never drawn over its lines (PR #50 live test). Oldest dropped beyond [`MAX_NOTES`].
+    notes: Vec<Note>,
+}
+
+/// Pane notes kept at most.
+const MAX_NOTES: usize = 4;
+
+/// Adds a note: an identical one isn't repeated, and the oldest goes beyond [`MAX_NOTES`].
+fn push_note(notes: &mut Vec<Note>, n: Note) {
+    if notes.contains(&n) {
+        return;
+    }
+    if notes.len() == MAX_NOTES {
+        notes.remove(0);
+    }
+    notes.push(n);
+}
+
+/// The notes a pane starts with: for a system-ssh tab whose X11 can't work because XQuartz isn't running, an offer to
+/// start it (the X11 status itself is the dim line in the terminal). The built-in engine sends its own.
+fn initial_notes(identity: &Identity) -> Vec<Note> {
+    match identity {
+        Identity::Ssh(t) if !t.is_builtin() && t.system_x11().start_xquartz => vec![xquartz_note()],
+        _ => Vec::new(),
+    }
+}
+
+fn xquartz_note() -> Note {
+    Note {
+        level: NoteLevel::Warn,
+        text: "XQuartz isn't running, so this connection has no X11: start XQuartz, then reconnect the tab.".into(),
+        action: Some(NoteAction::StartXQuartz),
+    }
+}
+
+/// The note after "Start XQuartz" was pressed.
+fn started_note(r: std::io::Result<()>) -> Note {
+    match r {
+        Ok(()) => Note {
+            level: NoteLevel::Info,
+            text: "XQuartz is starting. Reconnect this tab (or open a new one) to forward X11."
+                .into(),
+            action: None,
+        },
+        Err(e) => Note {
+            level: NoteLevel::Warn,
+            text: format!("Couldn't start XQuartz: {e}"),
+            action: None,
+        },
+    }
 }
 
 /// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
@@ -199,6 +331,8 @@ struct PaneLog {
     settings: crate::app_settings::LogSettings,
     names: myxterm_sessionlog::Names,
     state: crate::session_log::LogState,
+    /// The file being written (from the logger's events), for a reconnect that continues it.
+    path: Option<std::path::PathBuf>,
     /// Required by policy (PROD): Stop is refused.
     forced: bool,
     _events: Task<()>,
@@ -208,6 +342,15 @@ struct PendingPaste {
     text: String,
     lines: usize,
     hidden: usize,
+}
+
+/// A link the user activated that needs a decision before anything opens.
+struct LinkCard {
+    /// The real target (validated again at click time).
+    uri: String,
+    /// The text it was drawn under.
+    text: String,
+    action: LinkAction,
 }
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
@@ -225,6 +368,24 @@ fn is_hidden(ch: char) -> bool {
         || matches!(ch, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
+/// A dim line drawn before a system-ssh session's output: the X11 forwarding status (SSH-018), when the session
+/// forwards X11. Drawn locally, never sent to ssh.
+fn local_notice(identity: &Identity) -> Vec<u8> {
+    let Identity::Ssh(t) = identity else {
+        return Vec::new();
+    };
+    if t.is_builtin() {
+        return Vec::new(); // the built-in engine reports X11 as an in-pane note
+    }
+    match t.system_x11().notice {
+        Some(n) => {
+            let clean: String = n.chars().filter(|c| !c.is_control()).collect();
+            format!("\x1b[2m{clean}\x1b[0m\r\n").into_bytes()
+        }
+        None => Vec::new(),
+    }
+}
+
 impl TerminalView {
     /// Starts `cmd` on a PTY and creates the view. Fails if the process can't be started.
     pub fn open(
@@ -239,7 +400,8 @@ impl TerminalView {
             cell_width: 8,
             cell_height: 16,
         };
-        let session = Session::spawn(&cmd, initial, move |n| {
+        let prelude = local_notice(&identity);
+        let session = Session::spawn_seeded(&cmd, initial, &prelude, move |n| {
             let _ = tx.unbounded_send(n);
         })?;
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
@@ -292,9 +454,11 @@ impl TerminalView {
     ) -> TerminalView {
         let io = Self::pump(rx, cx);
         let title = identity.default_title();
-        TerminalView {
+        let notes = initial_notes(&identity);
+        let mut view = TerminalView {
             session,
             focus: cx.focus_handle(),
+            typed_at: None,
             palette: crate::theme::terminal_palette(),
             palette_theme: crate::theme::theme(),
             identity,
@@ -308,6 +472,12 @@ impl TerminalView {
             option_as_meta: false,
             pending_paste: None,
             break_note: None,
+            hover_link: None,
+            link_card: None,
+            link_focus: None,
+            hover_cell: None,
+            link_armed_at: None,
+            sync_timer: None,
             marked: None,
             last_cursor: None,
             broadcast: false,
@@ -322,7 +492,15 @@ impl TerminalView {
             environment: None,
             bar_key_taken: false,
             log: None,
-        }
+            saved_password: None,
+            _saved_task: None,
+            #[cfg(unix)]
+            _system: None,
+            zm: None,
+            notes,
+        };
+        view.attach_zmodem(cx);
+        view
     }
 
     /// Opens a built-in-engine SSH tab: the stream connects on the session's thread while `requests` (the broker's
@@ -335,8 +513,25 @@ impl TerminalView {
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
         let view = TerminalView::open_stream(spec, identity, cx)?;
-        view.update(cx, |v, cx| v.attach_auth(requests, prod, cx));
+        view.update(cx, |v, cx| v.attach_auth(requests, prod, false, cx));
         Ok(view)
+    }
+
+    /// System OpenSSH (VAULT-101): starts answering the pane's `ssh` password prompts with the saved credential or
+    /// the in-pane card. Without a child pid (not a PTY session) nothing starts and ssh asks in the terminal.
+    #[cfg(unix)]
+    pub fn start_system_sign_in(
+        &mut self,
+        plan: crate::ssh_tab::SystemPlan,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(pid) = self.session.child_pid() else {
+            return;
+        };
+        let prod = plan.prod;
+        let (guard, requests) = plan.start(pid);
+        self._system = Some(guard);
+        self.attach_auth(requests, prod, true, cx);
     }
 
     /// A new sign-in pane for one connection attempt (the earlier one, with anything typed into it, is dropped).
@@ -344,16 +539,30 @@ impl TerminalView {
         &mut self,
         requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
         prod: bool,
+        pty: bool,
         cx: &mut Context<Self>,
     ) {
         let focus = self.focus.clone();
-        let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
-        self._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
+        let auth = cx.new(|cx| AuthPane::new(requests, prod, pty, focus, cx));
+        self._auth_events = Some(cx.subscribe(&auth, |this, _, ev: &AuthEvent, cx| match ev {
             AuthEvent::Changed => {
                 cx.emit(TerminalEvent::Attention);
                 cx.notify();
             }
             AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+            AuthEvent::Remembered {
+                session,
+                credential,
+                label,
+            } => cx.emit(TerminalEvent::AssignCredential {
+                session: session.clone(),
+                credential: credential.clone(),
+                label: label.clone(),
+            }),
+            AuthEvent::Note(n) => {
+                push_note(&mut this.notes, n.clone());
+                cx.notify();
+            }
         }));
         self.auth = Some(auth);
     }
@@ -368,6 +577,73 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+    }
+
+    /// Telnet / serial: offer "Send saved password" for this credential (None hides it).
+    pub fn set_saved_password(&mut self, p: Option<SavedPassword>) {
+        self.saved_password = p;
+    }
+
+    /// "Send saved password" (Telnet / serial, VAULT_R1 §5): one press, one release of the session's credential for
+    /// exactly this host over an unencrypted channel, written to the session with a carriage return. The vault
+    /// refuses a credential without "may be sent unencrypted" or an explicit host, and any PROD session. The keychain
+    /// read runs off the UI thread. This is the only place that sends it: nothing in the output path does.
+    fn send_saved_password(
+        &mut self,
+        _: &SendSavedPassword,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(
+            self.identity,
+            Identity::Telnet { .. } | Identity::Serial { .. }
+        ) || self.exited
+            || self._saved_task.is_some()
+        {
+            return;
+        }
+        let Some(p) = self.saved_password.clone() else {
+            return;
+        };
+        let prod = self.link.prod();
+        let read = cx.background_executor().spawn(async move {
+            crate::ssh_tab::release_to(
+                &p.id,
+                &myxterm_vault::Destination {
+                    host: &p.host,
+                    encrypted: false,
+                    prod,
+                    exact_scope: true,
+                },
+            )
+            .map(|r| r.secret)
+            .map_err(|e| e.to_string())
+        });
+        let label = self
+            .saved_password
+            .as_ref()
+            .map(|p| p.label.clone())
+            .unwrap_or_default();
+        self._saved_task = Some(cx.spawn(async move |this, cx| {
+            let result = read.await;
+            let _ = this.update(cx, |v, cx| {
+                v._saved_task = None;
+                v.break_note = Some(match result {
+                    Ok(secret) if !v.exited => {
+                        v.session.scroll_to_bottom();
+                        v.session.write(saved_password_bytes(secret.expose()));
+                        (
+                            format!("Sent the saved password of \u{201c}{label}\u{201d}"),
+                            false,
+                        )
+                    }
+                    Ok(_) => ("Not sent: the session ended".into(), true),
+                    Err(e) => (format!("Saved password not sent: {e}"), true),
+                });
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 
     /// The pane's link state (reconnect bar).
@@ -413,8 +689,15 @@ impl TerminalView {
         let notify = move |n| {
             let _ = tx.unbounded_send(n);
         };
+        #[cfg(unix)]
+        let mut system = None;
         let (session, auth) = match launch {
             Launch::Pty(cmd) => (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None),
+            #[cfg(unix)]
+            Launch::SystemSsh { cmd, plan } => {
+                system = Some(plan);
+                (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None)
+            }
             Launch::Stream(spec) => (
                 Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
                 None,
@@ -431,12 +714,22 @@ impl TerminalView {
         // The old notice queue goes with its task, so a late notice from the old session can't reach this one.
         self._io = Self::pump(rx, cx);
         self.session = session;
+        self.attach_zmodem(cx);
         self.auth = None;
         self._auth_events = None;
+        #[cfg(unix)]
+        {
+            // The earlier ssh's askpass thread stops; the new one gets its own.
+            self._system = None;
+            if let Some(plan) = system {
+                self.start_system_sign_in(*plan, cx);
+            }
+        }
         if let Some((requests, prod)) = auth {
-            self.attach_auth(requests, prod, cx);
+            self.attach_auth(requests, prod, false, cx);
         }
         self.title = identity.default_title();
+        self.notes = initial_notes(&identity);
         self.identity = identity;
         self.exited = false;
         self.cwd = None;
@@ -447,9 +740,14 @@ impl TerminalView {
             bar.update(cx, |b, cx| b.set_result(None, cx));
         }
         self.link.started();
-        // A running log continues on the new session, in a new file (the old session's tap ended with it).
+        // A running log continues on the new session: in a new file, or for an appending log in the same file
+        // (SESSION_LOGGING_R1 M2: "if the file exists" applies once per pane, never to its own earlier file).
         if let Some(old) = self.log.take() {
-            let (settings, names, forced) = (old.settings.clone(), old.names.clone(), old.forced);
+            let (mut settings, names, forced) =
+                (old.settings.clone(), old.names.clone(), old.forced);
+            if settings.if_exists == myxterm_sessions::LogIfExists::Append {
+                settings.resume = old.path.clone();
+            }
             drop(old);
             if let Err(e) = self.start_logging(&settings, names, forced, cx) {
                 cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(e)));
@@ -501,6 +799,7 @@ impl TerminalView {
             settings: settings.clone(),
             names,
             state: crate::session_log::LogState::Starting,
+            path: None,
             forced,
             _events: events,
         });
@@ -541,6 +840,13 @@ impl TerminalView {
 
     fn on_log_event(&mut self, e: myxterm_sessionlog::Event, cx: &mut Context<Self>) {
         let (state, tell) = crate::session_log::on_event(&e);
+        if let Some(l) = self.log.as_mut()
+            && let myxterm_sessionlog::Event::Opened { path }
+            | myxterm_sessionlog::Event::Rotated { path }
+            | myxterm_sessionlog::Event::Resumed { path, .. } = &e
+        {
+            l.path = Some(path.clone());
+        }
         if let (Some(l), Some(s)) = (self.log.as_mut(), state) {
             l.state = s;
         }
@@ -555,6 +861,27 @@ impl TerminalView {
         self.log.as_ref().map(|l| &l.state)
     }
 
+    /// The user ended this pane's session (tab menu Disconnect): the process or connection is closed, the screen
+    /// stays, and the reconnect bar shows "disconnected by you". Never reconnects by itself.
+    pub fn disconnect(&mut self, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.shut_down();
+        self.auth = None;
+        self._auth_events = None;
+        // System OpenSSH: the askpass thread and its socket stop with the ssh they answer (VAULT-101).
+        #[cfg(unix)]
+        {
+            self._system = None;
+        }
+        self.exited = true;
+        self.link.disconnected_by_user();
+        cx.emit(TerminalEvent::Exited);
+        cx.emit(TerminalEvent::Attention);
+        cx.notify();
+    }
+
     /// The reconnect couldn't be started: the bar shows why and offers it again.
     pub fn reconnect_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.link.failed(error);
@@ -566,6 +893,7 @@ impl TerminalView {
         self.auth
             .as_ref()
             .is_some_and(|a| a.read(cx).needs_attention())
+            || self.zmodem_attention()
     }
 
     /// Until a built-in-engine shell is open, typed input is dropped, never queued for the remote shell (a password
@@ -625,6 +953,7 @@ impl TerminalView {
         if self.broadcast {
             cx.emit(TerminalEvent::Input(bytes.clone()));
         }
+        self.typed_at = Some(std::time::Instant::now());
         self.session.write(bytes);
     }
 
@@ -667,14 +996,84 @@ impl TerminalView {
                 }
                 Notice::Exited => {
                     self.exited = true;
+                    self.zmodem_session_ended();
                     self.link.dropped(self.session.exit_reason());
                     cx.emit(TerminalEvent::Exited);
                 }
             }
         }
-        // OSC 52 clipboard writes from remote programs are dropped in v0.1 (never applied silently).
-        let _ = self.session.take_clipboard_request();
+        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only right after you typed
+        // in this pane, and only up to 1 MB, so a remote program can't replace your clipboard on its own. Reads are
+        // never answered (REG-014).
+        if let Some(text) = self.session.take_clipboard_request()
+            && osc52_allowed(self.typed_at.map(|t| t.elapsed()), text.len())
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        }
+        self.arm_sync_timer(cx);
+        self.refresh_links(cx);
         cx.notify();
+    }
+
+    /// Output may have redrawn the cells under the pointer or the focused link with another target: re-read them so
+    /// the plate always shows what a click would open (R2 N2).
+    fn refresh_links(&mut self, cx: &mut Context<Self>) {
+        if let Some((col, row)) = self.hover_cell {
+            // A new target is a new handle, so a changed link is a changed key.
+            let fresh = self.session.link_at(col, row);
+            self.set_hover(fresh, cx);
+        }
+        if let Some((links, idx)) = &self.link_focus {
+            let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
+            let fresh = self.session.visible_links();
+            if fresh.is_empty() {
+                self.link_focus = None;
+                self.session
+                    .set_link_hover(self.hover_link.as_ref().map(|h| h.key.clone()));
+                return;
+            }
+            let i = focused
+                .and_then(|(k, u)| fresh.iter().position(|h| h.key == k && h.uri == u))
+                .unwrap_or(0);
+            self.session.set_link_hover(Some(fresh[i].key.clone()));
+            self.link_focus = Some((fresh, i));
+        }
+    }
+
+    /// A local PTY's synchronized update (DEC 2026) left open is flushed when its deadline passes, even if the
+    /// program goes quiet: one timer, only while an update is open (no polling).
+    fn arm_sync_timer(&mut self, cx: &mut Context<Self>) {
+        if self.sync_timer.is_some() {
+            return;
+        }
+        let Some(deadline) = self.session.sync_deadline() else {
+            return;
+        };
+        self.sync_timer = Some(cx.spawn(async move |this, cx| {
+            let mut deadline = deadline;
+            loop {
+                let wait = deadline.saturating_duration_since(std::time::Instant::now())
+                    + std::time::Duration::from_millis(1);
+                cx.background_executor().timer(wait).await;
+                let next = this
+                    .update(cx, |v, cx| {
+                        if v.session.flush_sync() {
+                            cx.notify();
+                        }
+                        let next = v.session.sync_deadline();
+                        if next.is_none() {
+                            v.sync_timer = None;
+                        }
+                        next
+                    })
+                    .ok()
+                    .flatten();
+                match next {
+                    Some(d) => deadline = d,
+                    None => break,
+                }
+            }
+        }));
     }
 
     /// Called from the canvas prepaint with the real bounds: fits the grid to the pane.
@@ -734,6 +1133,17 @@ impl TerminalView {
             // macOS: ⌘ shortcuts are app actions (UI_SPEC §6). Windows/Linux: the Win/Super key belongs to the OS.
             return;
         }
+        // A ZMODEM transfer owns the connection (XFER-101): Ctrl+C cancels it, other keys are not sent.
+        if self.zmodem_key(
+            &k.key,
+            k.modifiers.control,
+            k.modifiers.shift,
+            k.modifiers.alt,
+            cx,
+        ) {
+            cx.stop_propagation();
+            return;
+        }
         if let Some(chord) = clip_chord(
             &k.key,
             k.modifiers.control,
@@ -746,6 +1156,15 @@ impl TerminalView {
                 ClipChord::Paste => self.paste(&Paste, window, cx),
             }
             cx.stop_propagation();
+            return;
+        }
+        if self.link_card.is_some() || self.link_focus.is_some() {
+            // A held key never walks through a card or the link list (R2 N3).
+            if !ev.is_held {
+                self.link_key(k, cx);
+            }
+            cx.stop_propagation();
+            cx.notify();
             return;
         }
         if let Some(p) = &self.pending_paste {
@@ -765,7 +1184,9 @@ impl TerminalView {
         if self.exited {
             // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
             if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
-                let p = self.link.key(&k.key.to_ascii_lowercase());
+                let p = self
+                    .link
+                    .key_with(&k.key.to_ascii_lowercase(), k.modifiers.shift);
                 // The same keystroke may also arrive as committed text (macOS text input): count it once, or a
                 // PROD pane would arm and confirm on a single press. Only a key the bar used counts.
                 self.bar_key_taken = !matches!(p, crate::reconnect::Press::Ignored);
@@ -806,6 +1227,37 @@ impl TerminalView {
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         let (col, row) = self.cell_at(ev.position);
+        // ⌘-click (Ctrl-click on Windows/Linux): an OSC 8 link goes through the scheme policy (TERM-008); a plain web
+        // address opens in the browser (TERM-107).
+        if ev.modifiers.secondary(cx) && ev.click_count == 1 {
+            if let Some(hit) = self.link_under(ev.position) {
+                // Only the target the plate showed may open: if output changed it since, show the new one first.
+                let shown = self
+                    .hover_link
+                    .as_ref()
+                    .is_some_and(|h| h.key == hit.key && h.uri == hit.uri);
+                if shown {
+                    self.activate_link(hit, cx);
+                } else {
+                    self.hover_cell = Some(self.cell_at(ev.position));
+                    self.set_hover(Some(hit), cx);
+                    self.break_note = Some((
+                        "Check the link address shown, then click again".into(),
+                        false,
+                    ));
+                }
+                return;
+            }
+            let snap = self.session.snapshot(&self.palette);
+            if let Some(url) = snap
+                .lines
+                .get(usize::from(row))
+                .and_then(|l| url_at(&l.text, usize::from(col)))
+            {
+                cx.open_url(&url);
+                return;
+            }
+        }
         let kind = match ev.click_count {
             2 => SelectKind::Word,
             n if n >= 3 => SelectKind::Line,
@@ -822,7 +1274,182 @@ impl TerminalView {
             let (col, row) = self.cell_at(ev.position);
             self.session.selection_update(col, row);
             cx.notify();
+        } else if ev.pressed_button.is_none() {
+            let hit = self.link_under(ev.position);
+            self.hover_cell = hit.as_ref().map(|_| self.cell_at(ev.position));
+            self.set_hover(hit, cx);
         }
+    }
+
+    /// The OSC 8 link under a window position, if the position is on a grid cell.
+    fn link_under(&self, pos: Point<Pixels>) -> Option<LinkHit> {
+        let b = self.bounds?;
+        let x = f32::from(pos.x - b.origin.x - self.pad.0);
+        let y = f32::from(pos.y - b.origin.y - self.pad.1);
+        if x < 0.0 || y < 0.0 {
+            return None;
+        }
+        let (col, row) = self.cell_at(pos);
+        let size = self.session.size();
+        if col >= size.cols || row >= size.rows {
+            return None;
+        }
+        self.session.link_at(col, row)
+    }
+
+    fn set_hover(&mut self, hit: Option<LinkHit>, cx: &mut Context<Self>) {
+        if hit.as_ref().map(|h| &h.key) == self.hover_link.as_ref().map(|h| &h.key) {
+            return;
+        }
+        if self.link_focus.is_none() {
+            self.session
+                .set_link_hover(hit.as_ref().map(|h| h.key.clone()));
+        }
+        self.hover_link = hit;
+        cx.notify();
+    }
+
+    /// A deliberate activation (⌘/Ctrl-click, or Enter on a focused link). Remote output alone never gets here.
+    fn activate_link(&mut self, hit: LinkHit, cx: &mut Context<Self>) {
+        let local = matches!(self.identity, Identity::Local { .. });
+        let host = gethostname::gethostname().to_string_lossy().into_owned();
+        match myxterm_terminal::links::decide(&hit.uri, &hit.text, local, &host) {
+            LinkAction::Open => cx.open_url(&hit.uri),
+            action => {
+                self.link_card = Some(LinkCard {
+                    uri: hit.uri,
+                    text: hit.text,
+                    action,
+                });
+                self.link_armed_at = Some(std::time::Instant::now());
+            }
+        }
+        cx.notify();
+    }
+
+    /// Keys while a link card or link focus is up: nothing reaches the shell.
+    fn link_key(&mut self, k: &gpui::Keystroke, cx: &mut Context<Self>) {
+        let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
+        let key = k.key.as_str();
+        let armed = self
+            .link_armed_at
+            .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(400));
+        if key == "enter" && !armed {
+            return;
+        }
+        if let Some(card) = &self.link_card {
+            let uri = card.uri.clone();
+            match key {
+                "escape" => self.link_card = None,
+                "enter" if plain => match &card.action {
+                    LinkAction::Confirm(_) => {
+                        cx.open_url(&uri);
+                        self.link_card = None;
+                    }
+                    LinkAction::Reveal(path) => {
+                        cx.reveal_path(path);
+                        self.link_card = None;
+                    }
+                    // Copy-first and refused cards have no Enter action (R1 M6): no default that opens.
+                    _ => {}
+                },
+                "c" if plain => {
+                    cx.write_to_clipboard(ClipboardItem::new_string(uri));
+                    self.link_card = None;
+                    self.break_note = Some(("Link address copied".into(), false));
+                }
+                "o" if plain && card.action == LinkAction::CopyFirst => {
+                    cx.open_url(&uri);
+                    self.link_card = None;
+                }
+                _ => {}
+            }
+            return;
+        }
+        let Some((links, idx)) = self.link_focus.as_mut() else {
+            return;
+        };
+        let n = links.len();
+        match key {
+            "tab" if k.modifiers.shift => *idx = (*idx + n - 1) % n,
+            "tab" | "down" | "right" => *idx = (*idx + 1) % n,
+            "up" | "left" => *idx = (*idx + n - 1) % n,
+            "escape" => {
+                self.link_focus = None;
+                self.session
+                    .set_link_hover(self.hover_link.as_ref().map(|h| h.key.clone()));
+                return;
+            }
+            "c" if plain => {
+                cx.write_to_clipboard(ClipboardItem::new_string(links[*idx].uri.clone()));
+                self.break_note = Some(("Link address copied".into(), false));
+                return;
+            }
+            "enter" if plain => {
+                let hit = links[*idx].clone();
+                self.link_focus = None;
+                self.session.set_link_hover(None);
+                self.activate_link(hit, cx);
+                return;
+            }
+            _ => return,
+        }
+        self.session.set_link_hover(Some(links[*idx].key.clone()));
+    }
+
+    /// Links on screen… (palette): keyboard focus on the first link; Tab / arrows move, Enter activates.
+    fn focus_links(&mut self, _: &FocusLinks, _window: &mut Window, cx: &mut Context<Self>) {
+        let links = self.session.visible_links();
+        if links.is_empty() {
+            self.break_note = Some(("No links on screen".into(), false));
+        } else {
+            self.session.set_link_hover(Some(links[0].key.clone()));
+            self.link_focus = Some((links, 0));
+            self.link_armed_at = Some(std::time::Instant::now());
+        }
+        cx.notify();
+    }
+
+    fn jump_prompt(&mut self, older: bool, cx: &mut Context<Self>) {
+        if !self.session.jump_prompt(older) {
+            self.break_note = Some((
+                if older {
+                    "No earlier prompt (needs shell integration, OSC 133)".into()
+                } else {
+                    "No later prompt".into()
+                },
+                false,
+            ));
+        } else {
+            self.break_note = None;
+        }
+        cx.notify();
+    }
+
+    fn copy_last_output(
+        &mut self,
+        _: &CopyLastOutput,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.break_note = Some(match self.session.last_command_output() {
+            Some(text) => {
+                let lines = text.lines().count();
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                (
+                    format!(
+                        "Copied {lines} line{} of output",
+                        if lines == 1 { "" } else { "s" }
+                    ),
+                    false,
+                )
+            }
+            None => (
+                "No command output found (needs shell integration, OSC 133)".into(),
+                false,
+            ),
+        });
+        cx.notify();
     }
 
     fn mouse_up(&mut self, _ev: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -839,6 +1466,9 @@ impl TerminalView {
         }
         self.scroll_acc -= lines;
         if self.session.alt_screen() {
+            if self.link_card.is_some() || self.link_focus.is_some() {
+                return;
+            }
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
             let seq: &[u8] = if self.session.app_cursor() {
                 if lines > 0.0 { b"\x1bOA" } else { b"\x1bOB" }
@@ -854,6 +1484,160 @@ impl TerminalView {
             self.session.scroll(lines as i32);
         }
         cx.notify();
+    }
+
+    /// Removes note `i`; focus goes back to the terminal (the button had it, or the pointer was there).
+    fn dismiss_note(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if i < self.notes.len() {
+            self.notes.remove(i);
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+
+    fn dismiss_notes(
+        &mut self,
+        _: &DismissPaneNotes,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.notes.is_empty() {
+            self.notes.clear();
+            cx.notify();
+        }
+    }
+
+    /// A note's button. "Start XQuartz" starts it off the UI thread, then says what to do next.
+    fn note_action(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(n) = self.notes.get(i) else { return };
+        let Some(NoteAction::StartXQuartz) = n.action else {
+            return;
+        };
+        let started = n.clone();
+        window.focus(&self.focus, cx);
+        self.start_xquartz_for(started, cx);
+    }
+
+    /// The palette's "Start XQuartz" (the keyboard way: Tab in the terminal goes to the shell, X11_R3 G3). Replaces this
+    /// pane's offer, or adds the outcome as a note when there is none.
+    fn start_xquartz(&mut self, _: &StartXQuartz, _window: &mut Window, cx: &mut Context<Self>) {
+        let offer = self
+            .notes
+            .iter()
+            .find(|n| n.action == Some(NoteAction::StartXQuartz))
+            .cloned();
+        match offer {
+            Some(n) => self.start_xquartz_for(n, cx),
+            None => {
+                let placeholder = Note {
+                    level: NoteLevel::Info,
+                    text: "Starting XQuartz…".into(),
+                    action: None,
+                };
+                push_note(&mut self.notes, placeholder.clone());
+                cx.notify();
+                self.start_xquartz_for(placeholder, cx);
+            }
+        }
+    }
+
+    /// Runs the start off the UI thread and replaces `started` (wherever it is by then) with the outcome.
+    fn start_xquartz_for(&mut self, started: Note, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let r = cx
+                .background_spawn(async { crate::platform::start_xquartz() })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                // The note may have moved or gone while `open` ran: replace it where it is now.
+                if let Some(slot) = v.notes.iter_mut().find(|n| **n == started) {
+                    *slot = started_note(r);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The note bar: one row per note, between the identity strip and the terminal, so it pushes the grid down
+    /// instead of covering its first lines. Each row has a real button (22 px target, Tab stop, Enter/Space) to
+    /// dismiss it; "Dismiss pane notes" in the palette clears them all from the keyboard.
+    fn notes_bar(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        if self.notes.is_empty() {
+            return None;
+        }
+        let mut col = div().flex().flex_col().flex_none();
+        for (i, n) in self.notes.iter().enumerate() {
+            let warn = n.level == NoteLevel::Warn;
+            col = col.child(
+                div()
+                    .h(px(28.0))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(c(color::SEPARATOR))
+                    .text_size(px(size::UI_SECONDARY))
+                    .map(|d| {
+                        if warn {
+                            d.bg(theme::tint(color::WARN)).text_color(c(color::TEXT))
+                        } else {
+                            d.bg(c(color::SURFACE)).text_color(c(color::TEXT_SECONDARY))
+                        }
+                    })
+                    .child(crate::assets::icon(
+                        if warn { "warning" } else { "info" },
+                        13.0,
+                        if warn {
+                            color::WARN
+                        } else {
+                            color::TEXT_TERTIARY
+                        },
+                    ))
+                    // One line, the full text in the tooltip: a long note never grows the bar (each height change
+                    // resizes the terminal; X11_R3 G2).
+                    .child(
+                        div()
+                            .id(("pane-note-text", i))
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .tooltip(crate::files_panel::tip(n.text.clone(), &[]))
+                            .child(n.text.clone()),
+                    )
+                    .when(n.action == Some(NoteAction::StartXQuartz), |d| {
+                        d.child(
+                            crate::workspace::focusable(Self::strip_button(
+                                "note-start-xquartz",
+                                "Start XQuartz",
+                            ))
+                            .flex_none()
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| this.note_action(i, window, cx),
+                            )),
+                        )
+                    })
+                    .child(
+                        crate::workspace::focusable(div().id(("pane-note-close", i)))
+                            .size(px(22.0))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.dismiss_note(i, window, cx)
+                            }))
+                            .child(crate::assets::icon("close", 12.0, color::TEXT_TERTIARY)),
+                    ),
+            );
+        }
+        Some(col)
     }
 
     /// Send BREAK (serial tabs): holds the line in BREAK for the session's length, after any queued input. Runs on
@@ -882,7 +1666,8 @@ impl TerminalView {
         let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) else {
             return;
         };
-        if self.exited || text.is_empty() {
+        // Nothing reaches the shell while a link card or the link list has the keyboard (R2 S3).
+        if self.exited || text.is_empty() || self.link_card.is_some() || self.link_focus.is_some() {
             return;
         }
         let lines = text.trim_end_matches(['\n', '\r']).lines().count();
@@ -899,6 +1684,89 @@ impl TerminalView {
             self.pasted(&text, cx);
         }
         cx.notify();
+    }
+
+    /// "Save output to file…" (TERM-014): copies the scrollback or the visible screen *now* (off the UI thread, while
+    /// the save dialog is open, so lines can't scroll away meanwhile; R1 Q6), then writes it as text or HTML through a
+    /// private temp file renamed into place. The result (lines, host, path) is a toast or a warning banner.
+    pub fn save_output(
+        &mut self,
+        scope: myxterm_terminal::export::Scope,
+        html: bool,
+        folder: Option<std::path::PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let src = self.session.capture_source();
+        let palette = self.palette.clone();
+        let captured = cx.background_spawn(async move { src.capture(scope, &palette) });
+        let ext = if html { "html" } else { "txt" };
+        let label = match &self.environment {
+            Some(env) => format!("{} ({})", self.title, env.to_uppercase()),
+            None => self.title.clone(),
+        };
+        let stamp = jiff::ZonedDateTime::now()
+            .strftime("%Y-%m-%d_%H%M%S")
+            .to_string();
+        let name = format!(
+            "{}_{stamp}.{ext}",
+            myxterm_sessionlog::sanitize_piece(&self.title, myxterm_sessionlog::Os::CURRENT)
+        );
+        let dir = folder
+            .filter(|d| d.is_dir())
+            .or_else(crate::platform::home_dir)
+            .unwrap_or_else(std::env::temp_dir);
+        let rx = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let path = match rx.await {
+                Ok(Ok(Some(p))) => p,
+                Ok(Err(e)) => {
+                    let _ = this.update(cx, |_, cx| {
+                        cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(format!(
+                            "Couldn't open the save dialog: {e}"
+                        ))))
+                    });
+                    return;
+                }
+                // Cancelled: the copy is dropped.
+                _ => return,
+            };
+            let capture = captured.await;
+            let result = cx
+                .background_spawn(async move {
+                    let path = saved_name(path, html);
+                    let title = label.clone();
+                    let n = myxterm_sessionlog::save_atomic(&path, |w| {
+                        if html {
+                            capture.write_html(&title, w)
+                        } else {
+                            capture.write_text(w)
+                        }
+                    });
+                    (n, path, label, capture.alt_screen)
+                })
+                .await;
+            let tell = match result {
+                (Ok(n), path, label, alt) => {
+                    let what = match scope {
+                        myxterm_terminal::export::Scope::Scrollback if alt => {
+                            " (a full-screen program was showing: only its screen was saved)"
+                        }
+                        _ => "",
+                    };
+                    let unit = if html { "rows" } else { "lines" };
+                    crate::session_log::Tell::Info(format!(
+                        "Saved {n} {unit} from {label} to {}{what}.",
+                        path.display()
+                    ))
+                }
+                (Err(e), path, _, _) => crate::session_log::Tell::Warn(format!(
+                    "Couldn't save the output to {}: {e}",
+                    path.display()
+                )),
+            };
+            let _ = this.update(cx, |_, cx| cx.emit(TerminalEvent::Log(tell)));
+        })
+        .detach();
     }
 
     fn clear_scrollback(
@@ -1046,6 +1914,12 @@ impl TerminalView {
         });
         // The reason is on the reconnect bar under the terminal (SSH-012).
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
+        let saved_live = self.saved_password.is_some()
+            && !self.exited
+            && matches!(
+                self.identity,
+                Identity::Telnet { .. } | Identity::Serial { .. }
+            );
         let note = self.break_note.clone().filter(|_| !self.exited);
         div()
             .flex()
@@ -1191,6 +2065,49 @@ impl TerminalView {
                                 ),
                         )
                     })
+                    .when(saved_live, |d| {
+                        let label = self
+                            .saved_password
+                            .as_ref()
+                            .map(|p| p.label.clone())
+                            .unwrap_or_default();
+                        d.child(
+                            div()
+                                .id("send-saved-password")
+                                .h(px(18.0))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .rounded(px(size::R_SM))
+                                .cursor_pointer()
+                                .border_1()
+                                .border_color(c(color::WARN))
+                                .hover(|s| s.bg(c(color::HOVER)))
+                                .text_size(px(11.0))
+                                .text_color(c(color::TEXT))
+                                .tooltip(crate::files_panel::tip(
+                                    "Types the saved password of this credential once, in clear text. Never sent by itself.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_saved_password(&SendSavedPassword, window, cx);
+                                    window.focus(&this.focus, cx);
+                                }))
+                                .child(crate::assets::icon("key", 11.0, color::WARN))
+                                .child(format!("Send saved password \u{201c}{label}\u{201d}"))
+                                .child(
+                                    div()
+                                        .text_color(c(color::WARN))
+                                        .child("unencrypted"),
+                                )
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(crate::platform::key("⌘⌥P", "Ctrl+Shift+Alt+P")),
+                                ),
+                        )
+                    })
                     // The keyboard-focus glyph: drawn only on the pane that receives keystrokes. Its slot is
                     // always reserved so the strip text never shifts when focus moves.
                     .child(
@@ -1240,7 +2157,62 @@ impl TerminalView {
     }
 
     fn overlay(&self) -> Option<impl IntoElement> {
-        let (title, body, hint) = if let Some(p) = &self.pending_paste {
+        // (title, body, the full target in monospace, hint)
+        let (title, body, detail, hint): (String, String, Option<String>, String) = if let Some(
+            card,
+        ) =
+            &self.link_card
+        {
+            let scheme = card
+                .uri
+                .split_once(':')
+                .map_or("", |(s, _)| s)
+                .to_ascii_lowercase();
+            let copy = "C: copy address";
+            match &card.action {
+                    LinkAction::Confirm(why) => (
+                        match why {
+                            Why::Scheme => format!("Open this {scheme}: link?"),
+                            Why::TextDiffers => "The text and the link go to different places".into(),
+                            Why::OddAuthority => "Check this address before opening it".into(),
+                        },
+                        match why {
+                            Why::Scheme => "It opens in the app your system uses for it. It goes to:".into(),
+                            Why::TextDiffers => format!(
+                                "The text on screen says \u{201c}{}\u{201d}, but the link goes to:",
+                                card.text.trim()
+                            ),
+                            Why::OddAuthority => {
+                                "The address hides its real host (user info or escaped characters). It goes to:"
+                                    .into()
+                            }
+                        },
+                        Some(card.uri.clone()),
+                        format!("Enter: open   ·   {copy}   ·   Esc: cancel"),
+                    ),
+                    LinkAction::CopyFirst => (
+                        format!("Unknown kind of link ({scheme}:)"),
+                        "MyXterm doesn't know what opens this. Copy it, or open it with your system's handler:"
+                            .into(),
+                        Some(card.uri.clone()),
+                        format!("{copy}   ·   O: open with the system handler   ·   Esc: close"),
+                    ),
+                    LinkAction::Reveal(path) => (
+                        crate::platform::key("Show this file in Finder?", "Show this file in the file manager?")
+                            .into(),
+                        "The file is selected in a window; it is never opened or run from here.".into(),
+                        Some(path.display().to_string()),
+                        format!("Enter: show   ·   {copy}   ·   Esc: cancel"),
+                    ),
+                    LinkAction::Refuse(why) => (
+                        "This link isn't opened".into(),
+                        format!("{}{}.", why[..1].to_uppercase(), &why[1..]),
+                        Some(card.uri.clone()),
+                        format!("{copy}   ·   Esc: close"),
+                    ),
+                    LinkAction::Open => return None,
+                }
+        } else if let Some(p) = &self.pending_paste {
             let mut body = format!(
                 "You're about to paste {} line{}.",
                 p.lines,
@@ -1249,7 +2221,12 @@ impl TerminalView {
             if p.hidden > 0 {
                 body.push_str(&format!(" It contains {} hidden or control character{} (zero-width, bidi or control codes).", p.hidden, if p.hidden == 1 { "" } else { "s" }));
             }
-            ("Confirm paste", body, "Enter: paste   ·   Esc: cancel")
+            (
+                "Confirm paste".into(),
+                body,
+                None,
+                "Enter: paste   ·   Esc: cancel".into(),
+            )
         } else {
             return None;
         };
@@ -1277,6 +2254,15 @@ impl TerminalView {
                         .text_color(c(color::TEXT))
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
                         .child(div().text_color(c(color::TEXT_SECONDARY)).child(body))
+                        .when_some(detail, |d, t| {
+                            // The whole target, wrapped, in the terminal font: what opens is what you read.
+                            d.child(
+                                div()
+                                    .font_family(theme::MONO_FONT)
+                                    .text_color(c(color::TEXT))
+                                    .child(t),
+                            )
+                        })
                         .child(
                             div()
                                 .pt_1()
@@ -1286,6 +2272,96 @@ impl TerminalView {
                         ),
                 ),
         )
+    }
+
+    /// The link status line (TERM-008 acceptance 1): the real target of the link under the pointer or keyboard
+    /// focus, before anything is activated. A raised plate in the UI font with the host emphasised, so remote output
+    /// drawn in the grid can't pass for it; an overlay, so the grid never changes size.
+    fn link_status(&self) -> Option<impl IntoElement> {
+        if self.link_card.is_some() {
+            return None;
+        }
+        let (uri, hint) = match &self.link_focus {
+            Some((links, i)) => (
+                links[*i].uri.as_str(),
+                Some(format!(
+                    "Link {} of {}   ·   Tab: next   ·   Enter: open   ·   C: copy   ·   Esc: done",
+                    i + 1,
+                    links.len()
+                )),
+            ),
+            None => (self.hover_link.as_ref()?.uri.as_str(), None),
+        };
+        let shown = myxterm_terminal::links::display(uri, 140);
+        let (head, host, tail) = split_host(&shown);
+        let open_hint = crate::platform::key("⌘-click to open", "Ctrl+click to open");
+        Some(
+            div()
+                .absolute()
+                .bottom(px(8.0))
+                .left(px(12.0))
+                .right(px(12.0))
+                .flex()
+                .child(
+                    div()
+                        .max_w_full()
+                        .px_2()
+                        .py_1()
+                        .bg(c(color::RAISED))
+                        .border_1()
+                        .border_color(c(color::BORDER))
+                        .rounded(px(size::R_SM))
+                        .shadow(theme::elevation(1))
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .text_size(px(size::UI_SECONDARY))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .child(crate::assets::icon("link", 12.0, color::TEXT_SECONDARY))
+                                .child(div().text_color(c(color::TEXT_SECONDARY)).child(head))
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(host),
+                                )
+                                .child(div().text_color(c(color::TEXT_SECONDARY)).child(tail))
+                                .when(hint.is_none(), |d| {
+                                    d.child(
+                                        div()
+                                            .pl_2()
+                                            .text_color(c(color::TEXT_TERTIARY))
+                                            .child(open_hint),
+                                    )
+                                }),
+                        )
+                        .when_some(hint, |d, h| {
+                            d.child(div().text_color(c(color::TEXT_TERTIARY)).child(h))
+                        }),
+                ),
+        )
+    }
+}
+
+/// `scheme://` · host · rest of a displayed address (no host: everything in the first part).
+fn split_host(shown: &str) -> (String, String, String) {
+    match shown.find("://") {
+        Some(i) => {
+            let start = i + 3;
+            let end = shown[start..]
+                .find(['/', '?', '#', '…'])
+                .map_or(shown.len(), |j| start + j);
+            (
+                shown[..start].to_string(),
+                shown[start..end].to_string(),
+                shown[end..].to_string(),
+            )
+        }
+        None => (shown.to_string(), String::new(), String::new()),
     }
 }
 
@@ -1327,13 +2403,14 @@ impl Render for TerminalView {
             .flex_col()
             .size_full()
             .child(self.identity_strip(focused, cx))
+            .when_some(self.notes_bar(cx), |d, bar| d.child(bar))
             .child(
                 div()
                     .id("terminal")
                     .flex_1()
                     .relative()
                     .overflow_hidden()
-                    .bg(c(palette.background))
+                    .bg(lit(palette.background))
                     .track_focus(&self.focus)
                     .key_context("Terminal")
                     .on_key_down(cx.listener(Self::key_down))
@@ -1346,6 +2423,23 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::clear_scrollback))
                     .on_action(cx.listener(Self::open_find))
                     .on_action(cx.listener(Self::send_break))
+                    .on_action(cx.listener(Self::send_saved_password))
+                    .on_action(
+                        cx.listener(|this, _: &PrevPrompt, _, cx| this.jump_prompt(true, cx)),
+                    )
+                    .on_action(
+                        cx.listener(|this, _: &NextPrompt, _, cx| this.jump_prompt(false, cx)),
+                    )
+                    .on_action(cx.listener(Self::copy_last_output))
+                    .on_action(cx.listener(Self::focus_links))
+                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                        if !*hovered {
+                            this.hover_cell = None;
+                            this.set_hover(None, cx);
+                        }
+                    }))
+                    .on_action(cx.listener(Self::dismiss_notes))
+                    .on_action(cx.listener(Self::start_xquartz))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))
@@ -1386,6 +2480,8 @@ impl Render for TerminalView {
                         .size_full(),
                     )
                     .when_some(self.overlay(), |d, o| d.child(o))
+                    .when_some(self.zmodem_overlay(cx), |d, o| d.child(o))
+                    .when_some(self.link_status(), |d, o| d.child(o))
                     .when_some(self.auth.clone(), |d, a| d.child(a))
                     // Overlay: absolutely positioned, so the canvas bounds (and the grid) stay the same.
                     .when_some(self.find.clone(), |d, bar| {
@@ -1414,6 +2510,7 @@ impl TerminalView {
         let (state, state_col) = match link.phase() {
             Phase::Failed => ("RECONNECT FAILED", color::ERROR),
             Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
+            _ if link.is_by_user() => ("DISCONNECTED", color::TEXT_SECONDARY),
             _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
             _ => ("EXITED", color::WARN),
         };
@@ -1429,6 +2526,10 @@ impl TerminalView {
             ),
             _ => match (link.error(), link.reason()) {
                 (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
+                (None, _) if link.is_by_user() => (
+                    crate::reconnect::BY_USER_BAR.to_string(),
+                    color::TEXT_SECONDARY,
+                ),
                 (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
                 (None, None) if self.identity.is_stream() => {
                     ("The connection closed.".to_string(), color::TEXT_SECONDARY)
@@ -1646,18 +2747,29 @@ fn paint_grid(
     cx: &mut App,
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
-    let selection_bg = c(palette.selection);
+    let selection_bg = lit(palette.selection);
     // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
     let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
     let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
     let roles = role_colours(palette);
     let mut spans = Vec::new();
-    let default_fg = c(palette.foreground);
+    let default_fg = lit(palette.foreground);
+    let link_colour = c(color::ACCENT);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
         }
         let y = origin.y + line_h * row as f32;
+        // TERM-010: a failed command's prompt row gets a small rounded square in the left padding (a shape, not only a
+        // colour, and not a bar, so it can't be read as an environment band, UI_SPEC §5). Success shows nothing.
+        if line.mark.prompt && line.mark.exit.is_some_and(|e| e.failed()) {
+            let d = (pad.0 * 0.55).max(px(3.0)).min(px(6.0));
+            let x = bounds.origin.x + (pad.0 - d) * 0.5;
+            let cy = y + (line_h - d) * 0.5;
+            window.paint_quad(
+                fill(Bounds::new(point(x, cy), gsize(d, d)), c(color::ERROR)).corner_radii(d * 0.2),
+            );
+        }
         // Backgrounds and selection: walk runs in cell units (wide characters take two cells).
         let mut col = 0usize;
         let mut byte = 0usize;
@@ -1675,7 +2787,7 @@ fn paint_grid(
             let bg = if run.selected {
                 Some(selection_bg)
             } else {
-                run.bg.map(c)
+                run.bg.map(lit)
             };
             if let Some(bg) = bg {
                 let x = origin.x + cell_w * col as f32;
@@ -1694,11 +2806,16 @@ fn paint_grid(
             runs.push(TextRun {
                 len: run.len,
                 font: f,
-                color: c(run.fg),
+                color: lit(run.fg),
                 background_color: None,
-                underline: run.underline.then(|| UnderlineStyle {
+                // An OSC 8 link is underlined in the link colour while it's hovered or keyboard-focused (TERM-008).
+                underline: (run.underline || run.link_hover).then(|| UnderlineStyle {
                     thickness: px(1.0),
-                    color: Some(c(run.fg)),
+                    color: Some(if run.link_hover {
+                        link_colour
+                    } else {
+                        lit(run.fg)
+                    }),
                     wavy: false,
                 }),
                 strikethrough: None,
@@ -1710,7 +2827,7 @@ fn paint_grid(
             highlighter(rich).spans(&line.text, &mut spans);
             // A role the scheme can't show readably keeps the default colour (contrast guard).
             runs = apply_highlight(runs, &spans, default_fg, |role| {
-                roles.get(role).map(c).unwrap_or(default_fg)
+                roles.get(role).map(lit).unwrap_or(default_fg)
             });
         }
         paint_text(
@@ -1727,13 +2844,13 @@ fn paint_grid(
         let y = origin.y + line_h * f32::from(cur.row);
         let rect = Bounds::new(point(x, y), gsize(cell_w, line_h));
         if focused {
-            window.paint_quad(fill(rect, c(palette.cursor)));
+            window.paint_quad(fill(rect, lit(palette.cursor)));
             if let Some(ch) = char_at_cell(snap, cur.row, cur.col).filter(|ch| !ch.is_whitespace())
             {
                 let run = TextRun {
                     len: ch.len_utf8(),
                     font: mono,
-                    color: c(palette.cursor_text),
+                    color: lit(palette.cursor_text),
                     background_color: None,
                     underline: None,
                     strikethrough: None,
@@ -1749,7 +2866,7 @@ fn paint_grid(
         } else {
             window.paint_quad(gpui::outline(
                 rect,
-                c(palette.cursor),
+                lit(palette.cursor),
                 gpui::BorderStyle::Solid,
             ));
         }
@@ -1804,11 +2921,11 @@ fn paint_marked(
     let run = TextRun {
         len: text.len(),
         font: mono,
-        color: c(palette.foreground),
+        color: lit(palette.foreground),
         background_color: None,
         underline: Some(UnderlineStyle {
             thickness: px(1.0),
-            color: Some(c(palette.cursor)),
+            color: Some(lit(palette.cursor)),
             wavy: false,
         }),
         strikethrough: None,
@@ -1883,14 +3000,19 @@ impl EntityInputHandler for TerminalView {
             if !std::mem::take(&mut self.bar_key_taken) {
                 let t = text.trim();
                 if t.chars().count() == 1 {
-                    let p = self.link.key(&t.to_ascii_lowercase());
+                    let lower = t.to_ascii_lowercase();
+                    let p = self.link.key_with(&lower, lower != t);
                     self.apply_press(p, cx);
                 }
             }
             cx.notify();
             return;
         }
-        if text.is_empty() || self.pending_paste.is_some() {
+        if text.is_empty()
+            || self.pending_paste.is_some()
+            || self.link_card.is_some()
+            || self.link_focus.is_some()
+        {
             cx.notify();
             return;
         }
@@ -2087,9 +3209,239 @@ impl StripBand {
     }
 }
 
+/// The web address under display column `col` of a terminal line, if any: `http://` or `https://` only (never
+/// `file:`, `javascript:` or custom schemes), surrounding brackets, quotes and trailing punctuation trimmed, no
+/// control characters, at most 2048 characters (TERM-107).
+fn url_at(text: &str, col: usize) -> Option<String> {
+    // Display column → byte offset (wide characters take two columns).
+    let mut c = 0usize;
+    let mut at = None;
+    for (i, ch) in text.char_indices() {
+        let w = UnicodeWidthChar::width(ch).unwrap_or(0);
+        if col >= c && col < c + w.max(1) {
+            at = Some(i);
+            break;
+        }
+        c += w;
+    }
+    let at = at?;
+    let is_sep = |ch: char| ch.is_whitespace() || matches!(ch, '"' | '\'' | '<' | '>' | '`' | '|');
+    let start = text[..at].rfind(is_sep).map_or(0, |i| {
+        i + text[i..].chars().next().map_or(1, char::len_utf8)
+    });
+    let end = text[at..].find(is_sep).map_or(text.len(), |i| at + i);
+    let mut word = &text[start..end];
+    word = word.trim_start_matches(['(', '[', '{']);
+    // Trailing punctuation, and a closing bracket that has no opening one inside the address.
+    loop {
+        let trimmed = word.trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        let unbalanced = |open: char, close: char| {
+            trimmed.ends_with(close)
+                && trimmed.matches(open).count() < trimmed.matches(close).count()
+        };
+        let next = if unbalanced('(', ')') || unbalanced('[', ']') || unbalanced('{', '}') {
+            &trimmed[..trimmed.len() - 1]
+        } else {
+            trimmed
+        };
+        if next.len() == word.len() {
+            break;
+        }
+        word = next;
+    }
+    let lower = word.to_ascii_lowercase();
+    let scheme_ok = lower.starts_with("https://") || lower.starts_with("http://");
+    let rest = word.split_once("://").map_or("", |(_, r)| r);
+    if !scheme_ok || rest.is_empty() || word.len() > 2048 || word.chars().any(char::is_control) {
+        return None;
+    }
+    Some(word.to_string())
+}
+
+/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only within 3 s of your own
+/// typing in that pane, and at most 1 MB.
+fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
+    since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
+}
+
+/// The file a save writes: the chosen name with a `.html` / `.txt` (or `.log`) extension. When the extension had to
+/// be added and a file with that new name exists, a number is added instead of replacing it: the save dialog only
+/// confirmed replacing the name it showed.
+pub(crate) fn saved_name(chosen: std::path::PathBuf, html: bool) -> std::path::PathBuf {
+    let ext_ok = chosen
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| {
+            let ok: &[&str] = if html {
+                &["html", "htm"]
+            } else {
+                &["txt", "log"]
+            };
+            ok.iter().any(|x| e.eq_ignore_ascii_case(x))
+        });
+    if ext_ok {
+        return chosen;
+    }
+    let ext = if html { "html" } else { "txt" };
+    let base = chosen
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".into());
+    let mut p = chosen.with_file_name(format!("{base}.{ext}"));
+    let mut n = 1;
+    while std::fs::symlink_metadata(&p).is_ok() && n < 1000 {
+        p = chosen.with_file_name(format!("{base}-{n}.{ext}"));
+        n += 1;
+    }
+    p
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn web_addresses_under_the_pointer_are_found_and_nothing_else_opens() {
+        use super::url_at;
+        let line =
+            "see https://myxterm.org/news/rdp-in-a-tab. and (http://example.test/a_(b)) done";
+        assert_eq!(
+            url_at(line, 6).as_deref(),
+            Some("https://myxterm.org/news/rdp-in-a-tab")
+        );
+        assert_eq!(
+            url_at(line, 50).as_deref(),
+            Some("http://example.test/a_(b)")
+        );
+        assert_eq!(url_at(line, 1), None, "plain word");
+        for bad in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "ssh://host",
+            "https://",
+            "ftp://x.test",
+        ] {
+            assert_eq!(url_at(bad, 2), None, "{bad}");
+        }
+        // Wide characters before the address shift columns by two each.
+        let wide = "日本 https://a.test/x";
+        assert_eq!(url_at(wide, 6).as_deref(), Some("https://a.test/x"));
+        assert_eq!(
+            url_at("<https://a.test/q?x=1&y=2>", 3).as_deref(),
+            Some("https://a.test/q?x=1&y=2")
+        );
+    }
+
+    #[test]
+    fn remote_clipboard_writes_need_recent_typing_and_a_size_cap() {
+        use super::osc52_allowed;
+        use std::time::Duration;
+        assert!(
+            osc52_allowed(Some(Duration::from_millis(200)), 10),
+            "a yank right after a keystroke"
+        );
+        assert!(!osc52_allowed(None, 10), "nothing typed in this pane");
+        assert!(
+            !osc52_allowed(Some(Duration::from_secs(30)), 10),
+            "a program writing on its own"
+        );
+        assert!(
+            !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
+            "over 1 MB"
+        );
+    }
+
+    /// The paint code draws palette and server colours with `lit`, never with the role resolver `c`
+    /// (theme::literal_colours_ignore_roles explains the high-contrast bug this prevents).
+    #[test]
+    fn terminal_colours_never_go_through_the_role_resolver() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        for bad in ["c(palette.", "c(run.", "map(c)"] {
+            let hits: Vec<usize> = code
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| l.contains(bad) && !l.contains(&format!("lit({})", &bad[2..])))
+                .map(|(i, _)| i + 1)
+                .collect();
+            assert!(hits.is_empty(), "{bad} on lines {hits:?}: use theme::lit");
+        }
+    }
+
     use super::*;
+
+    /// VAULT_R1 §5: Telnet and serial never send a saved password by themselves (no prompt matching). The only
+    /// callers of `send_saved_password` are the action binding (a key press) and the strip button (a click); the
+    /// output path (`handle`) never releases a credential.
+    #[test]
+    fn telnet_never_sends_the_saved_password_by_itself() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let calls: Vec<&str> = code
+            .match_indices("send_saved_password")
+            .map(|(at, _)| {
+                let line_start = code[..at].rfind('\n').map_or(0, |i| i + 1);
+                let line_end = code[at..].find('\n').map_or(code.len(), |i| at + i);
+                code[line_start..line_end].trim()
+            })
+            .collect();
+        assert_eq!(
+            calls,
+            vec![
+                "fn send_saved_password(",
+                "this.send_saved_password(&SendSavedPassword, window, cx);",
+                ".on_action(cx.listener(Self::send_saved_password))",
+            ],
+            "every use of send_saved_password"
+        );
+        assert_eq!(
+            code.matches("release_to(").count(),
+            1,
+            "one release, in send_saved_password"
+        );
+        let handle = code
+            .split("fn handle(")
+            .nth(1)
+            .and_then(|rest| rest.split("\n    fn ").next())
+            .expect("the output handler");
+        assert!(!handle.contains("saved_password") && !handle.contains("release"));
+    }
+
+    /// PR #50 live test: X11 notes are pane notes in a bar above the terminal, kept bounded and not repeated.
+    #[test]
+    fn pane_notes_are_bounded_and_not_repeated() {
+        let note = |t: &str| Note {
+            level: NoteLevel::Info,
+            text: t.into(),
+            action: None,
+        };
+        let mut v = Vec::new();
+        push_note(&mut v, xquartz_note());
+        push_note(&mut v, xquartz_note());
+        assert_eq!(v.len(), 1, "the same note once");
+        for i in 0..MAX_NOTES {
+            push_note(&mut v, note(&format!("n{i}")));
+        }
+        assert_eq!(v.len(), MAX_NOTES);
+        assert_eq!(v[0].text, "n0", "the oldest went first");
+        assert_eq!(xquartz_note().action, Some(NoteAction::StartXQuartz));
+        let ok = started_note(Ok(()));
+        assert!(ok.action.is_none() && ok.text.contains("Reconnect"));
+        let err = started_note(Err(std::io::Error::other("nope")));
+        assert!(err.level == NoteLevel::Warn && err.text.contains("nope"));
+    }
+
+    /// The bar sits between the identity strip and the terminal: never inside the terminal's box (an overlay there
+    /// covered the first lines, and its × didn't take clicks).
+    #[test]
+    fn notes_render_outside_the_terminal_box() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let strip = code
+            .find(".child(self.identity_strip(focused, cx))")
+            .expect("strip");
+        let bar = code.find(".when_some(self.notes_bar(cx)").expect("bar");
+        let term = code.find(".id(\"terminal\")").expect("terminal");
+        assert!(strip < bar && bar < term);
+    }
 
     #[test]
     fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {
@@ -2250,5 +3602,21 @@ mod tests {
         );
         // macOS uses the ⌘C / ⌘V key bindings instead.
         assert_eq!(clip_chord("c", true, true, false, true), None);
+    }
+
+    /// TERM-014 save output: an added extension never replaces a file the dialog didn't confirm.
+    #[test]
+    fn a_saved_name_gets_its_extension_without_replacing_anything() {
+        let dir = std::env::temp_dir().join(format!("myxterm-saved-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        assert_eq!(saved_name(dir.join("a.txt"), false), dir.join("a.txt"));
+        assert_eq!(saved_name(dir.join("a.LOG"), false), dir.join("a.LOG"));
+        assert_eq!(saved_name(dir.join("a.htm"), true), dir.join("a.htm"));
+        assert_eq!(saved_name(dir.join("a"), true), dir.join("a.html"));
+        std::fs::write(dir.join("b.txt"), b"keep").expect("w");
+        assert_eq!(saved_name(dir.join("b"), false), dir.join("b-1.txt"));
+        assert_eq!(saved_name(dir.join("c.sh"), false), dir.join("c.sh.txt"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

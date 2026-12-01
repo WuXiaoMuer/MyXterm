@@ -58,6 +58,10 @@ pub struct Caps {
     /// Browsing and a transfer can run at the same time on one connection.
     pub concurrent_ops: bool,
     pub utf8_names: bool,
+    /// No temporary file and no rename (SCP, SFTP-002): an upload onto a name that is free is written straight there
+    /// without asking (an interruption leaves an incomplete file under that name, and the message says so); replacing
+    /// an existing file still needs the user's explicit in-place choice ([`crate::Event::NeedsDirectWrite`]).
+    pub in_place_new: bool,
 }
 
 /// What kind of entry a path names (not following links for `lstat`).
@@ -192,7 +196,13 @@ pub(crate) trait RemoteFs {
     async fn create_temp(&self, path: &str) -> Result<Self::Handle, FsError>;
     /// Opens the **final** name for writing, replacing what is there: only for an in-place write the user chose
     /// explicitly (R1 B6). Back ends that can always write a temporary file first refuse it.
-    async fn create_direct(&self, path: &str) -> Result<Self::Handle, FsError>;
+    /// `size` and `mode` are what will be written (SCP announces both before the data; others ignore them).
+    async fn create_direct(
+        &self,
+        path: &str,
+        size: u64,
+        mode: Option<u32>,
+    ) -> Result<Self::Handle, FsError>;
     /// After the last byte was written and flushed: the size the server reports for what this handle wrote.
     async fn finish(&self, handle: &mut Self::Handle) -> Result<u64, FsError>;
     /// Applies times, mode and owner (owner may fail silently: it needs privileges), makes the data durable and
@@ -226,6 +236,12 @@ pub(crate) trait RemoteFs {
         &'s self,
         path: &'s str,
     ) -> Result<impl Future<Output = Result<String, NoHash>> + 's, NoHash>;
+
+    /// A transfer starts (`true`) or ended (`false`). Back ends whose requests time out by the clock (SFTP) allow
+    /// a reply to wait longer while a transfer fills the link: the transfer's own stall check bounds a dead peer.
+    fn transferring(&self, on: bool) {
+        let _ = on;
+    }
 
     /// Ends the session (best effort).
     async fn close(&self);

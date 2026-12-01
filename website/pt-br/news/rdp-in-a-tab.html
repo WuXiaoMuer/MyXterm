@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>RDP em uma aba: o primeiro build experimental · Notícias do MyXterm</title>
   <meta name="description" content="O MyXterm agora mostra uma área de trabalho Windows na própria aba, ao lado das sessões SSH. Experimental e desligado por padrão: como funciona e o que falta.">
   <meta name="color-scheme" content="dark light">
@@ -51,15 +53,17 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/pt-br/docs/">Documentação</a></li>
-          <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
+          <li><a href="/pt-br/articles/">Artigos</a></li>
+          <li><a href="/pt-br/alternatives">Comparação</a></li>
           <li><a href="/pt-br/faq">Perguntas</a></li>
+          <li><a href="/pt-br/roadmap">Roadmap</a></li>
           <li><a href="/pt-br/news" aria-current="page">Novidades</a></li>
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil)"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/rdp-in-a-tab" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/news/rdp-in-a-tab" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/news/rdp-in-a-tab" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/rdp-in-a-tab" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/rdp-in-a-tab" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/rdp-in-a-tab" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/news/rdp-in-a-tab" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/news/rdp-in-a-tab" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -93,7 +97,7 @@
 <h2 id="o-que-ainda-falta">O que ainda falta</h2>
 <p>Área de transferência, compartilhamento de unidades e impressoras, áudio, vários monitores, RD Gateway, reconexão automática e RDP por túnel SSH na aba (uma sessão tunelada abre no cliente do sistema por enquanto). Os pacotes <code>.deb</code>, <code>.rpm</code>, AppImage e <code>.msi</code> recebem o processo auxiliar em seguida; até lá, usam o cliente do sistema.</p>
 <p>Testou? Conte o resultado em uma <a href="https://github.com/adramelech/MyXterm/issues">issue</a>.</p>
-<nav class="post-nav" aria-label="Mais notícias"><a href="/pt-br/news">Todas as notícias</a></nav>
+<nav class="post-nav" aria-label="Mais notícias"><a href="/pt-br/news/rdp-clipboard-and-linux-packages" rel="next">Próximo: Copiar e colar em abas RDP, e pacotes Linux para mais sistemas</a> <a href="/pt-br/news">Todas as notícias</a></nav>
       </article>
     </div>
   </main>
@@ -106,12 +110,13 @@
           <ul>
             <li><a href="/pt-br/download">Download</a></li>
             <li><a href="/pt-br/docs/">Documentação</a></li>
-            <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
-            <li><a href="/pt-br/alternatives">Alternativas</a></li>
+            <li><a href="/pt-br/alternatives">Comparação</a></li>
+            <li><a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm</a></li>
+            <li><a href="/pt-br/docs/guides/">Guias</a></li>
             <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
             <li><a href="/pt-br/faq">Perguntas</a></li>
             <li><a href="/pt-br/news">Novidades</a></li>
-            <li><a href="/pt-br/docs/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/roadmap">Roadmap</a></li>
             <li><a href="/pt-br/docs/security">Segurança</a></li>
             <li><a href="/pt-br/privacy">Privacidade</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
@@ -136,7 +141,7 @@
       <!-- i18n:lang-footer:end -->
       </div>
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Sem o seu consentimento, este site não define cookies e não carrega nada de outros sites. O Google Analytics só é executado se você aceitar; as páginas de download e de releases consultam a API pública do GitHub para obter a lista de releases (<a href="/pt-br/privacy">privacidade</a>, <button type="button" class="linkish" data-analytics-settings>configurações de análise</button>).</p>
+      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
       <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
     </div>
