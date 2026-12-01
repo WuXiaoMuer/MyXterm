@@ -434,6 +434,102 @@ impl DesktopOptions {
     }
 }
 
+/// Whether a session logs by itself when it opens (TERM-014, per session). Unknown values fail the load like any
+/// other unknown field, so an older build never silently stops logging a session marked "always"
+/// (SESSION_LOGGING_R1 M5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LogMode {
+    /// As Settings → Logging says.
+    #[default]
+    Follow,
+    Always,
+    /// Not started automatically (Pane → Start or stop logging still works, with this session's settings). A
+    /// policy that forces logging for PROD wins over this.
+    Never,
+}
+
+/// Per-session log format override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogFormat {
+    Plain,
+    Raw,
+}
+
+/// Per-session timestamp override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogStamps {
+    Off,
+    Local,
+    Utc,
+}
+
+/// "If the log file exists". There is no overwrite (SESSION_LOGGING_R1 M4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LogIfExists {
+    #[default]
+    New,
+    Append,
+}
+
+/// A session's own logging settings, the `[session.log]` table. Every field left out follows Settings → Logging, so
+/// files from before this table load as "follow app settings".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct LogOptions {
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub mode: LogMode,
+    /// Log folder. Relative = inside the app's log folder (the normal form, portable between machines); a full path
+    /// or `~/…` only as typed in this machine's editor (imports drop it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// File name template (`myxterm_sessionlog::expand`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_exists: Option<LogIfExists>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<LogFormat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamps: Option<LogStamps>,
+}
+
+impl LogOptions {
+    pub fn is_default(&self) -> bool {
+        *self == LogOptions::default()
+    }
+
+    /// Whether `folder` is a full path (or `~/…`) rather than a folder inside the app's log folder.
+    pub fn folder_is_absolute(&self) -> bool {
+        self.folder.as_deref().is_some_and(|f| {
+            let f = f.trim();
+            f.starts_with('~')
+                || f.starts_with('/')
+                || f.starts_with('\\')
+                || std::path::Path::new(f).is_absolute()
+                || f.as_bytes().get(1) == Some(&b':')
+        })
+    }
+
+    /// What an imported entry may keep (SESSION_LOGGING_R1 M1.3): a session file from elsewhere chooses no folder
+    /// outside the app's log folder and never appends to an existing file. Returns whether anything was dropped.
+    pub fn neutralise_for_import(&mut self) -> bool {
+        let mut changed = false;
+        if self.folder_is_absolute() {
+            self.folder = None;
+            changed = true;
+        }
+        if self.if_exists == Some(LogIfExists::Append) {
+            self.if_exists = None;
+            changed = true;
+        }
+        changed
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -483,6 +579,9 @@ pub struct Entry {
     pub desktop: DesktopOptions,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
+    #[serde(default, skip_serializing_if = "LogOptions::is_default")]
+    pub log: LogOptions,
     #[serde(skip)]
     pub origin: Origin,
 }
@@ -600,6 +699,15 @@ struct FolderRecord {
 
 /// The newest file format this build writes. A file with a higher version opens read-only.
 pub const FILE_VERSION: u32 = 2;
+
+/// What [`Store::import_counting`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Imported {
+    pub added: usize,
+    pub duplicates: usize,
+    /// Entries whose log folder (outside the app's log folder) or "append" was dropped.
+    pub log_reset: usize,
+}
 
 /// The saved-session store.
 #[derive(Debug)]
@@ -810,10 +918,20 @@ impl Store {
     /// Adds imported entries keeping their stable ids, skipping ids already present (re-import is idempotent).
     /// Returns (added, already_present).
     pub fn import(&mut self, entries: Vec<Entry>) -> Result<(usize, usize), Error> {
+        self.import_counting(entries)
+            .map(|r| (r.added, r.duplicates))
+    }
+
+    /// [`Store::import`], also counting entries whose log settings were neutralised (absolute folder, append).
+    pub fn import_counting(&mut self, entries: Vec<Entry>) -> Result<Imported, Error> {
         self.writable()?;
         let mut added = 0;
         let mut dup = 0;
+        let mut log_reset = 0;
         for mut e in entries {
+            if e.log.neutralise_for_import() {
+                log_reset += 1;
+            }
             if e.id.is_empty() {
                 e.id = new_id();
             }
@@ -829,7 +947,11 @@ impl Store {
             self.revision = next_revision();
             self.save()?;
         }
-        Ok((added, dup))
+        Ok(Imported {
+            added,
+            duplicates: dup,
+            log_reset,
+        })
     }
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
@@ -1940,5 +2062,113 @@ mod tests {
         assert!(o.validate_proxy().is_err(), "both at once");
         o.proxy = None;
         assert!(o.validate_proxy().is_ok());
+    }
+
+    /// TERM-014 per-session logging: files from before `[session.log]` load as "follow app settings"; a session with
+    /// overrides round-trips; default settings write no table.
+    #[test]
+    fn log_options_round_trip_and_old_files_follow_the_app() {
+        let p = tmp("log-options");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n",
+        )
+        .expect("old file");
+        let mut s = Store::load(&p).expect("old file loads");
+        assert_eq!(s.entries()[0].log, LogOptions::default());
+        assert_eq!(s.entries()[0].log.mode, LogMode::Follow);
+        let mut e = entry("core1", "core1.example.test", None, None);
+        e.log = LogOptions {
+            mode: LogMode::Always,
+            folder: Some("DC-East".into()),
+            template: Some("{host}.log".into()),
+            if_exists: Some(LogIfExists::Append),
+            format: Some(LogFormat::Raw),
+            timestamps: Some(LogStamps::Utc),
+        };
+        let id = s.add(e.clone()).expect("add");
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(text.contains("[session.log]"), "{text}");
+        assert!(text.contains("mode = \"always\"") && text.contains("if_exists = \"append\""));
+        let first = &text[..text.find("core1").expect("core1")];
+        assert!(
+            !first.contains("[session.log]"),
+            "no table for a default entry: {first}"
+        );
+        let back = Store::load(&p).expect("reload");
+        assert_eq!(back.get(&id).expect("entry").log, e.log);
+    }
+
+    /// SESSION_LOGGING_R1 M5: an unknown value fails the load like an unknown field, never silently "follow".
+    #[test]
+    fn an_unknown_log_mode_fails_the_load() {
+        let p = tmp("log-unknown");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n[session.log]\nmode = \"sometimes\"\n",
+        )
+        .expect("file");
+        assert!(matches!(Store::load(&p), Err(Error::Parse(..))));
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\n[session.log]\nif_exists = \"overwrite\"\n",
+        )
+        .expect("file");
+        assert!(
+            matches!(Store::load(&p), Err(Error::Parse(..))),
+            "there is no overwrite"
+        );
+    }
+
+    /// SESSION_LOGGING_R1 M1.3: an imported entry can't send a log outside the app's log folder or append to a file.
+    #[test]
+    fn imports_drop_absolute_log_folders_and_append() {
+        let p = tmp("log-import");
+        let mut s = Store::load(&p).expect("load");
+        let mut evil = entry("evil", "h.example.test", None, None);
+        evil.log = LogOptions {
+            mode: LogMode::Always,
+            folder: Some("~/.ssh".into()),
+            template: Some("authorized_keys".into()),
+            if_exists: Some(LogIfExists::Append),
+            format: Some(LogFormat::Raw),
+            timestamps: None,
+        };
+        let mut fine = entry("fine", "h2.example.test", None, None);
+        fine.log.folder = Some("Lab/Core".into());
+        let mut win = entry("win", "h3.example.test", None, None);
+        win.log.folder = Some("C:\\Users\\x\\Startup".into());
+        let r = s.import_counting(vec![evil, fine, win]).expect("import");
+        assert_eq!((r.added, r.log_reset), (3, 2));
+        let got = |n: &str| {
+            s.entries()
+                .iter()
+                .find(|e| e.name == n)
+                .expect(n)
+                .log
+                .clone()
+        };
+        let evil = got("evil");
+        assert_eq!(evil.folder, None);
+        assert_eq!(evil.if_exists, None);
+        assert_eq!(evil.mode, LogMode::Always, "the rest stays");
+        assert_eq!(got("fine").folder.as_deref(), Some("Lab/Core"));
+        assert_eq!(got("win").folder, None);
+        for f in ["/etc", "~/x", "\\\\server\\share", "D:logs", "C:\\x"] {
+            let o = LogOptions {
+                folder: Some(f.into()),
+                ..LogOptions::default()
+            };
+            assert!(o.folder_is_absolute(), "{f}");
+        }
+        assert!(
+            !LogOptions {
+                folder: Some("DC-East/Core".into()),
+                ..LogOptions::default()
+            }
+            .folder_is_absolute()
+        );
     }
 }

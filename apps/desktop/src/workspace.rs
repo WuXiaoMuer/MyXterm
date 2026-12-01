@@ -1096,9 +1096,14 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let env = self.session_env(session.as_deref());
         view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
-        // TERM-014: "Log sessions" (or a policy for PROD) starts the pane's log at once. Demo mode never logs.
+        // TERM-014: "Log sessions", the saved session's own "Log automatically" or a policy for PROD starts the
+        // pane's log at once. Demo mode never logs.
         let forced = crate::session_log::LogPolicy::current().forces(prod);
-        if (self.log_settings.enabled || forced) && !self.demo {
+        let auto = {
+            let entry = session.as_deref().and_then(|id| self.entry_by_id(id));
+            crate::session_log::effective(&self.log_settings, entry.map(|e| &e.log), forced).auto
+        };
+        if auto && !self.demo {
             self.start_pane_log(&view, session.as_deref(), forced, cx);
         }
         if matches!(view.read(cx).identity(), Identity::Ssh(t) if !t.is_builtin()) {
@@ -3448,6 +3453,15 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
+            .on_action(cx.listener(|ws, _: &SaveOutput, _, cx| {
+                ws.save_output(myxterm_terminal::export::Scope::Scrollback, false, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &SaveOutputHtml, _, cx| {
+                ws.save_output(myxterm_terminal::export::Scope::Scrollback, true, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &SaveScreen, _, cx| {
+                ws.save_output(myxterm_terminal::export::Scope::Screen, false, cx)
+            }))
             .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
             .on_action(
                 cx.listener(|ws, _: &OpenCredentials, window, cx| ws.open_credentials(window, cx)),
@@ -5133,10 +5147,12 @@ impl Workspace {
             .filter(|e| e.kind == Kind::Ssh)
             .map(|e| (e.id.clone(), e.name.clone()))
             .collect();
+        let log_settings = self.log_settings.clone();
         let editor = cx.new(|cx| {
             let creds = crate::credentials_view::labels();
             let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
             ed.set_tunnel_hosts(ssh_hosts);
+            ed.set_app_log(log_settings);
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }
@@ -5266,7 +5282,8 @@ impl Workspace {
         false
     }
 
-    /// Starts the log of `view` with the current settings; a refusal is a warning banner.
+    /// Starts the log of `view` with the app settings and the saved session's own settings over them (the one
+    /// resolution path, SESSION_LOGGING_R1 M7); a refusal is a warning banner.
     fn start_pane_log(
         &mut self,
         view: &Entity<TerminalView>,
@@ -5275,7 +5292,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let entry = session.and_then(|id| self.entry_by_id(id)).cloned();
-        let settings = self.log_settings.clone();
+        let settings = crate::session_log::effective(
+            &self.log_settings,
+            entry.as_ref().map(|e| &e.log),
+            forced,
+        )
+        .settings;
         let r = view.update(cx, |v, cx| {
             let names = crate::session_log::names_for(v.identity(), entry.as_ref(), v.title());
             v.start_logging(&settings, names, forced, cx)
@@ -5306,6 +5328,23 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let forced = crate::session_log::LogPolicy::current().forces(prod);
         self.start_pane_log(&view, session.as_deref(), forced, cx);
+    }
+
+    /// Edit → Save output to file… / as HTML…, palette → Save visible screen…: the focused pane of the active tab.
+    fn save_output(
+        &mut self,
+        scope: myxterm_terminal::export::Scope,
+        html: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            self.banner = Some("Open a terminal tab first, then save its output.".into());
+            cx.notify();
+            return;
+        };
+        let view = t.pane().view.clone();
+        let folder = self.log_settings.base_root().ok();
+        view.update(cx, |v, cx| v.save_output(scope, html, folder, cx));
     }
 
     fn tell_log(&mut self, t: crate::session_log::Tell, cx: &mut Context<Self>) {
@@ -5698,7 +5737,7 @@ impl Workspace {
                 }
                 for cmd in crate::palette::commands()
                     .into_iter()
-                    .filter(|c| c.section == name)
+                    .filter(|c| c.section == name && c.menu)
                 {
                     let action = cmd.action;
                     let checked = self.command_checked(cmd.id, cx);

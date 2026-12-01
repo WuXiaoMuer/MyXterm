@@ -3902,6 +3902,7 @@ dependencies = [
  "alacritty_terminal",
  "jiff",
  "memchr",
+ "rustix",
  "tempfile",
 ]
 

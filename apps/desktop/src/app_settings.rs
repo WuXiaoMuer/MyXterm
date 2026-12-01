@@ -91,6 +91,16 @@ pub struct LogSettings {
     pub rotate_mb: u32,
     /// While logging is failed, nothing typed reaches the session until the user retries or stops logging.
     pub lock_input: bool,
+    /// When the expanded file name exists: a new numbered file (default) or append (TERM-014, PuTTY parity).
+    pub if_exists: myxterm_sessions::LogIfExists,
+    /// Plain logs: header and footer lines (session, host, start and end time). Always on for appended logs.
+    pub header: bool,
+    /// A saved session's own folder inside the log folder (`[session.log] folder`, relative). Never saved here.
+    #[serde(skip)]
+    pub sub_folder: Option<String>,
+    /// Continue this file (a reconnect of an appending pane). Never saved here.
+    #[serde(skip)]
+    pub resume: Option<PathBuf>,
 }
 
 impl Default for LogSettings {
@@ -103,6 +113,10 @@ impl Default for LogSettings {
             timestamps: LogStamps::Off,
             rotate_mb: 0,
             lock_input: false,
+            if_exists: myxterm_sessions::LogIfExists::New,
+            header: false,
+            sub_folder: None,
+            resume: None,
         }
     }
 }
@@ -113,8 +127,31 @@ pub fn default_log_folder() -> Option<PathBuf> {
 }
 
 impl LogSettings {
-    /// The log folder: the setting (`~/` expanded; must be a full path) or the default under the data folder.
+    /// The log folder: [`LogSettings::base_root`], and inside it a saved session's own relative folder, if any.
+    /// The home folder itself is never a log folder (a session file must not aim logs at `~`; review R1 M1).
     pub fn root(&self) -> Result<PathBuf, String> {
+        let mut root = self.base_root()?;
+        if let Some(sub) = &self.sub_folder {
+            for piece in sub.split(['/', '\\']) {
+                let p = myxterm_sessionlog::sanitize_piece(
+                    piece.trim(),
+                    myxterm_sessionlog::Os::CURRENT,
+                );
+                if !p.is_empty() && p != "." && p != ".." {
+                    root.push(p);
+                }
+            }
+        }
+        if crate::platform::home_dir().is_some_and(|h| h == root) {
+            return Err(
+                "The log folder can't be the home folder itself: choose a folder inside it.".into(),
+            );
+        }
+        Ok(root)
+    }
+
+    /// The folder the setting names (`~/` expanded; must be a full path) or the default under the data folder.
+    pub fn base_root(&self) -> Result<PathBuf, String> {
         let f = self.folder.trim();
         if f.is_empty() {
             if myxterm_paths::ensure_writable().is_err() {
@@ -162,6 +199,12 @@ impl LogSettings {
             },
             rotate_bytes: (self.rotate_mb > 0).then(|| u64::from(self.rotate_mb) * 1_000_000),
             input_lock: if self.lock_input { input_lock } else { None },
+            if_exists: match self.if_exists {
+                myxterm_sessions::LogIfExists::New => myxterm_sessionlog::IfExists::New,
+                myxterm_sessions::LogIfExists::Append => myxterm_sessionlog::IfExists::Append,
+            },
+            header: self.header,
+            resume: self.resume.clone(),
         })
     }
 }
@@ -331,6 +374,9 @@ mod tests {
                 timestamps: LogStamps::Utc,
                 rotate_mb: 100,
                 lock_input: true,
+                if_exists: myxterm_sessions::LogIfExists::Append,
+                header: true,
+                ..LogSettings::default()
             },
             ..Settings::default()
         };
@@ -378,5 +424,25 @@ mod tests {
                 .expect_err("bad template")
                 .contains("template")
         );
+    }
+
+    /// A saved session's relative folder lands inside the log folder and can't climb out; the home folder itself is
+    /// refused (SESSION_LOGGING_R1 M1).
+    #[test]
+    fn a_session_folder_stays_inside_the_log_folder() {
+        let abs = std::env::temp_dir().join("myxterm-logs");
+        let mut l = LogSettings {
+            folder: abs.to_string_lossy().into_owned(),
+            sub_folder: Some("../../DC-East/./Core/..".into()),
+            ..LogSettings::default()
+        };
+        assert_eq!(l.root().expect("root"), abs.join("DC-East").join("Core"));
+        if let Some(h) = crate::platform::home_dir() {
+            l.folder = h.to_string_lossy().into_owned();
+            l.sub_folder = None;
+            assert!(l.root().is_err(), "the home folder itself");
+            l.sub_folder = Some("logs".into());
+            assert_eq!(l.root().expect("inside home"), h.join("logs"));
+        }
     }
 }

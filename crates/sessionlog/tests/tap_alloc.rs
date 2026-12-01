@@ -53,6 +53,10 @@ fn observing_allocates_nothing_in_steady_state() {
         timestamps: Timestamps::Utc,
         rotate_bytes: None,
         input_lock: Some(Arc::default()),
+        // Header lines are written when the file opens, never per chunk: the steady state stays allocation-free.
+        header: true,
+        if_exists: myxterm_sessionlog::IfExists::New,
+        resume: None,
     };
     let names = Names {
         session: "alloc".into(),

@@ -9,6 +9,7 @@
 // The PTY tap's one unsafe forwarding lives in its own crate (`myxterm-pty-tap`), so this crate forbids unsafe.
 #![forbid(unsafe_code)]
 
+pub mod export;
 mod feed;
 pub mod links;
 pub mod marks;
@@ -247,6 +248,17 @@ pub struct Snapshot {
     pub app_cursor: bool,
     pub bracketed_paste: bool,
     pub alt_screen: bool,
+}
+
+/// See [`Session::capture_source`].
+#[derive(Clone)]
+pub struct CaptureSource(Arc<FairMutex<Term<Listener>>>);
+
+impl CaptureSource {
+    /// Copies the scrollback or the visible screen (see [`export::capture`]).
+    pub fn capture(&self, scope: export::Scope, palette: &Palette) -> export::Capture {
+        export::capture(&self.0, scope, palette)
+    }
 }
 
 /// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging), then (unless the legacy
@@ -635,6 +647,12 @@ impl Session {
             Point::new(Line(-history), Column(0)),
             Point::new(Line(bottom), t.last_column()),
         ))
+    }
+
+    /// A handle that copies this terminal's rows from any thread ("Save output to file…"); it keeps the terminal
+    /// state alive, not the session.
+    pub fn capture_source(&self) -> CaptureSource {
+        CaptureSource(self.term.clone())
     }
 
     /// Bytes of input dropped because a stalled stream let the input queue fill (always 0 for PTY sessions).

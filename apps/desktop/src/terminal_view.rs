@@ -273,6 +273,8 @@ struct PaneLog {
     settings: crate::app_settings::LogSettings,
     names: myxterm_sessionlog::Names,
     state: crate::session_log::LogState,
+    /// The file being written (from the logger's events), for a reconnect that continues it.
+    path: Option<std::path::PathBuf>,
     /// Required by policy (PROD): Stop is refused.
     forced: bool,
     _events: Task<()>,
@@ -563,9 +565,14 @@ impl TerminalView {
             bar.update(cx, |b, cx| b.set_result(None, cx));
         }
         self.link.started();
-        // A running log continues on the new session, in a new file (the old session's tap ended with it).
+        // A running log continues on the new session: in a new file, or for an appending log in the same file
+        // (SESSION_LOGGING_R1 M2: "if the file exists" applies once per pane, never to its own earlier file).
         if let Some(old) = self.log.take() {
-            let (settings, names, forced) = (old.settings.clone(), old.names.clone(), old.forced);
+            let (mut settings, names, forced) =
+                (old.settings.clone(), old.names.clone(), old.forced);
+            if settings.if_exists == myxterm_sessions::LogIfExists::Append {
+                settings.resume = old.path.clone();
+            }
             drop(old);
             if let Err(e) = self.start_logging(&settings, names, forced, cx) {
                 cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(e)));
@@ -617,6 +624,7 @@ impl TerminalView {
             settings: settings.clone(),
             names,
             state: crate::session_log::LogState::Starting,
+            path: None,
             forced,
             _events: events,
         });
@@ -657,6 +665,13 @@ impl TerminalView {
 
     fn on_log_event(&mut self, e: myxterm_sessionlog::Event, cx: &mut Context<Self>) {
         let (state, tell) = crate::session_log::on_event(&e);
+        if let Some(l) = self.log.as_mut()
+            && let myxterm_sessionlog::Event::Opened { path }
+            | myxterm_sessionlog::Event::Rotated { path }
+            | myxterm_sessionlog::Event::Resumed { path, .. } = &e
+        {
+            l.path = Some(path.clone());
+        }
         if let (Some(l), Some(s)) = (self.log.as_mut(), state) {
             l.state = s;
         }
@@ -1476,6 +1491,89 @@ impl TerminalView {
             self.pasted(&text, cx);
         }
         cx.notify();
+    }
+
+    /// "Save output to file…" (TERM-014): copies the scrollback or the visible screen *now* (off the UI thread, while
+    /// the save dialog is open, so lines can't scroll away meanwhile; R1 Q6), then writes it as text or HTML through a
+    /// private temp file renamed into place. The result (lines, host, path) is a toast or a warning banner.
+    pub fn save_output(
+        &mut self,
+        scope: myxterm_terminal::export::Scope,
+        html: bool,
+        folder: Option<std::path::PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let src = self.session.capture_source();
+        let palette = self.palette.clone();
+        let captured = cx.background_spawn(async move { src.capture(scope, &palette) });
+        let ext = if html { "html" } else { "txt" };
+        let label = match &self.environment {
+            Some(env) => format!("{} ({})", self.title, env.to_uppercase()),
+            None => self.title.clone(),
+        };
+        let stamp = jiff::ZonedDateTime::now()
+            .strftime("%Y-%m-%d_%H%M%S")
+            .to_string();
+        let name = format!(
+            "{}_{stamp}.{ext}",
+            myxterm_sessionlog::sanitize_piece(&self.title, myxterm_sessionlog::Os::CURRENT)
+        );
+        let dir = folder
+            .filter(|d| d.is_dir())
+            .or_else(crate::platform::home_dir)
+            .unwrap_or_else(std::env::temp_dir);
+        let rx = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let path = match rx.await {
+                Ok(Ok(Some(p))) => p,
+                Ok(Err(e)) => {
+                    let _ = this.update(cx, |_, cx| {
+                        cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(format!(
+                            "Couldn't open the save dialog: {e}"
+                        ))))
+                    });
+                    return;
+                }
+                // Cancelled: the copy is dropped.
+                _ => return,
+            };
+            let capture = captured.await;
+            let result = cx
+                .background_spawn(async move {
+                    let path = saved_name(path, html);
+                    let title = label.clone();
+                    let n = myxterm_sessionlog::save_atomic(&path, |w| {
+                        if html {
+                            capture.write_html(&title, w)
+                        } else {
+                            capture.write_text(w)
+                        }
+                    });
+                    (n, path, label, capture.alt_screen)
+                })
+                .await;
+            let tell = match result {
+                (Ok(n), path, label, alt) => {
+                    let what = match scope {
+                        myxterm_terminal::export::Scope::Scrollback if alt => {
+                            " (a full-screen program was showing: only its screen was saved)"
+                        }
+                        _ => "",
+                    };
+                    let unit = if html { "rows" } else { "lines" };
+                    crate::session_log::Tell::Info(format!(
+                        "Saved {n} {unit} from {label} to {}{what}.",
+                        path.display()
+                    ))
+                }
+                (Err(e), path, _, _) => crate::session_log::Tell::Warn(format!(
+                    "Couldn't save the output to {}: {e}",
+                    path.display()
+                )),
+            };
+            let _ = this.update(cx, |_, cx| cx.emit(TerminalEvent::Log(tell)));
+        })
+        .detach();
     }
 
     fn clear_scrollback(
@@ -2922,6 +3020,38 @@ fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
     since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
 }
 
+/// The file a save writes: the chosen name with a `.html` / `.txt` (or `.log`) extension. When the extension had to
+/// be added and a file with that new name exists, a number is added instead of replacing it: the save dialog only
+/// confirmed replacing the name it showed.
+pub(crate) fn saved_name(chosen: std::path::PathBuf, html: bool) -> std::path::PathBuf {
+    let ext_ok = chosen
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| {
+            let ok: &[&str] = if html {
+                &["html", "htm"]
+            } else {
+                &["txt", "log"]
+            };
+            ok.iter().any(|x| e.eq_ignore_ascii_case(x))
+        });
+    if ext_ok {
+        return chosen;
+    }
+    let ext = if html { "html" } else { "txt" };
+    let base = chosen
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".into());
+    let mut p = chosen.with_file_name(format!("{base}.{ext}"));
+    let mut n = 1;
+    while std::fs::symlink_metadata(&p).is_ok() && n < 1000 {
+        p = chosen.with_file_name(format!("{base}-{n}.{ext}"));
+        n += 1;
+    }
+    p
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -3191,5 +3321,21 @@ mod tests {
         );
         // macOS uses the ⌘C / ⌘V key bindings instead.
         assert_eq!(clip_chord("c", true, true, false, true), None);
+    }
+
+    /// TERM-014 save output: an added extension never replaces a file the dialog didn't confirm.
+    #[test]
+    fn a_saved_name_gets_its_extension_without_replacing_anything() {
+        let dir = std::env::temp_dir().join(format!("myxterm-saved-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        assert_eq!(saved_name(dir.join("a.txt"), false), dir.join("a.txt"));
+        assert_eq!(saved_name(dir.join("a.LOG"), false), dir.join("a.LOG"));
+        assert_eq!(saved_name(dir.join("a.htm"), true), dir.join("a.htm"));
+        assert_eq!(saved_name(dir.join("a"), true), dir.join("a.html"));
+        std::fs::write(dir.join("b.txt"), b"keep").expect("w");
+        assert_eq!(saved_name(dir.join("b"), false), dir.join("b-1.txt"));
+        assert_eq!(saved_name(dir.join("c.sh"), false), dir.join("c.sh.txt"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

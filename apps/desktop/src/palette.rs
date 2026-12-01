@@ -12,6 +12,8 @@ pub struct Cmd {
     /// Shortcut text for this platform ("" when none).
     pub shortcut: &'static str,
     pub action: fn() -> Box<dyn gpui::Action>,
+    /// Shown in its menu. `false`: palette only (a menu is at its 12-row cap).
+    pub menu: bool,
 }
 
 /// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
@@ -29,6 +31,16 @@ pub fn commands() -> Vec<Cmd> {
                 label: $label,
                 shortcut: $short,
                 action: || Box::new($action),
+                menu: true,
+            }
+        };
+    }
+    // Palette only: same row, not in the menu.
+    macro_rules! p {
+        ($($t:tt)*) => {
+            Cmd {
+                menu: false,
+                ..c!($($t)*)
             }
         };
     }
@@ -146,6 +158,31 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘F", "Ctrl+Shift+F"),
             Find
         ),
+        // TERM-014: save the output on demand, right above Clear scrollback (people save, then clear; R1 Q7).
+        c!(
+            "a-save-out",
+            "Edit",
+            "download",
+            "Save output to file…",
+            "",
+            SaveOutput
+        ),
+        c!(
+            "a-save-html",
+            "Edit",
+            "download",
+            "Save output as HTML…",
+            "",
+            SaveOutputHtml
+        ),
+        p!(
+            "a-save-screen",
+            "Edit",
+            "download",
+            "Save visible screen to file…",
+            "",
+            SaveScreen
+        ),
         c!(
             "a-prev-prompt",
             "Edit",
@@ -195,7 +232,8 @@ pub fn commands() -> Vec<Cmd> {
             OpenPalette
         ),
         // Tab order (the Pane menu is full at 12 rows).
-        c!(
+        // Palette only (Edit is at its 12-row cap): also in the tab menu and on their shortcuts.
+        p!(
             "a-tab-left",
             "Edit",
             "chevron-left",
@@ -203,7 +241,7 @@ pub fn commands() -> Vec<Cmd> {
             crate::tab_menu::MOVE_LEFT_SHORTCUT,
             MoveTabLeft
         ),
-        c!(
+        p!(
             "a-tab-right",
             "Edit",
             "chevron-right",
@@ -1117,6 +1155,28 @@ mod tests {
         }
     }
 
+    /// TERM-014: saving output is in Edit above Clear scrollback; "visible screen" is palette-only (Edit is near its
+    /// cap) and still found by "save" and "screen".
+    #[test]
+    fn save_output_commands_are_in_edit_and_the_palette() {
+        let cmds = commands();
+        let get = |id: &str| cmds.iter().find(|c| c.id == id).expect(id);
+        for id in ["a-save-out", "a-save-html", "a-save-screen"] {
+            assert_eq!(get(id).section, "Edit", "{id}");
+        }
+        assert!(get("a-save-out").menu && get("a-save-html").menu);
+        assert!(!get("a-save-screen").menu, "palette only");
+        let pos = |id: &str| cmds.iter().position(|c| c.id == id).expect(id);
+        assert!(pos("a-save-out") < pos("a-clear"));
+        assert!(fuzzy_score("save", get("a-save-screen").label).is_some());
+        assert!(fuzzy_score("screen", get("a-save-screen").label).is_some());
+        assert!(fuzzy_score("html", get("a-save-html").label).is_some());
+        // Every palette-only command is still reachable: it builds its action like any other.
+        for c in cmds.iter().filter(|c| !c.menu) {
+            let _ = (c.action)();
+        }
+    }
+
     /// TERM-014: Start or stop logging is in the Pane menu (and so in the palette and the macOS menu bar).
     #[test]
     fn logging_is_a_pane_command() {
@@ -1189,7 +1249,7 @@ mod tests {
             "every menu has commands, in menu-bar order"
         );
         for m in MENUS {
-            let n = cmds.iter().filter(|c| c.section == m).count();
+            let n = cmds.iter().filter(|c| c.section == m && c.menu).count();
             assert!(n <= 12, "{m} has {n} rows: menus must not scroll");
         }
         for c in &cmds {
