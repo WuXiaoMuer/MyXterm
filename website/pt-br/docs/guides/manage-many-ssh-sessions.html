@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Como gerenciar centenas de sessões SSH e RDP | MyXterm</title>
+  <meta name="description" content="Nomes, pastas, tags de ambiente, Include no ssh_config, jump hosts, chaves de host e segredos: um inventário SSH e RDP que ainda funciona com 1.000 hosts.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Como gerenciar centenas de sessões SSH e RDP | MyXterm">
+  <meta property="og:description" content="Nomes, pastas, tags de ambiente, Include no ssh_config, jump hosts, chaves de host e segredos: um inventário SSH e RDP que ainda funciona com 1.000 hosts.">
+  <meta property="og:url" content="https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A página Hosts do MyXterm com cartões de hosts marcados como PROD, STG e LAB (dados de demonstração sintéticos).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Como gerenciar centenas de sessões SSH e RDP | MyXterm">
+  <meta name="twitter:description" content="Nomes, pastas, tags de ambiente, Include no ssh_config, jump hosts, chaves de host e segredos: um inventário SSH e RDP que ainda funciona com 1.000 hosts.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://myxterm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://myxterm.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Guias", "item": "https://myxterm.org/pt-br/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "Gerenciar centenas de sessões SSH e RDP", "item": "https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "Como gerenciar centenas de sessões SSH e RDP sem se perder", "description": "Nomes, pastas, tags de ambiente, Include no ssh_config, jump hosts, chaves de host e segredos: um inventário SSH e RDP que ainda funciona com 1.000 hosts.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/pt-br/"}, "mainEntityOfPage": "https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions", "image": "https://myxterm.org/assets/crops/editor-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Como organizar centenas de conexões SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Escolha um inventário como fonte da verdade, nomeie os hosts por site, função, ambiente e número, use pastas para a localização e uma tag para o ambiente, e guarde jump hosts e credenciais como configurações de cada sessão ou pasta."}}, {"@type": "Question", "name": "Devo usar o ~/.ssh/config ou um gerenciador de conexões gráfico?", "acceptedAnswer": {"@type": "Answer", "text": "Use o ~/.ssh/config se todos os seus hosts são SSH e sua equipe revisa mudanças como texto. Use um gerenciador de conexões quando a lista inclui RDP, VNC, serial ou Telnet, ou quando as pessoas precisam de busca, marcação de ambiente e importação. Muitas equipes mantêm o arquivo de config como referência e o importam."}}, {"@type": "Question", "name": "Como conectar através de um jump host?", "acceptedAnswer": {"@type": "Answer", "text": "Use ProxyJump: ssh -J user@bastion user@target na linha de comando, ou uma linha ProxyJump no ~/.ssh/config. Assim seu notebook verifica as duas chaves de host e sua chave privada nunca precisa ser copiada para o bastion."}}, {"@type": "Question", "name": "O que fazer quando o SSH diz que a identificação do host remoto mudou?", "acceptedAnswer": {"@type": "Answer", "text": "Pare e confira a nova impressão digital por outro caminho, por exemplo no console ou com a pessoa que reconstruiu o host. Só então remova a entrada antiga com ssh-keygen -R e conecte de novo."}}, {"@type": "Question", "name": "Onde guardar senhas de SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Não na lista de sessões. Use chaves com um agent sempre que puder e guarde as senhas no chaveiro do sistema operacional ou num gerenciador de senhas, referenciadas pelo nome nas sessões que precisam delas."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "O Google Analytics está ativado neste navegador.", "analytics_off": "Você desativou: o Google Analytics está desligado neste navegador.", "analytics_gpc": "O seu navegador envia o Global Privacy Control, então o Google Analytics está desligado.", "analytics_opt_out": "Desativar a análise", "analytics_opt_in": "Reativar a análise"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/pt-br/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/pt-br/docs/" aria-current="true">Documentação</a></li>
+          <li><a href="/pt-br/articles/">Artigos</a></li>
+          <li><a href="/pt-br/alternatives">Comparação</a></li>
+          <li><a href="/pt-br/faq">Perguntas</a></li>
+          <li><a href="/pt-br/roadmap">Roadmap</a></li>
+          <li><a href="/pt-br/news">Novidades</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/guides/manage-many-ssh-sessions" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/guides/manage-many-ssh-sessions" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/guides/manage-many-ssh-sessions" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/guides/manage-many-ssh-sessions" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/docs/guides/manage-many-ssh-sessions" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/guides/manage-many-ssh-sessions" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/pt-br/download">Baixar</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">A interface do aplicativo e o rastreador de issues no GitHub estão em inglês. As issues são lidas em inglês (em russo também são aceitas).</p>
+      <p class="breadcrumbs"><a href="/pt-br/">Início</a> / <a href="/pt-br/docs/">Documentação</a> / <a href="/pt-br/docs/guides/">Guias</a> / Gerenciar centenas de sessões SSH e RDP</p>
+      <article class="doc guide">
+      <h1>Como gerenciar centenas de sessões SSH e RDP sem se perder</h1>
+      <p class="guide-meta">Por Pavel Stegnii · Publicado em <time datetime="2026-12-01">01/12/2026</time> · <a href="/pt-br/docs/guides/">Todos os guias</a></p>
+      <div class="tldr">
+        <p><strong>Resposta curta.</strong> Tenha uma única fonte da verdade para os seus hosts. Dê nomes que qualquer parte encontre na busca, use pastas para dizer <em>onde</em> um host está e uma tag para dizer <em>a qual ambiente</em> ele pertence, e registre jump hosts como configurações, não como hábitos. Mantenha as senhas fora do inventário e trate uma chave de host alterada como uma placa de pare.</p>
+      </div>
+
+      <p>Ninguém projeta uma lista de sessões com 600 entradas. Ela cresce. Alguns hosts no <code>~/.ssh/config</code>, depois uma pasta de sessões do PuTTY que alguém exportou em 2019, depois os arquivos RDP do lado Windows, depois a exportação do MobaXterm de um colega com metade dos nomes em outro idioma. Cada pedaço fazia sentido quando foi adicionado.</p>
+      <p>Este guia é sobre dar a essa pilha uma forma que ainda funcione com mil hosts, seja qual for a sua ferramenta. Os exemplos usam OpenSSH porque todo mundo tem. As mesmas regras valem em um gerenciador de conexões gráfico.</p>
+
+      <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#truth">Uma fonte da verdade</a></li><li><a href="#names">Nomes</a></li><li><a href="#folders">Pastas e tags</a></li><li><a href="#include">Dividindo o ssh_config</a></li><li><a href="#jump">Jump hosts</a></li><li><a href="#hostkeys">Chaves de host</a></li><li><a href="#secrets">Segredos</a></li><li><a href="#prod">Marcando a produção</a></li><li><a href="#layout">Uma estrutura que aguenta</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
+
+      <h2 id="truth">Escolha uma única fonte da verdade</h2>
+      <p>O pior cenário não é uma lista bagunçada. São duas listas arrumadas que discordam. Alguém move um firewall para um novo endereço de gerência, atualiza a planilha, esquece a config do SSH, e a próxima pessoa conecta no endereço antigo, que a essa altura pertence a outra coisa.</p>
+      <p>Decida qual inventário vale e faça de todo o resto uma cópia dele:</p>
+      <ul>
+        <li><strong>Texto primeiro.</strong> O <code>~/.ssh/config</code> (ou um repositório de fragmentos de config) é a referência; sua ferramenta gráfica importa dele. Bom para equipes só de SSH que já revisam mudanças no git.</li>
+        <li><strong>Gerenciador primeiro.</strong> O gerenciador de conexões é a referência; você exporta dele quando precisa de um arquivo. Melhor quando a lista inclui RDP, VNC, serial e Telnet, que o <code>ssh_config</code> não consegue descrever.</li>
+        <li><strong>Gerado.</strong> Em escala de nuvem, ninguém digita hosts. Um script escreve o inventário a partir da sua CMDB ou da API da nuvem, e as pessoas só acrescentam exceções.</li>
+      </ul>
+      <p>Seja qual for a escolha, registre-a em uma linha no topo do arquivo ou na wiki da equipe. "Os hosts vêm de X; edite lá."</p>
+
+      <h2 id="names">Dê nomes aos hosts que a busca encontre</h2>
+      <p>Passadas algumas centenas de entradas, você para de navegar e começa a digitar. Os nomes devem ser feitos para isso. Um padrão que funciona para a maioria das equipes é <em>site, função, ambiente, número</em>:</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg3-title dg3-desc" viewBox="0 0 720 210" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg3-title">Anatomia de um nome de host</title>
+          <desc id="dg3-desc">O nome ams1-fw-prod-01 dividido em quatro partes: site ams1, função fw, ambiente prod e número 01. Digitar qualquer parte encontra o host.</desc>
+          <text class="dg-big" x="360" y="62" text-anchor="middle" data-i18n="skip">ams1-fw-prod-01</text>
+          <line class="dg-line" x1="209" y1="84" x2="287" y2="84"/>
+          <line class="dg-line" x1="311" y1="84" x2="348" y2="84"/>
+          <line class="dg-prod" x1="373" y1="84" x2="450" y2="84"/>
+          <line class="dg-line" x1="475" y1="84" x2="511" y2="84"/>
+          <text class="dg-head" x="248" y="116" text-anchor="middle">Site</text>
+          <text class="dg-small" x="248" y="138" text-anchor="middle">datacenter ou cidade</text>
+          <text class="dg-head" x="330" y="116" text-anchor="middle">Função</text>
+          <text class="dg-small" x="330" y="160" text-anchor="middle">fw, sw, db, web</text>
+          <text class="dg-prod-text" x="412" y="116" text-anchor="middle">Ambiente</text>
+          <text class="dg-small" x="412" y="138" text-anchor="middle">prod, stg, lab</text>
+          <text class="dg-head" x="493" y="116" text-anchor="middle">Número</text>
+          <text class="dg-small" x="493" y="160" text-anchor="middle">dois dígitos</text>
+          <text class="dg-small" x="360" y="196" text-anchor="middle">Digitar "ams1 fw", "prod-01" ou "fw prod" encontra o host. "new-firewall-2" não encontra nada útil.</text>
+        </svg>
+        <figcaption>Um nome feito de partes que você vai buscar. O ambiente está no nome e em uma tag.</figcaption>
+      </figure>
+      <p>Algumas regras que evitam discussões depois:</p>
+      <ul>
+        <li>Minúsculas, hifens, sem espaços. Sobrevive a qualquer ferramenta, shell e nome de arquivo.</li>
+        <li>Números com dois dígitos (<code>01</code>, não <code>1</code>), para que <code>02</code> fique antes de <code>10</code> na ordenação.</li>
+        <li>Nada de "new", "old", "test2" ou nome de pessoa. Em menos de um ano estão errados.</li>
+        <li>Coloque o nome DNS real ou o endereço no campo de host e o nome amigável no campo de nome. Não faça o nome cumprir os dois papéis.</li>
+        <li>Nunca coloque credenciais ou o nome da conta no nome da sessão. Nomes aparecem em capturas de tela, logs e títulos de janela.</li>
+      </ul>
+
+      <h2 id="folders">Pastas para onde, tags para o quê</h2>
+      <p>Pastas são uma hierarquia única, então dê a elas uma única função. Para a maioria das equipes, é a <em>localização</em>: cliente, depois site, depois talvez zona de rede. O ambiente atravessa tudo isso. Um site tem equipamentos de produção e de lab lado a lado, então faça do ambiente uma tag (PROD, STG, LAB), e não um nível de pasta.</p>
+      <p>Três níveis de pasta é mais que suficiente. Se você precisa de um quarto, os nomes não estão carregando informação suficiente. Use os favoritos e a lista de recentes para os vinte hosts que você usa todo dia, e pare de reorganizar a árvore para mantê-los no topo.</p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Ver a janela completa: cartões de host agrupados por pasta com tags PROD e STG e cadeias de saltos."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Cartões de host em uma pasta DC-East: firewalls e switches com tags PROD, um com tag STG, cada um mostrando seu jump host."></a><figcaption>Pastas por site, ambiente como tag, na página Hosts do MyXterm. Dados de demonstração sintéticos. <span class="view-hint">Ver a janela completa</span></figcaption></figure>
+
+      <h2 id="include">Divida um ssh_config longo com Include</h2>
+      <p>O OpenSSH lê outros arquivos com <code>Include</code> desde a versão 7.3, lançada em 1º de agosto de 2016 <a class="src" href="#s-ssh73">[1]</a>. Caminhos relativos partem de <code>~/.ssh</code>, e globs funcionam <a class="src" href="#s-sshconfig">[2]</a>. Um arquivo por site ou equipe mantém os diffs pequenos:</p>
+      <pre><code># ~/.ssh/config
+Include config.d/*.conf
+
+# Defaults go last: for each option, ssh uses the first value it finds.
+Host *
+    ServerAliveInterval 30
+    IdentitiesOnly yes</code></pre>
+      <pre><code># ~/.ssh/config.d/20-ams1.conf
+Host ams1-*
+    User admin
+    ProxyJump ams1-bastion</code></pre>
+      <p>Dois detalhes pegam muita gente. Coloque o <code>Include</code> no topo, fora de qualquer bloco <code>Host</code>: dentro de um, o arquivo incluído só vale para aquele bloco. E deixe o <code>Host *</code> no final. O OpenSSH usa o <em>primeiro</em> valor que encontra para cada opção, então um curinga no topo vence em silêncio todas as configurações específicas abaixo dele <a class="src" href="#s-sshconfig">[2]</a>. Numere os arquivos (<code>10-bastions.conf</code>, <code>20-ams1.conf</code>) para que a ordem seja uma escolha sua.</p>
+
+      <h2 id="jump">Faça dos jump hosts parte da sessão</h2>
+      <p>Se chegar a um host significa "SSH no bastion primeiro, depois SSH de novo", esse conhecimento vive na memória muscular de alguém. Em vez disso, escreva-o na sessão. O <code>ProxyJump</code> do OpenSSH, também da 7.3, aceita um ou mais jump hosts, separados por vírgulas e visitados em ordem <a class="src" href="#s-sshconfig">[2]</a>:</p>
+      <pre><code>ssh -J ops@ams1-bastion admin@ams1-fw-prod-01</code></pre>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg4-title dg4-desc" viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg4-title">Uma conexão através de um jump host</title>
+          <desc id="dg4-desc">O notebook se conecta ao bastion, e a conexão com o destino passa por dentro dela. A chave de host de cada máquina é verificada separadamente. A chave privada fica no notebook.</desc>
+          <defs><marker id="dg4-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="20" y="40" width="180" height="96" rx="8"/>
+          <text class="dg-head" x="110" y="76" text-anchor="middle">Seu notebook</text>
+          <text class="dg-small" x="110" y="102" text-anchor="middle">as chaves ficam aqui</text>
+          <text class="dg-small" x="110" y="122" text-anchor="middle">(agent ou arquivo de chave)</text>
+          <rect class="dg-box" x="270" y="40" width="180" height="96" rx="8"/>
+          <text class="dg-head" x="360" y="76" text-anchor="middle">Bastion</text>
+          <text class="dg-mono" x="360" y="102" text-anchor="middle" data-i18n="skip">ams1-bastion</text>
+          <text class="dg-mono" x="360" y="122" text-anchor="middle" data-i18n="skip">203.0.113.10</text>
+          <rect class="dg-box" x="520" y="40" width="180" height="96" rx="8"/>
+          <rect class="dg-prod" x="520" y="40" width="180" height="96" rx="8"/>
+          <text class="dg-head" x="610" y="76" text-anchor="middle">Destino</text>
+          <text class="dg-mono" x="610" y="102" text-anchor="middle" data-i18n="skip">ams1-fw-prod-01</text>
+          <text class="dg-prod-text" x="610" y="122" text-anchor="middle">PROD</text>
+          <line class="dg-line" x1="200" y1="76" x2="266" y2="76" marker-end="url(#dg4-ah)"/>
+          <line class="dg-line" x1="450" y1="76" x2="516" y2="76" marker-end="url(#dg4-ah)"/>
+          <path class="dg-dash" d="M110,136 C110,210 610,210 610,140" marker-end="url(#dg4-ah)"/>
+          <text class="dg-ok-text" x="360" y="28" text-anchor="middle">Chave de host 1 verificada</text>
+          <text class="dg-small" x="360" y="176" text-anchor="middle">Sessão SSH interna, de ponta a ponta</text>
+          <text class="dg-small" x="360" y="240" text-anchor="middle">A segunda sessão SSH roda dentro da primeira: a chave de host 2 é verificada pelo seu notebook, não pelo bastion.</text>
+          <text class="dg-ok-text" x="610" y="28" text-anchor="middle">Chave de host 2 verificada</text>
+        </svg>
+        <figcaption>Com ProxyJump, o bastion só repassa bytes. Seu notebook se autentica nas duas máquinas e verifica as duas chaves de host.</figcaption>
+      </figure>
+      <p>Isso é melhor do que entrar por SSH no bastion e digitar <code>ssh</code> de novo, por três motivos. Sua chave privada nunca precisa ficar no bastion. Seu notebook verifica ele mesmo a chave de host do destino. E o nome do destino é resolvido do lado do bastion, então nomes DNS internos funcionam. O agent forwarding (<code>-A</code>) é o jeito antigo de fazer o segundo salto, e ele permite que qualquer um com root no bastion use o seu agent enquanto você está conectado. Use só quando não houver outro jeito.</p>
+
+      <h2 id="hostkeys">Trate uma chave de host alterada como uma placa de pare</h2>
+      <p>Mais cedo ou mais tarde você vai ver isto:</p>
+      <pre><code>@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@</code></pre>
+      <p>O reflexo comum é <code>ssh-keygen -R hostname</code> e reconectar. Na maioria das vezes a causa é banal: a máquina foi reinstalada, ou o endereço foi reaproveitado para uma VM nova. Mas "na maioria das vezes" é justamente o problema. Antes de remover a chave antiga, confira a nova impressão digital por outro caminho: no console, no hypervisor ou com o colega que reconstruiu a máquina. No próprio host, <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> mostra a impressão digital.</p>
+      <p>No OpenSSH, <code>StrictHostKeyChecking accept-new</code> é uma configuração razoável para automação: salva chaves novas e continua recusando chaves alteradas <a class="src" href="#s-sshconfig">[2]</a>. <code>StrictHostKeyChecking no</code> deixa passar uma chave alterada, então mantenha isso longe de qualquer coisa que toque a produção.</p>
+
+      <h2 id="secrets">Mantenha os segredos fora do inventário</h2>
+      <p>O inventário deve ser chato o bastante para ser colado num chamado. Isso significa nenhuma senha nele, de forma alguma. Use chaves com um agent sempre que puder. Onde precisar de senhas, guarde-as no chaveiro do sistema ou num gerenciador de senhas e deixe a sessão apontar para elas.</p>
+      <p>Contas compartilhadas merecem uma credencial nomeada que muitas sessões referenciam, para que a troca de uma senha seja uma edição, não trezentas. O Remote Desktop Connection Manager da Microsoft faz isso há anos com perfis de credencial <a class="src" href="#s-rdcman">[3]</a>; procure a mesma ideia na ferramenta que você usa.</p>
+
+      <h2 id="prod">Marque a produção para não ter como não ver</h2>
+      <p>O erro clássico não tem nada de exótico. Você abre doze abas de manhã e, à tarde, digita um restart naquela que achava ser o staging. Uma aba vermelha ajuda, até você ser daltônico, a captura de tela estar em tons de cinza ou haver seis abas vermelhas.</p>
+      <ul>
+        <li>Coloque o ambiente por escrito onde seus olhos estão: no título da aba, no prompt, no título da janela.</li>
+        <li>Faça colagens na produção pedirem confirmação antes, pelo menos as de várias linhas.</li>
+        <li>Feche as abas de produção quando terminar. Uma aba PROD ociosa é só uma armadilha com cronômetro.</li>
+      </ul>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/editor-dark.png" aria-label="Ver a janela completa: editor de sessão com o ambiente PROD selecionado e uma prévia ao vivo do comando ssh."><img src="/assets/crops/editor-detail.png" width="680" height="700" loading="lazy" decoding="async" alt="Editor de sessão do MyXterm para fw-edge-01: aba SSH, host 192.0.2.1, usuário admin, login com chaves SSH ou agent, ambiente definido como PROD e a prévia do comando ssh na parte de baixo."></a><figcaption>O ambiente é um campo da sessão, e o editor mostra o comando ssh equivalente. Dados de demonstração sintéticos. <span class="view-hint">Ver a janela completa</span></figcaption></figure>
+
+      <h2 id="layout">Uma estrutura que aguenta mil hosts</h2>
+      <div class="table-wrap" role="region" aria-label="Recomendações de estrutura do inventário" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Parte</th><th scope="col">Recomendação</th><th scope="col">Exemplo</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Fonte da verdade</th><td data-label="Recomendação">Um inventário vale; todo o resto é gerado ou importado a partir dele</td><td data-label="Exemplo">"Os hosts vêm da exportação da CMDB; edite lá"</td></tr>
+            <tr><th scope="row">Nomes</th><td data-label="Recomendação">Site, função, ambiente, número; minúsculas e hifens</td><td data-label="Exemplo"><code>fra2-db-stg-03</code></td></tr>
+            <tr><th scope="row">Pastas</th><td data-label="Recomendação">Só localização, no máximo três níveis</td><td data-label="Exemplo">Cliente A / FRA2 / DMZ</td></tr>
+            <tr><th scope="row">Ambiente</th><td data-label="Recomendação">Uma tag mostrada por escrito, não uma pasta</td><td data-label="Exemplo">PROD, STG, LAB</td></tr>
+            <tr><th scope="row">Jump hosts</th><td data-label="Recomendação">Uma configuração da sessão ou da pasta, nunca um segundo salto manual</td><td data-label="Exemplo"><code>ProxyJump ams1-bastion</code></td></tr>
+            <tr><th scope="row">Credenciais</th><td data-label="Recomendação">Chaves e agent primeiro; senhas no chaveiro, referenciadas pelo nome</td><td data-label="Exemplo">"lab-admin" usada por 140 sessões</td></tr>
+            <tr><th scope="row">Chaves de host</th><td data-label="Recomendação">Chave alterada interrompe a conexão; confira a nova impressão digital por outro canal</td><td data-label="Exemplo"><code>StrictHostKeyChecking accept-new</code></td></tr>
+            <tr><th scope="row">Limpeza</th><td data-label="Recomendação">Uma vez por trimestre, apague o que ninguém acessou</td><td data-label="Exemplo">VMs desativadas, faixas antigas de lab</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="myxterm">Como o MyXterm lida com isso</h2>
+      <p data-i18n="fact">O MyXterm é um gerenciador de conexões e terminal grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows. Está em pré-alfa. <strong>Não há release assinado. Builds de prévia não assinados para algumas plataformas, ou compile a partir do código-fonte.</strong> O que existe para as ideias acima:</p>
+      <ul data-i18n="fact">
+        <li>Uma árvore de sessões com pastas, favoritos e tags de ambiente; edição em massa e padrões por pasta ainda não estão prontos <span class="st st-partial">parcial</span> <span class="id">SESS-002</span>.</li>
+        <li>Importação do <code>~/.ssh/config</code> (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>, e de sessões do MobaXterm, PuTTY e SecureCRT <span class="st st-partial">parcial</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>.</li>
+        <li>Cadeias de jump hosts com a chave de host de cada salto verificada <span class="st st-partial">parcial</span> <span class="id">SSH-009</span>; uma chave de host alterada bloqueia a conexão <span class="st st-partial">parcial</span> <span class="id">SSH-008</span>.</li>
+        <li>Credenciais nomeadas compartilhadas por muitas sessões <span class="st st-partial">parcial</span> <span class="id">VAULT-101</span>, guardadas no chaveiro do sistema <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span>.</li>
+        <li>Uma faixa de identidade em cada painel e uma proteção de colagem sempre ativa para PROD <span class="st st-partial">parcial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.</li>
+        <li>Data e resultado da última conexão na árvore, para achar entradas mortas <span class="st st-planned">planejado</span> <span class="id">SESS-112</span>.</li>
+      </ul>
+      <p>Para entender o que é um gerenciador de conexões, veja <a href="/pt-br/articles/what-is-a-connection-manager">O que é um gerenciador de conexões?</a> Equipamentos de rede trazem seus próprios problemas: <a href="/pt-br/docs/guides/network-engineer-ssh-serial-telnet">serial, Telnet e comandos em massa</a>.</p>
+
+      <h2 id="faq">Perguntas frequentes</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-1">
+        <h3 id="faq-manage-1">Como organizar centenas de conexões SSH?</h3>
+        <p>Escolha um inventário como fonte da verdade, nomeie os hosts por site, função, ambiente e número, use pastas para a localização e uma tag para o ambiente, e guarde jump hosts e credenciais como configurações de cada sessão ou pasta.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-2">
+        <h3 id="faq-manage-2">Devo usar o ~/.ssh/config ou um gerenciador de conexões gráfico?</h3>
+        <p>Use o ~/.ssh/config se todos os seus hosts são SSH e sua equipe revisa mudanças como texto. Use um gerenciador de conexões quando a lista inclui RDP, VNC, serial ou Telnet, ou quando as pessoas precisam de busca, marcação de ambiente e importação. Muitas equipes mantêm o arquivo de config como referência e o importam.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-3">
+        <h3 id="faq-manage-3">Como conectar através de um jump host?</h3>
+        <p>Use ProxyJump: ssh -J user@bastion user@target na linha de comando, ou uma linha ProxyJump no ~/.ssh/config. Assim seu notebook verifica as duas chaves de host e sua chave privada nunca precisa ser copiada para o bastion.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-4">
+        <h3 id="faq-manage-4">O que fazer quando o SSH diz que a identificação do host remoto mudou?</h3>
+        <p>Pare e confira a nova impressão digital por outro caminho, por exemplo no console ou com a pessoa que reconstruiu o host. Só então remova a entrada antiga com ssh-keygen -R e conecte de novo.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-5">
+        <h3 id="faq-manage-5">Onde guardar senhas de SSH?</h3>
+        <p>Não na lista de sessões. Use chaves com um agent sempre que puder e guarde as senhas no chaveiro do sistema operacional ou num gerenciador de senhas, referenciadas pelo nome nas sessões que precisam delas.</p>
+      </section>
+      <h2 id="sources">Fontes</h2>
+      <p data-i18n="fact" class="small muted">Tudo consultado em 1º de dezembro de 2026. Os status do MyXterm vêm do <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> no mesmo dia; <q>parcial</q> quer dizer que funciona no aplicativo, mas ainda não atende a todos os critérios de aceitação.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-ssh73">Notas de versão do OpenSSH 7.3 (Include, ProxyJump): <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a></li>
+        <li id="s-sshconfig">OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
+        <li id="s-rdcman">Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a></li>
+      </ol>
+      <p class="updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Grátis e de código aberto para sempre. Sem contas. Sem telemetria.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/pt-br/download">Download</a></li>
+            <li><a href="/pt-br/docs/">Documentação</a></li>
+            <li><a href="/pt-br/alternatives">Comparação</a></li>
+            <li><a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm</a></li>
+            <li><a href="/pt-br/docs/guides/">Guias</a></li>
+            <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
+            <li><a href="/pt-br/faq">Perguntas</a></li>
+            <li><a href="/pt-br/news">Novidades</a></li>
+            <li><a href="/pt-br/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/docs/security">Segurança</a></li>
+            <li><a href="/pt-br/privacy">Privacidade</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositório</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussões</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de segurança</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/docs/guides/manage-many-ssh-sessions" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/guides/manage-many-ssh-sessions" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/guides/manage-many-ssh-sessions" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/guides/manage-many-ssh-sessions" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/guides/manage-many-ssh-sessions" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/docs/guides/manage-many-ssh-sessions" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/guides/manage-many-ssh-sessions" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Esta tradução ainda não foi revisada por um falante nativo. Ajude a melhorá-la no GitHub: <a href="/pt-br/docs/contributing#translations">como ajudar com a tradução</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
+      <p>PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG e Windows Terminal são marcas registradas de seus respectivos donos; o MyXterm não é afiliado, endossado nem patrocinado por nenhum deles. Eles são citados apenas para descrever compatibilidade e diferenças.</p>
+      <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

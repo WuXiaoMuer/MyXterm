@@ -53,7 +53,8 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/es/docs/">Documentación</a></li>
-          <li><a href="/es/mobaxterm-alternative" aria-current="true">Comparativa</a></li>
+          <li><a href="/es/articles/">Artículos</a></li>
+          <li><a href="/es/alternatives" aria-current="true">Comparativa</a></li>
           <li><a href="/es/faq">Preguntas frecuentes</a></li>
           <li><a href="/es/roadmap">Hoja de ruta</a></li>
           <li><a href="/es/news">Noticias</a></li>
@@ -62,7 +63,7 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español ES"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/tabby-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/tabby-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/tabby-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/tabby-alternative" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/tabby-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/tabby-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/es/download">Descargar</a>
-      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/roadmap">Hoja de ruta</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/articles/">Artículos</a><a href="/es/alternatives">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/roadmap">Hoja de ruta</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -87,7 +88,7 @@
             <tr><th scope="row">Estado de publicación</th><td data-label="Tabby">v1.0.238, publicada el 7 de octubre de 2026 <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Prealfa; sin versión firmada</td></tr>
             <tr><th scope="row">SSH</th><td data-label="Tabby">Cliente SSH2 con gestor de conexiones; reenvío X11 y de puertos; hosts de salto automáticos; reenvío del agente, incluido Pageant; scripts de inicio de sesión <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 con cadenas ProxyJump <span class="st st-partial">parcial</span> <span class="id">SSH-009</span>, ssh-agent <span class="st st-partial">parcial</span> <span class="id">SSH-005</span>; motor de reenvío de puertos <span class="st st-partial">parcial</span> <span class="id">TUN-001</span>; reenvío de agente <span class="st st-partial">parcial</span> <span class="id">SSH-017</span>; reenvío X11 <span class="st st-partial">parcial</span> <span class="id">SSH-018</span>; scripts de inicio de sesión <span class="st st-planned">previsto</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">Secretos</th><td data-label="Tabby">Contenedor cifrado integrado para los secretos y la configuración SSH <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Solo el llavero del sistema operativo, sin alternativa en archivo <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span></td></tr>
-            <tr><th scope="row">Archivos</th><td data-label="Tabby">Transferencias Zmodem desde y hacia sesiones SSH <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Panel Files SFTP y Commander de dos paneles sobre la conexión de la pestaña <span class="st st-partial">parcial</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>; ZMODEM <span class="st st-planned">previsto</span> <span class="id">XFER-101</span></td></tr>
+            <tr><th scope="row">Archivos</th><td data-label="Tabby">Transferencias Zmodem desde y hacia sesiones SSH <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Panel Files SFTP y Commander de dos paneles sobre la conexión de la pestaña <span class="st st-partial">parcial</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>; ZMODEM <span class="st st-partial">parcial</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Serie y Telnet</th><td data-label="Tabby">Terminal serie integrado; cliente Telnet <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Serie con perfiles por fabricante y BREAK; Telnet <span class="st st-partial">parcial</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span></td></tr>
             <tr><th scope="row">Extensibilidad</th><td data-label="Tabby">Plugins y temas instalados desde Settings; portable en Windows; también una aplicación web <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Plugins <span class="st st-planned">previsto</span> <span class="id">PLUG-001</span>; temas <span class="st st-in_progress">en curso</span> <span class="id">APP-002</span>; modo portable <span class="st st-implemented">implementado</span> <span class="id">APP-101</span>; sin aplicación web</td></tr>
           </tbody>
@@ -98,7 +99,7 @@
       <ul data-i18n="fact">
         <li><strong>Quiere un terminal de uso general ya publicado</strong> (Tabby está en la v1.0.238). MyXterm está en fase prealfa.</li>
         <li><strong>Vive de plugins y temas.</strong> Tabby tiene un ecosistema de plugins; MyXterm todavía no tiene ninguno.</li>
-        <li><strong>Necesita hoy Zmodem, reenvío de agente o scripts de inicio de sesión.</strong> En MyXterm están previstos.</li>
+        <li data-status-of="AUTO-107=planned"><strong>Necesita hoy scripts de inicio de sesión.</strong> En MyXterm están previstos.</li>
         <li><strong>Quiere una versión para navegador.</strong> Tabby ofrece una aplicación web, también autoalojable; MyXterm es solo para escritorio.</li>
       </ul>
 
@@ -114,7 +115,7 @@
 
       <h2 id="behind">En qué va por detrás MyXterm hoy</h2>
       <ul data-i18n="fact">
-        <li><strong>Lo que Tabby tiene y MyXterm aún no:</strong> complementos, Zmodem, reenvío de agente, scripts de inicio de sesión, modo portátil, una aplicación web.</li>
+        <li><strong>Lo que Tabby tiene y MyXterm aún no:</strong> plugins, scripts de inicio de sesión, una aplicación web.</li>
         <li><strong>Reenvío de puertos:</strong> el motor de túneles está implementado; su pestaña de herramienta, no.</li>
         <li><strong>Temas:</strong> los temas oscuro, claro y del sistema están en curso; no hay galería de temas de la comunidad.</li>
         <li><strong>Madurez:</strong> versiones preliminares sin firmar; Windows comprobado a mano una vez y Linux ninguna; sin auditoría de seguridad de terceros.</li>
@@ -161,7 +162,7 @@
         <li><a href="/es/docs/features">Qué funciona hoy, función por función</a> y el <a href="/es/docs/security">modelo de seguridad</a></li>
         <li><a href="/es/termius-alternative">Alternativa a Termius</a>, otro cliente SSH multiplataforma</li>
       </ul>
-      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -173,9 +174,9 @@
           <ul>
             <li><a href="/es/download">Descargar</a></li>
             <li><a href="/es/docs/">Documentación</a></li>
-            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
-            <li><a href="/es/alternatives">Alternativas</a></li>
-            <li><a href="/es/guides/">Guías</a></li>
+            <li><a href="/es/alternatives">Comparativa</a></li>
+            <li><a href="/es/mobaxterm-alternative">Alternativa a MobaXterm</a></li>
+            <li><a href="/es/docs/guides/">Guías</a></li>
             <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
             <li><a href="/es/faq">Preguntas frecuentes</a></li>
             <li><a href="/es/news">Noticias</a></li>
@@ -207,7 +208,7 @@
       <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
       <p>Tabby es una marca de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
-      <p class="updated footer-updated">Última actualización: <time datetime="2026-11-30">30/11/2026</time></p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </footer>
 </body>

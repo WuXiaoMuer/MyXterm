@@ -787,3 +787,15 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
 .guide-list li { margin: 0; max-width: none; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .guide-list h2 { margin: 0 0 .3em; font-size: 1.2rem; }
 .guide-list p { margin: .3em 0 0; color: var(--text-2); }
+/* Header: seven nav items don't fit one row below about 1080 px in every language (Spanish is the widest), and a
+   wrapped sticky header grows to two or three rows. Below that width the nav moves into the Menu button. */
+@media (max-width: 1079px) {
+  .site-nav { display: none; }
+  .lang-menu { margin-left: auto; }
+  .lang-menu + .header-download { margin-left: 0; }
+  .mobile-menu { display: block; position: relative; }
+  .mobile-menu summary { list-style: none; cursor: pointer; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-weight: 600; }
+  .mobile-menu summary::-webkit-details-marker { display: none; }
+  .mobile-menu nav { position: absolute; right: 0; top: 50px; z-index: 25; min-width: 180px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+  .mobile-menu nav a { display: block; padding: 9px 12px; min-height: 44px; text-decoration: none; color: var(--text); }
+}

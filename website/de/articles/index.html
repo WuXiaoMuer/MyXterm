@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Artikel: Entwicklungsnotizen zu MyXterm</title>
+  <meta name="description" content="Notizen aus der Entwicklung von MyXterm, einem kostenlosen SSH-Client und Verbindungsmanager: aufgespürte Fehler, wie wir testen, Designentscheidungen.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/de/articles/">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Artikel: Entwicklungsnotizen zu MyXterm">
+  <meta property="og:description" content="Notizen aus der Entwicklung von MyXterm, einem kostenlosen SSH-Client und Verbindungsmanager: aufgespürte Fehler, wie wir testen, Designentscheidungen.">
+  <meta property="og:url" content="https://myxterm.org/de/articles/">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Die Seite Hosts in MyXterm: Host-Karten mit den Markierungen PROD, STG und LAB (fiktive Demodaten).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Artikel: Entwicklungsnotizen zu MyXterm">
+  <meta name="twitter:description" content="Notizen aus der Entwicklung von MyXterm, einem kostenlosen SSH-Client und Verbindungsmanager: aufgespürte Fehler, wie wir testen, Designentscheidungen.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Blog", "name": "MyXterm articles", "url": "https://myxterm.org/de/articles/", "description": "Notizen aus der Entwicklung von MyXterm: Fehler, Tests und Designentscheidungen.", "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "blogPost": [{"@type": "BlogPosting", "headline": "„MyXterm.app ist beschädigt“: was macOS wirklich prüft", "url": "https://myxterm.org/de/articles/macos-app-is-damaged", "datePublished": "2026-12-01"}, {"@type": "BlogPosting", "headline": "Warum unser Windows-Build auf einem frischen Windows nicht startete", "url": "https://myxterm.org/de/articles/windows-build-did-not-start", "datePublished": "2026-12-01"}, {"@type": "BlogPosting", "headline": "Was ist ein Verbindungsmanager? SSH-, RDP- und serielle Sessions an einem Ort", "url": "https://myxterm.org/de/articles/what-is-a-connection-manager", "datePublished": "2026-12-01"}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/de/">MyXterm</a>
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <ul>
+          <li><a href="/de/docs/">Doku</a></li>
+          <li><a href="/de/articles/" aria-current="page">Artikel</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
+          <li><a href="/de/faq">FAQ</a></li>
+          <li><a href="/de/roadmap">Roadmap</a></li>
+          <li><a href="/de/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/articles/" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/articles/" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/de/download">Download</a>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
+      <p class="breadcrumbs"><a href="/de/">Start</a> / Artikel</p>
+      <article class="doc guide">
+      <h1>Artikel</h1>
+      <p class="lede">Notizen aus der Entwicklung von MyXterm: Fehler, die wir aufgespürt haben, wie wir testen und warum wir uns so entschieden haben, wie wir es getan haben. Die neuesten zuerst. Release-Neuigkeiten stehen unter <a href="/de/news">News</a>, Schritt-für-Schritt-Anleitungen in den <a href="/de/docs/guides/">Ratgebern</a>.</p>
+      <ul class="guide-list">
+        <li><h2><a href="/de/articles/macos-app-is-damaged">„MyXterm.app ist beschädigt“: was macOS wirklich prüft</a></h2><p class="guide-meta"><time datetime="2026-12-01">01.12.2026</time></p><p>Ein Download, den macOS für beschädigt hielt, obwohl sich kein Byte geändert hatte: nicht versiegelte Bundle-Ressourcen, was Gatekeeper bei einer App in Quarantäne prüft, die Korrektur und warum erst die Notarisierung das Problem wirklich löst.</p></li>
+        <li><h2><a href="/de/articles/windows-build-did-not-start">Warum unser Windows-Build auf einem frischen Windows nicht startete</a></h2><p class="guide-meta"><time datetime="2026-12-01">01.12.2026</time></p><p>Exit-Code 0xC0000135 auf einem frisch installierten Windows Server: wie eine einzige Umgebungsvariable die statische C-Laufzeit aushebelte, warum die CI grün blieb und welche Import-Prüfung wir ergänzt haben.</p></li>
+        <li><h2><a href="/de/articles/what-is-a-connection-manager">Was ist ein Verbindungsmanager? SSH-, RDP- und serielle Sessions an einem Ort</a></h2><p class="guide-meta"><time datetime="2026-12-01">01.12.2026</time></p><p>Der Unterschied zwischen Terminal, Protokoll-Client und Verbindungsmanager; was ein Manager speichern sollte und wohin Geheimnisse gehören; sechs Arten von Werkzeugen; eine Checkliste vor der Wahl.</p></li>
+      </ul>
+      <p>Neue Artikel erscheinen auch im <a href="/articles.xml">Atom-Feed</a>.</p>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-01">01.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Für immer kostenlos und Open Source. Keine Konten. Keine Telemetrie.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Website">
+          <h2 class="footer-h">Website</h2>
+          <ul>
+            <li><a href="/de/download">Download</a></li>
+            <li><a href="/de/docs/">Doku</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
+            <li><a href="/de/docs/guides/">Ratgeber</a></li>
+            <li><a href="/de/articles/">Artikel</a></li>
+            <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
+            <li><a href="/de/faq">FAQ</a></li>
+            <li><a href="/de/news">News</a></li>
+            <li><a href="/de/roadmap">Roadmap</a></li>
+            <li><a href="/de/docs/security">Sicherheit</a></li>
+            <li><a href="/de/privacy">Datenschutz</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Sicherheitsrichtlinie</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Sprache">
+          <h2 class="footer-h">Sprache</h2>
+          <ul><li><a href="/articles/" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/articles/" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Diese Übersetzung hat noch kein Muttersprachler geprüft. Helfen Sie mit, sie auf GitHub zu verbessern: <a href="/de/docs/contributing#translations">So helfen Sie bei der Übersetzung</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
+      <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-01">01.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

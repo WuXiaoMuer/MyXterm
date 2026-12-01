@@ -61,6 +61,7 @@ DRAFTS = pathlib.Path(__file__).resolve().parent / "news"
 OUT = SITE / "news"
 NEWS = SITE / "news.html"
 FEED = SITE / "news.xml"
+ARTICLES_FEED = SITE / "articles.xml"  # Atom feed of the English articles (website/articles/*.html)
 SITEMAP = SITE / "sitemap.xml"
 LLMS = pathlib.Path(__file__).resolve().parent / "llms.py"
 BASE = "https://myxterm.org/"
@@ -655,6 +656,45 @@ def feed_entries(published, all_slugs, localize=None):
     return "\n".join(out)
 
 
+def articles_feed():
+    """Atom feed of the articles: hand-written pages under website/articles/ (i18n templates, so their inline
+    diagrams are translated), read from their Article/BlogPosting JSON-LD. Newest first."""
+    items = []
+    for path in sorted((SITE / "articles").glob("*.html")):
+        if path.name == "index.html":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for block in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', text, re.S):
+            data = json.loads(block)
+            if data.get("@type") in ("Article", "BlogPosting"):
+                items.append(data)
+                break
+        else:
+            raise NewsError(f"{path.relative_to(ROOT)}: no Article or BlogPosting JSON-LD")
+    items.sort(key=lambda d: (d["datePublished"], d.get("dateModified", ""), d["mainEntityOfPage"]), reverse=True)
+    entries = "\n".join(f"""  <entry>
+    <title>{esc(d["headline"])}</title>
+    <id>tag:myxterm.org,{d["datePublished"]}:{d["mainEntityOfPage"].removeprefix(BASE)}</id>
+    <link rel="alternate" type="text/html" href="{d["mainEntityOfPage"]}"/>
+    <published>{d["datePublished"]}T00:00:00Z</published>
+    <updated>{d.get("dateModified", d["datePublished"])}T00:00:00Z</updated>
+    <summary>{esc(d["description"])}</summary>
+  </entry>""" for d in items)
+    updated = max((d.get("dateModified", d["datePublished"]) for d in items), default="2026-12-01")
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>MyXterm articles</title>
+  <subtitle>Engineering notes from building MyXterm: bugs, tests and design decisions.</subtitle>
+  <id>tag:myxterm.org,2026:articles</id>
+  <link rel="self" type="application/atom+xml" href="{BASE}articles.xml"/>
+  <link rel="alternate" type="text/html" href="{BASE}articles/"/>
+  <updated>{updated}T00:00:00Z</updated>
+  <author><name>{AUTHOR}</name></author>
+{entries}
+</feed>
+"""
+
+
 def new_feed(published, all_slugs):
     old = FEED.read_text(encoding="utf-8") if FEED.exists() else ""
     return compose_feed(feed_entries(published, all_slugs), read_feed_blocks(old)["devlog"])
@@ -681,11 +721,11 @@ SITEMAP_PAGES = [
     ("royal-ts-alternative", "royal-ts-alternative.html"),
     ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
     ("tabby-alternative", "tabby-alternative.html"),
+    ("mremoteng-alternative", "mremoteng-alternative.html"),
+    ("remmina-alternative", "remmina-alternative.html"),
+    ("windterm-alternative", "windterm-alternative.html"),
+    ("electerm-alternative", "electerm-alternative.html"),
     ("faq", "faq.html"),
-    ("guides/", "guides/index.html"),
-    ("guides/what-is-a-connection-manager", "guides/what-is-a-connection-manager.html"),
-    ("guides/manage-many-ssh-sessions", "guides/manage-many-ssh-sessions.html"),
-    ("guides/network-engineer-ssh-serial-telnet", "guides/network-engineer-ssh-serial-telnet.html"),
     ("roadmap", "roadmap.html"),
     ("news", "news.html"),
     ("privacy", "privacy.html"),
@@ -696,6 +736,13 @@ SITEMAP_PAGES = [
     ("docs/security", "docs/security.html"),
     ("docs/contributing", "docs/contributing.html"),
     ("docs/changelog", "docs/changelog.html"),
+    ("docs/guides/", "docs/guides/index.html"),
+    ("docs/guides/manage-many-ssh-sessions", "docs/guides/manage-many-ssh-sessions.html"),
+    ("docs/guides/network-engineer-ssh-serial-telnet", "docs/guides/network-engineer-ssh-serial-telnet.html"),
+    ("articles/", "articles/index.html"),
+    ("articles/macos-app-is-damaged", "articles/macos-app-is-damaged.html"),
+    ("articles/windows-build-did-not-start", "articles/windows-build-did-not-start.html"),
+    ("articles/what-is-a-connection-manager", "articles/what-is-a-connection-manager.html"),
 ]
 
 
@@ -793,6 +840,7 @@ def plan(today):
             sitemap_posts += pub
     files[NEWS] = translations.files.get(NEWS, news_page)  # with its language blocks filled in by i18n.py
     files[FEED] = new_feed(published, all_slugs)
+    files[ARTICLES_FEED] = articles_feed()
     files[SITEMAP] = new_sitemap(published, news_page, i18n.sitemap_entries(SITE, translations), sitemap_posts)
     return posts, published, files
 

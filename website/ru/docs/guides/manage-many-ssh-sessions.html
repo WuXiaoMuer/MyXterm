@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Как управлять сотнями SSH- и RDP-сессий | MyXterm</title>
+  <meta name="description" content="Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Как управлять сотнями SSH- и RDP-сессий | MyXterm">
+  <meta property="og:description" content="Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.">
+  <meta property="og:url" content="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Как управлять сотнями SSH- и RDP-сессий | MyXterm">
+  <meta name="twitter:description" content="Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://myxterm.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Руководства", "item": "https://myxterm.org/ru/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "Как управлять сотнями SSH- и RDP-сессий", "item": "https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "Как управлять сотнями SSH- и RDP-сессий и не запутаться", "description": "Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions", "image": "https://myxterm.org/assets/crops/editor-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Как организовать сотни SSH-подключений?", "acceptedAnswer": {"@type": "Answer", "text": "Выберите один список хостов источником истины, называйте хосты по площадке, роли, окружению и номеру, используйте папки для расположения и метку для окружения, а jump-хосты и учётные данные храните как настройки каждой сессии или папки."}}, {"@type": "Question", "name": "Что выбрать: ~/.ssh/config или графический менеджер подключений?", "acceptedAnswer": {"@type": "Answer", "text": "Используйте ~/.ssh/config, если все ваши хосты по SSH и команда проверяет изменения как текст. Используйте менеджер подключений, когда в списке есть RDP, VNC, serial или Telnet или когда людям нужны поиск, пометка окружений и импорт. Многие команды держат файл конфигурации главным и импортируют его."}}, {"@type": "Question", "name": "Как подключиться через jump-хост?", "acceptedAnswer": {"@type": "Answer", "text": "Используйте ProxyJump: ssh -J user@bastion user@target в командной строке или строку ProxyJump в ~/.ssh/config. Тогда ваш ноутбук проверяет оба ключа хоста, а закрытый ключ никогда не нужно копировать на бастион."}}, {"@type": "Question", "name": "Что делать, если SSH сообщает, что идентификация удалённого хоста изменилась?", "acceptedAnswer": {"@type": "Answer", "text": "Остановитесь и проверьте новый отпечаток другим путём, например на консоли или у того, кто пересобирал хост. Только после этого удалите старую запись через ssh-keygen -R и подключитесь снова."}}, {"@type": "Question", "name": "Где хранить пароли SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Не в списке сессий. Где можно, используйте ключи с агентом, а пароли храните в хранилище ключей операционной системы или в менеджере паролей, и пусть сессии, которым они нужны, ссылаются на них по имени."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/" aria-current="true">Документация</a></li>
+          <li><a href="/ru/articles/">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/docs/guides/manage-many-ssh-sessions" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/guides/manage-many-ssh-sessions" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/guides/manage-many-ssh-sessions" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/guides/manage-many-ssh-sessions" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/guides/manage-many-ssh-sessions" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/docs/guides/manage-many-ssh-sessions" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/">Главная</a> / <a href="/ru/docs/">Документация</a> / <a href="/ru/docs/guides/">Руководства</a> / Как управлять сотнями SSH- и RDP-сессий</p>
+      <article class="doc guide">
+      <h1>Как управлять сотнями SSH- и RDP-сессий и не запутаться</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубликовано <time datetime="2026-12-01">01.12.2026</time> · <a href="/ru/docs/guides/">Все руководства</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Держите один источник истины для хостов. Называйте их так, чтобы поиск по любой части имени их находил, используйте папки для того, <em>где</em> находится хост, и метку для того, <em>к какому окружению</em> он относится, а jump-хосты записывайте как настройки, а не держите в привычках. Не храните пароли в списке хостов и считайте изменившийся ключ хоста знаком «стоп».</p>
+      </div>
+
+      <p>Никто не проектирует список сессий на 600 записей. Он разрастается сам. Несколько хостов в <code>~/.ssh/config</code>, потом папка сессий PuTTY, которую кто-то экспортировал в 2019 году, потом RDP-файлы для Windows-части, потом выгрузка MobaXterm от коллеги, где половина имён на другом языке. Каждый кусок имел смысл, когда его добавляли.</p>
+      <p>Это руководство о том, как привести эту кучу в вид, который работает и на тысяче хостов, каким бы инструментом вы ни пользовались. В примерах OpenSSH, потому что он есть у всех. Те же правила действуют и в графическом менеджере подключений.</p>
+
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#truth">Один источник истины</a></li><li><a href="#names">Имена</a></li><li><a href="#folders">Папки и метки</a></li><li><a href="#include">Разбиение ssh_config</a></li><li><a href="#jump">Jump-хосты</a></li><li><a href="#hostkeys">Ключи хостов</a></li><li><a href="#secrets">Секреты</a></li><li><a href="#prod">Пометка продакшена</a></li><li><a href="#layout">Структура, которая выдерживает</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+
+      <h2 id="truth">Выберите один источник истины</h2>
+      <p>Худший вариант&nbsp;— не беспорядочный список. Это два аккуратных списка, которые друг другу противоречат. Кто-то переносит межсетевой экран на новый адрес управления, обновляет таблицу, забывает про SSH-конфиг, и следующий человек подключается к старому адресу, который к тому времени принадлежит чему-то другому.</p>
+      <p>Решите, какой список главный, а всё остальное сделайте его копией:</p>
+      <ul>
+        <li><strong>Сначала текст.</strong> Главный&nbsp;— <code>~/.ssh/config</code> (или репозиторий фрагментов конфигурации); графический инструмент импортирует из него. Подходит командам, которые работают только с SSH и уже проверяют изменения через git.</li>
+        <li><strong>Сначала менеджер.</strong> Главный&nbsp;— менеджер подключений; когда нужен файл, вы экспортируете из него. Лучше, когда в списке есть RDP, VNC, serial и Telnet, которые <code>ssh_config</code> описать не может.</li>
+        <li><strong>Генерация.</strong> В масштабах облака хосты никто не вводит вручную. Скрипт строит список из CMDB или облачного API, а люди только добавляют переопределения.</li>
+      </ul>
+      <p>Что бы вы ни выбрали, запишите это одной строкой в начале файла или в вики команды: «Хосты берутся из X; правьте там».</p>
+
+      <h2 id="names">Называйте хосты так, чтобы их находил поиск</h2>
+      <p>После нескольких сотен записей вы перестаёте листать и начинаете печатать. Имена должны быть рассчитаны на это. Схема, которая подходит большинству команд: <em>площадка, роль, окружение, номер</em>:</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg3-title dg3-desc" viewBox="0 0 720 210" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg3-title">Из чего состоит имя хоста</title>
+          <desc id="dg3-desc">Имя ams1-fw-prod-01, разделённое на четыре части: площадка ams1, роль fw, окружение prod и номер 01. Ввод любой части находит хост.</desc>
+          <text class="dg-big" x="360" y="62" text-anchor="middle" data-i18n="skip">ams1-fw-prod-01</text>
+          <line class="dg-line" x1="209" y1="84" x2="287" y2="84"/>
+          <line class="dg-line" x1="311" y1="84" x2="348" y2="84"/>
+          <line class="dg-prod" x1="373" y1="84" x2="450" y2="84"/>
+          <line class="dg-line" x1="475" y1="84" x2="511" y2="84"/>
+          <text class="dg-head" x="248" y="116" text-anchor="middle">Сайт</text>
+          <text class="dg-small" x="248" y="138" text-anchor="middle">ЦОД или город</text>
+          <text class="dg-head" x="330" y="116" text-anchor="middle">Роль</text>
+          <text class="dg-small" x="330" y="160" text-anchor="middle">fw, sw, db, web</text>
+          <text class="dg-prod-text" x="412" y="116" text-anchor="middle">Окружение</text>
+          <text class="dg-small" x="412" y="138" text-anchor="middle">prod, stg, lab</text>
+          <text class="dg-head" x="493" y="116" text-anchor="middle">Номер</text>
+          <text class="dg-small" x="493" y="160" text-anchor="middle">две цифры</text>
+          <text class="dg-small" x="360" y="196" text-anchor="middle">Ввод «ams1 fw», «prod-01» или «fw prod» находит его. «new-firewall-2» не находит ничего полезного.</text>
+        </svg>
+        <figcaption>Имя из частей, по которым вы будете искать. Окружение есть и в имени, и в метке.</figcaption>
+      </figure>
+      <p>Несколько правил, которые избавят от споров потом:</p>
+      <ul>
+        <li>Строчные буквы, дефисы, без пробелов. Такое имя переживёт любой инструмент, оболочку и файловую систему.</li>
+        <li>Двузначные номера (<code>01</code>, а не <code>1</code>), чтобы <code>02</code> сортировался раньше <code>10</code>.</li>
+        <li>Никаких «new», «old», «test2» или имён людей. Через год они уже неверны.</li>
+        <li>Настоящее DNS-имя или адрес держите в поле хоста, а понятное имя&nbsp;— в поле имени. Не заставляйте имя делать обе работы.</li>
+        <li>Никогда не включайте в имя сессии учётные данные или имя учётной записи. Имена видны на скриншотах, в логах и заголовках окон.</li>
+      </ul>
+
+      <h2 id="folders">Папки для «где», метки для «что»</h2>
+      <p>Папки&nbsp;— это одна иерархия, поэтому дайте им одну задачу. Для большинства команд это <em>расположение</em>: клиент, затем площадка, затем, возможно, сетевая зона. Окружение проходит поперёк всего этого. На одной площадке боевое и лабораторное оборудование стоят рядом, поэтому делайте окружение меткой (PROD, STG, LAB), а не уровнем папок.</p>
+      <p>Трёх уровней папок вполне достаточно. Если нужен четвёртый, значит, имена несут слишком мало информации. Для двадцати хостов, с которыми вы работаете каждый день, используйте избранное и список недавних, а не перекладывайте дерево, чтобы держать их наверху.</p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Открыть окно целиком: карточки хостов, сгруппированные по папкам, с метками PROD и STG и цепочками переходов."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Карточки хостов в папке DC-East: межсетевые экраны и коммутаторы с метками PROD, один с меткой STG, у каждого указан jump-хост."></a><figcaption>Папки по площадкам, окружение меткой: страница Hosts в MyXterm. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+
+      <h2 id="include">Разбейте длинный ssh_config через Include</h2>
+      <p>OpenSSH умеет подключать другие файлы через <code>Include</code> начиная с версии 7.3, вышедшей 1&nbsp;августа 2016&nbsp;г. <a class="src" href="#s-ssh73">[1]</a>. Относительные пути отсчитываются от <code>~/.ssh</code>, шаблоны (glob) работают <a class="src" href="#s-sshconfig">[2]</a>. Файл на площадку или команду делает диффы маленькими:</p>
+      <pre><code># ~/.ssh/config
+Include config.d/*.conf
+
+# Defaults go last: for each option, ssh uses the first value it finds.
+Host *
+    ServerAliveInterval 30
+    IdentitiesOnly yes</code></pre>
+      <pre><code># ~/.ssh/config.d/20-ams1.conf
+Host ams1-*
+    User admin
+    ProxyJump ams1-bastion</code></pre>
+      <p>На двух деталях спотыкаются. Ставьте <code>Include</code> в начало, вне любого блока <code>Host</code>: внутри блока подключённый файл действует только для этого блока. И держите <code>Host *</code> в конце. OpenSSH берёт <em>первое</em> найденное значение каждого параметра, поэтому общий блок наверху молча перекрывает все конкретные настройки ниже <a class="src" href="#s-sshconfig">[2]</a>. Нумеруйте файлы (<code>10-bastions.conf</code>, <code>20-ams1.conf</code>), чтобы порядок был вашим решением.</p>
+
+      <h2 id="jump">Сделайте jump-хосты частью сессии</h2>
+      <p>Если попасть на хост значит «сначала по SSH на бастион, потом ещё раз по SSH», это знание живёт в чьей-то мышечной памяти. Запишите его в сессию. <code>ProxyJump</code> в OpenSSH, тоже из версии 7.3, принимает один или несколько jump-хостов через запятую, которые проходятся по порядку <a class="src" href="#s-sshconfig">[2]</a>:</p>
+      <pre><code>ssh -J ops@ams1-bastion admin@ams1-fw-prod-01</code></pre>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg4-title dg4-desc" viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg4-title">Подключение через jump-хост</title>
+          <desc id="dg4-desc">Ноутбук подключается к бастиону, а подключение к целевому хосту идёт внутри него. Ключ хоста каждой машины проверяется отдельно. Закрытый ключ остаётся на ноутбуке.</desc>
+          <defs><marker id="dg4-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="20" y="40" width="180" height="96" rx="8"/>
+          <text class="dg-head" x="110" y="76" text-anchor="middle">Ваш ноутбук</text>
+          <text class="dg-small" x="110" y="102" text-anchor="middle">ключи только здесь</text>
+          <text class="dg-small" x="110" y="122" text-anchor="middle">(агент или файл ключа)</text>
+          <rect class="dg-box" x="270" y="40" width="180" height="96" rx="8"/>
+          <text class="dg-head" x="360" y="76" text-anchor="middle">Бастион</text>
+          <text class="dg-mono" x="360" y="102" text-anchor="middle" data-i18n="skip">ams1-bastion</text>
+          <text class="dg-mono" x="360" y="122" text-anchor="middle" data-i18n="skip">203.0.113.10</text>
+          <rect class="dg-box" x="520" y="40" width="180" height="96" rx="8"/>
+          <rect class="dg-prod" x="520" y="40" width="180" height="96" rx="8"/>
+          <text class="dg-head" x="610" y="76" text-anchor="middle">Целевой хост</text>
+          <text class="dg-mono" x="610" y="102" text-anchor="middle" data-i18n="skip">ams1-fw-prod-01</text>
+          <text class="dg-prod-text" x="610" y="122" text-anchor="middle">PROD</text>
+          <line class="dg-line" x1="200" y1="76" x2="266" y2="76" marker-end="url(#dg4-ah)"/>
+          <line class="dg-line" x1="450" y1="76" x2="516" y2="76" marker-end="url(#dg4-ah)"/>
+          <path class="dg-dash" d="M110,136 C110,210 610,210 610,140" marker-end="url(#dg4-ah)"/>
+          <text class="dg-ok-text" x="360" y="28" text-anchor="middle">Ключ хоста 1 проверен</text>
+          <text class="dg-small" x="360" y="176" text-anchor="middle">Внутренняя SSH-сессия, сквозная</text>
+          <text class="dg-small" x="360" y="240" text-anchor="middle">Вторая SSH-сессия идёт внутри первой: ключ хоста 2 проверяет ваш ноутбук, а не бастион.</text>
+          <text class="dg-ok-text" x="610" y="28" text-anchor="middle">Ключ хоста 2 проверен</text>
+        </svg>
+        <figcaption>С ProxyJump бастион только пересылает байты. Ваш ноутбук аутентифицируется на обеих машинах и проверяет оба ключа хоста.</figcaption>
+      </figure>
+      <p>Это лучше, чем зайти по SSH на бастион и снова набрать <code>ssh</code>, по трём причинам. Ваш закрытый ключ никогда не должен лежать на бастионе. Ваш ноутбук сам проверяет ключ целевого хоста. А имя целевого хоста разрешается на стороне бастиона, так что внутренние DNS-имена работают. Проброс агента (<code>-A</code>)&nbsp;— более старый способ сделать второй переход, и он позволяет любому, у кого есть root на бастионе, пользоваться вашим агентом, пока вы подключены. Используйте его, только когда без него никак.</p>
+
+      <h2 id="hostkeys">Считайте изменившийся ключ хоста знаком «стоп»</h2>
+      <p>Рано или поздно вы увидите это:</p>
+      <pre><code>@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@</code></pre>
+      <p>Обычный рефлекс&nbsp;— <code>ssh-keygen -R hostname</code> и переподключиться. Чаще всего причина скучная: машину переустановили или адрес отдали новой ВМ. Но «чаще всего»&nbsp;— в этом и проблема. Прежде чем удалять старый ключ, проверьте новый отпечаток другим путём: на консоли, в гипервизоре или у коллеги, который пересобирал машину. На самом хосте его выводит <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>.</p>
+      <p>Для OpenSSH <code>StrictHostKeyChecking accept-new</code>&nbsp;— разумная настройка для автоматизации: новые ключи сохраняются, а изменившиеся по-прежнему отклоняются <a class="src" href="#s-sshconfig">[2]</a>. <code>StrictHostKeyChecking no</code> пропускает изменившийся ключ, так что не допускайте его ни во что, что касается продакшена.</p>
+
+      <h2 id="secrets">Не храните секреты в списке хостов</h2>
+      <p>Список хостов должен быть настолько скучным, чтобы его можно было вставить в заявку. Значит, никаких паролей в нём, ни в каком виде. Где можно, используйте ключи с агентом. Где нужны пароли, храните их в хранилище ключей ОС или менеджере паролей, а сессия пусть на них ссылается.</p>
+      <p>Общим учётным записям нужны именованные учётные данные, на которые ссылается много сессий, чтобы смена пароля была одной правкой, а не тремя сотнями. Remote Desktop Connection Manager от Microsoft делает это годами через профили учётных данных <a class="src" href="#s-rdcman">[3]</a>; ищите ту же идею в своём инструменте.</p>
+
+      <h2 id="prod">Отмечайте продакшен так, чтобы его нельзя было не заметить</h2>
+      <p>Классическая ошибка вовсе не экзотична. Утром вы открываете двенадцать вкладок, а после обеда вводите перезапуск в ту, которую считали staging. Красная вкладка помогает, пока у вас нет нарушения цветовосприятия, скриншот не чёрно-белый и красных вкладок не шесть.</p>
+      <ul>
+        <li>Пишите окружение словами там, куда смотрят глаза: в заголовке вкладки, в приглашении командной строки, в заголовке окна.</li>
+        <li>Пусть вставка в продакшен сначала спрашивает подтверждение, хотя бы для многострочной вставки.</li>
+        <li>Закрывайте вкладки продакшена, когда закончили. Простаивающая вкладка PROD&nbsp;— просто ловушка с таймером.</li>
+      </ul>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/editor-dark.png" aria-label="Открыть окно целиком: редактор сессии с выбранным окружением PROD и живым предпросмотром команды ssh."><img src="/assets/crops/editor-detail.png" width="680" height="700" loading="lazy" decoding="async" alt="Редактор сессии MyXterm для fw-edge-01: вкладка SSH, хост 192.0.2.1, пользователь admin, вход по SSH-ключам или через агент, окружение PROD и предпросмотр команды ssh внизу."></a><figcaption>Окружение&nbsp;— поле сессии, а редактор показывает эквивалентную команду ssh. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+
+      <h2 id="layout">Структура, которая выдерживает тысячу хостов</h2>
+      <div class="table-wrap" role="region" aria-label="Рекомендации по структуре списка хостов" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Часть</th><th scope="col">Рекомендация</th><th scope="col">Пример</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Источник истины</th><td data-label="Рекомендация">Главный список один; всё остальное генерируется или импортируется из него</td><td data-label="Пример">«Хосты берутся из выгрузки CMDB; правьте там»</td></tr>
+            <tr><th scope="row">Имена</th><td data-label="Рекомендация">Площадка, роль, окружение, номер; строчные буквы и дефисы</td><td data-label="Пример"><code>fra2-db-stg-03</code></td></tr>
+            <tr><th scope="row">Папки</th><td data-label="Рекомендация">Только расположение, не больше трёх уровней</td><td data-label="Пример">Клиент A / FRA2 / DMZ</td></tr>
+            <tr><th scope="row">Окружение</th><td data-label="Рекомендация">Метка, показанная словами, а не папка</td><td data-label="Пример">PROD, STG, LAB</td></tr>
+            <tr><th scope="row">Jump-хосты</th><td data-label="Рекомендация">Настройка сессии или папки, никогда не ручной второй переход</td><td data-label="Пример"><code>ProxyJump ams1-bastion</code></td></tr>
+            <tr><th scope="row">Учётные данные</th><td data-label="Рекомендация">Сначала ключи и агент; пароли в хранилище ключей, со ссылкой по имени</td><td data-label="Пример">«lab-admin» используют 140 сессий</td></tr>
+            <tr><th scope="row">Ключи хостов</th><td data-label="Рекомендация">Изменившийся ключ останавливает подключение; новый отпечаток проверяется по другому каналу</td><td data-label="Пример"><code>StrictHostKeyChecking accept-new</code></td></tr>
+            <tr><th scope="row">Чистка</th><td data-label="Рекомендация">Раз в квартал удаляйте то, к чему никто не подключался</td><td data-label="Пример">Списанные ВМ, старые лабораторные диапазоны</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="myxterm">Как с этим справляется MyXterm</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— бесплатный менеджер подключений и терминал с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows. Он в стадии пре-альфа. <strong>Подписанного релиза нет. Неподписанные предварительные сборки для части платформ или сборка из исходного кода.</strong> Что уже есть из описанного выше:</p>
+      <ul data-i18n="fact">
+        <li>Дерево сессий с папками, избранным и метками окружения; массовое редактирование и настройки по умолчанию для папок ещё не готовы <span class="st st-partial">частично</span> <span class="id">SESS-002</span>.</li>
+        <li>Импорт <code>~/.ssh/config</code> (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) <span class="st st-partial">частично</span> <span class="id">SSH-011</span> и сессий MobaXterm, PuTTY и SecureCRT <span class="st st-partial">частично</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>.</li>
+        <li>Цепочки jump-хостов с проверкой ключа хоста на каждом переходе <span class="st st-partial">частично</span> <span class="id">SSH-009</span>; изменившийся ключ хоста&nbsp;— жёсткая остановка <span class="st st-partial">частично</span> <span class="id">SSH-008</span>.</li>
+        <li>Именованные учётные данные, общие для многих сессий <span class="st st-partial">частично</span> <span class="id">VAULT-101</span>, хранятся в хранилище ключей ОС <span class="st st-partial">частично</span> <span class="id">VAULT-001</span>.</li>
+        <li>Полоса идентификации на каждой панели и защита вставки, всегда включённая для PROD <span class="st st-partial">частично</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.</li>
+        <li>Дата и результат последнего подключения в дереве, чтобы находить мёртвые записи <span class="st st-planned">в планах</span> <span class="id">SESS-112</span>.</li>
+      </ul>
+      <p>О том, что такое менеджер подключений вообще, читайте в статье <a href="/ru/articles/what-is-a-connection-manager">Что такое менеджер подключений?</a> У сетевых устройств свои проблемы: <a href="/ru/docs/guides/network-engineer-ssh-serial-telnet">serial, Telnet и массовые команды</a>.</p>
+
+      <h2 id="faq">Вопросы и ответы</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-1">
+        <h3 id="faq-manage-1">Как организовать сотни SSH-подключений?</h3>
+        <p>Выберите один список хостов источником истины, называйте хосты по площадке, роли, окружению и номеру, используйте папки для расположения и метку для окружения, а jump-хосты и учётные данные храните как настройки каждой сессии или папки.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-2">
+        <h3 id="faq-manage-2">Что выбрать: ~/.ssh/config или графический менеджер подключений?</h3>
+        <p>Используйте ~/.ssh/config, если все ваши хосты по SSH и команда проверяет изменения как текст. Используйте менеджер подключений, когда в списке есть RDP, VNC, serial или Telnet или когда людям нужны поиск, пометка окружений и импорт. Многие команды держат файл конфигурации главным и импортируют его.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-3">
+        <h3 id="faq-manage-3">Как подключиться через jump-хост?</h3>
+        <p>Используйте ProxyJump: ssh -J user@bastion user@target в командной строке или строку ProxyJump в ~/.ssh/config. Тогда ваш ноутбук проверяет оба ключа хоста, а закрытый ключ никогда не нужно копировать на бастион.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-4">
+        <h3 id="faq-manage-4">Что делать, если SSH сообщает, что идентификация удалённого хоста изменилась?</h3>
+        <p>Остановитесь и проверьте новый отпечаток другим путём, например на консоли или у того, кто пересобирал хост. Только после этого удалите старую запись через ssh-keygen -R и подключитесь снова.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-5">
+        <h3 id="faq-manage-5">Где хранить пароли SSH?</h3>
+        <p>Не в списке сессий. Где можно, используйте ключи с агентом, а пароли храните в хранилище ключей операционной системы или в менеджере паролей, и пусть сессии, которым они нужны, ссылаются на них по имени.</p>
+      </section>
+      <h2 id="sources">Источники</h2>
+      <p data-i18n="fact" class="small muted">Всё прочитано 1&nbsp;декабря 2026&nbsp;г. Статусы MyXterm взяты из <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> в тот же день; <q>частично</q> значит, что функция работает в приложении, но ещё не соответствует всем критериям приёмки.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-ssh73">Примечания к релизу OpenSSH 7.3 (Include, ProxyJump): <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a></li>
+        <li id="s-sshconfig">OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
+        <li id="s-rdcman">Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a></li>
+      </ol>
+      <p class="updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/docs/guides/manage-many-ssh-sessions" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/guides/manage-many-ssh-sessions" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/docs/guides/manage-many-ssh-sessions" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/guides/manage-many-ssh-sessions" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/guides/manage-many-ssh-sessions" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/guides/manage-many-ssh-sessions" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/docs/guides/manage-many-ssh-sessions" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG и Windows Terminal&nbsp;— товарные знаки их владельцев; MyXterm не связан ни с одним из них, не одобрен и не спонсируется ими. Они названы только для описания совместимости и различий.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

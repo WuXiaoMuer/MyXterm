@@ -53,7 +53,8 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/pt-br/docs/">Documentação</a></li>
-          <li><a href="/pt-br/mobaxterm-alternative" aria-current="true">Comparação</a></li>
+          <li><a href="/pt-br/articles/">Artigos</a></li>
+          <li><a href="/pt-br/alternatives" aria-current="true">Comparação</a></li>
           <li><a href="/pt-br/faq">Perguntas</a></li>
           <li><a href="/pt-br/roadmap">Roadmap</a></li>
           <li><a href="/pt-br/news">Novidades</a></li>
@@ -62,7 +63,7 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/securecrt-alternative" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/securecrt-alternative" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/securecrt-alternative" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/securecrt-alternative" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/securecrt-alternative" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/securecrt-alternative" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -115,7 +116,7 @@
       <ul data-i18n="fact">
         <li><strong>Automação:</strong> ainda sem scripts, macros, barra de botões ou scripts de login.</li>
         <li><strong>Workspaces:</strong> sem snapshots nem layouts salvos; os painéis divididos ainda não mudam de tamanho.</li>
-        <li data-status-of="PROTO-003=planned"><strong>Protocolos:</strong> sem Telnet/TLS, sem SSH-1, sem RDP embutido (o RDP abre no cliente do sistema); transferências ZMODEM e XMODEM estão <span class="st st-planned">planejado</span> <span class="id">XFER-101</span>.</li>
+        <li data-status-of="PROTO-003=planned"><strong>Protocolos:</strong> sem Telnet/TLS, sem SSH-1, sem RDP embutido (o RDP abre no cliente do sistema); transferências ZMODEM: <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>; o XMODEM ainda não está disponível.</li>
         <li><strong>Realce de palavras-chave:</strong> só conjuntos integrados; carregar seu próprio arquivo de regras no app ainda não está pronto.</li>
         <li><strong>Maturidade:</strong> builds de prévia não assinados; Windows verificado manualmente uma vez, Linux ainda não; sem auditoria de segurança de terceiros.</li>
       </ul>
@@ -161,7 +162,7 @@
         <li><a href="/pt-br/docs/features">O que já funciona, recurso por recurso</a> e o <a href="/pt-br/docs/security">modelo de segurança</a></li>
         <li><a href="/pt-br/xshell-alternative">Alternativa ao Xshell</a> e <a href="/pt-br/putty-alternative">alternativa ao PuTTY</a></li>
       </ul>
-      <p data-i18n="fact" class="updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p data-i18n="fact" class="updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -173,9 +174,9 @@
           <ul>
             <li><a href="/pt-br/download">Download</a></li>
             <li><a href="/pt-br/docs/">Documentação</a></li>
-            <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
-            <li><a href="/pt-br/alternatives">Alternativas</a></li>
-            <li><a href="/pt-br/guides/">Guias</a></li>
+            <li><a href="/pt-br/alternatives">Comparação</a></li>
+            <li><a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm</a></li>
+            <li><a href="/pt-br/docs/guides/">Guias</a></li>
             <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
             <li><a href="/pt-br/faq">Perguntas</a></li>
             <li><a href="/pt-br/news">Novidades</a></li>
@@ -207,7 +208,7 @@
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>SecureCRT, SecureFX e VanDyke são marcas registradas de seus respectivos donos; o MyXterm não é afiliado, endossado nem patrocinado por nenhum deles. Eles são citados apenas para descrever compatibilidade e diferenças.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>
   </footer>
 </body>

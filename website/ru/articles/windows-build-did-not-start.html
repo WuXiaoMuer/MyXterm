@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Сборка для Windows не запускалась на чистой ОС | MyXterm</title>
+  <meta name="description" content="Сборка для Windows завершалась с кодом 0xC0000135 на чистом Windows Server: как RUSTFLAGS перекрыл +crt-static, почему CI это пропустил и что мы добавили.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/articles/windows-build-did-not-start">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/windows-build-did-not-start">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Сборка для Windows не запускалась на чистой ОС | MyXterm">
+  <meta property="og:description" content="Сборка для Windows завершалась с кодом 0xC0000135 на чистом Windows Server: как RUSTFLAGS перекрыл +crt-static, почему CI это пропустил и что мы добавили.">
+  <meta property="og:url" content="https://myxterm.org/ru/articles/windows-build-did-not-start">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Сборка для Windows не запускалась на чистой ОС | MyXterm">
+  <meta name="twitter:description" content="Сборка для Windows завершалась с кодом 0xC0000135 на чистом Windows Server: как RUSTFLAGS перекрыл +crt-static, почему CI это пропустил и что мы добавили.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "Сборка для Windows на чистой Windows", "item": "https://myxterm.org/ru/articles/windows-build-did-not-start"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Почему наша сборка для Windows не запускалась на чистой Windows", "description": "Сборка для Windows завершалась с кодом 0xC0000135 на чистом Windows Server: как RUSTFLAGS перекрыл +crt-static, почему CI это пропустил и что мы добавили.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/windows-build-did-not-start", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/articles/" aria-current="true">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/articles/windows-build-did-not-start" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/windows-build-did-not-start" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/windows-build-did-not-start" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/windows-build-did-not-start" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/windows-build-did-not-start" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/articles/windows-build-did-not-start" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/">Главная</a> / <a href="/ru/articles/">Статьи</a> / Сборка для Windows на чистой Windows</p>
+      <article class="doc guide">
+      <h1>Почему наша сборка для Windows не запускалась на чистой Windows</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубликовано <time datetime="2026-12-01">01.12.2026</time> · <a href="/ru/articles/">Все статьи</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Каждая загрузка для Windows, собранная нашим релизным workflow, требовала <code>VCRUNTIME140.dll</code>, поэтому в Windows без распространяемого пакета Visual C++ программа завершалась с кодом 0xC0000135, ничего не успев отрисовать. Наш <code>.cargo/config.toml</code> запрашивает статический C runtime, но релизный workflow задавал <code>RUSTFLAGS</code>, а в этом случае Cargo игнорирует флаги из файла конфигурации. CI этого не заметил, потому что на сборочных машинах распространяемый пакет установлен. Ошибку 30&nbsp;ноября 2026&nbsp;г. поймал лабораторный сервер, на котором его нет.</p>
+      </div>
+
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#symptom">Симптом</a></li><li><a href="#cause">Причина</a></li><li><a href="#ci">Почему CI был зелёным</a></li><li><a href="#fix">Исправление</a></li><li><a href="#after">После исправления</a></li><li><a href="#lessons">Что мы изменили в тестировании</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+
+      <h2 id="symptom">Симптом</h2>
+      <p>30&nbsp;ноября 2026&nbsp;г. мы настроили OpenSSH Server на виртуальной машине Windows Server 2022 (сборка 20348) в лаборатории, чтобы запускать проверки Windows с Mac по SSH. Первым делом мы запустили портативный zip из последней релизной сборки. <code>myxterm.exe --version</code> ничего не вывел и завершился с кодом 0xC0000135. С <code>--self-check</code>&nbsp;— то же самое.</p>
+      <p>0xC0000135&nbsp;— это <code>STATUS_DLL_NOT_FOUND</code>: Windows не смогла загрузить DLL, которую импортирует программа, и программа так и не дошла до первой строки. В таблице импорта <code>myxterm.exe</code> значилась <code>VCRUNTIME140.dll</code>&nbsp;— C runtime от Microsoft, который поставляется с распространяемым пакетом Visual C++. На свежеустановленном Windows Server его нет. В zip, MSI и пакете Store один и тот же exe, так что затронуты были все три.</p>
+      <p class="small muted">PowerShell показывает этот код выхода как <code>-1073741515</code>: те же 32 бита, прочитанные как число со знаком.</p>
+
+      <h2 id="cause">Причина: одна переменная окружения</h2>
+      <p>Программы на Rust, собранные для Windows тулчейном MSVC, компонуют C runtime динамически, если не запросить <code>+crt-static</code> <a class="src" href="#s-rust-crt">[3]</a>. Мы запросили&nbsp;— в <code>.cargo/config.toml</code>:</p>
+      <pre data-i18n="skip"><code>[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]</code></pre>
+      <p>Релизный workflow задаёт <code>RUSTFLAGS: -D warnings</code> для каждого задания, чтобы любое предупреждение проваливало сборку. Cargo берёт дополнительные флаги компилятора только из одного источника. Если задан <code>RUSTFLAGS</code>, то <code>rustflags</code> из файла конфигурации не объединяются с ним, а игнорируются <a class="src" href="#s-cargo-config">[4]</a>. Поэтому наши релизные сборки компилировались только с <code>-D warnings</code> и компоновали C runtime как DLL.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgw-title dgw-desc" viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgw-title">Где потерялся флаг статического C runtime</title>
+          <desc id="dgw-desc">Cargo использует RUSTFLAGS из workflow и игнорирует rustflags в .cargo/config.toml. В итоге exe импортирует VCRUNTIME140.dll. На сборочной машине, где есть распространяемый пакет Visual C++, он запускается, а на чистой Windows&nbsp;— нет.</desc>
+          <defs><marker id="dgw-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="20" y="20" width="320" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="46" data-i18n="skip">.cargo/config.toml</text>
+          <text class="dg-small" x="36" y="70">запрашивает +crt-static: игнорируется</text>
+          <rect class="dg-accent" x="380" y="20" width="320" height="64" rx="8"/>
+          <text class="dg-mono" x="396" y="46" data-i18n="skip">RUSTFLAGS="-D warnings"</text>
+          <text class="dg-small" x="396" y="70">задаётся релизным workflow: используется</text>
+          <line class="dg-line" x1="540" y1="84" x2="400" y2="122" marker-end="url(#dgw-ah)"/>
+          <line class="dg-dash" x1="180" y1="84" x2="320" y2="122"/>
+          <rect class="dg-box" x="200" y="124" width="320" height="56" rx="8"/>
+          <text class="dg-mono" x="216" y="148" data-i18n="skip">myxterm.exe</text>
+          <text class="dg-small" x="216" y="170">импортирует VCRUNTIME140.dll</text>
+          <line class="dg-line" x1="300" y1="180" x2="190" y2="220" marker-end="url(#dgw-ah)"/>
+          <line class="dg-line" x1="420" y1="180" x2="530" y2="220" marker-end="url(#dgw-ah)"/>
+          <rect class="dg-ok" x="20" y="222" width="320" height="60" rx="8"/>
+          <text class="dg-ok-text" x="36" y="248">Сборочная машина: запускается</text>
+          <text class="dg-small" x="36" y="270">распространяемый пакет установлен</text>
+          <rect class="dg-prod" x="380" y="222" width="320" height="60" rx="8"/>
+          <text class="dg-prod-text" x="396" y="248">Чистая Windows: 0xC0000135</text>
+          <text class="dg-small" x="396" y="270">в системе нет VCRUNTIME140.dll</text>
+        </svg>
+        <figcaption>Флаг из файла конфигурации проиграл переменной окружения, и заметить это могла только машина без runtime.</figcaption>
+      </figure>
+      <p>Мы знали об этой ловушке. Двумя днями раньше, 28&nbsp;ноября, первый запуск на том же лабораторном сервере завершился ошибкой <q>VCRUNTIME140.dll was not found</q>. То исправление (коммит <a href="https://github.com/adramelech/MyXterm/commit/ae3070e">ae3070e</a>) добавило флаг в файл конфигурации, в основной workflow CI и в <code>RUSTFLAGS</code> релизного workflow, а также заставило основной CI падать, если exe всё ещё импортирует эту DLL. В тот же день переработка релизного workflow, добавившая пакеты .deb, .rpm, AppImage, .dmg и .msi (коммит <a href="https://github.com/adramelech/MyXterm/commit/503740a">503740a</a>), заменила эту строку <code>RUSTFLAGS</code> на просто <code>-D warnings</code>. Проверки импортов в релизном workflow не было, поэтому ничего не упало.</p>
+
+      <h2 id="ci">Почему CI был зелёным</h2>
+      <p>Релизный workflow всё-таки запускал exe: после сборки он выполнял <code>myxterm.exe --version</code> на Windows-раннере. Это проходило, потому что на хостируемых Windows-раннерах распространяемый пакет Visual C++ установлен. Запуск на машине, где есть все runtime, мало что доказывает для машины, где их нет.</p>
+
+      <h2 id="fix">Исправление</h2>
+      <p>Пул-реквест #48, принятый 30&nbsp;ноября 2026&nbsp;г. <a class="src" href="#s-pr48">[1]</a>, изменил в <code>release-build.yml</code> две вещи:</p>
+      <ul>
+        <li>Релизные сборки для Windows сами добавляют флаг в <code>RUSTFLAGS</code>, рядом с <code>-D warnings</code>.</li>
+        <li>Шаг упаковки падает, если в <code>myxterm.exe</code> или во вспомогательной программе RDP всё ещё упоминается <code>VCRUNTIME140.dll</code>. Запускать exe для этого не нужно, поэтому установленный на раннере runtime не может скрыть проблему.</li>
+      </ul>
+      <pre data-i18n="skip"><code>if [[ "$RUNNER_OS" == Windows ]]; then
+  export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+fi
+...
+for exe in target/release/myxterm.exe target/release/myxterm-rdp-engine.exe; do
+  if [ -f "$exe" ] &amp;&amp; grep -a -i -q 'vcruntime140\.dll' "$exe"; then
+    echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+  fi
+done</code></pre>
+      <p>Искать имя DLL в двоичном файле&nbsp;— грубый способ, но это та же проверка, что уже была в основном CI, ей не нужны дополнительные инструменты на раннере, и она ошибается в правильную сторону: ложная тревога останавливает релиз, а пропуск не проскочит незаметно.</p>
+
+      <h2 id="after">После исправления</h2>
+      <p>Мы запустили сборку из пул-реквеста на том же лабораторном сервере <a class="src" href="#s-lab">[2]</a>:</p>
+      <ul>
+        <li><code>--version</code> завершается с кодом 0.</li>
+        <li><code>--self-check</code> прошёл 7 из 7 проверок в интерактивном сеансе рабочего стола, включая запуск вспомогательной программы RDP, а также сохранение, чтение и удаление тестовой записи в Диспетчере учётных данных.</li>
+        <li>При входе по SSH-ключу проверка Диспетчера учётных данных завершается ошибкой <code>ERROR_NO_SUCH_LOGON_SESSION</code>. При сетевом входе по ключу Windows не даёт хранилища учётных данных, поэтому MyXterm отказывается хранить там секреты и не переключается на файл. Так и задумано, и теперь мы знаем, как это выглядит.</li>
+      </ul>
+
+      <h2 id="lessons">Что мы изменили в тестировании</h2>
+      <ul>
+        <li><strong>Чистая машина&nbsp;— часть тестового окружения.</strong> На лабораторном сервере Windows нет распространяемого пакета Visual C++, и мы сохраняем его таким именно ради этой проверки.</li>
+        <li><strong>Тест для исправления должен быть там, откуда поставляется ошибка.</strong> Исправление от 28&nbsp;ноября добавило проверку импортов только в основной CI. Загрузки собираются релизным workflow, и именно там регрессия проскочила. Теперь проверяют оба workflow.</li>
+        <li><strong>Проверяйте артефакт, а не раннер.</strong> Проверки импортов смотрят на то, что мы поставляем. Запуск на сборочной машине&nbsp;— это smoke-тест, а не доказательство.</li>
+        <li><strong>Для настроек, которые можно переопределить, нужен тест.</strong> Флагу в файле конфигурации, который переменная окружения может молча заменить, нужна проверка результата, а не только комментарий рядом.</li>
+      </ul>
+      <p>Ошибка была в каждой загрузке для Windows из релизного workflow вплоть до исправления. Если вы пробовали одну из них и она не запустилась, в текущих предварительных сборках это исправлено; они есть на <a href="/ru/download-windows">странице загрузки для Windows</a>.</p>
+
+      <h2 id="sources">Источники</h2>
+      <p data-i18n="fact" class="small muted">Прочитано 1&nbsp;декабря 2026&nbsp;г. Пул-реквесты, коммиты и журнал лабораторных проверок находятся в репозитории MyXterm.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pr48">Пул-реквест #48, <q>Windows release builds need no Visual C++ runtime again</q>: <a href="https://github.com/adramelech/MyXterm/pull/48">github.com/adramelech/MyXterm/pull/48</a>, коммит <a href="https://github.com/adramelech/MyXterm/commit/c3cc388">c3cc388</a></li>
+        <li id="s-lab">Журнал лабораторных проверок от 30&nbsp;ноября 2026&nbsp;г., раздел 1: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">docs/testing/LAB_2026-11-30.md</a></li>
+        <li id="s-rust-crt">The Rust Reference, статический и динамический C runtime: <a href="https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes">doc.rust-lang.org/reference/linkage.html</a></li>
+        <li id="s-cargo-config">The Cargo Book, конфигурация, <code>build.rustflags</code>: <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags">doc.rust-lang.org/cargo/reference/config.html</a></li>
+      </ol>
+      <p class="updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/articles/">Статьи</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/articles/windows-build-did-not-start" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/windows-build-did-not-start" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/windows-build-did-not-start" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/windows-build-did-not-start" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/windows-build-did-not-start" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/windows-build-did-not-start" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/articles/windows-build-did-not-start" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>Microsoft, Windows, Windows Server, Visual C++ и PowerShell&nbsp;— товарные знаки Microsoft Corporation. Rust и Cargo&nbsp;— товарные знаки Rust Foundation.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
