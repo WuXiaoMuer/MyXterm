@@ -578,6 +578,22 @@ impl TerminalView {
         self.log.as_ref().map(|l| &l.state)
     }
 
+    /// The user ended this pane's session (tab menu Disconnect): the process or connection is closed, the screen
+    /// stays, and the reconnect bar shows "disconnected by you". Never reconnects by itself.
+    pub fn disconnect(&mut self, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.shut_down();
+        self.auth = None;
+        self._auth_events = None;
+        self.exited = true;
+        self.link.disconnected_by_user();
+        cx.emit(TerminalEvent::Exited);
+        cx.emit(TerminalEvent::Attention);
+        cx.notify();
+    }
+
     /// The reconnect couldn't be started: the bar shows why and offers it again.
     pub fn reconnect_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.link.failed(error);
@@ -795,7 +811,9 @@ impl TerminalView {
         if self.exited {
             // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
             if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
-                let p = self.link.key(&k.key.to_ascii_lowercase());
+                let p = self
+                    .link
+                    .key_with(&k.key.to_ascii_lowercase(), k.modifiers.shift);
                 // The same keystroke may also arrive as committed text (macOS text input): count it once, or a
                 // PROD pane would arm and confirm on a single press. Only a key the bar used counts.
                 self.bar_key_taken = !matches!(p, crate::reconnect::Press::Ignored);
@@ -1456,6 +1474,7 @@ impl TerminalView {
         let (state, state_col) = match link.phase() {
             Phase::Failed => ("RECONNECT FAILED", color::ERROR),
             Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
+            _ if link.is_by_user() => ("DISCONNECTED", color::TEXT_SECONDARY),
             _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
             _ => ("EXITED", color::WARN),
         };
@@ -1471,6 +1490,10 @@ impl TerminalView {
             ),
             _ => match (link.error(), link.reason()) {
                 (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
+                (None, _) if link.is_by_user() => (
+                    crate::reconnect::BY_USER_BAR.to_string(),
+                    color::TEXT_SECONDARY,
+                ),
                 (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
                 (None, None) if self.identity.is_stream() => {
                     ("The connection closed.".to_string(), color::TEXT_SECONDARY)
@@ -1925,7 +1948,8 @@ impl EntityInputHandler for TerminalView {
             if !std::mem::take(&mut self.bar_key_taken) {
                 let t = text.trim();
                 if t.chars().count() == 1 {
-                    let p = self.link.key(&t.to_ascii_lowercase());
+                    let lower = t.to_ascii_lowercase();
+                    let p = self.link.key_with(&lower, lower != t);
                     self.apply_press(p, cx);
                 }
             }
