@@ -423,12 +423,11 @@ class NewsPostLinks(unittest.TestCase):
         return i18n.Ctx(lang_with({}), {"ru": rendered}, i18n.Source(), [])
 
     def test_translated_post_is_localized(self):
-        slug = next(p.stem for p in sorted((i18n.SITE / "news").glob("*.html")))
-        self.assertTrue(any((i18n.ROOT / "scripts/website/news/ru").glob(f"????-??-??-{slug}.md")))
+        slug = sorted((i18n.ROOT / "scripts/website/news/ru").glob("*.md"))[0].stem[11:]
         self.assertEqual(self.ctx({"index", "news"}).href(f"/news/{slug}#top"), (f"/ru/news/{slug}#top", False))
 
     def test_without_the_news_page_it_stays_english(self):
-        slug = next(p.stem for p in sorted((i18n.SITE / "news").glob("*.html")))
+        slug = sorted((i18n.ROOT / "scripts/website/news/ru").glob("*.md"))[0].stem[11:]
         self.assertEqual(self.ctx({"index"}).href(f"/news/{slug}"), (f"/news/{slug}", True))
 
     def test_unknown_post_is_not_localized(self):

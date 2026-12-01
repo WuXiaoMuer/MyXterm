@@ -207,7 +207,7 @@ For desktop work, yes: MyXterm is an SSH client and connection manager with SFTP
 
 Pavel Stegnii develops MyXterm. No human or third-party security audit has been done yet. Contributions are welcome under a DCO sign-off; questions and ideas go to [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
 
-Background reading: [guides to connection managers, SSH sessions and serial consoles](https://myxterm.org/guides/).
+Background reading: [guides to connection managers, SSH sessions and serial consoles](https://myxterm.org/docs/guides/).
 
 [Download](https://myxterm.org/download) · [MyXterm vs MobaXterm](https://myxterm.org/mobaxterm-alternative) · [Security model](https://myxterm.org/docs/security)
 
@@ -611,7 +611,7 @@ Sources 1 to 14 read on 28 November 2026, 15 to 19 on 1 December 2026, except wh
 
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux)
-- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager), [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions), and [serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet)
+- The article [what a connection manager is](https://myxterm.org/articles/what-is-a-connection-manager), and the guides [managing hundreds of SSH and RDP sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions) and [serial and Telnet for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
 
 ## PuTTY alternative: A PuTTY alternative with tabs, for Mac, Linux and Windows
@@ -1318,7 +1318,7 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 - [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
-- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions)
+- The article [what a connection manager is](https://myxterm.org/articles/what-is-a-connection-manager), and the guide [managing hundreds of SSH and RDP sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions)
 - [Remote Desktop Manager alternative](https://myxterm.org/remote-desktop-manager-alternative) and [Royal TS alternative](https://myxterm.org/royal-ts-alternative), two other multi-protocol managers
 
 ## Remmina alternative: A Remmina alternative for SSH work, on Linux, Mac and Windows
@@ -1405,7 +1405,7 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 - [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
-- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and [serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet)
+- The article [what a connection manager is](https://myxterm.org/articles/what-is-a-connection-manager), and the guide [serial and Telnet for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet)
 - [mRemoteNG alternative](https://myxterm.org/mremoteng-alternative), a Windows manager for RDP and SSH
 
 ## WindTerm alternative: A WindTerm alternative that is fully open source
@@ -1491,7 +1491,7 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 - [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
-- Guides: [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions) and [serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet)
+- Guides: [managing hundreds of SSH and RDP sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions) and [serial and Telnet for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet)
 - [Tabby alternative](https://myxterm.org/tabby-alternative) and [electerm alternative](https://myxterm.org/electerm-alternative), two other free cross-platform clients
 
 ## electerm alternative: An electerm alternative: a native, open-source SSH client
@@ -1578,7 +1578,7 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 - [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
-- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions)
+- The article [what a connection manager is](https://myxterm.org/articles/what-is-a-connection-manager), and the guide [managing hundreds of SSH and RDP sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions)
 - [Tabby alternative](https://myxterm.org/tabby-alternative), another Electron-based SSH client, and the [WindTerm alternative](https://myxterm.org/windterm-alternative)
 
 ## Download and build: Download MyXterm for Windows, macOS and Linux
@@ -2167,118 +2167,11 @@ On a machine with little memory, limit parallel jobs: `CARGO_BUILD_JOBS=2 ./scri
 
 Some integration tests (for example `crates/files/tests/lab.rs`) run only when you point them at your own test host through an environment variable such as `MYXTERM_LAB_SFTP`. They are skipped by default. Never commit real host names or addresses.
 
-## What is a connection manager? SSH, RDP and serial in one place: What is a connection manager? SSH, RDP and serial sessions in one place
-
-URL: https://myxterm.org/guides/what-is-a-connection-manager · Last updated: 2026-12-01
-
-By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/guides/)
-
-**Short answer.** A connection manager is a desktop app that keeps the list of machines you work on (servers, switches, firewalls, Windows hosts) and opens any of them with the right protocol, address, user, jump host and credential. A terminal emulator draws text, and an SSH or RDP client makes one connection. The connection manager is the address book and launcher above both.
-
-Most people don't go looking for a connection manager. They end up needing one. The first ten servers fit in your head. At forty you have a text file of IP addresses. At four hundred you have a `~/.ssh/config` nobody else understands, a PuTTY session list on one laptop, an RDP file on the desktop of another, and a spreadsheet that was correct in March.
-
-This guide explains what a connection manager is, what it should and shouldn't store, the kinds of tools that use the name, and what to check before you trust one with a few thousand hosts.
-
-### Terminal, client, manager: three layers that get mixed up
-
-The words get used interchangeably, and product pages don't help. It's easier to think of three layers.
-
-- **The view.** A terminal emulator turns bytes into characters on a grid: Terminal on macOS, Windows Terminal, GNOME Terminal. For RDP and VNC the equivalent is a remote desktop viewer that shows pixels.
-- **The protocol client.** The part that speaks SSH, RDP, VNC, Telnet or a serial line. OpenSSH's `ssh` is one. It makes one connection, verifies one host key, and exits when you log out.
-- **The connection manager.** The inventory: names, folders, environments, jump hosts, which key or password goes where. It starts the right client with the right settings when you double-click *ams1-fw-prod-01*.
-
-Plenty of products bundle all three, which is why the terms blur. That's fine. What matters is that you know which layer a feature belongs to. "Supports 5,000 hosts" is a manager claim. "Renders `htop` without flicker" is a terminal claim. "Survives a VPN drop" is mostly a client claim.
-
-### What a connection manager should store, and what it shouldn't
-
-A saved session is a small record: a display name, a host and port, a protocol, a user, the jump host chain, an environment tag, a folder, a few options and maybe a note. None of that is secret. You want to back it up, sync it between machines, diff it in git and hand it to a new colleague.
-
-Passwords, key passphrases and OTP seeds are different. Session files get copied into backups, synced to cloud drives and attached to support tickets, so a secret written into one travels with it. The safer design keeps a *reference* in the session ("use credential 7f3a") and the value in a store built for secrets: the macOS Keychain, Windows Credential Manager, the Secret Service on Linux, or a password manager.
-
-Tools differ a lot here, so it's worth checking. PuTTY simply doesn't save passwords; its FAQ answers "No, it doesn't" [1]. Microsoft's Remote Desktop Connection Manager encrypts stored passwords with the logged-on user's Windows credentials or an X.509 certificate, and its credential profiles let one password change apply to many servers [2]. Other tools keep an encrypted file under a master password. Each choice is defensible. A plaintext password in an INI file isn't.
-
-The other thing a good manager stores is host-key knowledge. SSH's protection against a man-in-the-middle is the host key you accepted the first time. OpenSSH keeps those in `known_hosts` and, with its default `StrictHostKeyChecking ask`, refuses to connect when a key has changed [3]. A manager that offers "connect anyway" on a changed key has quietly turned that protection off.
-
-### Kinds of tools that call themselves connection managers
-
-Search for "connection manager" and you'll get six different kinds of product. They aren't competing for the same job.
-
-| Kind | Examples | Good at, and what it gives up |
-|---|---|---|
-| OpenSSH and a config file | `ssh` with `~/.ssh/config`, on macOS, Linux and Windows | Scriptable, plain text, works over any SSH session. No RDP, no folders beyond what you build with `Include`, no visual cue for production. |
-| Terminal with saved profiles | Windows Terminal profiles, iTerm2 profiles | A fast, good terminal. Profiles are a list, not an inventory: fine for twenty hosts, awkward for two thousand. |
-| SSH-focused clients | PuTTY, Termius, Tabby, SecureCRT | Sessions, keys and SFTP, often serial too. Remote desktop is missing or handed to another app. Compared one by one on our [alternatives page](https://myxterm.org/alternatives). |
-| RDP managers | Remote Desktop Connection Manager | Groups of Windows servers, thumbnails, inherited credentials. Windows only, RDP only [2]. |
-| Multi-protocol workstations | MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm | SSH, RDP, VNC, Telnet and more in one tree. mRemoteNG, for example, lists RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin and raw sockets, on Windows [4]. Heavier, and licences and platforms vary a lot. |
-| Access gateways | Bastion and privileged-access services run by your company | Central policy, recording and approval. They run on servers, not on your laptop; you still need a client, and often a manager, in front of them. |
-
-Two things stand out. First, most people use two of these at once, typically OpenSSH plus one GUI tool, and the pain starts when the two inventories drift apart. Second, the access gateway isn't a replacement for a desktop manager. It decides *whether* you may reach a host. The manager decides how quickly and safely you get to the right one.
-
-### A checklist before you pick one
-
-Feature lists all look alike. These questions are the ones that matter six months in, when the inventory is big and you're tired.
-
-| Question | Why it matters | How to test it in ten minutes |
-|---|---|---|
-| Can it import what you have, and export it back? | An inventory you can't get out is a lock-in, and moving later costs a weekend. | Import your `~/.ssh/config` or PuTTY sessions; check the jump hosts came through. Look for an export. |
-| Where do passwords go? | Session files get backed up, synced and shared. | Save a test password, then search the app's data folder for it. |
-| What happens on a changed host key? | It's the one warning that protects you from the wrong host. | Edit a `known_hosts` line for a lab host and connect. You want a stop, not a dialog with "Continue". |
-| Is production marked in words? | Colour alone fails in screenshots, for colour-blind people and at 2 am. | Open a PROD and a lab session side by side. Can you tell which is which from the tab alone? |
-| Do jump hosts chain? | Two hops (VPN host, then bastion) are common in real networks. | Build a two-hop session; check each hop asks for its own host key. |
-| Does file transfer reuse the connection? | A second connection means a second MFA prompt, and it can end up on another host. | Open SFTP from an SSH tab on an MFA host. Count the prompts. |
-| Is search fast at your size? | At a thousand hosts you stop browsing folders and start typing. | Import a big list and type part of a name. It should answer as you type. |
-| Does it run where you work, without an account? | Mixed teams use macOS, Windows and Linux; some networks have no internet. | Install it offline on each system you use. |
-
-If you do network work, add serial consoles, Telnet and running one command on many devices to the list. That's a different set of needs, covered in [SSH, serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet). If your problem is mostly size, read [how to manage hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions).
-
-### Where MyXterm fits
-
-MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. **No signed release. Unsigned preview builds for some platforms, or build from source.**
-
-- Saved sessions in a tree with folders, favourites and environment tags, built for 10,000+ entries [partial] `SESS-001` `SESS-002`.
-- Passwords in the OS keychain, never in the session file [partial] `VAULT-001`.
-- A changed host key is a hard stop [partial] `SSH-008`; jump host chains [partial] `SSH-009`.
-- Imports from `~/.ssh/config`, MobaXterm, PuTTY and SecureCRT [partial] `SSH-011` `SESS-005` `SESS-006` `SESS-008`; export and backup [planned] `SESS-007`.
-- RDP and VNC sessions open in the system client [partial] `SESS-111`; embedded RDP and VNC [planned] `PROTO-003` `PROTO-004`.
-
-If you need a mature, released tool today, MyXterm isn't it yet. The [Compare page](https://myxterm.org/alternatives) sets it beside the tools above, with a page for each, such as [mRemoteNG](https://myxterm.org/mremoteng-alternative), [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative) and [Tabby](https://myxterm.org/tabby-alternative).
-
-### FAQ
-
-#### Is a connection manager the same as an SSH client?
-
-No. An SSH client makes one connection and checks one host key. A connection manager keeps the list of hosts and their settings (user, port, jump hosts, credentials) and starts the right client for each. Many apps do both, which is why the terms get mixed up.
-
-#### Do I need a connection manager if I already use ~/.ssh/config?
-
-Not for a few dozen SSH hosts. A config file is enough until you also need RDP, VNC, serial or Telnet, want production marked in the interface, or share the inventory with people who don't live in a shell.
-
-#### Is it safe to store passwords in a connection manager?
-
-It depends on where it puts them. Look for passwords kept in the operating system keychain or an encrypted store, with only a reference in the session file. A password in a plain configuration file travels with every backup and copy of that file.
-
-#### What is the difference between a connection manager and a bastion host?
-
-A bastion host is a server that decides whether you may reach the machines behind it. A connection manager is an app on your computer that remembers how to get there. Most teams with a bastion still use a client-side manager to reach it.
-
-#### Is there a free, open-source connection manager for Mac, Windows and Linux?
-
-Yes. MyXterm is free and open source (Apache-2.0) and runs on all three, but it is pre-alpha with no signed release yet. Our alternatives page compares it with other tools.
-
-### Sources
-
-All read on 1 December 2026. Vendors change their pages; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
-
-1. PuTTY FAQ A.2.8, remembering passwords: [the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html](https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember)
-2. Remote Desktop Connection Manager, Microsoft Sysinternals: [learn.microsoft.com/en-us/sysinternals/downloads/rdcman](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman)
-3. OpenSSH `ssh_config(5)`: [man.openbsd.org/ssh_config](https://man.openbsd.org/ssh_config)
-4. mRemoteNG repository and README: [github.com/mRemoteNG/mRemoteNG](https://github.com/mRemoteNG/mRemoteNG)
-
 ## How to manage hundreds of SSH and RDP sessions without losing track
 
-URL: https://myxterm.org/guides/manage-many-ssh-sessions · Last updated: 2026-12-01
+URL: https://myxterm.org/docs/guides/manage-many-ssh-sessions · Last updated: 2026-12-01
 
-By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/guides/)
+By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/docs/guides/)
 
 **Short answer.** Keep one source of truth for your hosts. Name them so a search for any part finds them, use folders for *where* a host is and a tag for *which environment* it belongs to, and write jump hosts down as settings rather than habits. Keep passwords out of the inventory, and treat a changed host key as a stop sign.
 
@@ -2401,7 +2294,7 @@ MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for 
 - An identity strip on every pane and a paste guard that is always on for PROD [partial] `TERM-017` `TERM-009`.
 - Last-connected date and result in the tree, to find dead entries [planned] `SESS-112`.
 
-For what a connection manager is in the first place, see [What is a connection manager?](https://myxterm.org/guides/what-is-a-connection-manager) Network devices bring their own problems: [serial, Telnet and bulk commands](https://myxterm.org/guides/network-engineer-ssh-serial-telnet).
+For what a connection manager is in the first place, see [What is a connection manager?](https://myxterm.org/articles/what-is-a-connection-manager) Network devices bring their own problems: [serial, Telnet and bulk commands](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet).
 
 ### FAQ
 
@@ -2435,9 +2328,9 @@ All read on 1 December 2026. MyXterm statuses are from [features.toml](https://g
 
 ## SSH, serial and Telnet for network engineers: a working setup
 
-URL: https://myxterm.org/guides/network-engineer-ssh-serial-telnet · Last updated: 2026-12-01
+URL: https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet · Last updated: 2026-12-01
 
-By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/guides/)
+By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/docs/guides/)
 
 **Short answer.** Network gear needs more from a terminal than servers do: a serial console with a real BREAK, Telnet for console servers and old boxes, legacy SSH algorithms switched on per device (never globally), a way to run one command on many devices that starts with a single canary, session logs that are on before you need them, and SCP when the device refuses SFTP.
 
@@ -2535,7 +2428,7 @@ MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for 
 | Login steps | Send the pager command after login | Login scripts [planned] `AUTO-107` |
 | GUI tools | X11 forwarding, untrusted by default | X11 forwarding [partial] `SSH-018` |
 
-If you're still choosing a tool, start with [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and how to [organise a large inventory](https://myxterm.org/guides/manage-many-ssh-sessions). The [SecureCRT alternative](https://myxterm.org/securecrt-alternative) page compares MyXterm with the tool many network teams use today.
+If you're still choosing a tool, start with [what a connection manager is](https://myxterm.org/articles/what-is-a-connection-manager) and how to [organise a large inventory](https://myxterm.org/docs/guides/manage-many-ssh-sessions). The [SecureCRT alternative](https://myxterm.org/securecrt-alternative) page compares MyXterm with the tool many network teams use today.
 
 ### FAQ
 
@@ -2569,6 +2462,254 @@ All read on 1 December 2026. MyXterm statuses are from [features.toml](https://g
 4. Junos `commit` command reference (confirmed commit): [juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html](https://www.juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html)
 5. Ansible, Controlling playbook execution (serial batches): [docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html)
 6. OpenSSH 9.0 release notes (scp uses SFTP): [openssh.org/txt/release-9.0](https://www.openssh.org/txt/release-9.0)
+
+## "MyXterm.app is damaged": what macOS actually checks
+
+URL: https://myxterm.org/articles/macos-app-is-damaged · Last updated: 2026-12-01
+
+By Pavel Stegnii · Published 2026-12-01 · [All articles](https://myxterm.org/articles/)
+
+**Short version.** Nothing in the download was damaged. Our app bundle carried only the signature the linker puts on the executable, and the bundle's resources were never sealed. `codesign` calls that an invalid signature, and for a file downloaded from the internet macOS words it as “damaged”, with no way to open it anyway. Pull request #54 signs the bundle properly (ad hoc) and fails the build if the signature doesn't verify. The real fix is a Developer ID signature and notarization, which needs a paid Apple developer account we don't have yet.
+
+### The symptom
+
+On 30 November 2026 the macOS preview, downloaded from this site onto a second Mac, didn't open. macOS said:
+
+> "MyXterm.app" is damaged and can't be opened. You should move it to the Trash.
+
+There was no Open Anyway button, and none in Privacy & Security either. On the Mac it was built on, the same app opened fine. That difference is the first clue: the Mac that built it never saw it as a download.
+
+### What a bundle signature covers
+
+A macOS app is a folder. The executable sits in `Contents/MacOS`, next to `Info.plist`, resources and, in our case, a helper program for RDP. A signed bundle also has `Contents/_CodeSignature/CodeResources`: a list of every other file with its hash, sealed by the signature.
+
+On Apple silicon the linker signs every executable it writes with an ad hoc signature, because arm64 code must be signed to run at all [3]. Our build script copied that executable into the bundle and stopped there. The executable's signature said the bundle around it should have sealed resources; the bundle had none.
+
+`codesign` reports it plainly. This is what it said about the bundle from the CI build [1]:
+
+```
+$ codesign --verify --deep --strict --verbose=2 MyXterm.app
+MyXterm.app: code has no resources but signature indicates they must be present
+```
+
+### What macOS checks on first open
+
+A browser marks every file it downloads with the `com.apple.quarantine` extended attribute. The first time you open a quarantined app, Gatekeeper checks its signature and whether Apple has notarized it [4]. Apps built on your own Mac never get that attribute, which is why the app opened on the build Mac.
+
+For an app that is intact but not notarized, Gatekeeper says it can't verify the developer, and Privacy & Security offers Open Anyway. For an app whose signature doesn't verify, it says the app is damaged and offers nothing. Our bundle fell into the second group: not because a byte had changed, but because the signature described files it didn't seal.
+
+### The fix
+
+Pull request #54, merged on 30 November 2026 [1], changed `cargo xtask bundle-macos`, the step that assembles `MyXterm.app`:
+
+1. Sign the RDP helper ad hoc.
+2. Sign the bundle ad hoc, which signs the main executable and writes `CodeResources`. Nested code first, then its container, as Apple recommends, instead of `--deep` [3].
+3. Run `codesign --verify --deep --strict` and fail the build if it doesn't pass.
+
+On the CI-built app, after signing, `codesign --verify` reports the bundle “valid on disk” and that it “satisfies its Designated Requirement”, with sealed resources covering 4 files. `spctl`, which asks Gatekeeper's question, still rejects it. That is expected: it is not notarized.
+
+With that, a downloaded copy should get the ordinary “can't be verified” prompt and Open Anyway in Privacy & Security, as our [macOS download page](https://myxterm.org/download-macos) describes. We haven't seen that dialog on screen yet with a new download; until we have, treat it as expected, not confirmed.
+
+### Why notarization is the real fix
+
+An ad hoc signature proves the files weren't changed after signing. It says nothing about who signed them. A Developer ID signature ties the app to a developer Apple has verified, and notarization adds Apple's automated check of the uploaded app; Gatekeeper then opens it after the usual “downloaded from the internet” question [5]. Both need a membership in the Apple Developer Program, which costs money, so it is the project owner's decision. Until then, macOS builds are ad hoc signed and say so.
+
+### Sources
+
+Read on 1 December 2026. Pull requests, commits and the lab log are in the MyXterm repository.
+
+1. Pull request #54, “macOS app downloads no longer reported as damaged”: [github.com/adramelech/MyXterm/pull/54](https://github.com/adramelech/MyXterm/pull/54), commit [256a984](https://github.com/adramelech/MyXterm/commit/256a984)
+2. MyXterm changelog, the entry for macOS downloads: [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+3. Apple Developer documentation, creating distribution-signed code for macOS: [developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac)
+4. Apple Platform Security, Gatekeeper and runtime protection in macOS: [support.apple.com/guide/security/sec5599b66df](https://support.apple.com/guide/security/gatekeeper-and-runtime-protection-sec5599b66df/web)
+5. Apple Developer documentation, notarizing macOS software before distribution: [developer.apple.com/documentation/security/notarizing-macos-software-before-distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+
+## Why our Windows build didn't start on a clean Windows
+
+URL: https://myxterm.org/articles/windows-build-did-not-start · Last updated: 2026-12-01
+
+By Pavel Stegnii · Published 2026-12-01 · [All articles](https://myxterm.org/articles/)
+
+**Short version.** Every Windows download built by our release workflow needed `VCRUNTIME140.dll`, so on a Windows without the Visual C++ redistributable it exited with 0xC0000135 before drawing anything. Our `.cargo/config.toml` asks for a static C runtime, but the release workflow set `RUSTFLAGS`, and Cargo then ignores the config file's flags. CI never noticed because the build machines have the redistributable installed. A lab server without it caught it on 30 November 2026.
+
+### The symptom
+
+On 30 November 2026 we set up OpenSSH Server on a Windows Server 2022 virtual machine (build 20348) in the lab, so we could run Windows checks from a Mac over SSH. The first thing we ran was the portable zip from the latest release build. `myxterm.exe --version` printed nothing and exited with code 0xC0000135. So did `--self-check`.
+
+0xC0000135 is `STATUS_DLL_NOT_FOUND`: Windows couldn't load a DLL the program imports, so the program never reached its first line. The import table of `myxterm.exe` listed `VCRUNTIME140.dll`, the Microsoft C runtime that comes with the Visual C++ redistributable. A fresh Windows Server doesn't have it. The zip, the MSI and the Store package all ship the same exe, so all three were affected.
+
+PowerShell shows that exit code as `-1073741515`: the same 32 bits read as a signed number.
+
+### The cause: one environment variable
+
+Rust programs built for Windows with the MSVC toolchain link the C runtime dynamically unless you ask for `+crt-static` [3]. We had asked, in `.cargo/config.toml`:
+
+```
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+```
+
+The release workflow sets `RUSTFLAGS: -D warnings` for every job, so that a warning fails the build. Cargo takes extra compiler flags from one source only. If `RUSTFLAGS` is set, the `rustflags` in the config file are not merged in; they are ignored [4]. Our release builds therefore compiled with `-D warnings` and nothing else, and linked the C runtime as a DLL.
+
+We knew about this trap. Two days earlier, on 28 November, the first run on the same lab server had failed with “VCRUNTIME140.dll was not found”. That fix (commit [ae3070e](https://github.com/adramelech/MyXterm/commit/ae3070e)) put the flag in the config file, in the main CI workflow and in the release workflow's `RUSTFLAGS`, and made the main CI fail if the exe still imports the DLL. The same day, a rewrite of the release workflow that added the .deb, .rpm, AppImage, .dmg and .msi packages (commit [503740a](https://github.com/adramelech/MyXterm/commit/503740a)) replaced that `RUSTFLAGS` line with plain `-D warnings`. The release workflow had no import check, so nothing failed.
+
+### Why CI was green
+
+The release workflow did start the exe: after the build it ran `myxterm.exe --version` on the Windows runner. That passed, because the hosted Windows runners have the Visual C++ redistributable installed. A launch test on a machine that has every runtime proves very little about a machine that has none.
+
+### The fix
+
+Pull request #48, merged on 30 November 2026 [1], changed two things in `release-build.yml`:
+
+- Windows release builds add the flag to `RUSTFLAGS` themselves, next to `-D warnings`.
+- The packaging step fails if `myxterm.exe` or the RDP helper still mentions `VCRUNTIME140.dll`. It doesn't need to run the exe, so the runner's installed runtime can't hide the problem.
+
+```
+if [[ "$RUNNER_OS" == Windows ]]; then
+  export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+fi
+...
+for exe in target/release/myxterm.exe target/release/myxterm-rdp-engine.exe; do
+  if [ -f "$exe" ] && grep -a -i -q 'vcruntime140\.dll' "$exe"; then
+    echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
+  fi
+done
+```
+
+Searching the binary for the DLL name is crude, but it is the same check the main CI already used, it needs no extra tools on the runner, and it fails in the right direction: a false alarm stops a release, a miss can't slip through quietly.
+
+### After the fix
+
+We ran the build from the pull request on the same lab server [2]:
+
+- `--version` exits 0.
+- `--self-check` passed 7 of 7 checks in the signed-in desktop session, including starting the RDP helper and storing, reading back and deleting a test entry in Credential Manager.
+- Over an SSH key login, the Credential Manager check fails with `ERROR_NO_SUCH_LOGON_SESSION`. Windows gives a network logon with a key no credential vault, so MyXterm refuses to store secrets there and doesn't fall back to a file. That is the intended behaviour, and now we know what it looks like.
+
+### What we changed in how we test
+
+- **A clean machine is part of the test setup.** The lab Windows server doesn't have the Visual C++ redistributable, and we keep it that way for exactly this check.
+- **A fix needs its test where the bug ships from.** The 28 November fix added the import check to the main CI only. The downloads come from the release workflow, so that is where the regression got through. Now both workflows check.
+- **Check the artifact, not the runner.** Import checks look at what we ship. A launch on a build machine is a smoke test, not proof.
+- **Settings that can be overridden get a test.** A flag in a config file that an environment variable can silently replace needs a check on the output, not just a comment next to it.
+
+The bug was in every Windows download from the release workflow until the fix. If you tried one and it didn't start, the current preview builds have the fix; the [Windows download page](https://myxterm.org/download-windows) has them.
+
+### Sources
+
+Read on 1 December 2026. Pull requests, commits and the lab log are in the MyXterm repository.
+
+1. Pull request #48, “Windows release builds need no Visual C++ runtime again”: [github.com/adramelech/MyXterm/pull/48](https://github.com/adramelech/MyXterm/pull/48), commit [c3cc388](https://github.com/adramelech/MyXterm/commit/c3cc388)
+2. Lab log of 30 November 2026, section 1: [docs/testing/LAB_2026-11-30.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md)
+3. The Rust Reference, static and dynamic C runtimes: [doc.rust-lang.org/reference/linkage.html](https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes)
+4. The Cargo Book, configuration, `build.rustflags`: [doc.rust-lang.org/cargo/reference/config.html](https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags)
+
+## What is a connection manager? SSH, RDP and serial in one place: What is a connection manager? SSH, RDP and serial sessions in one place
+
+URL: https://myxterm.org/articles/what-is-a-connection-manager · Last updated: 2026-12-01
+
+By Pavel Stegnii · Published 2026-12-01 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** A connection manager is a desktop app that keeps the list of machines you work on (servers, switches, firewalls, Windows hosts) and opens any of them with the right protocol, address, user, jump host and credential. A terminal emulator draws text, and an SSH or RDP client makes one connection. The connection manager is the address book and launcher above both.
+
+Most people don't go looking for a connection manager. They end up needing one. The first ten servers fit in your head. At forty you have a text file of IP addresses. At four hundred you have a `~/.ssh/config` nobody else understands, a PuTTY session list on one laptop, an RDP file on the desktop of another, and a spreadsheet that was correct in March.
+
+This article explains what a connection manager is, what it should and shouldn't store, the kinds of tools that use the name, and what to check before you trust one with a few thousand hosts.
+
+### Terminal, client, manager: three layers that get mixed up
+
+The words get used interchangeably, and product pages don't help. It's easier to think of three layers.
+
+- **The view.** A terminal emulator turns bytes into characters on a grid: Terminal on macOS, Windows Terminal, GNOME Terminal. For RDP and VNC the equivalent is a remote desktop viewer that shows pixels.
+- **The protocol client.** The part that speaks SSH, RDP, VNC, Telnet or a serial line. OpenSSH's `ssh` is one. It makes one connection, verifies one host key, and exits when you log out.
+- **The connection manager.** The inventory: names, folders, environments, jump hosts, which key or password goes where. It starts the right client with the right settings when you double-click *ams1-fw-prod-01*.
+
+Plenty of products bundle all three, which is why the terms blur. That's fine. What matters is that you know which layer a feature belongs to. "Supports 5,000 hosts" is a manager claim. "Renders `htop` without flicker" is a terminal claim. "Survives a VPN drop" is mostly a client claim.
+
+### What a connection manager should store, and what it shouldn't
+
+A saved session is a small record: a display name, a host and port, a protocol, a user, the jump host chain, an environment tag, a folder, a few options and maybe a note. None of that is secret. You want to back it up, sync it between machines, diff it in git and hand it to a new colleague.
+
+Passwords, key passphrases and OTP seeds are different. Session files get copied into backups, synced to cloud drives and attached to support tickets, so a secret written into one travels with it. The safer design keeps a *reference* in the session ("use credential 7f3a") and the value in a store built for secrets: the macOS Keychain, Windows Credential Manager, the Secret Service on Linux, or a password manager.
+
+Tools differ a lot here, so it's worth checking. PuTTY simply doesn't save passwords; its FAQ answers "No, it doesn't" [1]. Microsoft's Remote Desktop Connection Manager encrypts stored passwords with the logged-on user's Windows credentials or an X.509 certificate, and its credential profiles let one password change apply to many servers [2]. Other tools keep an encrypted file under a master password. Each choice is defensible. A plaintext password in an INI file isn't.
+
+The other thing a good manager stores is host-key knowledge. SSH's protection against a man-in-the-middle is the host key you accepted the first time. OpenSSH keeps those in `known_hosts` and, with its default `StrictHostKeyChecking ask`, refuses to connect when a key has changed [3]. A manager that offers "connect anyway" on a changed key has quietly turned that protection off.
+
+### Kinds of tools that call themselves connection managers
+
+Search for "connection manager" and you'll get six different kinds of product. They aren't competing for the same job.
+
+| Kind | Examples | Good at, and what it gives up |
+|---|---|---|
+| OpenSSH and a config file | `ssh` with `~/.ssh/config`, on macOS, Linux and Windows | Scriptable, plain text, works over any SSH session. No RDP, no folders beyond what you build with `Include`, no visual cue for production. |
+| Terminal with saved profiles | Windows Terminal profiles, iTerm2 profiles | A fast, good terminal. Profiles are a list, not an inventory: fine for twenty hosts, awkward for two thousand. |
+| SSH-focused clients | PuTTY, Termius, Tabby, SecureCRT | Sessions, keys and SFTP, often serial too. Remote desktop is missing or handed to another app. Compared one by one on our [alternatives page](https://myxterm.org/alternatives). |
+| RDP managers | Remote Desktop Connection Manager | Groups of Windows servers, thumbnails, inherited credentials. Windows only, RDP only [2]. |
+| Multi-protocol workstations | MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm | SSH, RDP, VNC, Telnet and more in one tree. mRemoteNG, for example, lists RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin and raw sockets, on Windows [4]. Heavier, and licences and platforms vary a lot. |
+| Access gateways | Bastion and privileged-access services run by your company | Central policy, recording and approval. They run on servers, not on your laptop; you still need a client, and often a manager, in front of them. |
+
+Two things stand out. First, most people use two of these at once, typically OpenSSH plus one GUI tool, and the pain starts when the two inventories drift apart. Second, the access gateway isn't a replacement for a desktop manager. It decides *whether* you may reach a host. The manager decides how quickly and safely you get to the right one.
+
+### A checklist before you pick one
+
+Feature lists all look alike. These questions are the ones that matter six months in, when the inventory is big and you're tired.
+
+| Question | Why it matters | How to test it in ten minutes |
+|---|---|---|
+| Can it import what you have, and export it back? | An inventory you can't get out is a lock-in, and moving later costs a weekend. | Import your `~/.ssh/config` or PuTTY sessions; check the jump hosts came through. Look for an export. |
+| Where do passwords go? | Session files get backed up, synced and shared. | Save a test password, then search the app's data folder for it. |
+| What happens on a changed host key? | It's the one warning that protects you from the wrong host. | Edit a `known_hosts` line for a lab host and connect. You want a stop, not a dialog with "Continue". |
+| Is production marked in words? | Colour alone fails in screenshots, for colour-blind people and at 2 am. | Open a PROD and a lab session side by side. Can you tell which is which from the tab alone? |
+| Do jump hosts chain? | Two hops (VPN host, then bastion) are common in real networks. | Build a two-hop session; check each hop asks for its own host key. |
+| Does file transfer reuse the connection? | A second connection means a second MFA prompt, and it can end up on another host. | Open SFTP from an SSH tab on an MFA host. Count the prompts. |
+| Is search fast at your size? | At a thousand hosts you stop browsing folders and start typing. | Import a big list and type part of a name. It should answer as you type. |
+| Does it run where you work, without an account? | Mixed teams use macOS, Windows and Linux; some networks have no internet. | Install it offline on each system you use. |
+
+If you do network work, add serial consoles, Telnet and running one command on many devices to the list. That's a different set of needs, covered in [SSH, serial and Telnet for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet). If your problem is mostly size, read [how to manage hundreds of SSH and RDP sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions).
+
+### Where MyXterm fits
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. **No signed release. Unsigned preview builds for some platforms, or build from source.**
+
+- Saved sessions in a tree with folders, favourites and environment tags, built for 10,000+ entries [partial] `SESS-001` `SESS-002`.
+- Passwords in the OS keychain, never in the session file [partial] `VAULT-001`.
+- A changed host key is a hard stop [partial] `SSH-008`; jump host chains [partial] `SSH-009`.
+- Imports from `~/.ssh/config`, MobaXterm, PuTTY and SecureCRT [partial] `SSH-011` `SESS-005` `SESS-006` `SESS-008`; export and backup [planned] `SESS-007`.
+- RDP and VNC sessions open in the system client [partial] `SESS-111`; embedded RDP and VNC [planned] `PROTO-003` `PROTO-004`.
+
+If you need a mature, released tool today, MyXterm isn't it yet. The [Compare page](https://myxterm.org/alternatives) sets it beside the tools above, with a page for each, such as [mRemoteNG](https://myxterm.org/mremoteng-alternative), [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative) and [Tabby](https://myxterm.org/tabby-alternative).
+
+### FAQ
+
+#### Is a connection manager the same as an SSH client?
+
+No. An SSH client makes one connection and checks one host key. A connection manager keeps the list of hosts and their settings (user, port, jump hosts, credentials) and starts the right client for each. Many apps do both, which is why the terms get mixed up.
+
+#### Do I need a connection manager if I already use ~/.ssh/config?
+
+Not for a few dozen SSH hosts. A config file is enough until you also need RDP, VNC, serial or Telnet, want production marked in the interface, or share the inventory with people who don't live in a shell.
+
+#### Is it safe to store passwords in a connection manager?
+
+It depends on where it puts them. Look for passwords kept in the operating system keychain or an encrypted store, with only a reference in the session file. A password in a plain configuration file travels with every backup and copy of that file.
+
+#### What is the difference between a connection manager and a bastion host?
+
+A bastion host is a server that decides whether you may reach the machines behind it. A connection manager is an app on your computer that remembers how to get there. Most teams with a bastion still use a client-side manager to reach it.
+
+#### Is there a free, open-source connection manager for Mac, Windows and Linux?
+
+Yes. MyXterm is free and open source (Apache-2.0) and runs on all three, but it is pre-alpha with no signed release yet. Our alternatives page compares it with other tools.
+
+### Sources
+
+All read on 1 December 2026. Vendors change their pages; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. PuTTY FAQ A.2.8, remembering passwords: [the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html](https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember)
+2. Remote Desktop Connection Manager, Microsoft Sysinternals: [learn.microsoft.com/en-us/sysinternals/downloads/rdcman](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman)
+3. OpenSSH `ssh_config(5)`: [man.openbsd.org/ssh_config](https://man.openbsd.org/ssh_config)
+4. mRemoteNG repository and README: [github.com/mRemoteNG/mRemoteNG](https://github.com/mRemoteNG/mRemoteNG)
 
 ---
 

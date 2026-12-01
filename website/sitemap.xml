@@ -147,34 +147,6 @@
   <url><loc>https://myxterm.org/pt-br/faq</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://myxterm.org/ru/faq</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://myxterm.org/uk/faq</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/de/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/es/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/fr/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/pt-br/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/ru/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/uk/guides/</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/de/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/es/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/fr/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/pt-br/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/ru/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/uk/guides/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/de/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/es/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/fr/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/pt-br/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/ru/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/uk/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/de/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/es/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/fr/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/pt-br/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/ru/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://myxterm.org/uk/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://myxterm.org/roadmap</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://myxterm.org/de/roadmap</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://myxterm.org/es/roadmap</loc><lastmod>2026-12-01</lastmod></url>
@@ -280,4 +252,53 @@
   <url><loc>https://myxterm.org/pt-br/docs/changelog</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://myxterm.org/ru/docs/changelog</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://myxterm.org/uk/docs/changelog</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://myxterm.org/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/docs/guides/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/docs/guides/manage-many-ssh-sessions</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/docs/guides/network-engineer-ssh-serial-telnet</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/macos-app-is-damaged</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/windows-build-did-not-start</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/what-is-a-connection-manager</loc><lastmod>2026-12-01</lastmod></url>
 </urlset>

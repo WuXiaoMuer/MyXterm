@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>"MyXterm.app is damaged": what macOS checks | MyXterm</title>
+  <meta name="description" content="Why macOS called our app damaged: an unsealed bundle with only the linker's signature, what Gatekeeper checks, the fix, and why notarization matters.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/articles/macos-app-is-damaged">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/macos-app-is-damaged">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/macos-app-is-damaged">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content=""MyXterm.app is damaged": what macOS checks | MyXterm">
+  <meta property="og:description" content="Why macOS called our app damaged: an unsealed bundle with only the linker's signature, what Gatekeeper checks, the fix, and why notarization matters.">
+  <meta property="og:url" content="https://myxterm.org/articles/macos-app-is-damaged">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content=""MyXterm.app is damaged": what macOS checks | MyXterm">
+  <meta name="twitter:description" content="Why macOS called our app damaged: an unsealed bundle with only the linker's signature, what Gatekeeper checks, the fix, and why notarization matters.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "\"MyXterm.app is damaged\"", "item": "https://myxterm.org/articles/macos-app-is-damaged"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "\"MyXterm.app is damaged\": what macOS actually checks", "description": "Why macOS called our app damaged: an unsealed bundle with only the linker's signature, what Gatekeeper checks, the fix, and why notarization matters.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/macos-app-is-damaged", "image": "https://myxterm.org/assets/og-card.png"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/articles/" aria-current="true">Articles</a></li>
+          <li><a href="/alternatives">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/articles/macos-app-is-damaged" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/macos-app-is-damaged" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/macos-app-is-damaged" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/macos-app-is-damaged" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/macos-app-is-damaged" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/macos-app-is-damaged" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a> / "MyXterm.app is damaged"</p>
+      <article class="doc guide">
+      <h1>"MyXterm.app is damaged": what macOS actually checks</h1>
+      <p class="guide-meta">By Pavel Stegnii · Published <time datetime="2026-12-01">2026-12-01</time> · <a href="/articles/">All articles</a></p>
+      <div class="tldr">
+        <p><strong>Short version.</strong> Nothing in the download was damaged. Our app bundle carried only the signature the linker puts on the executable, and the bundle's resources were never sealed. <code>codesign</code> calls that an invalid signature, and for a file downloaded from the internet macOS words it as <q>damaged</q>, with no way to open it anyway. Pull request #54 signs the bundle properly (ad hoc) and fails the build if the signature doesn't verify. The real fix is a Developer ID signature and notarization, which needs a paid Apple developer account we don't have yet.</p>
+      </div>
+
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#symptom">The symptom</a></li><li><a href="#bundle">What a bundle signature covers</a></li><li><a href="#check">What macOS checks on first open</a></li><li><a href="#fix">The fix</a></li><li><a href="#notarize">Why notarization is the real fix</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+
+      <h2 id="symptom">The symptom</h2>
+      <p>On 30 November 2026 the macOS preview, downloaded from this site onto a second Mac, didn't open. macOS said:</p>
+      <blockquote><p>"MyXterm.app" is damaged and can't be opened. You should move it to the Trash.</p></blockquote>
+      <p>There was no Open Anyway button, and none in Privacy &amp; Security either. On the Mac it was built on, the same app opened fine. That difference is the first clue: the Mac that built it never saw it as a download.</p>
+
+      <h2 id="bundle">What a bundle signature covers</h2>
+      <p>A macOS app is a folder. The executable sits in <code>Contents/MacOS</code>, next to <code>Info.plist</code>, resources and, in our case, a helper program for RDP. A signed bundle also has <code>Contents/_CodeSignature/CodeResources</code>: a list of every other file with its hash, sealed by the signature.</p>
+      <p>On Apple silicon the linker signs every executable it writes with an ad hoc signature, because arm64 code must be signed to run at all <a class="src" href="#s-apple-dist">[3]</a>. Our build script copied that executable into the bundle and stopped there. The executable's signature said the bundle around it should have sealed resources; the bundle had none.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgm-title dgm-desc" viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgm-title">The app bundle before and after the fix</title>
+          <desc id="dgm-desc">Before: only the main executable carries the linker's ad hoc signature, the helper is unsigned and there is no CodeResources file, so the resources are not sealed. After: the helper is signed first, then the bundle, which writes CodeResources and seals every file.</desc>
+          <rect class="dg-prod" x="20" y="16" width="330" height="248" rx="8"/>
+          <text class="dg-prod-text" x="36" y="44">Before</text>
+          <text class="dg-mono" x="36" y="80" data-i18n="skip">MyXterm.app/Contents/</text>
+          <text class="dg-mono" x="52" y="106" data-i18n="skip">Info.plist</text>
+          <text class="dg-mono" x="52" y="132" data-i18n="skip">MacOS/myxterm</text>
+          <text class="dg-small" x="52" y="150">linker's ad hoc signature only</text>
+          <text class="dg-mono" x="52" y="178" data-i18n="skip">MacOS/myxterm-rdp-engine</text>
+          <text class="dg-small" x="52" y="196">not signed by us</text>
+          <text class="dg-mono" x="52" y="224" data-i18n="skip">_CodeSignature/</text>
+          <text class="dg-small" x="52" y="242">missing: resources not sealed</text>
+          <rect class="dg-ok" x="370" y="16" width="330" height="248" rx="8"/>
+          <text class="dg-ok-text" x="386" y="44">After pull request #54</text>
+          <text class="dg-mono" x="386" y="80" data-i18n="skip">MyXterm.app/Contents/</text>
+          <text class="dg-mono" x="402" y="106" data-i18n="skip">Info.plist</text>
+          <text class="dg-mono" x="402" y="132" data-i18n="skip">MacOS/myxterm</text>
+          <text class="dg-small" x="402" y="150">signed with the bundle</text>
+          <text class="dg-mono" x="402" y="178" data-i18n="skip">MacOS/myxterm-rdp-engine</text>
+          <text class="dg-small" x="402" y="196">signed first, ad hoc</text>
+          <text class="dg-mono" x="402" y="224" data-i18n="skip">_CodeSignature/CodeResources</text>
+          <text class="dg-small" x="402" y="242">every file sealed by its hash</text>
+        </svg>
+        <figcaption>The same files, signed in the right order. Ad hoc means signed without a certificate: it proves the files are intact, not who made them.</figcaption>
+      </figure>
+      <p><code>codesign</code> reports it plainly. This is what it said about the bundle from the CI build <a class="src" href="#s-pr54">[1]</a>:</p>
+      <pre data-i18n="skip"><code>$ codesign --verify --deep --strict --verbose=2 MyXterm.app
+MyXterm.app: code has no resources but signature indicates they must be present</code></pre>
+
+      <h2 id="check">What macOS checks on first open</h2>
+      <p>A browser marks every file it downloads with the <code>com.apple.quarantine</code> extended attribute. The first time you open a quarantined app, Gatekeeper checks its signature and whether Apple has notarized it <a class="src" href="#s-apple-gk">[4]</a>. Apps built on your own Mac never get that attribute, which is why the app opened on the build Mac.</p>
+      <p>For an app that is intact but not notarized, Gatekeeper says it can't verify the developer, and Privacy &amp; Security offers Open Anyway. For an app whose signature doesn't verify, it says the app is damaged and offers nothing. Our bundle fell into the second group: not because a byte had changed, but because the signature described files it didn't seal.</p>
+
+      <h2 id="fix">The fix</h2>
+      <p>Pull request #54, merged on 30 November 2026 <a class="src" href="#s-pr54">[1]</a>, changed <code>cargo xtask bundle-macos</code>, the step that assembles <code>MyXterm.app</code>:</p>
+      <ol>
+        <li>Sign the RDP helper ad hoc.</li>
+        <li>Sign the bundle ad hoc, which signs the main executable and writes <code>CodeResources</code>. Nested code first, then its container, as Apple recommends, instead of <code>--deep</code> <a class="src" href="#s-apple-dist">[3]</a>.</li>
+        <li>Run <code>codesign --verify --deep --strict</code> and fail the build if it doesn't pass.</li>
+      </ol>
+      <p>On the CI-built app, after signing, <code>codesign --verify</code> reports the bundle <q>valid on disk</q> and that it <q>satisfies its Designated Requirement</q>, with sealed resources covering 4 files. <code>spctl</code>, which asks Gatekeeper's question, still rejects it. That is expected: it is not notarized.</p>
+      <p>With that, a downloaded copy should get the ordinary <q>can't be verified</q> prompt and Open Anyway in Privacy &amp; Security, as our <a href="/download-macos">macOS download page</a> describes. We haven't seen that dialog on screen yet with a new download; until we have, treat it as expected, not confirmed.</p>
+
+      <h2 id="notarize">Why notarization is the real fix</h2>
+      <p>An ad hoc signature proves the files weren't changed after signing. It says nothing about who signed them. A Developer ID signature ties the app to a developer Apple has verified, and notarization adds Apple's automated check of the uploaded app; Gatekeeper then opens it after the usual <q>downloaded from the internet</q> question <a class="src" href="#s-apple-notary">[5]</a>. Both need a membership in the Apple Developer Program, which costs money, so it is the project owner's decision. Until then, macOS builds are ad hoc signed and say so.</p>
+
+      <h2 id="sources">Sources</h2>
+      <p data-i18n="fact" class="small muted">Read on 1 December 2026. Pull requests, commits and the lab log are in the MyXterm repository.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pr54">Pull request #54, <q>macOS app downloads no longer reported as damaged</q>: <a href="https://github.com/adramelech/MyXterm/pull/54">github.com/adramelech/MyXterm/pull/54</a>, commit <a href="https://github.com/adramelech/MyXterm/commit/256a984">256a984</a></li>
+        <li id="s-changelog">MyXterm changelog, the entry for macOS downloads: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
+        <li id="s-apple-dist">Apple Developer documentation, creating distribution-signed code for macOS: <a href="https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac">developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac</a></li>
+        <li id="s-apple-gk">Apple Platform Security, Gatekeeper and runtime protection in macOS: <a href="https://support.apple.com/guide/security/gatekeeper-and-runtime-protection-sec5599b66df/web">support.apple.com/guide/security/sec5599b66df</a></li>
+        <li id="s-apple-notary">Apple Developer documentation, notarizing macOS software before distribution: <a href="https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution">developer.apple.com/documentation/security/notarizing-macos-software-before-distribution</a></li>
+      </ol>
+      <p class="updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/alternatives">Compare</a></li>
+            <li><a href="/mobaxterm-alternative">MobaXterm alternative</a></li>
+            <li><a href="/docs/guides/">Guides</a></li>
+            <li><a href="/articles/">Articles</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/articles/macos-app-is-damaged" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/articles/macos-app-is-damaged" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/macos-app-is-damaged" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/macos-app-is-damaged" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/macos-app-is-damaged" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/macos-app-is-damaged" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/macos-app-is-damaged" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>Apple, macOS, Gatekeeper and Xcode are trademarks of Apple Inc.</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
+    </div>
+  </footer>
+</body>
+</html>
