@@ -308,14 +308,6 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘[", "Alt+["),
             PrevPane
         ),
-        c!(
-            "a-multi",
-            "Pane",
-            "multi-input",
-            "Multi-input",
-            key("⌘⌥I", "Ctrl+Shift+I"),
-            ToggleMultiInput
-        ),
         // TERM-014: per pane; the strip shows LOG while it runs.
         c!(
             "a-log",
@@ -348,6 +340,14 @@ pub fn commands() -> Vec<Cmd> {
             "Go to open tab…",
             "",
             ShowOpenTabs
+        ),
+        c!(
+            "a-notes",
+            "Pane",
+            "close",
+            "Dismiss pane notes",
+            "",
+            DismissPaneNotes
         ),
         c!(
             "a-rename-tab",
@@ -399,6 +399,22 @@ pub fn commands() -> Vec<Cmd> {
             "Run command on hosts…",
             "",
             RunOnHosts
+        ),
+        c!(
+            "a-multi",
+            "Tools",
+            "multi-input",
+            "Multi-input",
+            key("⌘⌥I", "Ctrl+Shift+I"),
+            ToggleMultiInput
+        ),
+        c!(
+            "a-xquartz",
+            "Tools",
+            "monitor",
+            "Start XQuartz (X11)",
+            "",
+            StartXQuartz
         ),
         c!(
             "a-settings",

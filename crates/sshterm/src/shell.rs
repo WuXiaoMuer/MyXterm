@@ -4,7 +4,7 @@
 //! that wakes a pending read and drops the connection, whose `Drop` disconnects every hop on the runtime.
 
 use crate::Target;
-use crate::broker::{NoteLevel, Step, UiBroker};
+use crate::broker::{NoteAction, NoteLevel, Step, UiBroker};
 use crate::files::EngineLink;
 use bytes::Bytes;
 use myxterm_ssh::{
@@ -117,8 +117,14 @@ pub fn stream_spec_linked(
     }
 }
 
+/// Why X11 forwarding can't be used, and whether starting XQuartz would fix it.
+struct X11Unavailable {
+    reason: String,
+    start_xquartz: bool,
+}
+
 /// What X11 forwarding will use, or why it can't (reported as a note; the session connects anyway).
-fn x11_forwarding(mode: X11Mode, broker: &Arc<UiBroker>) -> Result<X11Forwarding, String> {
+fn x11_forwarding(mode: X11Mode, broker: &Arc<UiBroker>) -> Result<X11Forwarding, X11Unavailable> {
     match myxterm_ssh::x11::detect::detect(true) {
         X11Status::Available { display, .. } => {
             let mut f = X11Forwarding::new(mode, display);
@@ -130,7 +136,13 @@ fn x11_forwarding(mode: X11Mode, broker: &Arc<UiBroker>) -> Result<X11Forwarding
             }));
             Ok(f)
         }
-        X11Status::Unavailable { reason } => Err(reason),
+        X11Status::Unavailable {
+            reason,
+            can_start_xquartz,
+        } => Err(X11Unavailable {
+            reason,
+            start_xquartz: can_start_xquartz,
+        }),
     }
 }
 
@@ -138,13 +150,18 @@ fn x11_forwarding(mode: X11Mode, broker: &Arc<UiBroker>) -> Result<X11Forwarding
 async fn open_shell(
     conn: &Connection,
     pty: Pty,
-    x11: Option<Result<X11Forwarding, String>>,
+    x11: Option<Result<X11Forwarding, X11Unavailable>>,
     b: &UiBroker,
 ) -> myxterm_ssh::Result<myxterm_ssh::Shell> {
     match x11 {
         None => conn.open_shell(pty).await,
         Some(Err(why)) => {
-            b.note(NoteLevel::Warn, X11Outcome::Unavailable(why).line());
+            let action = why.start_xquartz.then_some(NoteAction::StartXQuartz);
+            b.note_with(
+                NoteLevel::Warn,
+                X11Outcome::Unavailable(why.reason).line(),
+                action,
+            );
             conn.open_shell(pty).await
         }
         Some(Ok(f)) => {

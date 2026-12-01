@@ -5349,11 +5349,13 @@ impl Workspace {
                 Some("No dropped connection in this tab")
             }
             "a-split-r" | "a-split-d" | "a-find" | "a-clear" | "a-zoom-in" | "a-zoom-out"
-            | "a-zoom-0" | "a-log"
+            | "a-zoom-0" | "a-log" | "a-notes"
                 if term.is_none() =>
             {
                 Some("Needs a terminal tab")
             }
+            "a-xquartz" if !crate::platform::IS_MAC => Some("XQuartz is for macOS"),
+            "a-xquartz" if term.is_none() => Some("Needs a terminal tab"),
             "a-layout" | "a-next" | "a-prev" | "a-multi"
                 if term.is_none_or(|t| t.panes.len() < 2) =>
             {

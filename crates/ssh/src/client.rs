@@ -222,6 +222,11 @@ impl client::Handler for ClientHandler {
         match self.inbound.as_ref().map(|g| g.admit_x11()) {
             Some(Ok(grant)) => {
                 reply.accept().await;
+                #[cfg(feature = "test-fixture")]
+                if grant.close_in_handler {
+                    let _ = channel.close().await;
+                    return Ok(());
+                }
                 grant.spawn(channel);
             }
             Some(Err(_)) | None => refuse(reply).await,

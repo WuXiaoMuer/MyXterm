@@ -95,6 +95,8 @@ actions!(
         MoveTabRight,
         OpenTunnels,
         SendBreak,
+        DismissPaneNotes,
+        StartXQuartz,
         OpenNetTools,
         OpenSshKeys,
         RunOnHosts,

@@ -5,14 +5,18 @@ Turn on **X11 forwarding** in a session's Advanced settings to open graphical pr
 
 ## What you need
 
-- **A local X server.** macOS: [XQuartz](https://www.xquartz.org) (log out and back in once after installing it).
+- **A local X server.** macOS: [XQuartz](https://www.xquartz.org). Right after installing it, start XQuartz once (the
+  pane offers **Start XQuartz**, also in the palette) and reconnect, or log out and back in.
   Windows: VcXsrv, X410 or another X server listening on `localhost:0`. Linux: your desktop session already has one
   (Xorg, or XWayland under Wayland); inside WSL, WSLg. A native Windows MyXterm can't reach WSLg's X server.
 - **On the server:** `X11Forwarding yes` in `sshd_config` and the `xauth` program installed.
 - **For untrusted forwarding (the default):** the `xauth` program on this computer too (XQuartz and Linux desktops
   include it; on Windows look for `xauth.exe` in the VcXsrv folder).
 
-When no X server is found the session still connects; the terminal shows one line saying why X11 isn't forwarded.
+When no X server is found the session still connects; the pane says why X11 isn't forwarded. On macOS, when `DISPLAY`
+isn't set (before your first login after installing XQuartz), MyXterm uses the lowest `/tmp/.X11-unix/X<n>` that is a
+socket you own and that answers; another user's socket is never used. With system OpenSSH that socket is reached the
+same way as `DISPLAY=:0` in a shell would (OpenSSH has no owner check of its own).
 
 ## Untrusted or trusted
 

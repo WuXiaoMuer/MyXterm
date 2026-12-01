@@ -87,6 +87,43 @@ pub fn home_dir() -> Option<std::path::PathBuf> {
     myxterm_paths::home_dir()
 }
 
+/// macOS: starts XQuartz in the background (`/usr/bin/open -g …`, a fixed argv; the app by its install path when it is
+/// there, else by name). Right after XQuartz is installed it starts on
+/// first use only after the next login; started by hand it serves `/tmp/.X11-unix/X0` at once (SSH-018). Blocks for
+/// as long as `open` runs (it only asks LaunchServices): call it off the UI thread.
+pub fn start_xquartz() -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::{Command, Stdio};
+        const APP: &str = "/Applications/Utilities/XQuartz.app";
+        let mut cmd = Command::new("/usr/bin/open");
+        if std::path::Path::new(APP).is_dir() {
+            cmd.args(["-g", APP]);
+        } else {
+            cmd.args(["-g", "-a", "XQuartz"]);
+        }
+        let st = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()?;
+        if st.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(
+                "“open” couldn't start XQuartz: is it installed in Applications › Utilities?",
+            ))
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "XQuartz runs on macOS only",
+        ))
+    }
+}
+
 /// The system OpenSSH client. Windows ships it in System32\OpenSSH (Windows 10 1809+).
 pub fn ssh_program() -> String {
     #[cfg(windows)]

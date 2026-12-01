@@ -76,6 +76,16 @@ pub struct X11Forwarding {
     /// This machine's host name for Xauthority matching; `None` = asked from the OS.
     pub hostname: Option<String>,
     pub notify: Option<X11Notify>,
+    /// Test only: revoke the grant after an x11 channel is accepted and before it is served, the window of
+    /// X11_R2 F4 (a revoke from another thread can land there at any time).
+    #[cfg(feature = "test-fixture")]
+    #[doc(hidden)]
+    pub revoke_after_accept: bool,
+    /// Test only: close an accepted x11 channel inside the handler, right after `accept()`, so the confirmation and
+    /// the close are both queued before russh's loop runs again (X11_R3 G9: a deterministic pin of the ordering).
+    #[cfg(feature = "test-fixture")]
+    #[doc(hidden)]
+    pub close_in_handler: bool,
 }
 
 impl std::fmt::Debug for X11Forwarding {
@@ -109,6 +119,10 @@ impl X11Forwarding {
             max_channels: MAX_CHANNELS,
             hostname: None,
             notify: None,
+            #[cfg(feature = "test-fixture")]
+            revoke_after_accept: false,
+            #[cfg(feature = "test-fixture")]
+            close_in_handler: false,
         }
     }
 }
@@ -273,6 +287,10 @@ pub(crate) struct X11Grant {
     expired_noted: AtomicBool,
     full_noted: AtomicBool,
     local_noted: AtomicBool,
+    #[cfg(feature = "test-fixture")]
+    revoke_after_accept: bool,
+    #[cfg(feature = "test-fixture")]
+    pub(crate) close_in_handler: bool,
 }
 
 /// Why an x11 channel was refused (for tests and notes).
@@ -317,6 +335,10 @@ impl InboundGate {
             expired_noted: AtomicBool::new(false),
             full_noted: AtomicBool::new(false),
             local_noted: AtomicBool::new(false),
+            #[cfg(feature = "test-fixture")]
+            revoke_after_accept: fwd.revoke_after_accept,
+            #[cfg(feature = "test-fixture")]
+            close_in_handler: fwd.close_in_handler,
         });
         *slot = Some(g);
         Ok(GrantGuard {
@@ -442,16 +464,34 @@ impl X11Grant {
     }
 
     /// Starts serving an accepted channel. Called right after `accept()`; never waits.
+    ///
+    /// A revoke can land between `accept()` and this call (the shell ended on another thread: X11_R2 F4). Then the
+    /// channel is closed here instead of served. That is safe only because the open confirmation is already queued
+    /// when the close is: `accept()` puts it on russh's priority queue before this runs, the close goes out later from
+    /// the stream's drop task on the normal queue, and russh's session loop drains the priority queue before it
+    /// handles any normal message (`drain_priority_msgs`, russh 0.65). The close therefore always follows the
+    /// confirmation, and russh never drops a close for a channel it doesn't know yet (which would leave the channel
+    /// open with nobody reading it). `revoked_after_accept_closes_the_confirmed_channel` (tests/x11.rs) pins that
+    /// ordering so a russh upgrade that changes it fails CI.
     pub(crate) fn spawn(self: &Arc<Self>, ch: Channel<Msg>) {
+        #[cfg(feature = "test-fixture")]
+        if self.revoke_after_accept {
+            self.revoke();
+        }
         let cap = Arc::new(AtomicUsize::new(PRE_AUTH_CAP));
         let stream = ChannelStream::with_cap(ch, cap.clone(), &self.rt);
         let g = self.clone();
-        if let Ok(mut t) = self.tasks.lock() {
-            if self.revoked.load(Ordering::Acquire) {
-                return; // dropping the stream closes the channel
-            }
-            t.spawn_on(async move { g.serve(stream, cap).await }, &self.rt);
+        let Ok(mut t) = self.tasks.lock() else {
+            return; // poisoned: dropping the stream closes the channel
+        };
+        // Checked under the tasks lock, which `revoke` takes after setting the flag: a task is either never spawned
+        // or is in the set when `abort_all` runs.
+        if self.revoked.load(Ordering::Acquire) {
+            drop(t);
+            drop(stream); // closes the (already confirmed) channel; see above
+            return;
         }
+        t.spawn_on(async move { g.serve(stream, cap).await }, &self.rt);
     }
 
     async fn serve(self: Arc<Self>, mut chan: ChannelStream, cap: Arc<AtomicUsize>) {

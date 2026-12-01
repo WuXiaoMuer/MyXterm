@@ -2,7 +2,9 @@
 //! for the UI. [`classify`] is pure (tests feed it every platform's inputs); [`gather`] collects the inputs.
 //!
 //! - macOS: XQuartz. Its launchd agent puts `DISPLAY=/private/tmp/com.apple.launchd.…/org.xquartz:0` in the GUI
-//!   session; the socket exists before XQuartz runs (it starts on first use).
+//!   session; the socket exists before XQuartz runs (it starts on first use). Right after installing XQuartz, before
+//!   the next login, `DISPLAY` isn't set: if XQuartz runs anyway (started by hand) and `/tmp/.X11-unix/X<n>` is a
+//!   socket owned by this user, that display (`:<n>`, the lowest `n`) is used.
 //! - Linux/BSD: `$DISPLAY` of the desktop session (Xorg, or XWayland under Wayland); WSLg inside WSL.
 //! - Windows: no X server of its own; VcXsrv, X410, Xming… listen on TCP `localhost:6000+n`. WSLg's X server lives
 //!   inside the WSL VM and is not reachable from a native Windows program (X11_R1 S12).
@@ -54,6 +56,8 @@ pub enum X11Status {
     },
     Unavailable {
         reason: String,
+        /// macOS: XQuartz is installed but isn't running; starting it (`open -a XQuartz`) makes X11 available.
+        can_start_xquartz: bool,
     },
 }
 
@@ -83,8 +87,34 @@ impl X11Status {
                 }
                 s
             }
-            X11Status::Unavailable { reason } => reason.clone(),
+            X11Status::Unavailable { reason, .. } => reason.clone(),
         }
+    }
+
+    /// The reason, when unavailable.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            X11Status::Available { .. } => None,
+            X11Status::Unavailable { reason, .. } => Some(reason),
+        }
+    }
+
+    /// XQuartz is installed but not running: the UI offers "Start XQuartz".
+    pub fn can_start_xquartz(&self) -> bool {
+        matches!(
+            self,
+            X11Status::Unavailable {
+                can_start_xquartz: true,
+                ..
+            }
+        )
+    }
+}
+
+fn unavailable(reason: impl Into<String>) -> X11Status {
+    X11Status::Unavailable {
+        reason: reason.into(),
+        can_start_xquartz: false,
     }
 }
 
@@ -102,6 +132,8 @@ pub struct Inputs {
     pub xquartz_installed: bool,
     /// The Unix socket of the display exists; `None` = not checked.
     pub socket_exists: Option<bool>,
+    /// macOS without `DISPLAY`: the lowest `n` whose `/tmp/.X11-unix/X<n>` is a live socket owned by this user.
+    pub user_socket: Option<u16>,
     /// A TCP connection to the display's port succeeded; `None` = not probed.
     pub tcp_open: Option<bool>,
 }
@@ -117,33 +149,36 @@ pub fn classify(i: &Inputs) -> X11Status {
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let raw = match (raw, os) {
+    // macOS after a fresh XQuartz install: no DISPLAY until the next login, but a running XQuartz has its socket.
+    let fallback = match (raw, os, i.user_socket) {
+        (None, Os::MacOs, Some(n)) => Some(format!(":{n}")),
+        _ => None,
+    };
+    let raw = match (raw.or(fallback.as_deref()), os) {
         (Some(r), _) => r,
         (None, Os::Windows) => WINDOWS_DEFAULT,
         (None, Os::MacOs) => {
-            let reason = if i.xquartz_installed {
-                "XQuartz is installed but DISPLAY isn't set: log out and back in (or restart) after installing it"
+            return if i.xquartz_installed {
+                X11Status::Unavailable {
+                    reason: "XQuartz is installed but isn't running: start XQuartz and reconnect (after installing it, logging out and back in once also works)".into(),
+                    can_start_xquartz: true,
+                }
             } else {
-                "no X server: install XQuartz (xquartz.org) to show remote X11 windows"
-            };
-            return X11Status::Unavailable {
-                reason: reason.into(),
+                unavailable("no X server: install XQuartz (xquartz.org) to show remote X11 windows")
             };
         }
         (None, _) => {
-            return X11Status::Unavailable {
-                reason: "no X server: DISPLAY isn't set (no graphical session)".into(),
-            };
+            return unavailable("no X server: DISPLAY isn't set (no graphical session)");
         }
     };
     let display = match XDisplay::parse(raw, os) {
         Ok(d) => d,
-        Err(e) => return X11Status::Unavailable { reason: e },
+        Err(e) => return unavailable(e),
     };
     let launchd = matches!(&display.target, XTarget::Unix { path, .. } if path.to_string_lossy().contains("launchd") || path.to_string_lossy().contains("xquartz"));
     let kind = match os {
         _ if !display.target.is_local() => ServerKind::Remote,
-        Os::MacOs if launchd || i.xquartz_installed => ServerKind::XQuartz,
+        Os::MacOs if launchd || i.xquartz_installed || fallback.is_some() => ServerKind::XQuartz,
         Os::Windows => ServerKind::WindowsServer,
         Os::Linux if i.wsl && i.wslg_dir => ServerKind::WslG,
         Os::Linux | Os::OtherUnix
@@ -154,15 +189,14 @@ pub fn classify(i: &Inputs) -> X11Status {
         Os::Linux | Os::OtherUnix => ServerKind::Xorg,
         _ => ServerKind::Unknown,
     };
-    let not_running = |what: &str| X11Status::Unavailable {
-        reason: format!("no X server is listening at {raw}{what}"),
-    };
+    let not_running = |what: &str| unavailable(format!("no X server is listening at {raw}{what}"));
     let (on_demand, assumed) = match &display.target {
         XTarget::Unix { abstract_too, .. } => match i.socket_exists {
             Some(false) if !abstract_too => return not_running(""),
             // Linux: the abstract socket may exist without the file; the connect tells.
             Some(false) => (false, true),
-            Some(true) => (kind == ServerKind::XQuartz, false),
+            // Only the launchd socket starts XQuartz on demand; `/tmp/.X11-unix/X<n>` exists while it runs.
+            Some(true) => (kind == ServerKind::XQuartz && launchd, false),
             None => (false, true),
         },
         XTarget::Tcp { .. } => match i.tcp_open {
@@ -204,11 +238,16 @@ pub fn gather(probe: bool) -> Inputs {
         wslg_dir: os == Os::Linux && Path::new("/mnt/wslg").is_dir(),
         xquartz_installed: os == Os::MacOs && Path::new("/opt/X11").is_dir(),
         socket_exists: None,
+        user_socket: None,
         tcp_open: None,
     };
+    if os == Os::MacOs && i.display.is_none() {
+        i.user_socket = user_socket(Path::new(X11_UNIX_DIR), my_uid(), true);
+    }
     let raw = i
         .display
         .clone()
+        .or_else(|| i.user_socket.map(|n| format!(":{n}")))
         .or_else(|| (os == Os::Windows).then(|| WINDOWS_DEFAULT.to_string()));
     if let Some(d) = raw.and_then(|r| XDisplay::parse(&r, os).ok()) {
         match &d.target {
@@ -221,6 +260,49 @@ pub fn gather(probe: bool) -> Inputs {
         }
     }
     i
+}
+
+/// Where X servers put their Unix sockets.
+pub const X11_UNIX_DIR: &str = "/tmp/.X11-unix";
+
+#[cfg(unix)]
+fn my_uid() -> u32 {
+    rustix::process::getuid().as_raw()
+}
+
+#[cfg(not(unix))]
+fn my_uid() -> u32 {
+    u32::MAX
+}
+
+/// Display numbers tried when `DISPLAY` isn't set (X11_R3 G5: probed by name, so a planted directory full of junk
+/// can't hide the user's socket the way a bounded directory listing could).
+pub const SCAN_DISPLAYS: u16 = 64;
+
+/// The lowest `n < SCAN_DISPLAYS` such that `dir/X<n>` is a socket (not a link, not a plain file) owned by `uid` and,
+/// if `live`, accepts a connection (X11_R3 G4: a socket left behind by a crashed XQuartz refuses, and then XQuartz
+/// counts as not running, so "Start XQuartz" is offered instead of a dead `:0`). Another user's socket is never used:
+/// a server we don't own could read every window we forward to it. The built-in engine checks the peer again when it
+/// connects (a name swapped after this check fails there).
+#[cfg(unix)]
+pub fn user_socket(dir: &Path, uid: u32, live: bool) -> Option<u16> {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    (0..SCAN_DISPLAYS).find(|n| {
+        let p = dir.join(format!("X{n}"));
+        // `symlink_metadata`: a link is never followed (it could point at another user's socket).
+        let Ok(m) = std::fs::symlink_metadata(&p) else {
+            return false;
+        };
+        // A local Unix connect answers at once (accepted, or refused when nothing listens).
+        m.file_type().is_socket()
+            && m.uid() == uid
+            && (!live || std::os::unix::net::UnixStream::connect(&p).is_ok())
+    })
+}
+
+#[cfg(not(unix))]
+pub fn user_socket(_dir: &Path, _uid: u32, _live: bool) -> Option<u16> {
+    None
 }
 
 fn tcp_probe(host: &str, port: u16) -> bool {
@@ -261,7 +343,7 @@ mod tests {
         let mut i = base(Os::MacOs);
         assert!(classify(&i).line().contains("install XQuartz"));
         i.xquartz_installed = true;
-        assert!(classify(&i).line().contains("log out and back in"));
+        assert!(classify(&i).line().contains("isn't running"));
         i.display = Some("/private/tmp/com.apple.launchd.abc/org.xquartz:0".into());
         i.socket_exists = Some(true);
         let s = classify(&i);
@@ -269,6 +351,81 @@ mod tests {
         assert!(s.line().contains("starts on first use"), "{}", s.line());
         i.socket_exists = Some(false);
         assert!(matches!(classify(&i), X11Status::Unavailable { .. }));
+    }
+
+    #[test]
+    fn macos_offers_to_start_xquartz_only_when_installed() {
+        let mut i = base(Os::MacOs);
+        assert!(!classify(&i).can_start_xquartz());
+        i.xquartz_installed = true;
+        let s = classify(&i);
+        assert!(s.can_start_xquartz());
+        assert!(s.line().contains("start XQuartz"), "{}", s.line());
+        // Linux and Windows never offer it.
+        assert!(!classify(&base(Os::Linux)).can_start_xquartz());
+    }
+
+    /// Fresh XQuartz install (PR #50 live test): XQuartz runs, `/tmp/.X11-unix/X0` is ours, DISPLAY isn't set.
+    #[test]
+    fn macos_without_display_uses_the_users_running_socket() {
+        let mut i = base(Os::MacOs);
+        i.xquartz_installed = true;
+        i.user_socket = Some(0);
+        i.socket_exists = Some(true);
+        let s = classify(&i);
+        assert_eq!(kind(&s), Some(ServerKind::XQuartz));
+        let d = s.display().expect("available");
+        assert_eq!(d.raw, ":0");
+        assert_eq!(d.number, 0);
+        assert!(
+            matches!(&d.target, XTarget::Unix { path, abstract_too: false } if path == Path::new("/tmp/.X11-unix/X0"))
+        );
+        // It runs now: not "starts on first use".
+        assert_eq!(s.line(), "XQuartz at :0");
+        assert!(!s.can_start_xquartz());
+        // A set DISPLAY always wins over the socket scan.
+        i.display = Some("/private/tmp/com.apple.launchd.abc/org.xquartz:0".into());
+        i.user_socket = Some(3);
+        assert_eq!(
+            classify(&i).display().unwrap().raw,
+            i.display.clone().unwrap()
+        );
+        // Not on Linux: there DISPLAY unset means no graphical session.
+        let mut l = base(Os::Linux);
+        l.user_socket = Some(0);
+        assert!(matches!(classify(&l), X11Status::Unavailable { .. }));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn user_socket_picks_the_lowest_live_socket_this_user_owns() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let me = my_uid();
+        assert_eq!(user_socket(d, me, true), None, "empty folder");
+        assert_eq!(user_socket(&d.join("missing"), me, true), None);
+        // Not sockets, or not display names: ignored. Junk names can't hide a socket (it is probed by name).
+        std::fs::write(d.join("X0"), b"").unwrap();
+        std::fs::write(d.join("Xabc"), b"").unwrap();
+        for k in 0..300 {
+            std::fs::write(d.join(format!("junk{k}")), b"").unwrap();
+        }
+        let _l5 = std::os::unix::net::UnixListener::bind(d.join("X5")).unwrap();
+        let _lx = std::os::unix::net::UnixListener::bind(d.join("Y1")).unwrap();
+        // `X03` isn't display 3.
+        let _l03 = std::os::unix::net::UnixListener::bind(d.join("X03")).unwrap();
+        // A link named X1 to our own socket is still not used: links are never followed.
+        std::os::unix::fs::symlink(d.join("X5"), d.join("X1")).unwrap();
+        // A stale socket (its server is gone) is skipped when probing, like a crashed XQuartz's.
+        drop(std::os::unix::net::UnixListener::bind(d.join("X2")).unwrap());
+        assert_eq!(
+            user_socket(d, me, false),
+            Some(2),
+            "unprobed: any socket of ours"
+        );
+        assert_eq!(user_socket(d, me, true), Some(5), "probed: the live one");
+        // Another user's socket is never used (the ownership check).
+        assert_eq!(user_socket(d, me.wrapping_add(1), true), None);
     }
 
     #[test]
