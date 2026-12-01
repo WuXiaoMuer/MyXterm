@@ -45,6 +45,10 @@ pages = [
   "docs/contributing",
   "docs/changelog",
   "404",
+  "guides/index",
+  "guides/what-is-a-connection-manager",
+  "guides/manage-many-ssh-sessions",
+  "guides/network-engineer-ssh-serial-telnet",
 ]
 months = [
   "enero",
@@ -138,77 +142,77 @@ src = "MyXterm news"
 tgt = "Noticias de MyXterm"
 
 [segments.ba9fc2c8aba2]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = "The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data)."
 tgt = "La página Hosts de MyXterm con tarjetas de hosts etiquetadas como PROD, STG y LAB (datos de demostración ficticios)."
 
 [segments.375b4198285d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="#main" class="skip">Skip to content</a>'''
 tgt = '''<a href="#main" class="skip">Saltar al contenido</a>'''
 
 [segments.2b39f4a63043]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="/" class="wordmark">MyXterm</a>'''
 tgt = '''<a href="/" class="wordmark">MyXterm</a>'''
 
 [segments.eb814be3ca3b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = "Main"
 tgt = "Principal"
 
 [segments.1ac8e91cae6d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/docs/">Docs</a>'''
 tgt = '''<a href="/docs/">Documentación</a>'''
 
 [segments.3a9deaabce6e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/mobaxterm-alternative">Compare</a>'''
 tgt = '''<a href="/mobaxterm-alternative">Comparativa</a>'''
 
 [segments.b8f457eeb157]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/faq">FAQ</a>'''
 tgt = '''<a href="/faq">Preguntas frecuentes</a>'''
 
 [segments.41f5d013d368]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/roadmap">Roadmap</a>'''
 tgt = '''<a href="/roadmap">Hoja de ruta</a>'''
 
 [segments.779cb563714e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/news">News</a>'''
 tgt = '''<a href="/news">Noticias</a>'''
 
 [segments.3d80ff82f738]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
 [segments.7dcffa8ee0dc]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="/download" class="header-download">Download</a>'''
 tgt = '''<a href="/download" class="header-download">Descargar</a>'''
 
 [segments.99af6606ff9d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = "Menu"
 tgt = "Menú"
 
 [segments.5e0ab8653107]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = "Mobile main"
 tgt = "Navegación principal (móvil)"
 
 [segments.179ec6a7cdfa]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="/docs/">Docs</a><a href="/mobaxterm-alternative">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="/docs/">Documentación</a><a href="/mobaxterm-alternative">Comparativa</a><a href="/faq">Preguntas frecuentes</a><a href="/roadmap">Hoja de ruta</a><a href="/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
@@ -577,7 +581,7 @@ src = "Session logging and output highlighting (both partial)"
 tgt = "Registro de sesiones y resaltado de salida (ambos parciales)"
 
 [segments.01c4d3c21642]
-pages = ["index", "tabby-alternative", "docs/features"]
+pages = ["index", "tabby-alternative", "docs/features", "guides/what-is-a-connection-manager"]
 fact = true
 src = "SSH"
 tgt = "SSH"
@@ -961,96 +965,102 @@ src = "None. Secrets are stored only in the OS keychain"
 tgt = "Ninguna. Los secretos se guardan solo en el llavero del sistema operativo"
 
 [segments.2b903e814146]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "<strong>Free and open source forever. No accounts. No telemetry.</strong>"
 tgt = "<strong>Gratuito y de código abierto para siempre. Sin cuentas. Sin telemetría.</strong>"
 
 [segments.fa7955814e32]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "Site"
 tgt = "Sitio"
 
 [segments.382b6dcb12f0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/download">Download</a>'''
 tgt = '''<a href="/download">Descargar</a>'''
 
 [segments.5c794123fd1a]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/alternatives">Alternatives</a>'''
 tgt = '''<a href="/alternatives">Alternativas</a>'''
 
+[segments.560ce6eb644d]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''<a href="/guides/">Guides</a>'''
+tgt = '''<a href="/guides/">Guías</a>'''
+
 [segments.a817f8e4f094]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/docs/security">Security</a>'''
 tgt = '''<a href="/docs/security">Seguridad</a>'''
 
 [segments.e7188d05cb9e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/privacy">Privacy</a>'''
 tgt = '''<a href="/privacy">Privacidad</a>'''
 
 [segments.3aaff8dd4415]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/llms.txt">llms.txt</a>'''
 tgt = '''<a href="/llms.txt">llms.txt</a>'''
 
 [segments.f911e414cf6b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "GitHub"
 tgt = "GitHub"
 
 [segments.d0a3dd59ad1e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm">Repository</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">Repositorio</a>'''
 
 [segments.2f3114176b77]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/issues">Issues</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/issues">Incidencias (issues)</a>'''
 
 [segments.7d7598b15dbf]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discusiones</a>'''
 
 [segments.bd1a2b4265ee]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/releases">Releases</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/releases">Versiones</a>'''
 
 [segments.f6d2c620c7a5]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/security">Security policy</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/security">Política de seguridad</a>'''
 
 [segments.db28f942bc39]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''© 2026 Pavel Stegnii and MyXterm contributors · Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 tgt = '''© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 
 [segments.4ed65ff3a404]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.'''
 tgt = '''MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.'''
 
 [segments.dd9f28597d0b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.'''
 tgt = '''Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.'''
 
@@ -1060,7 +1070,7 @@ src = "As seen on Open Source Alternatives"
 tgt = "Aparece en Open Source Alternatives"
 
 [segments.58941b5f64e0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "Last updated <time/>"
 tgt = "Última actualización: <time/>"
@@ -1376,7 +1386,7 @@ src = '''Found a problem? See <a href="/docs/security#report">how to report a vu
 tgt = '''¿Algún problema? Véase <a href="/docs/security#report">cómo informar de una vulnerabilidad</a>; los problemas de seguridad no deben publicarse en una incidencia pública.'''
 
 [segments.c7ab00e643d4]
-pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404"]
+pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''<a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a>'''
 tgt = '''<a href="/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a>'''
@@ -1450,13 +1460,13 @@ src = "The result must equal the value on this page or the file's line in <code>
 tgt = "El resultado debe coincidir con el valor de esta página o con la línea del archivo en <code>SHA256SUMS</code>. También sirve <code>certutil -hashfile &lt;file&gt; SHA256</code>. El hash procede de la misma API de GitHub que el archivo, así que detecta una descarga dañada, no una cuenta comprometida."
 
 [segments.b5658fc8edda]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "docs/features", "docs/roadmap", "docs/security"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "docs/features", "docs/roadmap", "docs/security", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "On this page"
 tgt = "En esta página"
 
 [segments.e00823b139e0]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "docs/features", "docs/roadmap", "docs/security"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "docs/features", "docs/roadmap", "docs/security", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "<strong>On this page</strong>"
 tgt = "<strong>En esta página</strong>"
@@ -1507,7 +1517,7 @@ src = '''<a href="#status">Status</a>'''
 tgt = '''<a href="#status">Estado</a>'''
 
 [segments.c593eaa9dcbb]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="#faq">FAQ</a>'''
 tgt = '''<a href="#faq">Preguntas frecuentes</a>'''
 
@@ -1951,7 +1961,7 @@ src = "free SSH client for Windows, SFTP client for Windows, SSH connection mana
 tgt = "cliente SSH gratuito para Windows, cliente SFTP para Windows, gestor de conexiones SSH, alternativa a PuTTY"
 
 [segments.3a78695388b3]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "guides/index", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "Home"
 tgt = "Inicio"
@@ -2931,7 +2941,7 @@ src = "MobaXterm (per Mobatek, 2026-11-27)"
 tgt = "MobaXterm (según Mobatek, 27/11/2026)"
 
 [segments.245d27be8562]
-pages = ["mobaxterm-alternative", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
+pages = ["mobaxterm-alternative", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "MyXterm"
 tgt = "MyXterm"
@@ -3063,7 +3073,7 @@ src = '''Up to 9 panes per tab in columns, rows or grid <span class="st st-parti
 tgt = '''Hasta 9 paneles por pestaña en columnas, filas o cuadrícula <span class="st st-partial">parcial</span> <span class="id">TERM-004</span>'''
 
 [segments.f50d17f5a24b]
-pages = ["mobaxterm-alternative"]
+pages = ["mobaxterm-alternative", "guides/manage-many-ssh-sessions"]
 fact = true
 src = "Jump hosts"
 tgt = "Hosts de salto"
@@ -3081,7 +3091,7 @@ src = '''ProxyJump chains <span class="st st-partial">partial</span> <span class
 tgt = '''Cadenas ProxyJump <span class="st st-partial">parcial</span> <span class="id">SSH-009</span>'''
 
 [segments.672236a8484f]
-pages = ["mobaxterm-alternative"]
+pages = ["mobaxterm-alternative", "guides/manage-many-ssh-sessions"]
 fact = true
 src = "Host keys"
 tgt = "Claves de host"
@@ -3438,7 +3448,7 @@ src = '''<a href="#move">Moving your sessions</a>'''
 tgt = '''<a href="#move">Migrar las sesiones</a>'''
 
 [segments.039390cab2b6]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="#sources">Sources</a>'''
 tgt = '''<a href="#sources">Fuentes</a>'''
 
@@ -3745,7 +3755,7 @@ src = "Passwords are never imported. Add them again in MyXterm, and they go stra
 tgt = "Las contraseñas nunca se importan. Se vuelven a añadir en MyXterm y van directamente al llavero del sistema operativo."
 
 [segments.dbc468a14b60]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = "FAQ"
 tgt = "Preguntas frecuentes"
 
@@ -3786,7 +3796,7 @@ src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions
 tgt = "Todavía no para un trabajo centrado en el escritorio remoto. MyXterm guarda las sesiones RDP y VNC en el mismo árbol, pero las abre en el cliente del sistema; hay previsto un visor integrado. No permite compartir con un equipo. La importación desde Royal TS está prevista."
 
 [segments.caf85b0888d7]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
 src = "Sources"
 tgt = "Fuentes"
 
@@ -4000,6 +4010,11 @@ pages = ["ssh-client-mac-linux", "docs/features"]
 fact = true
 src = "Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN."
 tgt = "Caja de herramientas de red: ping, traceroute, consulta DNS, comprobación de puertos TCP, Wake-on-LAN."
+
+[segments.851d392b8493]
+pages = ["ssh-client-mac-linux"]
+src = '''Setting up a large inventory? Read <a href="/guides/manage-many-ssh-sessions">how to manage hundreds of SSH and RDP sessions</a>, or, for routers and switches, <a href="/guides/network-engineer-ssh-serial-telnet">SSH, serial and Telnet for network engineers</a>.'''
+tgt = '''¿Hay que organizar un inventario grande? Lea <a href="/guides/manage-many-ssh-sessions">cómo gestionar cientos de sesiones SSH y RDP</a> o, para routers y switches, <a href="/guides/network-engineer-ssh-serial-telnet">SSH, puerto serie y Telnet para ingenieros de redes</a>.'''
 
 [segments.80e0d7fc2c44]
 pages = ["ssh-client-mac-linux"]
@@ -4268,6 +4283,11 @@ pages = ["faq"]
 fact = true
 src = '''Pavel Stegnii develops MyXterm. No human or third-party security audit has been done yet. Contributions are welcome under a DCO sign-off; questions and ideas go to <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>.'''
 tgt = '''MyXterm lo desarrolla Pavel Stegnii. Todavía no se ha hecho ninguna auditoría de seguridad humana ni de terceros. Las contribuciones son bienvenidas con firma DCO (sign-off); las preguntas y las ideas van a <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>.'''
+
+[segments.b6c0c3a09e84]
+pages = ["faq"]
+src = '''Background reading: <a href="/guides/">guides to connection managers, SSH sessions and serial consoles</a>.'''
+tgt = '''Lecturas de fondo: <a href="/guides/">guías sobre gestores de conexiones, sesiones SSH y consolas serie</a>.'''
 
 [segments.8994fea36759]
 pages = ["faq"]
@@ -5127,6 +5147,11 @@ tgt = '''Descargas del cliente SSH gratuito para <a href="/download-windows">Win
 pages = ["alternatives"]
 src = '''<a href="/ssh-client-mac-linux">SSH client for Mac and Linux</a>'''
 tgt = '''<a href="/ssh-client-mac-linux">Cliente SSH para Mac y Linux</a>'''
+
+[segments.3106a7c76cbc]
+pages = ["alternatives"]
+src = '''Guides: <a href="/guides/what-is-a-connection-manager">what a connection manager is</a>, <a href="/guides/manage-many-ssh-sessions">managing hundreds of SSH and RDP sessions</a>, and <a href="/guides/network-engineer-ssh-serial-telnet">serial and Telnet for network engineers</a>'''
+tgt = '''Guías: <a href="/guides/what-is-a-connection-manager">qué es un gestor de conexiones</a>, <a href="/guides/manage-many-ssh-sessions">cómo gestionar cientos de sesiones SSH y RDP</a> y <a href="/guides/network-engineer-ssh-serial-telnet">puerto serie y Telnet para ingenieros de redes</a>'''
 
 [segments.d8c242eb5d96]
 pages = ["alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative"]
@@ -6813,7 +6838,7 @@ src = "Its own terminal, SSH engine and SFTP client, the same on every system"
 tgt = "Terminal, motor SSH y cliente SFTP propios, iguales en todos los sistemas"
 
 [segments.d48a617c7da5]
-pages = ["royal-ts-alternative", "docs/features"]
+pages = ["royal-ts-alternative", "docs/features", "guides/manage-many-ssh-sessions"]
 fact = true
 src = "Credentials"
 tgt = "Credenciales"
@@ -7506,7 +7531,7 @@ src = '''OS keychain only, no file fallback <span class="st st-partial">partial<
 tgt = '''Solo el llavero del sistema operativo, sin alternativa en archivo <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span>'''
 
 [segments.abc7e9892806]
-pages = ["tabby-alternative"]
+pages = ["tabby-alternative", "guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = "Files"
 tgt = "Archivos"
@@ -8026,6 +8051,12 @@ pages = ["docs/index"]
 fact = true
 src = '''<a href="/docs/contributing">Contributing</a><br/><span class="muted small">Ground rules, DCO sign-off, workflow and licensing.</span>'''
 tgt = '''<a href="/docs/contributing">Cómo contribuir</a><br/><span class="muted small">Normas básicas, firma DCO, flujo de trabajo y licencias.</span>'''
+
+[segments.3b197ad63d06]
+pages = ["docs/index"]
+fact = true
+src = '''<a href="/guides/">Guides</a><br/><span class="muted small">What a connection manager is, organising large SSH and RDP inventories, and serial, Telnet and bulk commands for network engineers.</span>'''
+tgt = '''<a href="/guides/">Guías</a><br/><span class="muted small">Qué es un gestor de conexiones, cómo organizar inventarios grandes de SSH y RDP, y puerto serie, Telnet y comandos masivos para ingenieros de redes.</span>'''
 
 [segments.01478a72bb9d]
 pages = ["docs/index"]
@@ -13113,6 +13144,2210 @@ tgt = "No hay nada en esta dirección. Puede que se haya movido o que el enlace 
 pages = ["404"]
 src = '''<a href="/docs/">Documentation</a>'''
 tgt = '''<a href="/docs/">Documentación</a>'''
+
+[segments.b16e26b094e0]
+pages = ["guides/index"]
+src = "Guides: SSH, RDP and connection managers | MyXterm"
+tgt = "Guías: SSH, RDP y gestores de conexiones | MyXterm"
+
+[segments.73dd5708d2f2]
+pages = ["guides/index"]
+src = "Practical guides to connection managers, organising SSH and RDP sessions, jump hosts, serial consoles and Telnet for sysadmins and network engineers."
+tgt = "Guías prácticas sobre gestores de conexiones, sesiones SSH y RDP, hosts de salto, consolas serie y Telnet para administradores de sistemas y de redes."
+
+[segments.fbb4c33b687b]
+pages = ["guides/index"]
+src = '''<a href="/">Home</a> / Guides'''
+tgt = '''<a href="/">Inicio</a> / Guías'''
+
+[segments.572cd72feb9a]
+pages = ["guides/index"]
+src = "Guides"
+tgt = "Guías"
+
+[segments.debf8c1743b7]
+pages = ["guides/index"]
+src = "Practical guides to connection managers, SSH and remote access, written for people who manage many machines. They are useful whatever tool you use; where MyXterm comes up, its status is stated as it is today."
+tgt = "Guías prácticas sobre gestores de conexiones, SSH y acceso remoto, escritas para quienes administran muchas máquinas. Sirven sea cual sea la herramienta que se use; cuando aparece MyXterm, su estado se indica tal como está hoy."
+
+[segments.41ccbc012e32]
+pages = ["guides/index"]
+src = '''<a href="/guides/what-is-a-connection-manager">What is a connection manager? SSH, RDP and serial sessions in one place</a>'''
+tgt = '''<a href="/guides/what-is-a-connection-manager">¿Qué es un gestor de conexiones? Sesiones SSH, RDP y serie en un solo lugar</a>'''
+
+[segments.39108fec5937]
+pages = ["guides/index"]
+src = "The difference between a terminal, a protocol client and a connection manager; what a manager should store and where secrets belong; six kinds of tools; a checklist before you choose."
+tgt = "La diferencia entre un terminal, un cliente de protocolo y un gestor de conexiones; qué debe guardar un gestor y dónde van los secretos; seis tipos de herramientas; una lista de comprobación antes de elegir."
+
+[segments.6b1fb608f21c]
+pages = ["guides/index"]
+src = '''<a href="/guides/manage-many-ssh-sessions">How to manage hundreds of SSH and RDP sessions without losing track</a>'''
+tgt = '''<a href="/guides/manage-many-ssh-sessions">Cómo gestionar cientos de sesiones SSH y RDP sin perder el control</a>'''
+
+[segments.b84a798ab5d4]
+pages = ["guides/index"]
+src = "One source of truth, names built for search, folders and environment tags, splitting <code>ssh_config</code> with <code>Include</code>, jump hosts, changed host keys and marking production."
+tgt = "Una única fuente de verdad, nombres pensados para la búsqueda, carpetas y etiquetas de entorno, dividir <code>ssh_config</code> con <code>Include</code>, hosts de salto, claves de host cambiadas y cómo marcar producción."
+
+[segments.9f3b199da724]
+pages = ["guides/index"]
+src = '''<a href="/guides/network-engineer-ssh-serial-telnet">SSH, serial and Telnet for network engineers: a working setup</a>'''
+tgt = '''<a href="/guides/network-engineer-ssh-serial-telnet">SSH, puerto serie y Telnet para ingenieros de redes: una configuración que funciona</a>'''
+
+[segments.9646cc6ebc7b]
+pages = ["guides/index"]
+src = "Console settings and USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs, and moving files with SCP, TFTP or ZMODEM."
+tgt = "Parámetros de consola y adaptadores USB-serie, Telnet, algoritmos SSH antiguos, comandos masivos empezando por un canario, registros de sesión y transferencia de archivos con SCP, TFTP o ZMODEM."
+
+[segments.e4d587b1fba9]
+pages = ["guides/index"]
+src = '''Comparisons with specific products are on the <a href="/alternatives">alternatives page</a>. What MyXterm can do today, feature by feature, is in <a href="/docs/features">features and status</a>.'''
+tgt = '''Las comparaciones con productos concretos están en la <a href="/alternatives">página de alternativas</a>. Lo que MyXterm puede hacer hoy, función por función, está en <a href="/docs/features">funciones y estado</a>.'''
+
+[segments.304d498e3534]
+pages = ["guides/what-is-a-connection-manager"]
+src = "What is a connection manager? SSH, RDP, serial | MyXterm"
+tgt = "¿Qué es un gestor de conexiones? SSH, RDP, serie | MyXterm"
+
+[segments.c412d8a77df2]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "A connection manager keeps servers, switches and Windows hosts in one inventory and opens each with the right protocol, user, jump host and credential."
+tgt = "Un gestor de conexiones reúne servidores, switches y hosts Windows en un inventario y abre cada uno con su protocolo, usuario, host de salto y credencial."
+
+[segments.8d8bd7503af6]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''<a href="/">Home</a> / <a href="/guides/">Guides</a> / What is a connection manager?'''
+tgt = '''<a href="/">Inicio</a> / <a href="/guides/">Guías</a> / ¿Qué es un gestor de conexiones?'''
+
+[segments.7802a66c5233]
+pages = ["guides/what-is-a-connection-manager"]
+src = "What is a connection manager? SSH, RDP and serial sessions in one place"
+tgt = "¿Qué es un gestor de conexiones? Sesiones SSH, RDP y serie en un solo lugar"
+
+[segments.d301e03ba416]
+pages = ["guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
+src = '''By Pavel Stegnii · Published <time/> · <a href="/guides/">All guides</a>'''
+tgt = '''Por Pavel Stegnii · Publicado: <time/> · <a href="/guides/">Todas las guías</a>'''
+
+[segments.dfd90b01d350]
+pages = ["guides/what-is-a-connection-manager"]
+src = "<strong>Short answer.</strong> A connection manager is a desktop app that keeps the list of machines you work on (servers, switches, firewalls, Windows hosts) and opens any of them with the right protocol, address, user, jump host and credential. A terminal emulator draws text, and an SSH or RDP client makes one connection. The connection manager is the address book and launcher above both."
+tgt = "<strong>Respuesta breve.</strong> Un gestor de conexiones es una aplicación de escritorio que guarda la lista de máquinas con las que se trabaja (servidores, switches, firewalls, hosts Windows) y abre cualquiera de ellas con el protocolo, la dirección, el usuario, el host de salto y la credencial correctos. Un emulador de terminal dibuja texto, y un cliente SSH o RDP establece una conexión. El gestor de conexiones es la libreta de direcciones y el lanzador que está por encima de ambos."
+
+[segments.913fafd742fe]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Most people don't go looking for a connection manager. They end up needing one. The first ten servers fit in your head. At forty you have a text file of IP addresses. At four hundred you have a <code>~/.ssh/config</code> nobody else understands, a PuTTY session list on one laptop, an RDP file on the desktop of another, and a spreadsheet that was correct in March."
+tgt = "Casi nadie sale a buscar un gestor de conexiones. Simplemente acaba necesitándolo. Los primeros diez servidores caben en la cabeza. Con cuarenta, hay un archivo de texto con direcciones IP. Con cuatrocientos, hay un <code>~/.ssh/config</code> que nadie más entiende, una lista de sesiones de PuTTY en un portátil, un archivo RDP en el escritorio de otro y una hoja de cálculo que era correcta en marzo."
+
+[segments.b084dfa657b4]
+pages = ["guides/what-is-a-connection-manager"]
+src = "This guide explains what a connection manager is, what it should and shouldn't store, the kinds of tools that use the name, and what to check before you trust one with a few thousand hosts."
+tgt = "Esta guía explica qué es un gestor de conexiones, qué debe guardar y qué no, qué tipos de herramientas usan ese nombre y qué comprobar antes de confiarle unos cuantos miles de hosts."
+
+[segments.b51ff5d75b4a]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''<a href="#layers">Three layers</a>'''
+tgt = '''<a href="#layers">Tres capas</a>'''
+
+[segments.590eed9808e0]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''<a href="#stores">What it stores</a>'''
+tgt = '''<a href="#stores">Qué guarda</a>'''
+
+[segments.0f05672a9774]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''<a href="#kinds">Kinds of tools</a>'''
+tgt = '''<a href="#kinds">Tipos de herramientas</a>'''
+
+[segments.90e2491dd5c5]
+pages = ["guides/what-is-a-connection-manager", "guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#checklist">Checklist</a>'''
+tgt = '''<a href="#checklist">Lista de comprobación</a>'''
+
+[segments.e36bdffe62e3]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''<a href="#myxterm">Where MyXterm fits</a>'''
+tgt = '''<a href="#myxterm">Dónde encaja MyXterm</a>'''
+
+[segments.5ac79c32ce3a]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Terminal, client, manager: three layers that get mixed up"
+tgt = "Terminal, cliente, gestor: tres capas que se confunden"
+
+[segments.a16ffc7bdd47]
+pages = ["guides/what-is-a-connection-manager"]
+src = "The words get used interchangeably, and product pages don't help. It's easier to think of three layers."
+tgt = "Los términos se usan como sinónimos, y las páginas de producto no ayudan. Es más fácil pensar en tres capas."
+
+[segments.2da51a7fd38b]
+pages = ["guides/what-is-a-connection-manager"]
+src = "<strong>The view.</strong> A terminal emulator turns bytes into characters on a grid: Terminal on macOS, Windows Terminal, GNOME Terminal. For RDP and VNC the equivalent is a remote desktop viewer that shows pixels."
+tgt = "<strong>La vista.</strong> Un emulador de terminal convierte bytes en caracteres sobre una cuadrícula: Terminal en macOS, Windows Terminal, GNOME Terminal. Para RDP y VNC, el equivalente es un visor de escritorio remoto que muestra píxeles."
+
+[segments.ac361dee9e3b]
+pages = ["guides/what-is-a-connection-manager"]
+src = "<strong>The protocol client.</strong> The part that speaks SSH, RDP, VNC, Telnet or a serial line. OpenSSH's <code>ssh</code> is one. It makes one connection, verifies one host key, and exits when you log out."
+tgt = "<strong>El cliente de protocolo.</strong> La parte que habla SSH, RDP, VNC, Telnet o una línea serie. El <code>ssh</code> de OpenSSH es uno. Establece una conexión, verifica una clave de host y termina al cerrar la sesión."
+
+[segments.7fae27f703e1]
+pages = ["guides/what-is-a-connection-manager"]
+src = "<strong>The connection manager.</strong> The inventory: names, folders, environments, jump hosts, which key or password goes where. It starts the right client with the right settings when you double-click <em>ams1-fw-prod-01</em>."
+tgt = "<strong>El gestor de conexiones.</strong> El inventario: nombres, carpetas, entornos, hosts de salto, qué clave o contraseña va con qué host. Inicia el cliente adecuado con la configuración adecuada al hacer doble clic en <em>ams1-fw-prod-01</em>."
+
+[segments.400179770920]
+pages = ["guides/what-is-a-connection-manager"]
+src = "The three layers of remote access tools"
+tgt = "Las tres capas de las herramientas de acceso remoto"
+
+[segments.b8b75815109b]
+pages = ["guides/what-is-a-connection-manager"]
+src = "A connection manager on top holds the inventory and starts protocol clients for SSH, SFTP, RDP, VNC, Telnet and serial. Their output is shown in a terminal emulator or a remote desktop viewer."
+tgt = "Un gestor de conexiones en la parte superior guarda el inventario e inicia clientes de protocolo para SSH, SFTP, RDP, VNC, Telnet y puerto serie. Su salida se muestra en un emulador de terminal o en un visor de escritorio remoto."
+
+[segments.f96f40b92c76]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Connection manager"
+tgt = "Gestor de conexiones"
+
+[segments.d3568a3b0812]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Inventory, folders, environment tags, jump hosts, references to credentials"
+tgt = "Inventario, carpetas, entornos, hosts de salto, referencias a credenciales"
+
+[segments.2783f24205f6]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Protocol clients"
+tgt = "Clientes de protocolo"
+
+[segments.b07c0f4933b3]
+pages = ["guides/what-is-a-connection-manager", "guides/network-engineer-ssh-serial-telnet"]
+src = "SFTP"
+tgt = "SFTP"
+
+[segments.381e4b6890ae]
+pages = ["guides/what-is-a-connection-manager"]
+src = "RDP"
+tgt = "RDP"
+
+[segments.e41a2b6503b0]
+pages = ["guides/what-is-a-connection-manager"]
+src = "VNC"
+tgt = "VNC"
+
+[segments.e9d0dcb61236]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Telnet"
+tgt = "Telnet"
+
+[segments.8ea0949377f7]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Serial"
+tgt = "Serie"
+
+[segments.44d80a73cd58]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Terminal emulator"
+tgt = "Emulador de terminal"
+
+[segments.10cb067554de]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Text: shells, CLIs, logs"
+tgt = "Texto: shells, CLI, logs"
+
+[segments.f2f466f5337d]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Remote desktop viewer"
+tgt = "Visor de escritorio remoto"
+
+[segments.90fd91633179]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Pixels: Windows and Linux desktops"
+tgt = "Píxeles: escritorios Windows y Linux"
+
+[segments.10cdb91d2e7a]
+pages = ["guides/what-is-a-connection-manager"]
+src = "A connection manager sits above the protocol clients. Many products bundle all three layers in one window."
+tgt = "Un gestor de conexiones está por encima de los clientes de protocolo. Muchos productos reúnen las tres capas en una sola ventana."
+
+[segments.b883c90c8b9c]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''Plenty of products bundle all three, which is why the terms blur. That's fine. What matters is that you know which layer a feature belongs to. "Supports 5,000 hosts" is a manager claim. "Renders <code>htop</code> without flicker" is a terminal claim. "Survives a VPN drop" is mostly a client claim.'''
+tgt = "Muchos productos reúnen las tres, y por eso los términos se difuminan. No pasa nada. Lo importante es saber a qué capa pertenece cada función. «Admite 5000 hosts» es una afirmación sobre el gestor. «Muestra <code>htop</code> sin parpadeos» es una afirmación sobre el terminal. «Sobrevive a una caída de la VPN» depende sobre todo del cliente."
+
+[segments.de1bc737903d]
+pages = ["guides/what-is-a-connection-manager"]
+src = "What a connection manager should store, and what it shouldn't"
+tgt = "Qué debe guardar un gestor de conexiones y qué no"
+
+[segments.24e2ca745646]
+pages = ["guides/what-is-a-connection-manager"]
+src = "A saved session is a small record: a display name, a host and port, a protocol, a user, the jump host chain, an environment tag, a folder, a few options and maybe a note. None of that is secret. You want to back it up, sync it between machines, diff it in git and hand it to a new colleague."
+tgt = "Una sesión guardada es un registro pequeño: un nombre visible, un host y un puerto, un protocolo, un usuario, la cadena de hosts de salto, una etiqueta de entorno, una carpeta, algunas opciones y quizá una nota. Nada de eso es secreto. Interesa hacer copia de seguridad, sincronizarlo entre equipos, compararlo en git y pasárselo a un compañero nuevo."
+
+[segments.ad709bcfb491]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''Passwords, key passphrases and OTP seeds are different. Session files get copied into backups, synced to cloud drives and attached to support tickets, so a secret written into one travels with it. The safer design keeps a <em>reference</em> in the session ("use credential 7f3a") and the value in a store built for secrets: the macOS Keychain, Windows Credential Manager, the Secret Service on Linux, or a password manager.'''
+tgt = "Las contraseñas, las frases de contraseña de las claves y las semillas OTP son otra cosa. Los archivos de sesión acaban en copias de seguridad, en unidades sincronizadas en la nube y adjuntos a incidencias de soporte, así que un secreto escrito en uno viaja con él. El diseño más seguro guarda una <em>referencia</em> en la sesión («usar la credencial 7f3a») y el valor en un almacén hecho para secretos: el Llavero de macOS, el Administrador de credenciales de Windows, Secret Service en Linux o un gestor de contraseñas."
+
+[segments.9aaa3907fe9a]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Session record and secret store kept apart"
+tgt = "Registro de sesión y almacén de secretos por separado"
+
+[segments.f79b48fd019d]
+pages = ["guides/what-is-a-connection-manager"]
+src = "The session file holds the name, host, user, jump host, environment and a reference to a credential. The password itself is in the operating system keychain. The file can be backed up and shared; the keychain is encrypted by the system."
+tgt = "El archivo de sesión contiene el nombre, el host, el usuario, el host de salto, el entorno y una referencia a una credencial. La contraseña en sí está en el llavero del sistema operativo. El archivo se puede copiar y compartir; el llavero lo cifra el sistema."
+
+[segments.eb5c78870f14]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Session file"
+tgt = "Archivo de sesión"
+
+[segments.293ae9604524]
+pages = ["guides/what-is-a-connection-manager"]
+src = "OS keychain"
+tgt = "Llavero del SO"
+
+[segments.6faa5136571c]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Encrypted by the system,"
+tgt = "Cifrado por el sistema,"
+
+[segments.306652bb786e]
+pages = ["guides/what-is-a-connection-manager"]
+src = "unlocked with your login"
+tgt = "se abre con su sesión"
+
+[segments.93a2ff95c358]
+pages = ["guides/what-is-a-connection-manager"]
+src = "The file points to the secret; it never contains it."
+tgt = "El archivo apunta al secreto; nunca lo contiene."
+
+[segments.6567aeb0a342]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Safe to back up and share"
+tgt = "Se puede copiar y compartir"
+
+[segments.31162543af4c]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Never in the session file"
+tgt = "Nunca en el archivo de sesión"
+
+[segments.80a66e41ea66]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Keep the inventory and the secrets in different places. Example values use documentation addresses."
+tgt = "Inventario y secretos en lugares distintos. Los valores de ejemplo usan direcciones de documentación."
+
+[segments.543ca67dcbd3]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''Tools differ a lot here, so it's worth checking. PuTTY simply doesn't save passwords; its FAQ answers "No, it doesn't" <a href="#s-putty" class="src">[1]</a>. Microsoft's Remote Desktop Connection Manager encrypts stored passwords with the logged-on user's Windows credentials or an X.509 certificate, and its credential profiles let one password change apply to many servers <a href="#s-rdcman" class="src">[2]</a>. Other tools keep an encrypted file under a master password. Each choice is defensible. A plaintext password in an INI file isn't.'''
+tgt = '''Las herramientas varían mucho en esto, así que conviene comprobarlo. PuTTY simplemente no guarda contraseñas; su FAQ responde «No, it doesn't» <a href="#s-putty" class="src">[1]</a>. Remote Desktop Connection Manager de Microsoft cifra las contraseñas guardadas con las credenciales de Windows del usuario que ha iniciado sesión o con un certificado X.509, y sus perfiles de credenciales permiten que un cambio de contraseña se aplique a muchos servidores <a href="#s-rdcman" class="src">[2]</a>. Otras herramientas guardan un archivo cifrado con una contraseña maestra. Cada opción es defendible. Una contraseña en texto plano en un archivo INI no lo es.'''
+
+[segments.991420f22fd6]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''The other thing a good manager stores is host-key knowledge. SSH's protection against a man-in-the-middle is the host key you accepted the first time. OpenSSH keeps those in <code>known_hosts</code> and, with its default <code>StrictHostKeyChecking ask</code>, refuses to connect when a key has changed <a href="#s-sshconfig" class="src">[3]</a>. A manager that offers "connect anyway" on a changed key has quietly turned that protection off.'''
+tgt = '''Lo otro que guarda un buen gestor es el conocimiento de las claves de host. La protección de SSH contra un ataque de intermediario es la clave de host aceptada la primera vez. OpenSSH las guarda en <code>known_hosts</code> y, con su valor predeterminado <code>StrictHostKeyChecking ask</code>, se niega a conectar cuando una clave ha cambiado <a href="#s-sshconfig" class="src">[3]</a>. Un gestor que ofrece «conectar de todos modos» ante una clave cambiada ha desactivado esa protección sin decirlo.'''
+
+[segments.1dec3100e9c0]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Kinds of tools that call themselves connection managers"
+tgt = "Tipos de herramientas que se llaman gestores de conexiones"
+
+[segments.487035cfbfd7]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''Search for "connection manager" and you'll get six different kinds of product. They aren't competing for the same job.'''
+tgt = "Si se busca «gestor de conexiones», aparecen seis tipos distintos de producto. No compiten por el mismo trabajo."
+
+[segments.bfaba9b66a65]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Kinds of connection managers"
+tgt = "Tipos de gestores de conexiones"
+
+[segments.f5387f9bb6ed]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Kind"
+tgt = "Tipo"
+
+[segments.e68ee04dff59]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Examples"
+tgt = "Ejemplos"
+
+[segments.24390ffc5c7c]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Good at, and what it gives up"
+tgt = "Puntos fuertes y lo que sacrifica"
+
+[segments.4706ddf27def]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "OpenSSH and a config file"
+tgt = "OpenSSH y un archivo de configuración"
+
+[segments.fc72a4655db5]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "<code>ssh</code> with <code>~/.ssh/config</code>, on macOS, Linux and Windows"
+tgt = "<code>ssh</code> con <code>~/.ssh/config</code>, en macOS, Linux y Windows"
+
+[segments.658f3fa5bf20]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Good at"
+tgt = "Puntos fuertes"
+
+[segments.d71737f8a1ff]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Scriptable, plain text, works over any SSH session. No RDP, no folders beyond what you build with <code>Include</code>, no visual cue for production."
+tgt = "Programable con scripts, texto plano, funciona en cualquier sesión SSH. Sin RDP, sin más carpetas que las que uno construya con <code>Include</code>, sin indicación visual de producción."
+
+[segments.5cbaaf1b4782]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Terminal with saved profiles"
+tgt = "Terminal con perfiles guardados"
+
+[segments.7c688e3db133]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Windows Terminal profiles, iTerm2 profiles"
+tgt = "Perfiles de Windows Terminal, perfiles de iTerm2"
+
+[segments.1e566dabaf7d]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "A fast, good terminal. Profiles are a list, not an inventory: fine for twenty hosts, awkward for two thousand."
+tgt = "Un terminal rápido y bueno. Los perfiles son una lista, no un inventario: bien para veinte hosts, incómodo para dos mil."
+
+[segments.623349a812f6]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "SSH-focused clients"
+tgt = "Clientes centrados en SSH"
+
+[segments.b789c4df87b8]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "PuTTY, Termius, Tabby, SecureCRT"
+tgt = "PuTTY, Termius, Tabby, SecureCRT"
+
+[segments.e045860030ac]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''Sessions, keys and SFTP, often serial too. Remote desktop is missing or handed to another app. Compared one by one on our <a href="/alternatives">alternatives page</a>.'''
+tgt = '''Sesiones, claves y SFTP, a menudo también puerto serie. El escritorio remoto falta o se delega en otra aplicación. Comparados uno por uno en nuestra <a href="/alternatives">página de alternativas</a>.'''
+
+[segments.a1ffa6c0d866]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "RDP managers"
+tgt = "Gestores de RDP"
+
+[segments.6b73d378cc99]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Remote Desktop Connection Manager"
+tgt = "Remote Desktop Connection Manager"
+
+[segments.7e435ca3a8db]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''Groups of Windows servers, thumbnails, inherited credentials. Windows only, RDP only <a href="#s-rdcman" class="src">[2]</a>.'''
+tgt = '''Grupos de servidores Windows, miniaturas, credenciales heredadas. Solo Windows, solo RDP <a href="#s-rdcman" class="src">[2]</a>.'''
+
+[segments.870db7c4a30a]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Multi-protocol workstations"
+tgt = "Estaciones de trabajo multiprotocolo"
+
+[segments.9c13b22e01e1]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm"
+tgt = "MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm"
+
+[segments.f060886e6f05]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''SSH, RDP, VNC, Telnet and more in one tree. mRemoteNG, for example, lists RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin and raw sockets, on Windows <a href="#s-mremoteng" class="src">[4]</a>. Heavier, and licences and platforms vary a lot.'''
+tgt = '''SSH, RDP, VNC, Telnet y más en un solo árbol. mRemoteNG, por ejemplo, enumera RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin y sockets sin procesar, en Windows <a href="#s-mremoteng" class="src">[4]</a>. Más pesadas, y las licencias y plataformas varían mucho.'''
+
+[segments.b1494768edd8]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Access gateways"
+tgt = "Pasarelas de acceso"
+
+[segments.532fa9c69d6a]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Bastion and privileged-access services run by your company"
+tgt = "Servicios de bastión y de acceso privilegiado que gestiona su empresa"
+
+[segments.defdae9ea206]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Central policy, recording and approval. They run on servers, not on your laptop; you still need a client, and often a manager, in front of them."
+tgt = "Política central, grabación y aprobación. Se ejecutan en servidores, no en el portátil; sigue haciendo falta un cliente, y a menudo un gestor, delante de ellos."
+
+[segments.63b34d9ebb5b]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Two things stand out. First, most people use two of these at once, typically OpenSSH plus one GUI tool, and the pain starts when the two inventories drift apart. Second, the access gateway isn't a replacement for a desktop manager. It decides <em>whether</em> you may reach a host. The manager decides how quickly and safely you get to the right one."
+tgt = "Destacan dos cosas. Primero, la mayoría usa dos de estas a la vez, normalmente OpenSSH más una herramienta gráfica, y los problemas empiezan cuando los dos inventarios se desincronizan. Segundo, la pasarela de acceso no sustituye a un gestor de escritorio. Decide <em>si</em> se puede llegar a un host. El gestor decide con qué rapidez y seguridad se llega al correcto."
+
+[segments.24a30697a772]
+pages = ["guides/what-is-a-connection-manager"]
+src = "A checklist before you pick one"
+tgt = "Una lista de comprobación antes de elegir"
+
+[segments.26842b67dc13]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Feature lists all look alike. These questions are the ones that matter six months in, when the inventory is big and you're tired."
+tgt = "Todas las listas de funciones se parecen. Estas son las preguntas que importan a los seis meses, cuando el inventario es grande y uno está cansado."
+
+[segments.beb6eaade06b]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Connection manager checklist"
+tgt = "Lista de comprobación de un gestor de conexiones"
+
+[segments.289aff12b042]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Question"
+tgt = "Pregunta"
+
+[segments.b8bda68d8574]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Why it matters"
+tgt = "Por qué importa"
+
+[segments.96e8a0c3f9e3]
+pages = ["guides/what-is-a-connection-manager"]
+src = "How to test it in ten minutes"
+tgt = "Cómo probarlo en diez minutos"
+
+[segments.d3be05a23ef5]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Can it import what you have, and export it back?"
+tgt = "¿Puede importar lo que ya hay y volver a exportarlo?"
+
+[segments.d3ae14a50bfe]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Why"
+tgt = "Por qué"
+
+[segments.0011560e432c]
+pages = ["guides/what-is-a-connection-manager"]
+src = "An inventory you can't get out is a lock-in, and moving later costs a weekend."
+tgt = "Un inventario del que no se puede salir es una dependencia, y migrar más adelante cuesta un fin de semana."
+
+[segments.532eaabd9574]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Test"
+tgt = "Prueba"
+
+[segments.5228aca0de30]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Import your <code>~/.ssh/config</code> or PuTTY sessions; check the jump hosts came through. Look for an export."
+tgt = "Importar el <code>~/.ssh/config</code> o las sesiones de PuTTY; comprobar que los hosts de salto han llegado. Buscar una exportación."
+
+[segments.c8fe692ec444]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Where do passwords go?"
+tgt = "¿Dónde van las contraseñas?"
+
+[segments.b6626a9e9baf]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Session files get backed up, synced and shared."
+tgt = "Los archivos de sesión se copian, se sincronizan y se comparten."
+
+[segments.4725141fb505]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Save a test password, then search the app's data folder for it."
+tgt = "Guardar una contraseña de prueba y luego buscarla en la carpeta de datos de la aplicación."
+
+[segments.e4933f40c932]
+pages = ["guides/what-is-a-connection-manager"]
+src = "What happens on a changed host key?"
+tgt = "¿Qué pasa con una clave de host cambiada?"
+
+[segments.39c0c434cf77]
+pages = ["guides/what-is-a-connection-manager"]
+src = "It's the one warning that protects you from the wrong host."
+tgt = "Es el único aviso que protege del host equivocado."
+
+[segments.d68ad5ac420b]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''Edit a <code>known_hosts</code> line for a lab host and connect. You want a stop, not a dialog with "Continue".'''
+tgt = "Editar una línea de <code>known_hosts</code> de un host de laboratorio y conectar. Lo que se quiere es un alto, no un diálogo con «Continuar»."
+
+[segments.c27d614285e4]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Is production marked in words?"
+tgt = "¿Se marca producción con palabras?"
+
+[segments.74acbb4575d4]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Colour alone fails in screenshots, for colour-blind people and at 2 am."
+tgt = "El color solo falla en capturas de pantalla, para personas daltónicas y a las 2 de la madrugada."
+
+[segments.1bca86e5d234]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Open a PROD and a lab session side by side. Can you tell which is which from the tab alone?"
+tgt = "Abrir una sesión PROD y otra de laboratorio una junto a otra. ¿Se distingue cuál es cuál solo por la pestaña?"
+
+[segments.f161512f5831]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Do jump hosts chain?"
+tgt = "¿Se pueden encadenar hosts de salto?"
+
+[segments.fa2eab28a0b1]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Two hops (VPN host, then bastion) are common in real networks."
+tgt = "Dos saltos (host VPN y luego bastión) son habituales en redes reales."
+
+[segments.8e2b622dc012]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Build a two-hop session; check each hop asks for its own host key."
+tgt = "Crear una sesión con dos saltos; comprobar que cada salto pide su propia clave de host."
+
+[segments.f4fb7317abec]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Does file transfer reuse the connection?"
+tgt = "¿La transferencia de archivos reutiliza la conexión?"
+
+[segments.66e9dcd7b66f]
+pages = ["guides/what-is-a-connection-manager"]
+src = "A second connection means a second MFA prompt, and it can end up on another host."
+tgt = "Una segunda conexión significa una segunda solicitud de MFA, y puede acabar en otro host."
+
+[segments.1b00634635fb]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Open SFTP from an SSH tab on an MFA host. Count the prompts."
+tgt = "Abrir SFTP desde una pestaña SSH en un host con MFA. Contar las solicitudes."
+
+[segments.247e006c2d21]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Is search fast at your size?"
+tgt = "¿La búsqueda es rápida con su tamaño?"
+
+[segments.1d8455b06840]
+pages = ["guides/what-is-a-connection-manager"]
+src = "At a thousand hosts you stop browsing folders and start typing."
+tgt = "Con mil hosts se deja de navegar por carpetas y se empieza a escribir."
+
+[segments.a83bf1f6ce29]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Import a big list and type part of a name. It should answer as you type."
+tgt = "Importar una lista grande y escribir parte de un nombre. Debe responder mientras se escribe."
+
+[segments.9a74aa6923b3]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Does it run where you work, without an account?"
+tgt = "¿Funciona donde se trabaja, sin cuenta?"
+
+[segments.a91d9887c96f]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Mixed teams use macOS, Windows and Linux; some networks have no internet."
+tgt = "Los equipos mixtos usan macOS, Windows y Linux; algunas redes no tienen internet."
+
+[segments.6a2197e37d91]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Install it offline on each system you use."
+tgt = "Instalarlo sin conexión en cada sistema que se use."
+
+[segments.61a2b40b21ca]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''If you do network work, add serial consoles, Telnet and running one command on many devices to the list. That's a different set of needs, covered in <a href="/guides/network-engineer-ssh-serial-telnet">SSH, serial and Telnet for network engineers</a>. If your problem is mostly size, read <a href="/guides/manage-many-ssh-sessions">how to manage hundreds of SSH and RDP sessions</a>.'''
+tgt = '''Si trabaja con redes, añada a la lista consolas serie, Telnet y la ejecución de un comando en muchos dispositivos. Son otras necesidades, tratadas en <a href="/guides/network-engineer-ssh-serial-telnet">SSH, puerto serie y Telnet para ingenieros de redes</a>. Si el problema es sobre todo el tamaño, lea <a href="/guides/manage-many-ssh-sessions">cómo gestionar cientos de sesiones SSH y RDP</a>.'''
+
+[segments.c382a342fb3a]
+pages = ["guides/what-is-a-connection-manager"]
+src = "Where MyXterm fits"
+tgt = "Dónde encaja MyXterm"
+
+[segments.0a5245cc65dc]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. <strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong>"
+tgt = "MyXterm es un gestor de conexiones y terminal gratuito y de código abierto (Apache-2.0) para macOS, Linux y Windows. Está en fase prealfa. <strong>No hay versión firmada. Hay versiones preliminares sin firmar para algunas plataformas, o se puede compilar desde el código fuente.</strong>"
+
+[segments.897322bd8faa]
+pages = ["guides/what-is-a-connection-manager"]
+src = "View full window: MyXterm Hosts page with host cards grouped by folder and tagged PROD and STG."
+tgt = "Ver la ventana completa: página Hosts de MyXterm con tarjetas de hosts agrupadas por carpeta y etiquetadas como PROD y STG."
+
+[segments.57c6c56d24e8]
+pages = ["guides/what-is-a-connection-manager"]
+src = "MyXterm Hosts page: host cards grouped by folder, each with its address, hop chain and a PROD or STG tag."
+tgt = "Página Hosts de MyXterm: tarjetas de hosts agrupadas por carpeta, cada una con su dirección, su cadena de saltos y una etiqueta PROD o STG."
+
+[segments.0252d53b8958]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''MyXterm's Hosts page groups saved sessions by folder and marks the environment in words. Synthetic demo data. <span class="view-hint">View full window</span>'''
+tgt = '''La página Hosts de MyXterm agrupa las sesiones guardadas por carpeta e indica el entorno con palabras. Datos de demostración ficticios. <span class="view-hint">Ver la ventana completa</span>'''
+
+[segments.046f42a02389]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''Saved sessions in a tree with folders, favourites and environment tags, built for 10,000+ entries <span class="st st-partial">partial</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>.'''
+tgt = '''Sesiones guardadas en un árbol con carpetas, favoritos y etiquetas de entorno, pensado para más de 10&nbsp;000 entradas <span class="st st-partial">parcial</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>.'''
+
+[segments.55dc1656bf5d]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''Passwords in the OS keychain, never in the session file <span class="st st-partial">partial</span> <span class="id">VAULT-001</span>.'''
+tgt = '''Contraseñas en el llavero del sistema operativo, nunca en el archivo de sesión <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span>.'''
+
+[segments.b74f5771d053]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''A changed host key is a hard stop <span class="st st-partial">partial</span> <span class="id">SSH-008</span>; jump host chains <span class="st st-partial">partial</span> <span class="id">SSH-009</span>.'''
+tgt = '''Una clave de host cambiada detiene la conexión sin excepciones <span class="st st-partial">parcial</span> <span class="id">SSH-008</span>; cadenas de hosts de salto <span class="st st-partial">parcial</span> <span class="id">SSH-009</span>.'''
+
+[segments.0a0a8953b6f8]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''Imports from <code>~/.ssh/config</code>, MobaXterm, PuTTY and SecureCRT <span class="st st-partial">partial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; export and backup <span class="st st-planned">planned</span> <span class="id">SESS-007</span>.'''
+tgt = '''Importación desde <code>~/.ssh/config</code>, MobaXterm, PuTTY y SecureCRT <span class="st st-partial">parcial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; exportación y copia de seguridad <span class="st st-planned">previsto</span> <span class="id">SESS-007</span>.'''
+
+[segments.fac5b777ca42]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''RDP and VNC sessions open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.'''
+tgt = '''Las sesiones RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP y VNC integrados <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.'''
+
+[segments.ba1d87a9077a]
+pages = ["guides/what-is-a-connection-manager"]
+src = '''If you need a mature, released tool today, MyXterm isn't it yet. The <a href="/alternatives">alternatives page</a> compares it honestly with the tools above.'''
+tgt = '''Si hoy hace falta una herramienta madura y publicada, MyXterm todavía no lo es. La <a href="/alternatives">página de alternativas</a> la compara con honestidad con las herramientas anteriores.'''
+
+[segments.ea2620fc9c11]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Is a connection manager the same as an SSH client?"
+tgt = "¿Un gestor de conexiones es lo mismo que un cliente SSH?"
+
+[segments.fb61bc2ee009]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "No. An SSH client makes one connection and checks one host key. A connection manager keeps the list of hosts and their settings (user, port, jump hosts, credentials) and starts the right client for each. Many apps do both, which is why the terms get mixed up."
+tgt = "No. Un cliente SSH establece una conexión y verifica una clave de host. Un gestor de conexiones guarda la lista de hosts y su configuración (usuario, puerto, hosts de salto, credenciales) e inicia el cliente adecuado para cada uno. Muchas aplicaciones hacen ambas cosas, y por eso los términos se confunden."
+
+[segments.94b630b41f7e]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Do I need a connection manager if I already use ~/.ssh/config?"
+tgt = "¿Necesito un gestor de conexiones si ya uso ~/.ssh/config?"
+
+[segments.9658a4a904a5]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Not for a few dozen SSH hosts. A config file is enough until you also need RDP, VNC, serial or Telnet, want production marked in the interface, or share the inventory with people who don't live in a shell."
+tgt = "No para unas pocas docenas de hosts SSH. Un archivo de configuración basta hasta que también hacen falta RDP, VNC, puerto serie o Telnet, se quiere producción marcada en la interfaz o se comparte el inventario con personas que no viven en una shell."
+
+[segments.0ab1fe6aa4bd]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Is it safe to store passwords in a connection manager?"
+tgt = "¿Es seguro guardar contraseñas en un gestor de conexiones?"
+
+[segments.c4b8a250b959]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "It depends on where it puts them. Look for passwords kept in the operating system keychain or an encrypted store, with only a reference in the session file. A password in a plain configuration file travels with every backup and copy of that file."
+tgt = "Depende de dónde las ponga. Conviene buscar contraseñas guardadas en el llavero del sistema operativo o en un almacén cifrado, con solo una referencia en el archivo de sesión. Una contraseña en un archivo de configuración plano viaja con cada copia de seguridad y cada copia de ese archivo."
+
+[segments.2175292a5efd]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "What is the difference between a connection manager and a bastion host?"
+tgt = "¿Qué diferencia hay entre un gestor de conexiones y un host bastión?"
+
+[segments.0e25e531f668]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "A bastion host is a server that decides whether you may reach the machines behind it. A connection manager is an app on your computer that remembers how to get there. Most teams with a bastion still use a client-side manager to reach it."
+tgt = "Un host bastión es un servidor que decide si se puede llegar a las máquinas que hay detrás. Un gestor de conexiones es una aplicación en el propio equipo que recuerda cómo llegar. La mayoría de los equipos con bastión siguen usando un gestor en el lado del cliente para llegar a él."
+
+[segments.ae931a0fcd9e]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Is there a free, open-source connection manager for Mac, Windows and Linux?"
+tgt = "¿Existe un gestor de conexiones gratuito y de código abierto para Mac, Windows y Linux?"
+
+[segments.f0852c0c0275]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "Yes. MyXterm is free and open source (Apache-2.0) and runs on all three, but it is pre-alpha with no signed release yet. Our alternatives page compares it with other tools."
+tgt = "Sí. MyXterm es gratuito y de código abierto (Apache-2.0) y funciona en los tres, pero está en fase prealfa y aún no tiene versión firmada. Nuestra página de alternativas lo compara con otras herramientas."
+
+[segments.b36b1aab19ce]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''All read on 1 December 2026. Vendors change their pages; check the source before you decide. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
+tgt = '''Todo consultado el 1 de diciembre de 2026. Los fabricantes cambian sus páginas; conviene comprobar la fuente antes de decidir. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
+
+[segments.005fb746506c]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''PuTTY FAQ A.2.8, remembering passwords: <a href="https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember">the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html</a>'''
+tgt = '''FAQ de PuTTY A.2.8, recordar contraseñas: <a href="https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember">the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html</a>'''
+
+[segments.7afecc736b77]
+pages = ["guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a>'''
+tgt = '''Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a>'''
+
+[segments.2e9db17bf604]
+pages = ["guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions"]
+fact = true
+src = '''OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a>'''
+tgt = '''OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a>'''
+
+[segments.520e94156b4c]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = '''mRemoteNG repository and README: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a>'''
+tgt = '''Repositorio y README de mRemoteNG: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a>'''
+
+[segments.120346f03ccb]
+pages = ["guides/what-is-a-connection-manager", "guides/manage-many-ssh-sessions"]
+src = "PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG and Windows Terminal are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences."
+tgt = "PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG y Windows Terminal son marcas comerciales de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias."
+
+[segments.5994f255b328]
+pages = ["guides/what-is-a-connection-manager"]
+fact = true
+src = "What is a connection manager?"
+tgt = "¿Qué es un gestor de conexiones?"
+
+[segments.caaefe352c09]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "How to manage hundreds of SSH and RDP sessions | MyXterm"
+tgt = "Cómo gestionar cientos de sesiones SSH y RDP | MyXterm"
+
+[segments.6a5baca60d1b]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts."
+tgt = "Nombres, carpetas, etiquetas de entorno, Include de ssh_config, hosts de salto, claves de host y secretos: un inventario SSH y RDP para 1000 hosts."
+
+[segments.497f24372e43]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="/">Home</a> / <a href="/guides/">Guides</a> / Manage hundreds of SSH and RDP sessions'''
+tgt = '''<a href="/">Inicio</a> / <a href="/guides/">Guías</a> / Gestionar cientos de sesiones SSH y RDP'''
+
+[segments.d89b0e5b8d09]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "How to manage hundreds of SSH and RDP sessions without losing track"
+tgt = "Cómo gestionar cientos de sesiones SSH y RDP sin perder el control"
+
+[segments.8e4b290fc572]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "<strong>Short answer.</strong> Keep one source of truth for your hosts. Name them so a search for any part finds them, use folders for <em>where</em> a host is and a tag for <em>which environment</em> it belongs to, and write jump hosts down as settings rather than habits. Keep passwords out of the inventory, and treat a changed host key as a stop sign."
+tgt = "<strong>Respuesta breve.</strong> Mantener una única fuente de verdad para los hosts. Nombrarlos de forma que una búsqueda por cualquier parte los encuentre, usar carpetas para <em>dónde</em> está un host y una etiqueta para <em>a qué entorno</em> pertenece, y anotar los hosts de salto como configuración, no como costumbre. Dejar las contraseñas fuera del inventario y tratar una clave de host cambiada como una señal de stop."
+
+[segments.09f2847053c8]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Nobody designs a session list with 600 entries. It grows. A few hosts in <code>~/.ssh/config</code>, then a folder of PuTTY sessions somebody exported in 2019, then the RDP files for the Windows side, then a colleague's MobaXterm export with half the names in another language. Each piece made sense when it was added."
+tgt = "Nadie diseña una lista de sesiones con 600 entradas. Crece sola. Unos cuantos hosts en <code>~/.ssh/config</code>, luego una carpeta de sesiones de PuTTY que alguien exportó en 2019, luego los archivos RDP de la parte Windows, luego la exportación de MobaXterm de un compañero con la mitad de los nombres en otro idioma. Cada pieza tenía sentido cuando se añadió."
+
+[segments.a9ef01cccd52]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "This guide is about getting that pile into a shape that still works at a thousand hosts, whatever tool you use. The examples use OpenSSH because everyone has it. The same rules apply in a GUI connection manager."
+tgt = "Esta guía trata de dar a ese montón una forma que siga funcionando con mil hosts, sea cual sea la herramienta. Los ejemplos usan OpenSSH porque todo el mundo lo tiene. Las mismas reglas valen en un gestor de conexiones gráfico."
+
+[segments.572dd66b2c94]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#truth">One source of truth</a>'''
+tgt = '''<a href="#truth">Una única fuente de verdad</a>'''
+
+[segments.e8dec4fa9b2c]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#names">Names</a>'''
+tgt = '''<a href="#names">Nombres</a>'''
+
+[segments.e0e941340108]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#folders">Folders and tags</a>'''
+tgt = '''<a href="#folders">Carpetas y etiquetas</a>'''
+
+[segments.921f7ede966a]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#include">Splitting ssh_config</a>'''
+tgt = '''<a href="#include">Dividir ssh_config</a>'''
+
+[segments.42ede615fcfd]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#jump">Jump hosts</a>'''
+tgt = '''<a href="#jump">Hosts de salto</a>'''
+
+[segments.d7999f51c5fc]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#hostkeys">Host keys</a>'''
+tgt = '''<a href="#hostkeys">Claves de host</a>'''
+
+[segments.e9fbfd3d3846]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#secrets">Secrets</a>'''
+tgt = '''<a href="#secrets">Secretos</a>'''
+
+[segments.e97e07966bab]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#prod">Marking production</a>'''
+tgt = '''<a href="#prod">Marcar producción</a>'''
+
+[segments.a4012f2422ee]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''<a href="#layout">A layout that holds up</a>'''
+tgt = '''<a href="#layout">Una estructura que aguanta</a>'''
+
+[segments.6af6d5247f5a]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Pick one source of truth"
+tgt = "Elegir una única fuente de verdad"
+
+[segments.47b55b48fadc]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "The worst setup isn't a messy list. It's two tidy lists that disagree. Somebody moves a firewall to a new management address, updates the spreadsheet, forgets the SSH config, and the next person connects to the old address, which by now belongs to something else."
+tgt = "La peor configuración no es una lista desordenada. Son dos listas ordenadas que no coinciden. Alguien mueve un firewall a una nueva dirección de gestión, actualiza la hoja de cálculo, se olvida de la configuración SSH, y el siguiente se conecta a la dirección antigua, que para entonces pertenece a otra cosa."
+
+[segments.38d02ff932bc]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Decide which inventory wins and make everything else a copy of it:"
+tgt = "Hay que decidir qué inventario manda y convertir todo lo demás en una copia de él:"
+
+[segments.635af6101b96]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "<strong>Text first.</strong> <code>~/.ssh/config</code> (or a repository of config fragments) is the master; your GUI tool imports from it. Good for SSH-only teams who already review changes in git."
+tgt = "<strong>Primero el texto.</strong> <code>~/.ssh/config</code> (o un repositorio de fragmentos de configuración) es el original; la herramienta gráfica importa desde él. Bueno para equipos solo SSH que ya revisan los cambios en git."
+
+[segments.0b48936ff91d]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "<strong>Manager first.</strong> The connection manager is the master; you export from it when you need a file. Better when the list includes RDP, VNC, serial and Telnet, which <code>ssh_config</code> can't describe."
+tgt = "<strong>Primero el gestor.</strong> El gestor de conexiones es el original; se exporta desde él cuando hace falta un archivo. Mejor cuando la lista incluye RDP, VNC, puerto serie y Telnet, que <code>ssh_config</code> no puede describir."
+
+[segments.ff3ec38a7b87]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "<strong>Generated.</strong> At cloud scale, nobody types hosts in. A script writes the inventory from your CMDB or cloud API, and humans only add overrides."
+tgt = "<strong>Generado.</strong> A escala de nube, nadie escribe los hosts a mano. Un script genera el inventario a partir de la CMDB o de la API de la nube, y las personas solo añaden excepciones."
+
+[segments.87f5b8eb09dd]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''Whichever you pick, write it down in one line at the top of the file or the team wiki. "Hosts come from X; edit there."'''
+tgt = "Se elija lo que se elija, hay que dejarlo escrito en una línea al principio del archivo o en la wiki del equipo: «Los hosts vienen de X; editar allí»."
+
+[segments.809fc836325f]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Name hosts so search finds them"
+tgt = "Nombrar los hosts para que la búsqueda los encuentre"
+
+[segments.0889b18b6bf5]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Past a few hundred entries you stop browsing and start typing. Names should be built for that. A pattern that works for most teams is <em>site, role, environment, number</em>:"
+tgt = "Pasadas unas cuantas centenas de entradas, se deja de navegar y se empieza a escribir. Los nombres deben estar pensados para eso. Un patrón que funciona en la mayoría de los equipos es <em>sitio, función, entorno, número</em>:"
+
+[segments.3011e3951160]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Anatomy of a host name"
+tgt = "Anatomía de un nombre de host"
+
+[segments.5388fda65cbd]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "The name ams1-fw-prod-01 split into four parts: site ams1, role fw, environment prod and number 01. Typing any part finds the host."
+tgt = "El nombre ams1-fw-prod-01 dividido en cuatro partes: sitio ams1, función fw, entorno prod y número 01. Escribir cualquiera de las partes encuentra el host."
+
+[segments.937c960ad80a]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "data centre or city"
+tgt = "CPD o ciudad"
+
+[segments.14736a2eb9f4]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Role"
+tgt = "Función"
+
+[segments.dadf54f16ead]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "fw, sw, db, web"
+tgt = "fw, sw, db, web"
+
+[segments.9e471951a1b4]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Environment"
+tgt = "Entorno"
+
+[segments.eda9d0f3746d]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "prod, stg, lab"
+tgt = "prod, stg, lab"
+
+[segments.bd82cf16699b]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Number"
+tgt = "Número"
+
+[segments.52243db72d2c]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "two digits"
+tgt = "dos dígitos"
+
+[segments.691e719138fe]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''Typing "ams1 fw", "prod-01" or "fw prod" finds it. "new-firewall-2" finds nothing useful.'''
+tgt = "Escribir «ams1 fw», «prod-01» o «fw prod» lo encuentra. «new-firewall-2» no encuentra nada útil."
+
+[segments.4dbec9cfe625]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "A name made of parts you'll search for. The environment is in the name and in a tag."
+tgt = "Un nombre hecho de partes por las que se va a buscar. El entorno está en el nombre y en una etiqueta."
+
+[segments.8d1a936a3f1d]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "A few rules that save arguments later:"
+tgt = "Algunas reglas que ahorran discusiones más adelante:"
+
+[segments.e3375cc3095e]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Lower case, hyphens, no spaces. It survives every tool, shell and file name."
+tgt = "Minúsculas, guiones, sin espacios. Sobrevive a cualquier herramienta, shell y nombre de archivo."
+
+[segments.7659eb14553a]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Two-digit numbers (<code>01</code>, not <code>1</code>), so <code>02</code> sorts before <code>10</code>."
+tgt = "Números de dos dígitos (<code>01</code> en lugar de <code>1</code>), para que <code>02</code> se ordene antes que <code>10</code>."
+
+[segments.4fb942901a9b]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''No "new", "old", "test2" or a person's name. They're wrong within a year.'''
+tgt = "Nada de «new», «old», «test2» ni nombres de personas. Dejan de ser ciertos en menos de un año."
+
+[segments.a9b1355c4c16]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Keep the real DNS name or address in the host field and the friendly name in the name field. Don't make the name do both jobs."
+tgt = "Poner el nombre DNS real o la dirección en el campo de host y el nombre descriptivo en el campo de nombre. No hacer que el nombre cumpla las dos funciones."
+
+[segments.e781ce0ff45a]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Never put credentials or the account name into a session name. Names show up in screenshots, logs and window titles."
+tgt = "Nunca poner credenciales ni el nombre de la cuenta en el nombre de una sesión. Los nombres aparecen en capturas de pantalla, registros y títulos de ventana."
+
+[segments.004a9b5c1052]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Folders for where, tags for what"
+tgt = "Carpetas para el dónde, etiquetas para el qué"
+
+[segments.6fa127ac1d5e]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Folders are a single hierarchy, so give them a single job. For most teams that's <em>location</em>: customer, then site, then maybe network zone. Environment cuts across all of that. A site has production and lab gear side by side, so make environment a tag (PROD, STG, LAB) rather than a folder level."
+tgt = "Las carpetas son una única jerarquía, así que conviene darles una única función. Para la mayoría de los equipos, esa función es la <em>ubicación</em>: cliente, luego sitio, luego quizá zona de red. El entorno atraviesa todo eso. Un sitio tiene equipos de producción y de laboratorio uno al lado del otro, así que el entorno debe ser una etiqueta (PROD, STG, LAB) y no un nivel de carpeta."
+
+[segments.403b010c106e]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Three levels of folders is plenty. If you need a fourth, the names aren't carrying enough information. Use favourites and the recent list for the twenty hosts you touch every day, and stop rearranging the tree to keep them on top."
+tgt = "Tres niveles de carpetas son más que suficientes. Si hace falta un cuarto, los nombres no llevan suficiente información. Para los veinte hosts que se tocan a diario están los favoritos y la lista de recientes; no hace falta reorganizar el árbol para tenerlos arriba."
+
+[segments.19916abcd4a7]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "View full window: host cards grouped by folder with PROD and STG tags and hop chains."
+tgt = "Ver la ventana completa: tarjetas de hosts agrupadas por carpeta con etiquetas PROD y STG y cadenas de saltos."
+
+[segments.872ad41dccc6]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Host cards grouped under a DC-East folder: firewalls and switches with PROD tags, one with an STG tag, each showing its jump host."
+tgt = "Tarjetas de hosts en una carpeta DC-East: firewalls y switches con etiquetas PROD, uno con etiqueta STG, cada uno con su host de salto."
+
+[segments.dbc1bcffef0b]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''Folders by site, environment as a tag, in MyXterm's Hosts page. Synthetic demo data. <span class="view-hint">View full window</span>'''
+tgt = '''Carpetas por sitio y entorno como etiqueta, en la página Hosts de MyXterm. Datos de demostración ficticios. <span class="view-hint">Ver la ventana completa</span>'''
+
+[segments.d97b23bfe33d]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Split a long ssh_config with Include"
+tgt = "Dividir un ssh_config largo con Include"
+
+[segments.21eb5ea54a0f]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''OpenSSH has read other files with <code>Include</code> since version 7.3, released on 1 August 2016 <a href="#s-ssh73" class="src">[1]</a>. Relative paths are taken from <code>~/.ssh</code>, and globs work <a href="#s-sshconfig" class="src">[2]</a>. One file per site or team keeps diffs small:'''
+tgt = '''OpenSSH puede leer otros archivos con <code>Include</code> desde la versión 7.3, publicada el 1 de agosto de 2016 <a href="#s-ssh73" class="src">[1]</a>. Las rutas relativas se toman desde <code>~/.ssh</code>, y los comodines funcionan <a href="#s-sshconfig" class="src">[2]</a>. Un archivo por sitio o por equipo mantiene los diffs pequeños:'''
+
+[segments.dc83f9540397]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''Two details catch people. Put <code>Include</code> at the top, outside any <code>Host</code> block: inside one, the included file only applies to that block. And keep <code>Host *</code> at the bottom. OpenSSH takes the <em>first</em> value it finds for each option, so a catch-all at the top silently beats every specific setting below it <a href="#s-sshconfig" class="src">[2]</a>. Number the files (<code>10-bastions.conf</code>, <code>20-ams1.conf</code>) so the order is something you chose.'''
+tgt = '''Hay dos detalles que pillan a mucha gente. <code>Include</code> va al principio, fuera de cualquier bloque <code>Host</code>: dentro de uno, el archivo incluido solo se aplica a ese bloque. Y <code>Host *</code> va al final. OpenSSH toma el <em>primer</em> valor que encuentra para cada opción, así que un comodín general al principio se impone en silencio a cada ajuste específico que haya debajo <a href="#s-sshconfig" class="src">[2]</a>. Conviene numerar los archivos (<code>10-bastions.conf</code>, <code>20-ams1.conf</code>) para que el orden sea una decisión propia.'''
+
+[segments.95c197093558]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Make jump hosts part of the session"
+tgt = "Hacer que los hosts de salto formen parte de la sesión"
+
+[segments.ae4d62dbc152]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''If reaching a host means "SSH to the bastion first, then SSH again", that knowledge lives in someone's muscle memory. Write it into the session instead. OpenSSH's <code>ProxyJump</code>, also from 7.3, takes one or more jump hosts, separated by commas and visited in order <a href="#s-sshconfig" class="src">[2]</a>:'''
+tgt = '''Si llegar a un host significa «primero SSH al bastión, luego SSH otra vez», ese conocimiento vive en la memoria muscular de alguien. Hay que escribirlo en la sesión. <code>ProxyJump</code> de OpenSSH, también desde la 7.3, acepta uno o varios hosts de salto, separados por comas y recorridos en orden <a href="#s-sshconfig" class="src">[2]</a>:'''
+
+[segments.603132110078]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "A connection through a jump host"
+tgt = "Una conexión a través de un host de salto"
+
+[segments.5aa3afbed0e1]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "The laptop connects to the bastion, and the connection to the target runs inside it. Each machine's host key is checked separately. The private key stays on the laptop."
+tgt = "El portátil se conecta al bastión, y la conexión al destino viaja dentro de esa. La clave de host de cada máquina se verifica por separado. La clave privada se queda en el portátil."
+
+[segments.5214cb585934]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Your laptop"
+tgt = "Su portátil"
+
+[segments.84e2abbcad8b]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "keys stay here"
+tgt = "las claves, aquí"
+
+[segments.90aef67fab7d]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "(agent or key file)"
+tgt = "(agente o archivo)"
+
+[segments.863cf03d3363]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Bastion"
+tgt = "Bastión"
+
+[segments.978354db0c00]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Target"
+tgt = "Destino"
+
+[segments.e3c834596d97]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "PROD"
+tgt = "PROD"
+
+[segments.88cde3bc4b4f]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Host key 1 checked"
+tgt = "Clave de host 1 OK"
+
+[segments.cea2d87f0092]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Inner SSH session, end to end"
+tgt = "Sesión SSH interna, extremo a extremo"
+
+[segments.f7df82ff284e]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "The second SSH session runs inside the first: host key 2 is checked by your laptop, not the bastion."
+tgt = "La segunda sesión SSH va dentro de la primera: la clave de host 2 la verifica su portátil, no el bastión."
+
+[segments.855c90e61f84]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Host key 2 checked"
+tgt = "Clave de host 2 OK"
+
+[segments.6a75e6258cae]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "With ProxyJump the bastion only forwards bytes. Your laptop authenticates to both machines and checks both host keys."
+tgt = "Con ProxyJump, el bastión solo reenvía bytes. El portátil se autentica en ambas máquinas y verifica las dos claves de host."
+
+[segments.94416a5d3c01]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "This is better than SSHing to the bastion and typing <code>ssh</code> again, for three reasons. Your private key never has to live on the bastion. Your laptop checks the target's host key itself. And the target name is resolved on the bastion's side, so internal DNS names work. Agent forwarding (<code>-A</code>) is the older way to get the second hop, and it lets anyone with root on the bastion use your agent while you're connected. Use it only when you have to."
+tgt = "Esto es mejor que entrar por SSH al bastión y volver a escribir <code>ssh</code>, por tres razones. La clave privada nunca tiene que estar en el bastión. El portátil verifica él mismo la clave de host del destino. Y el nombre del destino se resuelve en el lado del bastión, así que los nombres DNS internos funcionan. El reenvío del agente (<code>-A</code>) es la forma antigua de hacer el segundo salto, y permite que cualquiera con root en el bastión use el agente mientras dure la conexión. Solo debe usarse cuando no queda otra."
+
+[segments.2ef29878851f]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Treat a changed host key as a stop sign"
+tgt = "Tratar una clave de host cambiada como una señal de stop"
+
+[segments.04ac596f1c52]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Sooner or later you'll see this:"
+tgt = "Tarde o temprano aparecerá esto:"
+
+[segments.721fa5e05dfb]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''The usual reflex is <code>ssh-keygen -R hostname</code> and reconnect. Most of the time the cause is boring: the box was reinstalled, or the address was reused for a new VM. But "most of the time" is the problem. Before you remove the old key, check the new fingerprint some other way: on the console, in the hypervisor, or from the colleague who rebuilt it. On the host, <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> prints it.'''
+tgt = "El reflejo habitual es <code>ssh-keygen -R hostname</code> y volver a conectar. Casi siempre la causa es aburrida: la máquina se reinstaló o la dirección se reutilizó para una VM nueva. Pero el problema es justo ese «casi siempre». Antes de eliminar la clave antigua, hay que comprobar la nueva huella digital por otra vía: en la consola, en el hipervisor o con el compañero que la reconstruyó. En el host, <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> la muestra."
+
+[segments.a1287bd50123]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''For OpenSSH, <code>StrictHostKeyChecking accept-new</code> is a reasonable setting for automation: it saves new keys and still refuses changed ones <a href="#s-sshconfig" class="src">[2]</a>. <code>StrictHostKeyChecking no</code> lets a changed key through, so keep it out of anything that touches production.'''
+tgt = '''En OpenSSH, <code>StrictHostKeyChecking accept-new</code> es un ajuste razonable para la automatización: guarda las claves nuevas y sigue rechazando las cambiadas <a href="#s-sshconfig" class="src">[2]</a>. <code>StrictHostKeyChecking no</code> deja pasar una clave cambiada, así que no debe usarse en nada que toque producción.'''
+
+[segments.eee680b3cb69]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Keep secrets out of the inventory"
+tgt = "Dejar los secretos fuera del inventario"
+
+[segments.797a2619ae36]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "The inventory should be boring enough to paste into a ticket. That means no passwords in it, in any form. Use keys with an agent where you can. Where you need passwords, keep them in the OS keychain or a password manager and let the session point at them."
+tgt = "El inventario debería ser lo bastante aburrido como para pegarlo en una incidencia. Eso significa que no contiene contraseñas, de ninguna forma. Donde se pueda, claves con un agente. Donde hagan falta contraseñas, se guardan en el llavero del sistema operativo o en un gestor de contraseñas, y la sesión apunta a ellas."
+
+[segments.eef341774be7]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''Shared accounts deserve a named credential that many sessions reference, so a password rotation is one edit, not three hundred. Microsoft's Remote Desktop Connection Manager has done this for years with credential profiles <a href="#s-rdcman" class="src">[3]</a>; look for the same idea in whatever you use.'''
+tgt = '''Las cuentas compartidas merecen una credencial con nombre a la que hagan referencia muchas sesiones, para que rotar una contraseña sea un cambio y no trescientos. Remote Desktop Connection Manager de Microsoft lo hace desde hace años con los perfiles de credenciales <a href="#s-rdcman" class="src">[3]</a>; conviene buscar la misma idea en la herramienta que se use.'''
+
+[segments.e504078221f5]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Mark production so you can't miss it"
+tgt = "Marcar producción para que no pase desapercibida"
+
+[segments.23dcdc025cf5]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "The classic mistake isn't exotic. You open twelve tabs in the morning, and by the afternoon you type a restart into the one you thought was staging. A red tab helps, until you're colour-blind, or the screenshot is greyscale, or there are six red tabs."
+tgt = "El error clásico no tiene nada de exótico. Se abren doce pestañas por la mañana y, por la tarde, se escribe un reinicio en la que se creía que era staging. Una pestaña roja ayuda, hasta que uno es daltónico, la captura está en escala de grises o hay seis pestañas rojas."
+
+[segments.da378ecc29b7]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Put the environment in words where your eyes are: the tab title, the prompt, the window title."
+tgt = "Poner el entorno con palabras donde están los ojos: el título de la pestaña, el prompt, el título de la ventana."
+
+[segments.f524ca0a61c8]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Make pastes into production ask first, at least for multi-line pastes."
+tgt = "Hacer que lo que se pega en producción pida confirmación, al menos cuando son varias líneas."
+
+[segments.6d7a91bd65f8]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Close production tabs when you're done. An idle PROD tab is just a trap with a timer."
+tgt = "Cerrar las pestañas de producción al terminar. Una pestaña PROD inactiva es solo una trampa con temporizador."
+
+[segments.b1d8afb205d6]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "View full window: session editor with the PROD environment selected and a live ssh command preview."
+tgt = "Ver la ventana completa: editor de sesiones con el entorno PROD seleccionado y vista previa en directo del comando ssh."
+
+[segments.9b95cdba35cb]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "MyXterm session editor for fw-edge-01: SSH tab, host 192.0.2.1, user admin, sign-in with SSH keys or agent, environment set to PROD, and the ssh command preview at the bottom."
+tgt = "Editor de sesiones de MyXterm para fw-edge-01: pestaña SSH, host 192.0.2.1, usuario admin, inicio de sesión con claves SSH o agente, entorno PROD y la vista previa del comando ssh en la parte inferior."
+
+[segments.33f6750bc470]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''Environment is a field of the session, and the editor shows the equivalent ssh command. Synthetic demo data. <span class="view-hint">View full window</span>'''
+tgt = '''El entorno es un campo de la sesión, y el editor muestra el comando ssh equivalente. Datos de demostración ficticios. <span class="view-hint">Ver la ventana completa</span>'''
+
+[segments.c5560c87f3e1]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "A layout that holds up at a thousand hosts"
+tgt = "Una estructura que aguanta mil hosts"
+
+[segments.f19ceb950754]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Inventory layout recommendations"
+tgt = "Recomendaciones para estructurar el inventario"
+
+[segments.8570a2e1669f]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Part"
+tgt = "Parte"
+
+[segments.bc92e0e35c9a]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Recommendation"
+tgt = "Recomendación"
+
+[segments.d029f87e3d80]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Example"
+tgt = "Ejemplo"
+
+[segments.7e28e1d334b1]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Source of truth"
+tgt = "Fuente de verdad"
+
+[segments.8caa09968e87]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "One inventory wins; everything else is generated or imported from it"
+tgt = "Un inventario manda; todo lo demás se genera o se importa desde él"
+
+[segments.20c8d74440b5]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''"Hosts come from the CMDB export; edit there"'''
+tgt = "«Los hosts vienen de la exportación de la CMDB; editar allí»"
+
+[segments.c3b29e6eef2c]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Names"
+tgt = "Nombres"
+
+[segments.a0b878df1df7]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Site, role, environment, number; lower case and hyphens"
+tgt = "Sitio, función, entorno, número; minúsculas y guiones"
+
+[segments.c4d6bb200f4c]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Folders"
+tgt = "Carpetas"
+
+[segments.3bfdcc0c3cac]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Location only, at most three levels"
+tgt = "Solo ubicación, como máximo tres niveles"
+
+[segments.a959281918c2]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Customer A / FRA2 / DMZ"
+tgt = "Cliente A / FRA2 / DMZ"
+
+[segments.6c3702f51cba]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "A tag shown in words, not a folder"
+tgt = "Una etiqueta escrita con palabras, no una carpeta"
+
+[segments.2dbf6b3b7d70]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "PROD, STG, LAB"
+tgt = "PROD, STG, LAB"
+
+[segments.6306bed556e5]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "A setting of the session or folder, never a manual second hop"
+tgt = "Un ajuste de la sesión o de la carpeta, nunca un segundo salto manual"
+
+[segments.ce25aefed122]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Keys and agent first; passwords in the keychain, referenced by name"
+tgt = "Primero claves y agente; contraseñas en el llavero, referenciadas por nombre"
+
+[segments.cfcd0a1ebbeb]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''"lab-admin" used by 140 sessions'''
+tgt = "«lab-admin», usada por 140 sesiones"
+
+[segments.cd57f3598706]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Changed key stops the connection; verify the new fingerprint out of band"
+tgt = "Una clave cambiada detiene la conexión; verificar la nueva huella digital por otra vía"
+
+[segments.cf0100dc1bfc]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Clean-up"
+tgt = "Limpieza"
+
+[segments.78ec762b586f]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Once a quarter, delete what nobody connected to"
+tgt = "Una vez por trimestre, borrar aquello a lo que nadie se ha conectado"
+
+[segments.efe79a1874ce]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "Decommissioned VMs, old lab ranges"
+tgt = "VM retiradas, rangos de laboratorio antiguos"
+
+[segments.8d5c76c758d0]
+pages = ["guides/manage-many-ssh-sessions"]
+src = "How MyXterm handles this"
+tgt = "Cómo lo resuelve MyXterm"
+
+[segments.efdca215081d]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. <strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> What exists for the ideas above:"
+tgt = "MyXterm es un gestor de conexiones y terminal gratuito y de código abierto (Apache-2.0) para macOS, Linux y Windows. Está en fase prealfa. <strong>No hay versión firmada. Hay versiones preliminares sin firmar para algunas plataformas, o se puede compilar desde el código fuente.</strong> Lo que existe para las ideas anteriores:"
+
+[segments.f1e0f2d58567]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''A session tree with folders, favourites and environment tags; bulk edit and folder defaults are not done yet <span class="st st-partial">partial</span> <span class="id">SESS-002</span>.'''
+tgt = '''Un árbol de sesiones con carpetas, favoritos y etiquetas de entorno; la edición masiva y los valores predeterminados por carpeta aún no están hechos <span class="st st-partial">parcial</span> <span class="id">SESS-002</span>.'''
+
+[segments.184f44949dcc]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Import of <code>~/.ssh/config</code> (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) <span class="st st-partial">partial</span> <span class="id">SSH-011</span>, and of MobaXterm, PuTTY and SecureCRT sessions <span class="st st-partial">partial</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>.'''
+tgt = '''Importación de <code>~/.ssh/config</code> (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>, y de sesiones de MobaXterm, PuTTY y SecureCRT <span class="st st-partial">parcial</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>.'''
+
+[segments.1c42f4ed4ba5]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Jump host chains with each hop's host key checked <span class="st st-partial">partial</span> <span class="id">SSH-009</span>; a changed host key is a hard stop <span class="st st-partial">partial</span> <span class="id">SSH-008</span>.'''
+tgt = '''Cadenas de hosts de salto con verificación de la clave de host de cada salto <span class="st st-partial">parcial</span> <span class="id">SSH-009</span>; una clave de host cambiada detiene la conexión sin excepciones <span class="st st-partial">parcial</span> <span class="id">SSH-008</span>.'''
+
+[segments.6bc75c96e8ac]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Named credentials shared by many sessions <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>, stored in the OS keychain <span class="st st-partial">partial</span> <span class="id">VAULT-001</span>.'''
+tgt = '''Credenciales con nombre compartidas por muchas sesiones <span class="st st-partial">parcial</span> <span class="id">VAULT-101</span>, guardadas en el llavero del sistema operativo <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span>.'''
+
+[segments.e1183f0ba659]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''An identity strip on every pane and a paste guard that is always on for PROD <span class="st st-partial">partial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.'''
+tgt = '''Una franja de identidad en cada panel y una protección de pegado siempre activa para PROD <span class="st st-partial">parcial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.'''
+
+[segments.6b3eaaf15728]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Last-connected date and result in the tree, to find dead entries <span class="st st-planned">planned</span> <span class="id">SESS-112</span>.'''
+tgt = '''Fecha y resultado de la última conexión en el árbol, para encontrar entradas muertas <span class="st st-planned">previsto</span> <span class="id">SESS-112</span>.'''
+
+[segments.ea778ece0ddc]
+pages = ["guides/manage-many-ssh-sessions"]
+src = '''For what a connection manager is in the first place, see <a href="/guides/what-is-a-connection-manager">What is a connection manager?</a> Network devices bring their own problems: <a href="/guides/network-engineer-ssh-serial-telnet">serial, Telnet and bulk commands</a>.'''
+tgt = '''Para saber qué es un gestor de conexiones, consulte <a href="/guides/what-is-a-connection-manager">¿Qué es un gestor de conexiones?</a> Los dispositivos de red traen sus propios problemas: <a href="/guides/network-engineer-ssh-serial-telnet">puerto serie, Telnet y comandos masivos</a>.'''
+
+[segments.7259d32aff65]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "How do I organise hundreds of SSH connections?"
+tgt = "¿Cómo organizo cientos de conexiones SSH?"
+
+[segments.3b22ce35cc43]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Pick one inventory as the source of truth, name hosts by site, role, environment and number, use folders for location and a tag for the environment, and store jump hosts and credentials as settings of each session or folder."
+tgt = "Elegir un inventario como fuente de verdad, nombrar los hosts por sitio, función, entorno y número, usar carpetas para la ubicación y una etiqueta para el entorno, y guardar los hosts de salto y las credenciales como ajustes de cada sesión o carpeta."
+
+[segments.8fbf68237368]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Should I use ~/.ssh/config or a GUI connection manager?"
+tgt = "¿Uso ~/.ssh/config o un gestor de conexiones gráfico?"
+
+[segments.1dcc762e9022]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Use ~/.ssh/config if your hosts are all SSH and your team reviews changes as text. Use a connection manager when the list includes RDP, VNC, serial or Telnet, or when people need search, environment marking and imports. Many teams keep the config file as the master and import it."
+tgt = "~/.ssh/config si todos los hosts son SSH y el equipo revisa los cambios como texto. Un gestor de conexiones cuando la lista incluye RDP, VNC, puerto serie o Telnet, o cuando la gente necesita búsqueda, marcado de entornos e importaciones. Muchos equipos mantienen el archivo de configuración como original y lo importan."
+
+[segments.4fb93d2d04b3]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "How do I connect through a jump host?"
+tgt = "¿Cómo me conecto a través de un host de salto?"
+
+[segments.54689e733fc2]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Use ProxyJump: ssh -J user@bastion user@target on the command line, or a ProxyJump line in ~/.ssh/config. Your laptop then checks both host keys and your private key never has to be copied to the bastion."
+tgt = "Con ProxyJump: ssh -J user@bastion user@target en la línea de comandos, o una línea ProxyJump en ~/.ssh/config. Así el portátil verifica las dos claves de host y la clave privada nunca tiene que copiarse al bastión."
+
+[segments.6e1367edba43]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "What should I do when SSH says the remote host identification has changed?"
+tgt = "¿Qué hago cuando SSH dice que la identificación del host remoto ha cambiado?"
+
+[segments.324872bdabaa]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Stop and check the new fingerprint another way, for example on the console or with the person who rebuilt the host. Only then remove the old entry with ssh-keygen -R and connect again."
+tgt = "Parar y comprobar la nueva huella digital por otra vía, por ejemplo en la consola o con la persona que reconstruyó el host. Solo entonces eliminar la entrada antigua con ssh-keygen -R y volver a conectar."
+
+[segments.d43d62ccd0a7]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Where should SSH passwords be stored?"
+tgt = "¿Dónde se deben guardar las contraseñas SSH?"
+
+[segments.50dd7823a945]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Not in the session list. Use keys with an agent where you can, and keep passwords in the operating system keychain or a password manager, referenced by name from the sessions that need them."
+tgt = "No en la lista de sesiones. Donde se pueda, claves con un agente; las contraseñas, en el llavero del sistema operativo o en un gestor de contraseñas, referenciadas por nombre desde las sesiones que las necesitan."
+
+[segments.fc312f1f4d19]
+pages = ["guides/manage-many-ssh-sessions", "guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''All read on 1 December 2026. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
+tgt = '''Todo consultado el 1 de diciembre de 2026. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
+
+[segments.eddc75d66b2f]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = '''OpenSSH 7.3 release notes (Include, ProxyJump): <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a>'''
+tgt = '''Notas de la versión de OpenSSH 7.3 (Include, ProxyJump): <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a>'''
+
+[segments.c84366f0400d]
+pages = ["guides/manage-many-ssh-sessions"]
+fact = true
+src = "Manage hundreds of SSH and RDP sessions"
+tgt = "Gestionar cientos de sesiones SSH y RDP"
+
+[segments.5e3eaaff2c57]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "SSH, serial and Telnet for network engineers | MyXterm"
+tgt = "SSH, serie y Telnet para ingenieros de redes | MyXterm"
+
+[segments.9f8bb8a3ddb6]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Console settings, USB-serial adapters, Telnet, legacy SSH algorithms, canary-first bulk commands, session logs and SCP for routers, switches and firewalls."
+tgt = "Ajustes de consola, adaptadores USB-serie, Telnet, SSH antiguo, comandos masivos con canario, registros de sesión y SCP para routers, switches y firewalls."
+
+[segments.a8b72a5fafad]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="/">Home</a> / <a href="/guides/">Guides</a> / SSH, serial and Telnet for network engineers'''
+tgt = '''<a href="/">Inicio</a> / <a href="/guides/">Guías</a> / SSH, puerto serie y Telnet para ingenieros de redes'''
+
+[segments.d6765c54a799]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "SSH, serial and Telnet for network engineers: a working setup"
+tgt = "SSH, puerto serie y Telnet para ingenieros de redes: una configuración que funciona"
+
+[segments.0d8c6a7d7ab7]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "<strong>Short answer.</strong> Network gear needs more from a terminal than servers do: a serial console with a real BREAK, Telnet for console servers and old boxes, legacy SSH algorithms switched on per device (never globally), a way to run one command on many devices that starts with a single canary, session logs that are on before you need them, and SCP when the device refuses SFTP."
+tgt = "<strong>Respuesta breve.</strong> El equipo de red exige más a un terminal que los servidores: una consola serie con un BREAK real, Telnet para servidores de consola y equipos viejos, algoritmos SSH antiguos activados por dispositivo (nunca de forma global), una forma de ejecutar un comando en muchos dispositivos que empiece por un único canario, registros de sesión activados antes de necesitarlos y SCP cuando el dispositivo rechaza SFTP."
+
+[segments.8fc3f7496c43]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''A sysadmin's SSH client assumes a Linux box on the other end: a shell, SFTP, a modern OpenSSH. Network devices break each of those assumptions. The switch you're rescuing has no IP address yet. The firewall in the branch office speaks an SSH dialect from 2012. The router accepts SCP but answers SFTP with "subsystem request failed". And the change you're about to make can cut off the very session you're typing it into.'''
+tgt = "El cliente SSH de un administrador de sistemas da por hecho que al otro lado hay una máquina Linux: una shell, SFTP, un OpenSSH moderno. Los dispositivos de red rompen cada una de esas suposiciones. El switch que se intenta rescatar aún no tiene dirección IP. El firewall de la sucursal habla un dialecto SSH de 2012. El router acepta SCP pero responde a SFTP con «subsystem request failed». Y el cambio que se está a punto de hacer puede cortar justo la sesión desde la que se escribe."
+
+[segments.7e1c0d4e71d8]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "This guide walks through the setup that works for that kind of day, with the commands and settings you'll actually type."
+tgt = "Esta guía recorre la configuración que funciona para ese tipo de días, con los comandos y ajustes que realmente se escriben."
+
+[segments.8ac39de19427]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#serial">Serial consoles</a>'''
+tgt = '''<a href="#serial">Consolas serie</a>'''
+
+[segments.3de985898e43]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#telnet">Telnet</a>'''
+tgt = '''<a href="#telnet">Telnet</a>'''
+
+[segments.700c8359b726]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#legacy">Old SSH</a>'''
+tgt = '''<a href="#legacy">SSH antiguo</a>'''
+
+[segments.1cf12b941d1f]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#pagers">Pagers</a>'''
+tgt = '''<a href="#pagers">Paginadores</a>'''
+
+[segments.1aa361fddbdb]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#bulk">One command, many devices</a>'''
+tgt = '''<a href="#bulk">Un comando, muchos dispositivos</a>'''
+
+[segments.97126b63747f]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#logs">Session logs</a>'''
+tgt = '''<a href="#logs">Registros de sesión</a>'''
+
+[segments.2c4ddf6b4d85]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#files">Moving files</a>'''
+tgt = '''<a href="#files">Mover archivos</a>'''
+
+[segments.8f5e06c2183a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#x11">X11</a>'''
+tgt = '''<a href="#x11">X11</a>'''
+
+[segments.ee18f86c1bb8]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Serial consoles: the cable for when nothing else works"
+tgt = "Consolas serie: el cable para cuando nada más funciona"
+
+[segments.38c0e6e03eaf]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''The console port is how you configure a box out of the box, recover a password, and watch it boot after a bad upgrade. Cisco's own troubleshooting note gives the settings that fit most gear: 9600 bps, 8 data bits, no parity, 1 stop bit, no flow control <a href="#s-cisco" class="src">[1]</a>. People shorten that to "9600 8N1". If you get garbage, try 115200 next; some platforms ship with it, and someone may have changed the speed.'''
+tgt = '''El puerto de consola es la forma de configurar un equipo recién sacado de la caja, recuperar una contraseña y verlo arrancar tras una actualización fallida. La nota de resolución de problemas de la propia Cisco da los parámetros que sirven para la mayoría de los equipos: 9600 bps, 8 bits de datos, sin paridad, 1 bit de parada, sin control de flujo <a href="#s-cisco" class="src">[1]</a>. Se abrevia como «9600 8N1». Si sale basura, el siguiente valor a probar es 115200; algunas plataformas vienen así de fábrica, y puede que alguien haya cambiado la velocidad.'''
+
+[segments.269ceab91dc0]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Two ways to reach a console port"
+tgt = "Dos formas de llegar a un puerto de consola"
+
+[segments.97f0cd6ef9db]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Direct: laptop, USB-to-serial adapter, rollover cable, device console port. Remote: laptop connects over SSH or Telnet to a console server, which has serial lines to many devices."
+tgt = "Directa: portátil, adaptador USB a serie, cable rollover, puerto de consola del dispositivo. Remota: el portátil se conecta por SSH o Telnet a un servidor de consola, que tiene líneas serie hacia muchos dispositivos."
+
+[segments.002c7c68468b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Direct"
+tgt = "Directa"
+
+[segments.15af50a07d8a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Laptop"
+tgt = "Portátil"
+
+[segments.ef2b2dc09588]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "USB-serial"
+tgt = "USB-serie"
+
+[segments.ae1eae1d76e5]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "adapter"
+tgt = "adaptador"
+
+[segments.283148958c53]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Rollover"
+tgt = "Cable"
+
+[segments.7d6e18d0ff4b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "cable"
+tgt = "rollover"
+
+[segments.29a40861bafe]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Console"
+tgt = "Puerto de"
+
+[segments.f8d397a33fcb]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "port"
+tgt = "consola"
+
+[segments.ffa98e02f7ce]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Remote"
+tgt = "Remota"
+
+[segments.1cc0074a867f]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Console server"
+tgt = "Serv. de consola"
+
+[segments.bd46a077a0df]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "one TCP port per line"
+tgt = "un puerto TCP por línea"
+
+[segments.754bccb361f7]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "SSH or Telnet"
+tgt = "SSH o Telnet"
+
+[segments.32c6b99b9083]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "core-sw-01 console"
+tgt = "consola core-sw-01"
+
+[segments.b4fa9c003500]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "fw-edge-01 console"
+tgt = "consola fw-edge-01"
+
+[segments.9bd1b26668c5]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "rtr-wan-01 console"
+tgt = "consola rtr-wan-01"
+
+[segments.8c95bde08723]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Directly with a USB adapter, or remotely through a console server that maps each serial line to a network port."
+tgt = "Directamente con un adaptador USB, o de forma remota a través de un servidor de consola que asigna cada línea serie a un puerto de red."
+
+[segments.019fb68706c2]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "The adapter is where most of the lost time goes:"
+tgt = "El adaptador es donde se pierde la mayor parte del tiempo:"
+
+[segments.a57a6c60a3b1]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "<strong>macOS:</strong> use the <code>/dev/cu.usbserial-…</code> device, not <code>/dev/tty.usbserial-…</code>. The <code>tty.</code> one waits for a carrier signal that a console port never sends, so the session just hangs."
+tgt = "<strong>macOS:</strong> usar el dispositivo <code>/dev/cu.usbserial-…</code>, no <code>/dev/tty.usbserial-…</code>. El <code>tty.</code> espera una señal de portadora que un puerto de consola nunca envía, así que la sesión simplemente se queda colgada."
+
+[segments.cf7f35b180df]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''<strong>Linux:</strong> the adapter is usually <code>/dev/ttyUSB0</code>, or <code>/dev/ttyACM0</code> for USB consoles built into the device. "Permission denied" means your user isn't in the group that owns it: <code>dialout</code> on Debian and Ubuntu, <code>uucp</code> on Arch. Add yourself, then log out and back in.'''
+tgt = "<strong>Linux:</strong> el adaptador suele ser <code>/dev/ttyUSB0</code>, o <code>/dev/ttyACM0</code> en consolas USB integradas en el dispositivo. «Permission denied» significa que el usuario no está en el grupo propietario: <code>dialout</code> en Debian y Ubuntu, <code>uucp</code> en Arch. Hay que añadirse al grupo y luego cerrar sesión y volver a entrar."
+
+[segments.7fa4d7b285a8]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "<strong>Windows:</strong> it's a COM port, and the number changes when you plug into another USB port. Check Device Manager before blaming the cable."
+tgt = "<strong>Windows:</strong> es un puerto COM, y el número cambia al enchufar en otro puerto USB. Hay que mirar el Administrador de dispositivos antes de culpar al cable."
+
+[segments.80e9c62187ee]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "BREAK matters more than it looks. On many routers a BREAK during boot drops you into the ROM monitor, which is where password recovery starts. A terminal that can't send a proper BREAK (a line condition, not a character) leaves you with a box you can't get into."
+tgt = "El BREAK importa más de lo que parece. En muchos routers, un BREAK durante el arranque lleva al monitor ROM, que es donde empieza la recuperación de contraseña. Un terminal que no puede enviar un BREAK de verdad (un estado de la línea, no un carácter) deja un equipo al que no hay forma de entrar."
+
+[segments.1309a4a2d6a9]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Telnet still exists, so contain it"
+tgt = "Telnet sigue existiendo, así que hay que contenerlo"
+
+[segments.4c82d395d976]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "You'll meet Telnet on console servers, on lab emulators, and on equipment older than some of your colleagues. It sends everything, passwords included, in clear text. That's acceptable on an isolated management network or a lab on your own machine. It isn't acceptable across an office LAN."
+tgt = "Telnet aparece en servidores de consola, en emuladores de laboratorio y en equipos más viejos que algunos compañeros. Lo envía todo en texto claro, contraseñas incluidas. Es aceptable en una red de gestión aislada o en un laboratorio en el propio equipo. No lo es a través de la LAN de una oficina."
+
+[segments.63982f5eedac]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''Practical rules: reach Telnet-only devices through a jump host on the management network rather than directly; make the tab say "not encrypted" so nobody mistakes it for SSH; and never reuse a password on a Telnet device that you also use anywhere encrypted.'''
+tgt = "Reglas prácticas: llegar a los dispositivos que solo tienen Telnet a través de un host de salto en la red de gestión, no directamente; hacer que la pestaña diga «sin cifrar» para que nadie la confunda con SSH; y no reutilizar nunca en un dispositivo Telnet una contraseña que también se use en algún sitio cifrado."
+
+[segments.13474cdd845d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Old SSH on old gear"
+tgt = "SSH antiguo en equipos antiguos"
+
+[segments.e1ca37c3165d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''Modern OpenSSH turns off algorithms that old devices still need. Since OpenSSH 8.8 (26 September 2021), RSA signatures with SHA-1 (<code>ssh-rsa</code>) are disabled by default <a href="#s-ssh88" class="src">[2]</a>, and older key exchanges were dropped before that. The result is a refusal before you ever see a login prompt:'''
+tgt = '''El OpenSSH moderno desactiva algoritmos que los dispositivos viejos todavía necesitan. Desde OpenSSH 8.8 (26 de septiembre de 2021), las firmas RSA con SHA-1 (<code>ssh-rsa</code>) están desactivadas de forma predeterminada <a href="#s-ssh88" class="src">[2]</a>, y antes ya se habían retirado intercambios de claves más antiguos. El resultado es un rechazo antes incluso de ver la solicitud de inicio de sesión:'''
+
+[segments.fa266e2a95ad]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''The fix is to add the old algorithm for that host only. The <code>+</code> appends it to the default list instead of replacing the list, so modern algorithms are still preferred <a href="#s-legacy" class="src">[3]</a>:'''
+tgt = '''La solución es añadir el algoritmo antiguo solo para ese host. El <code>+</code> lo añade a la lista predeterminada en lugar de sustituirla, así que los algoritmos modernos siguen teniendo preferencia <a href="#s-legacy" class="src">[3]</a>:'''
+
+[segments.d19f6029df73]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''Don't put that under <code>Host *</code>. You'd be weakening every connection to fix one device. OpenSSH itself calls group1 weak and says re-enabling these is a stopgap until the device is upgraded <a href="#s-legacy" class="src">[3]</a>. Keep a list of the devices that need it; it's also your upgrade list.'''
+tgt = '''No hay que ponerlo bajo <code>Host *</code>. Se debilitaría cada conexión para arreglar un dispositivo. El propio OpenSSH califica group1 de débil y dice que reactivarlos es una solución provisional hasta que se actualice el dispositivo <a href="#s-legacy" class="src">[3]</a>. Conviene llevar una lista de los dispositivos que lo necesitan; también es la lista de actualizaciones pendientes.'''
+
+[segments.9f38cb534b4a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Turn off the pager before you capture anything"
+tgt = "Desactivar el paginador antes de capturar nada"
+
+[segments.173dfa26f1ac]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Network CLIs page long output with <code>--More--</code>, which breaks copying, logging and scripts. Turn it off for the session: <code>terminal length 0</code> on Cisco IOS and similar, <code>set cli screen-length 0</code> on Junos, or pipe a single command through <code>| no-more</code> on Junos. If your terminal can send a command after login, put the pager command there."
+tgt = "Las CLI de red paginan la salida larga con <code>--More--</code>, lo que estropea la copia, los registros y los scripts. Hay que desactivarlo para la sesión: <code>terminal length 0</code> en Cisco IOS y similares, <code>set cli screen-length 0</code> en Junos, o pasar un solo comando por <code>| no-more</code> en Junos. Si el terminal puede enviar un comando después del inicio de sesión, el comando del paginador va ahí."
+
+[segments.b290b356a872]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "One command on many devices: canary first"
+tgt = "Un comando en muchos dispositivos: primero el canario"
+
+[segments.f6504a3cea5d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Sooner or later you need to check or change the same thing on forty switches. There are two very different tools for that, and mixing them up is how outages start."
+tgt = "Tarde o temprano hay que comprobar o cambiar lo mismo en cuarenta switches. Para eso hay dos herramientas muy distintas, y confundirlas es como empiezan las caídas de servicio."
+
+[segments.5599e0bb3f2d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "<strong>Broadcast typing</strong> sends your keystrokes to several open sessions at once. It's handy for interactive work on two or three similar boxes. It's dangerous for changes: you don't see the forty outputs, and a typo goes everywhere at once."
+tgt = "<strong>La escritura simultánea</strong> envía las pulsaciones de teclado a varias sesiones abiertas a la vez. Es práctica para trabajo interactivo en dos o tres equipos parecidos. Es peligrosa para cambios: no se ven las cuarenta salidas, y una errata llega a todas partes a la vez."
+
+[segments.342454244686]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "<strong>Run on N hosts</strong> sends one command to a list and collects the results per device. This is what you want for changes, as long as it starts small."
+tgt = "<strong>Run on N hosts</strong> envía un comando a una lista y recoge los resultados por dispositivo. Esto es lo que se necesita para cambios, siempre que empiece en pequeño."
+
+[segments.40a1f58945f0]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "A canary-first run on many devices"
+tgt = "Una ejecución en muchos dispositivos, empezando por un canario"
+
+[segments.25368bee352f]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Preview the target list, run on one canary device, read its result, then continue in waves to a few devices and then the rest. Unexpected output at any step stops the run."
+tgt = "Revisar la lista de destinos, ejecutar en un dispositivo canario, leer su resultado y luego continuar por oleadas, primero unos pocos dispositivos y después el resto. Una salida inesperada en cualquier paso detiene la ejecución."
+
+[segments.324b134f57c7]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Preview"
+tgt = "Revisar"
+
+[segments.760ca9841760]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "40 targets, frozen"
+tgt = "40 destinos, fijados"
+
+[segments.bd6617f00a64]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Canary"
+tgt = "Canario"
+
+[segments.b97db9d54743]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "1 device"
+tgt = "1 equipo"
+
+[segments.a47608c17ae8]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Wave 2"
+tgt = "Oleada 2"
+
+[segments.3643256996b6]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "4 devices"
+tgt = "4 equipos"
+
+[segments.356733db8d92]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Wave 3"
+tgt = "Oleada 3"
+
+[segments.eec14c448811]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "the other 35"
+tgt = "los otros 35"
+
+[segments.ec68bc9bc619]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "You read the result, then press Continue"
+tgt = "Leer el resultado y pulsar Continue"
+
+[segments.9af9332e3117]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Error, timeout or unexpected output: stop"
+tgt = "Error, timeout o salida inesperada: alto"
+
+[segments.1c0c9bc4ee9f]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Run on one device, look at it, then widen. The same idea as a canary release, applied to a CLI change."
+tgt = "Ejecutar en un dispositivo, revisarlo y luego ampliar. La misma idea que un despliegue canario, aplicada a un cambio en la CLI."
+
+[segments.8b6fa81c9c6a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''Freeze the target list before you start, so an edit to the inventory halfway through doesn't change who gets the command. Look at the canary's output yourself, not just its exit status; on network gear, a command that "succeeded" can still print <code>% Invalid input</code>. Group the results by identical output, so the three devices that answered differently stand out from the thirty-seven that agree.'''
+tgt = "Hay que fijar la lista de destinos antes de empezar, para que una edición del inventario a mitad de camino no cambie quién recibe el comando. Conviene mirar uno mismo la salida del canario, no solo su código de salida; en equipos de red, un comando que «tuvo éxito» puede imprimir igualmente <code>% Invalid input</code>. Agrupar los resultados por salida idéntica hace que los tres dispositivos que respondieron distinto destaquen entre los treinta y siete que coinciden."
+
+[segments.cd555fcb698b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''For changes that might cut you off, give the device a way back. On Junos, <code>commit confirmed 10</code> rolls the change back after 10 minutes unless you confirm it <a href="#s-junos" class="src">[4]</a>. On Cisco IOS the old habit is <code>reload in 10</code> before the change and <code>reload cancel</code> after it. If you script this instead, Ansible's <code>serial</code> takes a list of batch sizes, such as <code>1</code>, then <code>"10%"</code>, then <code>"100%"</code> <a href="#s-ansible" class="src">[5]</a>.'''
+tgt = '''Para cambios que podrían dejarle a uno sin acceso, hay que darle al dispositivo una vía de vuelta. En Junos, <code>commit confirmed 10</code> revierte el cambio a los 10 minutos salvo que se confirme <a href="#s-junos" class="src">[4]</a>. En Cisco IOS, la costumbre de siempre es <code>reload in 10</code> antes del cambio y <code>reload cancel</code> después. Si se hace con scripts, <code>serial</code> de Ansible acepta una lista de tamaños de lote, como <code>1</code>, luego <code>"10%"</code> y luego <code>"100%"</code> <a href="#s-ansible" class="src">[5]</a>.'''
+
+[segments.feb7109ac3c6]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Session logs: on before you need them"
+tgt = "Registros de sesión: activados antes de necesitarlos"
+
+[segments.e3e73a0e3286]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Change tickets ask what you did and what the device said. Memory isn't evidence. Log every session to a file, named so you can find it later, for example <code>2026-12-01_ams1-fw-prod-01.log</code>, with a timestamp on each line. Two things go wrong with logging: the log silently stops when the disk fills, and passwords typed at a prompt end up in the file. A logging feature should fail loudly in the first case, and only record what the device sent in the second."
+tgt = "Las solicitudes de cambio preguntan qué se hizo y qué respondió el dispositivo. La memoria no es una prueba. Conviene registrar cada sesión en un archivo, con un nombre que permita encontrarlo después, por ejemplo <code>2026-12-01_ams1-fw-prod-01.log</code>, y una marca de tiempo en cada línea. Con los registros fallan dos cosas: el registro se detiene en silencio cuando se llena el disco, y las contraseñas escritas en una solicitud acaban en el archivo. Una función de registro debería fallar de forma visible en el primer caso y, en el segundo, grabar solo lo que envió el dispositivo."
+
+[segments.561f81afc4b2]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "View full window: terminal log with link-down, error and timeout lines highlighted."
+tgt = "Ver la ventana completa: registro de terminal con líneas de enlace caído, error y timeout resaltadas."
+
+[segments.935cb1cf1b90]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Terminal output with highlighted lines: an interface changed state to down in red, a neighbour session established in green, a hold timer expired warning in amber, and timed out errors."
+tgt = "Salida de terminal con líneas resaltadas: una interfaz que pasa a down en rojo, una sesión de vecino establecida en verde, un aviso de hold timer expirado en ámbar y errores de tiempo de espera agotado."
+
+[segments.dd4a34790556]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''Keyword highlighting in MyXterm: errors, state changes and warnings stand out in a scrolling log. Synthetic demo data. <span class="view-hint">View full window</span>'''
+tgt = '''Resaltado de palabras clave en MyXterm: los errores, cambios de estado y advertencias destacan en un registro que avanza. Datos de demostración ficticios. <span class="view-hint">Ver la ventana completa</span>'''
+
+[segments.0380b0eac84b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Getting files on and off the box"
+tgt = "Meter y sacar archivos del equipo"
+
+[segments.655082a10320]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Upgrading firmware or pulling a config means moving files, and network devices are picky about how."
+tgt = "Actualizar firmware o extraer una configuración significa mover archivos, y los dispositivos de red son exigentes con el cómo."
+
+[segments.6951fd4fad36]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "File transfer methods for network devices"
+tgt = "Métodos de transferencia de archivos para dispositivos de red"
+
+[segments.52a0f9b65b27]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Method"
+tgt = "Método"
+
+[segments.3d9a5d9ee061]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "When it fits"
+tgt = "Cuándo encaja"
+
+[segments.b43559f5c64a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Watch out for"
+tgt = "A tener en cuenta"
+
+[segments.cf9c7aa24a26]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "When"
+tgt = "Cuándo"
+
+[segments.7f42eadee798]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Servers, many firewalls and newer devices"
+tgt = "Servidores, muchos firewalls y dispositivos más nuevos"
+
+[segments.4f9baa5ecfd7]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Watch out"
+tgt = "Cuidado"
+
+[segments.6093006ab5b5]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Plenty of switches and routers don't run an SFTP subsystem at all."
+tgt = "Muchos switches y routers no tienen ningún subsistema SFTP."
+
+[segments.cad9f5f77b5b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "SCP"
+tgt = "SCP"
+
+[segments.edd5b2f6263b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Devices with SSH but no SFTP"
+tgt = "Dispositivos con SSH pero sin SFTP"
+
+[segments.15fdddb838c1]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''Since OpenSSH 9.0 (8 April 2022), <code>scp</code> uses the SFTP protocol by default; add <code>-O</code> for the legacy protocol these devices expect <a href="#s-ssh90" class="src">[6]</a>.'''
+tgt = '''Desde OpenSSH 9.0 (8 de abril de 2022), <code>scp</code> usa el protocolo SFTP de forma predeterminada; hay que añadir <code>-O</code> para el protocolo antiguo que esperan estos dispositivos <a href="#s-ssh90" class="src">[6]</a>.'''
+
+[segments.9e400ba6351a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "TFTP"
+tgt = "TFTP"
+
+[segments.3ea22e020933]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "The device pulls from a server, for example <code>copy running-config tftp:</code>"
+tgt = "El dispositivo trae el archivo desde un servidor, por ejemplo <code>copy running-config tftp:</code>"
+
+[segments.a35456ca52d8]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "No authentication and no encryption. Run the server only for the transfer, on the management network."
+tgt = "Sin autenticación y sin cifrado. El servidor solo debe funcionar durante la transferencia, en la red de gestión."
+
+[segments.f400bb97ec46]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "ZMODEM"
+tgt = "ZMODEM"
+
+[segments.ee206cb0b889]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "A file over the session you already have, including a serial console"
+tgt = "Un archivo por la sesión que ya está abierta, incluida una consola serie"
+
+[segments.a0b51de6ca6a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Slow on a 9600 bps console; your terminal must support it."
+tgt = "Lento en una consola a 9600 bps; el terminal tiene que admitirlo."
+
+[segments.a390ece27e63]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Whatever the method, compare a checksum after the transfer. Many platforms can print one, for example Cisco's <code>verify /md5 flash:</code> followed by the file name. A firmware image that's a few bytes short is a bad way to find out the link dropped."
+tgt = "Sea cual sea el método, hay que comparar una suma de comprobación tras la transferencia. Muchas plataformas pueden mostrarla, por ejemplo <code>verify /md5 flash:</code> de Cisco seguido del nombre del archivo. Una imagen de firmware a la que le faltan unos bytes es una mala forma de descubrir que el enlace se cortó."
+
+[segments.4e8cc45faeba]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "X11, briefly"
+tgt = "X11, en breve"
+
+[segments.651ce168d25d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Sometimes the tool you need is graphical and lives on a jump box: a capture viewer, a vendor's old management GUI. SSH can forward X11 for that. Prefer untrusted forwarding (<code>ssh -X</code>), which limits what the remote program can do to your display, over trusted (<code>ssh -Y</code>). On macOS you need XQuartz; on Windows, an X server such as VcXsrv or WSLg."
+tgt = "A veces la herramienta que hace falta es gráfica y está en una máquina de salto: un visor de capturas, la vieja interfaz gráfica de gestión de un fabricante. SSH puede reenviar X11 para eso. Es preferible el reenvío no confiable (<code>ssh -X</code>), que limita lo que el programa remoto puede hacer con la pantalla local, al confiable (<code>ssh -Y</code>). En macOS hace falta XQuartz; en Windows, un servidor X como VcXsrv o WSLg."
+
+[segments.6d2c5a06f37e]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Checklist, and where MyXterm stands"
+tgt = "Lista de comprobación y estado de MyXterm"
+
+[segments.2a5efb10bf2c]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. <strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> Its serial support has been tested on a virtual port pair, not yet on real USB hardware, and SCP has not met a real network device yet."
+tgt = "MyXterm es un gestor de conexiones y terminal gratuito y de código abierto (Apache-2.0) para macOS, Linux y Windows. Está en fase prealfa. <strong>No hay versión firmada. Hay versiones preliminares sin firmar para algunas plataformas, o se puede compilar desde el código fuente.</strong> Su soporte de puerto serie se ha probado con un par de puertos virtuales, todavía no con hardware USB real, y SCP aún no se ha usado con un dispositivo de red real."
+
+[segments.40fa5f7f1cf5]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Network engineer checklist and MyXterm status"
+tgt = "Lista de comprobación para ingenieros de redes y estado de MyXterm"
+
+[segments.4bc74b21357c]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Task"
+tgt = "Tarea"
+
+[segments.f6886d7a3100]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "What you need from the tool"
+tgt = "Qué se necesita de la herramienta"
+
+[segments.df115e71dbfb]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "MyXterm today"
+tgt = "MyXterm hoy"
+
+[segments.cb5c7e85cbe1]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Console access"
+tgt = "Acceso por consola"
+
+[segments.4c2bc9a00002]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Need"
+tgt = "Necesidad"
+
+[segments.173247d05025]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Serial with line settings, BREAK, vendor presets"
+tgt = "Puerto serie con parámetros de línea, BREAK, preajustes por fabricante"
+
+[segments.a5f21069b048]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Serial with BREAK and Cisco, Juniper, Arista and FortiGate presets <span class="st st-partial">partial</span> <span class="id">SER-001</span>'''
+tgt = '''Puerto serie con BREAK y preajustes para Cisco, Juniper, Arista y FortiGate <span class="st st-partial">parcial</span> <span class="id">SER-001</span>'''
+
+[segments.6da10463770d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Old and lab gear"
+tgt = "Equipos viejos y de laboratorio"
+
+[segments.a0adcf036e03]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Telnet, clearly marked as unencrypted"
+tgt = "Telnet, marcado claramente como sin cifrar"
+
+[segments.b177dc4753f4]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Telnet with a "TELNET · unencrypted" identity strip <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>; Telnet through a jump host <span class="st st-planned">planned</span> <span class="id">TUN-101</span>'''
+tgt = '''Telnet con una franja de identidad «TELNET · unencrypted» <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>; Telnet a través de un host de salto <span class="st st-planned">previsto</span> <span class="id">TUN-101</span>'''
+
+[segments.382c81b24818]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Old SSH"
+tgt = "SSH antiguo"
+
+[segments.fbf7cef754fa]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Legacy algorithms per host, never silently"
+tgt = "Algoritmos antiguos por host, nunca en silencio"
+
+[segments.55ccc222cd9a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Per-session algorithm order <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; per-host legacy opt-in <span class="st st-planned">planned</span> <span class="id">SSH-015</span>'''
+tgt = '''Orden de algoritmos por sesión <span class="st st-partial">parcial</span> <span class="id">SSH-106</span>; activación opcional de algoritmos antiguos por host <span class="st st-planned">previsto</span> <span class="id">SSH-015</span>'''
+
+[segments.4468304b052d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Bulk commands"
+tgt = "Comandos masivos"
+
+[segments.5e39d690d3fc]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Preview, canary, per-device results"
+tgt = "Vista previa, canario, resultados por dispositivo"
+
+[segments.aed6a218130e]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Run command on hosts with a canary and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; broadcast input across split panes <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>'''
+tgt = '''Ejecutar un comando en varios hosts con canario y resultados agrupados <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span>; entrada simultánea en paneles divididos <span class="st st-partial">parcial</span> <span class="id">AUTO-003</span>'''
+
+[segments.03867aea70ac]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Evidence"
+tgt = "Pruebas"
+
+[segments.367ad3cc3fd2]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Logs with timestamps and name templates; loud failure"
+tgt = "Registros con marcas de tiempo y plantillas de nombre; fallos visibles"
+
+[segments.d9898a217fb6]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Session logging <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; keyword highlighting <span class="st st-partial">partial</span> <span class="id">TERM-015</span>'''
+tgt = '''Registro de sesión <span class="st st-partial">parcial</span> <span class="id">TERM-014</span>; resaltado de palabras clave <span class="st st-partial">parcial</span> <span class="id">TERM-015</span>'''
+
+[segments.f18051e4b49e]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "SFTP, SCP fallback, ZMODEM"
+tgt = "SFTP, SCP como alternativa, ZMODEM"
+
+[segments.578d890a0f20]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''SFTP on the tab's connection <span class="st st-partial">partial</span> <span class="id">SFTP-003</span>; SCP mode for devices without SFTP <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>; ZMODEM <span class="st st-planned">planned</span> <span class="id">XFER-101</span>'''
+tgt = '''SFTP sobre la conexión de la pestaña <span class="st st-partial">parcial</span> <span class="id">SFTP-003</span>; modo SCP para dispositivos sin SFTP <span class="st st-partial">parcial</span> <span class="id">SFTP-002</span>; ZMODEM <span class="st st-planned">previsto</span> <span class="id">XFER-101</span>'''
+
+[segments.35fc95294444]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Login steps"
+tgt = "Pasos de inicio de sesión"
+
+[segments.8c1a51bc8404]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Send the pager command after login"
+tgt = "Enviar el comando del paginador tras iniciar sesión"
+
+[segments.53cceb9b3da2]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>'''
+tgt = '''Scripts de inicio de sesión <span class="st st-planned">previsto</span> <span class="id">AUTO-107</span>'''
+
+[segments.8a41901b4956]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "GUI tools"
+tgt = "Herramientas gráficas"
+
+[segments.2b38639b95cb]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "X11 forwarding, untrusted by default"
+tgt = "Reenvío X11, no confiable por defecto"
+
+[segments.46920820965a]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''X11 forwarding <span class="st st-partial">partial</span> <span class="id">SSH-018</span>'''
+tgt = '''Reenvío X11 <span class="st st-partial">parcial</span> <span class="id">SSH-018</span>'''
+
+[segments.bae97527caf2]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = '''If you're still choosing a tool, start with <a href="/guides/what-is-a-connection-manager">what a connection manager is</a> and how to <a href="/guides/manage-many-ssh-sessions">organise a large inventory</a>. The <a href="/securecrt-alternative">SecureCRT alternative</a> page compares MyXterm with the tool many network teams use today.'''
+tgt = '''Si todavía está eligiendo herramienta, empiece por <a href="/guides/what-is-a-connection-manager">qué es un gestor de conexiones</a> y por cómo <a href="/guides/manage-many-ssh-sessions">organizar un inventario grande</a>. La página <a href="/securecrt-alternative">alternativa a SecureCRT</a> compara MyXterm con la herramienta que muchos equipos de redes usan hoy.'''
+
+[segments.5a6ae57074c3]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "What terminal settings do I use for a Cisco console port?"
+tgt = "¿Qué parámetros de terminal uso para el puerto de consola de un Cisco?"
+
+[segments.514de6301d70]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "9600 bps, 8 data bits, no parity, 1 stop bit and no flow control, often written 9600 8N1. That is what Cisco's troubleshooting note recommends for router consoles."
+tgt = "9600 bps, 8 bits de datos, sin paridad, 1 bit de parada y sin control de flujo, a menudo escrito 9600 8N1. Es lo que recomienda la nota de resolución de problemas de Cisco para consolas de routers."
+
+[segments.cc81b547b183]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Why does SSH say no matching key exchange method found?"
+tgt = "¿Por qué SSH dice «no matching key exchange method found»?"
+
+[segments.69bace2ebced]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "The device only offers algorithms that your OpenSSH no longer enables by default. Add the old algorithm for that host only, for example KexAlgorithms +diffie-hellman-group1-sha1 in a Host block, never under Host *."
+tgt = "El dispositivo solo ofrece algoritmos que su OpenSSH ya no activa de forma predeterminada. Hay que añadir el algoritmo antiguo solo para ese host, por ejemplo KexAlgorithms +diffie-hellman-group1-sha1 en un bloque Host, nunca bajo Host *."
+
+[segments.ed302cb1a9e8]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "How do I run the same command on many switches safely?"
+tgt = "¿Cómo ejecuto el mismo comando en muchos switches de forma segura?"
+
+[segments.5fba7974f074]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Freeze the list of targets, run on one canary device first, read its output, then continue in small waves and stop on any error or unexpected output. For changes that could cut you off, use a confirmed commit or a scheduled reload."
+tgt = "Fijar la lista de destinos, ejecutar primero en un dispositivo canario, leer su salida, continuar después en oleadas pequeñas y parar ante cualquier error o salida inesperada. Para cambios que podrían dejarle sin acceso, usar un commit confirmado o un reload programado."
+
+[segments.5b319c9de865]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "How do I copy a file to a switch that has no SFTP?"
+tgt = "¿Cómo copio un archivo a un switch que no tiene SFTP?"
+
+[segments.c9290c3f3750]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Use SCP if the device supports it. With OpenSSH 9.0 or later, add -O so scp uses the legacy protocol. TFTP and ZMODEM are other options. Compare a checksum after the transfer."
+tgt = "Con SCP, si el dispositivo lo admite. Con OpenSSH 9.0 o posterior, hay que añadir -O para que scp use el protocolo antiguo. TFTP y ZMODEM son otras opciones. Después de la transferencia, comparar una suma de comprobación."
+
+[segments.0e9719d7bd2d]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Is Telnet safe to use?"
+tgt = "¿Es seguro usar Telnet?"
+
+[segments.f073e560a724]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Telnet sends everything, passwords included, in clear text. Use it only on an isolated management network or a local lab, ideally through a jump host on that network, and never with a password you use elsewhere."
+tgt = "Telnet lo envía todo en texto claro, contraseñas incluidas. Solo debe usarse en una red de gestión aislada o en un laboratorio local, idealmente a través de un host de salto en esa red, y nunca con una contraseña que se use en otro sitio."
+
+[segments.3811bde48463]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Cisco, Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections: <a href="https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html">cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html</a>'''
+tgt = '''Cisco, «Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections»: <a href="https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html">cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html</a>'''
+
+[segments.001c596d2dec]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''OpenSSH 8.8 release notes: <a href="https://www.openssh.org/txt/release-8.8">openssh.org/txt/release-8.8</a>'''
+tgt = '''Notas de la versión de OpenSSH 8.8: <a href="https://www.openssh.org/txt/release-8.8">openssh.org/txt/release-8.8</a>'''
+
+[segments.f079f9ed8169]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''OpenSSH, Using OpenSSH with legacy SSH implementations: <a href="https://www.openssh.org/legacy.html">openssh.org/legacy.html</a>'''
+tgt = '''OpenSSH, «Using OpenSSH with legacy SSH implementations»: <a href="https://www.openssh.org/legacy.html">openssh.org/legacy.html</a>'''
+
+[segments.624faa5cf4ef]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Junos <code>commit</code> command reference (confirmed commit): <a href="https://www.juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html">juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html</a>'''
+tgt = '''Referencia del comando <code>commit</code> de Junos (commit confirmado): <a href="https://www.juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html">juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html</a>'''
+
+[segments.4493aa8e91bb]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Ansible, Controlling playbook execution (serial batches): <a href="https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html">docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html</a>'''
+tgt = '''Ansible, «Controlling playbook execution» (lotes con serial): <a href="https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html">docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html</a>'''
+
+[segments.7e532c65e612]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''OpenSSH 9.0 release notes (scp uses SFTP): <a href="https://www.openssh.org/txt/release-9.0">openssh.org/txt/release-9.0</a>'''
+tgt = '''Notas de la versión de OpenSSH 9.0 (scp usa SFTP): <a href="https://www.openssh.org/txt/release-9.0">openssh.org/txt/release-9.0</a>'''
+
+[segments.86c11920ee9c]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+src = "Cisco, Juniper, Junos, Arista, FortiGate, Ansible and SecureCRT are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility."
+tgt = "Cisco, Juniper, Junos, Arista, FortiGate, Ansible y SecureCRT son marcas comerciales de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad."
+
+[segments.3ccf46cfbe8b]
+pages = ["guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "SSH, serial and Telnet for network engineers"
+tgt = "SSH, puerto serie y Telnet para ingenieros de redes"
 
 [segments.64d42ab1ea93]
 pages = ["scripts"]
