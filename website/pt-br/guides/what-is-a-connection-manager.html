@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Gerenciador de conexões: SSH, RDP e serial | MyXterm</title>
+  <meta name="description" content="Um gerenciador de conexões reúne servidores, switches e hosts Windows num inventário e abre cada um com protocolo, usuário, jump host e credencial certos.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/pt-br/guides/what-is-a-connection-manager">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/guides/what-is-a-connection-manager">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/guides/what-is-a-connection-manager">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Gerenciador de conexões: SSH, RDP e serial | MyXterm">
+  <meta property="og:description" content="Um gerenciador de conexões reúne servidores, switches e hosts Windows num inventário e abre cada um com protocolo, usuário, jump host e credencial certos.">
+  <meta property="og:url" content="https://myxterm.org/pt-br/guides/what-is-a-connection-manager">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A página Hosts do MyXterm com cartões de hosts marcados como PROD, STG e LAB (dados de demonstração sintéticos).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Gerenciador de conexões: SSH, RDP e serial | MyXterm">
+  <meta name="twitter:description" content="Um gerenciador de conexões reúne servidores, switches e hosts Windows num inventário e abre cada um com protocolo, usuário, jump host e credencial certos.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://myxterm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Guias", "item": "https://myxterm.org/pt-br/guides/"}, {"@type": "ListItem", "position": 3, "name": "O que é um gerenciador de conexões?", "item": "https://myxterm.org/pt-br/guides/what-is-a-connection-manager"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "O que é um gerenciador de conexões? Sessões SSH, RDP e serial em um só lugar", "description": "Um gerenciador de conexões reúne servidores, switches e hosts Windows num inventário e abre cada um com protocolo, usuário, jump host e credencial certos.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/pt-br/"}, "mainEntityOfPage": "https://myxterm.org/pt-br/guides/what-is-a-connection-manager", "image": "https://myxterm.org/assets/crops/hosts-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Um gerenciador de conexões é a mesma coisa que um cliente SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Não. Um cliente SSH faz uma conexão e verifica uma chave de host. Um gerenciador de conexões guarda a lista de hosts e suas configurações (usuário, porta, jump hosts, credenciais) e inicia o cliente certo para cada um. Muitos aplicativos fazem as duas coisas, e é por isso que os termos se confundem."}}, {"@type": "Question", "name": "Preciso de um gerenciador de conexões se já uso o ~/.ssh/config?", "acceptedAnswer": {"@type": "Answer", "text": "Não para algumas dezenas de hosts SSH. Um arquivo de configuração basta até você precisar também de RDP, VNC, serial ou Telnet, querer a produção marcada na interface ou compartilhar o inventário com pessoas que não vivem no shell."}}, {"@type": "Question", "name": "É seguro guardar senhas em um gerenciador de conexões?", "acceptedAnswer": {"@type": "Answer", "text": "Depende de onde ele as coloca. Procure senhas guardadas no chaveiro do sistema operacional ou em um armazenamento criptografado, com apenas uma referência no arquivo de sessão. Uma senha num arquivo de configuração em texto puro viaja junto com cada backup e cada cópia desse arquivo."}}, {"@type": "Question", "name": "Qual é a diferença entre um gerenciador de conexões e um bastion host?", "acceptedAnswer": {"@type": "Answer", "text": "Um bastion host é um servidor que decide se você pode chegar às máquinas atrás dele. Um gerenciador de conexões é um aplicativo no seu computador que lembra como chegar lá. A maioria das equipes com bastion ainda usa um gerenciador do lado do cliente para chegar até ele."}}, {"@type": "Question", "name": "Existe um gerenciador de conexões grátis e de código aberto para Mac, Windows e Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. O MyXterm é grátis e de código aberto (Apache-2.0) e roda nos três, mas está em pré-alfa, ainda sem release assinado. Nossa página de alternativas o compara com outras ferramentas."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "O Google Analytics está ativado neste navegador.", "analytics_off": "Você desativou: o Google Analytics está desligado neste navegador.", "analytics_gpc": "O seu navegador envia o Global Privacy Control, então o Google Analytics está desligado.", "analytics_opt_out": "Desativar a análise", "analytics_opt_in": "Reativar a análise"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/pt-br/">MyXterm</a>
+      <nav class="site-nav" aria-label="Principal">
+        <ul>
+          <li><a href="/pt-br/docs/">Documentação</a></li>
+          <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
+          <li><a href="/pt-br/faq">Perguntas</a></li>
+          <li><a href="/pt-br/roadmap">Roadmap</a></li>
+          <li><a href="/pt-br/news">Novidades</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/guides/what-is-a-connection-manager" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/guides/what-is-a-connection-manager" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/guides/what-is-a-connection-manager" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/guides/what-is-a-connection-manager" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/guides/what-is-a-connection-manager" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/guides/what-is-a-connection-manager" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/pt-br/download">Baixar</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/mobaxterm-alternative">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">A interface do aplicativo e o rastreador de issues no GitHub estão em inglês. As issues são lidas em inglês (em russo também são aceitas).</p>
+      <p class="breadcrumbs"><a href="/pt-br/">Início</a> / <a href="/pt-br/guides/">Guias</a> / O que é um gerenciador de conexões?</p>
+      <article class="doc guide">
+      <h1>O que é um gerenciador de conexões? Sessões SSH, RDP e serial em um só lugar</h1>
+      <p class="guide-meta">Por Pavel Stegnii · Publicado em <time datetime="2026-12-01">01/12/2026</time> · <a href="/pt-br/guides/">Todos os guias</a></p>
+      <div class="tldr">
+        <p><strong>Resposta curta.</strong> Um gerenciador de conexões é um aplicativo de desktop que guarda a lista das máquinas em que você trabalha (servidores, switches, firewalls, hosts Windows) e abre qualquer uma delas com o protocolo, o endereço, o usuário, o jump host e a credencial certos. Um emulador de terminal desenha texto, e um cliente SSH ou RDP faz uma conexão. O gerenciador de conexões é a agenda de endereços e o lançador que fica acima dos dois.</p>
+      </div>
+
+      <p>Quase ninguém sai procurando um gerenciador de conexões. A pessoa acaba precisando de um. Os primeiros dez servidores cabem na cabeça. Com quarenta, você tem um arquivo de texto com endereços IP. Com quatrocentos, você tem um <code>~/.ssh/config</code> que mais ninguém entende, uma lista de sessões do PuTTY em um notebook, um arquivo RDP na área de trabalho de outro e uma planilha que estava certa em março.</p>
+      <p>Este guia explica o que é um gerenciador de conexões, o que ele deve e não deve guardar, os tipos de ferramenta que usam esse nome e o que verificar antes de confiar a ele alguns milhares de hosts.</p>
+
+      <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#layers">Três camadas</a></li><li><a href="#stores">O que ele guarda</a></li><li><a href="#kinds">Tipos de ferramenta</a></li><li><a href="#checklist">Checklist</a></li><li><a href="#myxterm">Onde o MyXterm entra</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
+
+      <h2 id="layers">Terminal, cliente, gerenciador: três camadas que se confundem</h2>
+      <p>As palavras são usadas como sinônimos, e as páginas de produto não ajudam. Fica mais fácil pensar em três camadas.</p>
+      <ul>
+        <li><strong>A visualização.</strong> Um emulador de terminal transforma bytes em caracteres numa grade: o Terminal do macOS, o Windows Terminal, o GNOME Terminal. Para RDP e VNC, o equivalente é um visualizador de área de trabalho remota, que mostra pixels.</li>
+        <li><strong>O cliente de protocolo.</strong> A parte que fala SSH, RDP, VNC, Telnet ou uma linha serial. O <code>ssh</code> do OpenSSH é um deles. Ele faz uma conexão, verifica uma chave de host e sai quando você faz logout.</li>
+        <li><strong>O gerenciador de conexões.</strong> O inventário: nomes, pastas, ambientes, jump hosts, qual chave ou senha vai para onde. Ele inicia o cliente certo com as configurações certas quando você dá um duplo clique em <em>ams1-fw-prod-01</em>.</li>
+      </ul>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg1-title dg1-desc" viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg1-title">As três camadas das ferramentas de acesso remoto</title>
+          <desc id="dg1-desc">Um gerenciador de conexões no topo guarda o inventário e inicia clientes de protocolo para SSH, SFTP, RDP, VNC, Telnet e serial. A saída deles aparece em um emulador de terminal ou em um visualizador de área de trabalho remota.</desc>
+          <defs><marker id="dg1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-accent" x="20" y="16" width="680" height="76" rx="8"/>
+          <text class="dg-head" x="40" y="46">Gerenciador de conexões</text>
+          <text class="dg-small" x="40" y="72">Inventário, pastas, tags de ambiente, jump hosts, referências a credenciais</text>
+          <line class="dg-line" x1="360" y1="92" x2="360" y2="122" marker-end="url(#dg1-ah)"/>
+          <text class="dg-head" x="40" y="144">Clientes de protocolo</text>
+          <rect class="dg-box" x="20" y="156" width="100" height="48" rx="6"/><text x="70" y="185" text-anchor="middle">SSH</text>
+          <rect class="dg-box" x="136" y="156" width="100" height="48" rx="6"/><text x="186" y="185" text-anchor="middle">SFTP</text>
+          <rect class="dg-box" x="252" y="156" width="100" height="48" rx="6"/><text x="302" y="185" text-anchor="middle">RDP</text>
+          <rect class="dg-box" x="368" y="156" width="100" height="48" rx="6"/><text x="418" y="185" text-anchor="middle">VNC</text>
+          <rect class="dg-box" x="484" y="156" width="100" height="48" rx="6"/><text x="534" y="185" text-anchor="middle">Telnet</text>
+          <rect class="dg-box" x="600" y="156" width="100" height="48" rx="6"/><text x="650" y="185" text-anchor="middle">Serial</text>
+          <line class="dg-line" x1="186" y1="204" x2="186" y2="238" marker-end="url(#dg1-ah)"/>
+          <line class="dg-line" x1="360" y1="204" x2="530" y2="238" marker-end="url(#dg1-ah)"/>
+          <rect class="dg-box" x="20" y="242" width="330" height="70" rx="8"/>
+          <text class="dg-head" x="40" y="270">Emulador de terminal</text>
+          <text class="dg-small" x="40" y="294">Texto: shells, CLIs, logs</text>
+          <rect class="dg-box" x="370" y="242" width="330" height="70" rx="8"/>
+          <text class="dg-head" x="390" y="270">Visualizador de desktop remoto</text>
+          <text class="dg-small" x="390" y="294">Pixels: desktops Windows e Linux</text>
+        </svg>
+        <figcaption>Um gerenciador de conexões fica acima dos clientes de protocolo. Muitos produtos juntam as três camadas em uma janela só.</figcaption>
+      </figure>
+      <p>Muitos produtos juntam as três, e é por isso que os termos se misturam. Tudo bem. O que importa é saber a qual camada um recurso pertence. "Suporta 5.000 hosts" é uma promessa do gerenciador. "Renderiza o <code>htop</code> sem piscar" é uma promessa do terminal. "Sobrevive a uma queda da VPN" é, na maior parte, uma promessa do cliente.</p>
+
+      <h2 id="stores">O que um gerenciador de conexões deve guardar, e o que não deve</h2>
+      <p>Uma sessão salva é um registro pequeno: um nome de exibição, um host e uma porta, um protocolo, um usuário, a cadeia de jump hosts, uma tag de ambiente, uma pasta, algumas opções e talvez uma nota. Nada disso é segredo. Você quer fazer backup disso, sincronizar entre máquinas, ver o diff no git e entregar a um colega novo.</p>
+      <p>Senhas, passphrases de chaves e seeds de OTP são outra história. Arquivos de sessão vão parar em backups, são sincronizados em drives na nuvem e anexados a chamados de suporte, então um segredo gravado neles viaja junto. O design mais seguro guarda uma <em>referência</em> na sessão ("usar a credencial 7f3a") e o valor em um armazenamento feito para segredos: o Keychain do macOS, o Gerenciador de Credenciais do Windows, o Secret Service no Linux ou um gerenciador de senhas.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dg2-title dg2-desc" viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg">
+          <title id="dg2-title">Registro da sessão e cofre de segredos separados</title>
+          <desc id="dg2-desc">O arquivo de sessão contém o nome, o host, o usuário, o jump host, o ambiente e uma referência a uma credencial. A senha em si fica no chaveiro do sistema operacional. O arquivo pode ir para backup e ser compartilhado; o chaveiro é criptografado pelo sistema.</desc>
+          <defs><marker id="dg2-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="20" y="20" width="330" height="200" rx="8"/>
+          <text class="dg-head" x="40" y="50">Arquivo de sessão</text>
+          <text class="dg-mono" x="40" y="82" data-i18n="skip">name</text><text class="dg-mono" x="110" y="82" data-i18n="skip">ams1-fw-prod-01</text>
+          <text class="dg-mono" x="40" y="104" data-i18n="skip">host</text><text class="dg-mono" x="110" y="104" data-i18n="skip">203.0.113.21:22</text>
+          <text class="dg-mono" x="40" y="126" data-i18n="skip">user</text><text class="dg-mono" x="110" y="126" data-i18n="skip">admin</text>
+          <text class="dg-mono" x="40" y="148" data-i18n="skip">jump</text><text class="dg-mono" x="110" y="148" data-i18n="skip">ams1-bastion</text>
+          <text class="dg-mono" x="40" y="170" data-i18n="skip">env</text><text class="dg-mono" x="110" y="170" data-i18n="skip">PROD</text>
+          <text class="dg-mono" x="40" y="192" data-i18n="skip">secret</text><text class="dg-mono" x="110" y="192" data-i18n="skip">ref:7f3a</text>
+          <rect class="dg-accent" x="430" y="20" width="270" height="200" rx="8"/>
+          <text class="dg-head" x="450" y="50">Chaveiro do sistema</text>
+          <text class="dg-mono" x="450" y="104" data-i18n="skip">7f3a</text><text class="dg-mono" x="520" y="104" data-i18n="skip">••••••••••••</text>
+          <text class="dg-small" x="450" y="150">Criptografado pelo sistema,</text>
+          <text class="dg-small" x="450" y="170">desbloqueado no seu login</text>
+          <line class="dg-dash" x1="300" y1="188" x2="440" y2="104" marker-end="url(#dg2-ah)"/>
+          <text class="dg-small" x="370" y="250" text-anchor="middle">O arquivo aponta para o segredo; nunca o contém.</text>
+          <text class="dg-ok-text" x="185" y="282" text-anchor="middle">Pode ir para backup e ser compartilhado</text>
+          <text class="dg-ok-text" x="565" y="282" text-anchor="middle">Nunca no arquivo de sessão</text>
+        </svg>
+        <figcaption>Mantenha o inventário e os segredos em lugares diferentes. Os valores de exemplo usam endereços de documentação.</figcaption>
+      </figure>
+      <p>As ferramentas variam muito aqui, então vale conferir. O PuTTY simplesmente não salva senhas; o FAQ dele responde "não, não salva" <a class="src" href="#s-putty">[1]</a>. O Remote Desktop Connection Manager da Microsoft criptografa as senhas salvas com as credenciais do Windows do usuário logado ou com um certificado X.509, e os perfis de credencial dele permitem que uma única troca de senha valha para muitos servidores <a class="src" href="#s-rdcman">[2]</a>. Outras ferramentas guardam um arquivo criptografado protegido por uma senha mestra. Cada escolha tem sua defesa. Uma senha em texto puro num arquivo INI, não.</p>
+      <p>A outra coisa que um bom gerenciador guarda é o conhecimento das chaves de host. A proteção do SSH contra um man-in-the-middle é a chave de host que você aceitou na primeira vez. O OpenSSH guarda essas chaves no <code>known_hosts</code> e, com o padrão <code>StrictHostKeyChecking ask</code>, se recusa a conectar quando uma chave mudou <a class="src" href="#s-sshconfig">[3]</a>. Um gerenciador que oferece "conectar mesmo assim" diante de uma chave alterada desligou essa proteção sem avisar.</p>
+
+      <h2 id="kinds">Tipos de ferramenta que se chamam de gerenciadores de conexões</h2>
+      <p>Pesquise "gerenciador de conexões" e você vai encontrar seis tipos diferentes de produto. Eles não disputam o mesmo trabalho.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Tipos de gerenciadores de conexões" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Tipo</th><th scope="col">Exemplos</th><th scope="col">Pontos fortes, e do que abre mão</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">OpenSSH e um arquivo de configuração</th><td data-label="Exemplos"><code>ssh</code> com <code>~/.ssh/config</code>, no macOS, Linux e Windows</td><td data-label="Pontos fortes">Scriptável, texto puro, funciona em qualquer sessão SSH. Sem RDP, sem pastas além do que você montar com <code>Include</code>, sem sinal visual para produção.</td></tr>
+            <tr><th scope="row">Terminal com perfis salvos</th><td data-label="Exemplos">Perfis do Windows Terminal, perfis do iTerm2</td><td data-label="Pontos fortes">Um terminal bom e rápido. Perfis são uma lista, não um inventário: servem para vinte hosts, ficam desajeitados com dois mil.</td></tr>
+            <tr><th scope="row">Clientes focados em SSH</th><td data-label="Exemplos">PuTTY, Termius, Tabby, SecureCRT</td><td data-label="Pontos fortes">Sessões, chaves e SFTP, muitas vezes serial também. Área de trabalho remota falta ou é passada para outro aplicativo. Comparados um a um na nossa <a href="/pt-br/alternatives">página de alternativas</a>.</td></tr>
+            <tr><th scope="row">Gerenciadores de RDP</th><td data-label="Exemplos">Remote Desktop Connection Manager</td><td data-label="Pontos fortes">Grupos de servidores Windows, miniaturas, credenciais herdadas. Só Windows, só RDP <a class="src" href="#s-rdcman">[2]</a>.</td></tr>
+            <tr><th scope="row">Estações de trabalho multiprotocolo</th><td data-label="Exemplos">MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm</td><td data-label="Pontos fortes">SSH, RDP, VNC, Telnet e mais em uma única árvore. O mRemoteNG, por exemplo, lista RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin e sockets raw, no Windows <a class="src" href="#s-mremoteng">[4]</a>. Mais pesados, e licenças e plataformas variam muito.</td></tr>
+            <tr><th scope="row">Gateways de acesso</th><td data-label="Exemplos">Serviços de bastion e de acesso privilegiado mantidos pela sua empresa</td><td data-label="Pontos fortes">Política central, gravação e aprovação. Rodam em servidores, não no seu notebook; você ainda precisa de um cliente, e muitas vezes de um gerenciador, na frente deles.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Duas coisas se destacam. Primeiro, a maioria das pessoas usa dois desses ao mesmo tempo, em geral o OpenSSH mais uma ferramenta gráfica, e o problema começa quando os dois inventários se distanciam. Segundo, o gateway de acesso não substitui um gerenciador no desktop. Ele decide <em>se</em> você pode chegar a um host. O gerenciador decide com que rapidez e segurança você chega ao host certo.</p>
+
+      <h2 id="checklist">Um checklist antes de escolher</h2>
+      <p>Listas de recursos são todas parecidas. Estas perguntas são as que importam seis meses depois, quando o inventário está grande e você está cansado.</p>
+      <div class="table-wrap" role="region" aria-label="Checklist de gerenciador de conexões" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Pergunta</th><th scope="col">Por que importa</th><th scope="col">Como testar em dez minutos</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ele importa o que você já tem, e exporta de volta?</th><td data-label="Por quê">Um inventário que não dá para tirar é um aprisionamento, e migrar depois custa um fim de semana.</td><td data-label="Teste">Importe seu <code>~/.ssh/config</code> ou suas sessões do PuTTY; confira se os jump hosts vieram junto. Procure uma opção de exportação.</td></tr>
+            <tr><th scope="row">Para onde vão as senhas?</th><td data-label="Por quê">Arquivos de sessão vão para backup, são sincronizados e compartilhados.</td><td data-label="Teste">Salve uma senha de teste e depois procure por ela na pasta de dados do aplicativo.</td></tr>
+            <tr><th scope="row">O que acontece quando uma chave de host muda?</th><td data-label="Por quê">É o único aviso que protege você do host errado.</td><td data-label="Teste">Edite uma linha do <code>known_hosts</code> de um host de lab e conecte. Você quer um bloqueio, não uma caixa de diálogo com "Continuar".</td></tr>
+            <tr><th scope="row">A produção é marcada por escrito?</th><td data-label="Por quê">Só a cor falha em capturas de tela, para daltônicos e às 2 da manhã.</td><td data-label="Teste">Abra uma sessão PROD e uma de lab lado a lado. Dá para saber qual é qual só pela aba?</td></tr>
+            <tr><th scope="row">Os jump hosts encadeiam?</th><td data-label="Por quê">Dois saltos (host de VPN, depois bastion) são comuns em redes reais.</td><td data-label="Teste">Monte uma sessão com dois saltos; confira se cada salto pede a própria chave de host.</td></tr>
+            <tr><th scope="row">A transferência de arquivos reaproveita a conexão?</th><td data-label="Por quê">Uma segunda conexão significa um segundo prompt de MFA, e ela pode acabar em outro host.</td><td data-label="Teste">Abra o SFTP a partir de uma aba SSH num host com MFA. Conte os prompts.</td></tr>
+            <tr><th scope="row">A busca é rápida no seu tamanho?</th><td data-label="Por quê">Com mil hosts você para de navegar em pastas e começa a digitar.</td><td data-label="Teste">Importe uma lista grande e digite parte de um nome. A resposta deve vir enquanto você digita.</td></tr>
+            <tr><th scope="row">Roda onde você trabalha, sem conta?</th><td data-label="Por quê">Equipes mistas usam macOS, Windows e Linux; algumas redes não têm internet.</td><td data-label="Teste">Instale offline em cada sistema que você usa.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Se você trabalha com redes, acrescente à lista consoles seriais, Telnet e a execução de um comando em muitos equipamentos. É outro conjunto de necessidades, tratado em <a href="/pt-br/guides/network-engineer-ssh-serial-telnet">SSH, serial e Telnet para engenheiros de rede</a>. Se o seu problema é principalmente tamanho, leia <a href="/pt-br/guides/manage-many-ssh-sessions">como gerenciar centenas de sessões SSH e RDP</a>.</p>
+
+      <h2 id="myxterm">Onde o MyXterm entra</h2>
+      <p data-i18n="fact">O MyXterm é um gerenciador de conexões e terminal grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows. Está em pré-alfa. <strong>Não há release assinado. Builds de prévia não assinados para algumas plataformas, ou compile a partir do código-fonte.</strong></p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Ver a janela completa: página Hosts do MyXterm com cartões de host agrupados por pasta e com as tags PROD e STG."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Página Hosts do MyXterm: cartões de host agrupados por pasta, cada um com seu endereço, cadeia de saltos e uma tag PROD ou STG."></a><figcaption>A página Hosts do MyXterm agrupa as sessões salvas por pasta e indica o ambiente por escrito. Dados de demonstração sintéticos. <span class="view-hint">Ver a janela completa</span></figcaption></figure>
+      <ul data-i18n="fact">
+        <li>Sessões salvas em uma árvore com pastas, favoritos e tags de ambiente, feita para mais de 10.000 entradas <span class="st st-partial">parcial</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>.</li>
+        <li>Senhas no chaveiro do sistema, nunca no arquivo de sessão <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span>.</li>
+        <li>Uma chave de host alterada bloqueia a conexão <span class="st st-partial">parcial</span> <span class="id">SSH-008</span>; cadeias de jump hosts <span class="st st-partial">parcial</span> <span class="id">SSH-009</span>.</li>
+        <li>Importa de <code>~/.ssh/config</code>, MobaXterm, PuTTY e SecureCRT <span class="st st-partial">parcial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; exportação e backup <span class="st st-planned">planejado</span> <span class="id">SESS-007</span>.</li>
+        <li>Sessões RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP e VNC embutidos <span class="st st-planned">planejado</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.</li>
+      </ul>
+      <p>Se você precisa hoje de uma ferramenta madura e lançada, o MyXterm ainda não é ela. A <a href="/pt-br/alternatives">página de alternativas</a> o compara honestamente com as ferramentas acima.</p>
+
+      <h2 id="faq">Perguntas frequentes</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-1">
+        <h3 id="faq-what-1">Um gerenciador de conexões é a mesma coisa que um cliente SSH?</h3>
+        <p>Não. Um cliente SSH faz uma conexão e verifica uma chave de host. Um gerenciador de conexões guarda a lista de hosts e suas configurações (usuário, porta, jump hosts, credenciais) e inicia o cliente certo para cada um. Muitos aplicativos fazem as duas coisas, e é por isso que os termos se confundem.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-2">
+        <h3 id="faq-what-2">Preciso de um gerenciador de conexões se já uso o ~/.ssh/config?</h3>
+        <p>Não para algumas dezenas de hosts SSH. Um arquivo de configuração basta até você precisar também de RDP, VNC, serial ou Telnet, querer a produção marcada na interface ou compartilhar o inventário com pessoas que não vivem no shell.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-3">
+        <h3 id="faq-what-3">É seguro guardar senhas em um gerenciador de conexões?</h3>
+        <p>Depende de onde ele as coloca. Procure senhas guardadas no chaveiro do sistema operacional ou em um armazenamento criptografado, com apenas uma referência no arquivo de sessão. Uma senha num arquivo de configuração em texto puro viaja junto com cada backup e cada cópia desse arquivo.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-4">
+        <h3 id="faq-what-4">Qual é a diferença entre um gerenciador de conexões e um bastion host?</h3>
+        <p>Um bastion host é um servidor que decide se você pode chegar às máquinas atrás dele. Um gerenciador de conexões é um aplicativo no seu computador que lembra como chegar lá. A maioria das equipes com bastion ainda usa um gerenciador do lado do cliente para chegar até ele.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-what-5">
+        <h3 id="faq-what-5">Existe um gerenciador de conexões grátis e de código aberto para Mac, Windows e Linux?</h3>
+        <p>Sim. O MyXterm é grátis e de código aberto (Apache-2.0) e roda nos três, mas está em pré-alfa, ainda sem release assinado. Nossa página de alternativas o compara com outras ferramentas.</p>
+      </section>
+      <h2 id="sources">Fontes</h2>
+      <p data-i18n="fact" class="small muted">Tudo consultado em 1º de dezembro de 2026. Os fornecedores mudam suas páginas; confira a fonte antes de decidir. Os status do MyXterm vêm do <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> no mesmo dia; <q>parcial</q> quer dizer que funciona no aplicativo, mas ainda não atende a todos os critérios de aceitação.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-putty">FAQ do PuTTY A.2.8, sobre lembrar senhas: <a href="https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember">the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html</a></li>
+        <li id="s-rdcman">Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a></li>
+        <li id="s-sshconfig">OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
+        <li id="s-mremoteng">Repositório e README do mRemoteNG: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a></li>
+      </ol>
+      <p class="updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Grátis e de código aberto para sempre. Sem contas. Sem telemetria.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/pt-br/download">Download</a></li>
+            <li><a href="/pt-br/docs/">Documentação</a></li>
+            <li><a href="/pt-br/mobaxterm-alternative">Comparação</a></li>
+            <li><a href="/pt-br/alternatives">Alternativas</a></li>
+            <li><a href="/pt-br/guides/">Guias</a></li>
+            <li><a href="/pt-br/termius-securecrt-alternative">Alternativa ao Termius e ao SecureCRT</a></li>
+            <li><a href="/pt-br/faq">Perguntas</a></li>
+            <li><a href="/pt-br/news">Novidades</a></li>
+            <li><a href="/pt-br/roadmap">Roadmap</a></li>
+            <li><a href="/pt-br/docs/security">Segurança</a></li>
+            <li><a href="/pt-br/privacy">Privacidade</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repositório</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussões</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Política de segurança</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Idioma">
+          <h2 class="footer-h">Idioma</h2>
+          <ul><li><a href="/guides/what-is-a-connection-manager" hreflang="en" lang="en">English</a></li><li><a href="/de/guides/what-is-a-connection-manager" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/guides/what-is-a-connection-manager" hreflang="es" lang="es">Español</a></li><li><a href="/fr/guides/what-is-a-connection-manager" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/guides/what-is-a-connection-manager" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a></li><li><a href="/ru/guides/what-is-a-connection-manager" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/guides/what-is-a-connection-manager" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Esta tradução ainda não foi revisada por um falante nativo. Ajude a melhorá-la no GitHub: <a href="/pt-br/docs/contributing#translations">como ajudar com a tradução</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
+      <p>PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG e Windows Terminal são marcas registradas de seus respectivos donos; o MyXterm não é afiliado, endossado nem patrocinado por nenhum deles. Eles são citados apenas para descrever compatibilidade e diferenças.</p>
+      <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -16,6 +16,12 @@ use crate::terminal_view::{Identity, Launch};
 use myxterm_sessions::{Entry, Kind};
 use myxterm_terminal::Command;
 
+/// The reason a pane shows after the user's own Disconnect (not a lost connection).
+pub const BY_USER: &str = "disconnected by you";
+
+/// The reconnect bar after the user's own Disconnect: only R or the button reconnects.
+pub const BY_USER_BAR: &str = "Disconnected by you. Press R or click Reconnect to connect again.";
+
 /// Where the pane's session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -65,6 +71,9 @@ pub struct Link {
     error: Option<String>,
     armed: Option<Ask>,
     attempts: u32,
+    /// The user ended the session (tab menu Disconnect): only R (no modifiers) or the button reconnects, so text
+    /// typed into the dead pane never brings the session back by accident (owner test 2026-12-01).
+    by_user: bool,
 }
 
 impl Default for Link {
@@ -77,6 +86,7 @@ impl Default for Link {
             error: None,
             armed: None,
             attempts: 0,
+            by_user: false,
         }
     }
 }
@@ -125,6 +135,7 @@ impl Link {
     pub fn dropped(&mut self, reason: Option<String>) {
         match self.phase {
             Phase::Live | Phase::Reconnecting => {
+                self.by_user = false;
                 self.phase = Phase::Dropped;
                 self.reason = reason;
                 self.armed = None;
@@ -194,7 +205,39 @@ impl Link {
         if self.phase == Phase::Reconnecting {
             self.phase = Phase::Live;
             self.reason = None;
+            self.by_user = false;
         }
+    }
+
+    /// The user disconnected this live session on purpose (the bar says so; see [`Link::key_with`]).
+    pub fn disconnected_by_user(&mut self) {
+        let was_live = !self.is_down();
+        self.dropped(Some(BY_USER.into()));
+        if was_live {
+            self.reason = Some(BY_USER.into());
+            self.by_user = true;
+        }
+    }
+
+    /// The session ended because the user disconnected it, not because the connection dropped.
+    pub fn is_by_user(&self) -> bool {
+        self.by_user
+    }
+
+    /// [`Link::key`] with the Shift state. After the user's own Disconnect only a plain R reconnects (PROD: arms,
+    /// then R again); every other key, Enter and N included, does nothing. A dropped connection keeps the full set.
+    pub fn key_with(&mut self, key: &str, shift: bool) -> Press {
+        if self.by_user && self.is_down() {
+            return match key {
+                "r" if !shift => self.press(Ask::Reconnect),
+                "escape" => {
+                    self.armed = None;
+                    Press::Ignored
+                }
+                _ => Press::Ignored,
+            };
+        }
+        self.key(key)
     }
 
     /// The reconnect couldn't be started; the bar shows `error` and offers it again.
@@ -429,6 +472,72 @@ pub fn marker(identity: &Identity, hhmm: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// After the user's Disconnect the pane is down with its own reason, nothing is armed, and Reconnect runs at
+    /// once for a non-PROD pane (twice for PROD), exactly like a dropped connection.
+    #[test]
+    fn a_user_disconnect_is_a_down_state_with_its_own_reason() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.disconnected_by_user();
+        assert!(l.is_by_user());
+        assert!(l.is_down());
+        assert_eq!(l.reason(), Some(BY_USER));
+        assert_eq!(l.armed(), None);
+        // A late exit notice from the hung-up process keeps the user's reason.
+        l.dropped(Some("exit code 129".into()));
+        assert_eq!(l.reason(), Some(BY_USER));
+        assert_eq!(l.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
+        let mut p = Link::default();
+        p.bind(Some("db".into()), true);
+        p.disconnected_by_user();
+        assert_eq!(p.press(Ask::Reconnect), Press::Armed(Ask::Reconnect));
+    }
+
+    /// Owner test 2026-12-01: after a deliberate Disconnect, typing must not reconnect. Only a plain R does (PROD:
+    /// R arms, R again connects); Enter, N, Shift+R and any other key do nothing.
+    #[test]
+    fn after_a_user_disconnect_only_plain_r_reconnects() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.disconnected_by_user();
+        for k in ["enter", "n", "a", "l", "s", " ", "space", "1", "tab", "up"] {
+            assert_eq!(l.key_with(k, false), Press::Ignored, "{k}");
+        }
+        assert_eq!(l.key_with("r", true), Press::Ignored, "Shift+R");
+        assert_eq!(l.key_with("r", false), Press::Run(Ask::Reconnect));
+        // Reconnected: the next drop is a lost connection again, with the full key set.
+        l.begin();
+        l.started();
+        assert!(!l.is_by_user());
+        l.dropped(Some("Connection reset by peer".into()));
+        assert!(!l.is_by_user());
+        assert_eq!(l.key_with("enter", false), Press::Run(Ask::Reconnect));
+        // PROD: R arms, R again runs; Enter never confirms.
+        let mut p = Link::default();
+        p.bind(Some("db".into()), true);
+        p.disconnected_by_user();
+        assert_eq!(p.key_with("enter", false), Press::Ignored);
+        assert_eq!(p.key_with("r", false), Press::Armed(Ask::Reconnect));
+        assert_eq!(p.key_with("enter", false), Press::Ignored);
+        assert_eq!(p.key_with("r", false), Press::Run(Ask::Reconnect));
+    }
+
+    /// A dropped connection (not the user's Disconnect) keeps today's bar keys.
+    #[test]
+    fn a_dropped_connection_keeps_the_full_bar_keys() {
+        let mut l = Link::default();
+        l.bind(Some("s1".into()), false);
+        l.dropped(Some("Connection reset by peer".into()));
+        assert!(!l.is_by_user());
+        assert_eq!(l.key_with("enter", false), Press::Run(Ask::Reconnect));
+        let mut l = Link::default();
+        l.dropped(None);
+        assert_eq!(l.key_with("n", false), Press::Run(Ask::Duplicate));
+        let mut l = Link::default();
+        l.dropped(None);
+        assert_eq!(l.key_with("x", false), Press::Ignored);
+    }
+
     use super::*;
     use myxterm_sessions::Engine;
 

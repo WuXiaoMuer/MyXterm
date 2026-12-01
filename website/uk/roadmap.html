@@ -58,7 +58,7 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/roadmap" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/roadmap" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/roadmap" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/roadmap" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/roadmap" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/roadmap" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/roadmap" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/roadmap" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/roadmap" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/roadmap" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/roadmap" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/roadmap" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
       <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
@@ -69,7 +69,7 @@
       <h1>Дорожня карта</h1>
 
       <p data-i18n="fact" class="lede">MyXterm — безкоштовний SSH-клієнт і менеджер підключень з відкритим кодом для macOS, Linux і Windows. Він на стадії пре-альфа. На цій сторінці: що працює в попередніх збірках, що зараз на рев’ю і що буде далі. Термінів ми не обіцяємо, і всі функції безкоштовні.</p>
-      <p data-i18n="fact">Стан на <time datetime="2026-11-29">29.11.2026</time>. Статус біля кожного пункту взято зі <a href="/uk/docs/features">списку функцій</a>; <q>частково</q> означає: працює, але ще не все, що описано в специфікації.</p>
+      <p data-i18n="fact">Стан на <time datetime="2026-11-30">30.11.2026</time>. Статус біля кожного пункту взято зі <a href="/uk/docs/features">списку функцій</a>; <q>частково</q> означає: працює, але ще не все, що описано в специфікації.</p>
 
       <nav class="faq-index" aria-label="На цій сторінці"><h2>На цій сторінці</h2><ul><li><a href="#done">Готово (у попередніх збірках)</a></li><li><a href="#review">Зараз на рев’ю</a></li><li><a href="#next">Далі</a></li><li><a href="#later">Пізніше</a></li><li><a href="#wont">Чого ми робити не будемо</a></li></ul></nav>
 
@@ -84,8 +84,9 @@
           <li><strong>Секрети:</strong> лише у сховищі ключів ОС або на запит із 1Password, Bitwarden чи KeePassXC <span class="st st-partial">частково</span> <span class="id">VAULT-001</span> <span class="id">VAULT-102</span></li>
           <li><strong>Інші підключення:</strong> SSH-тунелі, serial-консолі, Telnet, mosh <span class="st st-partial">частково</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP і VNC у системному клієнті <span class="st st-partial">частково</span> <span class="id">SESS-111</span>, а також RDP у вкладці як експеримент, типово вимкнений</li>
           <li><strong>Застосунок:</strong> темна, світла й висококонтрастна теми, палітра команд, мережеві інструменти, перевірка оновлень, яка спершу питає, портативний режим</li>
-          <li><strong>Щойно додано:</strong> постквантовий обмін ключами ML-KEM першим у списку вбудованого SSH-рушія <span class="st st-partial">частково</span> <span class="id">SSH-106</span>; буфер обміну з віддаленого боку через OSC 52, із захистом <span class="st st-partial">частково</span> <span class="id">TERM-007</span>; Cmd/Ctrl-клік на вебадресах; дрібні виправлення інтерфейсу, зокрема <code>rdp://</code> у полі Connect</li>
-          <li><strong>Влито, увійде до наступної попередньої збірки:</strong> SSH через SOCKS5, HTTP CONNECT і проксі-команди, зокрема перед jump-хостами <span class="st st-partial">частково</span> <span class="id">SSH-010</span>; одна команда на багатьох хостах із попереднім переглядом, пробним хостом першим і згрупованими результатами <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>; SCP для пристроїв без SFTP, лише окремі файли <span class="st st-partial">частково</span> <span class="id">SFTP-002</span></li>
+          <li><strong>Додано 29&nbsp;листопада:</strong> постквантовий обмін ключами ML-KEM першим у списку вбудованого SSH-рушія <span class="st st-partial">частково</span> <span class="id">SSH-106</span>; буфер обміну з віддаленого боку через OSC 52, із захистом <span class="st st-partial">частково</span> <span class="id">TERM-007</span>; Cmd/Ctrl-клік на вебадресах; SSH через SOCKS5, HTTP CONNECT і проксі-команди, зокрема перед jump-хостами <span class="st st-partial">частково</span> <span class="id">SSH-010</span>; одна команда на багатьох хостах із попереднім переглядом, пробним хостом першим і згрупованими результатами <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>; SCP для пристроїв без SFTP, лише окремі файли <span class="st st-partial">частково</span> <span class="id">SFTP-002</span></li>
+          <li><strong>Збірки:</strong> свіжа непідписана попередня збірка після кожного злиття, публікується, лише якщо всі вісім пакетів пройшли перевірки; завантаження, що запускаються на чистій Windows і відкриваються в macOS без повідомлення про «пошкоджений» застосунок; пакет для Microsoft Store, ще не поданий <span class="st st-partial">частково</span> <span class="id">APP-102</span></li>
+          <li><strong>Влито 30&nbsp;листопада, увійде до наступної попередньої збірки:</strong> переадресація X11 в обох SSH-рушіях, типово недовірена <span class="st st-partial">частково</span> <span class="id">SSH-018</span>, і пошук локального X-сервера <span class="st st-partial">частково</span> <span class="id">PROTO-005</span>; вкладка SSH-ключів: генерування ключів, ключі агента, відомі хости й встановлення відкритого ключа на хост <span class="st st-partial">частково</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; передавання SFTP, що більше не обриваються за тайм-аутом на повільних каналах, швидко скасовуються й швидше вивантажують дані за великої затримки <span class="st st-partial">частково</span> <span class="id">SFTP-001</span></li>
         </ul>
       </section>
 
@@ -96,6 +97,7 @@
           <li data-status-of="PROTO-003=planned">RDP у вкладці: TLS без NLA, графічний конвеєр, сервери GNOME і пакети для Linux з допоміжною програмою RDP, які встановлюються й на старіших системах (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)</li>
           <li>Копіювання та вставлення тексту й файлів у вкладках RDP (докладніше в <a href="/uk/news">новинах</a>)</li>
           <li>Запам’ятовування паролів для SSH, FTP і Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) і зміна розміру панелей (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
+          <li>Посилання й позначки команд у терміналі, OSC 8 і OSC 133 <span class="st st-planned">заплановано</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/53">#53</a>); меню вкладки (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>); налаштування журналювання для кожної сесії (<a href="https://github.com/adramelech/MyXterm/pull/58">#58</a>); передавання ZMODEM у терміналі <span class="st st-planned">заплановано</span> <span class="id">XFER-101</span> (<a href="https://github.com/adramelech/MyXterm/pull/60">#60</a>)</li>
         </ul>
       </section>
 
@@ -104,12 +106,9 @@
         <p>Те, що заважає більшості перейти на MyXterm. Нічого з цього ще не розпочато.</p>
         <ul>
           <li>Робочі простори: зберегти розкладку вкладок і відновити її під час запуску <span class="st st-planned">заплановано</span> <span class="id">WS-001</span></li>
-          <li>Переспрямування X11, потім пошук локального X-сервера <span class="st st-planned">заплановано</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span></li>
-          <li>Менеджер ключів і генерування ключів <span class="st st-planned">заплановано</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span></li>
           <li>Апаратні ключі FIDO2, SSH-сертифікати й смарт-картки <span class="st st-planned">заплановано</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span></li>
           <li>Масове редагування, імпорт і експорт CSV, автоматичні резервні копії <span class="st st-planned">заплановано</span> <span class="id">SESS-007</span> <span class="id">APP-104</span></li>
           <li>Повний імпорт із MobaXterm: усі типи сесій, а збережені паролі&nbsp;— лише з вашої згоди <span class="st st-planned">заплановано</span> <span class="id">VAULT-103</span></li>
-          <li>Посилання й позначки команд у терміналі (OSC 8, OSC 133) <span class="st st-planned">заплановано</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span></li>
           <li>Підтримка екранних читачів <span class="st st-planned">заплановано</span> <span class="id">TERM-013</span></li>
           <li>Показники продуктивності, які можна відтворити <span class="st st-planned">заплановано</span> <span class="id">BENCH-001</span></li>
         </ul>
@@ -153,6 +152,7 @@
             <li><a href="/uk/docs/">Документація</a></li>
             <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
             <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
             <li><a href="/uk/news">Новини</a></li>
@@ -183,7 +183,7 @@
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-11-29">29.11.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-11-30">30.11.2026</time></p>
     </div>
   </footer>
 </body>

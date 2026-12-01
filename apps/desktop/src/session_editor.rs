@@ -131,6 +131,8 @@ pub struct SessionEditor {
     _scan: Option<Task<()>>,
     compression: bool,
     x11: bool,
+    /// Trusted X11 forwarding (only with `x11`).
+    x11_trusted: bool,
     agent: bool,
     /// Which SSH implementation opens the terminal (ADR-0004).
     engine: Engine,
@@ -145,6 +147,8 @@ pub struct SessionEditor {
     confirm: Option<Vec<String>>,
     copied: bool,
     focus: FocusHandle,
+    /// The scrolling body between the header and the footer (Tab keeps the focused field in view).
+    body_scroll: gpui::ScrollHandle,
     _subs: Vec<Subscription>,
 }
 
@@ -157,10 +161,13 @@ impl Focusable for SessionEditor {
 }
 
 /// One line under the engine checkbox: what the choice means.
+/// Under the X11 options (SSH-018).
+const X11_HINT: &str = "Untrusted (the default) limits what remote X programs can see and needs the xauth program; some programs only work trusted. Needs a local X server: XQuartz on macOS, VcXsrv or X410 on Windows.";
+
 fn engine_hint(e: Engine) -> &'static str {
     match e {
         Engine::Builtin => {
-            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no X11, agent forwarding or remote command yet."
+            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no agent forwarding or remote command yet."
         }
         Engine::System if cfg!(windows) => {
             "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
@@ -274,6 +281,17 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
     }
     if new.ssh.agent_forwarding && !old.ssh.agent_forwarding {
         out.push("agent forwarding: off → on".into());
+    }
+    // Trusted X11 gives the host full access to this display (UI_SPEC §5: widening access on PROD is confirmed).
+    let x11 = |e: &Entry| match e.ssh.x11_mode() {
+        myxterm_sessions::X11Forward::Off => "off",
+        myxterm_sessions::X11Forward::Untrusted => "untrusted",
+        myxterm_sessions::X11Forward::Trusted => "trusted",
+    };
+    if new.ssh.x11_mode() == myxterm_sessions::X11Forward::Trusted
+        && old.ssh.x11_mode() != new.ssh.x11_mode()
+    {
+        out.push(format!("X11 forwarding: {} → trusted", x11(old)));
     }
     out
 }
@@ -468,6 +486,7 @@ impl SessionEditor {
             _scan: None,
             compression: base.ssh.compression,
             x11: base.ssh.x11,
+            x11_trusted: base.ssh.x11_trusted,
             agent: base.ssh.agent_forwarding,
             engine: base.ssh.engine,
             favorite: base.favorite,
@@ -498,6 +517,7 @@ impl SessionEditor {
             confirm: None,
             copied: false,
             focus,
+            body_scroll: gpui::ScrollHandle::new(),
             _subs: subs,
         };
         if editor.kind == Kind::Serial {
@@ -715,6 +735,7 @@ impl SessionEditor {
                 e.jump = none_if_empty(self.text(&self.jump, cx));
                 e.ssh.compression = self.compression;
                 e.ssh.x11 = self.x11;
+                e.ssh.x11_trusted = self.x11 && self.x11_trusted;
                 e.ssh.agent_forwarding = self.agent;
                 e.ssh.engine = self.engine;
                 e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
@@ -802,11 +823,67 @@ impl SessionEditor {
         match k.key.as_str() {
             "escape" => cx.emit(EditorEvent::Cancel),
             "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
-            "tab" if k.modifiers.shift => window.focus_prev(cx),
-            "tab" => window.focus_next(cx),
+            "tab" if k.modifiers.shift => {
+                window.focus_prev(cx);
+                self.reveal_focused(window, cx);
+            }
+            "tab" => {
+                window.focus_next(cx);
+                self.reveal_focused(window, cx);
+            }
             _ => return,
         }
         cx.stop_propagation();
+    }
+
+    /// Scrolls the body so the focused text field is fully visible (Tab into a field below the fold or under the
+    /// footer). Fields keep their bounds from the last frame, which is where they still are.
+    fn reveal_focused(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let fields = [
+            &self.host,
+            &self.user,
+            &self.port,
+            &self.key,
+            &self.remote_cmd,
+            &self.keepalive,
+            &self.jump,
+            &self.timeout,
+            &self.proxy_host,
+            &self.proxy_port,
+            &self.proxy_user,
+            &self.proxy_cmd,
+            &self.name,
+            &self.folder,
+            &self.notes,
+            &self.workdir,
+            &self.serial_port,
+            &self.baud,
+            &self.break_ms,
+            &self.telnet_port,
+            &self.rdp_port,
+            &self.vnc_port,
+            &self.via_query,
+        ];
+        let Some(field) = fields
+            .iter()
+            .find(|f| f.read(cx).focus_handle(cx).is_focused(window))
+            .and_then(|f| f.read(cx).painted_bounds())
+        else {
+            return;
+        };
+        let view = self.body_scroll.bounds();
+        let offset = self.body_scroll.offset();
+        let max = self.body_scroll.max_offset().y;
+        let y = reveal_offset(
+            f32::from(offset.y),
+            f32::from(max),
+            (f32::from(view.top()), f32::from(view.bottom())),
+            (f32::from(field.top()), f32::from(field.bottom())),
+        );
+        if y != f32::from(offset.y) {
+            self.body_scroll.set_offset(gpui::point(offset.x, px(y)));
+            cx.notify();
+        }
     }
 
     /// Field label (DES-007 §5.6): 12/500 secondary; "required" spelled out instead of an asterisk.
@@ -1127,6 +1204,28 @@ impl SessionEditor {
                             cx,
                         )),
                 )
+                .when(self.x11, |d| {
+                    d.child(
+                        div()
+                            .pl(px(162.0))
+                            .flex()
+                            .flex_col()
+                            .child(Self::checkbox(
+                                "o-x11-trusted",
+                                self.x11_trusted,
+                                "Trusted X11",
+                                Some("remote X programs get full access to your display: other windows, keystrokes, screen"),
+                                |t| t.x11_trusted = !t.x11_trusted,
+                                cx,
+                            ))
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(X11_HINT),
+                            ),
+                    )
+                })
                 .child(
                     div()
                         .pl(px(162.0))
@@ -2028,6 +2127,20 @@ impl SessionEditor {
     }
 }
 
+/// The body's new scroll offset (≤ 0, at least `-max`) that shows the field `(top, bottom)` inside the viewport
+/// `(top, bottom)` with an 12 px margin, moving as little as possible. All in window coordinates of the last frame.
+fn reveal_offset(offset: f32, max: f32, view: (f32, f32), field: (f32, f32)) -> f32 {
+    const MARGIN: f32 = 12.0;
+    let y = if field.1 + MARGIN > view.1 {
+        offset - (field.1 + MARGIN - view.1)
+    } else if field.0 - MARGIN < view.0 {
+        offset + (view.0 - (field.0 - MARGIN))
+    } else {
+        offset
+    };
+    y.clamp(-max.max(0.0), 0.0)
+}
+
 impl Render for SessionEditor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let title = if self.is_new {
@@ -2298,11 +2411,17 @@ impl Render for SessionEditor {
                             .flex_1()
                             .min_h_0()
                             .overflow_y_scroll()
+                            .track_scroll(&self.body_scroll)
                             .flex()
                             .flex_col()
+                            // Owner review 2026-11-30: the wheel didn't move the body and the Advanced page's last
+                            // hint hid behind the footer. The settings block had `min_h(200)`, which replaced its
+                            // content-based minimum, so the column shrank it to fit and nothing was left to scroll.
+                            // Every block of the body keeps its full height (`flex_none`); the body scrolls instead.
                             // Session type row
                             .child(
                                 div()
+                                    .flex_none()
                                     .mx_5()
                                     .p(px(2.0))
                                     .rounded(px(size::R_LG))
@@ -2317,6 +2436,7 @@ impl Render for SessionEditor {
                             )
                             .child(
                                 div()
+                                    .flex_none()
                                     .mx_5()
                                     .mt(px(6.0))
                                     .text_size(px(size::UI_SECONDARY))
@@ -2324,12 +2444,23 @@ impl Render for SessionEditor {
                                     .child(kind_blurb(self.kind)),
                             )
                             // Basic settings: no inner panel (DES-007 §5.9), just the fields.
-                            .child(div().mx_5().mt_4().flex().flex_col().gap_2().child(basic))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .mx_5()
+                                    .mt_4()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(basic),
+                            )
                             // Settings pages
                             .child(
                                 div()
+                                    .flex_none()
                                     .px_5()
                                     .pt_3()
+                                    .pb_3()
                                     .min_h(px(200.0))
                                     .flex()
                                     .flex_col()
@@ -2430,6 +2561,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tab_into_a_field_below_or_above_the_body_scrolls_just_enough() {
+        // Viewport 100..500, content can scroll 300 px.
+        let view = (100.0, 500.0);
+        // Visible field: no change.
+        assert_eq!(reveal_offset(0.0, 300.0, view, (200.0, 230.0)), 0.0);
+        // Field under the footer (480..510): up by 22 (to 12 px above the bottom).
+        assert_eq!(reveal_offset(0.0, 300.0, view, (480.0, 510.0)), -22.0);
+        // Field above the top after scrolling down: back down.
+        assert_eq!(reveal_offset(-200.0, 300.0, view, (60.0, 90.0)), -148.0);
+        // Never past either end.
+        assert_eq!(reveal_offset(0.0, 300.0, view, (1000.0, 1030.0)), -300.0);
+        assert_eq!(reveal_offset(-10.0, 300.0, view, (0.0, 30.0)), 0.0);
+        assert_eq!(reveal_offset(0.0, 0.0, view, (480.0, 510.0)), 0.0);
+    }
+
+    /// Owner review 2026-11-30: every block of the scrolling body keeps its content height, else the column
+    /// squeezes the settings page (it had only `min_h(200)`) and the wheel has nothing to scroll.
+    #[test]
+    fn body_blocks_never_shrink() {
+        let src = include_str!("session_editor.rs");
+        let start = src.find(".id(\"ed-body\")").unwrap();
+        let end = start + src[start..].find("// Footer").unwrap();
+        let body = &src[start..end];
+        assert!(body.contains(".track_scroll(&self.body_scroll)"));
+        assert_eq!(
+            body.matches(".child(\n").count(),
+            body.matches(".flex_none()").count(),
+            "{body}"
+        );
+    }
+
+    #[test]
     fn prod_edits_that_change_the_target_need_confirmation() {
         let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
@@ -2446,6 +2609,17 @@ mod tests {
         let r = risky_changes(&old, &new, false);
         assert_eq!(r.len(), 3, "{r:?}");
         assert!(r[0].starts_with("host: 192.0.2.1 → 192.0.2.2"));
+        let mut x = old.clone();
+        x.ssh.x11 = true;
+        assert!(
+            risky_changes(&old, &x, false).is_empty(),
+            "untrusted X11 isn't a widening worth a second Save"
+        );
+        x.ssh.x11_trusted = true;
+        assert_eq!(
+            risky_changes(&old, &x, false),
+            vec!["X11 forwarding: off → trusted".to_string()]
+        );
         assert!(
             risky_changes(&old, &new, true).is_empty(),
             "new sessions have nothing to diff"

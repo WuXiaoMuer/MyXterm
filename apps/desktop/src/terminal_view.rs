@@ -6,8 +6,8 @@ use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, lit, size};
 use crate::{
-    ClearScrollback, Copy, CopyLastOutput, Find, FocusLinks, NextPrompt, Paste, PrevPrompt,
-    SendBreak, ZoomIn, ZoomOut, ZoomReset,
+    ClearScrollback, Copy, CopyLastOutput, DismissPaneNotes, Find, FocusLinks, NextPrompt, Paste,
+    PrevPrompt, SendBreak, StartXQuartz, ZoomIn, ZoomOut, ZoomReset,
 };
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
@@ -18,6 +18,7 @@ use gpui::{
     Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, point, prelude::*, px, size as gsize,
 };
+use myxterm_sshterm::{Note, NoteAction, NoteLevel};
 use myxterm_terminal::{
     Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec,
     Why,
@@ -212,6 +213,57 @@ pub struct TerminalView {
     bar_key_taken: bool,
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
+    /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
+    /// never drawn over its lines (PR #50 live test). Oldest dropped beyond [`MAX_NOTES`].
+    notes: Vec<Note>,
+}
+
+/// Pane notes kept at most.
+const MAX_NOTES: usize = 4;
+
+/// Adds a note: an identical one isn't repeated, and the oldest goes beyond [`MAX_NOTES`].
+fn push_note(notes: &mut Vec<Note>, n: Note) {
+    if notes.contains(&n) {
+        return;
+    }
+    if notes.len() == MAX_NOTES {
+        notes.remove(0);
+    }
+    notes.push(n);
+}
+
+/// The notes a pane starts with: for a system-ssh tab whose X11 can't work because XQuartz isn't running, an offer to
+/// start it (the X11 status itself is the dim line in the terminal). The built-in engine sends its own.
+fn initial_notes(identity: &Identity) -> Vec<Note> {
+    match identity {
+        Identity::Ssh(t) if !t.is_builtin() && t.system_x11().start_xquartz => vec![xquartz_note()],
+        _ => Vec::new(),
+    }
+}
+
+fn xquartz_note() -> Note {
+    Note {
+        level: NoteLevel::Warn,
+        text: "XQuartz isn't running, so this connection has no X11: start XQuartz, then reconnect the tab.".into(),
+        action: Some(NoteAction::StartXQuartz),
+    }
+}
+
+/// The note after "Start XQuartz" was pressed.
+fn started_note(r: std::io::Result<()>) -> Note {
+    match r {
+        Ok(()) => Note {
+            level: NoteLevel::Info,
+            text: "XQuartz is starting. Reconnect this tab (or open a new one) to forward X11."
+                .into(),
+            action: None,
+        },
+        Err(e) => Note {
+            level: NoteLevel::Warn,
+            text: format!("Couldn't start XQuartz: {e}"),
+            action: None,
+        },
+    }
 }
 
 /// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
@@ -256,6 +308,24 @@ fn is_hidden(ch: char) -> bool {
         || matches!(ch, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
+/// A dim line drawn before a system-ssh session's output: the X11 forwarding status (SSH-018), when the session
+/// forwards X11. Drawn locally, never sent to ssh.
+fn local_notice(identity: &Identity) -> Vec<u8> {
+    let Identity::Ssh(t) = identity else {
+        return Vec::new();
+    };
+    if t.is_builtin() {
+        return Vec::new(); // the built-in engine reports X11 as an in-pane note
+    }
+    match t.system_x11().notice {
+        Some(n) => {
+            let clean: String = n.chars().filter(|c| !c.is_control()).collect();
+            format!("\x1b[2m{clean}\x1b[0m\r\n").into_bytes()
+        }
+        None => Vec::new(),
+    }
+}
+
 impl TerminalView {
     /// Starts `cmd` on a PTY and creates the view. Fails if the process can't be started.
     pub fn open(
@@ -270,7 +340,8 @@ impl TerminalView {
             cell_width: 8,
             cell_height: 16,
         };
-        let session = Session::spawn(&cmd, initial, move |n| {
+        let prelude = local_notice(&identity);
+        let session = Session::spawn_seeded(&cmd, initial, &prelude, move |n| {
             let _ = tx.unbounded_send(n);
         })?;
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
@@ -323,6 +394,7 @@ impl TerminalView {
     ) -> TerminalView {
         let io = Self::pump(rx, cx);
         let title = identity.default_title();
+        let notes = initial_notes(&identity);
         TerminalView {
             session,
             focus: cx.focus_handle(),
@@ -360,6 +432,7 @@ impl TerminalView {
             environment: None,
             bar_key_taken: false,
             log: None,
+            notes,
         }
     }
 
@@ -386,12 +459,16 @@ impl TerminalView {
     ) {
         let focus = self.focus.clone();
         let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
-        self._auth_events = Some(cx.subscribe(&auth, |_, _, ev: &AuthEvent, cx| match ev {
+        self._auth_events = Some(cx.subscribe(&auth, |this, _, ev: &AuthEvent, cx| match ev {
             AuthEvent::Changed => {
                 cx.emit(TerminalEvent::Attention);
                 cx.notify();
             }
             AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+            AuthEvent::Note(n) => {
+                push_note(&mut this.notes, n.clone());
+                cx.notify();
+            }
         }));
         self.auth = Some(auth);
     }
@@ -475,6 +552,7 @@ impl TerminalView {
             self.attach_auth(requests, prod, cx);
         }
         self.title = identity.default_title();
+        self.notes = initial_notes(&identity);
         self.identity = identity;
         self.exited = false;
         self.cwd = None;
@@ -591,6 +669,22 @@ impl TerminalView {
     /// The pane's log state, when logging.
     pub fn log_state(&self) -> Option<&crate::session_log::LogState> {
         self.log.as_ref().map(|l| &l.state)
+    }
+
+    /// The user ended this pane's session (tab menu Disconnect): the process or connection is closed, the screen
+    /// stays, and the reconnect bar shows "disconnected by you". Never reconnects by itself.
+    pub fn disconnect(&mut self, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.shut_down();
+        self.auth = None;
+        self._auth_events = None;
+        self.exited = true;
+        self.link.disconnected_by_user();
+        cx.emit(TerminalEvent::Exited);
+        cx.emit(TerminalEvent::Attention);
+        cx.notify();
     }
 
     /// The reconnect couldn't be started: the bar shows why and offers it again.
@@ -882,7 +976,9 @@ impl TerminalView {
         if self.exited {
             // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
             if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
-                let p = self.link.key(&k.key.to_ascii_lowercase());
+                let p = self
+                    .link
+                    .key_with(&k.key.to_ascii_lowercase(), k.modifiers.shift);
                 // The same keystroke may also arrive as committed text (macOS text input): count it once, or a
                 // PROD pane would arm and confirm on a single press. Only a key the bar used counts.
                 self.bar_key_taken = !matches!(p, crate::reconnect::Press::Ignored);
@@ -1180,6 +1276,160 @@ impl TerminalView {
             self.session.scroll(lines as i32);
         }
         cx.notify();
+    }
+
+    /// Removes note `i`; focus goes back to the terminal (the button had it, or the pointer was there).
+    fn dismiss_note(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if i < self.notes.len() {
+            self.notes.remove(i);
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+
+    fn dismiss_notes(
+        &mut self,
+        _: &DismissPaneNotes,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.notes.is_empty() {
+            self.notes.clear();
+            cx.notify();
+        }
+    }
+
+    /// A note's button. "Start XQuartz" starts it off the UI thread, then says what to do next.
+    fn note_action(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(n) = self.notes.get(i) else { return };
+        let Some(NoteAction::StartXQuartz) = n.action else {
+            return;
+        };
+        let started = n.clone();
+        window.focus(&self.focus, cx);
+        self.start_xquartz_for(started, cx);
+    }
+
+    /// The palette's "Start XQuartz" (the keyboard way: Tab in the terminal goes to the shell, X11_R3 G3). Replaces this
+    /// pane's offer, or adds the outcome as a note when there is none.
+    fn start_xquartz(&mut self, _: &StartXQuartz, _window: &mut Window, cx: &mut Context<Self>) {
+        let offer = self
+            .notes
+            .iter()
+            .find(|n| n.action == Some(NoteAction::StartXQuartz))
+            .cloned();
+        match offer {
+            Some(n) => self.start_xquartz_for(n, cx),
+            None => {
+                let placeholder = Note {
+                    level: NoteLevel::Info,
+                    text: "Starting XQuartz…".into(),
+                    action: None,
+                };
+                push_note(&mut self.notes, placeholder.clone());
+                cx.notify();
+                self.start_xquartz_for(placeholder, cx);
+            }
+        }
+    }
+
+    /// Runs the start off the UI thread and replaces `started` (wherever it is by then) with the outcome.
+    fn start_xquartz_for(&mut self, started: Note, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let r = cx
+                .background_spawn(async { crate::platform::start_xquartz() })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                // The note may have moved or gone while `open` ran: replace it where it is now.
+                if let Some(slot) = v.notes.iter_mut().find(|n| **n == started) {
+                    *slot = started_note(r);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The note bar: one row per note, between the identity strip and the terminal, so it pushes the grid down
+    /// instead of covering its first lines. Each row has a real button (22 px target, Tab stop, Enter/Space) to
+    /// dismiss it; "Dismiss pane notes" in the palette clears them all from the keyboard.
+    fn notes_bar(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        if self.notes.is_empty() {
+            return None;
+        }
+        let mut col = div().flex().flex_col().flex_none();
+        for (i, n) in self.notes.iter().enumerate() {
+            let warn = n.level == NoteLevel::Warn;
+            col = col.child(
+                div()
+                    .h(px(28.0))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(c(color::SEPARATOR))
+                    .text_size(px(size::UI_SECONDARY))
+                    .map(|d| {
+                        if warn {
+                            d.bg(theme::tint(color::WARN)).text_color(c(color::TEXT))
+                        } else {
+                            d.bg(c(color::SURFACE)).text_color(c(color::TEXT_SECONDARY))
+                        }
+                    })
+                    .child(crate::assets::icon(
+                        if warn { "warning" } else { "info" },
+                        13.0,
+                        if warn {
+                            color::WARN
+                        } else {
+                            color::TEXT_TERTIARY
+                        },
+                    ))
+                    // One line, the full text in the tooltip: a long note never grows the bar (each height change
+                    // resizes the terminal; X11_R3 G2).
+                    .child(
+                        div()
+                            .id(("pane-note-text", i))
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .tooltip(crate::files_panel::tip(n.text.clone(), &[]))
+                            .child(n.text.clone()),
+                    )
+                    .when(n.action == Some(NoteAction::StartXQuartz), |d| {
+                        d.child(
+                            crate::workspace::focusable(Self::strip_button(
+                                "note-start-xquartz",
+                                "Start XQuartz",
+                            ))
+                            .flex_none()
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| this.note_action(i, window, cx),
+                            )),
+                        )
+                    })
+                    .child(
+                        crate::workspace::focusable(div().id(("pane-note-close", i)))
+                            .size(px(22.0))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.dismiss_note(i, window, cx)
+                            }))
+                            .child(crate::assets::icon("close", 12.0, color::TEXT_TERTIARY)),
+                    ),
+            );
+        }
+        Some(col)
     }
 
     /// Send BREAK (serial tabs): holds the line in BREAK for the session's length, after any queued input. Runs on
@@ -1813,6 +2063,7 @@ impl Render for TerminalView {
             .flex_col()
             .size_full()
             .child(self.identity_strip(focused, cx))
+            .when_some(self.notes_bar(cx), |d, bar| d.child(bar))
             .child(
                 div()
                     .id("terminal")
@@ -1846,6 +2097,8 @@ impl Render for TerminalView {
                             this.set_hover(None, cx);
                         }
                     }))
+                    .on_action(cx.listener(Self::dismiss_notes))
+                    .on_action(cx.listener(Self::start_xquartz))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1.0, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))
@@ -1915,6 +2168,7 @@ impl TerminalView {
         let (state, state_col) = match link.phase() {
             Phase::Failed => ("RECONNECT FAILED", color::ERROR),
             Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
+            _ if link.is_by_user() => ("DISCONNECTED", color::TEXT_SECONDARY),
             _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
             _ => ("EXITED", color::WARN),
         };
@@ -1930,6 +2184,10 @@ impl TerminalView {
             ),
             _ => match (link.error(), link.reason()) {
                 (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
+                (None, _) if link.is_by_user() => (
+                    crate::reconnect::BY_USER_BAR.to_string(),
+                    color::TEXT_SECONDARY,
+                ),
                 (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
                 (None, None) if self.identity.is_stream() => {
                     ("The connection closed.".to_string(), color::TEXT_SECONDARY)
@@ -2400,7 +2658,8 @@ impl EntityInputHandler for TerminalView {
             if !std::mem::take(&mut self.bar_key_taken) {
                 let t = text.trim();
                 if t.chars().count() == 1 {
-                    let p = self.link.key(&t.to_ascii_lowercase());
+                    let lower = t.to_ascii_lowercase();
+                    let p = self.link.key_with(&lower, lower != t);
                     self.apply_press(p, cx);
                 }
             }
@@ -2734,6 +2993,44 @@ mod tests {
     }
 
     use super::*;
+
+    /// PR #50 live test: X11 notes are pane notes in a bar above the terminal, kept bounded and not repeated.
+    #[test]
+    fn pane_notes_are_bounded_and_not_repeated() {
+        let note = |t: &str| Note {
+            level: NoteLevel::Info,
+            text: t.into(),
+            action: None,
+        };
+        let mut v = Vec::new();
+        push_note(&mut v, xquartz_note());
+        push_note(&mut v, xquartz_note());
+        assert_eq!(v.len(), 1, "the same note once");
+        for i in 0..MAX_NOTES {
+            push_note(&mut v, note(&format!("n{i}")));
+        }
+        assert_eq!(v.len(), MAX_NOTES);
+        assert_eq!(v[0].text, "n0", "the oldest went first");
+        assert_eq!(xquartz_note().action, Some(NoteAction::StartXQuartz));
+        let ok = started_note(Ok(()));
+        assert!(ok.action.is_none() && ok.text.contains("Reconnect"));
+        let err = started_note(Err(std::io::Error::other("nope")));
+        assert!(err.level == NoteLevel::Warn && err.text.contains("nope"));
+    }
+
+    /// The bar sits between the identity strip and the terminal: never inside the terminal's box (an overlay there
+    /// covered the first lines, and its × didn't take clicks).
+    #[test]
+    fn notes_render_outside_the_terminal_box() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let strip = code
+            .find(".child(self.identity_strip(focused, cx))")
+            .expect("strip");
+        let bar = code.find(".when_some(self.notes_bar(cx)").expect("bar");
+        let term = code.find(".id(\"terminal\")").expect("terminal");
+        assert!(strip < bar && bar < term);
+    }
 
     #[test]
     fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {

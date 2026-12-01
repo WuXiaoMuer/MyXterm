@@ -170,11 +170,19 @@ pub enum NoteLevel {
     Warn,
 }
 
+/// What a note's button does, when it has one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteAction {
+    /// macOS: XQuartz is installed but not running (SSH-018): start it (`open -a XQuartz`).
+    StartXQuartz,
+}
+
 /// A non-blocking line for the pane (dismissible). Never contains a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     pub level: NoteLevel,
     pub text: String,
+    pub action: Option<NoteAction>,
 }
 
 /// One hop of an established connection, for the identity strip.
@@ -383,9 +391,15 @@ impl UiBroker {
     }
 
     pub fn note(&self, level: NoteLevel, text: impl Into<String>) {
+        self.note_with(level, text, None);
+    }
+
+    /// A note with a button.
+    pub fn note_with(&self, level: NoteLevel, text: impl Into<String>, action: Option<NoteAction>) {
         self.send(Request::Note(Note {
             level,
             text: text.into(),
+            action,
         }));
     }
 
@@ -653,6 +667,7 @@ impl UiBroker {
                     Ok(()) => Note {
                         level: NoteLevel::Info,
                         text: format!("Saved the host key of {} to {}.", hop.host, path.display()),
+                        action: None,
                     },
                     Err(e) => Note {
                         level: NoteLevel::Warn,
@@ -661,6 +676,7 @@ impl UiBroker {
                             hop.host,
                             path.display()
                         ),
+                        action: None,
                     },
                 };
                 let _ = tx.try_send(Request::Note(text));

@@ -207,6 +207,8 @@ For desktop work, yes: MyXterm is an SSH client and connection manager with SFTP
 
 Pavel Stegnii develops MyXterm. No human or third-party security audit has been done yet. Contributions are welcome under a DCO sign-off; questions and ideas go to [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
 
+Background reading: [guides to connection managers, SSH sessions and serial consoles](https://myxterm.org/guides/).
+
 [Download](https://myxterm.org/download) · [MyXterm vs MobaXterm](https://myxterm.org/mobaxterm-alternative) · [Security model](https://myxterm.org/docs/security)
 
 ## Features and status
@@ -400,7 +402,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 | Host keys | Validated at first connection; fingerprint shown on change. [changelog v10.4, v22.1, v24.0](https://mobaxterm.mobatek.net/download-home-edition.html) | First-use card with the fingerprint; a changed key is a hard stop with no “accept once” [partial] `SSH-008` |
 | SFTP file browser | SSH browser with an option to follow the terminal's folder (“Follow SSH path”). [documentation §4.1](https://mobaxterm.mobatek.net/documentation.html#4_1) | Files dock bound to the tab's own connection; follows the terminal folder only on the same host (OSC 7); two-panel Commander [partial] `SFTP-003` `SFTP-005` |
 | SSH tunnels | Tunnel manager (MobaSSHTunnel); Home edition limited to 2 tunnels. [download page](https://mobaxterm.mobatek.net/download.html) | Local, remote, SOCKS; loopback by default; no cap [partial] `TUN-001` |
-| X11 | Embedded X server. [features page](https://mobaxterm.mobatek.net/features.html) | Will use the system X server; X11 forwarding [planned] `SSH-018` |
+| X11 | Embedded X server. [features page](https://mobaxterm.mobatek.net/features.html) | Uses the X server already on your system (XQuartz, Xorg, VcXsrv and others); X11 forwarding, untrusted by default [partial] `SSH-018` |
 | Type into many terminals | MultiExec. [documentation §1.3](https://mobaxterm.mobatek.net/documentation.html#1_3) | Multi-input, production panes excluded by default [partial] `AUTO-003`; Run on N hosts with preview [partial] `AUTO-002` |
 | Macros | Recorded macros; Home edition limited to 4. [download page](https://mobaxterm.mobatek.net/download.html) | Snippets and macros [planned] `AUTO-001` |
 | Saved passwords | Stored, protected by a master password. [download page](https://mobaxterm.mobatek.net/download.html) | Only in the OS keychain; optional 1Password, Bitwarden, KeePassXC CLIs [partial] `VAULT-001` `VAULT-102` |
@@ -512,7 +514,7 @@ All read on 28 November 2026. Product names are trademarks of their owners; MyXt
 
 ## Alternatives: MyXterm next to other SSH clients and connection managers: MyXterm as an alternative to other SSH clients and connection managers
 
-URL: https://myxterm.org/alternatives · Last updated: 2026-11-28
+URL: https://myxterm.org/alternatives · Last updated: 2026-12-01
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. This page lists the tools people usually compare it with, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions.
 
@@ -586,6 +588,7 @@ All read on 28 November 2026, except where a comparison page gives another date.
 
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux)
+- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager), [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions), and [serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
 
 ## PuTTY alternative: A PuTTY alternative with tabs, for Mac, Linux and Windows
@@ -631,7 +634,7 @@ PuTTY column: what the PuTTY site, manual and wishlist say, read on 28 November 
 
 - **Maturity.** Pre-alpha: most features are partial against their specification, builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.
 - **PuTTY keys.** Reading `.ppk` files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below).
-- **Port forwarding.** The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built [partial] `TUN-001`. X11 forwarding [planned] `SSH-018` is not built; agent forwarding [partial] `SSH-017` has a session setting with a warning, not yet checked in either SSH engine.
+- **Port forwarding.** The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built [partial] `TUN-001`. X11 forwarding works in both SSH engines, untrusted by default [partial] `SSH-018`; agent forwarding [partial] `SSH-017` has a session setting with a warning, not yet checked in either SSH engine.
 - **Imported session types.** The PuTTY importer brings SSH sessions only. Telnet, serial, raw and Rlogin sessions are skipped and counted in the summary; you create those again by hand.
 
 ### Moving your PuTTY sessions
@@ -884,7 +887,7 @@ Xshell column: NetSarang's product, feature and free-licence pages, read on 28 N
 | Tabs | Multiple tabs and tab groups in one window; Compose Pane for sending lines to multiple sessions [2] | Tabs and up to 9 split panes [partial] `TERM-003` `TERM-004`; multi-input across a tab's panes [partial] `AUTO-003`; a compose box [planned] `AUTO-102` |
 | Sessions | Folder and tree view in the Sessions dialog; session import and export [2] | Session tree in the sidebar with folders, environment tags, favourites and search [partial] `SESS-001` `SESS-002` |
 | Scripting | VB, JScript and Python scripting [2]; script recording [1] | None yet: macros [planned] `AUTO-001` |
-| Keys and agent | Key wizard for RSA, DSA, ECDSA and Ed25519 with import and export; Xagent [2] | Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) [partial] `SSH-004` `SSH-005`; key generation [planned] `SSH-111` |
+| Keys and agent | Key wizard for RSA, DSA, ECDSA and Ed25519 with import and export; Xagent [2] | Uses your OpenSSH keys and ssh-agent (Pageant and the Windows agent built, not verified) [partial] `SSH-004` `SSH-005`; a key manager with Ed25519, ECDSA and RSA key generation [partial] `SSH-014` `SSH-111` |
 
 ### Who should stay with Xshell
 
@@ -1135,7 +1138,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 | Licence | MIT [1] | Apache-2.0 |
 | Built with | Electron (listed in its `package.json`) [2] | Rust, with a GPU-rendered native interface |
 | Release state | v1.0.238, published 7 October 2026 [3] | Pre-alpha; no signed release |
-| SSH | SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts [1] | SSH-2 with ProxyJump chains [partial] `SSH-009`, ssh-agent [partial] `SSH-005`; port forwarding engine [partial] `TUN-001`; agent forwarding [partial] `SSH-017`; X11 forwarding, login scripts [planned] `SSH-018` `AUTO-107` |
+| SSH | SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts [1] | SSH-2 with ProxyJump chains [partial] `SSH-009`, ssh-agent [partial] `SSH-005`; port forwarding engine [partial] `TUN-001`; agent forwarding [partial] `SSH-017`; X11 forwarding [partial] `SSH-018`; login scripts [planned] `AUTO-107` |
 | Secrets | Integrated encrypted container for SSH secrets and configuration [1] | OS keychain only, no file fallback [partial] `VAULT-001` |
 | Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [planned] `XFER-101` |
 | Serial and Telnet | Integrated serial terminal; Telnet client [1] | Serial with vendor presets and BREAK; Telnet [partial] `SER-001` `PROTO-001` |
@@ -1145,7 +1148,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 
 - **You want a released, general-purpose terminal** (Tabby is at v1.0.238). MyXterm is pre-alpha.
 - **You live in plugins and themes.** Tabby has a plugin ecosystem; MyXterm has none yet.
-- **You need Zmodem, X11 forwarding, agent forwarding or login scripts today.** In MyXterm those are planned.
+- **You need Zmodem, agent forwarding or login scripts today.** In MyXterm those are planned.
 - **You want a browser version.** Tabby offers a web app, also self-hostable; MyXterm is desktop-only.
 
 ### Where MyXterm differs
@@ -1159,7 +1162,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 
 ### Where MyXterm is behind today
 
-- **Features Tabby has and MyXterm doesn't yet:** plugins, Zmodem, X11 and agent forwarding, login scripts, portable mode, a web app.
+- **Features Tabby has and MyXterm doesn't yet:** plugins, Zmodem, agent forwarding, login scripts, portable mode, a web app.
 - **Port forwarding:** the tunnel engine is built, its tool tab isn't.
 - **Themes:** dark, light and system themes are in progress; no community theme gallery.
 - **Maturity:** unsigned preview builds; Windows checked by hand once and Linux not at all; no third-party security audit.
@@ -1790,6 +1793,409 @@ On a machine with little memory, limit parallel jobs: `CARGO_BUILD_JOBS=2 ./scri
 ### Optional lab tests
 
 Some integration tests (for example `crates/files/tests/lab.rs`) run only when you point them at your own test host through an environment variable such as `MYXTERM_LAB_SFTP`. They are skipped by default. Never commit real host names or addresses.
+
+## What is a connection manager? SSH, RDP and serial in one place: What is a connection manager? SSH, RDP and serial sessions in one place
+
+URL: https://myxterm.org/guides/what-is-a-connection-manager · Last updated: 2026-12-01
+
+By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/guides/)
+
+**Short answer.** A connection manager is a desktop app that keeps the list of machines you work on (servers, switches, firewalls, Windows hosts) and opens any of them with the right protocol, address, user, jump host and credential. A terminal emulator draws text, and an SSH or RDP client makes one connection. The connection manager is the address book and launcher above both.
+
+Most people don't go looking for a connection manager. They end up needing one. The first ten servers fit in your head. At forty you have a text file of IP addresses. At four hundred you have a `~/.ssh/config` nobody else understands, a PuTTY session list on one laptop, an RDP file on the desktop of another, and a spreadsheet that was correct in March.
+
+This guide explains what a connection manager is, what it should and shouldn't store, the kinds of tools that use the name, and what to check before you trust one with a few thousand hosts.
+
+### Terminal, client, manager: three layers that get mixed up
+
+The words get used interchangeably, and product pages don't help. It's easier to think of three layers.
+
+- **The view.** A terminal emulator turns bytes into characters on a grid: Terminal on macOS, Windows Terminal, GNOME Terminal. For RDP and VNC the equivalent is a remote desktop viewer that shows pixels.
+- **The protocol client.** The part that speaks SSH, RDP, VNC, Telnet or a serial line. OpenSSH's `ssh` is one. It makes one connection, verifies one host key, and exits when you log out.
+- **The connection manager.** The inventory: names, folders, environments, jump hosts, which key or password goes where. It starts the right client with the right settings when you double-click *ams1-fw-prod-01*.
+
+Plenty of products bundle all three, which is why the terms blur. That's fine. What matters is that you know which layer a feature belongs to. "Supports 5,000 hosts" is a manager claim. "Renders `htop` without flicker" is a terminal claim. "Survives a VPN drop" is mostly a client claim.
+
+### What a connection manager should store, and what it shouldn't
+
+A saved session is a small record: a display name, a host and port, a protocol, a user, the jump host chain, an environment tag, a folder, a few options and maybe a note. None of that is secret. You want to back it up, sync it between machines, diff it in git and hand it to a new colleague.
+
+Passwords, key passphrases and OTP seeds are different. Session files get copied into backups, synced to cloud drives and attached to support tickets, so a secret written into one travels with it. The safer design keeps a *reference* in the session ("use credential 7f3a") and the value in a store built for secrets: the macOS Keychain, Windows Credential Manager, the Secret Service on Linux, or a password manager.
+
+Tools differ a lot here, so it's worth checking. PuTTY simply doesn't save passwords; its FAQ answers "No, it doesn't" [1]. Microsoft's Remote Desktop Connection Manager encrypts stored passwords with the logged-on user's Windows credentials or an X.509 certificate, and its credential profiles let one password change apply to many servers [2]. Other tools keep an encrypted file under a master password. Each choice is defensible. A plaintext password in an INI file isn't.
+
+The other thing a good manager stores is host-key knowledge. SSH's protection against a man-in-the-middle is the host key you accepted the first time. OpenSSH keeps those in `known_hosts` and, with its default `StrictHostKeyChecking ask`, refuses to connect when a key has changed [3]. A manager that offers "connect anyway" on a changed key has quietly turned that protection off.
+
+### Kinds of tools that call themselves connection managers
+
+Search for "connection manager" and you'll get six different kinds of product. They aren't competing for the same job.
+
+| Kind | Examples | Good at, and what it gives up |
+|---|---|---|
+| OpenSSH and a config file | `ssh` with `~/.ssh/config`, on macOS, Linux and Windows | Scriptable, plain text, works over any SSH session. No RDP, no folders beyond what you build with `Include`, no visual cue for production. |
+| Terminal with saved profiles | Windows Terminal profiles, iTerm2 profiles | A fast, good terminal. Profiles are a list, not an inventory: fine for twenty hosts, awkward for two thousand. |
+| SSH-focused clients | PuTTY, Termius, Tabby, SecureCRT | Sessions, keys and SFTP, often serial too. Remote desktop is missing or handed to another app. Compared one by one on our [alternatives page](https://myxterm.org/alternatives). |
+| RDP managers | Remote Desktop Connection Manager | Groups of Windows servers, thumbnails, inherited credentials. Windows only, RDP only [2]. |
+| Multi-protocol workstations | MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm | SSH, RDP, VNC, Telnet and more in one tree. mRemoteNG, for example, lists RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin and raw sockets, on Windows [4]. Heavier, and licences and platforms vary a lot. |
+| Access gateways | Bastion and privileged-access services run by your company | Central policy, recording and approval. They run on servers, not on your laptop; you still need a client, and often a manager, in front of them. |
+
+Two things stand out. First, most people use two of these at once, typically OpenSSH plus one GUI tool, and the pain starts when the two inventories drift apart. Second, the access gateway isn't a replacement for a desktop manager. It decides *whether* you may reach a host. The manager decides how quickly and safely you get to the right one.
+
+### A checklist before you pick one
+
+Feature lists all look alike. These questions are the ones that matter six months in, when the inventory is big and you're tired.
+
+| Question | Why it matters | How to test it in ten minutes |
+|---|---|---|
+| Can it import what you have, and export it back? | An inventory you can't get out is a lock-in, and moving later costs a weekend. | Import your `~/.ssh/config` or PuTTY sessions; check the jump hosts came through. Look for an export. |
+| Where do passwords go? | Session files get backed up, synced and shared. | Save a test password, then search the app's data folder for it. |
+| What happens on a changed host key? | It's the one warning that protects you from the wrong host. | Edit a `known_hosts` line for a lab host and connect. You want a stop, not a dialog with "Continue". |
+| Is production marked in words? | Colour alone fails in screenshots, for colour-blind people and at 2 am. | Open a PROD and a lab session side by side. Can you tell which is which from the tab alone? |
+| Do jump hosts chain? | Two hops (VPN host, then bastion) are common in real networks. | Build a two-hop session; check each hop asks for its own host key. |
+| Does file transfer reuse the connection? | A second connection means a second MFA prompt, and it can end up on another host. | Open SFTP from an SSH tab on an MFA host. Count the prompts. |
+| Is search fast at your size? | At a thousand hosts you stop browsing folders and start typing. | Import a big list and type part of a name. It should answer as you type. |
+| Does it run where you work, without an account? | Mixed teams use macOS, Windows and Linux; some networks have no internet. | Install it offline on each system you use. |
+
+If you do network work, add serial consoles, Telnet and running one command on many devices to the list. That's a different set of needs, covered in [SSH, serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet). If your problem is mostly size, read [how to manage hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions).
+
+### Where MyXterm fits
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. **No signed release. Unsigned preview builds for some platforms, or build from source.**
+
+- Saved sessions in a tree with folders, favourites and environment tags, built for 10,000+ entries [partial] `SESS-001` `SESS-002`.
+- Passwords in the OS keychain, never in the session file [partial] `VAULT-001`.
+- A changed host key is a hard stop [partial] `SSH-008`; jump host chains [partial] `SSH-009`.
+- Imports from `~/.ssh/config`, MobaXterm, PuTTY and SecureCRT [partial] `SSH-011` `SESS-005` `SESS-006` `SESS-008`; export and backup [planned] `SESS-007`.
+- RDP and VNC sessions open in the system client [partial] `SESS-111`; embedded RDP and VNC [planned] `PROTO-003` `PROTO-004`.
+
+If you need a mature, released tool today, MyXterm isn't it yet. The [alternatives page](https://myxterm.org/alternatives) compares it honestly with the tools above.
+
+### FAQ
+
+#### Is a connection manager the same as an SSH client?
+
+No. An SSH client makes one connection and checks one host key. A connection manager keeps the list of hosts and their settings (user, port, jump hosts, credentials) and starts the right client for each. Many apps do both, which is why the terms get mixed up.
+
+#### Do I need a connection manager if I already use ~/.ssh/config?
+
+Not for a few dozen SSH hosts. A config file is enough until you also need RDP, VNC, serial or Telnet, want production marked in the interface, or share the inventory with people who don't live in a shell.
+
+#### Is it safe to store passwords in a connection manager?
+
+It depends on where it puts them. Look for passwords kept in the operating system keychain or an encrypted store, with only a reference in the session file. A password in a plain configuration file travels with every backup and copy of that file.
+
+#### What is the difference between a connection manager and a bastion host?
+
+A bastion host is a server that decides whether you may reach the machines behind it. A connection manager is an app on your computer that remembers how to get there. Most teams with a bastion still use a client-side manager to reach it.
+
+#### Is there a free, open-source connection manager for Mac, Windows and Linux?
+
+Yes. MyXterm is free and open source (Apache-2.0) and runs on all three, but it is pre-alpha with no signed release yet. Our alternatives page compares it with other tools.
+
+### Sources
+
+All read on 1 December 2026. Vendors change their pages; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. PuTTY FAQ A.2.8, remembering passwords: [the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html](https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember)
+2. Remote Desktop Connection Manager, Microsoft Sysinternals: [learn.microsoft.com/en-us/sysinternals/downloads/rdcman](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman)
+3. OpenSSH `ssh_config(5)`: [man.openbsd.org/ssh_config](https://man.openbsd.org/ssh_config)
+4. mRemoteNG repository and README: [github.com/mRemoteNG/mRemoteNG](https://github.com/mRemoteNG/mRemoteNG)
+
+## How to manage hundreds of SSH and RDP sessions without losing track
+
+URL: https://myxterm.org/guides/manage-many-ssh-sessions · Last updated: 2026-12-01
+
+By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/guides/)
+
+**Short answer.** Keep one source of truth for your hosts. Name them so a search for any part finds them, use folders for *where* a host is and a tag for *which environment* it belongs to, and write jump hosts down as settings rather than habits. Keep passwords out of the inventory, and treat a changed host key as a stop sign.
+
+Nobody designs a session list with 600 entries. It grows. A few hosts in `~/.ssh/config`, then a folder of PuTTY sessions somebody exported in 2019, then the RDP files for the Windows side, then a colleague's MobaXterm export with half the names in another language. Each piece made sense when it was added.
+
+This guide is about getting that pile into a shape that still works at a thousand hosts, whatever tool you use. The examples use OpenSSH because everyone has it. The same rules apply in a GUI connection manager.
+
+### Pick one source of truth
+
+The worst setup isn't a messy list. It's two tidy lists that disagree. Somebody moves a firewall to a new management address, updates the spreadsheet, forgets the SSH config, and the next person connects to the old address, which by now belongs to something else.
+
+Decide which inventory wins and make everything else a copy of it:
+
+- **Text first.** `~/.ssh/config` (or a repository of config fragments) is the master; your GUI tool imports from it. Good for SSH-only teams who already review changes in git.
+- **Manager first.** The connection manager is the master; you export from it when you need a file. Better when the list includes RDP, VNC, serial and Telnet, which `ssh_config` can't describe.
+- **Generated.** At cloud scale, nobody types hosts in. A script writes the inventory from your CMDB or cloud API, and humans only add overrides.
+
+Whichever you pick, write it down in one line at the top of the file or the team wiki. "Hosts come from X; edit there."
+
+### Name hosts so search finds them
+
+Past a few hundred entries you stop browsing and start typing. Names should be built for that. A pattern that works for most teams is *site, role, environment, number*:
+
+A few rules that save arguments later:
+
+- Lower case, hyphens, no spaces. It survives every tool, shell and file name.
+- Two-digit numbers (`01`, not `1`), so `02` sorts before `10`.
+- No "new", "old", "test2" or a person's name. They're wrong within a year.
+- Keep the real DNS name or address in the host field and the friendly name in the name field. Don't make the name do both jobs.
+- Never put credentials or the account name into a session name. Names show up in screenshots, logs and window titles.
+
+### Folders for where, tags for what
+
+Folders are a single hierarchy, so give them a single job. For most teams that's *location*: customer, then site, then maybe network zone. Environment cuts across all of that. A site has production and lab gear side by side, so make environment a tag (PROD, STG, LAB) rather than a folder level.
+
+Three levels of folders is plenty. If you need a fourth, the names aren't carrying enough information. Use favourites and the recent list for the twenty hosts you touch every day, and stop rearranging the tree to keep them on top.
+
+### Split a long ssh_config with Include
+
+OpenSSH has read other files with `Include` since version 7.3, released on 1 August 2016 [1]. Relative paths are taken from `~/.ssh`, and globs work [2]. One file per site or team keeps diffs small:
+
+```
+# ~/.ssh/config
+Include config.d/*.conf
+
+# Defaults go last: for each option, ssh uses the first value it finds.
+Host *
+    ServerAliveInterval 30
+    IdentitiesOnly yes
+```
+
+```
+# ~/.ssh/config.d/20-ams1.conf
+Host ams1-*
+    User admin
+    ProxyJump ams1-bastion
+```
+
+Two details catch people. Put `Include` at the top, outside any `Host` block: inside one, the included file only applies to that block. And keep `Host *` at the bottom. OpenSSH takes the *first* value it finds for each option, so a catch-all at the top silently beats every specific setting below it [2]. Number the files (`10-bastions.conf`, `20-ams1.conf`) so the order is something you chose.
+
+### Make jump hosts part of the session
+
+If reaching a host means "SSH to the bastion first, then SSH again", that knowledge lives in someone's muscle memory. Write it into the session instead. OpenSSH's `ProxyJump`, also from 7.3, takes one or more jump hosts, separated by commas and visited in order [2]:
+
+```
+ssh -J ops@ams1-bastion admin@ams1-fw-prod-01
+```
+
+This is better than SSHing to the bastion and typing `ssh` again, for three reasons. Your private key never has to live on the bastion. Your laptop checks the target's host key itself. And the target name is resolved on the bastion's side, so internal DNS names work. Agent forwarding (`-A`) is the older way to get the second hop, and it lets anyone with root on the bastion use your agent while you're connected. Use it only when you have to.
+
+### Treat a changed host key as a stop sign
+
+Sooner or later you'll see this:
+
+```
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+```
+
+The usual reflex is `ssh-keygen -R hostname` and reconnect. Most of the time the cause is boring: the box was reinstalled, or the address was reused for a new VM. But "most of the time" is the problem. Before you remove the old key, check the new fingerprint some other way: on the console, in the hypervisor, or from the colleague who rebuilt it. On the host, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints it.
+
+For OpenSSH, `StrictHostKeyChecking accept-new` is a reasonable setting for automation: it saves new keys and still refuses changed ones [2]. `StrictHostKeyChecking no` lets a changed key through, so keep it out of anything that touches production.
+
+### Keep secrets out of the inventory
+
+The inventory should be boring enough to paste into a ticket. That means no passwords in it, in any form. Use keys with an agent where you can. Where you need passwords, keep them in the OS keychain or a password manager and let the session point at them.
+
+Shared accounts deserve a named credential that many sessions reference, so a password rotation is one edit, not three hundred. Microsoft's Remote Desktop Connection Manager has done this for years with credential profiles [3]; look for the same idea in whatever you use.
+
+### Mark production so you can't miss it
+
+The classic mistake isn't exotic. You open twelve tabs in the morning, and by the afternoon you type a restart into the one you thought was staging. A red tab helps, until you're colour-blind, or the screenshot is greyscale, or there are six red tabs.
+
+- Put the environment in words where your eyes are: the tab title, the prompt, the window title.
+- Make pastes into production ask first, at least for multi-line pastes.
+- Close production tabs when you're done. An idle PROD tab is just a trap with a timer.
+
+### A layout that holds up at a thousand hosts
+
+| Part | Recommendation | Example |
+|---|---|---|
+| Source of truth | One inventory wins; everything else is generated or imported from it | "Hosts come from the CMDB export; edit there" |
+| Names | Site, role, environment, number; lower case and hyphens | `fra2-db-stg-03` |
+| Folders | Location only, at most three levels | Customer A / FRA2 / DMZ |
+| Environment | A tag shown in words, not a folder | PROD, STG, LAB |
+| Jump hosts | A setting of the session or folder, never a manual second hop | `ProxyJump ams1-bastion` |
+| Credentials | Keys and agent first; passwords in the keychain, referenced by name | "lab-admin" used by 140 sessions |
+| Host keys | Changed key stops the connection; verify the new fingerprint out of band | `StrictHostKeyChecking accept-new` |
+| Clean-up | Once a quarter, delete what nobody connected to | Decommissioned VMs, old lab ranges |
+
+### How MyXterm handles this
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. **No signed release. Unsigned preview builds for some platforms, or build from source.** What exists for the ideas above:
+
+- A session tree with folders, favourites and environment tags; bulk edit and folder defaults are not done yet [partial] `SESS-002`.
+- Import of `~/.ssh/config` (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`, and of MobaXterm, PuTTY and SecureCRT sessions [partial] `SESS-005` `SESS-006` `SESS-008`.
+- Jump host chains with each hop's host key checked [partial] `SSH-009`; a changed host key is a hard stop [partial] `SSH-008`.
+- Named credentials shared by many sessions [partial] `VAULT-101`, stored in the OS keychain [partial] `VAULT-001`.
+- An identity strip on every pane and a paste guard that is always on for PROD [partial] `TERM-017` `TERM-009`.
+- Last-connected date and result in the tree, to find dead entries [planned] `SESS-112`.
+
+For what a connection manager is in the first place, see [What is a connection manager?](https://myxterm.org/guides/what-is-a-connection-manager) Network devices bring their own problems: [serial, Telnet and bulk commands](https://myxterm.org/guides/network-engineer-ssh-serial-telnet).
+
+### FAQ
+
+#### How do I organise hundreds of SSH connections?
+
+Pick one inventory as the source of truth, name hosts by site, role, environment and number, use folders for location and a tag for the environment, and store jump hosts and credentials as settings of each session or folder.
+
+#### Should I use ~/.ssh/config or a GUI connection manager?
+
+Use ~/.ssh/config if your hosts are all SSH and your team reviews changes as text. Use a connection manager when the list includes RDP, VNC, serial or Telnet, or when people need search, environment marking and imports. Many teams keep the config file as the master and import it.
+
+#### How do I connect through a jump host?
+
+Use ProxyJump: ssh -J user@bastion user@target on the command line, or a ProxyJump line in ~/.ssh/config. Your laptop then checks both host keys and your private key never has to be copied to the bastion.
+
+#### What should I do when SSH says the remote host identification has changed?
+
+Stop and check the new fingerprint another way, for example on the console or with the person who rebuilt the host. Only then remove the old entry with ssh-keygen -R and connect again.
+
+#### Where should SSH passwords be stored?
+
+Not in the session list. Use keys with an agent where you can, and keep passwords in the operating system keychain or a password manager, referenced by name from the sessions that need them.
+
+### Sources
+
+All read on 1 December 2026. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. OpenSSH 7.3 release notes (Include, ProxyJump): [openssh.org/txt/release-7.3](https://www.openssh.org/txt/release-7.3)
+2. OpenSSH `ssh_config(5)`: [man.openbsd.org/ssh_config](https://man.openbsd.org/ssh_config)
+3. Remote Desktop Connection Manager, Microsoft Sysinternals: [learn.microsoft.com/en-us/sysinternals/downloads/rdcman](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman)
+
+## SSH, serial and Telnet for network engineers: a working setup
+
+URL: https://myxterm.org/guides/network-engineer-ssh-serial-telnet · Last updated: 2026-12-01
+
+By Pavel Stegnii · Published 2026-12-01 · [All guides](https://myxterm.org/guides/)
+
+**Short answer.** Network gear needs more from a terminal than servers do: a serial console with a real BREAK, Telnet for console servers and old boxes, legacy SSH algorithms switched on per device (never globally), a way to run one command on many devices that starts with a single canary, session logs that are on before you need them, and SCP when the device refuses SFTP.
+
+A sysadmin's SSH client assumes a Linux box on the other end: a shell, SFTP, a modern OpenSSH. Network devices break each of those assumptions. The switch you're rescuing has no IP address yet. The firewall in the branch office speaks an SSH dialect from 2012. The router accepts SCP but answers SFTP with "subsystem request failed". And the change you're about to make can cut off the very session you're typing it into.
+
+This guide walks through the setup that works for that kind of day, with the commands and settings you'll actually type.
+
+### Serial consoles: the cable for when nothing else works
+
+The console port is how you configure a box out of the box, recover a password, and watch it boot after a bad upgrade. Cisco's own troubleshooting note gives the settings that fit most gear: 9600 bps, 8 data bits, no parity, 1 stop bit, no flow control [1]. People shorten that to "9600 8N1". If you get garbage, try 115200 next; some platforms ship with it, and someone may have changed the speed.
+
+The adapter is where most of the lost time goes:
+
+- **macOS:** use the `/dev/cu.usbserial-…` device, not `/dev/tty.usbserial-…`. The `tty.` one waits for a carrier signal that a console port never sends, so the session just hangs.
+- **Linux:** the adapter is usually `/dev/ttyUSB0`, or `/dev/ttyACM0` for USB consoles built into the device. "Permission denied" means your user isn't in the group that owns it: `dialout` on Debian and Ubuntu, `uucp` on Arch. Add yourself, then log out and back in.
+- **Windows:** it's a COM port, and the number changes when you plug into another USB port. Check Device Manager before blaming the cable.
+
+BREAK matters more than it looks. On many routers a BREAK during boot drops you into the ROM monitor, which is where password recovery starts. A terminal that can't send a proper BREAK (a line condition, not a character) leaves you with a box you can't get into.
+
+### Telnet still exists, so contain it
+
+You'll meet Telnet on console servers, on lab emulators, and on equipment older than some of your colleagues. It sends everything, passwords included, in clear text. That's acceptable on an isolated management network or a lab on your own machine. It isn't acceptable across an office LAN.
+
+Practical rules: reach Telnet-only devices through a jump host on the management network rather than directly; make the tab say "not encrypted" so nobody mistakes it for SSH; and never reuse a password on a Telnet device that you also use anywhere encrypted.
+
+### Old SSH on old gear
+
+Modern OpenSSH turns off algorithms that old devices still need. Since OpenSSH 8.8 (26 September 2021), RSA signatures with SHA-1 (`ssh-rsa`) are disabled by default [2], and older key exchanges were dropped before that. The result is a refusal before you ever see a login prompt:
+
+```
+Unable to negotiate with 192.0.2.50 port 22: no matching key exchange method found.
+Their offer: diffie-hellman-group1-sha1
+```
+
+The fix is to add the old algorithm for that host only. The `+` appends it to the default list instead of replacing the list, so modern algorithms are still preferred [3]:
+
+```
+Host branch-fw-01
+    HostName 192.0.2.50
+    KexAlgorithms +diffie-hellman-group1-sha1
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa
+```
+
+Don't put that under `Host *`. You'd be weakening every connection to fix one device. OpenSSH itself calls group1 weak and says re-enabling these is a stopgap until the device is upgraded [3]. Keep a list of the devices that need it; it's also your upgrade list.
+
+### Turn off the pager before you capture anything
+
+Network CLIs page long output with `--More--`, which breaks copying, logging and scripts. Turn it off for the session: `terminal length 0` on Cisco IOS and similar, `set cli screen-length 0` on Junos, or pipe a single command through `| no-more` on Junos. If your terminal can send a command after login, put the pager command there.
+
+### One command on many devices: canary first
+
+Sooner or later you need to check or change the same thing on forty switches. There are two very different tools for that, and mixing them up is how outages start.
+
+- **Broadcast typing** sends your keystrokes to several open sessions at once. It's handy for interactive work on two or three similar boxes. It's dangerous for changes: you don't see the forty outputs, and a typo goes everywhere at once.
+- **Run on N hosts** sends one command to a list and collects the results per device. This is what you want for changes, as long as it starts small.
+
+Freeze the target list before you start, so an edit to the inventory halfway through doesn't change who gets the command. Look at the canary's output yourself, not just its exit status; on network gear, a command that "succeeded" can still print `% Invalid input`. Group the results by identical output, so the three devices that answered differently stand out from the thirty-seven that agree.
+
+For changes that might cut you off, give the device a way back. On Junos, `commit confirmed 10` rolls the change back after 10 minutes unless you confirm it [4]. On Cisco IOS the old habit is `reload in 10` before the change and `reload cancel` after it. If you script this instead, Ansible's `serial` takes a list of batch sizes, such as `1`, then `"10%"`, then `"100%"` [5].
+
+### Session logs: on before you need them
+
+Change tickets ask what you did and what the device said. Memory isn't evidence. Log every session to a file, named so you can find it later, for example `2026-12-01_ams1-fw-prod-01.log`, with a timestamp on each line. Two things go wrong with logging: the log silently stops when the disk fills, and passwords typed at a prompt end up in the file. A logging feature should fail loudly in the first case, and only record what the device sent in the second.
+
+### Getting files on and off the box
+
+Upgrading firmware or pulling a config means moving files, and network devices are picky about how.
+
+| Method | When it fits | Watch out for |
+|---|---|---|
+| SFTP | Servers, many firewalls and newer devices | Plenty of switches and routers don't run an SFTP subsystem at all. |
+| SCP | Devices with SSH but no SFTP | Since OpenSSH 9.0 (8 April 2022), `scp` uses the SFTP protocol by default; add `-O` for the legacy protocol these devices expect [6]. |
+| TFTP | The device pulls from a server, for example `copy running-config tftp:` | No authentication and no encryption. Run the server only for the transfer, on the management network. |
+| ZMODEM | A file over the session you already have, including a serial console | Slow on a 9600 bps console; your terminal must support it. |
+
+Whatever the method, compare a checksum after the transfer. Many platforms can print one, for example Cisco's `verify /md5 flash:` followed by the file name. A firmware image that's a few bytes short is a bad way to find out the link dropped.
+
+### X11, briefly
+
+Sometimes the tool you need is graphical and lives on a jump box: a capture viewer, a vendor's old management GUI. SSH can forward X11 for that. Prefer untrusted forwarding (`ssh -X`), which limits what the remote program can do to your display, over trusted (`ssh -Y`). On macOS you need XQuartz; on Windows, an X server such as VcXsrv or WSLg.
+
+### Checklist, and where MyXterm stands
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. It is pre-alpha. **No signed release. Unsigned preview builds for some platforms, or build from source.** Its serial support has been tested on a virtual port pair, not yet on real USB hardware, and SCP has not met a real network device yet.
+
+| Task | What you need from the tool | MyXterm today |
+|---|---|---|
+| Console access | Serial with line settings, BREAK, vendor presets | Serial with BREAK and Cisco, Juniper, Arista and FortiGate presets [partial] `SER-001` |
+| Old and lab gear | Telnet, clearly marked as unencrypted | Telnet with a "TELNET · unencrypted" identity strip [partial] `PROTO-001`; Telnet through a jump host [planned] `TUN-101` |
+| Old SSH | Legacy algorithms per host, never silently | Per-session algorithm order [partial] `SSH-106`; per-host legacy opt-in [planned] `SSH-015` |
+| Bulk commands | Preview, canary, per-device results | Run command on hosts with a canary and grouped results [partial] `AUTO-002`; broadcast input across split panes [partial] `AUTO-003` |
+| Evidence | Logs with timestamps and name templates; loud failure | Session logging [partial] `TERM-014`; keyword highlighting [partial] `TERM-015` |
+| Files | SFTP, SCP fallback, ZMODEM | SFTP on the tab's connection [partial] `SFTP-003`; SCP mode for devices without SFTP [partial] `SFTP-002`; ZMODEM [planned] `XFER-101` |
+| Login steps | Send the pager command after login | Login scripts [planned] `AUTO-107` |
+| GUI tools | X11 forwarding, untrusted by default | X11 forwarding [partial] `SSH-018` |
+
+If you're still choosing a tool, start with [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and how to [organise a large inventory](https://myxterm.org/guides/manage-many-ssh-sessions). The [SecureCRT alternative](https://myxterm.org/securecrt-alternative) page compares MyXterm with the tool many network teams use today.
+
+### FAQ
+
+#### What terminal settings do I use for a Cisco console port?
+
+9600 bps, 8 data bits, no parity, 1 stop bit and no flow control, often written 9600 8N1. That is what Cisco's troubleshooting note recommends for router consoles.
+
+#### Why does SSH say no matching key exchange method found?
+
+The device only offers algorithms that your OpenSSH no longer enables by default. Add the old algorithm for that host only, for example KexAlgorithms +diffie-hellman-group1-sha1 in a Host block, never under Host *.
+
+#### How do I run the same command on many switches safely?
+
+Freeze the list of targets, run on one canary device first, read its output, then continue in small waves and stop on any error or unexpected output. For changes that could cut you off, use a confirmed commit or a scheduled reload.
+
+#### How do I copy a file to a switch that has no SFTP?
+
+Use SCP if the device supports it. With OpenSSH 9.0 or later, add -O so scp uses the legacy protocol. TFTP and ZMODEM are other options. Compare a checksum after the transfer.
+
+#### Is Telnet safe to use?
+
+Telnet sends everything, passwords included, in clear text. Use it only on an isolated management network or a local lab, ideally through a jump host on that network, and never with a password you use elsewhere.
+
+### Sources
+
+All read on 1 December 2026. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Cisco, Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections: [cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html](https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html)
+2. OpenSSH 8.8 release notes: [openssh.org/txt/release-8.8](https://www.openssh.org/txt/release-8.8)
+3. OpenSSH, Using OpenSSH with legacy SSH implementations: [openssh.org/legacy.html](https://www.openssh.org/legacy.html)
+4. Junos `commit` command reference (confirmed commit): [juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html](https://www.juniper.net/documentation/en_US/junos13.2/topics/reference/command-summary/commit.html)
+5. Ansible, Controlling playbook execution (serial batches): [docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_strategies.html)
+6. OpenSSH 9.0 release notes (scp uses SFTP): [openssh.org/txt/release-9.0](https://www.openssh.org/txt/release-9.0)
 
 ---
 

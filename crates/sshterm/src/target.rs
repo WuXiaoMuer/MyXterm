@@ -1,7 +1,7 @@
 //! Where a built-in-engine tab connects: an explicit, validated description built by the app from a saved session.
 //! Nothing here reads `~/.ssh/config` (ADR-0004: the system-ssh path keeps that).
 
-use myxterm_ssh::{AgentSource, ConnectConfig, HopConfig, Keepalive, Proxy};
+use myxterm_ssh::{AgentSource, ConnectConfig, HopConfig, Keepalive, Proxy, X11Mode};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -57,6 +57,8 @@ pub struct Target {
     pub term: String,
     /// SOCKS5 / HTTP proxy or ProxyCommand in front of the first hop (SSH-010).
     pub proxy: Option<Proxy>,
+    /// X11 forwarding for the shell (SSH-018); `None` = off.
+    pub x11: Option<X11Mode>,
 }
 
 impl Target {
@@ -70,6 +72,7 @@ impl Target {
             timeout: None,
             term: "xterm-256color".into(),
             proxy: None,
+            x11: None,
         }
     }
 
