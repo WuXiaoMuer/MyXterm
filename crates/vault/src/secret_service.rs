@@ -55,6 +55,14 @@ impl SecretServiceStore {
         &self.service
     }
 
+    /// Connects and finds the default collection, nothing more: no item is read and no unlock prompt is shown.
+    pub fn probe(&self) -> Result<()> {
+        let ss = SecretService::connect(EncryptionType::Dh).map_err(|e| map_err("probe", e))?;
+        ss.get_default_collection()
+            .map(|_| ())
+            .map_err(|e| map_err("probe", e))
+    }
+
     fn attributes<'a>(&'a self, id: &'a str) -> HashMap<&'a str, &'a str> {
         HashMap::from([("application", self.service.as_str()), ("id", id)])
     }

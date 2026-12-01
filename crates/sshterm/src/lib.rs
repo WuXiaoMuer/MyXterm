@@ -15,21 +15,26 @@
 //!   one process-wide tokio runtime ([`runtime`]). The UI thread never waits on any of it.
 //! - The broker's request queue is bounded. A card's reply is a oneshot: dropping the card (tab closed) answers Cancel,
 //!   and dropping the receiver aborts a connect still in progress ([`UiBroker::pane_closed`]).
-//! - Stored passwords follow DES-005 / VAULT_SESSION_EDITOR_R1: at most one release per connection, only at a
-//!   client-generated password prompt of the target hop on its first attempt with a known host key, only inside the
-//!   credential's scope, never to a jump hop or keyboard-interactive. A rejected release is marked rejected and never
-//!   re-sent. External password-manager sources are not used at sign-in yet (VAULT_102_R1).
+//! - Stored passwords follow DES-005 / VAULT_SESSION_EDITOR_R1 / VAULT_R1 §5: each hop only its own credential (the
+//!   target's never to a jump hop), at most one release per hop per connection, only at a client-generated password
+//!   prompt or a keyboard-interactive round that is the attempt's first question with exactly one no-echo question,
+//!   first attempt, known host key, inside the credential's scope; never an any-host credential to PROD. A rejected
+//!   release is marked rejected and never re-sent. External password-manager sources are not used at sign-in yet
+//!   (VAULT_102_R1). "Remember this password" stores a typed answer only after that hop signed in ([`broker`]).
 
 #![forbid(unsafe_code)]
 
 pub mod broker;
 pub mod files;
 pub mod shell;
+#[cfg(unix)]
+pub mod system;
 pub mod target;
 
 pub use broker::{
-    Ask, Card, Connected, CredentialPlan, Failure, HardStop, HopSummary, Note, NoteAction,
-    NoteLevel, ProxyCredential, Reply, Request, Step, UiBroker, Vault,
+    Ask, Card, Connected, CredentialPlan, Failure, HardStop, HopSummary, JumpCredential, Note,
+    NoteAction, NoteLevel, ProxyCredential, RememberOffer, RememberSlot, Reply, Request, SignIn,
+    Step, UiBroker, Vault,
 };
 pub use files::EngineLink;
 pub use shell::{stream_spec, stream_spec_linked};

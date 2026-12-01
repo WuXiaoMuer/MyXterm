@@ -368,6 +368,8 @@ pub struct Session {
     /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
     tee: Option<Arc<tee::Tee>>,
     input_lock: InputLock,
+    /// The PTY child's process id (PTY sessions on Unix).
+    child_pid: Option<u32>,
     /// Output filter mailbox (in-band transfers, XFER-101); `None` where output can't be filtered (Windows PTY).
     filter: Option<Arc<filter::FilterSlot>>,
     gate: Arc<filter::WireGate>,
@@ -443,6 +445,10 @@ impl Session {
             escape_args: true,
         };
         let pty = tty::new(&options, size.window_size(), 0)?;
+        #[cfg(unix)]
+        let child_pid = Some(pty.child().id());
+        #[cfg(not(unix))]
+        let child_pid = None;
         let config = Config {
             scrolling_history: SCROLLBACK_LINES,
             ..Config::default()
@@ -507,6 +513,7 @@ impl Session {
             exit,
             tee,
             input_lock,
+            child_pid,
             filter: filter_slot,
             gate,
             feeder,
@@ -587,6 +594,7 @@ impl Session {
             exit,
             tee: Some(tee),
             input_lock,
+            child_pid: None,
             filter: Some(filter_slot),
             gate,
             feeder: None,
@@ -774,6 +782,11 @@ impl Session {
             }
             Io::Stream(h) => h.resize(size),
         }
+    }
+
+    /// The PTY child's process id (`None` for stream sessions and on Windows).
+    pub fn child_pid(&self) -> Option<u32> {
+        self.child_pid
     }
 
     pub fn size(&self) -> Size {

@@ -476,6 +476,36 @@ pub(crate) fn kind_note(k: Kind) -> Option<&'static str> {
     }
 }
 
+/// The "Send saved password" offer of a Telnet or serial session: its credential, if the index marks it "may be sent
+/// unencrypted" (a keychain-stored login password). Reads the index only, never the keychain.
+fn saved_password_of(e: &Entry) -> Option<crate::terminal_view::SavedPassword> {
+    let id = e.credential.as_deref()?;
+    let host = crate::terminal_view::saved_password_host(e)?;
+    let store = crate::credentials_view::open_store().ok()?;
+    let row = store.get(id)?;
+    (row.unencrypted && row.provider.is_none() && row.kind == myxterm_vault::Kind::Password).then(
+        || crate::terminal_view::SavedPassword {
+            id: row.id.clone(),
+            label: row.label.clone(),
+            host,
+        },
+    )
+}
+
+/// Points saved session `session` at credential `credential`: one update of the sessions file (an id, no secret).
+pub(crate) fn assign_credential(
+    store: &mut Store,
+    session: &str,
+    credential: &str,
+) -> Result<(), String> {
+    let mut e = store
+        .get(session)
+        .cloned()
+        .ok_or_else(|| "the session no longer exists".to_string())?;
+    e.credential = Some(credential.to_string());
+    store.update(e).map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn target_of(e: &Entry) -> Result<SshTarget, String> {
     if e.user.is_none()
         && let Some(id) = &e.credential
@@ -829,10 +859,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !target.is_builtin() {
-            self.open_terminal(target.command(), Identity::Ssh(target), session, window, cx);
-            return;
-        }
         match self.ssh_pane(target, session, window, cx) {
             Ok(pane) => {
                 self.tabs.push(Tab::Terminal(TermTab {
@@ -861,9 +887,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> std::io::Result<Pane> {
-        if !target.is_builtin() {
-            return self.new_pane(target.command(), Identity::Ssh(target), session, window, cx);
-        }
         let entry = session
             .as_deref()
             .and_then(|id| self.entry_by_id(id))
@@ -872,7 +895,22 @@ impl Workspace {
             .as_ref()
             .and_then(|e| e.environment.as_deref())
             .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
-        let (view, link) = crate::ssh_tab::open(&target, entry.as_ref(), prod, cx)
+        if !target.is_builtin() {
+            // System OpenSSH: ssh's password prompt comes to the pane's card (saved password, "Remember this
+            // password"); everything else is asked in the terminal as before (VAULT-101).
+            #[cfg_attr(not(unix), allow(unused_mut))]
+            let mut cmd = target.command();
+            #[cfg(unix)]
+            let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);
+            let view = TerminalView::open(cmd, Identity::Ssh(target), cx)?;
+            #[cfg(unix)]
+            if let Some(plan) = plan {
+                view.update(cx, |v, cx| v.start_system_sign_in(plan, cx));
+            }
+            return Ok(self.wire_pane(view, session, window, cx));
+        }
+        let sessions = self.jump_sessions(target.jump.as_deref());
+        let (view, link) = crate::ssh_tab::open(&target, entry.as_ref(), &sessions, prod, cx)
             .map_err(std::io::Error::other)?;
         let mut pane = self.wire_pane(view, session, window, cx);
         pane.link = Some(link.clone());
@@ -1089,6 +1127,11 @@ impl Workspace {
                 TerminalEvent::ReconnectRequested(req) => ws.reconnect_pane(view, req, cx),
                 TerminalEvent::DuplicateRequested => ws.duplicate_pane(view, window, cx),
                 TerminalEvent::Log(t) => ws.tell_log(t.clone(), cx),
+                TerminalEvent::AssignCredential {
+                    session,
+                    credential,
+                    label,
+                } => ws.assign_remembered(session, credential, label, cx),
             },
         );
         self._subs.push(sub);
@@ -1096,6 +1139,17 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let env = self.session_env(session.as_deref());
         view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
+        // Telnet / serial: "Send saved password" for a credential the user marked "may be sent unencrypted" (index
+        // hint; the vault re-checks the keychain record, the host and PROD at every press). Never on PROD.
+        let saved = if prod {
+            None
+        } else {
+            session
+                .as_deref()
+                .and_then(|id| self.entry_by_id(id))
+                .and_then(saved_password_of)
+        };
+        view.update(cx, |v, _| v.set_saved_password(saved));
         // TERM-014: "Log sessions", the saved session's own "Log automatically" or a policy for PROD starts the
         // pane's log at once. Demo mode never logs.
         let forced = crate::session_log::LogPolicy::current().forces(prod);
@@ -1318,12 +1372,11 @@ impl Workspace {
         let identity = p.view.read(cx).identity().clone();
         let session = p.session.clone();
         let cmd = match &identity {
-            Identity::Ssh(target) if target.is_builtin() => {
+            Identity::Ssh(target) => {
                 let target = target.clone();
                 self.open_ssh(target, session, window, cx);
                 return;
             }
-            Identity::Ssh(target) => target.command(),
             // A plain local shell duplicates into the directory it last reported (OSC 7), when that is a directory
             // here; a saved local session keeps its own command and folder.
             Identity::Local { .. }
@@ -2482,6 +2535,65 @@ impl Workspace {
             Tab::Rdp(v) => self.rdp_session_is(v, id),
             _ => false,
         })
+    }
+
+    /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
+    /// in with it. One update of the sessions file (an id, never a secret). A failure is a banner, never a retry.
+    fn assign_remembered(
+        &mut self,
+        session: &str,
+        credential: &str,
+        label: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let result = match self.store.as_mut() {
+            Some(store) => assign_credential(store, session, credential),
+            None => Err("saved sessions are unavailable".into()),
+        };
+        match result {
+            Ok(()) => {
+                self.info = Some(format!(
+                    "Password remembered as \u{201c}{label}\u{201d} in the {}.",
+                    crate::credentials_view::store_name()
+                ));
+                // An open Credentials tab shows the new row and its usage count.
+                let usage = self.credential_usage();
+                for t in &self.tabs {
+                    if let Tab::Credentials(v) = t {
+                        v.update(cx, |v, cx| v.reload(usage.clone(), cx));
+                    }
+                }
+            }
+            Err(e) => {
+                self.banner = Some(format!(
+                    "The password was saved as \u{201c}{label}\u{201d}, but the session couldn't be updated: {e}. Pick the credential in the session editor."
+                ));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Saved SSH sessions that may be one of the hops of a `jump` chain (their own credentials sign in to those jump
+    /// hosts; `ssh_tab` matches host, port and user exactly). Empty without a jump chain, so 10k sessions cost nothing
+    /// on a direct connection. No secret is in them.
+    fn jump_sessions(&self, jump: Option<&str>) -> Vec<Entry> {
+        let Some(jump) = jump.map(str::to_ascii_lowercase) else {
+            return Vec::new();
+        };
+        self.store
+            .as_ref()
+            .map(|s| {
+                s.entries()
+                    .iter()
+                    .filter(|e| {
+                        e.kind == Kind::Ssh
+                            && !e.host.trim().is_empty()
+                            && jump.contains(&e.host.trim().to_ascii_lowercase())
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn entry_by_id(&self, id: &str) -> Option<&Entry> {
@@ -6631,6 +6743,10 @@ impl Workspace {
             });
             return;
         }
+        let sessions = match &current {
+            Identity::Ssh(t) => self.jump_sessions(t.jump.as_deref()),
+            _ => Vec::new(),
+        };
         let planned = crate::reconnect::plan(
             &current,
             req.session.as_deref(),
@@ -6638,7 +6754,7 @@ impl Workspace {
             target_of,
             || local_command(None),
         )
-        .and_then(|r| crate::reconnect::launch(r, entry.as_ref(), bound_prod, size));
+        .and_then(|r| crate::reconnect::launch(r, entry.as_ref(), &sessions, bound_prod, size));
         let new_link = view.update(cx, |v, cx| {
             let started = planned.and_then(|(launch, identity, link)| {
                 v.restart(launch, identity, cx)
@@ -6748,6 +6864,105 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// VAULT_R1 §5: "Remember this password" writes the secret to the OS store only; the sessions file gets the
+    /// credential id (one update) and no file under the data folder ever holds the secret.
+    #[test]
+    fn a_remembered_password_is_assigned_by_id_and_never_written_to_a_file() {
+        const CANARY: &str = "CANARY-remember-7f3a-never-on-disk";
+        let dir =
+            std::env::temp_dir().join(format!("myxterm-remember-scan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let mut sessions = Store::load(dir.join("sessions.toml")).expect("sessions");
+        let id = sessions
+            .add(Entry {
+                name: "db1".into(),
+                host: "db1.lab.example".into(),
+                user: Some("ops".into()),
+                ..Entry::default()
+            })
+            .expect("add");
+        let mut creds = myxterm_vault::CredentialStore::load(
+            dir.join("credentials.toml"),
+            myxterm_vault::MemoryStore::new(),
+        )
+        .expect("creds");
+        let held = myxterm_vault::remember::Held::new(
+            myxterm_vault::Secret::from_slice(CANARY.as_bytes()),
+            Some("ops"),
+            "db1.lab.example",
+            "ops@db1.lab.example",
+            false,
+        );
+        let (cred, _) = held.store(&mut creds).expect("store");
+        assign_credential(&mut sessions, &id, &cred).expect("assign");
+        let reloaded = Store::load(dir.join("sessions.toml")).expect("reload");
+        assert_eq!(
+            reloaded.get(&id).and_then(|e| e.credential.clone()),
+            Some(cred.clone())
+        );
+        // The secret is in the (memory) OS store only.
+        assert_eq!(
+            creds
+                .release_for_host(&cred, "db1.lab.example")
+                .expect("release")
+                .secret
+                .expose(),
+            CANARY.as_bytes()
+        );
+        for f in std::fs::read_dir(&dir).expect("ls").flatten() {
+            let bytes = std::fs::read(f.path()).expect("read");
+            assert!(
+                !bytes.windows(CANARY.len()).any(|w| w == CANARY.as_bytes()),
+                "{} holds the secret",
+                f.path().display()
+            );
+        }
+        assert!(matches!(
+            assign_credential(&mut sessions, "missing", &cred),
+            Err(e) if e.contains("no longer exists")
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Telnet / serial: "Send saved password" is offered only for a flagged, keychain-stored login password, and
+    /// the scope host is the Telnet host or the serial device name.
+    #[test]
+    fn saved_password_offer_and_scope_host() {
+        let telnet = Entry {
+            kind: Kind::Telnet,
+            host: " sw1.lab ".into(),
+            ..Entry::default()
+        };
+        assert_eq!(
+            crate::terminal_view::saved_password_host(&telnet).as_deref(),
+            Some("sw1.lab")
+        );
+        let mut serial = Entry {
+            kind: Kind::Serial,
+            ..Entry::default()
+        };
+        serial.serial.port = "/dev/ttyUSB0".into();
+        assert_eq!(
+            crate::terminal_view::saved_password_host(&serial).as_deref(),
+            Some("serial:ttyUSB0")
+        );
+        serial.serial.port = "COM3".into();
+        assert_eq!(
+            crate::terminal_view::saved_password_host(&serial).as_deref(),
+            Some("serial:COM3")
+        );
+        let ssh = Entry {
+            host: "db1".into(),
+            ..Entry::default()
+        };
+        assert!(crate::terminal_view::saved_password_host(&ssh).is_none());
+        assert_eq!(
+            crate::terminal_view::saved_password_bytes(b"pw"),
+            b"pw\r".to_vec()
+        );
+    }
 
     /// SSH_PROXIES_R1 B2: a proxy session that fails validation never becomes a direct target; other broken entries
     /// keep the old display fallback.

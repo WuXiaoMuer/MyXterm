@@ -95,6 +95,7 @@ actions!(
         MoveTabRight,
         OpenTunnels,
         SendBreak,
+        SendSavedPassword,
         DismissPaneNotes,
         StartXQuartz,
         OpenNetTools,
@@ -241,6 +242,12 @@ fn key_bindings() -> Vec<KeyBinding> {
             SendBreak,
             Some("Terminal"),
         ),
+        // Telnet / serial "Send saved password" (VAULT_R1 §5): one press, one send; never automatic.
+        KeyBinding::new(
+            k("cmd-alt-p", "ctrl-shift-alt-p"),
+            SendSavedPassword,
+            Some("Terminal"),
+        ),
     ];
     if platform::IS_MAC {
         b.push(KeyBinding::new("cmd-m", Minimize, None));
@@ -324,6 +331,12 @@ pub static EARLY_NOTICE: std::sync::Mutex<Option<myxterm_update::boot::Notice>> 
     std::sync::Mutex::new(None);
 
 fn main() {
+    // The system-OpenSSH engine's askpass helper (VAULT-101): ssh runs `myxterm "<prompt>"` with MYXTERM_ASKPASS_*
+    // set. It asks the pane over its private socket, or reads ssh's own terminal; no window, no store, no logging.
+    #[cfg(unix)]
+    if let Some(code) = myxterm_vault::askpass::helper_main() {
+        std::process::exit(code);
+    }
     // The system-OpenSSH engine's ProxyCommand helper (SSH-010): `myxterm --proxy-connect <socks5|http> <proxy-host>
     // <proxy-port> <host> <port>` relays stdio through the proxy. No window, no session store, no secrets.
     if std::env::args().nth(1).as_deref() == Some("--proxy-connect") {
@@ -337,6 +350,9 @@ fn main() {
         std::process::exit(myxterm_ssh::proxy::exec_main(&args));
     }
     STARTED.get_or_init(std::time::Instant::now);
+    // The askpass helper is this executable: remember which file it is, so a replaced binary is never forced on ssh.
+    #[cfg(unix)]
+    ssh_tab::note_startup_exe();
     // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
     // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).
     myxterm_vault::external::capture_launch_session();

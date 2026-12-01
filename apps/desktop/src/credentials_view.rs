@@ -109,6 +109,8 @@ struct Form {
     confirm: Entity<TextInput>,
     kind: Kind,
     presence: bool,
+    /// "May be sent unencrypted" (plain FTP, Telnet, serial): an explicit choice, off by default.
+    unencrypted: bool,
     /// `None` = stored in the system keychain; else the password manager that holds the secret.
     source: Option<ProviderKind>,
     ext: ExternalFields,
@@ -201,8 +203,13 @@ pub struct CredentialsView {
     usage: HashMap<String, usize>,
     form: Option<Form>,
     confirm_delete: Option<String>,
+    /// A row whose "may be sent unencrypted" is about to be turned on (second click confirms).
+    confirm_unencrypted: Option<String>,
     notice: Option<String>,
+    /// Linux without a Secret Service provider: why nothing can be stored (never a plaintext fallback).
+    keyring_problem: Option<String>,
     focus: FocusHandle,
+    _probe: Option<Task<()>>,
 }
 
 impl EventEmitter<CredentialsEvent> for CredentialsView {}
@@ -251,14 +258,70 @@ pub fn labels() -> Vec<(String, String)> {
 
 impl CredentialsView {
     pub fn new(usage: HashMap<String, usize>, cx: &mut Context<Self>) -> CredentialsView {
+        // Linux: ask the session bus for a Secret Service provider off the UI thread, so a desktop without one gets
+        // a clear message before anyone types a password (macOS and Windows always have their store).
+        let probe =
+            (cfg!(target_os = "linux") && std::env::var_os("MYXTERM_DEMO").is_none()).then(|| {
+                let work = cx
+                    .background_executor()
+                    .spawn(async { myxterm_vault::probe_platform_store() });
+                cx.spawn(async move |this, cx| {
+                    let r = work.await;
+                    let _ = this.update(cx, |v, cx| {
+                        v.keyring_problem = r.err().map(|e| e.to_string());
+                        cx.notify();
+                    });
+                })
+            });
         CredentialsView {
             store: open_store(),
             usage,
             form: None,
             confirm_delete: None,
+            confirm_unencrypted: None,
             notice: None,
+            keyring_problem: None,
             focus: cx.focus_handle(),
+            _probe: probe,
         }
+    }
+
+    /// Re-reads the index (a credential was added elsewhere, e.g. "Remember this password") and the usage counts.
+    pub fn reload(&mut self, usage: HashMap<String, usize>, cx: &mut Context<Self>) {
+        self.store = open_store();
+        self.usage = usage;
+        cx.notify();
+    }
+
+    /// Turns "may be sent unencrypted" on (after a second click) or off for credential `id`. The flag lives in the
+    /// keychain record (authoritative) and as a hint in the index.
+    fn toggle_unencrypted(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Ok(store) = self.store.as_mut() else {
+            return;
+        };
+        let current = store.get(id).is_some_and(|e| e.unencrypted);
+        if !current && self.confirm_unencrypted.as_deref() != Some(id) {
+            self.confirm_unencrypted = Some(id.to_string());
+            cx.notify();
+            return;
+        }
+        self.confirm_unencrypted = None;
+        let result = store.details(id).and_then(|mut c| {
+            c.allow_unencrypted = !current;
+            let label = c.label.clone();
+            store.update(id, c).map(|_| label)
+        });
+        self.notice = Some(match result {
+            Ok(label) if current => {
+                format!("\u{201c}{label}\u{201d} is sent only over encrypted connections again.")
+            }
+            Ok(label) => format!(
+                "\u{201c}{label}\u{201d} may now be sent over plain FTP, Telnet and serial to its allowed hosts (never to PROD sessions). The identity strip says so whenever it is used."
+            ),
+            Err(e) => format!("Couldn't change it: {e}"),
+        });
+        cx.emit(CredentialsEvent::Changed);
+        cx.notify();
     }
 
     pub fn set_usage(&mut self, usage: HashMap<String, usize>, cx: &mut Context<Self>) {
@@ -323,6 +386,7 @@ impl CredentialsView {
             confirm: Self::secret_field("type it again", cx),
             kind: Kind::Password,
             presence: false,
+            unencrypted: false,
             source: None,
             ext: Self::external_fields(cx),
             test: TestState::Idle,
@@ -356,6 +420,7 @@ impl CredentialsView {
             confirm: Self::secret_field("type it again", cx),
             kind: Kind::Password,
             presence: false,
+            unencrypted: false,
             source: None,
             ext: Self::external_fields(cx),
             test: TestState::Idle,
@@ -393,6 +458,7 @@ impl CredentialsView {
                 .collect(),
             require_presence: form.presence,
             source: None,
+            allow_unencrypted: form.unencrypted && form.source.is_none(),
         })
     }
 
@@ -1095,6 +1161,9 @@ impl CredentialsView {
                     .child("Ask me to confirm before each use (Touch ID / system prompt, coming with the sign-in broker)")
                     .into_any_element(),
             ));
+            if form.source.is_none() && form.kind == Kind::Password {
+                d = d.child(row("", Self::unencrypted_checkbox(form.unencrypted, cx)));
+            }
         }
         d.when_some(form.error.clone(), |d, e| {
             d.child(div().text_color(c(color::ERROR)).child(e))
@@ -1148,6 +1217,69 @@ impl CredentialsView {
                 ),
         )
         .into_any_element()
+    }
+}
+
+impl CredentialsView {
+    /// "May be sent unencrypted": a real checkbox (DES-007 §5.7), off by default, with what it means.
+    fn unencrypted_checkbox(on: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+        crate::workspace::focusable(div().id("unencrypted"))
+            .role(gpui::Role::CheckBox)
+            .aria_label("May be sent unencrypted (plain FTP, Telnet, serial consoles)")
+            .aria_toggled(if on {
+                gpui::Toggled::True
+            } else {
+                gpui::Toggled::False
+            })
+            .flex()
+            .items_center()
+            .gap_2()
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(f) = this.form.as_mut() {
+                    f.unencrypted = !f.unencrypted;
+                }
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .size(px(16.0))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(size::R_SM))
+                    .when(!on, |d| {
+                        d.bg(c(color::APP))
+                            .border_1()
+                            .border_color(c(color::CONTROL_BORDER))
+                    })
+                    .when(on, |d| {
+                        d.bg(c(color::ACCENT_FILL))
+                            .child(icon("check", 12.0, color::ON_ACCENT))
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child("May be sent unencrypted (plain FTP, Telnet, serial consoles)")
+                    .child(
+                        div()
+                            .text_size(px(size::CAPTION))
+                            .text_color(c(if on {
+                                color::WARN
+                            } else {
+                                color::TEXT_TERTIARY
+                            }))
+                            .child(if on {
+                                "Anyone on the network path can read it. Needs an explicit host list; never sent to PROD sessions; Telnet and serial send it only when you press Send saved password."
+                            } else {
+                                "Off: sent only over SSH, FTPS with a verified certificate or RDP with NLA."
+                            }),
+                    ),
+            )
+            .into_any_element()
     }
 }
 
@@ -1239,6 +1371,21 @@ impl Render for CredentialsView {
             });
 
         let mut body = div().flex_1().flex().flex_col().gap_3();
+        if let Some(p) = &self.keyring_problem {
+            body = body.child(
+                div()
+                    .px_3()
+                    .py_2()
+                    .rounded(px(6.0))
+                    .bg(c(color::SURFACE))
+                    .border_1()
+                    .border_color(c(color::WARN))
+                    .text_color(c(color::WARN))
+                    .child(format!(
+                        "Passwords can't be stored on this computer right now: {p}."
+                    )),
+            );
+        }
         if let Some(n) = &self.notice {
             body = body.child(
                 div()
@@ -1315,10 +1462,15 @@ impl Render for CredentialsView {
                                             .text_size(px(size::CAPTION))
                                             .text_color(c(color::TEXT_TERTIARY))
                                             .child(format!(
-                                                "{}{} · used by {used} session{}",
+                                                "{}{} · used by {used} session{}{}",
                                                 if e.kind == Kind::Password { "login password" } else { "key passphrase" },
                                                 e.provider.map(|p| format!(" from {}", p.name())).unwrap_or_default(),
-                                                if used == 1 { "" } else { "s" }
+                                                if used == 1 { "" } else { "s" },
+                                                if crate::ssh_tab::is_rejected(&e.id) {
+                                                    " · a server rejected it: not sent again until you change it"
+                                                } else {
+                                                    ""
+                                                }
                                             )),
                                     ),
                             )
@@ -1326,6 +1478,33 @@ impl Render for CredentialsView {
                                 d.child(plate(p.name().to_uppercase(), color::TEXT_SECONDARY, false))
                             })
                             .when(e.require_presence, |d| d.child(plate("CONFIRM".into(), color::ACCENT, false)))
+                            .when(e.unencrypted, |d| d.child(plate("UNENCRYPTED OK".into(), color::WARN, false)))
+                            // A server refused it in this run: it isn't sent again until "Change secret" (VAULT-101).
+                            .when(crate::ssh_tab::is_rejected(&e.id), |d| {
+                                d.child(plate("REJECTED".into(), color::ERROR, false))
+                            })
+                            .when(e.provider.is_none() && e.kind == Kind::Password, |d| {
+                                let id3 = e.id.clone();
+                                let asking = self.confirm_unencrypted.as_deref() == Some(e.id.as_str());
+                                d.child(
+                                    Workspace::button(
+                                        "cred-unenc",
+                                        "lock",
+                                        if e.unencrypted {
+                                            "Encrypted only"
+                                        } else if asking {
+                                            "Allow unencrypted?"
+                                        } else {
+                                            "Allow unencrypted"
+                                        },
+                                        false,
+                                    )
+                                    .id(("unenc", i))
+                                    .h(px(28.0))
+                                    .when(asking, |d| d.text_color(c(color::WARN)))
+                                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_unencrypted(&id3, cx))),
+                                )
+                            })
                             // An external secret is changed in its password manager, not here.
                             .when(e.provider.is_none(), |d| {
                                 d.child(

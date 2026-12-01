@@ -1641,13 +1641,16 @@ impl SessionEditor {
                 ))
                 .child(label)
         };
+        let ssh = self.kind == Kind::Ssh;
         let rdp = self.kind == Kind::Rdp;
         let mut row = div().flex().flex_wrap().gap_2().child(chip(
             None,
-            if rdp {
+            if ssh {
+                "SSH keys / agent".into()
+            } else if rdp {
                 "Type the password".into()
             } else {
-                "SSH keys / agent".into()
+                "None (type it)".into()
             },
             self.credential.is_none(),
             cx,
@@ -1674,15 +1677,19 @@ impl SessionEditor {
                         "This session's credential no longer exists. Pick another or use keys."
                     } else if rdp {
                         "RDP in a tab only: the credential's password is sent for you inside Network Level Authentication, after the server's certificate is verified. The system client always asks itself."
+                    } else if !ssh {
+                        TELNET_SAVED_HINT
                     } else if self.credentials.is_empty() {
                         "Add named logins in Shell > Credentials. Secrets stay in the system store."
                     } else if self.engine == Engine::Builtin {
-                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (never to a jump host)."
+                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (a jump host uses its own saved session's credential, never this one)."
+                    } else if cfg!(unix) {
+                        "The credential's login name is used when Username is empty. With OpenSSH 8.4 or newer its password is sent for you once, at ssh's own password prompt for this host, when the host key was already in known_hosts. Jump hosts and keyboard-interactive questions are asked in the terminal."
                     } else {
                         "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
                     }),
             )
-            .when(self.credential.is_some() && !missing && !rdp && self.engine == Engine::System, |d| {
+            .when(cfg!(windows) && ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
                     div()
                         .id("engine-hint")
@@ -1693,7 +1700,7 @@ impl SessionEditor {
                             this.page = Page::Advanced;
                             cx.notify();
                         }))
-                        .child("Stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
+                        .child("On Windows, stored passwords need the built-in SSH engine: turn it on in Advanced SSH."),
                 )
             })
     }
@@ -1759,6 +1766,10 @@ impl SessionEditor {
                             .pt_1()
                             .child(self.proxy_credential_picker(cx)),
                     );
+                    g = g.child(hint(
+                        "Proxy sign-in isn't encrypted: the credential must list the proxy host exactly and be marked \"May be sent unencrypted\" in Credentials. Never used for PROD sessions.",
+                        false,
+                    ));
                 } else {
                     g = g.child(hint(
                         "Proxy sign-in (user and password) needs the built-in SSH engine: turn it on in Advanced SSH.",
@@ -2437,6 +2448,16 @@ impl SessionEditor {
                     .text_color(c(color::TEXT_TERTIARY))
                     .child(client),
             )
+            // VAULT_R1 §5: no embedded VNC yet, and the system viewer takes a password only through its URL or
+            // command line (visible to other processes), so no "Remember this password" is offered for VNC.
+            .when(!rdp, |d| {
+                d.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(vnc_remember_note()),
+                )
+            })
     }
 
     /// Local shell picker (TERM-111): the platform default, every detected shell, and WSL distributions on Windows.
@@ -2637,7 +2658,11 @@ impl Render for SessionEditor {
                         ),
                 ),
         };
-        let picker = matches!(self.kind, Kind::Ssh | Kind::Rdp).then(|| self.credential_picker(cx));
+        let picker = matches!(
+            self.kind,
+            Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Serial
+        )
+        .then(|| self.credential_picker(cx));
         let basic = div()
             .flex()
             .flex_col()
@@ -2980,6 +3005,18 @@ impl Render for SessionEditor {
                             ),
                     ),
             )
+    }
+}
+
+/// Telnet / serial credential hint (VAULT_R1 §5).
+const TELNET_SAVED_HINT: &str = "Never sent by itself. The tab shows Send saved password (one key press, one send) when the credential is marked \u{201c}May be sent unencrypted\u{201d} in Credentials and lists this host (for serial: serial: plus the port name, e.g. serial:ttyUSB0 or serial:COM3). Never on PROD sessions.";
+
+/// Why VNC sessions have no "Remember this password" (the session editor's note).
+fn vnc_remember_note() -> &'static str {
+    match myxterm_vault::remember::offer(myxterm_vault::remember::Channel::NoSafePath, true, false)
+    {
+        myxterm_vault::remember::Offer::NotOffered(why) => why,
+        myxterm_vault::remember::Offer::Offered { .. } => "",
     }
 }
 

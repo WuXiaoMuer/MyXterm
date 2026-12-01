@@ -60,6 +60,33 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo nextest run --workspace --locked --no-fail-fast
+      - name: Secret Service round trip (throw-away gnome-keyring)
+        # VAULT-001/101 on Linux for real: a private session bus, gnome-keyring-daemon unlocked with a test password
+        # (keyring files under $RUNNER_TEMP), and the opt-in vault tests that store, read and delete named credentials
+        # there (`.dev` service, always cleaned up).
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gnome-keyring dbus
+          export XDG_DATA_HOME="$RUNNER_TEMP/xdg-data" XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-run"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- bash -euo pipefail -c '
+            # Creates and unlocks the "login" keyring (the default collection) with a throw-away password.
+            printf "%s" "ci-keyring-test-password" | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            for _ in $(seq 50); do
+              dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
+                string:org.freedesktop.secrets | grep -q "boolean true" && break
+              sleep 0.2
+            done
+            MYXTERM_TEST_KEYCHAIN=1 MYXTERM_TEST_SECRET_SERVICE=1 \
+              cargo nextest run -p myxterm-vault --locked --no-fail-fast -E "test(real_) | binary(secret_service)"
+          '
+      - name: No Secret Service is a clear error, never a file
+        env:
+          DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent/myxterm-no-bus
+          MYXTERM_TEST_EXPECT_NO_SECRET_SERVICE: "1"
+        run: cargo nextest run -p myxterm-vault --locked -E 'binary(secret_service)'
       # XFER-101: the 50 MiB and 200-file ZMODEM cases against the real lrzsz (installed above); kept out of
       # developer machines' default test run.
       - name: ZMODEM against lrzsz, large cases

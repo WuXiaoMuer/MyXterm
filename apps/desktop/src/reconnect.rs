@@ -417,10 +417,26 @@ pub type Planned = (Launch, Identity, Option<myxterm_sshterm::EngineLink>);
 pub fn launch(
     relaunch: Relaunch,
     entry: Option<&Entry>,
+    sessions: &[Entry],
     prod: bool,
     size: (u16, u16),
 ) -> Result<Planned, String> {
     Ok(match relaunch {
+        #[cfg(unix)]
+        Relaunch::Pty {
+            mut cmd,
+            identity: Identity::Ssh(target),
+        } if !target.is_builtin() => {
+            // System OpenSSH: the new ssh gets its own askpass socket and the pane's password card (VAULT-101).
+            let launch = match crate::ssh_tab::system_sign_in(&target, entry, prod, &mut cmd) {
+                Some(plan) => Launch::SystemSsh {
+                    cmd,
+                    plan: Box::new(plan),
+                },
+                None => Launch::Pty(cmd),
+            };
+            (launch, Identity::Ssh(target), None)
+        }
         Relaunch::Pty { cmd, identity } => (Launch::Pty(cmd), identity, None),
         Relaunch::Telnet { host, port } => (
             Launch::Stream(crate::backends::telnet_spec(&host, port, size)),
@@ -439,7 +455,7 @@ pub fn launch(
             // A fresh connection seat; the workspace hands it to the pane's Files connection.
             let link = myxterm_sshterm::EngineLink::default();
             let (target, spec, requests) =
-                crate::ssh_tab::prepare(&target, entry, size, link.clone())?;
+                crate::ssh_tab::prepare(&target, entry, sessions, size, link.clone())?;
             (
                 Launch::Engine {
                     spec,
@@ -810,7 +826,7 @@ mod tests {
             Command::default,
         )
         .expect("plan");
-        let (_, _, link) = launch(engine, None, false, (80, 24)).expect("launch");
+        let (_, _, link) = launch(engine, None, &[], false, (80, 24)).expect("launch");
         assert!(
             link.is_some(),
             "Files must follow the new engine connection"
@@ -826,7 +842,7 @@ mod tests {
             Command::default,
         )
         .expect("plan");
-        let (_, _, link) = launch(telnet, None, false, (80, 24)).expect("launch");
+        let (_, _, link) = launch(telnet, None, &[], false, (80, 24)).expect("launch");
         assert!(link.is_none());
     }
 

@@ -7,7 +7,7 @@ use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, lit, size};
 use crate::{
     ClearScrollback, Copy, CopyLastOutput, DismissPaneNotes, Find, FocusLinks, NextPrompt, Paste,
-    PrevPrompt, SendBreak, StartXQuartz, ZoomIn, ZoomOut, ZoomReset,
+    PrevPrompt, SendBreak, SendSavedPassword, StartXQuartz, ZoomIn, ZoomOut, ZoomReset,
 };
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
@@ -125,6 +125,40 @@ impl Identity {
     }
 }
 
+/// Telnet and serial consoles: the saved session's credential, sent only when the user presses "Send saved password"
+/// (VAULT_R1 §5). Never sent by itself on a matched prompt: the remote's text is untrusted and the channel has no
+/// server authentication, so whoever controls the wire or the device could print "Password:" to collect it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedPassword {
+    pub id: String,
+    pub label: String,
+    /// The scope host the vault checks: the Telnet host, or `serial:` + the serial port's device name
+    /// ("serial:ttyUSB0", "serial:COM3").
+    pub host: String,
+}
+
+/// The scope host of a Telnet or serial session's saved password (see [`SavedPassword::host`]).
+pub fn saved_password_host(e: &myxterm_sessions::Entry) -> Option<String> {
+    let h = match e.kind {
+        myxterm_sessions::Kind::Telnet => e.host.trim().to_string(),
+        // A namespace of its own, so a serial credential can never match a host name.
+        myxterm_sessions::Kind::Serial => {
+            let port = e.serial.port.trim();
+            format!("serial:{}", port.rsplit(['/', '\\']).next().unwrap_or(port))
+        }
+        _ => return None,
+    };
+    (!h.is_empty()).then_some(h)
+}
+
+/// What one press of "Send saved password" writes: the secret and a carriage return, nothing else.
+pub fn saved_password_bytes(secret: &[u8]) -> Vec<u8> {
+    let mut v = Vec::with_capacity(secret.len() + 1);
+    v.extend_from_slice(secret);
+    v.push(b'\r');
+    v
+}
+
 pub enum TerminalEvent {
     TitleChanged,
     Exited,
@@ -144,6 +178,13 @@ pub enum TerminalEvent {
     DuplicateRequested,
     /// Something to tell the user about this pane's session log (a failure is a lasting warning, TERM-014).
     Log(crate::session_log::Tell),
+    /// "Remember this password" stored a password as `credential` (in the OS store already): point saved session
+    /// `session` at it (one write of the sessions file, which never holds a secret).
+    AssignCredential {
+        session: String,
+        credential: String,
+        label: String,
+    },
 }
 
 /// How [`TerminalView::restart`] starts the pane's next session.
@@ -155,6 +196,12 @@ pub enum Launch {
         spec: StreamSpec,
         requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
         prod: bool,
+    },
+    /// System OpenSSH with the in-pane password card (VAULT-101): `cmd` already carries the askpass variables.
+    #[cfg(unix)]
+    SystemSsh {
+        cmd: Command,
+        plan: Box<crate::ssh_tab::SystemPlan>,
     },
 }
 
@@ -204,6 +251,9 @@ pub struct TerminalView {
     /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
     auth: Option<Entity<AuthPane>>,
     _auth_events: Option<Subscription>,
+    /// System OpenSSH: stops the pane's askpass thread when the pane, or this `ssh`, goes away.
+    #[cfg(unix)]
+    _system: Option<myxterm_sshterm::system::SystemGuard>,
     _io: Task<()>,
     /// Last OSC 7 report (TERM-011).
     cwd: Option<myxterm_terminal::WorkingDir>,
@@ -215,6 +265,10 @@ pub struct TerminalView {
     bar_key_taken: bool,
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
+    /// Telnet / serial: the saved password offered as "Send saved password" (never sent by itself).
+    saved_password: Option<SavedPassword>,
+    /// The keychain read of a press in progress (one at a time).
+    _saved_task: Option<Task<()>>,
     /// In-band ZMODEM transfers (XFER-101); `None` where the session's output can't be filtered.
     zm: Option<zmodem_card::Zm>,
     /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
@@ -438,6 +492,10 @@ impl TerminalView {
             environment: None,
             bar_key_taken: false,
             log: None,
+            saved_password: None,
+            _saved_task: None,
+            #[cfg(unix)]
+            _system: None,
             zm: None,
             notes,
         };
@@ -455,8 +513,25 @@ impl TerminalView {
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
         let view = TerminalView::open_stream(spec, identity, cx)?;
-        view.update(cx, |v, cx| v.attach_auth(requests, prod, cx));
+        view.update(cx, |v, cx| v.attach_auth(requests, prod, false, cx));
         Ok(view)
+    }
+
+    /// System OpenSSH (VAULT-101): starts answering the pane's `ssh` password prompts with the saved credential or
+    /// the in-pane card. Without a child pid (not a PTY session) nothing starts and ssh asks in the terminal.
+    #[cfg(unix)]
+    pub fn start_system_sign_in(
+        &mut self,
+        plan: crate::ssh_tab::SystemPlan,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(pid) = self.session.child_pid() else {
+            return;
+        };
+        let prod = plan.prod;
+        let (guard, requests) = plan.start(pid);
+        self._system = Some(guard);
+        self.attach_auth(requests, prod, true, cx);
     }
 
     /// A new sign-in pane for one connection attempt (the earlier one, with anything typed into it, is dropped).
@@ -464,16 +539,26 @@ impl TerminalView {
         &mut self,
         requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
         prod: bool,
+        pty: bool,
         cx: &mut Context<Self>,
     ) {
         let focus = self.focus.clone();
-        let auth = cx.new(|cx| AuthPane::new(requests, prod, focus, cx));
+        let auth = cx.new(|cx| AuthPane::new(requests, prod, pty, focus, cx));
         self._auth_events = Some(cx.subscribe(&auth, |this, _, ev: &AuthEvent, cx| match ev {
             AuthEvent::Changed => {
                 cx.emit(TerminalEvent::Attention);
                 cx.notify();
             }
             AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+            AuthEvent::Remembered {
+                session,
+                credential,
+                label,
+            } => cx.emit(TerminalEvent::AssignCredential {
+                session: session.clone(),
+                credential: credential.clone(),
+                label: label.clone(),
+            }),
             AuthEvent::Note(n) => {
                 push_note(&mut this.notes, n.clone());
                 cx.notify();
@@ -492,6 +577,73 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+    }
+
+    /// Telnet / serial: offer "Send saved password" for this credential (None hides it).
+    pub fn set_saved_password(&mut self, p: Option<SavedPassword>) {
+        self.saved_password = p;
+    }
+
+    /// "Send saved password" (Telnet / serial, VAULT_R1 §5): one press, one release of the session's credential for
+    /// exactly this host over an unencrypted channel, written to the session with a carriage return. The vault
+    /// refuses a credential without "may be sent unencrypted" or an explicit host, and any PROD session. The keychain
+    /// read runs off the UI thread. This is the only place that sends it: nothing in the output path does.
+    fn send_saved_password(
+        &mut self,
+        _: &SendSavedPassword,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(
+            self.identity,
+            Identity::Telnet { .. } | Identity::Serial { .. }
+        ) || self.exited
+            || self._saved_task.is_some()
+        {
+            return;
+        }
+        let Some(p) = self.saved_password.clone() else {
+            return;
+        };
+        let prod = self.link.prod();
+        let read = cx.background_executor().spawn(async move {
+            crate::ssh_tab::release_to(
+                &p.id,
+                &myxterm_vault::Destination {
+                    host: &p.host,
+                    encrypted: false,
+                    prod,
+                    exact_scope: true,
+                },
+            )
+            .map(|r| r.secret)
+            .map_err(|e| e.to_string())
+        });
+        let label = self
+            .saved_password
+            .as_ref()
+            .map(|p| p.label.clone())
+            .unwrap_or_default();
+        self._saved_task = Some(cx.spawn(async move |this, cx| {
+            let result = read.await;
+            let _ = this.update(cx, |v, cx| {
+                v._saved_task = None;
+                v.break_note = Some(match result {
+                    Ok(secret) if !v.exited => {
+                        v.session.scroll_to_bottom();
+                        v.session.write(saved_password_bytes(secret.expose()));
+                        (
+                            format!("Sent the saved password of \u{201c}{label}\u{201d}"),
+                            false,
+                        )
+                    }
+                    Ok(_) => ("Not sent: the session ended".into(), true),
+                    Err(e) => (format!("Saved password not sent: {e}"), true),
+                });
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 
     /// The pane's link state (reconnect bar).
@@ -537,8 +689,15 @@ impl TerminalView {
         let notify = move |n| {
             let _ = tx.unbounded_send(n);
         };
+        #[cfg(unix)]
+        let mut system = None;
         let (session, auth) = match launch {
             Launch::Pty(cmd) => (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None),
+            #[cfg(unix)]
+            Launch::SystemSsh { cmd, plan } => {
+                system = Some(plan);
+                (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None)
+            }
             Launch::Stream(spec) => (
                 Session::spawn_stream_seeded(spec, size, &prelude, notify)?,
                 None,
@@ -558,8 +717,16 @@ impl TerminalView {
         self.attach_zmodem(cx);
         self.auth = None;
         self._auth_events = None;
+        #[cfg(unix)]
+        {
+            // The earlier ssh's askpass thread stops; the new one gets its own.
+            self._system = None;
+            if let Some(plan) = system {
+                self.start_system_sign_in(*plan, cx);
+            }
+        }
         if let Some((requests, prod)) = auth {
-            self.attach_auth(requests, prod, cx);
+            self.attach_auth(requests, prod, false, cx);
         }
         self.title = identity.default_title();
         self.notes = initial_notes(&identity);
@@ -703,6 +870,11 @@ impl TerminalView {
         self.session.shut_down();
         self.auth = None;
         self._auth_events = None;
+        // System OpenSSH: the askpass thread and its socket stop with the ssh they answer (VAULT-101).
+        #[cfg(unix)]
+        {
+            self._system = None;
+        }
         self.exited = true;
         self.link.disconnected_by_user();
         cx.emit(TerminalEvent::Exited);
@@ -1742,6 +1914,12 @@ impl TerminalView {
         });
         // The reason is on the reconnect bar under the terminal (SSH-012).
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
+        let saved_live = self.saved_password.is_some()
+            && !self.exited
+            && matches!(
+                self.identity,
+                Identity::Telnet { .. } | Identity::Serial { .. }
+            );
         let note = self.break_note.clone().filter(|_| !self.exited);
         div()
             .flex()
@@ -1884,6 +2062,49 @@ impl TerminalView {
                                     div()
                                         .text_color(c(color::TEXT_TERTIARY))
                                         .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
+                                ),
+                        )
+                    })
+                    .when(saved_live, |d| {
+                        let label = self
+                            .saved_password
+                            .as_ref()
+                            .map(|p| p.label.clone())
+                            .unwrap_or_default();
+                        d.child(
+                            div()
+                                .id("send-saved-password")
+                                .h(px(18.0))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .rounded(px(size::R_SM))
+                                .cursor_pointer()
+                                .border_1()
+                                .border_color(c(color::WARN))
+                                .hover(|s| s.bg(c(color::HOVER)))
+                                .text_size(px(11.0))
+                                .text_color(c(color::TEXT))
+                                .tooltip(crate::files_panel::tip(
+                                    "Types the saved password of this credential once, in clear text. Never sent by itself.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_saved_password(&SendSavedPassword, window, cx);
+                                    window.focus(&this.focus, cx);
+                                }))
+                                .child(crate::assets::icon("key", 11.0, color::WARN))
+                                .child(format!("Send saved password \u{201c}{label}\u{201d}"))
+                                .child(
+                                    div()
+                                        .text_color(c(color::WARN))
+                                        .child("unencrypted"),
+                                )
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(crate::platform::key("⌘⌥P", "Ctrl+Shift+Alt+P")),
                                 ),
                         )
                     })
@@ -2202,6 +2423,7 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::clear_scrollback))
                     .on_action(cx.listener(Self::open_find))
                     .on_action(cx.listener(Self::send_break))
+                    .on_action(cx.listener(Self::send_saved_password))
                     .on_action(
                         cx.listener(|this, _: &PrevPrompt, _, cx| this.jump_prompt(true, cx)),
                     )
@@ -3145,6 +3367,43 @@ mod tests {
     }
 
     use super::*;
+
+    /// VAULT_R1 §5: Telnet and serial never send a saved password by themselves (no prompt matching). The only
+    /// callers of `send_saved_password` are the action binding (a key press) and the strip button (a click); the
+    /// output path (`handle`) never releases a credential.
+    #[test]
+    fn telnet_never_sends_the_saved_password_by_itself() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let calls: Vec<&str> = code
+            .match_indices("send_saved_password")
+            .map(|(at, _)| {
+                let line_start = code[..at].rfind('\n').map_or(0, |i| i + 1);
+                let line_end = code[at..].find('\n').map_or(code.len(), |i| at + i);
+                code[line_start..line_end].trim()
+            })
+            .collect();
+        assert_eq!(
+            calls,
+            vec![
+                "fn send_saved_password(",
+                "this.send_saved_password(&SendSavedPassword, window, cx);",
+                ".on_action(cx.listener(Self::send_saved_password))",
+            ],
+            "every use of send_saved_password"
+        );
+        assert_eq!(
+            code.matches("release_to(").count(),
+            1,
+            "one release, in send_saved_password"
+        );
+        let handle = code
+            .split("fn handle(")
+            .nth(1)
+            .and_then(|rest| rest.split("\n    fn ").next())
+            .expect("the output handler");
+        assert!(!handle.contains("saved_password") && !handle.contains("release"));
+    }
 
     /// PR #50 live test: X11 notes are pane notes in a bar above the terminal, kept bounded and not repeated.
     #[test]

@@ -1,17 +1,21 @@
 //! Opens SSH tabs on the built-in engine (SSH-013): target → [`myxterm_sshterm::Target`], the saved session's
-//! credential → [`CredentialPlan`], one [`UiBroker`] per connection, and the app's vault adapter.
+//! credential and its jump hosts' own credentials → [`SignIn`], one [`UiBroker`] per connection, and the app's vault
+//! adapter (release, rejected marks, "Remember this password").
 
 use crate::connect::{self, SshTarget};
 use crate::terminal_view::{Identity, TerminalView};
 use gpui::{App, Entity};
-use myxterm_sessions::Entry;
-use myxterm_sshterm::{CredentialPlan, EngineLink, NoteLevel, UiBroker, Vault};
+use myxterm_sessions::{Entry, Kind};
+use myxterm_sshterm::{
+    CredentialPlan, EngineLink, JumpCredential, NoteLevel, RememberSlot, SignIn, UiBroker, Vault,
+};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 /// Credentials a server rejected in this app run (DES-005 B3: "marked rejected in memory"). The vault's own mark
 /// lives on one `CredentialStore` value; the app opens the store per use, so the marks are kept here and applied to
-/// every store opened for a release.
+/// every store opened for a release. One wrong stored password is therefore never sent again by any session sharing
+/// it, by a reconnect or by a new tab, until it is rotated.
 fn rejected() -> &'static Mutex<HashSet<String>> {
     static R: std::sync::OnceLock<Mutex<HashSet<String>>> = std::sync::OnceLock::new();
     R.get_or_init(Mutex::default)
@@ -23,35 +27,68 @@ pub fn mark_rejected(id: &str) {
     AppVault.mark_rejected(id);
 }
 
-/// The user rotated or replaced the secret of `id`: it may be released again.
+/// Whether a server rejected the secret of `id` in this app run (shown on the Credentials page).
+pub fn is_rejected(id: &str) -> bool {
+    rejected()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .contains(id)
+}
+
+/// The user rotated or replaced the secret of `id`: it may be released again (also to keyboard-interactive).
 pub fn clear_rejected(id: &str) {
     rejected()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .remove(id);
+    myxterm_sshterm::broker::clear_kbd_declined(id);
+    #[cfg(unix)]
+    myxterm_sshterm::system::clear_incomplete(id);
+}
+
+/// "Remember this password" writes are serialized: each one loads the index, adds one row and saves it, so two tabs
+/// remembering at the same moment must not overwrite each other's row.
+fn remember_lock() -> std::sync::MutexGuard<'static, ()> {
+    static L: Mutex<()> = Mutex::new(());
+    L.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Releases a stored credential for an explicit destination (Telnet / serial: unencrypted), with the rejected marks.
+/// Blocks on the OS store: call it off the UI thread.
+pub fn release_to(
+    id: &str,
+    to: &myxterm_vault::Destination<'_>,
+) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
+    let store = opened_store()?;
+    store.release_to(id, to)
+}
+
+fn opened_store() -> Result<crate::credentials_view::Store, myxterm_vault::Error> {
+    let mut store =
+        crate::credentials_view::open_store().map_err(myxterm_vault::Error::Unavailable)?;
+    let marks: Vec<String> = rejected()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .cloned()
+        .collect();
+    for m in marks {
+        store.mark_rejected(&m);
+    }
+    Ok(store)
 }
 
 /// The app's vault: the credential index next to the sessions file, backed by the OS keychain.
 struct AppVault;
 
 impl Vault for AppVault {
-    fn release(
+    fn release_to(
         &self,
         id: &str,
-        host: &str,
+        to: &myxterm_vault::Destination<'_>,
     ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
-        let mut store =
-            crate::credentials_view::open_store().map_err(myxterm_vault::Error::Unavailable)?;
-        let marks: Vec<String> = rejected()
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .iter()
-            .cloned()
-            .collect();
-        for m in marks {
-            store.mark_rejected(&m);
-        }
-        myxterm_sshterm::broker::release_stored(&store, id, host)
+        let store = opened_store()?;
+        myxterm_sshterm::broker::release_stored_to(&store, id, to)
     }
 
     fn mark_rejected(&self, id: &str) {
@@ -59,6 +96,20 @@ impl Vault for AppVault {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .insert(id.to_string());
+    }
+
+    fn remember(
+        &self,
+        held: myxterm_vault::remember::Held,
+    ) -> Result<(String, String), myxterm_vault::Error> {
+        let _one_at_a_time = remember_lock();
+        let mut store =
+            crate::credentials_view::open_store().map_err(myxterm_vault::Error::Unavailable)?;
+        held.store(&mut store)
+    }
+
+    fn store_name(&self) -> String {
+        crate::credentials_view::store_name().to_string()
     }
 }
 
@@ -70,12 +121,6 @@ pub fn credential_label(entry: &Entry) -> Option<(String, String, Option<String>
         return None;
     }
     Some((plan.id, plan.label, plan.username))
-}
-
-/// Releases a stored credential's secret for `host` (scope, rejected marks and presence rules as for SSH). The
-/// caller moves the secret into exactly one connection request and drops it.
-pub fn release_for_host(id: &str, host: &str) -> Result<myxterm_vault::Release, String> {
-    AppVault.release(id, host).map_err(|e| e.to_string())
 }
 
 /// Whether a credential's host list actually restricts where it may go: a list of only wildcards (`*`, `**`) is the
@@ -123,17 +168,197 @@ fn plan_for(entry: &Entry) -> Option<CredentialPlan> {
     })
 }
 
-/// Opens a built-in-engine SSH tab to `target`. `entry` is the saved session (for its credential), `prod` its
-/// environment. Connecting runs on the session's own thread; this returns at once. The link is the pane's seat for
-/// its connection: the Files panel opens SFTP on it once the shell is up (no second sign-in).
+/// The saved SSH session that *is* this jump hop: same host (ASCII case-insensitive), port and login name. Its user
+/// is the session's own, else its credential's, else the local login name (as the engine would use). Two or more
+/// matching sessions are ambiguous: none is used (nothing is released, nothing remembered for that hop).
+fn jump_session<'a>(
+    hop: &myxterm_sshterm::Hop,
+    sessions: &'a [Entry],
+    local: Option<&str>,
+) -> Option<(&'a Entry, Option<CredentialPlan>)> {
+    let mut found = sessions
+        .iter()
+        .filter(|e| e.kind == Kind::Ssh && !e.id.is_empty())
+        .filter(|e| e.host.trim().eq_ignore_ascii_case(&hop.host))
+        .filter(|e| e.port.unwrap_or(22) == hop.port)
+        .filter_map(|e| {
+            let plan = plan_for(e);
+            let user = e
+                .user
+                .clone()
+                .or_else(|| plan.as_ref().and_then(|p| p.username.clone()))
+                .or_else(|| local.map(str::to_string));
+            (user.as_deref() == Some(hop.user.as_str())).then_some((e, plan))
+        });
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
+/// What a connection's sign-in may use: the session's credential for the target, each jump host's own credential
+/// (from its own saved session, never the target's), the hops whose password may be remembered, and PROD.
+pub(crate) fn sign_in(
+    t: &myxterm_sshterm::Target,
+    entry: Option<&Entry>,
+    plan: Option<CredentialPlan>,
+    sessions: &[Entry],
+    prod: bool,
+) -> SignIn {
+    let local = connect::local_user();
+    let mut s = SignIn {
+        target: plan,
+        prod,
+        ..SignIn::default()
+    };
+    if let Some(e) = entry.filter(|e| !e.id.is_empty()) {
+        s.remember.push(RememberSlot {
+            host: t.hop.host.clone(),
+            port: t.hop.port,
+            user: t.hop.user.clone(),
+            session: e.id.clone(),
+        });
+    }
+    for hop in &t.jumps {
+        let Some((e, plan)) = jump_session(hop, sessions, local.as_deref()) else {
+            continue;
+        };
+        if entry.is_some_and(|t| t.id == e.id) {
+            continue;
+        }
+        s.remember.push(RememberSlot {
+            host: hop.host.clone(),
+            port: hop.port,
+            user: hop.user.clone(),
+            session: e.id.clone(),
+        });
+        if let Some(plan) = plan {
+            s.jumps.push(JumpCredential {
+                host: hop.host.clone(),
+                port: hop.port,
+                user: hop.user.clone(),
+                plan,
+                prod: is_prod(Some(e)),
+            });
+        }
+    }
+    s
+}
+
+fn is_prod(entry: Option<&Entry>) -> bool {
+    entry
+        .and_then(|e| e.environment.as_deref())
+        .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+}
+
+/// The system-OpenSSH engine's sign-in for one pane (VAULT-101): the askpass socket made before `ssh` starts, and
+/// what its thread needs once `ssh` runs. See [`myxterm_sshterm::system`].
+#[cfg(unix)]
+pub struct SystemPlan {
+    sign_in: myxterm_sshterm::system::SystemSignIn,
+    probe: myxterm_sshterm::system::OpenSsh,
+    plan: SignIn,
+    pub prod: bool,
+}
+
+#[cfg(unix)]
+impl SystemPlan {
+    /// Starts answering for the pane's `ssh` (`pid`): the guard stops it, the requests drive the pane's cards.
+    pub fn start(
+        self,
+        pid: u32,
+    ) -> (
+        myxterm_sshterm::system::SystemGuard,
+        tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+    ) {
+        let vault: Arc<dyn Vault> = Arc::new(AppVault);
+        self.sign_in.start(pid, self.probe, self.plan, Some(vault))
+    }
+}
+
+/// MyXterm's own executable as recorded at startup (path, device, inode).
+#[cfg(unix)]
+fn startup_exe() -> &'static Option<(std::path::PathBuf, u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    static EXE: std::sync::OnceLock<Option<(std::path::PathBuf, u64, u64)>> =
+        std::sync::OnceLock::new();
+    EXE.get_or_init(|| {
+        let p = std::env::current_exe().ok()?;
+        let m = std::fs::metadata(&p).ok()?;
+        Some((p, m.dev(), m.ino()))
+    })
+}
+
+/// Records the executable now (call early in `main`): later checks compare against it.
+#[cfg(unix)]
+pub fn note_startup_exe() {
+    let _ = startup_exe();
+}
+
+/// The askpass helper path, only while it is still the very file this process started from. ssh is forced to use
+/// it, so a path that is gone or replaced (an update swapped the binary, an AppImage or portable copy was unmounted)
+/// would leave ssh unable to ask anything: then the variables aren't set and ssh asks in the terminal as before
+/// (REMEMBER_PW_R2 B3).
+#[cfg(unix)]
+fn askpass_helper() -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let (path, dev, ino) = startup_exe().as_ref()?;
+    let m = std::fs::metadata(path).ok()?;
+    (m.is_file() && m.dev() == *dev && m.ino() == *ino && m.mode() & 0o111 != 0)
+        .then(|| path.clone())
+}
+
+/// Prepares "saved password" and "Remember this password" for a system-OpenSSH pane: adds the askpass variables to
+/// `cmd` and returns the plan, or `None` (no private control directory, no executable path): then ssh asks in the
+/// terminal as before. Reads the credential index only (no secret); no process is started here.
+#[cfg(unix)]
+pub fn system_sign_in(
+    target: &SshTarget,
+    entry: Option<&Entry>,
+    prod: bool,
+    cmd: &mut myxterm_terminal::Command,
+) -> Option<SystemPlan> {
+    let dir = connect::control_dir()?;
+    let remote = target.files_remote()?;
+    let helper = askpass_helper()?;
+    let sign_in = myxterm_sshterm::system::SystemSignIn::bind(&dir).ok()?;
+    cmd.env.extend(sign_in.env(&helper));
+    let mut plan = SignIn {
+        target: entry.and_then(plan_for),
+        prod,
+        ..SignIn::default()
+    };
+    if let Some(e) = entry.filter(|e| !e.id.is_empty()) {
+        plan.remember.push(RememberSlot {
+            host: target.host.clone(),
+            port: target.port.unwrap_or(22),
+            user: target.user.clone().unwrap_or_default(),
+            session: e.id.clone(),
+        });
+    }
+    Some(SystemPlan {
+        sign_in,
+        probe: myxterm_sshterm::system::OpenSsh {
+            program: crate::platform::ssh_program(),
+            options: remote.options,
+            destination: remote.destination,
+        },
+        plan,
+        prod,
+    })
+}
+
+/// Opens a built-in-engine SSH tab to `target`. `entry` is the saved session (for its credential), `sessions` the
+/// saved sessions (for the jump hosts' own credentials), `prod` its environment. Connecting runs on the session's
+/// own thread; this returns at once. The link is the pane's seat for its connection: the Files panel opens SFTP on
+/// it once the shell is up (no second sign-in).
 pub fn open(
     target: &SshTarget,
     entry: Option<&Entry>,
+    sessions: &[Entry],
     prod: bool,
     cx: &mut App,
 ) -> Result<(Entity<TerminalView>, EngineLink), String> {
     let link = EngineLink::default();
-    let (target, spec, requests) = prepare(target, entry, (100, 30), link.clone())?;
+    let (target, spec, requests) = prepare(target, entry, sessions, (100, 30), link.clone())?;
     let view = TerminalView::open_engine(spec, Identity::Ssh(target), requests, prod, cx)
         .map_err(|e| e.to_string())?;
     Ok((view, link))
@@ -147,6 +372,7 @@ pub fn open(
 pub fn prepare(
     target: &SshTarget,
     entry: Option<&Entry>,
+    sessions: &[Entry],
     size: (u16, u16),
     link: EngineLink,
 ) -> Result<
@@ -165,7 +391,8 @@ pub fn prepare(
     }
     let mut t = target.builtin(connect::local_user().as_deref())?;
     let vault: Arc<dyn Vault> = Arc::new(AppVault);
-    let (broker, requests) = UiBroker::new(&t, plan, Some(vault));
+    let plan = sign_in(&t, entry, plan, sessions, is_prod(entry));
+    let (broker, requests) = UiBroker::with_sign_in(&t, plan, Some(vault));
     // Proxy sign-in with a stored credential goes through the broker's gates (SSH_PROXIES_R1 B6); any refusal stops
     // the connection here, before anything is sent.
     if let Some(p) = &target.options.proxy
@@ -188,6 +415,114 @@ pub fn prepare(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn ssh(id: &str, host: &str, user: Option<&str>, port: Option<u16>) -> Entry {
+        Entry {
+            id: id.into(),
+            name: id.into(),
+            host: host.into(),
+            user: user.map(str::to_string),
+            port,
+            ..Entry::default()
+        }
+    }
+
+    fn target(jumps: &[(&str, u16, &str)]) -> myxterm_sshterm::Target {
+        let mut t = myxterm_sshterm::Target::new(
+            myxterm_sshterm::Hop::new("db1.lab", 22, "root"),
+            vec!["/nonexistent".into()],
+        );
+        for (h, p, u) in jumps {
+            t.jumps.push(myxterm_sshterm::Hop::new(*h, *p, *u));
+        }
+        t
+    }
+
+    #[test]
+    fn each_jump_hop_is_matched_to_its_own_saved_session_only() {
+        let target_entry = ssh("t", "db1.lab", Some("root"), None);
+        let sessions = vec![
+            target_entry.clone(),
+            // Same host, other user / other port: not this hop.
+            ssh("j-other-user", "bastion.lab", Some("bob"), None),
+            ssh("j-other-port", "bastion.lab", Some("ops"), Some(2222)),
+            ssh("j", "BASTION.lab", Some("ops"), None),
+        ];
+        let t = target(&[("bastion.lab", 22, "ops")]);
+        let s = sign_in(&t, Some(&target_entry), None, &sessions, false);
+        let slots: Vec<(&str, &str)> = s
+            .remember
+            .iter()
+            .map(|r| (r.session.as_str(), r.user.as_str()))
+            .collect();
+        assert_eq!(slots, vec![("t", "root"), ("j", "ops")]);
+        // No credential on the jump session: nothing to release there (and the target's is never used for it).
+        assert!(s.jumps.is_empty());
+        assert!(!s.prod);
+
+        // Two saved sessions that both match the hop: ambiguous, neither is used.
+        let mut twice = sessions.clone();
+        twice.push(ssh("j2", "bastion.lab", Some("ops"), Some(22)));
+        let s = sign_in(&t, Some(&target_entry), None, &twice, false);
+        assert_eq!(s.remember.len(), 1, "only the target's slot");
+        assert!(s.jumps.is_empty());
+    }
+
+    #[test]
+    fn a_quick_connection_has_no_remember_slot_for_the_target() {
+        let t = target(&[]);
+        let s = sign_in(&t, None, None, &[], true);
+        assert!(s.remember.is_empty());
+        assert!(s.prod);
+    }
+
+    /// VAULT-101: a system-OpenSSH pane's ssh gets the askpass variables (the helper is MyXterm itself, forced so
+    /// the password prompt reaches the pane), and only a saved session gets a "Remember" slot.
+    #[cfg(unix)]
+    #[test]
+    fn system_ssh_panes_get_the_askpass_helper_and_a_remember_slot_only_when_saved() {
+        if connect::control_dir().is_none() {
+            return; // no private control directory on this machine: ssh asks in the terminal, nothing to check
+        }
+        let t = SshTarget {
+            user: Some("ops".into()),
+            host: "db1.lab".into(),
+            ..SshTarget::default()
+        };
+        let mut cmd = t.command();
+        let plan = system_sign_in(&t, None, true, &mut cmd).expect("plan");
+        let env: std::collections::HashMap<_, _> = cmd.env.iter().cloned().collect();
+        assert_eq!(env["SSH_ASKPASS_REQUIRE"], "force");
+        assert_eq!(
+            std::path::Path::new(&env["SSH_ASKPASS"]),
+            std::env::current_exe().unwrap()
+        );
+        assert_eq!(env["MYXTERM_ASKPASS_TOKEN"].len(), 64);
+        assert!(std::path::Path::new(&env["MYXTERM_ASKPASS_SOCK"]).exists());
+        assert!(plan.plan.remember.is_empty() && plan.plan.target.is_none() && plan.prod);
+        // The probe asks the same control socket as the terminal.
+        assert_eq!(plan.probe.destination, "ops@db1.lab");
+        assert!(
+            plan.probe
+                .options
+                .iter()
+                .any(|o| o.starts_with("ControlPath="))
+        );
+        let sock = env["MYXTERM_ASKPASS_SOCK"].clone();
+        drop(plan);
+        assert!(
+            !std::path::Path::new(&sock).exists(),
+            "the socket goes with the plan"
+        );
+
+        let entry = ssh("sess-9", "db1.lab", Some("ops"), None);
+        let mut cmd = t.command();
+        let plan = system_sign_in(&t, Some(&entry), false, &mut cmd).expect("plan");
+        assert_eq!(plan.plan.remember.len(), 1);
+        assert_eq!(plan.plan.remember[0].session, "sess-9");
+    }
+
     #[test]
     fn only_real_host_lists_count_as_a_scope() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();

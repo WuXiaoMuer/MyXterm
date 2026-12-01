@@ -26,13 +26,15 @@ pub mod credentials;
 pub mod external;
 #[cfg(target_os = "macos")]
 mod keychain;
+pub mod remember;
 #[cfg(target_os = "linux")]
 mod secret_service;
 #[cfg(windows)]
 mod wincred;
 
 pub use credentials::{
-    Credential, CredentialStore, IndexEntry, Kind, PendingRelease, Release, host_matches,
+    Credential, CredentialStore, Destination, IndexEntry, Kind, PendingRelease, Release, Remember,
+    default_label, host_matches,
 };
 pub use external::{
     BitwardenField, Cancel, CliProvider, CliText, ExecIdentity, ExternalRef, FetchContext,
@@ -45,6 +47,10 @@ pub use keychain::KeychainStore;
 pub use secret_service::SecretServiceStore;
 #[cfg(windows)]
 pub use wincred::CredentialManagerStore;
+
+/// What the UI says when no OS secret store answers (Linux without a Secret Service provider). Never a plaintext
+/// fallback.
+pub const UNAVAILABLE_HINT: &str = "no keyring service; install gnome-keyring or KeePassXC Secret Service, or use the encrypted vault when available. MyXterm never writes passwords to a plain file";
 
 /// Service name (macOS keychain service, Windows target prefix, Linux `application` attribute) of release builds.
 pub const SERVICE: &str = "org.myxterm.MyXterm";
@@ -143,6 +149,20 @@ pub enum Error {
     /// The stored secret was rejected by a server (askpass saw a second prompt); it is not sent automatically again
     /// until it is rotated or the user confirms it ([`CredentialStore::confirm`]).
     Rejected(String),
+    /// The destination channel is unencrypted (plain FTP, Telnet, serial) and the credential doesn't carry "may be
+    /// sent unencrypted" with an explicit host, or the session is PROD (no unencrypted protocols there).
+    Unencrypted {
+        id: String,
+        prod: bool,
+    },
+    /// An any-host credential (no host list, or only `*` patterns) is never released to a PROD session.
+    AnyHostToProd(String),
+    /// The destination needs a credential that names this host exactly (a jump hop's own credential); this one only
+    /// matches it through a wildcard.
+    ScopeNotExact {
+        id: String,
+        host: String,
+    },
     /// No OS secret store is reachable (e.g. no Secret Service on this Linux session). The UI explains how to get
     /// one; MyXterm never falls back to a file.
     Unavailable(String),
@@ -195,10 +215,23 @@ impl std::fmt::Display for Error {
                 f,
                 "the stored secret of credential `{id}` was rejected; confirm or rotate it before it is sent again"
             ),
-            Error::Unavailable(m) => write!(
+            Error::Unencrypted { id, prod: true } => write!(
                 f,
-                "no OS secret store available: {m}; MyXterm never writes secrets to a file"
+                "credential `{id}` isn't sent over an unencrypted connection to a PROD session"
             ),
+            Error::Unencrypted { id, prod: false } => write!(
+                f,
+                "credential `{id}` may not be sent unencrypted: tick \"May be sent unencrypted\" for it in Credentials (it also needs an explicit host)"
+            ),
+            Error::AnyHostToProd(id) => write!(
+                f,
+                "credential `{id}` allows any host, so it isn't released to a PROD session; give it an explicit host list"
+            ),
+            Error::ScopeNotExact { id, host } => write!(
+                f,
+                "credential `{id}` matches `{host}` only through a wildcard; a jump host gets only a credential that lists it exactly"
+            ),
+            Error::Unavailable(m) => write!(f, "{m}; {UNAVAILABLE_HINT}"),
             Error::Backend(m) => write!(f, "keychain error: {m}"),
             Error::Unsupported => f.write_str(
                 "no OS keychain backend on this platform yet (VAULT-001); MyXterm never writes secrets to a file",
@@ -404,6 +437,21 @@ pub fn platform_store() -> Box<dyn SecretStore> {
     }
 }
 
+/// Whether this platform's OS secret store answers at all, without reading or writing an item and without an unlock
+/// prompt. On Linux this asks the D-Bus session bus for a Secret Service provider and its default collection
+/// ([`Error::Unavailable`] with [`UNAVAILABLE_HINT`] when there is none); elsewhere the store is part of the OS and
+/// this is `Ok`. Blocks on Linux (D-Bus round trips): call it off the UI thread.
+pub fn probe_platform_store() -> Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        SecretServiceStore::new().probe()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -535,7 +583,63 @@ mod tests {
         assert!(!s.allows_host(&id, "other.invalid").expect("scope"));
         assert!(s.delete(&id).expect("delete"));
         assert!(platform_store().get(&id).expect("get").is_none());
+
+        // "Remember this password" with "may be sent unencrypted" (record v3) over the real store.
+        let unenc = s
+            .remember(
+                &Remember {
+                    label: "selftest@selftest.invalid",
+                    username: Some("selftest"),
+                    host: "selftest.invalid",
+                    allow_unencrypted: true,
+                },
+                &Secret::from_slice(b"selftest-unencrypted"),
+            )
+            .expect("remember");
+        let _cleanup2 = Cleanup(unenc.clone());
+        let plain = Destination {
+            host: "selftest.invalid",
+            encrypted: false,
+            prod: false,
+            exact_scope: false,
+        };
+        let reloaded =
+            CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("reload");
+        assert_eq!(
+            reloaded
+                .release_to(&unenc, &plain)
+                .expect("flagged")
+                .secret
+                .expose(),
+            b"selftest-unencrypted"
+        );
+        assert!(matches!(
+            reloaded.release_to(
+                &unenc,
+                &Destination {
+                    prod: true,
+                    ..plain
+                }
+            ),
+            Err(Error::Unencrypted { prod: true, .. })
+        ));
+        assert!(s.delete(&unenc).expect("delete"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_secret_store_message_says_what_to_install_and_never_offers_a_file() {
+        let t = Error::Unavailable("no Secret Service provider on the D-Bus session bus".into())
+            .to_string();
+        for needle in [
+            "no Secret Service provider",
+            "no keyring service",
+            "install gnome-keyring or KeePassXC Secret Service",
+            "encrypted vault",
+            "never writes passwords to a plain file",
+        ] {
+            assert!(t.contains(needle), "{t}");
+        }
     }
 
     #[test]

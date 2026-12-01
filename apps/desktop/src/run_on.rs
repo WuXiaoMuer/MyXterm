@@ -211,8 +211,20 @@ pub fn resolve_all(
 pub struct RunSecrets;
 
 impl myxterm_runon::Secrets for RunSecrets {
-    fn password(&self, credential: &str, host: &str, user: &str) -> Option<myxterm_ssh::Secret> {
-        let rel = crate::ssh_tab::release_for_host(credential, host).ok()?;
+    fn password(
+        &self,
+        credential: &str,
+        host: &str,
+        user: &str,
+        prod: bool,
+    ) -> Option<myxterm_ssh::Secret> {
+        let to = myxterm_vault::Destination {
+            host,
+            encrypted: true,
+            prod,
+            exact_scope: false,
+        };
+        let rel = crate::ssh_tab::release_to(credential, &to).ok()?;
         if rel.username.as_deref().is_some_and(|u| u != user) {
             return None;
         }
