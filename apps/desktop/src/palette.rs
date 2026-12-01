@@ -147,6 +147,38 @@ pub fn commands() -> Vec<Cmd> {
             Find
         ),
         c!(
+            "a-prev-prompt",
+            "Edit",
+            "arrow-up",
+            "Previous prompt",
+            key("⌘↑", "Ctrl+Shift+PgUp"),
+            PrevPrompt
+        ),
+        c!(
+            "a-next-prompt",
+            "Edit",
+            "arrow-down",
+            "Next prompt",
+            key("⌘↓", "Ctrl+Shift+PgDn"),
+            NextPrompt
+        ),
+        c!(
+            "a-copy-output",
+            "Edit",
+            "copy",
+            "Copy last command output",
+            "",
+            CopyLastOutput
+        ),
+        c!(
+            "a-links",
+            "Edit",
+            "link",
+            "Links on screen…",
+            "",
+            FocusLinks
+        ),
+        c!(
             "a-clear",
             "Edit",
             "refresh",

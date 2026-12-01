@@ -6,8 +6,8 @@ use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, lit, size};
 use crate::{
-    ClearScrollback, Copy, DismissPaneNotes, Find, Paste, SendBreak, StartXQuartz, ZoomIn, ZoomOut,
-    ZoomReset,
+    ClearScrollback, Copy, CopyLastOutput, DismissPaneNotes, Find, FocusLinks, NextPrompt, Paste,
+    PrevPrompt, SendBreak, StartXQuartz, ZoomIn, ZoomOut, ZoomReset,
 };
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
@@ -19,7 +19,10 @@ use gpui::{
     fill, point, prelude::*, px, size as gsize,
 };
 use myxterm_sshterm::{Note, NoteAction, NoteLevel};
-use myxterm_terminal::{Command, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec};
+use myxterm_terminal::{
+    Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec,
+    Why,
+};
 use unicode_width::UnicodeWidthChar;
 
 #[path = "find_bar.rs"]
@@ -171,8 +174,21 @@ pub struct TerminalView {
     selecting: bool,
     option_as_meta: bool,
     pending_paste: Option<PendingPaste>,
-    /// Result of the last Send BREAK on a serial tab, shown in the identity strip.
+    /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
     break_note: Option<(String, bool)>,
+    /// The OSC 8 link under the pointer (TERM-008): underlined; its real target is shown in the link status line.
+    hover_link: Option<LinkHit>,
+    /// A link waiting for the user's decision (confirm / copy first / refused), shown as a card.
+    link_card: Option<LinkCard>,
+    /// Keyboard access to the links on screen: the list and the focused one (TERM-008 acceptance 1).
+    link_focus: Option<(Vec<LinkHit>, usize)>,
+    /// The cell the pointer is on, so the hovered link is re-read when output changes it (R2 N2).
+    hover_cell: Option<(u16, u16)>,
+    /// When a link card or link focus appeared: Enter does nothing for a moment, so a key press meant for something
+    /// else (or a held key) can't confirm it (R2 N3).
+    link_armed_at: Option<std::time::Instant>,
+    /// One-shot timer flushing an open synchronized update (DEC 2026) on a local PTY (OSC8_OSC133_R1 M4).
+    sync_timer: Option<Task<()>>,
     /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
@@ -266,6 +282,15 @@ struct PendingPaste {
     text: String,
     lines: usize,
     hidden: usize,
+}
+
+/// A link the user activated that needs a decision before anything opens.
+struct LinkCard {
+    /// The real target (validated again at click time).
+    uri: String,
+    /// The text it was drawn under.
+    text: String,
+    action: LinkAction,
 }
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
@@ -387,6 +412,12 @@ impl TerminalView {
             option_as_meta: false,
             pending_paste: None,
             break_note: None,
+            hover_link: None,
+            link_card: None,
+            link_focus: None,
+            hover_cell: None,
+            link_armed_at: None,
+            sync_timer: None,
             marked: None,
             last_cursor: None,
             broadcast: false,
@@ -782,7 +813,70 @@ impl TerminalView {
         {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
         }
+        self.arm_sync_timer(cx);
+        self.refresh_links(cx);
         cx.notify();
+    }
+
+    /// Output may have redrawn the cells under the pointer or the focused link with another target: re-read them so
+    /// the plate always shows what a click would open (R2 N2).
+    fn refresh_links(&mut self, cx: &mut Context<Self>) {
+        if let Some((col, row)) = self.hover_cell {
+            // A new target is a new handle, so a changed link is a changed key.
+            let fresh = self.session.link_at(col, row);
+            self.set_hover(fresh, cx);
+        }
+        if let Some((links, idx)) = &self.link_focus {
+            let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
+            let fresh = self.session.visible_links();
+            if fresh.is_empty() {
+                self.link_focus = None;
+                self.session
+                    .set_link_hover(self.hover_link.as_ref().map(|h| h.key.clone()));
+                return;
+            }
+            let i = focused
+                .and_then(|(k, u)| fresh.iter().position(|h| h.key == k && h.uri == u))
+                .unwrap_or(0);
+            self.session.set_link_hover(Some(fresh[i].key.clone()));
+            self.link_focus = Some((fresh, i));
+        }
+    }
+
+    /// A local PTY's synchronized update (DEC 2026) left open is flushed when its deadline passes, even if the
+    /// program goes quiet: one timer, only while an update is open (no polling).
+    fn arm_sync_timer(&mut self, cx: &mut Context<Self>) {
+        if self.sync_timer.is_some() {
+            return;
+        }
+        let Some(deadline) = self.session.sync_deadline() else {
+            return;
+        };
+        self.sync_timer = Some(cx.spawn(async move |this, cx| {
+            let mut deadline = deadline;
+            loop {
+                let wait = deadline.saturating_duration_since(std::time::Instant::now())
+                    + std::time::Duration::from_millis(1);
+                cx.background_executor().timer(wait).await;
+                let next = this
+                    .update(cx, |v, cx| {
+                        if v.session.flush_sync() {
+                            cx.notify();
+                        }
+                        let next = v.session.sync_deadline();
+                        if next.is_none() {
+                            v.sync_timer = None;
+                        }
+                        next
+                    })
+                    .ok()
+                    .flatten();
+                match next {
+                    Some(d) => deadline = d,
+                    None => break,
+                }
+            }
+        }));
     }
 
     /// Called from the canvas prepaint with the real bounds: fits the grid to the pane.
@@ -856,6 +950,15 @@ impl TerminalView {
             cx.stop_propagation();
             return;
         }
+        if self.link_card.is_some() || self.link_focus.is_some() {
+            // A held key never walks through a card or the link list (R2 N3).
+            if !ev.is_held {
+                self.link_key(k, cx);
+            }
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         if let Some(p) = &self.pending_paste {
             match k.key.as_str() {
                 "enter" => {
@@ -916,8 +1019,27 @@ impl TerminalView {
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         let (col, row) = self.cell_at(ev.position);
-        // ⌘-click (Ctrl-click on Windows/Linux) on a web address opens it in the browser (TERM-107).
+        // ⌘-click (Ctrl-click on Windows/Linux): an OSC 8 link goes through the scheme policy (TERM-008); a plain web
+        // address opens in the browser (TERM-107).
         if ev.modifiers.secondary(cx) && ev.click_count == 1 {
+            if let Some(hit) = self.link_under(ev.position) {
+                // Only the target the plate showed may open: if output changed it since, show the new one first.
+                let shown = self
+                    .hover_link
+                    .as_ref()
+                    .is_some_and(|h| h.key == hit.key && h.uri == hit.uri);
+                if shown {
+                    self.activate_link(hit, cx);
+                } else {
+                    self.hover_cell = Some(self.cell_at(ev.position));
+                    self.set_hover(Some(hit), cx);
+                    self.break_note = Some((
+                        "Check the link address shown, then click again".into(),
+                        false,
+                    ));
+                }
+                return;
+            }
             let snap = self.session.snapshot(&self.palette);
             if let Some(url) = snap
                 .lines
@@ -944,7 +1066,182 @@ impl TerminalView {
             let (col, row) = self.cell_at(ev.position);
             self.session.selection_update(col, row);
             cx.notify();
+        } else if ev.pressed_button.is_none() {
+            let hit = self.link_under(ev.position);
+            self.hover_cell = hit.as_ref().map(|_| self.cell_at(ev.position));
+            self.set_hover(hit, cx);
         }
+    }
+
+    /// The OSC 8 link under a window position, if the position is on a grid cell.
+    fn link_under(&self, pos: Point<Pixels>) -> Option<LinkHit> {
+        let b = self.bounds?;
+        let x = f32::from(pos.x - b.origin.x - self.pad.0);
+        let y = f32::from(pos.y - b.origin.y - self.pad.1);
+        if x < 0.0 || y < 0.0 {
+            return None;
+        }
+        let (col, row) = self.cell_at(pos);
+        let size = self.session.size();
+        if col >= size.cols || row >= size.rows {
+            return None;
+        }
+        self.session.link_at(col, row)
+    }
+
+    fn set_hover(&mut self, hit: Option<LinkHit>, cx: &mut Context<Self>) {
+        if hit.as_ref().map(|h| &h.key) == self.hover_link.as_ref().map(|h| &h.key) {
+            return;
+        }
+        if self.link_focus.is_none() {
+            self.session
+                .set_link_hover(hit.as_ref().map(|h| h.key.clone()));
+        }
+        self.hover_link = hit;
+        cx.notify();
+    }
+
+    /// A deliberate activation (⌘/Ctrl-click, or Enter on a focused link). Remote output alone never gets here.
+    fn activate_link(&mut self, hit: LinkHit, cx: &mut Context<Self>) {
+        let local = matches!(self.identity, Identity::Local { .. });
+        let host = gethostname::gethostname().to_string_lossy().into_owned();
+        match myxterm_terminal::links::decide(&hit.uri, &hit.text, local, &host) {
+            LinkAction::Open => cx.open_url(&hit.uri),
+            action => {
+                self.link_card = Some(LinkCard {
+                    uri: hit.uri,
+                    text: hit.text,
+                    action,
+                });
+                self.link_armed_at = Some(std::time::Instant::now());
+            }
+        }
+        cx.notify();
+    }
+
+    /// Keys while a link card or link focus is up: nothing reaches the shell.
+    fn link_key(&mut self, k: &gpui::Keystroke, cx: &mut Context<Self>) {
+        let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
+        let key = k.key.as_str();
+        let armed = self
+            .link_armed_at
+            .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(400));
+        if key == "enter" && !armed {
+            return;
+        }
+        if let Some(card) = &self.link_card {
+            let uri = card.uri.clone();
+            match key {
+                "escape" => self.link_card = None,
+                "enter" if plain => match &card.action {
+                    LinkAction::Confirm(_) => {
+                        cx.open_url(&uri);
+                        self.link_card = None;
+                    }
+                    LinkAction::Reveal(path) => {
+                        cx.reveal_path(path);
+                        self.link_card = None;
+                    }
+                    // Copy-first and refused cards have no Enter action (R1 M6): no default that opens.
+                    _ => {}
+                },
+                "c" if plain => {
+                    cx.write_to_clipboard(ClipboardItem::new_string(uri));
+                    self.link_card = None;
+                    self.break_note = Some(("Link address copied".into(), false));
+                }
+                "o" if plain && card.action == LinkAction::CopyFirst => {
+                    cx.open_url(&uri);
+                    self.link_card = None;
+                }
+                _ => {}
+            }
+            return;
+        }
+        let Some((links, idx)) = self.link_focus.as_mut() else {
+            return;
+        };
+        let n = links.len();
+        match key {
+            "tab" if k.modifiers.shift => *idx = (*idx + n - 1) % n,
+            "tab" | "down" | "right" => *idx = (*idx + 1) % n,
+            "up" | "left" => *idx = (*idx + n - 1) % n,
+            "escape" => {
+                self.link_focus = None;
+                self.session
+                    .set_link_hover(self.hover_link.as_ref().map(|h| h.key.clone()));
+                return;
+            }
+            "c" if plain => {
+                cx.write_to_clipboard(ClipboardItem::new_string(links[*idx].uri.clone()));
+                self.break_note = Some(("Link address copied".into(), false));
+                return;
+            }
+            "enter" if plain => {
+                let hit = links[*idx].clone();
+                self.link_focus = None;
+                self.session.set_link_hover(None);
+                self.activate_link(hit, cx);
+                return;
+            }
+            _ => return,
+        }
+        self.session.set_link_hover(Some(links[*idx].key.clone()));
+    }
+
+    /// Links on screen… (palette): keyboard focus on the first link; Tab / arrows move, Enter activates.
+    fn focus_links(&mut self, _: &FocusLinks, _window: &mut Window, cx: &mut Context<Self>) {
+        let links = self.session.visible_links();
+        if links.is_empty() {
+            self.break_note = Some(("No links on screen".into(), false));
+        } else {
+            self.session.set_link_hover(Some(links[0].key.clone()));
+            self.link_focus = Some((links, 0));
+            self.link_armed_at = Some(std::time::Instant::now());
+        }
+        cx.notify();
+    }
+
+    fn jump_prompt(&mut self, older: bool, cx: &mut Context<Self>) {
+        if !self.session.jump_prompt(older) {
+            self.break_note = Some((
+                if older {
+                    "No earlier prompt (needs shell integration, OSC 133)".into()
+                } else {
+                    "No later prompt".into()
+                },
+                false,
+            ));
+        } else {
+            self.break_note = None;
+        }
+        cx.notify();
+    }
+
+    fn copy_last_output(
+        &mut self,
+        _: &CopyLastOutput,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.break_note = Some(match self.session.last_command_output() {
+            Some(text) => {
+                let lines = text.lines().count();
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                (
+                    format!(
+                        "Copied {lines} line{} of output",
+                        if lines == 1 { "" } else { "s" }
+                    ),
+                    false,
+                )
+            }
+            None => (
+                "No command output found (needs shell integration, OSC 133)".into(),
+                false,
+            ),
+        });
+        cx.notify();
     }
 
     fn mouse_up(&mut self, _ev: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -961,6 +1258,9 @@ impl TerminalView {
         }
         self.scroll_acc -= lines;
         if self.session.alt_screen() {
+            if self.link_card.is_some() || self.link_focus.is_some() {
+                return;
+            }
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
             let seq: &[u8] = if self.session.app_cursor() {
                 if lines > 0.0 { b"\x1bOA" } else { b"\x1bOB" }
@@ -1158,7 +1458,8 @@ impl TerminalView {
         let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) else {
             return;
         };
-        if self.exited || text.is_empty() {
+        // Nothing reaches the shell while a link card or the link list has the keyboard (R2 S3).
+        if self.exited || text.is_empty() || self.link_card.is_some() || self.link_focus.is_some() {
             return;
         }
         let lines = text.trim_end_matches(['\n', '\r']).lines().count();
@@ -1516,7 +1817,62 @@ impl TerminalView {
     }
 
     fn overlay(&self) -> Option<impl IntoElement> {
-        let (title, body, hint) = if let Some(p) = &self.pending_paste {
+        // (title, body, the full target in monospace, hint)
+        let (title, body, detail, hint): (String, String, Option<String>, String) = if let Some(
+            card,
+        ) =
+            &self.link_card
+        {
+            let scheme = card
+                .uri
+                .split_once(':')
+                .map_or("", |(s, _)| s)
+                .to_ascii_lowercase();
+            let copy = "C: copy address";
+            match &card.action {
+                    LinkAction::Confirm(why) => (
+                        match why {
+                            Why::Scheme => format!("Open this {scheme}: link?"),
+                            Why::TextDiffers => "The text and the link go to different places".into(),
+                            Why::OddAuthority => "Check this address before opening it".into(),
+                        },
+                        match why {
+                            Why::Scheme => "It opens in the app your system uses for it. It goes to:".into(),
+                            Why::TextDiffers => format!(
+                                "The text on screen says \u{201c}{}\u{201d}, but the link goes to:",
+                                card.text.trim()
+                            ),
+                            Why::OddAuthority => {
+                                "The address hides its real host (user info or escaped characters). It goes to:"
+                                    .into()
+                            }
+                        },
+                        Some(card.uri.clone()),
+                        format!("Enter: open   ·   {copy}   ·   Esc: cancel"),
+                    ),
+                    LinkAction::CopyFirst => (
+                        format!("Unknown kind of link ({scheme}:)"),
+                        "MyXterm doesn't know what opens this. Copy it, or open it with your system's handler:"
+                            .into(),
+                        Some(card.uri.clone()),
+                        format!("{copy}   ·   O: open with the system handler   ·   Esc: close"),
+                    ),
+                    LinkAction::Reveal(path) => (
+                        crate::platform::key("Show this file in Finder?", "Show this file in the file manager?")
+                            .into(),
+                        "The file is selected in a window; it is never opened or run from here.".into(),
+                        Some(path.display().to_string()),
+                        format!("Enter: show   ·   {copy}   ·   Esc: cancel"),
+                    ),
+                    LinkAction::Refuse(why) => (
+                        "This link isn't opened".into(),
+                        format!("{}{}.", why[..1].to_uppercase(), &why[1..]),
+                        Some(card.uri.clone()),
+                        format!("{copy}   ·   Esc: close"),
+                    ),
+                    LinkAction::Open => return None,
+                }
+        } else if let Some(p) = &self.pending_paste {
             let mut body = format!(
                 "You're about to paste {} line{}.",
                 p.lines,
@@ -1525,7 +1881,12 @@ impl TerminalView {
             if p.hidden > 0 {
                 body.push_str(&format!(" It contains {} hidden or control character{} (zero-width, bidi or control codes).", p.hidden, if p.hidden == 1 { "" } else { "s" }));
             }
-            ("Confirm paste", body, "Enter: paste   ·   Esc: cancel")
+            (
+                "Confirm paste".into(),
+                body,
+                None,
+                "Enter: paste   ·   Esc: cancel".into(),
+            )
         } else {
             return None;
         };
@@ -1553,6 +1914,15 @@ impl TerminalView {
                         .text_color(c(color::TEXT))
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
                         .child(div().text_color(c(color::TEXT_SECONDARY)).child(body))
+                        .when_some(detail, |d, t| {
+                            // The whole target, wrapped, in the terminal font: what opens is what you read.
+                            d.child(
+                                div()
+                                    .font_family(theme::MONO_FONT)
+                                    .text_color(c(color::TEXT))
+                                    .child(t),
+                            )
+                        })
                         .child(
                             div()
                                 .pt_1()
@@ -1562,6 +1932,96 @@ impl TerminalView {
                         ),
                 ),
         )
+    }
+
+    /// The link status line (TERM-008 acceptance 1): the real target of the link under the pointer or keyboard
+    /// focus, before anything is activated. A raised plate in the UI font with the host emphasised, so remote output
+    /// drawn in the grid can't pass for it; an overlay, so the grid never changes size.
+    fn link_status(&self) -> Option<impl IntoElement> {
+        if self.link_card.is_some() {
+            return None;
+        }
+        let (uri, hint) = match &self.link_focus {
+            Some((links, i)) => (
+                links[*i].uri.as_str(),
+                Some(format!(
+                    "Link {} of {}   ·   Tab: next   ·   Enter: open   ·   C: copy   ·   Esc: done",
+                    i + 1,
+                    links.len()
+                )),
+            ),
+            None => (self.hover_link.as_ref()?.uri.as_str(), None),
+        };
+        let shown = myxterm_terminal::links::display(uri, 140);
+        let (head, host, tail) = split_host(&shown);
+        let open_hint = crate::platform::key("⌘-click to open", "Ctrl+click to open");
+        Some(
+            div()
+                .absolute()
+                .bottom(px(8.0))
+                .left(px(12.0))
+                .right(px(12.0))
+                .flex()
+                .child(
+                    div()
+                        .max_w_full()
+                        .px_2()
+                        .py_1()
+                        .bg(c(color::RAISED))
+                        .border_1()
+                        .border_color(c(color::BORDER))
+                        .rounded(px(size::R_SM))
+                        .shadow(theme::elevation(1))
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .text_size(px(size::UI_SECONDARY))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .child(crate::assets::icon("link", 12.0, color::TEXT_SECONDARY))
+                                .child(div().text_color(c(color::TEXT_SECONDARY)).child(head))
+                                .child(
+                                    div()
+                                        .text_color(c(color::TEXT))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(host),
+                                )
+                                .child(div().text_color(c(color::TEXT_SECONDARY)).child(tail))
+                                .when(hint.is_none(), |d| {
+                                    d.child(
+                                        div()
+                                            .pl_2()
+                                            .text_color(c(color::TEXT_TERTIARY))
+                                            .child(open_hint),
+                                    )
+                                }),
+                        )
+                        .when_some(hint, |d, h| {
+                            d.child(div().text_color(c(color::TEXT_TERTIARY)).child(h))
+                        }),
+                ),
+        )
+    }
+}
+
+/// `scheme://` · host · rest of a displayed address (no host: everything in the first part).
+fn split_host(shown: &str) -> (String, String, String) {
+    match shown.find("://") {
+        Some(i) => {
+            let start = i + 3;
+            let end = shown[start..]
+                .find(['/', '?', '#', '…'])
+                .map_or(shown.len(), |j| start + j);
+            (
+                shown[..start].to_string(),
+                shown[start..end].to_string(),
+                shown[end..].to_string(),
+            )
+        }
+        None => (shown.to_string(), String::new(), String::new()),
     }
 }
 
@@ -1623,6 +2083,20 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::clear_scrollback))
                     .on_action(cx.listener(Self::open_find))
                     .on_action(cx.listener(Self::send_break))
+                    .on_action(
+                        cx.listener(|this, _: &PrevPrompt, _, cx| this.jump_prompt(true, cx)),
+                    )
+                    .on_action(
+                        cx.listener(|this, _: &NextPrompt, _, cx| this.jump_prompt(false, cx)),
+                    )
+                    .on_action(cx.listener(Self::copy_last_output))
+                    .on_action(cx.listener(Self::focus_links))
+                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                        if !*hovered {
+                            this.hover_cell = None;
+                            this.set_hover(None, cx);
+                        }
+                    }))
                     .on_action(cx.listener(Self::dismiss_notes))
                     .on_action(cx.listener(Self::start_xquartz))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1.0, cx)))
@@ -1665,6 +2139,7 @@ impl Render for TerminalView {
                         .size_full(),
                     )
                     .when_some(self.overlay(), |d, o| d.child(o))
+                    .when_some(self.link_status(), |d, o| d.child(o))
                     .when_some(self.auth.clone(), |d, a| d.child(a))
                     // Overlay: absolutely positioned, so the canvas bounds (and the grid) stay the same.
                     .when_some(self.find.clone(), |d, bar| {
@@ -1937,11 +2412,22 @@ fn paint_grid(
     let roles = role_colours(palette);
     let mut spans = Vec::new();
     let default_fg = lit(palette.foreground);
+    let link_colour = c(color::ACCENT);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
         }
         let y = origin.y + line_h * row as f32;
+        // TERM-010: a failed command's prompt row gets a small rounded square in the left padding (a shape, not only a
+        // colour, and not a bar, so it can't be read as an environment band, UI_SPEC §5). Success shows nothing.
+        if line.mark.prompt && line.mark.exit.is_some_and(|e| e.failed()) {
+            let d = (pad.0 * 0.55).max(px(3.0)).min(px(6.0));
+            let x = bounds.origin.x + (pad.0 - d) * 0.5;
+            let cy = y + (line_h - d) * 0.5;
+            window.paint_quad(
+                fill(Bounds::new(point(x, cy), gsize(d, d)), c(color::ERROR)).corner_radii(d * 0.2),
+            );
+        }
         // Backgrounds and selection: walk runs in cell units (wide characters take two cells).
         let mut col = 0usize;
         let mut byte = 0usize;
@@ -1980,9 +2466,14 @@ fn paint_grid(
                 font: f,
                 color: lit(run.fg),
                 background_color: None,
-                underline: run.underline.then(|| UnderlineStyle {
+                // An OSC 8 link is underlined in the link colour while it's hovered or keyboard-focused (TERM-008).
+                underline: (run.underline || run.link_hover).then(|| UnderlineStyle {
                     thickness: px(1.0),
-                    color: Some(lit(run.fg)),
+                    color: Some(if run.link_hover {
+                        link_colour
+                    } else {
+                        lit(run.fg)
+                    }),
                     wavy: false,
                 }),
                 strikethrough: None,
@@ -2175,7 +2666,11 @@ impl EntityInputHandler for TerminalView {
             cx.notify();
             return;
         }
-        if text.is_empty() || self.pending_paste.is_some() {
+        if text.is_empty()
+            || self.pending_paste.is_some()
+            || self.link_card.is_some()
+            || self.link_focus.is_some()
+        {
             cx.notify();
             return;
         }
